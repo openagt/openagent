@@ -7,6 +7,7 @@ import { nameHumans, pushToFork, readRequest, tellHeader, workAsAccount } from '
 import { sessionsHome, type Given, type RunContext, type RunOutcome } from '@openagt/hooks'
 import { findBeside, repositoryHere, tellCopies } from '@openagt/projects'
 import { linkSkills } from '@openagt/skills'
+import type { RunSkill } from '@openagt/skills/plugin'
 import { checkoutOf } from './host.js'
 import type { EarlierLeg, Leg } from './leg.js'
 import { hideLiveDir, inboxPath, liveDir, readLiveCard, readLiveDiary } from './live-card.js'
@@ -20,9 +21,9 @@ import type { SessionStep, SessionStepPlace } from '../plugin.js'
  * What the leg `leg` of a run goes through, in this order: the account it works as, its checkout with
  * its skills, what its agent is told, the agent's turns; then, whatever its end, where the work went
  * read back, the record saved and the checkout reclaimed. `plugins` is what the plugins on for the run
- * do in it (`sessionStep`), each at the place it names.
+ * do in it (`sessionStep`), each at the place it names; `skills` is what the modules on for it give it.
  */
-export function stepsOf(leg: Leg, plugins: readonly Given<SessionStep>[]): Steps {
+export function stepsOf(leg: Leg, plugins: readonly Given<SessionStep>[], skills: readonly RunSkill[]): Steps {
   const { git, github } = leg.here.standIns
   const at = (place: SessionStepPlace): Step[] => plugins.filter(({ value }) => value.at === place).map(({ value, ...from }) => ({ ...from, name: value.name, run: ctx => value.run(ctx) }))
   return {
@@ -35,7 +36,7 @@ export function stepsOf(leg: Leg, plugins: readonly Given<SessionStep>[]): Steps
       { name: 'find the repos the project adds beside its own', run: ctx => findBeside(ctx) },
       { name: 'make the checkout', run: ctx => makeCheckout(ctx, git) },
       { name: "push to the account's fork where it cannot write to the project, from its checkout and its copies of repos", run: ctx => pushToFork(ctx, github) },
-      { name: 'link the skills', run: ctx => linkSkills(ctx, git) },
+      { name: 'link the skills', run: ctx => linkSkills(ctx, skills, git) },
       { name: 'tell the agent where its repos are', run: tellCopies },
       { name: 'tell the agent its projects', run: tellProjects },
       { name: 'tell the agent to name the humans in its commits', run: nameHumans },

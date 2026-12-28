@@ -1,4 +1,5 @@
 import { defineModule } from '@openagt/hooks'
+import { runSkills } from '@openagt/skills/plugin'
 import { schedulersLifecycle } from './lifecycle.js'
 
 /**
@@ -9,8 +10,6 @@ import { schedulersLifecycle } from './lifecycle.js'
 export default defineModule({
   name: 'scheduled-agents',
   plugin: { scope: 'project', label: 'Automations', about: 'Starts agents on a schedule. Adds the Automations page.' },
-  hooks: {
-    'run.skills': () => [{ name: 'scheduler', dir: new URL('../', import.meta.url), command: 'scheduler' }],
-    'app.lifecycle': schedulersLifecycle(),
-  },
+  hooks: { 'app.lifecycle': schedulersLifecycle() },
+  adds: [runSkills(() => [{ name: 'scheduler', dir: new URL('../', import.meta.url), command: 'scheduler' }])],
 })

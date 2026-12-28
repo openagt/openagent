@@ -1,10 +1,10 @@
-import { sessionsHomeOf } from '@openagt/hooks'
-import { createHooks, DISTRIBUTION_ENV, loadHandedDown, type GitAccounts } from '@openagt/hooks'
+import { gitAccountsOf, type GitAccounts } from '@openagt/git-branches/plugin'
+import { sessionsHomeOf, createHooks, DISTRIBUTION_ENV, loadHandedDown } from '@openagt/hooks'
 
 /**
  * The account a run works as at the project's git host, asked before the run starts: of the
  * modules of the distribution handed down to this process ({@link DISTRIBUTION_ENV}), the one that
- * answers for the project's repository says (`account.access`' `runAs`). Nothing here names a git
+ * answers for the project's repository says (`accountAccess`'s `runAs`). Nothing here names a git
  * host or a module. Inside the run, that module's own step sets the account in the run's
  * environment.
  */
@@ -15,7 +15,7 @@ let read: { file: string; accounts: Promise<GitAccounts | undefined> } | undefin
 /** The handed-down distribution's accounts, read once per distribution; none when none was handed down, or it cannot be read. */
 function handedDownAccounts(env: NodeJS.ProcessEnv = process.env): Promise<GitAccounts | undefined> {
   const file = env[DISTRIBUTION_ENV] ?? ''
-  if (read?.file !== file) read = { file, accounts: loadHandedDown(env).then(modules => (modules ? createHooks(modules).gitAccounts : undefined)).catch(() => undefined) }
+  if (read?.file !== file) read = { file, accounts: loadHandedDown(env).then(modules => (modules ? gitAccountsOf(createHooks(modules)) : undefined)).catch(() => undefined) }
   return read.accounts
 }
 
@@ -41,7 +41,7 @@ export async function gitHostEnv(repo: string, user?: string, accounts?: GitAcco
 /**
  * Whether a pull request can be opened at the host of `remote`, a repository's address
  * (`git.example.com/me/shop`): one of the modules has an account of OpenAgent's there
- * (`account.access`' `hosts`). A host none of them can be asked about takes none.
+ * (`accountAccess`'s `hosts`). A host none of them can be asked about takes none.
  */
 export async function takesRequests(remote: string, accounts?: GitAccounts): Promise<boolean> {
   const host = remote.split('/')[0]

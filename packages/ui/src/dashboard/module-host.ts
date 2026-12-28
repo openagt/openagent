@@ -2,13 +2,13 @@ import { pathToFileURL } from 'node:url'
 import { callerPerson, currentCaller } from '../team/caller.js'
 import { isRunId } from '../store/index.js'
 import { pullRequestsRead } from './pr-states.js'
-import { byField, type GitAccounts, type Hooks, type ProjectRef, type RunAct, type RunFacts, type RunQuestion, type RunSummary, type RunsWanted, type InboxLine } from '@openagt/hooks'
+import { byField, type Hooks, type ProjectRef, type RunAct, type RunFacts, type RunQuestion, type RunSummary, type RunsWanted, type InboxLine } from '@openagt/hooks'
 import { isLive, rpcKind, type LiveRoom, type ModuleOn, type RpcComputerHost, type RpcFunction, type RpcHost } from '@openagt/hooks/rpc'
 import { somethingChanged } from './kept-reads.js'
 
 // The daemon's side of a module's server part (`@openagt/hooks/rpc`): the host a function is given
-// (the settings, the registered projects, OpenAgent's accounts at the git hosts, the modules'
-// accounts and the app's word to the modules; for a project's module, the project's folder and the
+// (the settings, the registered projects, the hooks packages offer
+// and the app's word to the modules; for a project's module, the project's folder and the
 // project, its runs, the questions they wait on, a line said to one, what a
 // press did written down on one's record and in its log, how pull requests stand as the module read them,
 // and what the modules on give its runs) and the one way a function is
@@ -18,7 +18,6 @@ import { somethingChanged } from './kept-reads.js'
 export interface ComputerHostDeps {
   /** The registered projects, as a hook is given them. */
   projects: () => Promise<ProjectRef[]>
-  accounts: GitAccounts
 }
 
 /** What {@link serverHost} reads and says through. */
@@ -35,12 +34,12 @@ export interface ServerHostDeps extends ComputerHostDeps {
   record: (agentId: string, facts: RunFacts) => Promise<void>
   /** Write in a run's log what a module's press did to it, and by whom; never throws. */
   note: (agentId: string, act: RunAct) => Promise<void>
-  /** The modules on in the project, with what each gives its runs. */
+  /** The modules on in the project. */
   modulesOn: (opts?: { every?: boolean }) => Promise<ModuleOn[]>
 }
 
-/** What every function's host is made of: the distribution's settings, its modules' accounts, and its lifecycle. */
-export type AppOfHost = Pick<Hooks, 'settings' | 'gitAccess' | 'lifecycle'>
+/** What every function's host is made of: the distribution's settings, the hooks packages offer, and its lifecycle. */
+export type AppOfHost = Pick<Hooks, 'settings' | 'added' | 'report' | 'lifecycle'>
 
 /**
  * The host a function of a module of the computer's is given, called in no project. A project
@@ -50,8 +49,7 @@ export function computerHost(app: AppOfHost, deps: ComputerHostDeps): RpcCompute
   return {
     settings: app.settings,
     projects: deps.projects,
-    accounts: deps.accounts,
-    gitAccess: remote => app.gitAccess(remote),
+    hooks: app,
     // Who the call is for, on a machine shared by a team (team/caller.ts).
     ...(currentCaller() ? { caller: currentCaller()! } : {}),
     lifecycle: {
@@ -93,7 +91,6 @@ export function serverHost(root: string, app: AppOfHost, deps: ServerHostDeps): 
       await deps.note(agentId, { act, ...byField(callerPerson()) })
     },
     pullRequestsRead: prs => pullRequestsRead(Array.isArray(prs) ? prs : []),
-    mergeCommit: (branch: string, number: number) => deps.accounts.mergeCommit(root, branch, number),
   }
 }
 

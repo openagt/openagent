@@ -63,16 +63,9 @@ async function projectModule(projectId: string, pkg: string): Promise<{ ok: true
   return { ok: true, server: module.server, host }
 }
 
-/** What every function is handed of this computer: its projects, and OpenAgent's accounts at the git hosts, as the modules' `account.access` answers for them. */
+/** What every function is handed of this computer: its projects. */
 const COMPUTER: ComputerHostDeps = {
   projects: async () => Promise.all((await contextProjects().list()).map(project => projectRefAt(project.id, project.path))),
-  accounts: {
-    hosts: async () => (await distributionHooks()).gitAccounts.hosts(),
-    mergeCommit: async (dir, branch, number) => (await distributionHooks()).gitAccounts.mergeCommit(dir, branch, number),
-    runAs: async (dir, login) => (await distributionHooks()).gitAccounts.runAs(dir, login),
-    people: async (dir, emails) => (await distributionHooks()).gitAccounts.people(dir, emails),
-    push: async (dir, branch) => (await distributionHooks()).gitAccounts.push(dir, branch),
-  },
 }
 
 /** The project `projectId` at `root`, as a hook is given it, read once for the call and only when asked: a session with no project is none. */
@@ -81,19 +74,13 @@ function projectOnce(projectId: string, root: string): () => Promise<ProjectRef 
   return () => (project ??= projectId === SESSIONS_ID ? Promise.resolve(undefined) : projectRefAt(projectId, root))
 }
 
-/**
- * The modules on in `project` (none: a session with no project), each with the skills it gives its
- * runs and whether it does something else in them; with `every`, every module of the distribution's.
- */
+/** The modules on in `project` (none: a session with no project), each with whether it gives its runs something; with `every`, every module of the distribution's. */
 async function modulesOn(project: ProjectRef | undefined, every: boolean): Promise<ModuleOn[]> {
   const hooks = await distributionHooks()
-  const where = project ? { project } : {}
-  const [on, given] = await Promise.all([every ? hooks.modules : hooks.on(project), hooks.skills(where, { every })])
-  return on.map(module => ({
+  return (every ? hooks.modules : await hooks.on(project)).map(module => ({
     name: module.name,
     label: module.plugin?.label ?? module.name,
     plugin: module.plugin !== undefined,
-    skills: given.filter(skill => skill.module === module.name).map(skill => skill.name),
     inRuns: (module.adds ?? []).some(added => added.inRuns),
   }))
 }

@@ -3,18 +3,18 @@ import { test } from 'node:test'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { computerRpcHost, memorySettings, runSummary } from '@openagt/hooks/testing'
+import { defineHook } from '@openagt/hooks'
+import { computerRpcHost, fakeHooks, memorySettings, runSummary } from '@openagt/hooks/testing'
 import { callModuleFunction, computerHost, serverHost, MAX_CALL_INPUT, type AppOfHost, type ServerHostDeps } from './module-host.js'
 import { pullRequestState } from './pr-states.js'
 import { asCaller } from '../team/caller.js'
 
-/** The app a host is made of in a test: settings in memory, no account, and a lifecycle that tells nobody. */
-const SETTINGS: AppOfHost = { settings: memorySettings(), gitAccess: async () => undefined, lifecycle: computerRpcHost().lifecycle }
+/** The app a host is made of in a test: settings in memory, nothing added to a hook, and a lifecycle that tells nobody. */
+const SETTINGS: AppOfHost = { ...fakeHooks(), settings: memorySettings(), lifecycle: computerRpcHost().lifecycle }
 
 /** A project whose runs' host knows nothing of any run: what a call about none is given. */
 const NO_RUNS: ServerHostDeps = {
   projects: async () => [{ id: 'p', name: 'p', dir: '/p' }],
-  accounts: { hosts: async () => [], mergeCommit: async () => ({ pending: false }), runAs: async () => undefined, people: async () => [], push: async () => undefined },
   project: async () => ({ id: 'p', name: 'p', dir: '/p' }),
   runs: async () => [],
   questions: async () => [],
@@ -125,19 +125,20 @@ export default { echo }`,
   }
 })
 
-test("a host passes the app's word on: the modules' accounts, and a project added or removed told to every module", async () => {
+test("a host passes the app's word on: what the modules add to a package's hook, and a project added or removed told to every module", async () => {
   const told: string[] = []
+  const greeting = defineHook<string>('greeting')
   const project = { id: 'p', name: 'p', dir: '/p' }
   const host = computerHost({
     settings: memorySettings(),
-    gitAccess: async remote => (remote === 'https://example.com/o/r' ? { env: { GIT_AUTHOR_NAME: 'octo-agent' } } : undefined),
+    ...fakeHooks(greeting('hello')),
     lifecycle: {
       added: async added => void told.push(`added ${added.id}`),
       refusal: async () => 'An agent is working in this project.',
       removed: async (removed, { files }) => (told.push(`removed ${removed.id}${files ? ' with its files' : ''}`), { removed: ['.branches'], kept: [], failed: [] }),
     },
   }, NO_RUNS)
-  assert.deepEqual(await host.gitAccess('https://example.com/o/r'), { env: { GIT_AUTHOR_NAME: 'octo-agent' } })
+  assert.deepEqual(await host.hooks.added(greeting), [{ module: 'test', value: 'hello' }])
   await host.lifecycle.added(project)
   assert.equal(await host.lifecycle.refusal(project), 'An agent is working in this project.')
   assert.deepEqual(await host.lifecycle.removed(project, { files: true }), { removed: ['.branches'], kept: [], failed: [] })

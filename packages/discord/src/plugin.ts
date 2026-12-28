@@ -1,4 +1,5 @@
 import { defineModule } from '@openagt/hooks'
+import { runSkills } from '@openagt/skills/plugin'
 
 /**
  * discord, a plugin kept per project (#2394): the agent posts to the team's Discord channel. Where
@@ -7,5 +8,6 @@ import { defineModule } from '@openagt/hooks'
 export default defineModule({
   name: 'discord',
   plugin: { scope: 'project', label: 'Discord', about: 'Agents post to a Discord channel.' },
-  hooks: { 'run.skills': () => [{ name: 'discord', dir: new URL('../', import.meta.url), command: 'discord' }] },
+  hooks: {},
+  adds: [runSkills(() => [{ name: 'discord', dir: new URL('../', import.meta.url), command: 'discord' }])],
 })

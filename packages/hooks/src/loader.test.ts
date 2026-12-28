@@ -143,7 +143,7 @@ test('a run goes without the plugins its options name: none of their steps, skil
     {
       module: defineModule({
         name: 'github',
-        hooks: { 'run.skills': () => [{ name: 'github', dir: '/skills/github', command: 'github' }] },
+        hooks: {},
         adds: [step('account')],
       }),
     },
@@ -152,7 +152,6 @@ test('a run goes without the plugins its options name: none of their steps, skil
         name: 'browser',
         plugin: { scope: 'project' },
         hooks: {
-          'run.skills': () => [{ name: 'browser', dir: '/skills/browser', command: 'browser' }],
           'app.attention': () => [{ kind: 'setup', scope: 'project', words: 'Chrome is missing' }],
         },
         adds: [step('chrome')],
@@ -164,21 +163,19 @@ test('a run goes without the plugins its options name: none of their steps, skil
   const without = { project: P1, options: { plugins: { without: ['browser', 'github'] } } }
   assert.deepEqual((await hooks.added(step, every)).map(one => one.value), ['account', 'chrome'])
   assert.deepEqual((await hooks.added(step, without)).map(one => one.value), ['account'])
-  assert.deepEqual((await hooks.skills(every)).map(skill => `${skill.module}: ${skill.name}`), ['github: github', 'browser: browser'])
-  assert.deepEqual((await hooks.skills(without)).map(skill => skill.name), ['github'])
   assert.deepEqual(await hooks.attention(every), { items: [{ kind: 'setup', scope: 'project', words: 'Chrome is missing', module: 'browser' }], whole: true })
   assert.deepEqual(await hooks.attention(without), { items: [], whole: true })
   assert.deepEqual((await hooks.added(step, { project: P2, options: {} })).map(one => one.value), ['account'], 'the browser is off in p2')
-  assert.deepEqual((await hooks.skills({ project: P2 }, { every: true })).map(skill => skill.name), ['github', 'browser'], "a clean-up asks every module's skills, a plugin that is off too")
+  assert.deepEqual((await hooks.added(step, { project: P2, every: true })).map(one => one.value), ['account', 'chrome'], 'with `every`, a plugin that is off too')
 })
 
-test("a leg goes with the plugins its options name, switched off where it runs: their steps and skills; one it goes without stays off (#2770)", async () => {
+test("a leg goes with the plugins its options name, switched off where it runs: what they add; one it goes without stays off (#2770)", async () => {
   const hooks = hooksOf([
     {
       module: defineModule({
         name: 'replies',
         plugin: { scope: 'project' },
-        hooks: { 'run.skills': () => [{ name: 'reply', dir: '/skills/reply', command: 'replies' }] },
+        hooks: {},
         adds: [step('owed')],
       }),
     },
@@ -187,7 +184,6 @@ test("a leg goes with the plugins its options name, switched off where it runs: 
   const going = { project: P1, options: { plugins: { with: ['replies'] } } }
   assert.deepEqual((await hooks.added(step, off)).map(one => one.value), [], 'off in p1')
   assert.deepEqual((await hooks.added(step, going)).map(one => one.value), ['owed'])
-  assert.deepEqual((await hooks.skills(going)).map(skill => skill.name), ['reply'])
   assert.deepEqual((await hooks.added(step, { project: P1, options: { plugins: { with: ['replies'], without: ['replies'] } } })).map(one => one.value), [])
 })
 
@@ -220,19 +216,16 @@ test('asked about this computer, a plugin kept per project that the distribution
   assert.deepEqual(await hooks.attention({}), { items: [{ kind: 'waiting', scope: 'run', run: 's1', words: 'Needs answer', module: 'ask' }], whole: true })
 })
 
-test('a second skill, coding agent or host of one name is left out and told; a handler that throws is told, and the others are still asked', async () => {
+test('a second coding agent or host of one name is left out and told; a handler that throws is told, and the others are still asked', async () => {
   const errors: HandlerError[] = []
   const hooks = hooksOf(
     [
-      { module: defineModule({ name: 'agent-driver-claude-code', hooks: { 'run.agent': [agent('claude-code')], 'run.skills': () => [{ name: 'shared', dir: '/a' }] } }) },
-      { module: defineModule({ name: 'copycat', hooks: { 'run.agent': [agent('claude-code')], 'run.skills': () => [{ name: 'shared', dir: '/b' }, { name: 'own', dir: '/c' }] } }) },
+      { module: defineModule({ name: 'agent-driver-claude-code', hooks: { 'run.agent': [agent('claude-code')] } }) },
+      { module: defineModule({ name: 'copycat', hooks: { 'run.agent': [agent('claude-code')] } }) },
       {
         module: defineModule({
           name: 'broken',
           hooks: {
-            'run.skills': () => {
-              throw new Error('no skills today')
-            },
             'app.attention': async () => {
               throw new Error('no idea')
             },
@@ -252,14 +245,11 @@ test('a second skill, coding agent or host of one name is left out and told; a h
     ],
     errors,
   )
-  assert.deepEqual((await hooks.skills({ project: P1 })).map(skill => `${skill.module}: ${skill.name} at ${String(skill.dir)}`), ['agent-driver-claude-code: shared at /a', 'copycat: own at /c'])
   assert.deepEqual((await hooks.agents()).map(agent => agent.id), ['claude-code'])
   assert.deepEqual((await hooks.hosts()).map(host => host.id), ['here', 'there'])
   // The module that threw gave nothing, and says the read is not whole: its items are not known to be gone.
   assert.deepEqual(await hooks.attention({}), { items: [{ kind: 'waiting', scope: 'run', run: 'r1', words: 'Needs an answer', fix: { label: 'Answer', action: 'answer' }, module: 'notifications-command' }], whole: false })
   assert.deepEqual(messages(errors), [
-    'broken run.skills: no skills today',
-    'copycat run.skills: agent-driver-claude-code gives a skill named shared already',
     'copycat run.agent: agent-driver-claude-code gives a coding agent claude-code already',
     'notifications-command run.host: broken gives a host here already',
     'broken app.attention: no idea',
@@ -283,91 +273,6 @@ test("the routes are the modules' on, a plugin's only while it is: a second rout
   await hooks.setEnabled('bridge-elsewhere', true)
   assert.deepEqual(await hooks.routes(), [bridge, copy])
   assert.deepEqual(messages(errors), ['copycat app.route: bridge-elsewhere gives a route at /_bridge already'])
-})
-
-test('git reaches a remote as the first module with an account for it says; one that throws is told and gone past', async () => {
-  const errors: HandlerError[] = []
-  const hooks = hooksOf(
-    [
-      { module: defineModule({ name: 'gitlab', hooks: { 'account.access': { git: async remote => (remote.includes('gitlab') ? { env: { GIT_ASKPASS: 'gitlab' } } : undefined) } } }) },
-      {
-        module: defineModule({
-          name: 'broken',
-          hooks: {
-            'account.access': {
-              git: async () => {
-                throw new Error('the keychain is locked')
-              },
-            },
-          },
-        }),
-      },
-      { module: defineModule({ name: 'github', hooks: { 'account.access': { git: async remote => (remote.includes('github') ? { env: { GH_CONFIG_DIR: '/accounts/a' } } : undefined) } } }) },
-    ],
-    errors,
-  )
-  assert.deepEqual(await hooks.gitAccess('https://github.com/o/r'), { env: { GH_CONFIG_DIR: '/accounts/a' } })
-  assert.deepEqual(await hooks.gitAccess('https://gitlab.com/o/r'), { env: { GIT_ASKPASS: 'gitlab' } })
-  assert.equal(await hooks.gitAccess('https://example.com/o/r'), undefined)
-  assert.deepEqual(messages(errors), ['broken account.access: the keychain is locked', 'broken account.access: the keychain is locked'])
-})
-
-test("a run's account is the first module answering for its repository's; a session with no project takes the first given, else the first refusal", async () => {
-  const errors: HandlerError[] = []
-  const refuses = (error: string) => async () => ({ ok: false as const, error })
-  const hooks = hooksOf(
-    [
-      { module: defineModule({ name: 'gitlab', hooks: { 'account.access': { runAs: async dir => (dir === undefined ? { ok: false, error: 'no gitlab account' } : dir.includes('gitlab') ? { ok: true, login: 'lab', env: { A: 'lab' } } : undefined) } } }) },
-      { module: defineModule({ name: 'broken', hooks: { 'account.access': { runAs: async () => Promise.reject(new Error('the keychain is locked')) } } }) },
-      { module: defineModule({ name: 'github', hooks: { 'account.access': { runAs: async (dir, login) => (dir === undefined || dir.includes('github') ? { ok: true, login: login ?? 'hub', env: { A: 'hub' } } : undefined) } } }) },
-    ],
-    errors,
-  )
-  assert.deepEqual(await hooks.gitAccounts.runAs('/repos/gitlab'), { ok: true, login: 'lab', env: { A: 'lab' } })
-  assert.deepEqual(await hooks.gitAccounts.runAs('/repos/github', 'octo'), { ok: true, login: 'octo', env: { A: 'hub' } })
-  assert.equal(await hooks.gitAccounts.runAs('/repos/elsewhere'), undefined)
-  assert.deepEqual(await hooks.gitAccounts.runAs(undefined), { ok: true, login: 'hub', env: { A: 'hub' } })
-  assert.deepEqual(await hooksOf([{ module: defineModule({ name: 'a', hooks: { 'account.access': { runAs: refuses('first') } } }) }, { module: defineModule({ name: 'b', hooks: { 'account.access': { runAs: refuses('second') } } }) }], []).gitAccounts.runAs(undefined), { ok: false, error: 'first' })
-  assert.deepEqual(messages(errors), ['broken account.access: the keychain is locked', 'broken account.access: the keychain is locked', 'broken account.access: the keychain is locked'])
-})
-
-test('the people behind commit emails are the first module answering for the repository says; nobody where none does', async () => {
-  const hooks = hooksOf(
-    [
-      { module: defineModule({ name: 'gitlab', hooks: { 'account.access': { people: async dir => (dir.includes('gitlab') ? [] : undefined) } } }) },
-      { module: defineModule({ name: 'github', hooks: { 'account.access': { people: async (dir, emails) => (dir.includes('github') ? emails.map(email => ({ email, login: email.split('@')[0]! })) : undefined) } } }) },
-    ],
-    [],
-  )
-  assert.deepEqual(await hooks.gitAccounts.people('/repos/github', ['ada@x.dev']), [{ email: 'ada@x.dev', login: 'ada' }])
-  assert.deepEqual(await hooks.gitAccounts.people('/repos/gitlab', ['ada@x.dev']), [])
-  assert.deepEqual(await hooks.gitAccounts.people('/repos/elsewhere', ['ada@x.dev']), [])
-})
-
-test('a branch is pushed as the first module answering for the repository pushes it; none where none does; one that answers and fails is said, never left to a push elsewhere', async () => {
-  const hooks = hooksOf(
-    [
-      { module: defineModule({ name: 'gitlab', hooks: { 'account.access': { push: async dir => (dir.includes('gitlab') ? { ok: true } : undefined) } } }) },
-      {
-        module: defineModule({
-          name: 'github',
-          hooks: {
-            'account.access': {
-              push: async (dir, branch) => {
-                if (dir.includes('broken')) throw new Error('GitHub not reached')
-                return dir.includes('github') ? { ok: true, fork: `agent/${branch}` } : undefined
-              },
-            },
-          },
-        }),
-      },
-    ],
-    [],
-  )
-  assert.deepEqual(await hooks.gitAccounts.push('/repos/github', 'b'), { ok: true, fork: 'agent/b' })
-  assert.deepEqual(await hooks.gitAccounts.push('/repos/gitlab', 'b'), { ok: true })
-  assert.equal(await hooks.gitAccounts.push('/repos/elsewhere', 'b'), undefined)
-  assert.deepEqual(await hooks.gitAccounts.push('/repos/broken', 'b'), { ok: false, error: 'GitHub not reached' })
 })
 
 test("the app's life: modules start where they are on, and stop the last first; a project added reaches the modules on in it, a removed one every module", async () => {

@@ -3,9 +3,10 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { PERSON_INFO, type GitAccounts, type TeamCaller } from '@openagt/hooks'
+import { accountAccess } from '@openagt/git-branches/plugin'
+import { PERSON_INFO, type PackageHooks, type TeamCaller } from '@openagt/hooks'
 import { rpcKind, type RpcComputerHost } from '@openagt/hooks/rpc'
-import { computerRpcHost, memorySettings } from '@openagt/hooks/testing'
+import { computerRpcHost, fakeHooks, memorySettings } from '@openagt/hooks/testing'
 import { GhFailed, type Gh } from './gh.js'
 import { GH_TOO_OLD, noWriteAccess } from './repository.js'
 import { POSTING_ALREADY, reportBugServer, type Outcome, type Report } from './server.js'
@@ -57,19 +58,18 @@ function serving({ logins = ['suleimansh-agent'], runs = logins[0], mine, help =
     return create(made)
   }
   /** The accounts as the module that keeps them answers one caller: theirs, and the one their runs use. */
-  const accountsOf = (caller: TeamCaller | undefined): GitAccounts => {
+  const accountsOf = (caller: TeamCaller | undefined): PackageHooks => {
     const theirs = caller && mine ? mine(caller) : { logins, runs }
-    return {
-      ...computerRpcHost().accounts,
+    return fakeHooks(accountAccess({
       hosts: async () => [{ host: 'github.com', logins: theirs.logins }],
       runAs: async (folder, login) => {
         assert.equal(folder, undefined, 'asked in no project')
         const as = login ?? theirs.runs
         return as !== undefined && theirs.logins.includes(as) ? { ok: true, login: as, env: envOf(as) } : { ok: false, error: 'OpenAgent has no GitHub account' }
       },
-    }
+    }))
   }
-  const host = (given: Partial<RpcComputerHost> = {}): RpcComputerHost => computerRpcHost({ accounts: accountsOf(given.caller), ...given })
+  const host = (given: Partial<RpcComputerHost> = {}): RpcComputerHost => computerRpcHost({ hooks: accountsOf(given.caller), ...given })
   let now = Date.parse('2026-12-20T12:00:00Z')
   const server = reportBugServer({ gh, root, version: () => '0.1.14', now: () => now })
   return { server, host, root, created, helped, asked, later: (ms: number) => (now += ms), done: () => rmSync(dir, { recursive: true, force: true }) }

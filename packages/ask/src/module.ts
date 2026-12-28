@@ -1,5 +1,6 @@
 import { defineModule, type AppAttention, type AttentionItem, type RunContext } from '@openagt/hooks'
 import { sessionStep } from '@openagt/sessions/plugin'
+import { runSkills } from '@openagt/skills/plugin'
 import { parseQuestion } from './question.js'
 
 // ask, a plugin kept per project (#2394), on until a person switches it off: how an agent asks the
@@ -57,9 +58,9 @@ const needsAnswer: AppAttention = async ({ waiting }) => {
 export default defineModule({
   name: 'ask',
   plugin: { scope: 'project', label: 'Ask', about: 'An agent asks you a question in the chat and waits for your answer.' },
-  hooks: {
-    'run.skills': ({ agent }) => (agent?.ownQuestionTool ? [] : [{ name: 'ask', dir: new URL('../', import.meta.url) }]),
-    'app.attention': needsAnswer,
-  },
-  adds: [sessionStep({ at: 'before-agent', name: 'ask the person', run: asks })],
+  hooks: { 'app.attention': needsAnswer },
+  adds: [
+    runSkills(({ agent }) => (agent?.ownQuestionTool ? [] : [{ name: 'ask', dir: new URL('../', import.meta.url) }])),
+    sessionStep({ at: 'before-agent', name: 'ask the person', run: asks }),
+  ],
 })

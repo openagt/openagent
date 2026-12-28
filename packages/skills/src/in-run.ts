@@ -5,11 +5,12 @@ import { HARNESS_SKILL_DIRS, linkSkillsInFolder, nodeGitRunner, OWN_SKILL, pathW
 import { type GitRunner, sessionsHome, worksInFolder, type RunContext } from '@openagt/hooks'
 import { installedIn, installedInForce, installedSkillsFolder } from './installed.js'
 import { leavingOut } from './left-out.js'
+import type { RunSkill } from './plugin.js'
 
 /**
  * Link a run's skills where its coding agent looks for them, once the run has where to work:
  * skills' part of a run, which sessions calls. They are the ones the run's modules give it
- * (`run.skills`): every core module's, and those of the plugins on in the project that the run does
+ * (`skills`, `skillsOf`): every core module's, and those of the plugins on in the project that the run does
  * not go without. Into a session's folder as they are; for a run in the project's own folder, into
  * the run's own; into a checkout beside the branches skill, hidden from git, with the project's own
  * skills the run leaves out taken out of this checkout alone. A checkout kept
@@ -29,10 +30,10 @@ import { leavingOut } from './left-out.js'
  * `.agents/skills`), linked beside them the same way, so the agent working on several repos has
  * each repo's skills: a skill of a name already there (the project's own, or a module's) wins.
  */
-export async function linkSkills(ctx: RunContext, git: GitRunner = nodeGitRunner(), installed: string = installedSkillsFolder()): Promise<void> {
+export async function linkSkills(ctx: RunContext, skills: readonly RunSkill[], git: GitRunner = nodeGitRunner(), installed: string = installedSkillsFolder()): Promise<void> {
   const workspace = ctx.workspace
   if (workspace === undefined) return
-  const given = [...(await Promise.all(ctx.skills.map(skillLink))), ...(await installedLinks(ctx, installed))]
+  const given = [...(await Promise.all(skills.map(skillLink))), ...(await installedLinks(ctx, skills, installed))]
   ctx.env['PATH'] = pathWithCommands(commandsOf([OWN_SKILL, ...given]), ctx.env['PATH'] ?? process.env['PATH'])
   // The first of a name is the one linked: a module's, or an installed one, before a copy's.
   const links = [...given, ...(await copySkills(ctx.id, sessionsHome()))]
@@ -43,10 +44,10 @@ export async function linkSkills(ctx: RunContext, git: GitRunner = nodeGitRunner
 }
 
 /** The installed skills the run gets, each linked to its folder in `folder`: one a module's skill already names is left to the module's. */
-async function installedLinks(ctx: RunContext, folder: string): Promise<SkillLink[]> {
+async function installedLinks(ctx: RunContext, skills: readonly RunSkill[], folder: string): Promise<SkillLink[]> {
   // Settings that cannot be read cost the run its installed skills alone, never the others.
   const installed = await installedIn(ctx.project, ctx.settings).catch(() => [])
-  const taken = new Set(ctx.skills.map(skill => skill.name))
+  const taken = new Set(skills.map(skill => skill.name))
   return installedInForce(installed, ctx.options.skills?.installed)
     .filter(skill => !taken.has(skill.name) && existsSync(join(folder, skill.name, 'SKILL.md')))
     .map(skill => ({ name: skill.name, dir: join(folder, skill.name) }))

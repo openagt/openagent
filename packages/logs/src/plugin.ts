@@ -1,4 +1,6 @@
 import { defineModule } from '@openagt/hooks'
+import { runSkills } from '@openagt/skills/plugin'
+import { readPeopleAhead } from './people-ahead.js'
 
 /**
  * logs, a plugin kept per project (#2394): the sessions, and looking back at them. Where its Enabled
@@ -9,5 +11,7 @@ import { defineModule } from '@openagt/hooks'
 export default defineModule({
   name: 'logs',
   plugin: { scope: 'project', label: 'Logs', about: 'Your sessions in the sidebar and on the Logs page, and agents look back at earlier ones.' },
-  hooks: { 'run.skills': () => [{ name: 'logs', dir: new URL('../', import.meta.url), command: 'logs' }] },
+  // Not waited for: the app starts without it.
+  hooks: { 'app.lifecycle': { started: app => void readPeopleAhead(app) } },
+  adds: [runSkills(() => [{ name: 'logs', dir: new URL('../', import.meta.url), command: 'logs' }])],
 })

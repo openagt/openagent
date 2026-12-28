@@ -4,8 +4,9 @@ import { execFileSync } from 'node:child_process'
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { accountAccess } from '@openagt/git-branches/plugin'
 import { PROJECT_COLORS, PROJECTS, type ProjectRef } from '@openagt/hooks'
-import { computerRpcHost, memorySettings } from '@openagt/hooks/testing'
+import { computerRpcHost, fakeHooks, memorySettings } from '@openagt/hooks/testing'
 import { about, addFolderToSearch, addFromAddress, addProject, browseFolder, changeIdentity, newProject, identityRights, removeFolderToSearch, removeProject, repoFolders } from './server.js'
 import { REPO_FOLDERS } from './list.js'
 
@@ -60,14 +61,14 @@ test('New project makes an empty repository in ~/projects/<name> and adds it; a 
 })
 
 test('what is no repository address is said so before anything is cloned', async () => {
-  const host = computerRpcHost({ gitAccess: async () => assert.fail('no account is asked for what is no address') })
+  const host = computerRpcHost({ hooks: fakeHooks(accountAccess({ git: async () => assert.fail('no account is asked for what is no address') })) })
   assert.deepEqual(await addFromAddress(host, { address: 'not an address' }), { ok: false, error: '"not an address" is not a repository\'s address. One looks like github.com/you/project.' })
 })
 
 test('an address asked for while another repository of the same name is still cloning gets an answer of its own (#3080)', async () => {
   const asked: string[] = []
   // The clone never starts: whose account reads the repository is still being looked up.
-  const host = computerRpcHost({ gitAccess: (url: string) => (asked.push(url), new Promise(() => {})) })
+  const host = computerRpcHost({ hooks: fakeHooks(accountAccess({ git: url => (asked.push(url), new Promise(() => {})) })) })
   const add = (address: string) => addFromAddress(host, { address, waitMs: 1 })
   assert.deepEqual(await add('github.com/brillout/skills'), { waiting: true })
   assert.deepEqual(await add('github.com/openagt/skills'), { waiting: true })

@@ -2,7 +2,7 @@ import { readFile, realpath, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { nodeGitRunner } from './git.js'
-import type { GitRunner, RunSkill } from '@openagt/hooks'
+import type { GitRunner } from '@openagt/hooks'
 import { packageBins, readManifest } from './package-bins.js'
 import { excludeFromGit } from './git-exclude.js'
 import { nodeLinkFs } from './worktree-deps.js'
@@ -47,11 +47,11 @@ export interface SkillLink {
 }
 
 /**
- * A module's skill (`run.skills`), as it is linked: its folder, and, for one that teaches a
+ * A module's skill, as it is linked: its folder, and, for one that teaches a
  * command, the package it is in with that command, which the agent is given on its PATH
  * (`command-link.ts`). One whose package has no such command is linked without it.
  */
-export async function skillLink(skill: RunSkill): Promise<SkillLink> {
+export async function skillLink(skill: { name: string; dir: string | URL; command?: string }): Promise<SkillLink> {
   const given = resolve(typeof skill.dir === 'string' ? skill.dir : fileURLToPath(skill.dir))
   const dir = await realpath(given).catch(() => given)
   if (skill.command === undefined) return { name: skill.name, dir }

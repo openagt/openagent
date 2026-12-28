@@ -723,7 +723,7 @@ export interface OptionPlaces {
   /**
    * The project picker's entries beside the registered projects: the repos on this computer that
    * are not projects yet, and the repos a module's accounts reach, which a pick adds as a project,
-   * cloned as the account that reaches it (`account.access`). The picker leaves out a repo at an
+   * cloned as the account that reaches it. The picker leaves out a repo at an
    * address that is on this computer already.
    */
   'composer.where': {

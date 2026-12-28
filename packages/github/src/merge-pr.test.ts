@@ -4,7 +4,8 @@ import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { excludeFromGit, nodeGitRunner } from '@openagt/git-branches'
-import { rpcHost, runSummary } from '@openagt/hooks/testing'
+import { accountAccess } from '@openagt/git-branches/plugin'
+import { fakeHooks, rpcHost, runSummary } from '@openagt/hooks/testing'
 import type { GhRunner } from './gh.js'
 import { cliWiring } from './host-accounts.js'
 import { mergePr, pullRequest } from './server.js'
@@ -70,7 +71,7 @@ test("Merge PR on a request that is green already merges it, and the project's f
     cliWiring.deps = { gh, git, env: { XDG_CONFIG_HOME: '/cfg', GH_CONFIG_DIR: '/cfg/openagent-github/octo' } }
 
     const found = runSummary({ id: RUN, status: 'done', startedAt: '2026-12-03T13:24:49.737Z', endedAt: '2026-12-03T13:25:51.322Z', branch: 'agent-footer', facts: { 'git-branches': { baseCommit: base } }, pr: { number: 8, url: URL } })
-    const host = rpcHost({ root: folder, runs: async () => [found], gitAccess: async () => ({ env: reach }), record: async () => {} })
+    const host = rpcHost({ root: folder, runs: async () => [found], hooks: fakeHooks(accountAccess({ git: async () => ({ env: reach }) })), record: async () => {} })
 
     assert.deepEqual(await mergePr(host, { agentId: RUN }), { ok: true, said: 'Merged PR #8.' })
     assert.equal((await plain(['rev-parse', 'HEAD'], folder)).trim(), (await plain(['rev-parse', 'HEAD'], github)).trim(), 'the folder has the merge')
@@ -116,7 +117,7 @@ test("an earlier request of the session's, by its number, offers its own merge a
     const RUN2 = '2026-12-06T01-07-12-057Z'
     const pr = (number: number) => ({ number, url: `https://github.com/o/r/pull/${number}` })
     const found = runSummary({ id: RUN2, status: 'done', startedAt: '2026-12-06T01:07:12.057Z', endedAt: '2026-12-06T01:30:00.000Z', branch: 'agent-second-task', pr: pr(2516), earlierPrs: [pr(2515)] })
-    const host = rpcHost({ root: folder, runs: async () => [found], gitAccess: async () => ({ env: reach }), record: async () => {} })
+    const host = rpcHost({ root: folder, runs: async () => [found], hooks: fakeHooks(accountAccess({ git: async () => ({ env: reach }) })), record: async () => {} })
 
     const offered = await pullRequest(host, { agentId: RUN2, pr: 2515 })
     assert.equal(offered.pr?.number, 2515)

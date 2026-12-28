@@ -13,7 +13,8 @@ import { changedInFolder } from './in-folder.js'
 import { readFolderHandoff, readHandoff, sessionCopies, copyRepos, workAt, type CopyRepo, type Handoff } from './handoff.js'
 import { mergeBranch } from './merge.js'
 import { branchesOnOrigin } from './origin-branches.js'
-import { originGit } from './origin-git.js'
+import { originGit, type ReachRemote } from './origin-git.js'
+import { gitAccountsOf } from './plugin.js'
 import { pushBranchByName } from './push.js'
 import { currentBranch, deleteBranch, isWorktreeRoot, worktreeSize } from './worktree.js'
 
@@ -25,7 +26,7 @@ import { currentBranch, deleteBranch, isWorktreeRoot, worktreeSize } from './wor
 // The session's menu offers Remove worktree for a checkout the run kept. The row above the box
 // says, and in the launcher picks, the branch a run starts from; and a project's folder behind its
 // remote is brought up. Every talk with a remote goes as an account of OpenAgent's
-// (`RpcHost.gitAccess`), never the person's own login.
+// (`gitAccountsOf`), never the person's own login.
 
 export type { Handoff, HandoffCommit, HandoffFile } from './handoff.js'
 export type { StartFrom } from '@openagt/hooks'
@@ -144,7 +145,7 @@ export const committing = read(async (host: RpcHost, { agentId }: { agentId: str
 /**
  * Publish the run's branch, or a copy's: pushed to origin under the clean rule (what is pushed is
  * what is committed), as an account of OpenAgent's. A branch only origin has is already there. The
- * module answering for origin's git host pushes it where its account pushes (`account.access`'s
+ * module answering for origin's git host pushes it where its account pushes (`accountAccess`'s
  * `push`), as its own Open PR does: an account that cannot write to the project pushes to its fork.
  */
 export const push = act(async (host: RpcHost, { agentId, repo }: { agentId: string; repo?: string }): Promise<Pressed> => {
@@ -152,10 +153,10 @@ export const push = act(async (host: RpcHost, { agentId, repo }: { agentId: stri
   if ('refused' in ended) return ended.refused
   const at = await workAt(host.root, agentId, ended.run, repo)
   if (at?.branch === undefined) return { ok: false, error: 'This session recorded no branch to push.' }
-  const git = await originGit(at.cwd, host.gitAccess)
+  const git = await originGit(at.cwd, gitAccountsOf(host.hooks).git)
   if (!git) return { ok: false, error: 'OpenAgent has no account to push this branch as: add one in Settings › Accounts.' }
   const act = repo !== undefined ? `${repo}'s branch pushed` : 'Branch pushed'
-  const byHost = await host.accounts.push(at.cwd, at.branch)
+  const byHost = await gitAccountsOf(host.hooks).push(at.cwd, at.branch)
   if (byHost !== undefined) return noted(host, agentId, act, byHost.ok ? { ok: true, said: byHost.fork !== undefined ? `Pushed to ${byHost.fork}.` : 'Pushed.' } : { ok: false, error: `Could not push the branch: ${byHost.error}` })
   const pushed = await pushBranchByName(at.cwd, at.branch, git)
   return noted(host, agentId, act, pushed.ok ? { ok: true, said: 'Pushed.' } : { ok: false, error: `Could not push the branch: ${pushRefusalLine(at.branch, pushed)}` })
@@ -305,7 +306,7 @@ export const startPlaces = read(async (host: RpcHost, _input: object): Promise<S
  * first. `branches` is absent where origin could not be read.
  */
 export const startBranches = read(async (host: RpcHost, _input: object): Promise<{ branches?: string[]; local?: string[] }> => {
-  const git = await originGit(host.root, host.gitAccess)
+  const git = await originGit(host.root, gitAccountsOf(host.hooks).git)
   const [listed, main, own] = await Promise.all([git ? branchesOnOrigin(host.root, git) : undefined, originDefaultBranch(host.root), localBranches(host.root)])
   const branches = listed?.filter(branch => `origin/${branch}` !== main)
   // The folder's own branches that origin lacks: one never pushed is one to start from too.
@@ -338,7 +339,7 @@ export const repoBranches = read(async (host: RpcHost, { folder }: { folder: str
   const top = await checkoutRoot(folder).catch(() => undefined)
   if (top === undefined || (await realpath(top).catch(() => top)) !== (await realpath(folder).catch(() => folder))) return {}
   const main = (await originDefaultBranch(folder).catch(() => undefined))?.slice('origin/'.length)
-  const git = await originGit(folder, host.gitAccess)
+  const git = await originGit(folder, gitAccountsOf(host.hooks).git)
   const listed = git ? await branchesOnOrigin(folder, git) : undefined
   return { ...(main !== undefined ? { main } : {}), ...(listed ? { branches: listed.filter(branch => branch !== main) } : {}) }
 })
@@ -377,6 +378,6 @@ export const updateProjectFolder = act(async (host: RpcHost, _input: object): Pr
 })
 
 /** How far the project's folder is behind its remote's main branch, fetched first as an account of OpenAgent's; nothing when it is not. */
-export async function folderBehindOf(dir: string, reach: RpcHost['gitAccess'] | undefined, git: GitRunner = nodeGitRunner()) {
+export async function folderBehindOf(dir: string, reach: ReachRemote | undefined, git: GitRunner = nodeGitRunner()) {
   return readFolderBehind(dir, { git, origin: await originGit(dir, reach, git) })
 }

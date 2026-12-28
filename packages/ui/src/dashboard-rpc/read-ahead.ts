@@ -4,7 +4,6 @@ import { onCodingAgents } from './agents.js'
 import { onAttention } from './attention.js'
 import { onModules } from './modules.js'
 import { onProjects } from './projects.js'
-import { onPeople } from './people.js'
 import { onModuleAgents, onOverview, onWaiting } from './reads.js'
 import { contextProjects } from './context.js'
 
@@ -26,13 +25,7 @@ export async function readAhead(people: readonly (TeamCaller | undefined)[]): Pr
   for (const person of people) await asCaller(person, () => Promise.allSettled([...FIRST_READS.map(async read => read()), runsOfEachProject()]))
 }
 
-/** Each project's runs, and who their people are at its git host, a question to the host per person: what a list of its sessions shows. */
+/** Each project's runs: what a list of its sessions shows. */
 async function runsOfEachProject(): Promise<void> {
-  const projects = await contextProjects().list()
-  await Promise.allSettled(
-    projects.map(async project => {
-      const people = new Set((await onModuleAgents(project.id)).flatMap(run => run.person ?? []))
-      await onPeople(project.id, [...people])
-    }),
-  )
+  await Promise.allSettled((await contextProjects().list()).map(project => onModuleAgents(project.id)))
 }

@@ -13,6 +13,7 @@ import { sessionStep } from '../plugin.js'
 import { githubModule } from '@openagt/github/module'
 import skills from '@openagt/skills/module'
 import projects from '@openagt/projects/module'
+import { runSkills } from '@openagt/skills/plugin'
 import sessions from './module.js'
 import { git } from './test-repo.js'
 import { EMPTY_KEPT_MS, sweep } from './sweep.js'
@@ -165,15 +166,16 @@ const PLUGINS: DistributionEntry[] = await (async () => {
   }
   const [logs, ask] = [await skill('logs'), await skill('ask')]
   return [
-    { module: { name: 'logs', plugin: { scope: 'project' }, hooks: { 'run.skills': () => [{ name: 'logs', dir: logs }] } }, on: true },
+    { module: { name: 'logs', plugin: { scope: 'project' }, hooks: {}, adds: [runSkills(() => [{ name: 'logs', dir: logs }])] }, on: true },
     {
       module: {
         name: 'ask',
         plugin: { scope: 'project' },
-        hooks: {
-          'run.skills': ({ agent }) => (agent?.ownQuestionTool ? [] : [{ name: 'ask', dir: ask }]),
-        },
-        adds: [sessionStep({ at: 'before-agent', name: 'ask the person', run: ctx => void (ctx.asking = { questionIn: text => (text.includes(QUESTION.trim()) ? SHIP_IT : undefined) }) })],
+        hooks: {},
+        adds: [
+          runSkills(({ agent }) => (agent?.ownQuestionTool ? [] : [{ name: 'ask', dir: ask }])),
+          sessionStep({ at: 'before-agent', name: 'ask the person', run: ctx => void (ctx.asking = { questionIn: text => (text.includes(QUESTION.trim()) ? SHIP_IT : undefined) }) }),
+        ],
       },
       on: true,
     },

@@ -7,10 +7,11 @@ import { nodeGitRunner } from '@openagt/git-branches'
 import { issueAssignedAgents, pullRequestMerged } from '@openagt/github/plugin'
 import { dataScopeAt } from '@openagt/hooks'
 import { dataDir, writeFileWhole } from '@openagt/local-data'
+import { runSkills } from '@openagt/skills/plugin'
 import plugin from './plugin.js'
 
 test('the tickets give their runs their skill and the queue\'s, each with its command, and the commands about them, each a folder holding its SKILL.md', async () => {
-  const skills = await plugin.hooks['run.skills']!({})
+  const skills = await runSkills.of(plugin)[0]!({})
   assert.deepEqual(
     skills.map(skill => [skill.name, skill.command]),
     [['tickets', 'tickets'], ['queue', 'queue'], ['plan', undefined], ['plan-tickets', undefined], ['triage', undefined], ['update-tickets', undefined], ['suggest-tickets-to-work-on', undefined], ['work-queue', undefined]],

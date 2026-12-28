@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { type AttentionItem, type RunQuestion, type WaitingRun } from '@openagt/hooks'
 import { fakeApp, fakeRun } from '@openagt/hooks/testing'
 import { sessionStep } from '@openagt/sessions/plugin'
+import { runSkills } from '@openagt/skills/plugin'
 import ask, { NEEDS_ANSWER, PERSON_ANSWERS } from './module.js'
 
 // The module: its skill, for an agent with no question tool of its own; its step, which has a run
@@ -12,7 +13,7 @@ const QUESTION: RunQuestion = { id: '2026-11-19T10:00:00.000Z', title: 'Which da
 
 test('a plugin kept per project; its skill goes to an agent that has no question tool of its own', async () => {
   assert.equal(ask.plugin?.scope, 'project')
-  const skills = ask.hooks['run.skills']!
+  const skills = runSkills.of(ask)[0]!
   const [skill] = await skills({ agent: { id: 'codex' } })
   assert.equal(skill?.name, 'ask')
   assert.equal(new URL('SKILL.md', skill!.dir).pathname.endsWith('/ask/SKILL.md'), true, 'the skill is the package\'s own SKILL.md')

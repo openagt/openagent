@@ -1,4 +1,5 @@
 import { defineModule } from '@openagt/hooks'
+import { runSkills } from '@openagt/skills/plugin'
 
 /**
  * designs, a beta plugin kept per project: the mocks and designs agents make, kept in the
@@ -10,7 +11,6 @@ import { defineModule } from '@openagt/hooks'
 export default defineModule({
   name: 'designs',
   plugin: { scope: 'project', label: 'Designs', about: 'Beta. Agents make mocks as designs, with options to pick from: a Designs page, and a Designs tab in a session.' },
-  hooks: {
-    'run.skills': () => [{ name: 'designs', dir: new URL('../', import.meta.url), command: 'designs' }],
-  },
+  hooks: {},
+  adds: [runSkills(() => [{ name: 'designs', dir: new URL('../', import.meta.url), command: 'designs' }])],
 })

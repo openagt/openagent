@@ -4,7 +4,9 @@ import { mkdir, mkdtemp, readFile, readdir, rm, stat, symlink, writeFile } from 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { cleanup } from './cleanup.js'
-import type { AppContext } from '@openagt/hooks'
+import { createHooks } from '@openagt/hooks'
+import { fakeApp, memoryStore } from '@openagt/hooks/testing'
+import { runSkills } from '@openagt/skills/plugin'
 import sessions from './module.js'
 import { acquireRunLock, releaseRunLock, runStderrPath } from './run-lock.js'
 import { git, removeRepo, testRepo } from './test-repo.js'
@@ -106,7 +108,9 @@ test('a project taken off the list with its files: the module removes what the f
   const removed = sessions.hooks['app.lifecycle']!.projectRemoved!
   const project = { id: 'repo-1', dir: repo, name: 'repo' }
   const asked: unknown[] = []
-  const app = { skills: async (...args: unknown[]) => (asked.push(args), []) } as unknown as AppContext
+  // A plugin that is off: its skills' links may be there from when it was on.
+  const off = { name: 'browser', plugin: { scope: 'project' as const }, hooks: {}, adds: [runSkills(args => (asked.push(args), []))] }
+  const app = fakeApp({ hooks: createHooks([{ module: off }], { store: memoryStore() }) })
   try {
     await ranOnce(repo, 'r1')
     assert.equal(await removed(project, app, { files: false }), undefined)
@@ -117,7 +121,7 @@ test('a project taken off the list with its files: the module removes what the f
 
     await releaseRunLock(repo, 'r2', process.pid)
     assert.deepEqual(await removed(project, app, { files: true }), { removed: ['.agent-runner/runs', '.agent-runner'], kept: [] })
-    assert.deepEqual(asked, [[{ project }, { every: true }]], "every module's skills are asked, for the rules hiding their links")
+    assert.deepEqual(asked, [{ project }], "every module's skills are asked, a plugin's that is off too, for the rules hiding their links")
   } finally {
     await removeRepo(repo)
   }
@@ -127,7 +131,7 @@ test('a project is not taken off the list while a run\'s process holds its lock 
   const repo = await testRepo()
   const refuse = sessions.hooks['app.lifecycle']!.refuseRemoval!
   const project = { id: 'repo-1', dir: repo, name: 'repo' }
-  const app = {} as AppContext
+  const app = fakeApp()
   try {
     assert.equal(await refuse(project, app), undefined, 'no run ever ran here')
     await ranOnce(repo, 'r1')

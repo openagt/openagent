@@ -56,7 +56,8 @@
     "@openagt/github": "workspace:*",
     "@openagt/hooks": "workspace:*",
     "@openagt/local-data": "workspace:*",
-    "@openagt/projects": "workspace:*"
+    "@openagt/projects": "workspace:*",
+    "@openagt/skills": "workspace:*"
   },
   "devDependencies": {
     "@openagt/ui-renderer-markdown": "workspace:*",

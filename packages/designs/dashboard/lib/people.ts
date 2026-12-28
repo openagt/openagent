@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { usePerson, usePolled, type ModuleHost, type ModuleHostPerson } from '@openagt/ui/module'
 import type { Comment, Writer } from '../../src/thread.js'
+import { designsClient } from './client.js'
 import { commentSessions, useSessions, type Sessions } from './list.js'
 
 // Who wrote in a design's threads, as the sidebar's Log shows people and sessions: a person by
@@ -25,7 +26,7 @@ export function usePeople(host: ModuleHost, projectId: string, comments: readonl
   const sessions = useSessions(host, projectId, [...(maker !== undefined ? [maker] : []), ...commentSessions(comments)])
   const emails = [...new Set(comments.flatMap(comment => [comment.by, ...comment.replies.filter(reply => !reply.agent).map(reply => reply.by)]).flatMap(by => (by.email && !by.avatar ? [by.email.toLowerCase()] : [])))].sort()
   const key = emails.join(',')
-  const { value: accounts } = usePolled<ModuleHostPerson[]>(key === '' ? null : () => host.people(projectId, key.split(',')), [], PICTURES_EVERY_MS, [projectId, key], 'previous')
+  const { value: accounts } = usePolled<ModuleHostPerson[]>(key === '' ? null : () => designsClient(host).people(projectId, { emails: key.split(',') }), [], PICTURES_EVERY_MS, [projectId, key], 'previous')
   const { person: me } = usePerson()
   const pictures = useMemo(() => Object.fromEntries(accounts.flatMap(account => (account.avatar ? [[account.email.toLowerCase(), account.avatar] as const] : []))), [accounts])
   return { sessions, pictures, me: me ?? undefined }

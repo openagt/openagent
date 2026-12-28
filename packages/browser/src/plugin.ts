@@ -1,4 +1,5 @@
 import { defineModule } from '@openagt/hooks'
+import { runSkills } from '@openagt/skills/plugin'
 
 /**
  * browser, a plugin kept per project (#2394): a headless Chrome the agent drives. Where its Enabled
@@ -7,5 +8,6 @@ import { defineModule } from '@openagt/hooks'
 export default defineModule({
   name: 'browser',
   plugin: { scope: 'project', label: 'Browser', about: 'Agents open and click web pages, and you watch live.' },
-  hooks: { 'run.skills': () => [{ name: 'browser', dir: new URL('../', import.meta.url), command: 'browser' }] },
+  hooks: {},
+  adds: [runSkills(() => [{ name: 'browser', dir: new URL('../', import.meta.url), command: 'browser' }])],
 })

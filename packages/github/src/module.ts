@@ -1,7 +1,9 @@
 import { homedir } from 'node:os'
 import { nodeGitRunner } from '@openagt/git-branches'
-import { callerNow, sameLogin, remoteHostOf, defineModule, runName, worksInFolder, type AppContext, type AttentionItem, type GitAccess, type ModuleDefinition, type PullRequestCheck, type PullRequestRead, type RunAccount, type RunSummary } from '@openagt/hooks'
+import { accountAccess, type GitAccess, type RunAccount } from '@openagt/git-branches/plugin'
+import { callerNow, sameLogin, remoteHostOf, defineModule, runName, worksInFolder, type AppContext, type AttentionItem, type ModuleDefinition, type PullRequestCheck, type PullRequestRead, type RunSummary } from '@openagt/hooks'
 import { COMPUTER, localStore, type Store } from '@openagt/local-data'
+import { runSkills } from '@openagt/skills/plugin'
 import { cachedChecks, cachedOpenPrs, cachedPrStates, checksRead, keepMerged, mergeLookup, onPrMerged, openedByAccount, readNamed, requestsRead, runRequestsOpen, type GitHostRequest, type OpenPr } from './pulls.js'
 
 export type { OpenPr } from './pulls.js'
@@ -19,7 +21,7 @@ import { pushAsAccount } from './publish.js'
 import { NO_ACCOUNT, accountNamed, tokenOf } from './working-account.js'
 
 /**
- * github, the module (#2394): its accounts outside a run (`account.access`): the one git work goes
+ * github, the module (#2394): its accounts outside a run (`accountAccess`): the one git work goes
  * as on GitHub (a push or a fetch a person's press makes), where a person's push goes (its fork, for
  * an account that cannot write to the project), whether a run could work as one before it starts,
  * and the people GitHub knows behind a project's commit emails. Its skill, with the command it
@@ -188,21 +190,6 @@ export function githubModule(deps: GithubDeps = {}): ModuleDefinition {
           if (stopped?.caughtUp) await keepWatched(store, now()).catch(() => {})
         },
       },
-      'account.access': {
-        git: async remote => (remoteHostOf(remote) === HOST ? reach() : undefined),
-        hosts: hostAccounts,
-        mergeCommit: async (dir, branch, number) => ((await onGithub(dir)) ? mergeLookup(dir, branch, number) : undefined),
-        // A session with no project is asked in the person's home folder: its folder is on no host, and the sessions home is not made before its first session.
-        runAs: async (dir, login) => (dir === undefined ? runAs(homedir(), login) : (await onGithub(dir)) ? runAs(dir, login) : undefined),
-        people: async (dir, emails) => ((await onGithub(dir)) ? people(dir, emails) : undefined),
-        // A person's Publish branch: where Open PR pushes, the account's fork where it cannot write to the project (publish.ts).
-        push: async (dir, branch) => {
-          if (!(await onGithub(dir))) return undefined
-          const access = await reach()
-          if (!access) return { ok: false, error: 'OpenAgent has no account to push this branch as: add one in Settings › Accounts.' }
-          return pushAsAccount(dir, branch, nodeGitRunner(access.env), cwd => forkFor(cwd, access.env))
-        },
-      },
       'app.attention': async (args, app) => {
         // No project: the sessions that have none. A request one opened from its copy of a project waits as that session's, as a project's session's does.
         if (args.project === undefined) {
@@ -235,9 +222,26 @@ export function githubModule(deps: GithubDeps = {}): ModuleDefinition {
         args.pullRequestsRead?.([...requestsRead(), ...open.map(pr => ({ url: pr.url, number: pr.number, state: pr.isDraft ? ('draft' as const) : ('open' as const), title: pr.title, ...(pr.headRefName !== undefined ? { branch: pr.headRefName } : {}) }))])
         return items
       },
-      // A session with no project too: it works on GitHub in its copies of repos (its pull requests, their comments) as a project's session does in its checkout.
-      'run.skills': async ({ project }) => (!project || (await onGithub(project.dir)) ? [{ name: 'github', dir: new URL('../', import.meta.url), command: 'github' }] : []),
     },
+    adds: [
+      accountAccess({
+        git: async remote => (remoteHostOf(remote) === HOST ? reach() : undefined),
+        hosts: hostAccounts,
+        mergeCommit: async (dir, branch, number) => ((await onGithub(dir)) ? mergeLookup(dir, branch, number) : undefined),
+        // A session with no project is asked in the person's home folder: its folder is on no host, and the sessions home is not made before its first session.
+        runAs: async (dir, login) => (dir === undefined ? runAs(homedir(), login) : (await onGithub(dir)) ? runAs(dir, login) : undefined),
+        people: async (dir, emails) => ((await onGithub(dir)) ? people(dir, emails) : undefined),
+        // A person's Publish branch: where Open PR pushes, the account's fork where it cannot write to the project (publish.ts).
+        push: async (dir, branch) => {
+          if (!(await onGithub(dir))) return undefined
+          const access = await reach()
+          if (!access) return { ok: false, error: 'OpenAgent has no account to push this branch as: add one in Settings › Accounts.' }
+          return pushAsAccount(dir, branch, nodeGitRunner(access.env), cwd => forkFor(cwd, access.env))
+        },
+      }),
+      // A session with no project too: it works on GitHub in its copies of repos (its pull requests, their comments) as a project's session does in its checkout.
+      runSkills(async ({ project }) => (!project || (await onGithub(project.dir)) ? [{ name: 'github', dir: new URL('../', import.meta.url), command: 'github' }] : [])),
+    ],
   })
 }
 

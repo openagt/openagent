@@ -43,6 +43,7 @@
   },
   "dependencies": {
     "@openagt/hooks": "workspace:*",
+    "@openagt/skills": "workspace:*",
     "@openagt/util-chrome": "workspace:*"
   },
   "devDependencies": {

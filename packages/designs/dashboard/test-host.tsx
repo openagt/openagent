@@ -19,6 +19,6 @@ export function listed(folder: string, design: Partial<Design> & { title: string
 
 /** A host of the designs' module, its server answering by `answer`, its runs `agents`. */
 export function designsHost(answer: (name: string, input: Record<string, unknown>) => unknown, agents: ModuleAgent[] = [], more: Partial<ModuleHost> = {}) {
-  const call = vi.fn(async (_projectId: string, name: string, input: object): Promise<ModuleCallResult> => ({ ok: true, output: answer(name, input as Record<string, unknown>) ?? (name === 'comments' ? [] : null) }))
+  const call = vi.fn(async (_projectId: string, name: string, input: object): Promise<ModuleCallResult> => ({ ok: true, output: answer(name, input as Record<string, unknown>) ?? (name === 'comments' || name === 'people' ? [] : null) }))
   return fakeHost('@openagt/designs', { call, agents: async () => agents, ...more })
 }

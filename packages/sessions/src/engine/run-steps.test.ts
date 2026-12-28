@@ -24,7 +24,7 @@ const unstarted = (started: { yes: boolean }): Driver => ({ id: 'fake', start: a
 
 test("a run's steps, in their order: its account, its project's repository, its checkout and skills, where its repos are, how it asks the person, the agent's turns, then where the work went, the record and the reclaim; a plugin's stand where they say", () => {
   const plugin = (at: SessionStepPlace): Given<SessionStep> => ({ module: 'a-plugin', plugin: '@me/a-plugin', value: { at, name: at, run: () => {} } })
-  const { work, finish } = stepsOf({ here: { standIns: {} } } as Leg, [plugin('end'), plugin('before-agent'), plugin('start')])
+  const { work, finish } = stepsOf({ here: { standIns: {} } } as Leg, [plugin('end'), plugin('before-agent'), plugin('start')], [])
   assert.deepEqual(work.map(step => step.name), [
     "work as the run's account",
     "work in the run's environment",

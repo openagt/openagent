@@ -1,10 +1,11 @@
-import { nodeGitRunner, originGit, originMainRefreshing, OWN_SKILL } from '@openagt/git-branches'
+import { gitAccountsOf, nodeGitRunner, originGit, originMainRefreshing, OWN_SKILL } from '@openagt/git-branches'
 import { isSkillName } from '@openagt/hooks'
-import { act, read, type RpcHost } from '@openagt/hooks/rpc'
+import { act, read, type ModuleOn, type RpcHost } from '@openagt/hooks/rpc'
 import { parseSkillAddress } from './fetch-skill.js'
 import { INSTALLED_SKILLS, installedIn, installSkill as install, removeSkill as remove, switchSkill as switchOn, updateSkill as update, type Installed, type InstalledSkill, type ProjectInstalledSkill, type Updated } from './installed.js'
 import { projectSkillNames } from './left-out.js'
 import { skillsOn, startBranch } from './on-branch.js'
+import { skillsOf } from './plugin.js'
 import { readProjectSkills } from './project-skills.js'
 import { standingOf, type SkillStanding } from './standing.js'
 
@@ -57,7 +58,7 @@ export interface SkillChoices {
  * (`originMainRefreshing`): a switch between sessions waits on no network for it.
  */
 async function launcherMain(host: RpcHost): Promise<string | undefined> {
-  const origin = await originGit(host.root, remote => host.gitAccess(remote))
+  const origin = await originGit(host.root, gitAccountsOf(host.hooks).git)
   const ref = await originMainRefreshing(host.root, { origin })
   return ref === undefined ? undefined : `refs/remotes/${ref}`
 }
@@ -70,14 +71,17 @@ async function launcherMain(host: RpcHost): Promise<string | undefined> {
  */
 export const skillChoices = read(async (host: RpcHost, input: { every?: boolean }): Promise<SkillChoices> => {
   const project = await host.project()
-  const [modules, own, installed] = await Promise.all([
-    host.modulesOn({ every: input.every === true }),
+  const every = input.every === true
+  const [modules, given, own, installed] = await Promise.all([
+    host.modulesOn({ every }),
+    skillsOf(host.hooks, project ? { project } : {}, { every }),
     project ? launcherMain(host).then(ref => projectSkillNames(host.root, undefined, ref)) : [],
     installedIn(project, host.settings).catch((): ProjectInstalledSkill[] => []),
   ])
+  const skillsIn = ({ name }: ModuleOn): string[] => given.filter(skill => skill.module === name).map(skill => skill.name)
   return {
-    core: modules.filter(module => !module.plugin).flatMap(module => module.skills),
-    plugins: modules.filter(module => module.plugin && (module.skills.length > 0 || module.inRuns)).map(module => ({ name: module.name, label: module.label, skills: module.skills })),
+    core: modules.filter(module => !module.plugin).flatMap(skillsIn),
+    plugins: modules.filter(module => module.plugin && module.inRuns).map(module => ({ name: module.name, label: module.label, skills: skillsIn(module) })),
     project: own,
     installed: installed.map(({ name, on }) => ({ name, on })),
   }
@@ -102,13 +106,13 @@ export const projectInstalled = read(async (host: RpcHost, _input: object): Prom
 
 /** The names no installed skill takes: every module's skill, on or off, and the branches skill every checkout has. */
 async function reservedNames(host: RpcHost): Promise<string[]> {
-  return [OWN_SKILL.name, ...(await host.modulesOn({ every: true })).flatMap(module => module.skills)]
+  return [OWN_SKILL.name, ...(await skillsOf(host.hooks, {}, { every: true })).map(skill => skill.name)]
 }
 
 /** Git as it reaches `address`'s repository: with the computer's account there when it has one, and never asking a person for a password. */
 async function gitFor(host: RpcHost, address: string) {
   const repo = parseSkillAddress(address)?.repo
-  const access = repo !== undefined ? await host.gitAccess(repo).catch(() => undefined) : undefined
+  const access = repo !== undefined ? await gitAccountsOf(host.hooks).git(repo) : undefined
   return nodeGitRunner({ ...access?.env, GIT_TERMINAL_PROMPT: '0' })
 }
 
