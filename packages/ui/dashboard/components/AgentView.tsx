@@ -128,7 +128,7 @@ export function AgentView({
   startedWith?: string | undefined
   /** A message continued this ended session (#959): it goes live again, on this page if it is still the one shown. */
   onContinued?: ((intent: string) => void) | undefined
-  /** The shell's Context, for the message box to send with the next message. */
+  /** The page's Context, for the message box to send with the next message. */
   contextSet?: ContextSet | undefined
   /** Leave this session after it is deleted (#1032) — back to the project home. */
   onDeleted?: (() => void) | undefined

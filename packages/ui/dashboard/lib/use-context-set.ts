@@ -1,10 +1,10 @@
 import { useState } from 'react'
 
 // The Context set (#492/#504): the file/repo paths the user picked to focus a run on,
-// with immutable add/toggle so React sees a fresh Set on each change. Owned by the shell so
-// the Start form's `#`/whole-repo picker and the right-rail file tree share one source of
-// truth, and a session's box sends it with the next message too; `reset()` clears it when the
-// selected project or session changes (its paths were picked there).
+// with immutable add/toggle so React sees a fresh Set on each change. Owned by the page
+// (`use-context-files.ts`) so the Start form's `#`/whole-repo picker and the right-rail file tree
+// share one source of truth, and a session's box sends it with the next message too; `reset()`
+// clears it when the selected project or session changes (its paths were picked there).
 export interface ContextSet {
   context: Set<string>
   add: (path: string) => void

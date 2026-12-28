@@ -78,9 +78,9 @@ export function StartAgentForm({
   projectName?: string | null | undefined
   /** `runsOn` names the host a run on one beside this computer goes to, for the "runs on <host>" marker. */
   onAgentStarted?: ((intent: string, agentId: string, runsOn?: string, picks?: StartPicks) => void) | undefined
-  /** The project's files for the `#` picker (#504), owned by the shell. */
+  /** The project's files for the `#` picker (#504), read by the page. */
   files: string[]
-  /** The Context set, shared with the Files pane's tree (#492), owned by the shell. */
+  /** The Context set, shared with the Files pane's tree (#492), owned by the page. */
   context: Set<string>
   /** Add a path to the Context (from an `@`/`#` mention). */
   addContext: (path: string) => void
