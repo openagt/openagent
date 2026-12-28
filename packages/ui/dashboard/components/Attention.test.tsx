@@ -1,10 +1,10 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import type { Attention } from '@openagt/hooks'
+import type { Attention } from '../../src/index.js'
 import { forgetRemembered } from '../lib/use-async.js'
 import { ModulesContext, mountedOf, type MountedAction } from '../lib/use-modules.js'
 
-// What a project needs (`app.attention` items about the project), under the box of its "New agent
+// What a project needs (`ui.attention` items about the project), under the box of its "New agent
 // session" page: each item's words in a quiet line, and its fix, a module's action (`attention.fix`).
 
 const attention = vi.hoisted(() => ({ onAttention: vi.fn() }))

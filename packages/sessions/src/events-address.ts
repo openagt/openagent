@@ -1,6 +1,6 @@
 // Where the page follows a session's events, and how each side knows the other is still there. Browser-safe.
 
-/** Where the app streams a session's events (`app.route`). */
+/** Where the app streams a session's events (`ui.routes`). */
 export const EVENTS_ROUTE = '/_session-events'
 
 /** Where the page follows the session `agentId`: of a project, or with none a session with no project; `from`, the place in its log of the first line the page holds. */

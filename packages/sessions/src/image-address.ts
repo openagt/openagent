@@ -9,7 +9,7 @@ import { IMAGE_MAX_BYTES } from '@openagt/agent-driver/browser'
  */
 export const IMAGE_CALL_INPUT = Math.ceil(IMAGE_MAX_BYTES / 3) * 4 + 1024
 
-/** Where the app serves the images kept on this computer (`app.route`): `/_images/<name>`. */
+/** Where the app serves the images kept on this computer (`ui.routes`): `/_images/<name>`. */
 export const IMAGES_ROUTE = '/_images'
 
 /** Where the page loads the image kept under `name`. */

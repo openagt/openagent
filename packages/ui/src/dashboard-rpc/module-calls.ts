@@ -1,7 +1,7 @@
 import { contextProjects, contextSessions, resolveProjectPath } from './context.js'
 import { findComputerModule, findModuleIn } from '../project-modules.js'
 import { callModuleFunction, computerHost, liveRoomOf, serverHost, type ComputerHostDeps, type ModuleCallResult } from '../dashboard/module-host.js'
-import { distributionHooks, projectRefAt, runRefAt } from '../distribution-hooks.js'
+import { distributionApp, projectRefAt, runRefAt } from '../distribution-hooks.js'
 import { SESSIONS_ID } from '../project-address.js'
 
 import type { ProjectRef, RunFacts } from '@openagt/hooks'
@@ -48,7 +48,7 @@ async function projectModule(projectId: string, pkg: string): Promise<{ ok: true
   if (!module) return { ok: false, error: `${pkg} is no module of this project` }
   if (!module.server) return { ok: false, error: `${pkg} has no server part` }
   const project = projectOnce(projectId, root)
-  const host = serverHost(root, await distributionHooks(), {
+  const host = serverHost(root, await distributionApp(), {
     ...COMPUTER,
     project,
     runs: async wanted => contextSessions().list(await project(), wanted),
@@ -71,7 +71,7 @@ const COMPUTER: ComputerHostDeps = {
   projects: async () => Promise.all((await contextProjects().list()).map(project => projectRefAt(project.id, project.path))),
 }
 
-/** The project `projectId` at `root`, as a hook is given it, read once for the call and only when asked: a session with no project is none. */
+/** The project `projectId` at `root`, as a module is given it, read once for the call and only when asked: a session with no project is none. */
 function projectOnce(projectId: string, root: string): () => Promise<ProjectRef | undefined> {
   let project: Promise<ProjectRef | undefined> | undefined
   return () => (project ??= projectId === SESSIONS_ID ? Promise.resolve(undefined) : projectRefAt(projectId, root))
@@ -100,5 +100,5 @@ async function callComputerModule(pkg: string, name: string, input: unknown): Pr
   const module = await findComputerModule(pkg).catch(() => undefined)
   if (!module) return { ok: false, error: `${pkg} is not this computer's` }
   if (!module.server) return { ok: false, error: `${pkg} has no server part` }
-  return callModuleFunction(module.server, name, computerHost(await distributionHooks(), COMPUTER), input)
+  return callModuleFunction(module.server, name, computerHost(await distributionApp(), COMPUTER), input)
 }

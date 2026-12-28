@@ -3,7 +3,8 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { PROFILES, type GithubFacts, type ProjectRef, type PullRequest, type PullRequestCheck, type RunSummary } from '@openagt/hooks'
 import { COMPUTER } from '@openagt/local-data'
-import { fakeApp, memorySettings, memoryStore } from '@openagt/hooks/testing'
+import { memorySettings, memoryStore } from '@openagt/hooks/testing'
+import { fakeApp } from '@openagt/ui/testing'
 import { homedir, tmpdir } from 'node:os'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -269,7 +270,7 @@ test("a session sent one task after another waits on the person with each reques
       runRequests: async () => [],
       agentLogins: async () => ['me-agent'],
       branchesWorked: async (dir, since) => (asked.push(`${dir} ${since}`), left.get('r1')!),
-    }).hooks['app.attention']!({ project: SHOP } as never, { runs: async () => runs } as never)
+    }).ui.attention!({ project: SHOP } as never, { runs: async () => runs } as never)
   assert.deepEqual(named(await attention([queued])), expected)
   assert.deepEqual(asked, ['/projects/r/.branches/r1 2026-12-05T21:38:42.875Z'])
   assert.deepEqual(named(await attention([ended])), expected)
@@ -285,7 +286,7 @@ test("an open request of no session of the person's, opened by someone else or a
     openRequests: async () => open,
     requestStates: async () => undefined,
     agentLogins: async () => ['suleimansh-agent'],
-  }).hooks['app.attention']!
+  }).ui.attention!
   const items = await attention({ project: SHOP, pullRequestsRead: (prs: readonly { url: string; number?: number }[]) => read.push([...prs]) } as never, { runs: async () => [] } as never)
   assert.deepEqual(items.map(item => item.detail), ['#3820'])
   // Every open request is still read: a run's row is marked by it all the same. With its number: one read as a run's stays its run's by it (vike #3858).
@@ -302,7 +303,7 @@ test("a pull request with no session that the person opened by hand, with their 
     mkdirSync(join(dir, 'openagent-github', 'suleimansh-agent'), { recursive: true })
     writeFileSync(join(dir, 'openagent-github', 'suleimansh-agent', 'hosts.yml'), '')
     const pr = (number: number, author: string) => ({ number, title: `Request ${number}`, url: `https://github.com/openagt/openagent/pull/${number}`, isDraft: false, createdAt: '2026-12-06T03:00:00Z', author })
-    const attention = githubModule({ onGithub: async () => true, openRequests: async () => [pr(2519, 'suleimansh'), pr(2521, 'suleimansh-agent')], requestStates: async () => undefined, runRequests: async () => [] }).hooks['app.attention']!
+    const attention = githubModule({ onGithub: async () => true, openRequests: async () => [pr(2519, 'suleimansh'), pr(2521, 'suleimansh-agent')], requestStates: async () => undefined, runRequests: async () => [] }).ui.attention!
     // The person's own login is known here: the one their profile was copied from.
     const app = { runs: async () => [], settings: { get: async () => ({ login: 'suleimansh' }) } }
     assert.deepEqual((await attention({ project: SHOP } as never, app as never)).map(item => item.detail), ['#2521'])
@@ -335,7 +336,7 @@ test("above the box that would start a run in a project on GitHub, OpenAgent wit
       runRequests: async () => [],
       agentLogins: async () => [],
       accounts: async () => ({ installed: true, accounts }) as never,
-    }).hooks['app.attention']!
+    }).ui.attention!
   const app = { runs: async () => [] } as never
   const [item, ...rest] = await attention([])({ project: SHOP, options: {} } as never, app)
   assert.deepEqual(rest, [])
@@ -363,7 +364,7 @@ test("a session with no project waits on the request it opened from its copy of 
   // How the request stands, as the project's own listing read it.
   await prStates('/projects/test-project', async () => ({ requests: async () => ({ ok: true, requests: [{ number: 53, url, state: 'open', title: 'Bring README in line', draft: false, branch: 'agent-x', head: 'abc', createdAt: '2026-12-02T20:10:00Z' }] }) }))
   const run: RunSummary = { id: 's1', status: 'done', startedAt: '2026-12-02T20:04:36Z', endedAt: '2026-12-02T20:12:00Z', prompt: '', title: 'Update README', copyPrs: [{ repo: 'test-project', number: 53, url }] }
-  const attention = githubModule({ accounts: async () => ({ installed: true, accounts: [{ login: 'me', ok: true }] }) as never }).hooks['app.attention']!
+  const attention = githubModule({ accounts: async () => ({ installed: true, accounts: [{ login: 'me', ok: true }] }) as never }).ui.attention!
   const items = await attention({ waiting: async () => [] } as never, { runs: async () => [run] } as never)
   assert.deepEqual(
     items.map(item => [item.kind === 'waiting' && item.scope, item.kind === 'waiting' && item.scope === 'run' && item.run, item.id]),
@@ -667,7 +668,7 @@ test("a request seen merged since the app started is told to the plugins at once
     },
     tellMerged: async (dir, number) => void closed.push([dir, number]),
     now: () => Date.parse('2026-12-14T17:40:00Z'),
-  }).hooks['app.lifecycle']!
+  }).ui.lifecycle!
   const merged = (number: number, mergedAt?: string): GitHostRequest => ({ number, url: `https://github.com/o/r/pull/${number}`, state: 'merged', title: 'T', draft: false, branch: 'agent-x', head: 'abc', createdAt: '2026-12-14T17:00:00Z', ...(mergedAt !== undefined ? { mergedAt } : {}) })
   assert.equal(listener, undefined, 'nothing listens before the app started')
   await lifecycle.started!(fakeApp())
@@ -697,7 +698,7 @@ test('the pull requests merged while the app was off are told as it starts, from
       tellMerged: async (dir, number) => void closed.push([dir, number]),
       now: () => clock,
       store,
-    }).hooks['app.lifecycle']!
+    }).ui.lifecycle!
   const app = fakeApp({ projects: async () => [SHOP, { id: 'elsewhere', name: 'elsewhere', dir: '/work/elsewhere' }] })
   const until = async () => JSON.parse((await store.read(COMPUTER, MERGES_WATCHED)) ?? '{}').until as string | undefined
   const settled = () => new Promise(resolve => setTimeout(resolve, 10))

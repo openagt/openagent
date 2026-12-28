@@ -53,7 +53,8 @@
     "@openagt/hooks": "workspace:*",
     "@openagt/local-data": "workspace:*",
     "@openagt/projects": "workspace:*",
-    "@openagt/skills": "workspace:*"
+    "@openagt/skills": "workspace:*",
+    "@openagt/ui": "workspace:*"
   },
   "devDependencies": {
     "@openagt/agent-driver": "workspace:*",

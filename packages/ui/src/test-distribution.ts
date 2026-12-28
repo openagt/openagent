@@ -37,7 +37,7 @@ export function pagePackage(name: string, { plugin, bins = [] }: { plugin?: Plug
     manifest: { version: '1.0.0', exports: { './dashboard': './dist/dashboard.js', ...(plugin ? { './module': './dist/module.js' } : {}) }, type: 'module', bin: Object.fromEntries(bins.map(bin => [bin, `bin/${bin}`])) },
     files: {
       'dist/dashboard.js': 'export default {}\n',
-      ...(plugin ? { 'dist/module.js': `export default ${JSON.stringify({ name, plugin, hooks: {} })}\n` } : {}),
+      ...(plugin ? { 'dist/module.js': `export default ${JSON.stringify({ name, plugin })}\n` } : {}),
       ...Object.fromEntries(bins.map(bin => [`bin/${bin}`, `console.log(JSON.stringify(${JSON.stringify(bin)}))\n`])),
     },
   }

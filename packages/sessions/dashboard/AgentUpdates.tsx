@@ -7,7 +7,7 @@ import { server } from './reads.js'
 // In Settings › Updates (#2755), a row for each coding agent on this computer: its version, and that
 // it is up to date, or the newer one out with the press that runs the agent's own update. A new
 // version can offer other models, so the menu asks for them again after. The Settings gear says each
-// newer version, as every update (`app.attention`'s note), and Settings' Updates row counts it; both
+// newer version, as every update (`ui.attention`'s note), and Settings' Updates row counts it; both
 // open here.
 
 /** How often the page asks again: the server itself asks npm twice a day. */

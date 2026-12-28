@@ -1,4 +1,4 @@
-import type { AttentionFix } from '@openagt/hooks'
+import type { AttentionFix } from '@openagt/ui/plugin'
 import type { ReachedRepo } from './reach.js'
 
 /**

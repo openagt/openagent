@@ -1,12 +1,12 @@
-import type { AttentionRead, ProjectRef, RunOptions } from '@openagt/hooks'
+import { callerNow, type ProjectRef, type RunOptions } from '@openagt/hooks'
+import type { AttentionRead } from '../app.js'
 import { refreshLoginShellPath } from '../shell-path.js'
-import { distributionHooks, projectRefAt } from '../distribution-hooks.js'
+import { distributionApp, projectRefAt } from '../distribution-hooks.js'
 import { SESSIONS_ID } from '../project-address.js'
 import { resolveProjectPath } from './context.js'
 import { keptRead } from '../dashboard/kept-reads.js'
-import { callerNow } from '@openagt/hooks'
 
-// What needs the person (#2394, `app.attention`), as the shell draws it in its own chrome: the
+// What needs the person (#2394, `ui.attention`), as the shell draws it in its own chrome: the
 // onboarding card, the line above the message box, and the Settings gear for an update. The shell says none of it itself: each module on says its own.
 
 /**
@@ -19,13 +19,12 @@ export function onAttention(projectId: string | null, options?: RunOptions): Pro
 }
 
 async function readAttention(projectId: string | null, options?: RunOptions): Promise<AttentionRead> {
-  const hooks = await distributionHooks()
   let project: ProjectRef | undefined
   if (projectId !== null && projectId !== SESSIONS_ID) {
     const cwd = await resolveProjectPath(projectId)
     if (cwd) project = await projectRefAt(projectId, cwd)
   }
-  const read = await hooks.attention({ ...(project ? { project } : {}), ...(options !== undefined ? { options } : {}) })
+  const read = await (await distributionApp()).attention({ ...(project ? { project } : {}), ...(options !== undefined ? { options } : {}) })
   // Something to set up may be a program the person installed since OpenAgent started, or one only
   // their terminal's PATH has: the PATH is read again from their login shell, so the next read finds it.
   if (read.items.some(item => item.kind === 'setup')) void refreshLoginShellPath()

@@ -1,4 +1,5 @@
-import { PROJECTS, type AppRoute } from '@openagt/hooks'
+import { PROJECTS } from '@openagt/hooks'
+import type { AppRoute } from '@openagt/ui/plugin'
 import { isRunId } from '@openagt/agent-driver'
 import type { RunRef } from './engine/host.js'
 import { sessionsHere } from './engine/here.js'

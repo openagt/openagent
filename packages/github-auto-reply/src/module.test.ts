@@ -14,7 +14,8 @@ import { USAGE } from './cli.js'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createHooks, type AppContext, type ProjectRef } from '@openagt/hooks'
+import { createHooks, type ProjectRef } from '@openagt/hooks'
+import type { AppContext } from '@openagt/ui/plugin'
 import type { RunContext } from '@openagt/sessions/plugin'
 import { memoryStore } from '@openagt/hooks/testing'
 import { skillsOf } from '@openagt/skills/plugin'
@@ -165,7 +166,7 @@ test("the watcher of pings off this machine's projects looks while the plugin is
   const after = looks
   await new Promise(resolve => setTimeout(resolve, 30))
   assert.equal(looks, after, 'stopped')
-  assert.equal(replies.hooks['app.lifecycle']?.started !== undefined, true)
+  assert.equal(replies.ui.lifecycle?.started !== undefined, true)
 })
 
 // #2758 on experiment: the watcher started its sessions with --called-by and no --row, which

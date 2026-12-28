@@ -78,7 +78,7 @@ export function onOverview(): Promise<Overview> {
 
 /**
  * What waits on the person, across the projects (#632, #2394): every module's `waiting` items of
- * `app.attention`, and the ones the shell still finds itself, newest first, plus which projects
+ * `ui.attention`, and the ones the shell still finds itself, newest first, plus which projects
  * were read whole (#1625).
  *
  * The panels render `items` and ignore the rest. The browser's notifier is the caller that cannot:

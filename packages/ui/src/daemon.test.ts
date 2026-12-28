@@ -5,7 +5,9 @@ import { test } from 'node:test'
 import { mkdtemp, writeFile, rm, mkdir, readdir, realpath } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
-import { createHooks, type AppContext, OPENAGENT_DIR } from '@openagt/hooks'
+import { createHooks, defineModule, OPENAGENT_DIR } from '@openagt/hooks'
+import { createApp } from './app.js'
+import type { AppContext, UiPlugin } from './plugin.js'
 import { noSessions } from './test-sessions.js'
 import type { Sessions } from './sessions.js'
 import { runDaemon, type DaemonState, type RunDaemonOptions } from './daemon.js'
@@ -29,7 +31,7 @@ async function startDaemon(opts: Omit<RunDaemonOptions, 'sessions'> & { sessions
     report = resolvePromise
     fail = rejectPromise
   })
-  const done = runDaemon({ sessions: noSessions, hooks: createHooks([]), ...opts, onListening: state => report(state) })
+  const done = runDaemon({ sessions: noSessions, app: createApp(createHooks([])), ...opts, onListening: state => report(state) })
   // runDaemon only settles on shutdown, so it is never awaited here. Settling *before* it binds
   // means it failed to come up: forward that, or `listening` would hang the test forever.
   void done.then(
@@ -103,9 +105,9 @@ test("the modules' own work starts once the dashboard listens, told its address,
       answeredAtStop = (await fetch(url)).status
     },
   }
-  const hooks = createHooks([{ module: { name: 'fake-module', hooks: { 'app.lifecycle': lifecycle } } }])
+  const app = createApp(createHooks([{ module: defineModule<UiPlugin>({ name: 'fake-module', ui: { lifecycle } }) }]))
   try {
-    const { done, state } = await startDaemon({ port: 0, signal: ac.signal, env, hooks })
+    const { done, state } = await startDaemon({ port: 0, signal: ac.signal, env, app })
     url = state.url
     // Started once the dashboard listens: never a reason the address came late.
     for (let i = 0; i < 250 && started.length === 0; i++) await sleep(20)
@@ -135,9 +137,9 @@ test("a SIGTERM, a service's stop, stops the modules, the runs pausing, the dash
         told.push({ pause: how?.pause, answered })
       },
     }
-    const hooks = createHooks([{ module: { name: 'fake-module', hooks: { 'app.lifecycle': lifecycle } } }])
+    const app = createApp(createHooks([{ module: defineModule<UiPlugin>({ name: 'fake-module', ui: { lifecycle } }) }]))
     try {
-      const { done, state } = await startDaemon({ port: 0, env, hooks })
+      const { done, state } = await startDaemon({ port: 0, env, app })
       url = state.url
       // The daemon hears its signals once its modules started.
       await started
@@ -174,10 +176,10 @@ test('a stop ends at its deadline however long a step takes, a module\'s own sto
   const original = console.log
   console.log = (...args: unknown[]) => void logged.push(args.map(String).join(' '))
   // A module whose own work takes longer to stop than the stop may take.
-  const hooks = createHooks([{ module: { name: 'fake-module', hooks: { 'app.lifecycle': { stopping: () => sleep(3_000) } } } }])
+  const app = createApp(createHooks([{ module: defineModule<UiPlugin>({ name: 'fake-module', ui: { lifecycle: { stopping: () => sleep(3_000) } } }) }]))
   const ac = new AbortController()
   try {
-    const { done, state } = await startDaemon({ port: 0, signal: ac.signal, env, hooks, shutdownDeadlineMs: 1_000 })
+    const { done, state } = await startDaemon({ port: 0, signal: ac.signal, env, app, shutdownDeadlineMs: 1_000 })
     const stopping = Date.now()
     ac.abort()
     await done
@@ -224,7 +226,7 @@ test('the repository the caller starts in is added once the dashboard listens, b
   execFileSync('git', ['init', '-q'], { cwd: folder })
   const outside = await realpath(await mkdtemp(join(tmpdir(), 'openagent-daemon-outside-')))
   const told: ({ id: string; path: string; added: boolean; address: string } | undefined)[] = []
-  // The modules are told of the project added (`app.lifecycle`): a scheduler starts with it.
+  // The modules are told of the project added (`ui.lifecycle`): a scheduler starts with it.
   const added: string[] = []
   // Stands in for the projects module: the repository the folder is in, put on the list.
   const folderGiven = async (given: string) => {
@@ -235,12 +237,17 @@ test('the repository the caller starts in is added once the dashboard listens, b
     const { id } = await listTestProject(path)
     return { project: { id, name: basename(path), dir: path }, added: !there }
   }
-  const hooks = createHooks([{ module: { name: 'fake-projects', hooks: { 'app.lifecycle': { folderGiven } } } }, { module: { name: 'fake-module', hooks: { 'app.lifecycle': { projectAdded: project => void added.push(project.dir) } } } }])
+  const app = createApp(
+    createHooks([
+      { module: defineModule<UiPlugin>({ name: 'fake-projects', ui: { lifecycle: { folderGiven } } }) },
+      { module: defineModule<UiPlugin>({ name: 'fake-module', ui: { lifecycle: { projectAdded: project => void added.push(project.dir) } } }) },
+    ]),
+  )
   try {
     // Aborted as soon as it listens: the add comes before the daemon waits, so it has run once it is done.
     for (const project of [folder, join(folder, 'src'), outside]) {
       const ac = new AbortController()
-      const { done } = await startDaemon({ port: 0, signal: ac.signal, env, hooks, project, onProject: started => told.push(started) })
+      const { done } = await startDaemon({ port: 0, signal: ac.signal, env, app, project, onProject: started => told.push(started) })
       ac.abort()
       await done
     }

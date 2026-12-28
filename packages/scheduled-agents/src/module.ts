@@ -1,5 +1,6 @@
 import { defineModule } from '@openagt/hooks'
 import type { SkillsPlugin } from '@openagt/skills/plugin'
+import type { UiPlugin } from '@openagt/ui/plugin'
 import { schedulersLifecycle } from './lifecycle.js'
 
 /**
@@ -7,9 +8,9 @@ import { schedulersLifecycle } from './lifecycle.js'
  * Enabled row is on, the project's scheduler runs for as long as OpenAgent does, the project shows
  * its Automations page, and its runs get its skill and the command the skill teaches.
  */
-export default defineModule<SkillsPlugin>({
+export default defineModule<SkillsPlugin & UiPlugin>({
   name: 'scheduled-agents',
   plugin: { scope: 'project', label: 'Automations', about: 'Starts agents on a schedule. Adds the Automations page.' },
-  hooks: { 'app.lifecycle': schedulersLifecycle() },
+  ui: { lifecycle: schedulersLifecycle() },
   skills: { runSkills: () => [{ name: 'scheduler', dir: new URL('../', import.meta.url), command: 'scheduler' }] },
 })

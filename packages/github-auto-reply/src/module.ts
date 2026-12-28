@@ -1,4 +1,5 @@
-import { callerEnv, defineModule, OPENAGENT_DIR, PROJECTS, readTeam, sessionsHome, teammateOf, teamPath, type AppContext, type AppLifecycle, type TeamCaller } from '@openagt/hooks'
+import { callerEnv, defineModule, OPENAGENT_DIR, PROJECTS, readTeam, sessionsHome, teammateOf, teamPath, type TeamCaller } from '@openagt/hooks'
+import type { AppContext, AppLifecycle, UiPlugin } from '@openagt/ui/plugin'
 import type { RunContext } from '@openagt/sessions/plugin'
 import { dashboardUrl } from '@openagt/hooks/secure-address'
 import { mkdir } from 'node:fs/promises'
@@ -143,11 +144,11 @@ export function unheardLifecycle(look: (app: AppContext) => Promise<void> = app 
  * people on any other repository starts a session with no project for it (`unheard.ts`, #2758), as does
  * what they write there on a thread the account opened, or wrote on, whose session is not found (#3035, #3037).
  */
-export default defineModule<SessionPlugin & GithubPlugin & SkillsPlugin>({
+export default defineModule<SessionPlugin & GithubPlugin & SkillsPlugin & UiPlugin>({
   name: PLUGIN,
   // Its skill's row is the scheduler's: switched on, Automations comes on with it, which switches the row on and starts the scheduler.
   plugin: { scope: 'project', label: 'GitHub replies', about: 'Wakes an agent when its pull request gets a comment, a red check or a conflict, or is merged.', needs: ['scheduled-agents'] },
-  hooks: { 'app.lifecycle': { ...unheardLifecycle(), projectRemoved: project => forgetLooks(project.dir) } },
+  ui: { lifecycle: { ...unheardLifecycle(), projectRemoved: project => forgetLooks(project.dir) } },
   skills: {
     // Its command is the check's, by name: on the PATH of the check and of the run.
     runSkills: () => [{ name: REPLY, dir: new URL('../', import.meta.url), command: 'github-auto-reply' }],

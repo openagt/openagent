@@ -3,7 +3,8 @@ import type { RunAgent } from '@openagt/agent-driver'
 import { claudeCodeAgent } from '@openagt/agent-driver-claude-code'
 import { codexAgent } from '@openagt/agent-driver-codex'
 import { liftSkillRules, skillLink } from '@openagt/git-branches'
-import { sessionsHome, defineModule, type AppContext, type ProjectCleanup, type ProjectRef } from '@openagt/hooks'
+import { sessionsHome, defineModule, type ProjectCleanup, type ProjectRef } from '@openagt/hooks'
+import type { AppContext, UiPlugin } from '@openagt/ui/plugin'
 import { skillsOf } from '@openagt/skills/plugin'
 import { cleanup } from './cleanup.js'
 import { runsAlive } from './run-lock.js'
@@ -39,12 +40,12 @@ export interface SessionsDeps {
  * paused runs go on in (`deps`).
  */
 export function sessionsWith({ agents = [claudeCodeAgent(), codexAgent()], spawnResume }: SessionsDeps = {}) {
-  return defineModule<SessionPlugin>({
+  return defineModule<SessionPlugin & UiPlugin>({
     name: 'sessions',
     sessions: { agents },
-    hooks: {
-      'app.attention': async args => agentAttention(args, await handedDownSettings()),
-      'app.lifecycle': {
+    ui: {
+      attention: async args => agentAttention(args, await handedDownSettings()),
+      lifecycle: {
         // Once the app is back, the runs it paused go on; as its service stops, it pauses them (`restart.ts`).
         started: app => {
           sweepSessions(app)
@@ -59,7 +60,7 @@ export function sessionsWith({ agents = [claudeCodeAgent(), codexAgent()], spawn
         refuseRemoval: async project => ((await runsAlive(project.dir)).length > 0 ? 'An agent is working in this project. Stop it, then remove the project.' : undefined),
         projectRemoved: (project, app, { files }) => (files ? removeOwnFiles(project, app) : undefined),
       },
-      'app.route': [imagesRoute, filesRoute, eventsRoute],
+      routes: [imagesRoute, filesRoute, eventsRoute],
     },
   })
 }

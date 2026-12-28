@@ -11,7 +11,7 @@ import { gitAccountsOf, type AccountAccess, type GitAccounts } from './plugin.js
 /** The accounts of these modules as one, in this order, and what was said of the ones that threw. */
 function accountsOf(modules: Record<string, AccountAccess>): { accounts: GitAccounts; said: string[] } {
   const said: string[] = []
-  const entries = Object.entries(modules).map(([name, accounts]) => ({ module: { name, hooks: {}, 'git-branches': { accounts } } }))
+  const entries = Object.entries(modules).map(([name, accounts]) => ({ module: { name, 'git-branches': { accounts } } }))
   const onError = ({ module, hook, error }: HandlerError) => void said.push(`${module} ${hook}: ${(error as Error).message}`)
   return { accounts: gitAccountsOf(createHooks(entries, { store: memoryStore(), onError })), said }
 }

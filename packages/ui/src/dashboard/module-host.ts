@@ -6,6 +6,7 @@ import type { Hooks, PackageHooks, ProjectRef, RunFacts, RunQuestion, RunSummary
 import { byField, type By, type InboxLine } from '@openagt/agent-driver'
 import { isLive, rpcKind, type LiveRoom, type RpcComputerHost, type RpcFunction, type RpcHost, type RpcKind } from '@openagt/hooks/rpc'
 import { somethingChanged } from './kept-reads.js'
+import type { App } from '../app.js'
 
 // The daemon's side of a module's server part (`@openagt/hooks/rpc`): the host a function is given
 // (the settings, the registered projects, the modules on and the app's word to the modules; for a
@@ -15,13 +16,13 @@ import { somethingChanged } from './kept-reads.js'
 
 /** What {@link computerHost} reads through. */
 export interface ComputerHostDeps {
-  /** The registered projects, as a hook is given them. */
+  /** The registered projects, as a module is given them. */
   projects: () => Promise<ProjectRef[]>
 }
 
 /** What {@link serverHost} reads and says through. */
 export interface ServerHostDeps extends ComputerHostDeps {
-  /** The project the call is in, as a hook is given it; none for a session with no project. */
+  /** The project the call is in, as a module is given it; none for a session with no project. */
   project: () => Promise<ProjectRef | undefined>
   /** The project's runs, or the ones wanted, newest first; throws where they cannot be listed. */
   runs: (wanted?: RunsWanted) => Promise<RunSummary[]>
@@ -35,8 +36,8 @@ export interface ServerHostDeps extends ComputerHostDeps {
   note: (agentId: string, act: { act: string; by?: By }) => Promise<void>
 }
 
-/** What every function's host is made of: the distribution's settings, its modules, and its lifecycle. */
-export type AppOfHost = PackageHooks & Pick<Hooks, 'settings' | 'lifecycle'>
+/** What every function's host is made of: the distribution's modules and settings, and what tells the modules that the list of projects changed. */
+export type AppOfHost = Pick<App, 'lifecycle'> & { hooks: PackageHooks & Pick<Hooks, 'settings'> }
 
 /**
  * The host a function of a module of the computer's is given, called in no project. A project
@@ -44,9 +45,9 @@ export type AppOfHost = PackageHooks & Pick<Hooks, 'settings' | 'lifecycle'>
  */
 export function computerHost(app: AppOfHost, deps: ComputerHostDeps): RpcComputerHost {
   return {
-    settings: app.settings,
+    settings: app.hooks.settings,
     projects: deps.projects,
-    hooks: app,
+    hooks: app.hooks,
     // Who the call is for, on a machine shared by a team (team/caller.ts).
     ...(currentCaller() ? { caller: currentCaller()! } : {}),
     lifecycle: {

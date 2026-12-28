@@ -1,7 +1,8 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import type { AppContext, AppLifecycle, ProjectRef } from '@openagt/hooks'
+import type { ProjectRef } from '@openagt/hooks'
+import type { AppContext, AppLifecycle } from '@openagt/ui/plugin'
 import { skillsOf } from '@openagt/skills/plugin'
 import { cleanup } from './cleanup.js'
 

@@ -1,4 +1,4 @@
-import type { AttentionItem } from '@openagt/hooks'
+import type { AttentionItem } from '@openagt/ui/plugin'
 
 // Browser-safe: the dashboard imports the fix's id. What reads the disk is `not-activated.ts`.
 

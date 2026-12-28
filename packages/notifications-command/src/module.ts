@@ -19,7 +19,6 @@ export function notificationsCommand(opts: { timeoutMs?: number } = {}): ModuleD
   return defineModule<SessionPlugin>({
     name: 'notifications-command',
     plugin: { scope: 'computer', label: 'Notification command', about: 'Runs a command of yours when something waits on you.' },
-    hooks: {},
     sessions: {
       start(ctx) {
         atStart.set(ctx, ctx.facts.github?.pr?.url)

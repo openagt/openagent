@@ -377,7 +377,7 @@ test('a resumed run whose conversation its coding agent no longer has goes on in
 test('a conversation that starts afresh is told where its earlier work is, then each part it was told before: the record says each apart', async () => {
   const repo = await testRepo()
   try {
-    const tells = defineModule<SessionPlugin>({ name: 'tells', hooks: {}, sessions: { beforeAgent: ctx => void ctx.context.push({ text: 'OpenAgent brings you new comments.' }) } })
+    const tells = defineModule<SessionPlugin>({ name: 'tells', sessions: { beforeAgent: ctx => void ctx.context.push({ text: 'OpenAgent brings you new comments.' }) } })
     const modules = () => testRun({ also: [tells] })
     const first = await runCommand(repo, { prompt: 'Fix the typo', driver: new FakeDriver({ turns: [{ text: 'Done.' }], sessionId: 's-1' }), now: () => NOW, ...modules() })
     await resumeRun(repo, { id: first.id, text: 'Go on', driver: new FakeDriver({ turns: [{ text: 'Done again.' }], sessionId: 's-2', gone: ['s-1'] }), now: () => NOW, ...modules() })
@@ -428,7 +428,6 @@ test("a plugin's steps get each leg of a run as it starts and as it ends, its pu
     const plugin = defineModule<SessionPlugin>({
       name: 'notes-the-run',
       plugin: { scope: 'computer' },
-      hooks: {},
       sessions: {
         start: ctx => void seen.push(`start|${ctx.facts.github?.pr?.url ?? ''}`),
         end(ctx) {
@@ -548,7 +547,7 @@ test("a run a scheduler's row starts is the scheduler's, for whose comment calle
   const repo = await testRepo()
   try {
     const found = 'The scheduler starts this command when its check prints something.\nYou are called on issue #7:\n- @brillout commented:\nFix it.\n\nPlease.'
-    const told = defineModule<SessionPlugin>({ name: 'tells', hooks: {}, sessions: { beforeAgent: ctx => void ctx.context.push({ text: 'OpenAgent brings you new comments.' }) } })
+    const told = defineModule<SessionPlugin>({ name: 'tells', sessions: { beforeAgent: ctx => void ctx.context.push({ text: 'OpenAgent brings you new comments.' }) } })
     const outcome = await runCommand(repo, { prompt: '/reply', attached: found, row: 'reply', calledBy: 'brillout', driver: new FakeDriver({ turns: [{ text: 'Replied.' }] }), now: () => NOW, ...testRun({ also: [told] }) })
     await resumeRun(repo, { id: outcome.id, text: 'New on your pull request', row: 'reply', driver: new FakeDriver({ turns: [{ text: 'Done.' }] }), now: () => NOW, ...testRun() })
     const starts = (await readUntimedDiary(repo, outcome.id)).filter(l => l.kind === 'start')
@@ -566,7 +565,7 @@ test("a resume a row asks for with its plugin goes with that plugin, switched of
   const repo = await testRepo()
   try {
     const legs: string[] = []
-    const replies = defineModule<SessionPlugin>({ name: 'replies', plugin: { scope: 'project' }, hooks: {}, sessions: { beforeAgent: ctx => void legs.push(ctx.resume?.text ?? ctx.prompt) } })
+    const replies = defineModule<SessionPlugin>({ name: 'replies', plugin: { scope: 'project' }, sessions: { beforeAgent: ctx => void legs.push(ctx.resume?.text ?? ctx.prompt) } })
     const modules = () => testRun({ also: [replies] })
     const outcome = await runCommand(repo, { prompt: 'Fix the typo', driver: new FakeDriver({ turns: [{ text: 'Fixed.' }] }), now: () => NOW, ...modules() })
     await resumeRun(repo, { id: outcome.id, text: 'Wrong place', row: 'reply', plugin: 'replies', driver: new FakeDriver({ turns: [{ text: 'Moved.' }] }), now: () => NOW, ...modules() })

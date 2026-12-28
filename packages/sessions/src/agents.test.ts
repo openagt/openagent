@@ -21,7 +21,7 @@ const agent = (id: string): RunAgent => ({
   },
 })
 
-const giving = (name: string, ...agents: RunAgent[]) => ({ module: defineModule<SessionPlugin>({ name, hooks: {}, sessions: { agents } }) })
+const giving = (name: string, ...agents: RunAgent[]) => ({ module: defineModule<SessionPlugin>({ name, sessions: { agents } }) })
 
 test("a run named no coding agent is on its distribution's first; one named, on that one; one the distribution has not is refused, naming the ones it has", async () => {
   const modules = [giving('test-agents', agent('claude-code'), agent('codex'))]
@@ -57,7 +57,7 @@ test('with no modules given, the agents are those of the distribution handed dow
       file,
       [
         "const agent = id => ({ id, label: id, ready: async () => ({ problems: [], warnings: [] }), driver: () => { throw new Error('these tests run no agent') } })",
-        "export default [{ module: { name: 'test-agents', hooks: {}, sessions: { agents: [agent('claude-code'), agent('codex')] } } }]",
+        "export default [{ module: { name: 'test-agents', sessions: { agents: [agent('claude-code'), agent('codex')] } } }]",
         '',
       ].join('\n'),
     )

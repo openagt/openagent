@@ -1,5 +1,5 @@
 import { gitAccountsOf } from '@openagt/git-branches/plugin'
-import type { AppContext } from '@openagt/hooks'
+import type { AppContext } from '@openagt/ui/plugin'
 
 /**
  * Who the people of each project's sessions are at its git host, asked as the app starts, so the

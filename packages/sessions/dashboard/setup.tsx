@@ -6,7 +6,7 @@ import { ConnectAgent, isAccountsList, useAddAccount, type AgentId } from './Acc
 import { server, useAgentStates } from './reads.js'
 
 // What gets a coding agent running here, where the shell draws what needs the person
-// (`app.attention`, the items `../src/attention.ts` says): the install of an agent whose program
+// (`ui.attention`, the items `../src/attention.ts` says): the install of an agent whose program
 // is missing, run with the command its package declared, and the window an account is added in.
 
 /** The press that installs an agent's program, with the command it runs, while it runs, and why it failed. */

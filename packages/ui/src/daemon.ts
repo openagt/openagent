@@ -5,8 +5,9 @@ import { createProjectRuntime } from './daemon-runtime.js'
 import { projectStateReader } from './project-state.js'
 import { resolveDashboardBundle } from './dashboard/bundle.js'
 import { readySessionsHome } from './sessions-home.js'
-import { distributionHooks } from './distribution-hooks.js'
-import { readCallersWith, teamPath, type Hooks, sessionsHome } from '@openagt/hooks'
+import type { App } from './app.js'
+import { distributionApp } from './distribution-hooks.js'
+import { readCallersWith, teamPath, sessionsHome } from '@openagt/hooks'
 import type { Sessions } from './sessions.js'
 import { readSecureAddress, SECURE_PORT, type SecureAddress } from '@openagt/hooks/secure-address'
 import type { StartedProject } from './dashboard/types.js'
@@ -73,8 +74,8 @@ export interface RunDaemonOptions {
   onProject?: (project: StartedProject | undefined) => void
   /** How long the teardown after Ctrl+C may take; default {@link SHUTDOWN_DEADLINE_MS}, {@link PAUSE_DEADLINE_MS} after a SIGTERM. For tests. */
   shutdownDeadlineMs?: number
-  /** The modules the dashboard runs, loaded; its distribution's when unsaid (`distribution-hooks.ts`). For tests. */
-  hooks?: Hooks
+  /** The app the dashboard runs, with its modules; its distribution's when unsaid (`distribution-hooks.ts`). For tests. */
+  app?: App
   /** Where OpenAgent's updates come from; what it is installed as says when unsaid (`update/install.ts`). The demo's are scripted. */
   updates?: UpdateSource
 }
@@ -90,7 +91,7 @@ export type DaemonEnd = 'stopped' | 'restart'
 
 /**
  * The daemon body, run in the foreground by bare `openagent`. Serves the built dashboard bundle
- * (#405/#426) and answers what it asks, and runs the project's hooks. Resolves on SIGINT/SIGTERM after tearing the dashboard
+ * (#405/#426) and answers what it asks, and runs its modules' own work. Resolves on SIGINT/SIGTERM after tearing the dashboard
  * down, or once an update built what it starts again into.
  */
 export async function runDaemon(opts: RunDaemonOptions): Promise<DaemonEnd> {
@@ -104,10 +105,10 @@ export async function runDaemon(opts: RunDaemonOptions): Promise<DaemonEnd> {
   // service's own PATH is the one its install's terminal had.
   await refreshLoginShellPath()
   // What the daemon does for a project lives in the runtime, so this body stays about the daemon's own lifecycle.
-  const hooks = opts.hooks ?? (await distributionHooks(env))
+  const app = opts.app ?? (await distributionApp(env))
   const { sessions } = opts
-  // The folder `openagent` was typed in is made a project by the modules (`app.lifecycle`): the projects module's.
-  const runtime = createProjectRuntime({ env, sessions, folderGiven: folder => hooks.folderGiven(folder) })
+  // The folder `openagent` was typed in is made a project by the modules (`ui.lifecycle`): the projects module's.
+  const runtime = createProjectRuntime({ env, sessions, folderGiven: folder => app.folderGiven(folder) })
   // The daemon serves the built dashboard bundle (#405/#426). The runtime's RPCs reach the browser through the
   // dashboard context the mount is wired with. A missing bundle (a broken install) surfaces as a
   // 503 from the server.
@@ -130,13 +131,13 @@ export async function runDaemon(opts: RunDaemonOptions): Promise<DaemonEnd> {
       preferences: teamPreferencesStore(env),
       openAgentUpdate,
       // What a project's page and row say of it beside its runs: the modules on in it say what needs setting up.
-      projectState: projectStateReader({ hooks: async () => hooks }),
+      projectState: projectStateReader({ app: async () => app }),
     },
     screen: runtime.screenOf,
     // Team mode (a machine shared by a team): off until its owner turns it on in Settings › Team.
     team: teamGate(team, githubSignIn()),
-    // What the modules on answer on the dashboard's address (`app.route`).
-    routes: () => hooks.routes(),
+    // What the modules on answer on the dashboard's address (`ui.routes`).
+    routes: () => app.routes(),
     ...(clientBundleDir ? { clientBundleDir } : {}),
     ...(secure ? { secure: { ...secure, port: SECURE_PORT } } : {}),
   }).catch(async (err: unknown) => {
@@ -171,13 +172,13 @@ export async function runDaemon(opts: RunDaemonOptions): Promise<DaemonEnd> {
   // The sessions with no project: their home made, before the modules start their work there.
   await readySessionsHome(sessionsHome(env))
 
-  // The modules' own work (`app.lifecycle`), once the dashboard listens, so it never delays the
+  // The modules' own work (`ui.lifecycle`), once the dashboard listens, so it never delays the
   // URL: the projects' schedulers. Each module on starts it, told where OpenAgent answers, and a
   // plugin kept per computer starts and stops with its switch from then on.
   const lifecycle = new AbortController()
-  await hooks.started({ signal: lifecycle.signal, url: dashboard.url })
+  await app.started({ signal: lifecycle.signal, url: dashboard.url })
   // It looks for its updates by itself, and with its owner's switch on, updates itself.
-  if (openAgentUpdate) watchUpdates(openAgentUpdate, hooks.settings, lifecycle.signal)
+  if (openAgentUpdate) watchUpdates(openAgentUpdate, app.hooks.settings, lifecycle.signal)
 
   const ended = await waitForShutdown(opts.signal, restart.signal)
   // On a SIGTERM, a service's stop, the runs at work pause where they can go on, and go on once OpenAgent is back
@@ -193,7 +194,7 @@ export async function runDaemon(opts: RunDaemonOptions): Promise<DaemonEnd> {
     }
     step(pausing ? "the modules' own work, the runs pausing" : "the modules' own work")
     lifecycle.abort()
-    await hooks.stopping({ pause: pausing })
+    await app.stopping({ pause: pausing })
     if (pausing) return
     // The dashboard goes first after it: the port is free again, and an open tab sees the
     // dashboard is gone, while what is left stops behind it.

@@ -240,7 +240,7 @@ test("on a machine shared by a team, a continued session has its person's role a
   process.env.XDG_CONFIG_HOME = home
   try {
     const seen: (TeamCaller | undefined)[] = []
-    const looking = { name: 'looking', hooks: {}, sessions: { beforeAgent: (ctx: RunContext) => void seen.push(ctx.options.caller) } }
+    const looking = { name: 'looking', sessions: { beforeAgent: (ctx: RunContext) => void seen.push(ctx.options.caller) } }
     const through = testRun({ also: [looking] })
     const codex = (): Driver => ({ id: 'codex', start: opts => new FakeDriver({ turns: [{ text: 'Read.' }], sessionId: 's-codex' }).start(opts) })
     const rom = { login: 'brillout', id: 1, name: 'Rom' }
@@ -273,7 +273,7 @@ test("a run goes without the plugins its profile leaves out, where the session p
     await settings.set(PROFILES, [{ id: 'quiet', name: 'Quiet', options: quiet }])
     const seen: { without: readonly string[] | undefined; skills: string[]; note: string | undefined }[] = []
     const noteOf = (ctx: RunContext): string | undefined => (ctx.options as Record<string, { note?: string } | undefined>)['looking']?.note
-    const looking = { name: 'looking', hooks: {}, sessions: { beforeAgent: async (ctx: RunContext) => void seen.push({ without: ctx.options.plugins?.without, skills: await readdir(join(ctx.workspace!, '.claude', 'skills')), note: noteOf(ctx) }) } }
+    const looking = { name: 'looking', sessions: { beforeAgent: async (ctx: RunContext) => void seen.push({ without: ctx.options.plugins?.without, skills: await readdir(join(ctx.workspace!, '.claude', 'skills')), note: noteOf(ctx) }) } }
     const through = testRun({ also: [looking] })
     const codex = (): Driver => ({ id: 'codex', namingModel: 'gpt-5.6-luna', start: opts => new FakeDriver({ turns: [{ text: 'Read.' }], sessionId: 's-codex' }).start(opts) })
     // Started as `runProject` starts it, on the profile's options as the store keeps them.
@@ -313,7 +313,7 @@ test("a run starts with its profile's context and repos, Default's for what its 
       { id: 'blog', name: 'Blog', options: { 'git-branches': { repos: [from(blog, 'blog')] } } },
     ])
     const scripted: RunAgent = { ...testAgent('scripted'), driver: () => new FakeDriver({ turns: [{ text: 'Read.' }], sessionId: 's-1' }) }
-    const through = testRun({ also: [defineModule<SessionPlugin>({ name: 'scripted', hooks: {}, sessions: { agents: [scripted] } })] })
+    const through = testRun({ also: [defineModule<SessionPlugin>({ name: 'scripted', sessions: { agents: [scripted] } })] })
     const run = async (picks: Partial<Parameters<typeof runProject>[1]>) => {
       const { id } = await runProject(repo, { prompt: 'Read the docs', driver: 'scripted', ...picks }, through)
       const { context, repos } = runnerMark((await findRun(repo, id))!) ?? {}

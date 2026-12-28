@@ -166,12 +166,11 @@ const PLUGINS: DistributionEntry[] = await (async () => {
   }
   const [logs, ask] = [await skill('logs'), await skill('ask')]
   return [
-    { module: defineModule<SkillsPlugin>({ name: 'logs', plugin: { scope: 'project' }, hooks: {}, skills: { runSkills: () => [{ name: 'logs', dir: logs }] } }), on: true },
+    { module: defineModule<SkillsPlugin>({ name: 'logs', plugin: { scope: 'project' }, skills: { runSkills: () => [{ name: 'logs', dir: logs }] } }), on: true },
     {
       module: defineModule<SessionPlugin & SkillsPlugin>({
         name: 'ask',
         plugin: { scope: 'project' },
-        hooks: {},
         skills: { runSkills: ({ agent }) => (agent?.ownQuestionTool ? [] : [{ name: 'ask', dir: ask }]) },
         sessions: { beforeAgent: ctx => void (ctx.asking = { questionIn: text => (text.includes(QUESTION.trim()) ? SHIP_IT : undefined) }) },
       }),

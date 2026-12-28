@@ -37,6 +37,10 @@
       "types": "./dist/join-dashboard.d.ts",
       "default": "./dist/join-dashboard.js"
     },
+    "./plugin": {
+      "types": "./dist/plugin.d.ts",
+      "default": "./dist/plugin.js"
+    },
     "./testing": {
       "types": "./dist/testing.d.ts",
       "default": "./dist/testing.js"

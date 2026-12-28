@@ -11,7 +11,7 @@ import { skillsOf, type RunSkills } from './plugin.js'
 const P1: ProjectRef = { id: 'p1', name: 'One', dir: '/projects/one' }
 const P2: ProjectRef = { id: 'p2', name: 'Two', dir: '/projects/two' }
 
-const giving = (name: string, skills: RunSkills, plugin = false) => ({ module: { name, ...(plugin ? { plugin: { scope: 'project' as const } } : {}), hooks: {}, skills: { runSkills: skills } } })
+const giving = (name: string, skills: RunSkills, plugin = false) => ({ module: { name, ...(plugin ? { plugin: { scope: 'project' as const } } : {}), skills: { runSkills: skills } } })
 
 test("a session gets every core module's skills, and those of the plugins on for it; a clean-up asks every module's", async () => {
   const hooks = createHooks([giving('github', () => [{ name: 'github', dir: '/skills/github', command: 'github' }]), giving('browser', async () => [{ name: 'browser', dir: '/skills/browser' }], true)], { store: memoryStore() })

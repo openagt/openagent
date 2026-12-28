@@ -1,4 +1,5 @@
-import { runName, type AttentionItem, type RunSummary } from '@openagt/hooks'
+import { runName, type RunSummary } from '@openagt/hooks'
+import type { AttentionItem } from '@openagt/ui/plugin'
 import type { BranchAhead } from './branch-ahead.js'
 import type { Handoff } from './handoff.js'
 
@@ -116,7 +117,7 @@ export function isSetAside(run: RunSummary, tip: string | undefined): boolean {
 }
 
 /**
- * What waits on the person in the runs' work never published, as items (`app.attention`): files
+ * What waits on the person in the runs' work never published, as items (`ui.attention`): files
  * left uncommitted first, since committing them is the run's next step, else commits never pushed.
  * Committing the files is a new step from publishing them, and is said anew once they are.
  */

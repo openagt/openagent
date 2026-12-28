@@ -1,6 +1,7 @@
 import { resolve, sep } from 'node:path'
 import { installProject } from './install.js'
-import { PROJECTS, type GivenFolder, type ProjectsLifecycle, type Settings } from '@openagt/hooks'
+import { PROJECTS, type ProjectsLifecycle, type Settings } from '@openagt/hooks'
+import type { GivenFolder } from '@openagt/ui/plugin'
 import { isFolder, listProject, projectRefAt } from './list.js'
 import { repositoryOf } from './repository-of.js'
 import { notAProject } from './browse-folder.js'
@@ -46,7 +47,7 @@ export async function givenFolder(settings: Settings, folder: string): Promise<G
   if (holding) return { project: await projectRefAt(holding.id, holding.path), added: false }
   const top = await repositoryOf(path)
   if (top === undefined) return undefined
-  // Told by the loader, which calls the others once this answers: none are told twice.
+  // The app tells the others once this answers: none are told twice.
   const added = await addFolder({ settings, lifecycle: { added: async () => {} } }, top)
   if (!added.ok) throw new Error(added.error)
   const listed = (await settings.get(PROJECTS)).find(project => project.path === resolve(top))

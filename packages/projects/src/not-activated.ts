@@ -1,5 +1,6 @@
 import { stat } from 'node:fs/promises'
-import type { AttentionItem, ProjectRef } from '@openagt/hooks'
+import type { ProjectRef } from '@openagt/hooks'
+import type { AttentionItem } from '@openagt/ui/plugin'
 import { gitignorePath } from './openagent-gitignore.js'
 
 /**

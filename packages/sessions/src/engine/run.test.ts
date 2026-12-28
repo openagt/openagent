@@ -172,7 +172,6 @@ test('a fresh run is named while its checkout is made, not after its agent has s
     let namedFirst = false
     const slow: ModuleDefinition & SkillsPlugin = {
       name: 'slow-skills',
-      hooks: {},
       skills: {
         runSkills: async () => {
           namedFirst = await Promise.race([naming.then(() => true), new Promise<boolean>(resolve => setTimeout(() => resolve(false), 5_000))])

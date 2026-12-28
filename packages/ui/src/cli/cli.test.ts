@@ -95,9 +95,9 @@ test("a module's words run with what is typed after them and the help names them
   Object.assign(globalThis, { acme })
   await writeFile(
     distribution,
-    `export default [{ module: { name: 'acme', hooks: {
-  'cli.command': [{ name: 'vm', about: 'The VM of acme.', run: async argv => (globalThis.acme.handed.push(argv), 5) }],
-  'app.uninstall': { check: async () => globalThis.acme.refuse, remove: async () => { if (globalThis.acme.fail) throw new Error(globalThis.acme.fail); globalThis.acme.removed.push(globalThis.acme.installed.length) } },
+    `export default [{ module: { name: 'acme', ui: {
+  commands: [{ name: 'vm', about: 'The VM of acme.', run: async argv => (globalThis.acme.handed.push(argv), 5) }],
+  uninstall: { check: async () => globalThis.acme.refuse, remove: async () => { if (globalThis.acme.fail) throw new Error(globalThis.acme.fail); globalThis.acme.removed.push(globalThis.acme.installed.length) } },
 } } }]
 `,
   )

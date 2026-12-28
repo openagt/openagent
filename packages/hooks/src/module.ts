@@ -1,24 +1,4 @@
-import type { AppAttention, AppLifecycle, AppRoute } from './app.js'
-import type { AppUninstall, CliCommand } from './cli.js'
 import type { SettingScope } from './settings.js'
-
-/** The hooks a module's Node part fills, by name. */
-export interface NodeHooks {
-  /** Its part in the app's life. */
-  'app.lifecycle'?: AppLifecycle
-  /** What it says needs the person. */
-  'app.attention'?: AppAttention
-  /** The addresses it answers for callers that are no page of the app's. */
-  'app.route'?: readonly AppRoute[]
-  /** The words it adds to the `openagent` command. */
-  'cli.command'?: readonly CliCommand[]
-  /** Its part in `openagent --uninstall`. */
-  'app.uninstall'?: AppUninstall
-}
-
-export type HookName = keyof NodeHooks
-
-export const HOOK_NAMES: readonly HookName[] = ['app.lifecycle', 'app.attention', 'app.route', 'cli.command', 'app.uninstall']
 
 /**
  * What makes a module a plugin: an Enabled row, a setting kept per person, per computer or per
@@ -36,8 +16,8 @@ export interface PluginInfo {
 }
 
 /**
- * A module's Node part: what its package's `./module` entry default-exports. The functions it gives
- * another package are beside these, under that package's name, in the shape that package says (#3220):
+ * A module's Node part: what its package's `./module` entry default-exports. What it gives another
+ * package is beside these, under that package's name, in the shape that package says (#3220):
  * `sessions: { beforeAgent }` is a `SessionPlugin` of `@openagt/sessions/plugin`.
  */
 export interface ModuleDefinition {
@@ -45,7 +25,6 @@ export interface ModuleDefinition {
   name: string
   /** For a plugin: where its Enabled row is kept. A core module, without it, is always on. */
   plugin?: PluginInfo
-  hooks: NodeHooks
 }
 
 /**

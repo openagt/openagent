@@ -21,14 +21,12 @@ test('a pull request merged is told to every plugin on in its project that close
         module: defineModule<GithubPlugin>({
           name: 'tickets',
           plugin: { scope: 'project' },
-          hooks: {},
           github: { pullRequestMerged: async ({ project, pullRequest, openedBy }) => (told.push(`tickets ${project.id} #${pullRequest.number}`), (await openedBy('run-1')) ? ['a.md'] : []) },
         }),
       },
       {
         module: defineModule<GithubPlugin>({
           name: 'broken',
-          hooks: {},
           github: {
             async pullRequestMerged() {
               throw new Error('the disk is full')
@@ -36,7 +34,7 @@ test('a pull request merged is told to every plugin on in its project that close
           },
         }),
       },
-      { module: defineModule<GithubPlugin>({ name: 'board', hooks: {}, github: { pullRequestMerged: async ({ pullRequest }) => (told.push(`board ${pullRequest.url}`), ['card 7']) } }) },
+      { module: defineModule<GithubPlugin>({ name: 'board', github: { pullRequestMerged: async ({ pullRequest }) => (told.push(`board ${pullRequest.url}`), ['card 7']) } }) },
     ],
     { store: memoryStore(), onError: error => errors.push(error) },
   )

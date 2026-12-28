@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
-import type { Attention } from '@openagt/hooks'
+import type { Attention } from '../../src/index.js'
 import { onOpenAgentUpdate, type OpenAgentUpdate } from '../rpc/update.js'
 import { useOutdatedPage } from './build-watch.js'
 import { moduleHost } from '../module/index.js'
@@ -18,7 +18,7 @@ import { useSettingsParts, type MountedModules } from './use-modules.js'
 // the machine updating automatically). A page that runs another build than OpenAgent serves
 // (`build-watch.ts`) is one too, until it loads the new one.
 // The gear is the one place for every update (his pick, 2026-12-10): a module's update of something
-// on this computer (a coding agent's newer version, `app.attention`'s note that is an `update`) is its
+// on this computer (a coding agent's newer version, `ui.attention`'s note that is an `update`) is its
 // dot while it is out and its badge while it installs. Settings' Updates row (#2755) says more: the
 // version that runs, then how many updates are out, or a check once everything is known to be up to
 // date: OpenAgent by its last look, and what each module keeps up to date by its own word

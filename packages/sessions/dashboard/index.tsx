@@ -4,7 +4,7 @@
 // it thinks (and says them in a session); the Overview's card of the agents at work, and its usage card; Settings › Coding agent;
 // the coding agents' versions and their updates, in Settings › Updates; the accounts card, on the Overview and the Accounts
 // page; what sessions left running on this computer, on the Overview and in a session's Activity
-// panel, and a disk almost full, as a notice on the Overview (#2608); the strip on a session its usage limit stopped, with its press to go on; the presses that fix what its `app.attention` items say (installing an agent, adding an
+// panel, and a disk almost full, as a notice on the Overview (#2608); the strip on a session its usage limit stopped, with its press to go on; the presses that fix what its `ui.attention` items say (installing an agent, adding an
 // account); and where the message box keeps the images and the files a message goes with. Each reads through the
 // package's server part, which answers for this computer.
 import { Bot } from 'lucide-react'

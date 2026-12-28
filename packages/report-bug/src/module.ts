@@ -1,5 +1,6 @@
 import { rm } from 'node:fs/promises'
 import { defineModule } from '@openagt/hooks'
+import type { UiPlugin } from '@openagt/ui/plugin'
 import { reportBugDir } from './staging.js'
 
 /**
@@ -9,4 +10,8 @@ import { reportBugDir } from './staging.js'
  * (`../dashboard`), the posting its server part (`./server.ts`): this module makes it a plugin, and
  * takes its own folder, where a report's files wait to be posted, off the computer with OpenAgent.
  */
-export default defineModule({ name: 'report-bug', plugin: { scope: 'person', label: 'Report a bug', about: 'Reports a bug in OpenAgent as an issue on openagt/openagent, with pictures or a video of the dashboard.' }, hooks: { 'app.uninstall': { remove: () => rm(reportBugDir(), { recursive: true, force: true }) } } })
+export default defineModule<UiPlugin>({
+  name: 'report-bug',
+  plugin: { scope: 'person', label: 'Report a bug', about: 'Reports a bug in OpenAgent as an issue on openagt/openagent, with pictures or a video of the dashboard.' },
+  ui: { uninstall: { remove: () => rm(reportBugDir(), { recursive: true, force: true }) } },
+})

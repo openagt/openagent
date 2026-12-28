@@ -11,7 +11,7 @@ import { isExpectedHost, isSameOriginRequest } from './rpc-serve.js'
 import { handDownDistribution, installPackages, pagePackage } from '../test-distribution.js'
 import { testDashboardOptions } from '../dashboard-rpc/test-context.js'
 import type { IncomingMessage } from 'node:http'
-import type { AppRoute } from '@openagt/hooks'
+import type { AppRoute } from '../plugin.js'
 
 /** Start a dashboard the way the daemon does (D3), with only the parts a test cares about overridden. */
 function dashboard(over: Partial<DashboardOptions> = {}): Promise<Dashboard> {
@@ -247,7 +247,7 @@ test('isExpectedHost: only a loopback Host passes (DNS rebinding)', () => {
   assert.equal(isExpectedHost(req({})), false) // HTTP/1.1 requires Host; every browser sends it
 })
 
-// The modules' routes (`app.route`, #2394): what a page loads by address, or what a program of
+// The modules' routes (`ui.routes`, #2394): what a page loads by address, or what a program of
 // another origin calls a module on, a browser extension's calls, say.
 test("a module's route answers its path and every path below it, after the dashboard's own, while the module is on (#2394)", async () => {
   const bundle = await fakeBundle()

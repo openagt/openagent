@@ -2,7 +2,7 @@ import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import type { ProjectRef } from '@openagt/hooks'
-import { fakeApp } from '@openagt/hooks/testing'
+import { fakeApp } from '@openagt/ui/testing'
 import { ticketsAttention } from './attention.js'
 import { POPULATE_ACTION, populatedProject } from './module.js'
 

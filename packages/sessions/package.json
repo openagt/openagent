@@ -65,6 +65,7 @@
     "@openagt/local-data": "workspace:*",
     "@openagt/projects": "workspace:*",
     "@openagt/skills": "workspace:*",
+    "@openagt/ui": "workspace:*",
     "yaml": "^2.5.0"
   },
   "devDependencies": {

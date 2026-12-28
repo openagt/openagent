@@ -1,7 +1,6 @@
-// `@openagt/hooks/testing`: fakes of the hooks, so a module is tested alone: a store kept in
-// memory, the app a module's life is told, and the host a server part's function is handed.
+// `@openagt/hooks/testing`: fakes, so a module is tested alone: a store kept in memory, the modules a
+// package calls, and the host a server part's function is handed.
 import { changesOf, checkPath, isUnder, scopeKey, type Scope, type Store } from '@openagt/local-data'
-import type { AppContext } from './app.js'
 import { createHooks, type PackageHooks } from './loader.js'
 import type { RpcComputerHost, RpcHost } from './rpc.js'
 import type { RunSummary } from './run.js'
@@ -83,7 +82,7 @@ export function runSummary(given: Partial<RunSummary> = {}): RunSummary {
 
 /** What a package calls its plugins through, for a test: `gives` is what the one module there gives packages, such as accounts at a git host (`fakeHooks<GitBranchesPlugin>({ 'git-branches': { accounts } })`). */
 export function fakeHooks<Gives = unknown>(gives?: NoInfer<Gives>): PackageHooks {
-  return createHooks([{ module: { name: 'test', hooks: {}, ...gives } }], { store: memoryStore() })
+  return createHooks([{ module: { name: 'test', ...gives } }], { store: memoryStore() })
 }
 
 /**
@@ -99,16 +98,6 @@ export function computerRpcHost(given: Partial<RpcComputerHost> = {}): RpcComput
     lifecycle: { added: async () => {}, refusal: async () => undefined, removed: async () => ({ removed: [], kept: [], failed: [] }) },
     ...given,
   }
-}
-
-/**
- * The app a module's life is told (`app.lifecycle`), for its tests: no project, settings in
- * memory, never aborted, and the rest as {@link computerRpcHost}'s, with no run,
- * unless `given` says otherwise.
- */
-export function fakeApp(given: Partial<AppContext> = {}): AppContext {
-  const { settings, hooks, lifecycle } = computerRpcHost()
-  return { projects: async () => [], settings, signal: new AbortController().signal, hooks, lifecycle, runs: async () => [], ...given }
 }
 
 /**

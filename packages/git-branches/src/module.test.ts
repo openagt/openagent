@@ -7,7 +7,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { nodeGitRunner } from './git.js'
 import { PROJECTS, type ProjectRef, type RunSummary } from '@openagt/hooks'
-import { fakeApp, memorySettings } from '@openagt/hooks/testing'
+import { memorySettings } from '@openagt/hooks/testing'
+import { fakeApp } from '@openagt/ui/testing'
 import { gitBranchesModule } from './module.js'
 import { copyRepos, makeCheckout, projectsToAdd, readBranch, reclaim } from './in-run.js'
 import { dropLeftScratches, openScratch } from './scratch.js'
@@ -262,7 +263,7 @@ test("a finished run's work left on this machine is what waits on the person: it
     await git(['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'cart'], p.dir)
     await git(['checkout', '-q', 'main'], p.dir)
     const done: RunSummary = { id: 'run1', status: 'done', startedAt: '2026-07-16T00:00:00Z', endedAt: '2026-07-16T01:00:00Z', prompt: 'add the cart', branch: 'agent-run1' }
-    const attention = gitBranchesModule({ git }).hooks['app.attention']!
+    const attention = gitBranchesModule({ git }).ui.attention!
     const items = await attention({ project: p }, fakeApp({ runs: async project => (project?.id === p.id ? [done] : []) }))
     assert.deepEqual(
       items.filter(item => item.kind === 'waiting').map(item => [item.id, item.words, item.detail, item.run]),
@@ -291,7 +292,7 @@ test("a session with no project whose copy of a project holds a commit never pus
     await git(['add', '-A'], copy)
     await git(['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'date'], copy)
     const done: RunSummary = { id: 'run7', status: 'done', startedAt: '2026-12-02T20:31:36Z', endedAt: '2026-12-02T20:33:00Z', prompt: 'add the date', options: { 'git-branches': { repos: added.repos } } }
-    const attention = gitBranchesModule({ git }).hooks['app.attention']!
+    const attention = gitBranchesModule({ git }).ui.attention!
     const items = await attention({}, fakeApp({ runs: async project => (project === undefined ? [done] : []) }))
     assert.deepEqual(
       items.filter(item => item.kind === 'waiting').map(item => [item.id, item.words, item.detail, item.run]),

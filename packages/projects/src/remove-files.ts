@@ -8,7 +8,7 @@ import { dataDir, removeData } from '@openagt/local-data'
  * What OpenAgent left in a project's folder, removed: what a person asks for with the box in the
  * "Remove project" dialog. Three owners, each removing its own:
  *
- * - every module, told the project was removed with its files (`app.lifecycle`), which answers
+ * - every module, told the project was removed with its files (`ui.lifecycle`), which answers
  *   what it removed and kept (`modules`). One that refused or failed ends the pass there: the
  *   records and the dashboard's directory stay. sessions refuses while a run is alive,
  *   scheduled-agents while a scheduler set to keep running is.

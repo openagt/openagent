@@ -1,5 +1,6 @@
 import { rm } from 'node:fs/promises'
-import { defineModule, type AttentionItem } from '@openagt/hooks'
+import { defineModule } from '@openagt/hooks'
+import type { AttentionItem, UiPlugin } from '@openagt/ui/plugin'
 import type { RunContext } from '@openagt/sessions/plugin'
 import type { SessionPlugin } from '@openagt/sessions/plugin'
 import { VM_ADDRESS } from './address.js'
@@ -13,13 +14,13 @@ import { readSafety, safetyPath, type Safety } from './safety.js'
  * terminal, `openagent --uninstall` waits until the VM is deleted and takes off what Safe put here, and in the VM its agents are
  * told where the person opens what they run.
  */
-export const module = defineModule<SessionPlugin>({
+export const module = defineModule<SessionPlugin & UiPlugin>({
   name: 'safe',
   plugin: { scope: 'computer', label: 'Safe', about: 'Beta. Keep your agents away from your own accounts: Safe Mode, and a VM they run in.' },
-  hooks: {
-    'app.attention': args => (args.project === undefined ? hint() : []),
-    'cli.command': [{ name: 'vm', about: 'The virtual machine your agents run in: say how it is, set it up, start, stop, resize or delete it. `openagent vm --help` says how.', run: async argv => (await import('./command.js')).runVmCommand(argv) }],
-    'app.uninstall': {
+  ui: {
+    attention: args => (args.project === undefined ? hint() : []),
+    commands: [{ name: 'vm', about: 'The virtual machine your agents run in: say how it is, set it up, start, stop, resize or delete it. `openagent vm --help` says how.', run: async argv => (await import('./command.js')).runVmCommand(argv) }],
+    uninstall: {
       check: async () => uninstallRefusal(readSafety()),
       remove: async () => {
         await (await import('./vm.js')).removeLeftovers()

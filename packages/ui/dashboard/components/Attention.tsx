@@ -1,6 +1,6 @@
 import { useContext, useMemo, useState, type ReactNode } from 'react'
 import { Check, Info } from 'lucide-react'
-import type { Attention } from '@openagt/hooks'
+import type { Attention } from '../../src/index.js'
 import { Linked } from './Logins.js'
 import type { UiActionResult } from '../module/index.js'
 import { useMountedModules } from '../lib/use-modules.js'
@@ -14,7 +14,7 @@ import { NOTICE, NOTICE_MARK } from './ProjectErrorLines.js'
 import { InlineMarkdown } from './Markdown.js'
 import { useRunOffer, type Offered } from './Places.js'
 
-// What needs the person (`app.attention`), as the shell's own chrome draws it: each item's words,
+// What needs the person (`ui.attention`), as the shell's own chrome draws it: each item's words,
 // what it is about, and the press that fixes it — one of the module's own actions
 // (`attention.fix`), a page to open, or an entry of Settings. The shell says nothing of its own here. Where each kind is
 // drawn: the onboarding card the `setup` items about this computer, the steps above the message box

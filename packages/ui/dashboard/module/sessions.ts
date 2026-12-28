@@ -3,6 +3,7 @@
 // this package's. Nothing else should use them: what is here goes to
 // `@openagt/sessions` as the shell stops using it (#3194).
 export type * from './session-pages.js'
+export type { Attention } from '../../src/index.js'
 export { attentionKey, ProjectItemsLine, RunSetupSteps } from '../components/Attention.js'
 export { BoxMenu } from '../components/BoxMenu.js'
 export { ChatNote, ChatPane } from '../components/ChatPane.js'

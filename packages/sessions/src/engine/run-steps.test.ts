@@ -23,8 +23,8 @@ import { NOW, committingDriver, fakeGithub, testRun } from './run-test-support.j
 const unstarted = (started: { yes: boolean }): Driver => ({ id: 'fake', start: async opts => ((started.yes = true), new FakeDriver({ turns: [{ text: 'Done.' }] }).start(opts)) })
 
 test("a run's steps, in their order: its account, its project's repository, its checkout and skills, where its repos are, how it asks the person, the agent's turns, then where the work went, the record and the reclaim; a plugin's functions run where their names say", () => {
-  const module = { name: 'a-plugin', plugin: { scope: 'computer', label: 'A plugin' }, hooks: {}, sessions: { end() {}, beforeAgent() {}, start() {} } } as const
-  const { work, finish } = stepsOf({ here: { standIns: {} } } as Leg, [{ module, package: '@me/a-plugin' }, { module: { name: 'does-nothing', hooks: {} } }], [])
+  const module = { name: 'a-plugin', plugin: { scope: 'computer', label: 'A plugin' }, sessions: { end() {}, beforeAgent() {}, start() {} } } as const
+  const { work, finish } = stepsOf({ here: { standIns: {} } } as Leg, [{ module, package: '@me/a-plugin' }, { module: { name: 'does-nothing' } }], [])
   assert.deepEqual(work.map(step => step.name), [
     "work as the run's account",
     "work in the run's environment",

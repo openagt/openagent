@@ -58,7 +58,8 @@
     "@openagt/local-data": "workspace:*",
     "@openagt/projects": "workspace:*",
     "@openagt/sessions": "workspace:*",
-    "@openagt/skills": "workspace:*"
+    "@openagt/skills": "workspace:*",
+    "@openagt/ui": "workspace:*"
   },
   "devDependencies": {
     "@openagt/ui-renderer-markdown": "workspace:*",

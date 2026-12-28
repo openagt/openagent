@@ -5,9 +5,8 @@ import { createHooks } from '@openagt/hooks'
 import { memoryStore } from '@openagt/hooks/testing'
 import notificationsBrowser from './module.js'
 
-test("a plugin kept per person, with no step of a run: on where the person's row says, starting as the distribution starts it", async () => {
+test("a plugin kept per person: on where the person's row says, starting as the distribution starts it", async () => {
   assert.equal(notificationsBrowser.plugin?.scope, 'person')
-  assert.deepEqual(notificationsBrowser.hooks, {})
   const store = memoryStore()
   const off = createHooks([{ module: notificationsBrowser }], { store })
   assert.deepEqual((await off.on()).map(module => module.name), [])

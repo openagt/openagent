@@ -1,4 +1,4 @@
-import type { AppRoute } from '@openagt/hooks'
+import type { AppRoute } from '@openagt/ui/plugin'
 import { IMAGES_ROUTE } from './image-address.js'
 import { imageMediaType, isImageName, readImage } from '@openagt/agent-driver'
 

@@ -1,13 +1,13 @@
 import { errorMessage } from '../error-message.js'
 import type { ModuleDefinition, PluginInfo, ProjectRef } from '@openagt/hooks'
 import { distributionPlugins } from '../distribution-packages.js'
-import { distributionHooks, listedProjects, projectRefAt } from '../distribution-hooks.js'
+import { distributionApp, distributionHooks, listedProjects, projectRefAt } from '../distribution-hooks.js'
 import { resolveProjectPath } from './context.js'
 
 // Settings › Plugins (#2394): every plugin of the distribution with its Enabled row, the person's
 // switch. One kept per project is switched for every project, and a project can differ, in its own
-// Plugins; one kept per person or per computer has the one switch. The loader calls a plugin's
-// hooks only where it is on: its pages, its data, its skills and its steps come and go with the switch.
+// Plugins; one kept per person or per computer has the one switch. A plugin is
+// called only where it is on: its pages, its data, its skills and its steps come and go with the switch.
 
 /** A plugin, as Settings › Plugins lists it. */
 export interface PluginRow {
@@ -90,7 +90,7 @@ export async function sendSwitchPlugin(name: string, on: boolean, projectId?: st
     project = await projectRefAt(projectId, cwd)
   }
   try {
-    await (await distributionHooks()).setEnabled(name, on, project)
+    await (await distributionApp()).switchPlugin(name, on, project)
     return { ok: true }
   } catch (error) {
     return { ok: false, error: errorMessage(error) }

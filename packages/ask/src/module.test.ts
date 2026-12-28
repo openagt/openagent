@@ -1,8 +1,9 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import type { AttentionItem, RunQuestion, WaitingRun } from '@openagt/hooks'
-import { fakeApp } from '@openagt/hooks/testing'
+import type { RunQuestion } from '@openagt/hooks'
+import type { AttentionItem, WaitingRun } from '@openagt/ui/plugin'
+import { fakeApp } from '@openagt/ui/testing'
 import { fakeRun } from '@openagt/sessions/testing'
 import ask, { NEEDS_ANSWER, PERSON_ANSWERS } from './module.js'
 
@@ -38,7 +39,7 @@ test("its step tells the agent a person answers it: its own program's \"non-inte
 })
 
 test('a run waiting on a question needs an answer: one item per run, by the question it asks now', async () => {
-  const attention = ask.hooks['app.attention']!
+  const attention = ask.ui.attention!
   const runs: WaitingRun[] = [
     { id: 'run-1', name: 'Pick a database', endedAt: '2026-11-19T10:00:01.000Z', questions: [{ ...QUESTION, id: 'early', title: 'Earlier?' }, QUESTION] },
     { id: 'run-2', questions: [QUESTION] },

@@ -1,4 +1,5 @@
-import type { Attention, RunOptions } from '@openagt/hooks'
+import type { RunOptions } from '@openagt/hooks'
+import type { Attention } from '../../src/index.js'
 import { onAttention } from '../rpc/attention.js'
 import { usePolled } from './use-async.js'
 import { pluginsAgain } from './plugins-switched.js'
@@ -7,7 +8,7 @@ import { pluginsAgain } from './plugins-switched.js'
 const ATTENTION_MS = 15_000
 
 /**
- * What the modules on say needs the person (`app.attention`): about this computer, and with a
+ * What the modules on say needs the person (`ui.attention`): about this computer, and with a
  * project, about it and the run options picked there. `null` until first read; kept in this
  * browser per project, across reloads too, so a page opened again says it from its first frame. Asked again at once
  * when `again` changes: a fix just ran.
