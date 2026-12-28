@@ -26,6 +26,12 @@ test('picks the year that puts the reset near now, across the new year', () => {
   assert.equal(parseResetsAt('Dec 30 at 7am (UTC)', newYear), Date.UTC(2026, 11, 30, 7, 0))
 })
 
+test('takes the year the agent prints for a reset in another year (#3249)', () => {
+  const december = Date.UTC(2026, 11, 28, 20, 0)
+  assert.equal(parseResetsAt('Jan 3, 2027, 4pm (Europe/Budapest)', december), Date.UTC(2027, 0, 3, 15, 0))
+  assert.equal(parseResetsAt('Jan 3, 2027 at 4:30pm (UTC)', december), Date.UTC(2027, 0, 3, 16, 30))
+})
+
 test('resolves a named zone, including across a DST change', () => {
   // Europe/Berlin is UTC+2 in July.
   assert.equal(parseResetsAt('Jul 25 at 7am (Europe/Berlin)', NOW), Date.UTC(2026, 6, 25, 5, 0))

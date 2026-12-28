@@ -1,4 +1,4 @@
-import { accountsFor, isLimited, markFree, readAccounts } from './accounts.js'
+import { accountsFor, isLimited, markFree, markLimited, readAccounts } from './accounts.js'
 import { readingHasRoom } from './recheck.js'
 import { callerFromEnv } from '@openagt/hooks'
 import type { LoginWiring } from './wiring.js'
@@ -8,7 +8,8 @@ import type { AgentAccount, AgentLogins, UsageWindow } from '@openagt/agent-driv
 // (`RunAgent.accounts`: Claude Code the person's own login, Codex every login), and an account it
 // cannot read says what its last run saw. An account a limit keeps out is read since the limit, and
 // one whose reading has room is freed on the list: its limit went early (a bigger plan). One its
-// agent refused is freed so only when the person asks to check again.
+// agent refused is freed so only when the person asks to check again. One with no reading whose plan
+// ended (`planEnded`) is kept out as one its agent refused, before a run is tried on it (#3249).
 
 /** How full one account is, as `usage` answers: its windows shortest first. `at` when this is what its last run saw rather than a reading now. */
 export interface AccountUsage {
@@ -38,6 +39,8 @@ async function accountUsage(logins: AgentLogins, account: AgentAccount, wiring: 
   // One its agent refused is freed by a reading only when the person asked to check again: room in its windows says nothing of its plan, but they may have just paid.
   if (live && limited && (recheck || account.refused === undefined) && readingHasRoom(live, now)) markFree(account.name, wiring.path(logins.list))
   if (live) return { name: account.name, windows: shown(live, now) }
+  const ended = limited ? undefined : logins.planEnded?.(account, wiring.env)
+  if (ended !== undefined) markLimited(account.name, undefined, now, wiring.path(logins.list), ended)
   return { name: account.name, windows: shown(account.windows ?? [], now), ...(account.windowsAt !== undefined ? { at: account.windowsAt } : {}) }
 }
 

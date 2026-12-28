@@ -139,6 +139,23 @@ describe("the usage card shows every account the person's runs may take", () => 
     expect(screen.queryByLabelText('Your accounts')).toBeNull()
   })
 
+  test('one its agent refused, and one signed out, say so and why, never how much their last reading had left (#3249)', async () => {
+    const why = 'This Claude account has no paid plan'
+    listed = { ...LISTED, claude: [LISTED.claude[0], { ...LISTED.claude[1], limitedUntil: Date.now() + 5 * HOUR, refused: why }, { ...LISTED.claude[2], signedOut: true }], codex: [] }
+    await show()
+    expect(await rows()).toEqual(['ClaudeSuleiman80% left', 'ClaudeSuleiman workrefused', 'ClaudeRomsigned out'])
+    expect(lines().slice(1)).toEqual([undefined, undefined])
+
+    fireEvent.click(within(screen.getByLabelText('Accounts')).getByRole('button', { name: 'Suleiman work (Claude): refused' }))
+    expect(screen.getByText('Refused, tried again in 5 h')).toBeTruthy()
+    expect(screen.getByText(why)).toBeTruthy()
+    expect(screen.queryByText('68%')).toBeNull()
+
+    fireEvent.click(within(screen.getByLabelText('Accounts')).getByRole('button', { name: 'Rom (Claude): signed out' }))
+    expect(screen.getByText(/^Signed out: runs skip it/)).toBeTruthy()
+    expect(screen.queryByLabelText('Automations stop at')).toBeNull()
+  })
+
   test("with each of theirs at a limit, the graph shows the teammate's their runs take, and whose it is", async () => {
     const out = { limitedUntil: Date.now() + 2 * HOUR }
     listed = { ...LISTED, claude: [{ ...LISTED.claude[0]!, ...out }, { ...LISTED.claude[1]!, ...out }, LISTED.claude[2]!], codex: [] }
