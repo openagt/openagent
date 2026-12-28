@@ -8,7 +8,7 @@ import type { GhRunner } from './gh.js'
 const row = (over: Record<string, unknown> = {}) => ({ number: 7, url: 'https://github.com/o/r/pull/7', state: 'OPEN', title: 'T', isDraft: false, headRefName: 'agent-x', headRefOid: 'abc', createdAt: '2026-09-20T10:00:00Z', author: { login: 'octo', is_bot: false }, mergedAt: null, mergeCommit: null, autoMergeRequest: null, ...over })
 
 test('the query becomes one gh listing: state (all by default), head branch, the limit, the fields', () => {
-  assert.deepEqual(requestsArgs({}), ['pr', 'list', '--state', 'all', '--limit', '50', '--json', 'number,url,state,title,isDraft,headRefName,headRefOid,createdAt,author,mergedAt,mergeCommit,autoMergeRequest,additions,deletions'])
+  assert.deepEqual(requestsArgs({}), ['pr', 'list', '--state', 'all', '--limit', '50', '--json', 'number,url,state,title,isDraft,headRefName,headRefOid,baseRefName,createdAt,author,mergedAt,mergeCommit,autoMergeRequest,additions,deletions'])
   assert.deepEqual(requestsArgs({ branch: 'agent-x', state: 'open' }).slice(0, 6), ['pr', 'list', '--state', 'open', '--head', 'agent-x'])
 })
 
@@ -21,6 +21,7 @@ test("gh's rows become requests: states lowercased, the head as branch and sha, 
   assert.equal(merged?.mergeCommit, 'm8')
   assert.equal(closed?.state, 'closed')
   assert.equal(parseRequests([row(), { title: 'junk' }]).length, 1)
+  assert.equal(parseRequests([row({ baseRefName: 'main' })])[0]?.base, 'main')
   // An author GitHub no longer has (a deleted account) is none.
   assert.equal(parseRequests([row({ author: null })])[0]?.author, undefined)
   assert.deepEqual(parseRequests('not a list'), [])

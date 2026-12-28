@@ -164,7 +164,7 @@ export const pullRequest = read(async (host: RpcHost, { agentId, repo, pr }: { a
   const conflictsWith = checksRead(offered.pr.url)?.conflictsWith
   if (conflictsWith !== undefined) return { ...withFix, conflictsWith }
   // Who merges: named beside the press, or none here, and the press sends the person to GitHub.
-  const merger = await mergerOf(read?.at.cwd ?? earlier?.cwd ?? host.root, host.caller).catch(() => undefined)
+  const merger = await mergerOf(read?.at.cwd ?? earlier?.cwd ?? host.root, offered.pr.base, host.caller).catch(() => undefined)
   if (merger === undefined) return withFix
   return 'login' in merger ? { ...withFix, mergeAs: merger.login } : { ...withFix, mergeOnGithub: noMergerWords(merger, offered.pr.number) }
 })
@@ -241,7 +241,7 @@ export const openPr = act(async (host: RpcHost, { agentId, repo, draft }: { agen
   if (typeof request?.number !== 'number' || typeof request.url !== 'string') return { ok: false, error: 'GitHub named no pull request.' }
   // GitHub's list of the branch's requests may not have it for a few seconds: known here at once.
   const head = read.handoff.commits[0]?.sha
-  holdRequest(cwd, branch, { number: request.number, url: request.url, state: 'OPEN', title: text.title, createdAt: new Date().toISOString(), ...(head !== undefined ? { headRefOid: head } : {}) })
+  holdRequest(cwd, branch, { number: request.number, url: request.url, state: 'OPEN', title: text.title, createdAt: new Date().toISOString(), ...(head !== undefined ? { headRefOid: head } : {}), ...(base !== undefined ? { base } : {}) })
   // The run's request is on its record; a copy's is kept beside it, after the copy's others (#2577).
   if (repo === undefined) await host.record(agentId, { github: { pr: { number: request.number, url: request.url } } })
   else await host.record(agentId, { github: { copyPrs: keptByCopy(ended.run?.copyPrs ?? [], [{ repo, number: request.number, url: request.url, branch }]) } }).catch(() => {})
@@ -275,7 +275,7 @@ export const mergePr = act(async (host: RpcHost, { agentId, repo, pr: number }: 
   if (!read || !pr) return { ok: false, error: 'This session has no pull request to merge.' }
   if (pr.state !== 'OPEN') return { ok: false, error: `PR #${pr.number} is already ${pr.state.toLowerCase()}.` }
   // As the account here that may merge; none may, and GitHub would only refuse it: said in plain words.
-  const merger = await mergerOf(read.cwd, host.caller).catch(() => undefined)
+  const merger = await mergerOf(read.cwd, pr.base, host.caller).catch(() => undefined)
   if (merger !== undefined && 'none' in merger) return { ok: false, error: noMergerWords(merger, pr.number).why }
   const merged = await cliAnswer(['merge', String(pr.number), ...(merger !== undefined ? [`--user=${merger.login}`] : [])], read.cwd)
   forgetRequests(read.cwd, read.branch)
