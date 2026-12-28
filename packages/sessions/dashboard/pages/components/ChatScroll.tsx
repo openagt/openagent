@@ -75,7 +75,9 @@ export const SCROLL_KEYS = new Set(['ArrowDown', 'ArrowUp', 'End', 'Home', 'Page
  * Scrolled away, the scroller saw the same press, and its "Jump to latest" shows.
  * A question taller than the view (several asked at once, #3223) is shown from its top, not its end,
  * and the chat stands still while it is answered: a pick changes its card, which is no word of the
- * agent's. Once it is answered, the chat follows again.
+ * agent's. Only what changes above it, such as the line of the agent's work going as the agent waits,
+ * brings the chat to its top again, until the person scrolls or puts the keyboard in the chat. Once it is
+ * answered, the chat follows again.
  */
 export function KeepFollowing({ viewport, stick, settling = false, question, keyed }: { viewport: RefObject<HTMLDivElement | null>; stick: boolean; /** The chat opened at its end and its texts are not drawn yet: it stays at its end until they are. */ settling?: boolean; /** The row of the question the chat waits on, once its card is drawn. */ question?: string | undefined; /** Set to what a scrolling key pressed in the chat tells it (the scroll box's own `onKeyDown`). */ keyed: MutableRefObject<(() => void) | null> }) {
   // A chat that opens following its end follows it, and so does one whose agent goes again; one
@@ -85,6 +87,8 @@ export function KeepFollowing({ viewport, stick, settling = false, question, key
   const { scrollToMessage } = useMessageScroller()
   // It stands still for the question it shows from its top.
   const held = useRef(false)
+  // The question the chat was brought to, and how far down the chat its top was then; none once the person took over.
+  const shown = useRef<{ question: string; top: number } | undefined>(undefined)
   useEffect(() => {
     if (stick && !held.current) following.current = true
   }, [stick])
@@ -92,10 +96,13 @@ export function KeepFollowing({ viewport, stick, settling = false, question, key
     if (question === undefined) {
       if (held.current) following.current = true
       held.current = false
+      shown.current = undefined
       return
     }
-    if (!following.current || !tallerThanView(viewport.current, question)) return
+    const top = topInChat(viewport.current, question)
+    if (top === undefined || !following.current || !tallerThanView(viewport.current, question)) return
     held.current = true
+    shown.current = { question, top }
     following.current = false
     scrollToMessage(question, { align: 'start' })
   }, [question, viewport, scrollToMessage])
@@ -118,7 +125,12 @@ export function KeepFollowing({ viewport, stick, settling = false, question, key
     // The person's own scrolling: a wheel, a touch or a key for a moment, the scroll bar while it is held.
     let byHandUntil = 0
     let dragging = false
-    const byHand = () => void (byHandUntil = Date.now() + 1000)
+    // From then on the question is not brought back to its top.
+    const takenOver = () => void (shown.current = undefined)
+    const byHand = () => {
+      byHandUntil = Date.now() + 1000
+      takenOver()
+    }
     keyed.current = byHand
     // A press on the scroll box itself, not on a row in it, is a press on its bar.
     const onPointerDown = (event: PointerEvent) => {
@@ -130,6 +142,11 @@ export function KeepFollowing({ viewport, stick, settling = false, question, key
     }
     const follow = () => {
       if (following.current && gap() > 1) view.scrollTop = view.scrollHeight
+      const at = shown.current
+      const top = at && topInChat(view, at.question)
+      if (!at || top === undefined || Math.abs(top - at.top) < 1) return
+      at.top = top
+      scrollToMessage(at.question, { align: 'start' })
     }
     const grows = new ResizeObserver(follow)
     grows.observe(view)
@@ -141,6 +158,7 @@ export function KeepFollowing({ viewport, stick, settling = false, question, key
     view.addEventListener('wheel', byHand, { passive: true })
     view.addEventListener('touchmove', byHand, { passive: true })
     view.addEventListener('pointerdown', onPointerDown)
+    view.addEventListener('focusin', takenOver)
     window.addEventListener('pointerup', onPointerUp)
     view.addEventListener('scroll', onScroll, { passive: true })
     return () => {
@@ -150,10 +168,11 @@ export function KeepFollowing({ viewport, stick, settling = false, question, key
       view.removeEventListener('touchmove', byHand)
       keyed.current = null
       view.removeEventListener('pointerdown', onPointerDown)
+      view.removeEventListener('focusin', takenOver)
       window.removeEventListener('pointerup', onPointerUp)
       view.removeEventListener('scroll', onScroll)
     }
-  }, [viewport, keyed])
+  }, [viewport, keyed, scrollToMessage])
   return null
 }
 
@@ -260,12 +279,17 @@ export function FollowSent({ sent }: { sent: number }) {
   return null
 }
 
+/** How far down the chat a message's top is, wherever the chat is scrolled; undefined for one it does not show. */
+function topInChat(view: HTMLElement | null, messageId: string): number | undefined {
+  const row = [...(view?.querySelectorAll<HTMLElement>('[data-message-id]') ?? [])].find(el => el.dataset['messageId'] === messageId)
+  if (!view || !row) return undefined
+  return row.getBoundingClientRect().top - view.getBoundingClientRect().top + view.scrollTop
+}
+
 /** Whether a message and what follows it are taller than the view, so that the chat's end leaves its top out of sight. */
 function tallerThanView(view: HTMLElement | null, messageId: string): boolean {
-  const row = [...(view?.querySelectorAll<HTMLElement>('[data-message-id]') ?? [])].find(el => el.dataset['messageId'] === messageId)
-  if (!view || !row) return false
-  const top = row.getBoundingClientRect().top - view.getBoundingClientRect().top + view.scrollTop
-  return view.scrollHeight - top > view.clientHeight
+  const top = topInChat(view, messageId)
+  return view !== null && top !== undefined && view.scrollHeight - top > view.clientHeight
 }
 
 // Opens the chat at the top of a reply when the reply and what follows it are taller than the view.
