@@ -181,7 +181,7 @@ export interface AccountUse {
 /** How much of `account` is left, as the menu and the box's menu button say it. */
 export function accountUse(account: AccountRow): AccountUse {
   const window = longest(account)
-  if (account.state === 'limited') return { left: account.refused !== undefined ? 'refused' : 'limited', share: 100 }
+  if (account.limitedUntil !== undefined) return { left: account.refused !== undefined ? 'refused' : 'limited', share: 100 }
   return window !== undefined ? { left: `${quotaLeft(window.percent)}% left`, share: window.percent } : { left: undefined, share: undefined }
 }
 
