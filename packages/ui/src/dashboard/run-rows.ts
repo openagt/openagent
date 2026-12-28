@@ -2,7 +2,7 @@ import { hostname } from 'node:os'
 import type { AgentMeta } from '../store/index.js'
 import { pullRequestState, requestsOfRun } from './pr-states.js'
 
-// A run's row, as the dashboard's lists show it (dashboard-rpc/reads.ts): the run as its host says
+// A run's row, as the dashboard's lists show it (dashboard-rpc/reads.ts): the run as the sessions say
 // it, with what the modules read of it beside marked on it (its pull request's state), and whether
 // it is another computer's. Kept apart from the RPCs that serve
 // the rows, since every function an RPC module exports is a call the page can make.
@@ -65,7 +65,7 @@ function byCopy<T extends { repo: string; number: number }>(prs: readonly T[]): 
 }
 
 /**
- * A run another machine's daemon started is marked as from another host (#1648): a row that looked exactly like
+ * A run another machine's daemon started is marked as from another computer (#1648): a row that looked exactly like
  * one of this daemon's own sent the user reading the archive by hand to learn whose it was. A run
  * with no recorded host predates the field and passes through untouched.
  */

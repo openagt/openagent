@@ -39,15 +39,14 @@ export interface RpcHost extends RpcComputerHost {
    */
   project(): Promise<ProjectRef | undefined>
   /**
-   * The project's runs, newest first, as every host the modules give there lists them (`run.host`):
-   * a working run as it stands now. With `wanted`, only those: one run by its id is read alone. A
-   * host that cannot list them throws, so "no runs" is never a guess.
+   * The project's runs, newest first: a working run as it stands now. With `wanted`, only those:
+   * one run by its id is read alone. Throws where they cannot be listed, so "no runs" is never a guess.
    */
   runs(wanted?: RunsWanted): Promise<RunSummary[]>
   /** The questions one run of the project still waits on, in the order asked: none for a run waiting on none, or an id that names no run. */
   questions(agentId: string): Promise<RunQuestion[]>
   /**
-   * Say one line to a run of the project, through its host (`RunHost.steer`): a working run takes
+   * Say one line to a run of the project: a working run takes
    * it between two of its agent's steps, an ended one goes on with it. Throws, in words for the
    * person, where it cannot be said: a run another computer started, say.
    */

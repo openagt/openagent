@@ -11,7 +11,7 @@ import { RunCalls } from './ToolCalls.js'
 // and the card that says the message and the start of the agent's answer. Its pointer and scrolling
 // need a laid-out page: smoke-prompt-rail.test.ts walks them in Chrome.
 
-vi.mock('../../../../ui/dashboard/rpc/agents.js', () => ({ onCodingAgents: async () => [], onNamesRuns: async () => true }))
+vi.mock('../../parts/server.js', () => ({ sessionsServer: { agents: async () => [], naming: async () => true } }))
 
 const { EventList } = await import('./EventList.js')
 

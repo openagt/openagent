@@ -3,7 +3,7 @@ import { sendStart, useAction } from '@openagt/ui/module'
 type StartArgs = Parameters<typeof sendStart>
 
 // Starting a run, for every surface that does (the launcher, the onboarding checklist): the
-// computer's run host answers the new run's id, or says in words why there is none, and neither
+// computer's sessions answer the new run's id, or say in words why there is none, and neither
 // surface hand-rolls the busy/error/finally scaffold useAction owns.
 export function useStartAgent(): {
   busy: boolean

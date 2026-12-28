@@ -210,9 +210,6 @@ function answerShell(brought: unknown[]): void {
   answers.set('onWaiting', () => ({ items: [], whole: [] }))
   haveRuns()
   answers.set('onOverview', () => ({ active: [] }))
-  // The coding agents as each says itself, and whether a run is named as it starts.
-  answers.set('onCodingAgents', () => [])
-  answers.set('onNamesRuns', () => true)
   // A project's Overview reads its files, for its box's `#`.
   answers.set('onProjectFiles', () => [])
   // The Overview draws its cards once the person's layout is read.

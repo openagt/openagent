@@ -15,7 +15,7 @@ function request(number: number, branch: string, state: Request['state'] = 'open
 }
 
 function run(id: string, number: number, more: Partial<RunSummary> = {}): RunSummary {
-  return { id, host: 'here', status: 'done', startedAt: '2026-12-04T02:00:00Z', endedAt: '2026-12-04T02:59:30Z', prompt: 'fix it', branch: `agent-${id}`, pr: { number, url: `https://github.com/acme/tickets/pull/${number}` }, ...more }
+  return { id, status: 'done', startedAt: '2026-12-04T02:00:00Z', endedAt: '2026-12-04T02:59:30Z', prompt: 'fix it', branch: `agent-${id}`, pr: { number, url: `https://github.com/acme/tickets/pull/${number}` }, ...more }
 }
 
 function scripted(byBranch: Record<string, Request[]>): { gitHost: GitHostFor; asked: string[] } {

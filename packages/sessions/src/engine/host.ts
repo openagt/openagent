@@ -1,11 +1,11 @@
 import { appendFile, rm, stat } from 'node:fs/promises'
 import { hostname } from 'node:os'
 import { join } from 'node:path'
-import { appendInbox, attachments, promptLines, takeInbox, logDiaryFile, isCommitId, isRunId, type RunCard, type RunPatch, isPidAlive, refusedImages, refusedFiles, readSkillFile, type InboxLine, type PromptLine, type RunAgent, byField, type DriverReadiness } from '@openagt/agent-driver'
+import { appendInbox, attachments, promptLines, takeInbox, logDiaryFile, isCommitId, isRunId, type RunCard, type RunPatch, isPidAlive, refusedImages, refusedFiles, readSkillFile, type InboxLine, type PromptLine, type RunAgent, type By, byField, type DriverReadiness } from '@openagt/agent-driver'
 import { givenRepos } from './given.js'
 import { appendDiary, deleteRun, findRun, patchRun, type RecordDeps } from '../record-store.js'
 import { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV, isSkillName } from './names.js'
-import { callerEnv, callerNow, originUrl, LOCAL_HOST, MODULE_NAME, PUBLISH_LEVELS, isBranchName, NAME_RUNS, PROFILES, agentOver, isProfileId, profileOptions, sessionsHomeOf, type Profile, type ProjectRef, type Settings, type RunAct, type RunFacts, type RunHost, type RunInput, type RunOptions, type RunRef, type RunRequest, type RunSummary, type RunsWanted, sessionsHome, STOPPED_ACT, worksInFolder } from '@openagt/hooks'
+import { callerEnv, callerNow, originUrl, MODULE_NAME, PUBLISH_LEVELS, isBranchName, NAME_RUNS, PROFILES, agentOver, isProfileId, profileOptions, sessionsHomeOf, type Profile, type ProjectRef, type Settings, type RunAct, type RunFacts, type RunOptions, type RunRef, type RunRequest, type RunFeedEvent, type RunSummary, type RunsWanted, sessionsHome, STOPPED_ACT, worksInFolder } from '@openagt/hooks'
 import { dropInFolder, dropScratch, sessionFolder, discardWorktree, worktreePath } from '@openagt/git-branches'
 import { copyPullRequests, listedRuns, liveCard, ownFolder, runEvents, runsChangedHere, type RunReadsDeps } from '../reads/run-reads.js'
 import { handedDownSettings, installedSkillsWords, runProfile } from './profile.js'
@@ -20,12 +20,11 @@ import { ReadyNaming } from './ready-naming.js'
 import { nameStarted, withStartedNames } from './started-names.js'
 import { codingAgents } from '../agents.js'
 import { startsOn } from '../in-force.js'
-import { agentModels } from '../models.js'
 import { readPersonal } from './config.js'
 import { stopLeft, type StopLeftDeps } from './left-running.js'
 
 /**
- * This computer's host (`run.host`, #2394): a run started here is a process of its own, detached,
+ * This computer's host (#2394), which `@openagt/dashboard` hands the dashboard: a run started here is a process of its own, detached,
  * answered with its id at once (`runner.ts`); what a person says to it goes through its inbox
  * while it works, and resumes it once it has ended; a Stop is a signal to the process its card
  * names. Nothing waits in memory: a run's state is its files, the live card in its checkout and
@@ -65,7 +64,7 @@ const READY_KEPT_MS = 60_000
 /** How long a Stop waits for a run just started to name its process: as long as a page shows a run as starting. */
 const STARTING_MS = 30_000
 
-export function localHost(deps: LocalHostDeps = {}): RunHost {
+export function localHost(deps: LocalHostDeps = {}) {
   const ready = deps.ready ?? ((dir, driver, login, publishes) => readyToRun(dir, driver, { ...(login !== undefined ? { login } : {}), ...(publishes === false ? { publishes } : {}) }))
   const loginFor = deps.loginFor ?? (async (dir, profile) => profileLoginFor(dir, await runProfile(profile, await handedDownSettings())))
   const isAlive = deps.isAlive ?? isPidAlive
@@ -116,8 +115,8 @@ export function localHost(deps: LocalHostDeps = {}): RunHost {
   }
   /** The coding agent a run that names none is on: the distribution's first. */
   const firstAgent = async (): Promise<string | undefined> => (await codingAgents().catch(() => []))[0]?.id
-  /** How this host's runs are read: its summaries name it, and each coding agent says how its sessions are picked back up. */
-  const reads: RunReadsDeps = { host: LOCAL_HOST, here, isAlive, agents: () => deps.agents?.() ?? codingAgents() }
+  /** How this host's runs are read: each coding agent says how its sessions are picked back up. */
+  const reads: RunReadsDeps = { here, isAlive, agents: () => deps.agents?.() ?? codingAgents() }
   /** Whether runs started here are named: the person's setting, read as each run starts; a store that cannot be read names them. */
   const namesRuns = (): Promise<boolean> => settings().then(read => read.get(NAME_RUNS), () => true)
 
@@ -156,23 +155,6 @@ export function localHost(deps: LocalHostDeps = {}): RunHost {
     }
   }
 
-  const resume = async (run: RunRef, input: RunInput): Promise<void> => {
-    if (input.text === undefined && input.answer === undefined) throw new Error('A run goes on with a message or an answer.')
-    await refuseAttachments(input)
-    await detachResume(
-      placeOf(run.project),
-      {
-        id: run.id,
-        ...(input.text !== undefined ? { text: input.text } : {}),
-        ...attachments(input),
-        ...(input.answer !== undefined ? { answer: input.answer } : {}),
-        ...(input.publish !== undefined ? { publish: input.publish } : {}),
-        ...(input.repos !== undefined && input.repos.length > 0 ? { repos: input.repos } : {}),
-      },
-      deps.spawnResume ? { spawn: deps.spawnResume } : {},
-    )
-  }
-
   /** `change`, which changes a run from here: a list asked once it is done is read after it, never answered by one being read meanwhile. */
   const thenListedAnew =
     <A extends unknown[], R>(change: (...args: A) => Promise<R>) =>
@@ -180,12 +162,12 @@ export function localHost(deps: LocalHostDeps = {}): RunHost {
       change(...args).finally(() => runsChangedHere(reads))
 
   return {
-    id: LOCAL_HOST,
-    label: 'This computer',
-
-    // A Start is near, on these picks (the launcher opened, or its picks changed): the naming
-    // session that run will take is started now, while the person types, unless one already waits.
-    async check({ project, options: given }) {
+    /**
+     * What would stop a run started here with these options, asked before the Start: problems do, warnings do not.
+     * A Start is near then (the launcher opened, or its picks changed): the naming session that run
+     * will take is started now, while the person types, unless one already waits.
+     */
+    async check({ project, options: given }: Pick<RunRequest, 'project' | 'options'>): Promise<DriverReadiness> {
       const dir = placeOf(project)
       const driver = (await onProfile(given, settings, reads.agents))['agent-driver']?.driver
       void (async () => {
@@ -195,13 +177,8 @@ export function localHost(deps: LocalHostDeps = {}): RunHost {
       return keptReady(dir, driver, !worksInFolder(given))
     },
 
-    async models(id) {
-      const agent = (await reads.agents()).find(one => one.id === id)
-      if (!agent) throw new Error(`no coding agent here is named ${id}`)
-      return agentModels(agent)
-    },
-
-    start: thenListedAnew(async ({ project, prompt, images, files, options: picked, title }) => {
+    /** Start a run, answered as soon as the run has its id: the run goes on on its own. */
+    start: thenListedAnew(async ({ project, prompt, images, files, options: picked, title }: RunRequest): Promise<{ id: string }> => {
       const given = await reachable(project, picked)
       refuse(project, given)
       await refuseAttachments({ images, files })
@@ -224,9 +201,11 @@ export function localHost(deps: LocalHostDeps = {}): RunHost {
       return { id: started.id }
     }),
 
-    resume: thenListedAnew(resume),
-
-    steer: thenListedAnew(async (run, line) => {
+    /**
+     * Say one line to a run: a working run takes it between two of its agent's steps, or when its
+     * turn ends for a line sent for later; one that has ended goes on with a message or an answer.
+     */
+    steer: thenListedAnew(async (run: RunRef, line: InboxLine): Promise<void> => {
       if (line.kind === 'message') await refuseAttachments(line)
       const dir = placeOf(run.project)
       const said = await intoInbox(dir, run.id, [line], here, isAlive)
@@ -234,7 +213,11 @@ export function localHost(deps: LocalHostDeps = {}): RunHost {
       await waitFor(dir, run.id, said === 'taken' ? [] : said === 'idle' ? [line] : said.left, deps.spawnResume)
     }),
 
-    stop: thenListedAnew(async (run, opts = {}) => {
+    /**
+     * Stop a working run: politely, letting the agent end its turn where it is; with `force`, at once.
+     * `by`, who stopped it, goes in its log (`STOPPED_ACT`).
+     */
+    stop: thenListedAnew(async (run: RunRef, opts: { force?: boolean; by?: By } = {}): Promise<void> => {
       const card = await cardOnceUp(placeOf(run.project), run.id)
       const { pid, host } = processOf(card)
       if (!card || (card.status === 'running' && pid === undefined)) throw new Error('It has not started yet.')
@@ -254,12 +237,17 @@ export function localHost(deps: LocalHostDeps = {}): RunHost {
       await noteOn(placeOf(run.project), run.id, { act: STOPPED_ACT, ...byField(opts.by) }, logs)
     }),
 
-    note: thenListedAnew(async (run, act) => {
+    /** Write in a run's log what was done to it from outside its agent, and by whom (a press on its page: a push, a merge). */
+    note: thenListedAnew(async (run: RunRef, act: RunAct): Promise<void> => {
       if (!isRunId(run.id)) throw new Error(`invalid session id: ${run.id}`)
       await noteOn(placeOf(run.project), run.id, act, logs)
     }),
 
-    delete: thenListedAnew(async run => {
+    /**
+     * Delete a run that is not working: its checkout, whatever it holds, and its record, so no list
+     * has it any more. Its branch and their commits stay: they are git's.
+     */
+    delete: thenListedAnew(async (run: RunRef): Promise<void> => {
       if (!isRunId(run.id)) throw new Error(`invalid session id: ${run.id}`)
       const dir = placeOf(run.project)
       if ((await cardOf(dir, run.id))?.status === 'running') throw new Error('that session is still going; stop it before deleting it')
@@ -275,28 +263,35 @@ export function localHost(deps: LocalHostDeps = {}): RunHost {
       }
     }),
 
-    record: thenListedAnew(async (run, facts) => {
+    /** Write down on a run's record what a module found out about it once its process was gone: the pull request a press opened, the work a press landed. */
+    record: thenListedAnew(async (run: RunRef, facts: RunFacts): Promise<void> => {
       const patch = patchOf(facts)
       if (patch === undefined) throw new Error('Nothing of this is kept on a run\'s record.')
       if (!(await patchRun(placeOf(run.project), run.id, patch, logs).catch(() => false))) throw new Error('the record was not updated')
     }),
 
-    // A run just started goes by the name asked for it as it started, until its record has one.
-    async list(project, wanted = {}) {
+    /** The runs in a project, or with no project, newest first: a working run as it stands now. One just started goes by the name asked for it as it started, until its record has one. */
+    async list(project?: ProjectRef, wanted: RunsWanted = {}): Promise<RunSummary[]> {
       return withStartedNames(await listedRuns(placeOf(project), project?.id, wanted, reads))
     },
 
-    events(run, signal) {
+    /**
+     * A run's events from its start, the end-of-replay marker once they are in, then each one as it
+     * comes with the message the agent is writing, until `signal` aborts; nothing for a run that is
+     * not here. A run that ended is followed still: a resume brings it more.
+     */
+    events(run: RunRef, signal: AbortSignal): AsyncIterable<RunFeedEvent> {
       return runEvents(placeOf(run.project), run.id, signal)
     },
 
-    kept: name => readSkillFile(name),
+    /** The text a run's log names `name` (`GivenItem.kept`), as it was for the run; none when it is not kept here. */
+    kept: (name: string): Promise<string | undefined> => readSkillFile(name),
   }
 }
 
 /** Where a run of `project` is started and found: the project's folder, or the sessions home for a session with no project. */
 /**
- * Write in a run's log what was done to it from outside its agent (`RunHost.note`): in the diary of
+ * Write in a run's log what was done to it from outside its agent (`note`): in the diary of
  * its checkout while it has one, which its process copies onto its record as each leg ends; and on
  * its record too, once it ended, when no process of it will. Never throws: the deed is done.
  */
@@ -358,7 +353,7 @@ export async function handWhileWorking(dir: string, id: string, message: Extract
 }
 
 /** What a list of this computer's runs is read with, asked outside its host. */
-const OWN_READS: RunReadsDeps = { host: LOCAL_HOST, here: hostname(), isAlive: isPidAlive, agents: codingAgents }
+const OWN_READS: RunReadsDeps = { here: hostname(), isAlive: isPidAlive, agents: codingAgents }
 
 /**
  * This computer's sessions in `project`, or with none the sessions with no project, newest first: a

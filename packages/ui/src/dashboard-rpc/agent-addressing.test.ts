@@ -51,7 +51,7 @@ async function projectWithWorktreeAgent(
 }> {
   const dir = await realpath(await mkdtemp(join(tmpdir(), 'openagent-addressing-')))
   const agentId = '2026-07-19T10-00-00-000Z'
-  // A real repository with a real checkout, as the run's host lists it.
+  // A real repository with a real checkout, as the sessions list it.
   const git = nodeGitRunner()
   await git(['init', '-q'], dir)
   await git(['config', 'user.email', 't@t'], dir)
@@ -170,7 +170,7 @@ test('sendStop for a run that never writes its card waits as long as a start may
     let returnedAfter: number | undefined
     let answered: unknown
     void sendStop(ctx.projectId, '2026-07-19T11-00-00-000Z').then(said => ((answered = said), (returnedAfter = Date.now() - pressed)))
-    // Ticked until it returns, for as long as the real clock allows: each of the host's looks reads git, however long that takes.
+    // Ticked until it returns, for as long as the real clock allows: each of the sessions' looks reads git, however long that takes.
     const ticking = performance.now()
     while (returnedAfter === undefined && performance.now() - ticking < 30_000) {
       await pause(20)
@@ -207,7 +207,7 @@ test('a message and an answer to a working run are lines in the inbox of the run
   }
 })
 
-test("a message and an answer to an ended run resume it through this computer's host; a run this project has no record of is refused in words", async () => {
+test("a message and an answer to an ended run resume it; a run this project has no record of is refused in words", async () => {
   const waiting = await projectWithWorktreeAgent({ pid: 2 ** 22 - 1, host: hostname() }, { status: 'waiting', diary: [QUESTION, { kind: 'ended', status: 'waiting' }] })
   try {
     assert.deepEqual(await answer(waiting, 'question', 'a'), { ok: true })

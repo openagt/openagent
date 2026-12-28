@@ -15,7 +15,7 @@ export function OverviewStart({
       onOverview
       projectId={projectId}
       projectName={projectName}
-      onAgentStarted={(intent, startedId, runsOn, picks) => onStarted(projectId, intent, startedId, runsOn, picks)}
+      onAgentStarted={(intent, startedId, picks) => onStarted(projectId, intent, startedId, picks)}
       files={files}
       context={contextSet.context}
       addContext={contextSet.add}

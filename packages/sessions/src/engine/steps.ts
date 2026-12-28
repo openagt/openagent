@@ -16,8 +16,11 @@ import { detailOf, effortOf, modelOf, sessionTurns } from './session.js'
 import type { Step, Steps } from './pipeline.js'
 import type { SessionPlugin } from '../plugin.js'
 
+/** A plugin's functions that run in a session. */
+type SessionPart = Exclude<keyof SessionPlugin['sessions'], 'agents'>
+
 /** When a plugin's functions run, as a failed session and the log say it. */
-const WHEN = { start: 'as the session starts', beforeAgent: 'before the agent starts', end: 'at the end of the session' } as const satisfies Record<keyof SessionPlugin['sessions'], string>
+const WHEN = { start: 'as the session starts', beforeAgent: 'before the agent starts', end: 'at the end of the session' } as const satisfies Record<SessionPart, string>
 
 /** A module on for a run, with what it does in it, and its package when the distribution lists it by one. */
 export interface OnModule {
@@ -33,7 +36,7 @@ export interface OnModule {
  */
 export function stepsOf(leg: Leg, on: readonly OnModule[], skills: readonly RunSkill[]): Steps {
   const { git, github } = leg.here.standIns
-  const plugins = (when: keyof SessionPlugin['sessions']): Step[] =>
+  const plugins = (when: SessionPart): Step[] =>
     on.flatMap(({ module, package: name = module.name }) =>
       module.sessions?.[when] ? [{ name: `run ${module.plugin?.label ?? module.name}'s part ${WHEN[when]}`, ...(module.plugin ? { plugin: name } : {}), run: ctx => module.sessions?.[when]?.(ctx) }] : [],
     )

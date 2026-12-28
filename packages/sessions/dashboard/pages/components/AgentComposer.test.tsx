@@ -49,7 +49,6 @@ vi.mock('./Composer.js', async () => {
       <span data-testid="composer-setup" data-said={props.setup?.said} data-warn={props.setup?.warn === true}>{props.setup?.lines}</span>
       <span data-testid="composer-controls">{props.controls}</span>
       <span data-testid="composer-files">{props.attached?.join(', ')}</span>
-      <span data-testid="composer-ran-on">{props.ranOn}</span>
       <span data-testid="composer-row-end">{props.rowEnd}</span>
       <span data-testid="composer-on-box">{props.onBox}</span>
     </div>
@@ -95,9 +94,8 @@ describe('AgentComposer column', () => {
 })
 
 describe('AgentComposer: what the session says at its box', () => {
-  test('where it runs, when not here, and its next step go to the composer: the step\'s label for the right end of the row under the box, its card for the box', () => {
-    renderComposer({ ranOn: <span>a host</span>, step: { label: <span>the step's label</span>, card: <span>the step's card</span> } })
-    expect(screen.getByTestId('composer-ran-on').textContent).toBe('a host')
+  test('its next step goes to the composer: the step\'s label for the right end of the row under the box, its card for the box', () => {
+    renderComposer({ step: { label: <span>the step's label</span>, card: <span>the step's card</span> } })
     expect(screen.getByTestId('composer-row-end').textContent).toBe("the step's label")
     expect(screen.getByTestId('composer-on-box').textContent).toBe("the step's card")
   })
@@ -541,11 +539,6 @@ describe('AgentComposer, ended (#720, #1774)', () => {
     fireEvent.click(screen.getByText('submit'))
     await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('the resume hook: no run run-1 in this project'))
     expect(onContinued).not.toHaveBeenCalled()
-  })
-
-  test('offers no "Run on", since a session cannot change it (#831)', () => {
-    renderComposer({ live: false })
-    expect(props().inAgent).toBe(true)
   })
 })
 

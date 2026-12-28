@@ -26,7 +26,7 @@ const live = (): string | null => shownText(screen.getByRole('status'))
 // The session line names the model as the daemon lists it; no daemon here, so the list never answers.
 const onKept = vi.hoisted(() => vi.fn())
 vi.mock('../../../../ui/dashboard/rpc/reads.js', async original => ({ ...(await original<object>()), onKept }))
-vi.mock('../../../../ui/dashboard/rpc/agents.js', () => ({ onCodingAgents: async () => [{ id: 'claude-code', label: 'Claude Code', models: { models: [] } }, { id: 'codex', label: 'Codex', models: { models: [] } }], onNamesRuns: async () => true }))
+vi.mock('../../parts/server.js', () => ({ sessionsServer: { agents: async () => [{ id: 'claude-code', label: 'Claude Code', models: { models: [] } }, { id: 'codex', label: 'Codex', models: { models: [] } }], naming: async () => true } }))
 
 const { EventList } = await import('./EventList.js')
 const { askedReplies, backgroundFinished, backgroundSince, backgroundWait, quietEnds, quotaChanges, quotaNow, replyBeforeEnd } = await import('../lib/session-log.js')

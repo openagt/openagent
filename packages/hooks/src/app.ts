@@ -22,9 +22,8 @@ export interface AppContext {
   /** Tell the other modules the list of projects changed: what the module that keeps the list does. */
   readonly lifecycle: ProjectsLifecycle
   /**
-   * The runs of `project`, or with none the sessions with no project's, as every host the modules
-   * give there lists them (`run.host`): a working run as it stands now. A host that cannot list
-   * them throws, so "no runs" is never a guess.
+   * The runs of `project`, or with none the sessions with no project's: a working run as it stands
+   * now. Throws where they cannot be listed, so "no runs" is never a guess.
    */
   runs(project?: ProjectRef): Promise<RunSummary[]>
 }
@@ -184,7 +183,7 @@ export interface AttentionItem {
   mark?: AttentionMark
   fix?: AttentionFix
   /**
-   * An item about the run to start that says, with its press, a line of that run's host's check
+   * An item about the run to start that says, with its press, a line of the launcher's check
    * (`DriverReadiness.problems`) in its own words: that line, which the box then leaves out.
    */
   problem?: string
@@ -210,7 +209,7 @@ export interface AttentionItem {
  */
 export interface AttentionArgs {
   project?: ProjectRef
-  /** The options picked in a launcher whose run would start on this computer: a host beside it says what stops a run there in its own check. */
+  /** The options picked in a launcher. */
   options?: RunOptions
   /** The project's runs that ended waiting on the person, newest first, each with what it waits on. */
   waiting?: () => Promise<WaitingRun[]>

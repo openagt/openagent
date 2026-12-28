@@ -8,7 +8,7 @@ import { tellPluginsSwitched } from '../../../../ui/dashboard/lib/plugins-switch
 // twice on every load of the launcher), nor before what the session starts with is read.
 
 const onStartCheck = vi.hoisted(() => vi.fn(async () => null))
-vi.mock('../../../../ui/dashboard/rpc/projects.js', () => ({ onCommands: vi.fn(async () => ({ commands: [], gitHost: true })), onStartCheck, onProjects: vi.fn(async () => []), onRunHosts: vi.fn(async () => []), onWorksIn: vi.fn(async () => ({ place: 'branch' })) }))
+vi.mock('../../../../ui/dashboard/rpc/projects.js', () => ({ onCommands: vi.fn(async () => ({ commands: [], gitHost: true })), onStartCheck, onProjects: vi.fn(async () => []), onWorksIn: vi.fn(async () => ({ place: 'branch' })) }))
 vi.mock('../../../../ui/dashboard/lib/preferences.js', () => ({ usePreferences: () => ({}), usePreferencesLoaded: () => true, updatePreferences: vi.fn() }))
 const onSessionDefaults = vi.hoisted(() => vi.fn(async (): Promise<object> => ({})))
 vi.mock('../../../../ui/dashboard/rpc/defaults.js', () => ({ onSessionDefaults }))

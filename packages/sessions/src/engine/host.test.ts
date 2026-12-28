@@ -8,7 +8,7 @@ import { logCardFile, appendInbox, takeInbox, type InboxLine, type DriverReadine
 import { patchRun, readDiary } from '../record-store.js'
 import { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV } from './names.js'
 import { publishedBase, sessionFolder, worktreePath } from '@openagt/git-branches'
-import { sessionsHome, LOCAL_HOST, NAME_RUNS, PROFILES, type ProjectRef, type RunHost, type RunSummary } from '@openagt/hooks'
+import { sessionsHome, NAME_RUNS, PROFILES, type ProjectRef, type RunSummary } from '@openagt/hooks'
 import { localHost, handWhileWorking, type LocalHostDeps } from './host.js'
 import { inboxPath, liveDir } from './live-card.js'
 import { waitingPath } from './run-lock.js'
@@ -26,7 +26,7 @@ import { memorySettings } from '@openagt/hooks/testing'
 const NOTHING_WRONG: DriverReadiness = { problems: [], warnings: [] }
 const HERE = 'this-box'
 
-function host(deps: LocalHostDeps = {}): { host: RunHost; runs: SpawnedRun[]; resumes: SpawnedResume[] } {
+function host(deps: LocalHostDeps = {}): { host: ReturnType<typeof localHost>; runs: SpawnedRun[]; resumes: SpawnedResume[] } {
   const runs: SpawnedRun[] = []
   const resumes: SpawnedResume[] = []
   return {
@@ -60,7 +60,6 @@ test("a start is this computer's: the run's process is spawned with what it was 
   const repo = await testRepo()
   try {
     const { host: here, runs } = host()
-    assert.equal(here.id, LOCAL_HOST)
     const project = projectAt(repo)
     const { id } = await here.start({
       project,
@@ -201,16 +200,6 @@ test('a run with no model picked, or no effort, is started on what its agent run
   }
 })
 
-test('the host lists the models of each coding agent here, and rejects as the agent does where it cannot say', async () => {
-  const opus = [{ id: 'opus', name: 'Opus 5.5' }]
-  const missing = Object.assign(new Error('spawn codex ENOENT'), { code: 'ENOENT' })
-  const { host: here } = host({ agents: async () => [testAgent('claude-code', { models: async () => opus }), testAgent('codex', { models: async () => Promise.reject(missing) }), testAgent('mute')] })
-  assert.deepEqual(await here.models!('claude-code'), opus)
-  await assert.rejects(here.models!('codex'), { code: 'ENOENT' })
-  await assert.rejects(here.models!('mute'), /cannot list its models/)
-  await assert.rejects(here.models!('gone'), /no coding agent here is named gone/)
-})
-
 test('a run whose Start brings no name is named as it starts, where the person names runs, and listed by that name until the record has it', async () => {
   const repo = await testRepo()
   try {
@@ -290,7 +279,7 @@ test("a session with no project keeps its Auto level as the dashboard starts it:
   assert.equal(runs[1]?.publish, 'pr')
 })
 
-test('a line said to a working run goes to its inbox; one to a run that ended waits, in order, for the resume it asks for; a resume needs a run of the project', async () => {
+test('a line said to a working run goes to its inbox; one to a run that ended waits, in order, for the resume it asks for; one that ended needs a run of the project', async () => {
   const repo = await testRepo()
   try {
     const project = projectAt(repo)
@@ -317,8 +306,7 @@ test('a line said to a working run goes to its inbox; one to a run that ended wa
       { kind: 'now' },
       { kind: 'message', text: 'compare with the blog', options: { 'git-branches': { repos: [{ name: 'blog', from: '/w/blog' }] } } },
     ])
-    await assert.rejects(here.resume({ id: 'no-such-run', project }, { text: 'go on' }), /no run no-such-run in this project/)
-    await assert.rejects(here.resume({ id: ended, project }, {}), /A run goes on with a message or an answer/)
+    await assert.rejects(here.steer({ id: 'no-such-run', project }, { kind: 'message', text: 'go on' }), /no run no-such-run in this project/)
   } finally {
     await removeRepo(repo)
   }
@@ -456,8 +444,8 @@ test("the runs it lists are the project's records and its runs at work, newest f
     assert.deepEqual(listed.map(run => [run.id, run.status, run.prompt]), [[second, 'working', 'second'], [first, 'done', 'first']])
     const done = listed[1]!
     assert.deepEqual(
-      [done.host, done.project, done.computer, done.cost, done.agent, done.options?.publish, done.endedAt],
-      [LOCAL_HOST, 'shop', HERE, 0.5, { id: 'claude-code', model: 'opus' }, 'pr', '2026-09-16T14:02:00.000Z'],
+      [done.project, done.computer, done.cost, done.agent, done.options?.publish, done.endedAt],
+      ['shop', HERE, 0.5, { id: 'claude-code', model: 'opus' }, 'pr', '2026-09-16T14:02:00.000Z'],
     )
     assert.ok(done.person, 'kept under the person its record is filed under')
     // A repo taken in while it went on (an agent's `add`) is on its mark, not in the options it started with: its box says it.
@@ -474,7 +462,7 @@ test("the runs it lists are the project's records and its runs at work, newest f
     assert.deepEqual((await here.list(project, { ids: [third] }))[0]?.copyPrs, [{ repo: 'blog', number: 3, url: 'https://github.com/o/blog/pull/3' }])
     // Work the person discarded, by its last commit, a press wrote through the host: listed with it; anything that is no commit id is not.
     const tip = 'a'.repeat(40)
-    await here.record!({ id: third, project }, { 'git-branches': { setAside: [tip, 'not a commit'] } })
+    await here.record({ id: third, project }, { 'git-branches': { setAside: [tip, 'not a commit'] } })
     assert.deepEqual((await here.list(project, { ids: [third] }))[0]?.facts?.['git-branches']?.setAside, [tip])
     assert.deepEqual((await here.list(project, { ids: [third] }))[0]?.copyPrs?.length, 1, 'beside what the record had')
 

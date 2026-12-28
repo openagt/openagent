@@ -1,20 +1,22 @@
 import type { AgentCalls, DriverEffort } from '@openagt/agent-driver/browser'
-import { onCodingAgents, onNamesRuns, useLoaded, type AgentSaid } from '@openagt/ui/module'
+import { useLoaded } from '@openagt/ui/module'
+import type { AgentOffered } from '../../src/server.js'
+import { sessionsServer } from './server.js'
 
-// The coding agents as each says itself (`run.agent`, #2394): its name, its mark, its models and
-// how its calls read, for every page that shows a run. The shell names none of them: a run's
-// record names its agent by id, and these read what that agent says of it. Asked once and
-// remembered for the page's life, so every row that names a model shows its name from its first frame.
+// The coding agents as each says itself: its name, its mark, its models and how its calls read,
+// for every page that shows a session. A session's record names its agent by id, and these read
+// what that agent says of it. Asked once and remembered for the page's life, so every row that
+// names a model shows its name from its first frame.
 
-export type { AgentSaid }
+export type { AgentOffered }
 
 /** The coding agents of the distribution, in its order; `undefined` until the daemon has answered. */
-export function useAgents(): AgentSaid[] | undefined {
-  return useLoaded<AgentSaid[] | undefined>(onCodingAgents, undefined, [], { remember: 'agents-said', stored: true })
+export function useAgents(): AgentOffered[] | undefined {
+  return useLoaded<AgentOffered[] | undefined>(() => sessionsServer.agents({}), undefined, [], { remember: 'agents-said', stored: true })
 }
 
 /** The agent a run's record names, by its id; none for one the distribution does not have. */
-export function agentOf(agents: readonly AgentSaid[] | undefined, id: string | undefined): AgentSaid | undefined {
+export function agentOf(agents: readonly AgentOffered[] | undefined, id: string | undefined): AgentOffered | undefined {
   return id === undefined ? undefined : agents?.find(agent => agent.id === id)
 }
 
@@ -24,7 +26,7 @@ export function useRunCalls(id: string | undefined): AgentCalls | undefined {
 }
 
 /** A model as its agent lists it, by its id or by the full id it runs today. */
-function listed(agent: AgentSaid | undefined, id: string) {
+function listed(agent: AgentOffered | undefined, id: string) {
   const models = agent?.models.models ?? []
   return models.find(m => m.id === id) ?? models.find(m => m.resolvedId === id)
 }
@@ -33,12 +35,12 @@ function listed(agent: AgentSaid | undefined, id: string) {
  * A model's name as its agent shows it ("Opus 5.5" for `opus`). A model the agent does not list,
  * or an agent not answered yet, is named by the id itself: that is what the run was given or ran.
  */
-export function modelName(agent: AgentSaid | undefined, id: string): string {
+export function modelName(agent: AgentOffered | undefined, id: string): string {
   return listed(agent, id)?.name ?? id
 }
 
 /** A model's name as whichever agent lists it, for a reader that does not know which agent ran it (a subagent says only its model). */
-export function anyModelName(agents: readonly AgentSaid[] | undefined, id: string): string {
+export function anyModelName(agents: readonly AgentOffered[] | undefined, id: string): string {
   for (const agent of agents ?? []) {
     const name = listed(agent, id)?.name
     if (name !== undefined) return name
@@ -47,7 +49,7 @@ export function anyModelName(agents: readonly AgentSaid[] | undefined, id: strin
 }
 
 /** How much conversation the model holds, by its agent's own word; `undefined` for one nobody has said it of. */
-export function modelContextWindow(agent: AgentSaid | undefined, id: string | undefined): number | undefined {
+export function modelContextWindow(agent: AgentOffered | undefined, id: string | undefined): number | undefined {
   return id === undefined ? undefined : listed(agent, id)?.contextWindow
 }
 
@@ -87,5 +89,5 @@ export function useCodingAgents(): CodingAgent[] {
 
 /** Whether each run started on this computer is named as it starts (a setting of the sessions package's): a list holds a new run's place for its name. */
 export function useNamesRuns(): boolean {
-  return useLoaded<boolean>(onNamesRuns, true, [], { remember: 'names-runs', stored: true })
+  return useLoaded<boolean>(() => sessionsServer.naming({}), true, [], { remember: 'names-runs', stored: true })
 }

@@ -1,10 +1,12 @@
 import { join } from 'node:path'
+import type { RunAgent } from '@openagt/agent-driver'
+import { claudeCodeAgent } from '@openagt/agent-driver-claude-code'
+import { codexAgent } from '@openagt/agent-driver-codex'
 import { liftSkillRules, skillLink } from '@openagt/git-branches'
 import { sessionsHome, defineModule, type AppContext, type ProjectCleanup, type ProjectRef } from '@openagt/hooks'
 import { skillsOf } from '@openagt/skills/plugin'
 import { cleanup } from './cleanup.js'
 import { runsAlive } from './run-lock.js'
-import { localHost, type LocalHostDeps } from './host.js'
 import { sweepSessions } from './sessions-sweep.js'
 import { imagesRoute } from '../images-route.js'
 import { filesRoute } from '../files-route.js'
@@ -12,30 +14,42 @@ import { agentAttention } from '../attention.js'
 import { endInstalls } from '../setup.js'
 import { handedDownSettings } from './profile.js'
 import { pauseRuns, resumePaused } from './restart.js'
-import { detachResume } from './runner.js'
+import { detachResume, type spawnResume } from './runner.js'
 import { projectFolders } from './records.js'
+import { modelsOf } from '../models.js'
+import type { SessionPlugin } from '../plugin.js'
+
+/** What the module works with; the real ones when absent. */
+export interface SessionsDeps {
+  /** The coding agents a session can be on, the first the one a session names none: Claude Code and Codex. */
+  agents?: readonly RunAgent[]
+  /** What starts the process a session it paused for a restart goes on in. */
+  spawnResume?: typeof spawnResume
+}
 
 /**
- * sessions, the module (#2394), as far as the run engine of this package is it: this computer
- * as the host runs are started on (`host.ts`); what the coding agents need of the person (`attention.ts`), with the installs a press started ended as the app
+ * sessions, the module (#2394), as far as the run engine of this package is it: the coding agents a
+ * session can be on; what they need of the person (`attention.ts`), with the installs a press started ended as the app
  * stops; the sessions with no project swept while the app runs (`sessions-sweep.ts`); and the
  * images a person's messages go with, served to the page (`images-route.ts`). The runs at work are
  * paused as the app's service stops, and go on once it is back (`restart.ts`); an update leaves them at work. A project is not
  * taken off the list while a run's process is alive there, and one taken off with its files loses
- * what this tool left in it (`cleanup.ts`). Its host works with `deps`, the real ones when absent: a
- * demo's, whose runs' processes are scripted, starts them there and has them go on there after a
- * restart too.
+ * what this tool left in it (`cleanup.ts`). A demo scripts the coding agents, and the processes its
+ * paused runs go on in (`deps`).
  */
-export function sessionsWith(deps: LocalHostDeps = {}) {
-  return defineModule({
+export function sessionsWith({ agents = [claudeCodeAgent(), codexAgent()], spawnResume }: SessionsDeps = {}) {
+  return defineModule<SessionPlugin>({
     name: 'sessions',
+    sessions: { agents },
     hooks: {
       'app.attention': async args => agentAttention(args, await handedDownSettings()),
       'app.lifecycle': {
         // Once the app is back, the runs it paused go on; as its service stops, it pauses them (`restart.ts`).
         started: app => {
           sweepSessions(app)
-          void runFolders().then(dirs => resumePaused(dirs, { log: console.log, resume: (repo, run) => detachResume(repo, run, deps.spawnResume ? { spawn: deps.spawnResume } : {}) }))
+          // Each agent's models are asked once now, so the first page that names one finds them known: a CLI takes a second to say them.
+          for (const agent of agents) void modelsOf(agent)
+          void runFolders().then(dirs => resumePaused(dirs, { log: console.log, resume: (repo, run) => detachResume(repo, run, spawnResume ? { spawn: spawnResume } : {}) }))
         },
         stopping: async how => {
           endInstalls()
@@ -45,7 +59,6 @@ export function sessionsWith(deps: LocalHostDeps = {}) {
         projectRemoved: (project, app, { files }) => (files ? removeOwnFiles(project, app) : undefined),
       },
       'app.route': [imagesRoute, filesRoute],
-      'run.host': [localHost(deps)],
     },
   })
 }

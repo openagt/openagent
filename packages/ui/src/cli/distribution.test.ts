@@ -1,8 +1,8 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { DISTRIBUTION_ENV, LOCAL_HOST } from '@openagt/hooks'
-import { loadHooks, localHostOf } from '../distribution-hooks.js'
+import { DISTRIBUTION_ENV } from '@openagt/hooks'
+import { loadHooks } from '../distribution-hooks.js'
 import { handDownDistribution } from './distribution.js'
 
 const DEMO = fileURLToPath(new URL('../e2e/distribution.js', import.meta.url))
@@ -13,15 +13,13 @@ test("the distribution handed down is the file of the command's own distribution
   assert.equal(env[DISTRIBUTION_ENV], '/dashboard/dist/distribution.js')
 })
 
-test("the dashboard runs the modules of the distribution handed down, and this computer's host is its sessions module's; with none, it runs none", async () => {
+test("the dashboard runs the modules of the distribution handed down; with none, it runs none", async () => {
   const hooks = await loadHooks({ [DISTRIBUTION_ENV]: DEMO })
   assert.deepEqual(hooks.modules.map(module => module.name), [
     'projects',
     'git-branches',
     'github',
     'skills',
-    'agent-driver-claude-code',
-    'agent-driver-codex',
     // The plugins, ask, notifications-browser and discover on until a person switches them off: those kept per computer or per person first.
     'notifications-command',
     'notifications-browser',
@@ -39,6 +37,5 @@ test("the dashboard runs the modules of the distribution handed down, and this c
     'github-auto-reply',
     'sessions',
   ])
-  assert.equal((await localHostOf(hooks)).id, LOCAL_HOST)
   await assert.rejects(loadHooks({}), /none was handed to it \(OPENAGENT_DISTRIBUTION\)/)
 })

@@ -1,13 +1,14 @@
-// The run host of the E2E stories and the demo (see README.md): this computer's own host,
-// sessions', with its checks, its steering and its Stop, whose runs' processes are
+// The sessions of the E2E stories and the demo (see README.md): `@openagt/sessions`' own, with
+// their checks, their steering and their Stop, whose runs' processes are
 // `fake-run-bin.js` in place of `agent-runner run`. So a Start goes the whole production way (the
-// dashboard's call, the host, a detached run writing the files the dashboard reads) offline, and
+// dashboard's call, the sessions, a detached run writing the files the dashboard reads) offline, and
 // only the coding agent is scripted.
 import { spawn } from 'node:child_process'
 import { appendFileSync } from 'node:fs'
-import { appendInbox, promptLines, takeInbox, type DriverModel } from '@openagt/agent-driver'
-import { localHost, waitingPath, type LocalHostDeps, type SpawnedResume, type SpawnedRun } from '@openagt/sessions'
-import { AGENT_ID_ENV, sessionsHomeOf, type ModuleDefinition, type RunHost } from '@openagt/hooks'
+import { appendInbox, promptLines, takeInbox, type DriverModel, type RunAgent } from '@openagt/agent-driver'
+import { localHost, waitingPath, type SpawnedResume, type SpawnedRun } from '@openagt/sessions'
+import { AGENT_ID_ENV, sessionsHomeOf } from '@openagt/hooks'
+import type { Sessions } from '../sessions.js'
 import { FAKE_RUN } from './fixture.js'
 
 /**
@@ -54,7 +55,7 @@ async function spawnRun(repo: string, run: SpawnedRun): Promise<void> {
   detach(repo, ['run', run.id], { ...run.env, PROMPT: run.prompt, DRIVER: run.driver, MODEL: run.model, PUBLISH: run.publish, IN_FOLDER: run.inFolder ? '1' : undefined, IMAGES: run.images?.join(','), FILES: run.files?.join('\n') })
 }
 
-async function spawnResume(repo: string, given: SpawnedResume): Promise<void> {
+export async function spawnResume(repo: string, given: SpawnedResume): Promise<void> {
   // One that goes on with what waits for it, as `run --resume --inbox` does: the first line is what it goes on with, the rest wait on.
   let run = given
   if (given.inbox) {
@@ -73,12 +74,9 @@ function pick<T extends object, K extends keyof T>(from: T, keys: readonly K[]):
   return Object.fromEntries(keys.filter(key => from[key] !== undefined).map(key => [key, String(from[key])])) as Partial<Record<K, string>>
 }
 
-/** What this computer's host works with when the runs are scripted: nothing stands in the way of a run, which needs no coding agent's CLI and no login. */
-export const FAKE_HOST: LocalHostDeps = { spawnRun, spawnResume, ready: async () => ({ problems: [], warnings: [] }), loginFor: async () => undefined }
-
-/** This computer's host with the runs scripted. */
-export function fakeRunHost(): RunHost {
-  return localHost(FAKE_HOST)
+/** This computer's sessions with their runs scripted: nothing stands in the way of a run, which needs no coding agent's CLI and no login. */
+export function scriptedSessions(): Sessions {
+  return localHost({ spawnRun, spawnResume, ready: async () => ({ problems: [], warnings: [] }), loginFor: async () => undefined })
 }
 
 const LEVELS = ['low', 'medium', 'high', 'xhigh', 'max'].map(id => ({ id }))
@@ -106,21 +104,14 @@ const MODELS: Record<string, DriverModel[]> = {
   ],
 }
 
-/** A coding agent's module with its agents scripted as the host's runs are: each can run here and lists its models, with no CLI, no login and no settings of the person's to ask. */
-export function readyAgents(module: ModuleDefinition): ModuleDefinition {
-  const agents = module.hooks['run.agent'] ?? []
-  // An agent whose program ships a list of its own (Codex) ships the scripted one: no model is missing on the demo's account.
-  return {
-    ...module,
-    hooks: {
-      ...module.hooks,
-      'run.agent': agents.map(agent => ({
-        ...agent,
-        ready: async () => ({ problems: [], warnings: [] }),
-        driver: given => Object.assign(agent.driver(given), { listModels: async () => MODELS[agent.id] ?? [] }),
-        ...(agent.shippedModels ? { shippedModels: async () => MODELS[agent.id] ?? [] } : {}),
-        saved: async () => ({ effort: () => undefined }),
-      })),
-    },
-  }
+/** The coding agents scripted as the runs are: each can run here and lists its models, with no CLI, no login and no settings of the person's to ask. */
+export function readyAgents(agents: readonly RunAgent[]): RunAgent[] {
+  return agents.map(agent => ({
+    ...agent,
+    ready: async () => ({ problems: [], warnings: [] }),
+    driver: given => Object.assign(agent.driver(given), { listModels: async () => MODELS[agent.id] ?? [] }),
+    // An agent whose program ships a list of its own (Codex) ships the scripted one: no model is missing on the demo's account.
+    ...(agent.shippedModels ? { shippedModels: async () => MODELS[agent.id] ?? [] } : {}),
+    saved: async () => ({ effort: () => undefined }),
+  }))
 }

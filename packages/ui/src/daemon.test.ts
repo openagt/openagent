@@ -4,8 +4,9 @@ import { test } from 'node:test'
 import { mkdtemp, writeFile, rm, mkdir, readdir, realpath } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { createHooks, LOCAL_HOST, type AppContext, OPENAGENT_DIR } from '@openagt/hooks'
-import { fakeHost } from '@openagt/hooks/testing'
+import { createHooks, type AppContext, OPENAGENT_DIR } from '@openagt/hooks'
+import { fakeSessions } from './test-sessions.js'
+import type { Sessions } from './sessions.js'
 import { runDaemon, type DaemonState, type RunDaemonOptions } from './daemon.js'
 import { handDownTestDistribution } from './test-distribution.js'
 
@@ -13,21 +14,20 @@ handDownTestDistribution()
 
 /**
  * Start a daemon and wait until it reports where it bound. The CLI is foreground-only, so there
- * is no liveness file to poll: `onListening` is the only way a caller learns the port. Its modules
- * are a host for this computer that starts nothing, unless the test gives its own.
+ * is no liveness file to poll: `onListening` is the only way a caller learns the port. It has
+ * no modules, and its sessions start nothing, unless the test gives its own.
  *
  * The daemon's own promise comes back too — it resolves on shutdown, so abort the signal and
  * await it before the test removes the workspace underneath it.
  */
-async function startDaemon(cwd: string, opts: RunDaemonOptions): Promise<{ done: Promise<unknown>; state: DaemonState }> {
+async function startDaemon(cwd: string, opts: Omit<RunDaemonOptions, 'sessions'> & { sessions?: Sessions }): Promise<{ done: Promise<unknown>; state: DaemonState }> {
   let report!: (state: DaemonState) => void
   let fail!: (err: unknown) => void
   const listening = new Promise<DaemonState>((resolvePromise, rejectPromise) => {
     report = resolvePromise
     fail = rejectPromise
   })
-  const hooks = opts.hooks ?? createHooks([{ module: { name: 'fake-runs', hooks: { 'run.host': [fakeHost({ id: LOCAL_HOST })] } } }])
-  const done = runDaemon(cwd, { ...opts, hooks, onListening: state => report(state) })
+  const done = runDaemon(cwd, { sessions: fakeSessions(), hooks: createHooks([]), ...opts, onListening: state => report(state) })
   // runDaemon only settles on shutdown, so it is never awaited here. Settling *before* it binds
   // means it failed to come up: forward that, or `listening` would hang the test forever.
   void done.then(
@@ -121,7 +121,7 @@ test("the modules' own work starts once the dashboard listens, told its address,
       answeredAtStop = (await fetch(url)).status
     },
   }
-  const hooks = createHooks([{ module: { name: 'fake-runs', hooks: { 'run.host': [fakeHost({ id: LOCAL_HOST })], 'app.lifecycle': lifecycle } } }])
+  const hooks = createHooks([{ module: { name: 'fake-module', hooks: { 'app.lifecycle': lifecycle } } }])
   try {
     const { done, state } = await startDaemon(cwd, { port: 0, signal: ac.signal, env, hooks })
     url = state.url
@@ -153,7 +153,7 @@ test("a SIGTERM, a service's stop, stops the modules, the runs pausing, the dash
         told.push({ pause: how?.pause, answered })
       },
     }
-    const hooks = createHooks([{ module: { name: 'fake-runs', hooks: { 'run.host': [fakeHost({ id: LOCAL_HOST })], 'app.lifecycle': lifecycle } } }])
+    const hooks = createHooks([{ module: { name: 'fake-module', hooks: { 'app.lifecycle': lifecycle } } }])
     try {
       const { done, state } = await startDaemon(cwd, { port: 0, env, hooks })
       url = state.url
@@ -185,34 +185,22 @@ test('runDaemon comes up in a folder that is no project, and leaves nothing in i
   }
 })
 
-test("a Start goes to this computer's host, of the modules the daemon runs, with the prompt and the picks, and answers the id the host answered (#2394)", async () => {
+test("a Start goes to the sessions the daemon was given, with the prompt and the picks, and answers the id they answered (#2394)", async () => {
   const cwd = await realpath(await tmpWorkspace())
   const env = await configEnv(cwd)
-  // The daemon names no tool: the host of its distribution starts the run.
-  const host = fakeHost({ id: LOCAL_HOST })
-  const hooks = createHooks([{ module: { name: 'fake-runs', hooks: { 'run.host': [host] } } }])
+  const sessions = fakeSessions()
   const ac = new AbortController()
   try {
-    const { done, state } = await startDaemon(cwd, { port: 0, signal: ac.signal, env, hooks })
+    const { done, state } = await startDaemon(cwd, { port: 0, signal: ac.signal, env, sessions })
     assert.deepEqual(await sendStart(state.url, cwd, '/work-queue now', { options: { 'agent-driver': { driver: 'codex' } } }), { ok: true, agentId: 'run-1' })
-    assert.deepEqual(host.requests.map(request => [request.project?.dir, request.prompt, request.options['agent-driver']]), [[cwd, '/work-queue now', { driver: 'codex' }]])
+    assert.deepEqual(sessions.requests.map(request => [request.project?.dir, request.prompt, request.options['agent-driver']]), [[cwd, '/work-queue now', { driver: 'codex' }]])
     assert.deepEqual(await sendStart(state.url, cwd, '   '), { ok: false, error: 'a prompt, an image or a file is required' })
     assert.deepEqual(await callRpc(state.url, 'sendStart', ['no-such-project', 'x']), { ok: false, error: 'unknown project: no-such-project' })
-    assert.equal(host.requests.length, 1)
+    assert.equal(sessions.requests.length, 1)
     ac.abort()
     await done
   } finally {
     ac.abort()
-    await rm(cwd, { recursive: true, force: true })
-  }
-})
-
-test("a daemon whose modules have no host for this computer does not start: it would start no run", async () => {
-  const cwd = await realpath(await tmpWorkspace())
-  const env = await configEnv(cwd)
-  try {
-    await assert.rejects(runDaemon(cwd, { port: 0, env, hooks: createHooks([]) }), /no host for this computer/)
-  } finally {
     await rm(cwd, { recursive: true, force: true })
   }
 })
@@ -224,7 +212,7 @@ test('a stop ends at its deadline however long a step takes, a module\'s own sto
   const original = console.log
   console.log = (...args: unknown[]) => void logged.push(args.map(String).join(' '))
   // A module whose own work takes longer to stop than the stop may take.
-  const hooks = createHooks([{ module: { name: 'fake-runs', hooks: { 'run.host': [fakeHost({ id: LOCAL_HOST })], 'app.lifecycle': { stopping: () => sleep(3_000) } } } }])
+  const hooks = createHooks([{ module: { name: 'fake-module', hooks: { 'app.lifecycle': { stopping: () => sleep(3_000) } } } }])
   const ac = new AbortController()
   try {
     const { done, state } = await startDaemon(cwd, { port: 0, signal: ac.signal, env, hooks, shutdownDeadlineMs: 1_000 })
@@ -277,7 +265,7 @@ test('the repository the caller starts in is added once the dashboard listens, b
   const told: ({ id: string; path: string; added: boolean; address: string } | undefined)[] = []
   // The modules are told of the project added (`app.lifecycle`): a scheduler starts with it.
   const added: string[] = []
-  const hooks = createHooks([{ module: projectsModule }, { module: { name: 'fake-runs', hooks: { 'run.host': [fakeHost({ id: LOCAL_HOST })], 'app.lifecycle': { projectAdded: project => void added.push(project.dir) } } } }])
+  const hooks = createHooks([{ module: projectsModule }, { module: { name: 'fake-module', hooks: { 'app.lifecycle': { projectAdded: project => void added.push(project.dir) } } } }])
   try {
     // Aborted as soon as it listens: the add comes before the daemon waits, so it has run once it is done.
     for (const project of [folder, join(folder, 'src'), outside]) {

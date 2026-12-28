@@ -31,8 +31,7 @@ async function distribution(dir: string): Promise<() => void> {
       `import { FakeDriver } from ${JSON.stringify(FAKE)}`,
       `import { testAgent, testModules } from ${JSON.stringify(SUPPORT)}`,
       "const driver = () => ({ id: 'claude-code', start: async opts => { await globalThis.duringRun?.(); return new FakeDriver({ respond: () => 'Done.' }).start(opts) } })",
-      "const agents = { name: 'test-agents', hooks: { 'run.agent': [testAgent('claude-code', { accounts: 'claude', driver })] } }",
-      "export default testModules().map(entry => (entry.module?.name === 'test-agents' ? { module: agents } : entry))",
+      "export default testModules([], [testAgent('claude-code', { accounts: 'claude', driver })])",
       '',
     ].join('\n'),
   )
@@ -52,7 +51,7 @@ test("a run the scheduler started on its own keeps its command from the tick's m
   try {
     const id = '2026-12-11T04-05-58-347Z'
     const startedAt = '2026-12-11T04:05:58.347Z'
-    const listed = async (): Promise<RunSummary | undefined> => (await listedRuns(repo, 'p', { ids: [id] }, { host: 'here', here: 'test', isAlive: () => true, agents: async () => [] }))[0]
+    const listed = async (): Promise<RunSummary | undefined> => (await listedRuns(repo, 'p', { ids: [id] }, { here: 'test', isAlive: () => true, agents: async () => [] }))[0]
     // The tick: its marker, then the run's process, spawned with what the tick hands it.
     await writeMarker(repo, markerCard({ id, startedAt, prompt: '/update-tickets', driver: 'claude-code', mark: { host: 'this-box', publish: 'commit', scheduled: 'update-tickets' } }))
     const argv = runArgs({ id, startedAt, prompt: '/update-tickets', driver: 'claude-code', publish: 'commit', row: 'update-tickets', scheduled: 'update-tickets' })
@@ -85,7 +84,7 @@ test("a run an agent's account started keeps that account from the tick's marker
   try {
     const id = '2026-12-11T04-05-59-347Z'
     const startedAt = '2026-12-11T04:05:59.347Z'
-    const listed = async (): Promise<RunSummary | undefined> => (await listedRuns(repo, 'p', { ids: [id] }, { host: 'here', here: 'test', isAlive: () => true, agents: async () => [] }))[0]
+    const listed = async (): Promise<RunSummary | undefined> => (await listedRuns(repo, 'p', { ids: [id] }, { here: 'test', isAlive: () => true, agents: async () => [] }))[0]
     // The tick: its marker, then the run's process, spawned with what the tick hands it.
     await writeMarker(repo, markerCard({ id, startedAt, prompt: '/update-tickets', driver: 'claude-code', mark: { host: 'this-box', publish: 'commit', startedBy: 'octo-agent' } }))
     const argv = runArgs({ id, startedAt, prompt: '/update-tickets', driver: 'claude-code', publish: 'commit', row: 'update-tickets', calledBy: 'octo-agent', startedBy: 'octo-agent' })

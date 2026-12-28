@@ -16,7 +16,7 @@ const onAgentBefore = vi.hoisted(() => vi.fn())
 const onCallDetail = vi.hoisted(() => vi.fn())
 vi.mock('../../../../ui/dashboard/rpc/events.js', () => ({ onEvents }))
 vi.mock('../../../../ui/dashboard/rpc/reads.js', () => ({ onAgent, onAgentBefore, onCallDetail }))
-vi.mock('../../../../ui/dashboard/rpc/agents.js', () => ({ onCodingAgents: async () => [{ id: 'claude-code', label: 'Claude Code', models: { models: [] } }], onNamesRuns: async () => true }))
+vi.mock('../../parts/server.js', () => ({ sessionsServer: { agents: async () => [{ id: 'claude-code', label: 'Claude Code', models: { models: [] } }], naming: async () => true } }))
 
 const { useLiveEvents } = await import('../lib/use-live-events.js')
 const { useAgentFeed } = await import('../lib/use-agent-feed.js')

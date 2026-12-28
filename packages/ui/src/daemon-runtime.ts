@@ -1,7 +1,7 @@
 import { basename, resolve } from 'node:path'
 import { currentCaller } from './team/caller.js'
 import { stat } from 'node:fs/promises'
-import { MODULE_NAME, type Hooks, type ProjectRef, type RunHost, type RunOptions, sessionsHome, type WorksIn } from '@openagt/hooks'
+import { MODULE_NAME, type Hooks, type RunOptions, sessionsHome, type WorksIn } from '@openagt/hooks'
 import { readRunEvents } from './store/index.js'
 import type { StartAgentOptions, StartAgentResult, StartedInResult } from './dashboard/types.js'
 import { ownRunsWatch } from './dashboard/runs-watch.js'
@@ -14,25 +14,22 @@ import { isPublishPick, pickWhere, publishLevelOf } from './publish-levels.js'
 import { worksInOf } from './works-in.js'
 import { projectAddresses, SESSIONS_ID } from './project-address.js'
 import { readySessionsHome } from './sessions-home.js'
+import type { Sessions } from './sessions.js'
 
 /**
  * What the daemon does for a project (#393): start a run, and find the project the folder
  * `openagent` was typed in is. Split from daemon.ts so that file reads as the daemon's lifecycle
  * (ports, boot, shutdown). The daemon runs no agent itself: a Start here goes to this computer's
- * host (`run.host`, #2394), the module of the distribution that gives it, and the run belongs to
- * that module: it names the run, and puts it on its profile's options where the Start's name
- * none. Adding and removing a project is the projects module's.
+ * sessions (`sessions.ts`), and the run belongs to them: they name the run, and put it on its
+ * profile's options where the Start's name none. Adding and removing a project is the projects module's.
  */
 
 /**
  * Why a Start's picks are refused before anything is asked of the project, or nothing: only what
- * reads as the thing it names goes on to the host.
+ * reads as the thing it names goes on.
  */
-function refusedPicks(options: StartAgentOptions, noProject: boolean): string | undefined {
+function refusedPicks(options: StartAgentOptions): string | undefined {
   if (options.options !== undefined && !isRunOptions(options.options)) return 'The run options are one object per module.'
-  // Another host runs a project's run, on a machine of its own.
-  if (options.host !== undefined && (typeof options.host !== 'string' || !MODULE_NAME.test(options.host))) return 'A host is named by its id.'
-  if (noProject && options.host !== undefined) return 'A session with no project runs on this computer.'
   if (options.title !== undefined && (typeof options.title !== 'string' || options.title.trim() === '')) return 'A run is named in words.'
   return undefined
 }
@@ -43,10 +40,8 @@ export interface ProjectRuntimeOptions {
   cwd: string
   /** Env for the registry lookups (#393). */
   env: NodeJS.ProcessEnv
-  /** This computer's host, the distribution's (`distribution-hooks.ts`): where a run started here runs. */
-  host: RunHost
-  /** The hosts beside this computer's of the modules on in a project, where a run may be picked to run (`options.host`); none when unsaid. */
-  otherHosts?: (project?: ProjectRef) => Promise<RunHost[]>
+  /** This computer's sessions: what a Start here starts one of. */
+  sessions: Pick<Sessions, 'start' | 'list' | 'events'>
   /** What makes the folder `openagent` was typed in a project: the distribution's modules (`app.lifecycle`). */
   folderGiven?: Hooks['folderGiven']
 }
@@ -70,7 +65,7 @@ export interface ProjectRuntime {
  * The daemon's per-project runtime (#393). The home `cwd` is the default target: a request with
  * no project id (or the home id) resolves to it without a registry lookup.
  */
-export function createProjectRuntime({ cwd, env, host, otherHosts = async () => [], folderGiven = async () => undefined }: ProjectRuntimeOptions): ProjectRuntime {
+export function createProjectRuntime({ cwd, env, sessions, folderGiven = async () => undefined }: ProjectRuntimeOptions): ProjectRuntime {
   const homeId = projectId(resolve(cwd))
 
   // A project id resolves to its repo path via the registry; the home id (or none)
@@ -82,40 +77,34 @@ export function createProjectRuntime({ cwd, env, host, otherHosts = async () => 
     return records.find(record => record.id === id)?.path
   }
 
-  // Start: this computer's host, which answers the id of the run it began. The daemon holds nothing
+  // Start: this computer's sessions, which answer the id of the run they began. The daemon holds nothing
   // about the run: no slot, no cap (a person's click is the brake), no process to stop at shutdown.
   const onStart = async (prompt: string, options: StartAgentOptions = {}, targetProjectId?: string): Promise<StartAgentResult> => {
-    // A session with no project runs in a folder of its own in the sessions home, on this computer.
+    // A session with no project runs in a folder of its own in the sessions home.
     const noProject = targetProjectId === SESSIONS_ID
-    const refused = refusedPicks(options, noProject)
+    const refused = refusedPicks(options)
     if (refused !== undefined) return { ok: false, error: refused }
     const projectCwd = noProject ? await readySessionsHome(sessionsHome(env)) : await resolveProject(targetProjectId)
     if (!projectCwd) return { ok: false, error: `unknown project: ${targetProjectId}` }
-    // Where the Start picks no level it is the one of the profile it is on (#3072). A session on this computer works in the
-    // project's own folder, or on a branch of its own, as that level says (`works-in.ts`); on another host, on a branch.
+    // Where the Start picks no level it is the one of the profile it is on (#3072). A session works in the
+    // project's own folder, or on a branch of its own, as that level says (`works-in.ts`).
     // In the folder it is given no level; on a branch of its own, with none picked anywhere, it commits its work and pushes
-    // nothing. How far the project lets a pick go is its host's to say. With no project the level is for the session's copies of repos.
+    // nothing. How far the project lets a pick go is its sessions' to say. With no project the level is for the session's copies of repos.
     const picked = isPublishPick(options.publish) ? options.publish : (await sessionDefaults(options.options?.profiles?.profile, env)).publish
-    const here = options.host === undefined || options.host === host.id
-    const place = (!noProject && here ? (await worksInOf(options.options ?? {}, picked, await distributionSettings(env)))?.place : undefined) ?? 'branch'
+    const place = (!noProject ? (await worksInOf(options.options ?? {}, picked, await distributionSettings(env)))?.place : undefined) ?? 'branch'
     const publish = publishLevelOf(pickWhere(picked, place))
     const project = noProject ? undefined : await projectRefAt(targetProjectId ?? homeId, projectCwd)
-    // The host picked to run it, among the project's: one no module on in the project has refuses the Start.
-    const runsOn = here ? host : (await otherHosts(project)).find(other => other.id === options.host)
-    if (!runsOn) return { ok: false, error: `No host ${String(options.host)} is on in this project. Pick another place to run.` }
-    // The images and the files stay on this computer, and so does a run that reads them: its host takes them by their names, or refuses them.
+    // The images and the files are taken by their names, or refused.
     const images = options.images ?? []
     const files = options.files ?? []
-    if (images.length + files.length > 0 && runsOn !== host) return { ok: false, error: `${images.length > 0 ? 'Images' : 'Files'} stay on this computer: a session with ${images.length > 0 ? 'images' : 'files'} runs here, not on ${runsOn.label}.` }
-    const started = await runsOn
+    const started = await sessions
       .start({
         ...(project ? { project } : {}),
         prompt,
         ...(images.length > 0 ? { images } : {}),
         ...(files.length > 0 ? { files } : {}),
         ...(options.title !== undefined ? { title: Promise.resolve(options.title.trim()) } : {}),
-        // A run of another host's says which: its options and its record name it.
-        options: { ...(runsOn !== host ? { host: runsOn.id } : {}), ...runOptionsOf(options, publish, place) },
+        options: runOptionsOf(options, publish, place),
       })
       .then(({ id }) => ({ ok: true as const, id }), (err: unknown) => ({ ok: false as const, error: errorMessage(err) }))
     // The project's runs are read again now, so the pages that list them show the new one at once.
@@ -140,14 +129,13 @@ export function createProjectRuntime({ cwd, env, host, otherHosts = async () => 
   }
 
   // A screen is on this computer's loopback, and lives while its run has a checkout: a finished
-  // run's events name none that answers, so they are not read. Read off its events as this
-  // computer's host says them.
+  // run's events name none that answers, so they are not read.
   const screenOf = async (project: string, agentId: string): Promise<string | undefined> => {
     const projectCwd = await resolveProject(project)
     if (!projectCwd) return undefined
     const run = { id: agentId, ...(project === SESSIONS_ID ? {} : { project: { id: project, name: basename(projectCwd), dir: projectCwd } }) }
-    if ((await host.list(run.project, { ids: [agentId] }).catch(() => []))[0]?.checkout === undefined) return undefined
-    const events = await readRunEvents(host, run).catch(() => undefined)
+    if ((await sessions.list(run.project, { ids: [agentId] }).catch(() => []))[0]?.checkout === undefined) return undefined
+    const events = await readRunEvents(sessions, run).catch(() => undefined)
     return events ? liveScreen(events) : undefined
   }
 
@@ -156,13 +144,13 @@ export function createProjectRuntime({ cwd, env, host, otherHosts = async () => 
 
 /**
  * Whether `value` reads as run options: an object of the modules' slices, each an object, beside
- * the two picks every run has (where it runs, how far it takes its work), each a word. What a
+ * the pick every run has, a word: how far it takes its work. What a
  * slice holds is its module's to check: its steps refuse what they do not take.
  */
 export function isRunOptions(value: unknown): value is RunOptions {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
   return Object.entries(value).every(([key, slice]) =>
-    key === 'host' || key === 'publish' ? typeof slice === 'string' : MODULE_NAME.test(key) && typeof slice === 'object' && slice !== null && !Array.isArray(slice),
+    key === 'publish' ? typeof slice === 'string' : MODULE_NAME.test(key) && typeof slice === 'object' && slice !== null && !Array.isArray(slice),
   )
 }
 

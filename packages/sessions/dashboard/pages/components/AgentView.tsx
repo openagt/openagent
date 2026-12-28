@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ChatNote, ChatPane, ChatParts, ImageFiles, isPrompt, IssueLinks, needState, NO_WINDOW, onRunCheckout, OpenChanges, runPrs, useLoaded, useMountedModules, useOptionsAt, useProjects, useWaiting, type AgentMeta, type LogWindow, type StartPicks } from '@openagt/ui/module'
 import { agentOf, cappedWindow, modelContextWindow, runState, useAgents } from '@openagt/sessions/parts'
-import { hostOf, useRunHosts } from '../lib/run-hosts.js'
 import { inFilesPane } from '../lib/file-edits.js'
 import { worksInFolder, type ContextPick, type RunEvent, type RunOptions } from '@openagt/hooks'
 import type { AgentCalls } from '@openagt/agent-driver/browser'
@@ -21,16 +20,12 @@ import { usePaneOpeners } from '../lib/reveal.js'
 import { useNextOptions } from '../lib/next-options.js'
 import type { ContextChoice } from './ContextCaps.js'
 import { ContextCircle } from './ContextCircle.js'
-import { HOST_ICON, THIS_COMPUTER } from './RunOnMenu.js'
 import { ActivityButton, ActivityPanel, useActivityPlace } from './ActivityPanel.js'
 import { useNextStep } from './NextStep.js'
-import { RunOnWords } from './RunOnMenu.js'
-import { RowSaid } from './ui/row-item.js'
 import { useOpenChanges } from './Panes.js'
 import { callSubagents } from '../lib/subagents.js'
 import { sentMessages } from '../lib/sent-messages.js'
 import { CallDetailsOf } from '../lib/call-details.js'
-import { Laptop } from 'lucide-react'
 
 // One session's view, whether it is running or finished (#1026).
 //
@@ -60,8 +55,6 @@ export function AgentView({
   label,
   naming,
   projectName,
-  target,
-  startedOn,
   files,
   lost = false,
   writing = '',
@@ -98,10 +91,6 @@ export function AgentView({
   naming?: boolean | undefined
   /** The session's project, said by the button under the message box. */
   projectName?: string | null | undefined
-  /** Where the agent executes: a host beside this computer's, by its id (`run.host`: a CI runner's); none, or `local`, for this computer's. */
-  target?: string | undefined
-  /** The host a run just started goes to, by its name, until its card says where it runs: said under the message box. */
-  startedOn?: string | undefined
   files: string[]
   /** The live channel's health (#948) — surfaced as a banner under the top bar. */
   lost?: boolean
@@ -142,9 +131,9 @@ export function AgentView({
 
   // What is set up for the agent before it begins, off its card: the chat's last row says its steps as they go.
   const { workspace, branch, driver, model } = card ?? {}
-  // An agent just started on a host has no card listed yet: the host's name says where it runs.
-  const elsewhere = (target !== undefined && target !== 'local') || startedOn !== undefined
-  const setup = useMemo(() => ({ workspace, branch, driver, elsewhere }), [workspace, branch, driver, elsewhere])
+  // The computer the session runs on, where another one started it: it is only read here.
+  const elsewhere = card?.otherHost && card.host ? card.host : undefined
+  const setup = useMemo(() => ({ workspace, branch, driver, elsewhere: elsewhere !== undefined }), [workspace, branch, driver, elsewhere])
   // The coding agent the run is on: how its calls read in the chat. And how full this session's
   // context is: the run's own last reading, against what its agent says the model holds. Either
   // missing, no circle. The model itself is said by its agent's control.
@@ -153,11 +142,6 @@ export function AgentView({
   // session's cap where that is less, which is where its agent compacts it.
   const modelWindow = card?.contextWindow ?? modelContextWindow(ranOn, model)
   const contextWindow = cappedWindow(modelWindow, card?.contextCap)
-  // Where the agent runs, for the Activity panel and, when not here, under the message box: a host by its own name. A run another
-  // computer started is named by that computer: it did not run here.
-  const host = hostOf(target)
-  const hosts = useRunHosts(host !== undefined ? projectId : null)
-  const runsOn = startedOn ?? (host !== undefined ? (hosts.find(one => one.id === host)?.label ?? 'Another host') : card?.otherHost && card.host ? card.host : THIS_COMPUTER)
   const [open, setOpen] = useState(false)
   // What a row of the chat opens in a pane beside it: a changed file, a file a step names
   // ("Read index.html"), a live screen, a subagent.
@@ -187,7 +171,7 @@ export function AgentView({
   // The agent works, or is about to: on a message just sent, or as its feed shows before the
   // agents poll does.
   const going = feedLive || shownSending !== undefined
-  // Whether this agent kept its checkout (#737), as its host says it: a failed/stopped run does, a
+  // Whether this agent kept its checkout (#737): a failed/stopped run does, a
   // clean one had it removed when it finished. Its menu opens that folder. Read again as the run
   // starts or ends, and once its clean-up is done; not before the page knows which it is, as only an
   // ended run's is shown (a read then was asked again the moment the runs came in).
@@ -259,9 +243,9 @@ export function AgentView({
     () => {
       // The ones it opened before the one its record names now, each once and each a row of its own, oldest first.
       const earlierPrs = (card?.earlierPrs ?? []).filter(earlier => earlier.url !== pr?.url)
-      return { projectId, agentId, working: going, ended: live === false && !going, saving: card?.saving === true, ...(host !== undefined ? { host } : {}), ...(projectName ? { projectName } : {}), ...(pr ? { pr } : {}), ...(earlierPrs.length > 0 ? { earlierPrs } : {}), ...(card?.copyPrs?.length ? { copyPrs: card.copyPrs } : {}) }
+      return { projectId, agentId, working: going, ended: live === false && !going, saving: card?.saving === true, ...(projectName ? { projectName } : {}), ...(pr ? { pr } : {}), ...(earlierPrs.length > 0 ? { earlierPrs } : {}), ...(card?.copyPrs?.length ? { copyPrs: card.copyPrs } : {}) }
     },
-    [projectId, agentId, live, going, card?.saving, host, projectName, pr, card?.earlierPrs, card?.copyPrs],
+    [projectId, agentId, live, going, card?.saving, projectName, pr, card?.earlierPrs, card?.copyPrs],
   )
   // The session's Activity panel: where it runs and with what, its context, what it does in the
   // background, and its changes, a row per repo with its next step.
@@ -282,7 +266,7 @@ export function AgentView({
   const options = card ? card.options : picks?.options
   const [next, setNext] = useNextOptions(projectId, agentId)
   // A message box under the chat: until the run's record or its feed says whether it works there is none, nor for a run another computer started.
-  const hasBox = !(live === null && !feedLive) && !(card?.otherHost && card.host)
+  const hasBox = !(live === null && !feedLive) && elsewhere === undefined
   // The meter's size is the Context the next message goes with (#2598), where the session takes one from here: the box's menu picks the same.
   const contextChoice = useMemo<ContextChoice | undefined>(() => {
     if (!hasBox) return undefined
@@ -300,8 +284,7 @@ export function AgentView({
   const activity = (
     <OpenChanges.Provider value={openChanges}>
     <ActivityPanel
-      runsOn={runsOn}
-      runsOnIcon={host !== undefined ? HOST_ICON : Laptop}
+      runsOn={elsewhere ?? 'This computer'}
       project={projectName ? { name: projectName, address: listedProject?.remote } : undefined}
       branch={branch}
       context={contextWindow !== undefined ? { used: card?.contextTokens ?? 0, size: contextWindow } : undefined}
@@ -318,13 +301,6 @@ export function AgentView({
   const { column } = useActivityPlace()
   // The step that waits, at the box: its label under the box, its card on it (NextStep).
   const step = useNextStep(run)
-  // Where the session runs is the Activity panel's to say (its Environment). Under the box it is said
-  // only when that is not this computer, which a person typing a message here should know.
-  const runsElsewhere = (elsewhere || card?.otherHost === true) && (
-    <RowSaid tip={`Runs on — ${runsOn}`}>
-      <RunOnWords icon={host !== undefined ? HOST_ICON : Laptop} elsewhere label={runsOn} />
-    </RowSaid>
-  )
 
   return (
     <ChatPane
@@ -353,7 +329,7 @@ export function AgentView({
           {/* The always-available session-details strip: agent + spend (#322). What the run changed is
               in the Changes pane, not here. */}
           {open && <AgentDetails events={linesRead} card={card} {...(pr ? { pr } : {})} />}
-          {/* A module's word on the run: a host's on one it runs, say where the run is. */}
+          {/* A module's word on the run. */}
           <ChatParts at="notice" run={run} />
           {lost && <LostStreamNotice />}
         </>
@@ -363,13 +339,13 @@ export function AgentView({
           {/* Why a step's press was refused, above the message box; the step itself is at the box (NextStep). */}
           {step.refused}
           {/* Until the run's record or its feed says whether it works, no box: it would say an ended run's words. */}
-          {live === null && !feedLive ? null : card?.otherHost && card.host ? (
+          {live === null && !feedLive ? null : elsewhere !== undefined ? (
             // A run another computer started is only read here: a
             // message would continue it on this computer, under its id, with this computer's
             // logins and none of its conversation.
             <div className="@container mx-auto w-full max-w-3xl px-4 pt-2 pb-4">
               <p role="note" className="rounded-lg border border-border bg-muted/40 px-4 py-2.5 text-sm text-muted-foreground">
-                {`This run is on ${card.host}. Continue it there.`}
+                {`This run is on ${elsewhere}. Continue it there.`}
               </p>
             </div>
           ) : (
@@ -393,7 +369,6 @@ export function AgentView({
             contextSet={contextSet}
             // A card with no level has none: a message may have taken it away.
             publish={card ? card.publish : picks?.publish}
-            ranOn={runsElsewhere}
             // Its rows open the Changes of their repo, as the Activity panel's do.
             step={{ label: step.label, card: <OpenChanges.Provider value={openChanges}>{step.card}</OpenChanges.Provider> }}
             // The messages queued for after the turn, right on the box: under the pull request's bar, as Claude Code on the web keeps them.

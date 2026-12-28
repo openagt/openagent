@@ -5,7 +5,7 @@ import type { AgentMeta } from '@openagt/ui/module'
 const onRun = vi.hoisted(() => vi.fn(async (_projectId: string, _agentId: string): Promise<unknown> => null))
 const onAgent = vi.hoisted(() => vi.fn(async (_projectId: string, _agentId: string): Promise<unknown> => []))
 vi.mock('../../../ui/dashboard/rpc/reads.js', async original => ({ ...(await original<object>()), onRun, onAgent }))
-vi.mock('../../../ui/dashboard/rpc/agents.js', async original => ({ ...(await original<object>()), onNamesRuns: async () => true }))
+vi.mock('./server.js', () => ({ sessionsServer: { naming: async () => true } }))
 const { readSessionAhead, useRun } = await import('./use-run.js')
 const { forgetRemembered } = await import('@openagt/ui/module')
 

@@ -1,7 +1,7 @@
 import { agentLockKey, noteOnRun, sayToRun, startedElsewhere, type SteerResult } from '../dashboard/run-inbox.js'
 export type { SteerResult }
 import { openInApp, type OpenTarget, type OpenResult } from '../dashboard/open-in-app.js'
-import { contextPreferences, contextRun, contextStartAgent, resolveProjectPath, resolveAgentPath, runHostOf } from './context.js'
+import { contextPreferences, contextRun, contextSessions, contextStartAgent, resolveProjectPath, resolveAgentPath } from './context.js'
 import { runRefAt } from '../distribution-hooks.js'
 import { errorMessage } from '../error-message.js'
 import { isRunId } from '../store/index.js'
@@ -20,12 +20,11 @@ import { worksInFolder } from '@openagt/hooks'
 import { byField } from '@openagt/agent-driver'
 
 // The write side behind the dashboard (#405, #1774). The daemon runs no agent, so every write here
-// reaches a run through its host (`run.host`, #2394), this computer's unless another host has the
-// run: Start, what a person says to a run in their own words, and Stop. Their answer to its
+// reaches a run through this computer's sessions (`sessions.ts`): Start, what a person says to a run in their own words, and Stop. Their answer to its
 // question is ask's (its server part).
 
 /**
- * Stop a live agent (the Stop button), through its host: on this computer, the run's process asks
+ * Stop a live agent (the Stop button): the run's process asks
  * its agent to end the turn where it is, as Esc does in Claude Code; a message continues it. A run
  * still starting is stopped once its card names its process. A run that has nothing to stop here
  * is answered why. Who pressed it, on a machine shared by a team, goes in the run's log: a
@@ -37,7 +36,7 @@ export async function sendStop(projectId: string, agentId?: string): Promise<Ste
   try {
     const run = await runRefAt(projectId, cwd, agentId)
     const by = callerPerson()
-    await (await runHostOf(run)).stop(run, byField(by))
+    await contextSessions().stop(run, byField(by))
     console.log(`[openagent] stop: session ${agentId}, pressed in the dashboard${by !== undefined ? ` by @${by.login}` : ''}`)
     return { ok: true }
   } catch (err) {
@@ -51,14 +50,14 @@ export async function sendStop(projectId: string, agentId?: string): Promise<Ste
  * or, sent `later`, when its turn ends; an ended run is resumed with them. A message may be images
  * or files alone; one with no words either is dropped. `publish`, when the person changed the session's "Auto" pick, is how far the run takes
  * its work from these words on, `nothing` for no level: the run reads it from the inbox line, or
- * its host resumes it with it. `options` are what the session box's controls changed for these
- * words on (a repo to copy into the session's folder, say): its host takes them with the message.
+ * is resumed with it. `options` are what the session box's controls changed for these
+ * words on (a repo to copy into the session's folder, say): they are taken with the message.
  * `id` names the message for {@link withdrawMessage} and for the run's word that it landed. On a
  * machine shared by a team, the line says who sent it, and the run's log who changed its pick.
  */
 export async function sendMessage(projectId: string, text: string, agentId?: string, publish?: PublishPick | null, sent?: { id?: string; later?: boolean; images?: string[]; files?: string[]; options?: RunOptions }): Promise<SteerResult> {
   const message = text.trim()
-  // The run's host takes the images and the files by their names, or refuses them.
+  // The images and the files are taken by their names, or refused.
   const images = sent?.images ?? []
   const files = sent?.files ?? []
   if (message === '' && images.length + files.length === 0) return { ok: true }
@@ -132,15 +131,12 @@ async function withWorktreeRemoval<T>(projectId: string, agentId: string, remove
  * Delete a session (#1032): remove it from the dashboard, records and all — the sibling of
  * git-branches' Remove worktree, and the one destructive-of-history action, so its surface confirms
  * first. What goes and what stays (its checkout and its record go, its branch and their commits
- * stay) is its host's (`RunHost.delete`); this adds only the agent lock around it.
+ * stay) is the sessions' (`Sessions.delete`); this adds only the agent lock around it.
  */
 export async function sendDeleteAgent(projectId: string, agentId: string): Promise<DeleteAgentResult> {
   return withWorktreeRemoval(projectId, agentId, async cwd => {
     try {
-      const run = await runRefAt(projectId, cwd, agentId)
-      const host = await runHostOf(run)
-      if (!host.delete) return { ok: false, error: `A session on ${host.label} is not deleted from here.` }
-      await host.delete(run)
+      await contextSessions().delete(await runRefAt(projectId, cwd, agentId))
       // Its pin goes with it, whoever pinned it; one that could not be written is no reason to say the session is still there.
       await contextPreferences().unpinDeleted(agentId).catch(() => {})
       return { ok: true }
@@ -151,9 +147,8 @@ export async function sendDeleteAgent(projectId: string, agentId: string): Promi
 }
 
 /**
- * Start a run in the project (#405, #1774): the project's own `start` hook line, reached through
- * the daemon's wired `startAgent`. Answers the id of the run the hook began, or why there is none: a project without the
- * line cannot start a run from here.
+ * Start a run in the project (#405, #1774), through the daemon's wired `startAgent`. Answers the id
+ * of the run, or why there is none.
  */
 export async function sendStart(projectId: string, prompt: string, options: StartAgentOptions = {}): Promise<StartAgentResult> {
   // Throws on an unwired context (D3): there is one host and it wires everything, so "not

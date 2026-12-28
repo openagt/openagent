@@ -36,7 +36,7 @@ export function ProjectHome({
   /** The project's name, for the launcher's chip; absent until the projects are read. */
   projectName?: string | null | undefined
   /** Carries the started agent's id through to the shell; dropping it is what #1169 was. */
-  onAgentStarted?: ((intent: string, agentId: string, runsOn?: string, picks?: StartPicks) => void) | undefined
+  onAgentStarted?: ((intent: string, agentId: string, picks?: StartPicks) => void) | undefined
   files: string[]
   /** The Context set and its edits, owned by the page (SessionPages) and shared with the file tree (#492). */
   context: Set<string>

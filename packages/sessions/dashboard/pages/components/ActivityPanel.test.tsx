@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { Laptop } from 'lucide-react'
 import { ModulesContext, mountedOf } from '../../../../ui/dashboard/lib/use-modules.js'
 import type { UiChatPartProps } from '@openagt/ui/module'
 import { openMenu } from '../../../../ui/dashboard/module/testing.js'
@@ -14,7 +13,7 @@ const { ActivityPanel } = await import('./ActivityPanel.js')
 afterEach(cleanup)
 
 const run: UiChatPartProps = { projectId: 'p1', agentId: 'r1', working: false, ended: true, saving: false }
-const base = { runsOn: 'This computer', runsOnIcon: Laptop, background: [], subagents: [], run }
+const base = { runsOn: 'This computer', background: [], subagents: [], run }
 const part = (name: string) => screen.getByRole('region', { name })
 const rows = (name: string) => [...part(name).querySelectorAll('.truncate:not(.truncate .truncate)')].map(row => row.textContent)
 

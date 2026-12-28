@@ -1,6 +1,5 @@
 import type { TeamCaller } from '@openagt/hooks'
 import { asCaller } from '../team/caller.js'
-import { onCodingAgents } from './agents.js'
 import { onAttention } from './attention.js'
 import { onModules } from './modules.js'
 import { onProjects } from './projects.js'
@@ -14,7 +13,7 @@ import { contextProjects } from './context.js'
 // their answers are kept (`kept-reads.ts`), and what is read beneath them is read.
 
 /** The reads of a page's first batch that are slow before anything was read, the slowest first: each took 0.3 to 1.5 s alone. */
-const FIRST_READS: readonly (() => Promise<unknown>)[] = [onWaiting, () => onAttention(null), onProjects, onCodingAgents, onModules, onOverview]
+const FIRST_READS: readonly (() => Promise<unknown>)[] = [onWaiting, () => onAttention(null), onProjects, onModules, onOverview]
 
 /**
  * Ask what a page asks first, for each of `people` in turn, as their page will (none: the one

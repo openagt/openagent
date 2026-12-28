@@ -1,11 +1,12 @@
-import { readRun, readRuns, type AgentMeta, type RunHosts } from '../store/index.js'
+import { readRun, readRuns, type AgentMeta } from '../store/index.js'
+import type { Sessions } from '../sessions.js'
 import { SESSIONS_ID } from '../project-address.js'
 import { defaultProjectsProvider, type ProjectsProvider } from '../dashboard/projects.js'
 import type { PreferencesStore } from '../registry.js'
 import type { Updater } from '../update/updater.js'
 import type { ProjectStateReader } from '../project-state.js'
 import type { StartAgentOptions, StartAgentResult, StartedInResult } from '../dashboard/types.js'
-import { LOCAL_HOST, type ProjectRef, type RunHost, type RunRef } from '@openagt/hooks'
+import type { ProjectRef, RunRef } from '@openagt/hooks'
 
 /** Wired by the daemon so `sendStart` can reach the daemon's own `startAgent` closure. */
 export type StartAgentHandler = (
@@ -30,14 +31,8 @@ export type StartedInHandler = (folder: string) => StartedInResult | undefined |
 export interface DashboardContext {
   startAgent: StartAgentHandler
   startedIn: StartedInHandler
-  /** This computer's host (`run.host`, #2394): where a run starts when no other host is picked. */
-  host: RunHost
-  /**
-   * The hosts beside this computer's in a project, of its modules that are on there (`run.host`): a
-   * run may be picked to run on one, and a run one of them has is steered, stopped and read there.
-   * A session with no project names none.
-   */
-  otherHosts: (project?: ProjectRef) => Promise<RunHost[]>
+  /** This computer's sessions: what every start, stop, message and read of one goes through. */
+  sessions: Sessions
   /** The user-preferences store (#410), over the registry file. */
   preferences: PreferencesStore
   /** OpenAgent's own update (#2452), from GitHub main or npm's releases as it is installed; null when it runs with no distribution. */
@@ -87,7 +82,7 @@ export function resolveProjectPath(projectId: string): Promise<string | undefine
 }
 
 /**
- * A project as a host is asked about it, by its id: its name and folder off the list, the sessions
+ * A project as sessions are asked about it, by its id: its name and folder off the list, the sessions
  * with no project none. Undefined for an id no project has.
  */
 export async function contextProject(projectId: string): Promise<{ project: ProjectRef | undefined } | undefined> {
@@ -97,7 +92,7 @@ export async function contextProject(projectId: string): Promise<{ project: Proj
 }
 
 /**
- * The checkout a call should act on: a run's own while its host says it has one (#738/#749), else
+ * The checkout a call should act on: a run's own while it has one (#738/#749), else
  * the project's folder. A run reads and writes inside its checkout, so anything addressed at a
  * run resolves here; once the checkout is gone, the project's own state is the sane thing to act on.
  */
@@ -109,48 +104,26 @@ export async function resolveAgentPath(projectId: string, agentId?: string): Pro
   return (await checkoutOf({ id: agentId, ...(at.project ? { project: at.project } : {}) })) ?? cwd
 }
 
-/** The folder a run works in while it is there, as its host says it (`RunSummary.checkout`). */
+/** The folder a run works in while it is there (`RunSummary.checkout`). */
 export async function checkoutOf(run: RunRef): Promise<string | undefined> {
-  const [found] = await (await runHostOf(run)).list(run.project, { ids: [run.id] }).catch(() => [])
+  const [found] = await contextSessions().list(run.project, { ids: [run.id] }).catch(() => [])
   return found?.checkout
 }
 
-/** Where the shell asks about runs: this computer's host and those beside it in a project. */
-export function contextHosts(): RunHosts {
-  return { local: LOCAL_HOST, of: async project => [contextHost(), ...(await contextOtherHosts(project).catch((): RunHost[] => []))] }
-}
-
-/** A listed project's runs, or with none the sessions with no project, as their hosts say them. */
+/** A listed project's runs, or with none the sessions with no project. */
 export function contextRuns(project: { id: string; name: string; path: string } | undefined): Promise<AgentMeta[]> {
-  return readRuns(contextHosts(), project ? { id: project.id, name: project.name, dir: project.path } : undefined)
+  return readRuns(contextSessions(), project ? { id: project.id, name: project.name, dir: project.path } : undefined)
 }
 
-/** One run of a project by their ids, as its hosts say it; none for a project not on the list, or a run no host has. */
+/** One run of a project by their ids; none for a project not on the list, or a run that is not there. */
 export async function contextRun(projectId: string, agentId: string): Promise<AgentMeta | undefined> {
   const at = await contextProject(projectId)
-  return at ? readRun(contextHosts(), at.project, agentId) : undefined
+  return at ? readRun(contextSessions(), at.project, agentId) : undefined
 }
 
-/** This computer's host (`run.host`, #2394): where a run starts when no other host is picked. */
-export function contextHost(): RunHost {
-  return fromContext('host')
-}
-
-/** The hosts a run of `project` may be picked to run on beside this computer's: those of the modules on there. */
-export function contextOtherHosts(project?: ProjectRef): Promise<RunHost[]> {
-  return fromContext('otherHosts')(project)
-}
-
-/**
- * The host `run` is on, where what a person says to it, a Stop and the reads of its work go: the
- * first of its project's other hosts that has it, else this computer's. A host that cannot say is
- * taken to have none of it.
- */
-export async function runHostOf(run: RunRef): Promise<RunHost> {
-  for (const host of await contextOtherHosts(run.project).catch(() => [])) {
-    if ((await host.list(run.project, { ids: [run.id] }).catch(() => [])).length > 0) return host
-  }
-  return contextHost()
+/** This computer's sessions: what every start, stop, message and read of one goes through. */
+export function contextSessions(): Sessions {
+  return fromContext('sessions')
 }
 
 /** The user-preferences store (#410), over the registry file. */

@@ -1,13 +1,11 @@
 import { forwardRef, useContext, useEffect, useImperativeHandle, useRef, useState, type FormEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { ArrowUp, FileText, ListEnd, Loader2, X } from 'lucide-react'
-import { BoxMenu, BoxNotes, Button, cn, DaemonDown, ImageTiles, keepDraft, keptDraft, ModuleSlot, onKeptDraft, onProjects, SESSIONS_ID, shortcut, takePendingDraft, Tooltip, TooltipContent, TooltipsPastBox, TooltipTrigger, typedInto, useActiveProjectId, useIsMobile, useLoaded, useModHeld, useProjectLabel, type ControlBox, type ProjectSummary, type SessionSetup } from '@openagt/ui/module'
-import { selectHost, useRunHosts, useSelectedHost } from '../lib/run-hosts.js'
+import { BoxMenu, BoxNotes, Button, cn, DaemonDown, ImageTiles, keepDraft, keptDraft, ModuleSlot, onKeptDraft, onProjects, shortcut, takePendingDraft, Tooltip, TooltipContent, TooltipsPastBox, TooltipTrigger, typedInto, useActiveProjectId, useIsMobile, useLoaded, useModHeld, useProjectLabel, type ControlBox, type ProjectSummary, type SessionSetup } from '@openagt/ui/module'
 import { PromptEditor, type PromptDraft, type PromptEditorHandle } from './PromptEditor.js'
 import { CommandsMenu } from './CommandsMenu.js'
 import { useMenuEntries } from '../lib/use-menu-entries.js'
 import { IN_BOX } from '../lib/in-box.js'
-import { RunOnMenu } from './RunOnMenu.js'
 import { rowClass, rowLeftClass } from './ui/row-item.js'
 import { usePageFiles } from '../lib/use-page-files.js'
 import { attachmentNames, attachmentsHold, useBoxAttachments, useFileStore, useImageStore } from '../lib/box-attachments.js'
@@ -99,11 +97,8 @@ export const Composer = forwardRef<ComposerHandle, {
    *  agent's turn, as Cmd/Ctrl+Enter does. Absent, no such press: the launcher, an ended session. */
   queueLabel?: string | undefined
   placeholder?: string | undefined
-  /** Inside a session: the "Runs on" line is the launcher's, since a session already runs where it
-   *  was started. */
+  /** The box of a session's page, not the launcher's. */
   inAgent?: boolean | undefined
-  /** Inside a session that runs somewhere else than this computer: where, in words, after the button under the box. */
-  ranOn?: ReactNode
   /** Inside a session: what stands at the right of the row under the box, before how full its context is: its pull requests, or the step that waits (`NextStep.tsx`). */
   rowEnd?: ReactNode
   /** What lies on the box, at its right edge, while it is open: the card of the session's next step. */
@@ -131,7 +126,7 @@ export const Composer = forwardRef<ComposerHandle, {
   /** Inside a session: the messages the person sent in it, oldest first, which ↑ and ↓ bring back into the empty box. */
   sent?: readonly string[] | undefined
 }>(function Composer(
-  { files, addContext, removeContext, setup, controlBox, attached, onDetach, sessionContext, onSubmit, onPromptChange, onLoaded, busy, submitLabel, submitBusyLabel, queueLabel, placeholder, inAgent = false, ranOn, rowEnd, onBox, overBox, idleControl, notes, notesUnder = false, draftKey, autoFocus = false, sent },
+  { files, addContext, removeContext, setup, controlBox, attached, onDetach, sessionContext, onSubmit, onPromptChange, onLoaded, busy, submitLabel, submitBusyLabel, queueLabel, placeholder, inAgent = false, rowEnd, onBox, overBox, idleControl, notes, notesUnder = false, draftKey, autoFocus = false, sent },
   ref,
 ) {
   const [prompt, setPrompt] = useState('')
@@ -150,11 +145,6 @@ export const Composer = forwardRef<ComposerHandle, {
   // The commands and the saved prompts the modules offer the box (#2394).
   const menu = useMenuEntries(activeProjectId)
   const savePrompt = menu.saver ? () => setSavingPrompt(true) : undefined
-  // A session with no project runs in a folder of its own.
-  const noProject = activeProjectId === SESSIONS_ID
-  // The hosts beside this computer the project's modules bring, and the one picked: none for a session with no project.
-  const hosts = useRunHosts(inAgent || noProject ? null : activeProjectId)
-  const selectedHostId = useSelectedHost()
   // OpenAgent is not answering: nothing typed can be sent, and the box keeps it.
   const down = useContext(DaemonDown)
   // The images and files dropped, pasted or picked into the box, kept as they come by the modules that keep them, and with its draft.
@@ -329,20 +319,6 @@ export const Composer = forwardRef<ComposerHandle, {
       onAddFile={addContext && files.length > 0 ? { project: projectName ?? 'this project', add: () => setTimeout(() => editorRef.current?.type('#'), 0) } : undefined}
     />
   )
-  // Where the next run starts (#2394): this machine, or a host the project's modules bring, a line of the menu.
-  // Launcher-only: a session already runs where it was started. With no host there is nothing to pick.
-  const runOnEl = inAgent || hosts.length === 0 ? null : (
-    <RunOnMenu
-      busy={busy}
-      connection={{
-        noProject,
-        onSelectLocal: () => selectHost(null),
-        hosts,
-        selectedHostId,
-        onSelectHost: (id: string) => selectHost(id),
-      }}
-    />
-  )
 
   // The send is a single icon press, on a session's page and on the launcher alike, that only shows
   // once the box has something to send (#721), words, an image or a file: it grows in from the middle as it fades in, and its room opens
@@ -495,8 +471,7 @@ export const Composer = forwardRef<ComposerHandle, {
             <div className="relative mt-1 flex items-end gap-2">
               <div className={rowClass}>
                 <div className={rowLeftClass}>
-                  {controlBox && <BoxMenu setup={setup ?? NO_SETUP} controls={controlBox} busy={busy} runOn={runOnEl} box={surface} text={textArea} />}
-                  {ranOn}
+                  {controlBox && <BoxMenu setup={setup ?? NO_SETUP} controls={controlBox} busy={busy} box={surface} text={textArea} />}
                 </div>
                 {rowEnd}
               </div>

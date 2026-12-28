@@ -8,7 +8,7 @@ import { queueCards } from '../../../../tickets/dashboard/queue/prompt-cards.js'
 import { ticketsCards } from '../../../../tickets/dashboard/prompt-cards.js'
 import { formatClock } from '../../../../ui/dashboard/lib/format-date.js'
 
-vi.mock('../../../../ui/dashboard/rpc/agents.js', () => ({ onCodingAgents: async () => [], onNamesRuns: async () => true }))
+vi.mock('../../parts/server.js', () => ({ sessionsServer: { agents: async () => [], naming: async () => true } }))
 vi.mock('../../../../ui/dashboard/rpc/preferences.js', () => ({ onPreferences: async () => ({}), patchPreferences: async (patch: object) => patch }))
 const { EventList } = await import('./EventList.js')
 const { HostServicesContext, INERT_HOST_SERVICES } = await import('../../../../ui/dashboard/lib/host-services.js')

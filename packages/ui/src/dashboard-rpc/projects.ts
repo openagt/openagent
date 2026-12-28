@@ -1,4 +1,4 @@
-import { contextHost, contextOtherHosts, contextProjectState, contextProjects, contextRuns, contextStartedIn, resolveProjectPath } from './context.js'
+import { contextProjectState, contextProjects, contextRuns, contextSessions, contextStartedIn, resolveProjectPath } from './context.js'
 import { distributionSettings, projectRefAt } from '../distribution-hooks.js'
 import { errorMessage } from '../error-message.js'
 import { repositoryAddress, worksInFolder, type RunOptions } from '@openagt/hooks'
@@ -78,47 +78,23 @@ export async function onWorksIn(projectId: string, options?: RunOptions, publish
   return worksIn ? { ...worksIn, ...(others > 0 ? { others } : {}) } : null
 }
 
-/** A host a run may be picked to run on beside this computer's (`run.host`, #2394): its id, and its name in the "Run on" menu. */
-export interface RunHostChoice {
-  id: string
-  label: string
-}
-
-/**
- * The hosts a run in this project may be picked to run on beside this computer's, those of its
- * modules that are on there, in the distribution's order: none for a session with no project, or a
- * project unknown here.
- */
-export async function onRunHosts(projectId: string): Promise<RunHostChoice[]> {
-  const cwd = projectId === SESSIONS_ID ? undefined : await resolveProjectPath(projectId)
-  if (!cwd) return []
-  const hosts = await contextOtherHosts(await projectRefAt(projectId, cwd)).catch(() => [])
-  return hosts.map(host => ({ id: host.id, label: host.label }))
-}
-
 /**
  * What would stop a run in this project before it spends a checkout, said in the launcher before
- * the Start: the check of the host it runs on (`run.host`, #2394), this computer's unless `host`
- * names another, given the launcher's picks for it. A missing CLI or a logged-out one is a problem the
+ * the Start, given the launcher's picks for it (`Sessions.check`). A missing CLI or a logged-out one is a problem the
  * run itself would refuse on; a warning is said and blocks nothing. A check that fails is said as a
- * warning: it is a broken check, not a reason to stop. `null` for an unknown project or host, or a
- * host with no check: nothing to say.
+ * warning: it is a broken check, not a reason to stop. `null` for an unknown project:
+ * nothing to say.
  */
-export async function onStartCheck(projectId: string, options?: RunOptions, host?: string): Promise<StartReadiness | null> {
+export async function onStartCheck(projectId: string, options?: RunOptions): Promise<StartReadiness | null> {
   const cwd = await resolveProjectPath(projectId)
   if (!cwd) return null
   const project = projectId === SESSIONS_ID ? undefined : await projectRefAt(projectId, cwd)
-  const here = contextHost()
-  const checks = typeof host !== 'string' || host === here.id ? here : (await contextOtherHosts(project).catch(() => [])).find(other => other.id === host)
-  if (!checks?.check) return null
   try {
-    // Asked as the launcher opens and at each change of its picks: a Start is near, on these picks, and the host may ready what that run will want first.
+    // Asked as the launcher opens and at each change of its picks: a Start is near, on these picks, and what that run will want first may be readied.
     const picked = isRunOptions(options) ? options : {}
-    const checked = await checks.check(project ? { project, options: picked } : { options: picked })
+    const checked = await contextSessions().check(project ? { project, options: picked } : { options: picked })
     return { problems: checked.problems, warnings: checked.warnings, ...(checked.fix ? { fix: checked.fix } : {}) }
   } catch (err) {
     return { problems: [], warnings: [errorMessage(err)] }
   }
 }
-
-

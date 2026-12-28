@@ -31,7 +31,7 @@ test('a function is given the project it is called in, as its caller reads it, a
   assert.equal(await serverHost('/sessions', SETTINGS, { ...NO_RUNS, project: async () => undefined }).project(), undefined)
 })
 
-test("the project's runs are its hosts' to list, all of them or the ones named; a string that is no run's id is never asked about, nor taken for all of them", async () => {
+test("the project's runs are its sessions' to list, all of them or the ones named; a string that is no run's id is never asked about, nor taken for all of them", async () => {
   const asked: unknown[] = []
   const found = runSummary({ id: '2026-09-16T14-01-00-000Z', checkout: '/p/.branches/agent-a' })
   const host = serverHost('/p', SETTINGS, { ...NO_RUNS, runs: async wanted => (asked.push(wanted), [found]) })
@@ -42,7 +42,7 @@ test("the project's runs are its hosts' to list, all of them or the ones named; 
   assert.deepEqual(asked, [{}, { ids: [found.id], since: '2026-09-01T00:00:00.000Z' }])
 })
 
-test("a run's open questions and a line said to it go through its host, by the run's id; a string that is no run's id is asked nothing and told nothing", async () => {
+test("a run's open questions and a line said to it go by the run's id; a string that is no run's id is asked nothing and told nothing", async () => {
   const run = '2026-09-16T14-01-00-000Z'
   const question = { id: '2026-09-16T14:02:00.000Z', title: 'Which one?', options: [{ id: 'a', label: 'A' }] }
   const said: [string, unknown][] = []

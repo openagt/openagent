@@ -1,7 +1,7 @@
 import { appendFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { localHost } from '@openagt/sessions'
-import type { RunHost } from '@openagt/hooks'
+import type { Sessions } from '../sessions.js'
 import { setDashboardContext, type DashboardContext } from './context.js'
 import { registryPreferencesStore } from '../registry.js'
 import type { DashboardOptions } from '../dashboard/server.js'
@@ -14,11 +14,11 @@ handDownTestDistribution()
 export const RESUMED_FILE = 'resumed.txt'
 
 /**
- * This computer's host as a test has it: sessions' own, the runs' processes stood in for. A
- * start is refused, as no coding agent may start in a test; a resume is written down in the
- * project's {@link RESUMED_FILE}, `<id>|<text>|<answer>|<inbox>`, once the host found the run's record.
+ * This computer's sessions as a test has them: `@openagt/sessions`' own, the runs' processes stood
+ * in for. A start is refused, as no coding agent may start in a test; a resume is written down in the
+ * project's {@link RESUMED_FILE}, `<id>|<text>|<answer>|<inbox>`, once the run's record is found.
  */
-export function testHost(): RunHost {
+export function testSessions(): Sessions {
   return localHost({
     spawnRun: async () => {
       throw new Error('not wired in this test')
@@ -40,8 +40,7 @@ export function testDashboardContext(over: Partial<DashboardContext> = {}): Dash
   return {
     startAgent: () => ({ ok: false, error: 'not wired in this test' }),
     startedIn: () => ({ ok: false, error: 'not wired in this test' }),
-    host: testHost(),
-    otherHosts: async () => [],
+    sessions: testSessions(),
     preferences: registryPreferencesStore(),
     openAgentUpdate: null,
     projectState: async () => ({ errors: [], notes: [] }),

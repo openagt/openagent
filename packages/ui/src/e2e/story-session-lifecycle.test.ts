@@ -9,7 +9,7 @@ import { onWorksIn } from '../dashboard-rpc/projects.js'
 import { callModule } from '../dashboard-rpc/module-calls.js'
 
 // The run lifecycle stories (README.md): what a user sees between clicking Start and reading the
-// recorded run's row — through the same RPCs the dashboard calls, this computer's run host, and a
+// recorded run's row — through the same RPCs the dashboard calls, this computer's sessions, and a
 // real detached run process with the fake driver in the agent seat.
 
 /** What git-branches' server part answers about a run, as the project's row above its message box calls it. */
@@ -22,7 +22,7 @@ async function branchesRead<T>(rpc: Awaited<ReturnType<typeof makeWorld>>['rpc']
 /** Where a run works, as git-branches reads it. */
 type Worktree = { checkout?: { path: string; dirty: boolean }; branch?: string } | null
 
-test("start a run on this computer's host, watch it live, and read the recorded row when it ends", async () => {
+test("start a run, watch it live, and read the recorded row when it ends", async () => {
   const world = await makeWorld()
   const rpc = world.rpc
   try {
@@ -30,7 +30,7 @@ test("start a run on this computer's host, watch it live, and read the recorded 
     const agentId = await world.startAgent(project, 'Add a login page and commit it', { options: { 'agent-driver': { driver: 'codex', model: 'gpt-5' }, 'git-branches': { base: 'main' } }, publish: 'merge' })
     const tail = await world.tailAgent(project, agentId)
 
-    // The run's process got the prompt and the person's picks, and the id the host answered is the
+    // The run's process got the prompt and the person's picks, and the id the sessions answered is the
     // run's. The run is detached, so the recorded call is the only place this contract is
     // observable. The project has no git host package, so no pull request can be opened: the
     // level picked, merge, is handed over as the furthest the project goes, the branch.
@@ -125,7 +125,7 @@ test('two runs at once, each in its own checkout (#736)', async () => {
   }
 })
 
-test("the Changes and Files panes find a run's work through this computer's host: in its checkout while it works and while it keeps it, on its branch once the checkout is removed", async () => {
+test("the Changes and Files panes find a run's work: in its checkout while it works and while it keeps it, on its branch once the checkout is removed", async () => {
   const world = await makeWorld()
   const rpc = world.rpc
   try {
@@ -192,7 +192,7 @@ test('a checkout git can no longer read, as one being removed, still answers wit
     await writeFile(gitFile, 'gitdir: /nowhere\n')
     assert.deepEqual(await branchesRead<Worktree>(rpc, project.id, 'worktree', agentId), { branch: `agent-${agentId}` })
     // Gone first, as a removal may take it: never the project's own branch, which git reads then.
-    // The working run's host no longer finds it there, so there is no branch to say: the row keeps the one it said.
+    // The sessions no longer find it there, so there is no branch to say: the row keeps the one it said.
     await rm(gitFile)
     const gone = await branchesRead<Worktree>(rpc, project.id, 'worktree', agentId)
     assert.equal(gone?.checkout, undefined)
@@ -205,12 +205,12 @@ test('a checkout git can no longer read, as one being removed, still answers wit
   }
 })
 
-test("a start the host refuses says why, and nothing is started", async () => {
+test("a start the sessions refuse says why, and nothing is started", async () => {
   const world = await makeWorld()
   const rpc = world.rpc
   try {
     const project = await world.addProject()
-    // The host's own refusal is what the person reads.
+    // The sessions' own refusal is what the person reads.
     assert.deepEqual(await rpc(sendStart)(project.id, 'refuse this one'), { ok: false, error: 'the project has no such command' })
     assert.deepEqual(await rpc(onModuleAgents)(project.id), [], 'nothing was started')
   } finally {

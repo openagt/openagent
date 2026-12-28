@@ -3,7 +3,7 @@ import { callerEnv, sessionsHome, NAME_RUNS, ROOM_AGAIN_PROMPT } from '@openagt/
 import { defaultFirst } from './profile-agent.js'
 import { codingAgents } from './agents.js'
 import { IMAGE_CALL_INPUT } from './image-address.js'
-import { keepImage as keepImageHere, isRunId } from '@openagt/agent-driver'
+import { keepImage as keepImageHere, isRunId, type AgentCalls } from '@openagt/agent-driver'
 import { modelsAccountOf, modelsOf, type AgentModels, type ModelsAccount } from './models.js'
 import { addingAll, listing } from './accounts/reads.js'
 import { takeReading, usageNow } from './accounts/usage.js'
@@ -27,7 +27,7 @@ import { updatesHere, type AgentUpdate, type AgentUpdateResult } from './updates
 
 export type { AgentDefaults, AgentModels, AgentState, AgentUpdate, AgentUpdateResult, LimitStop, LeftRead, LeftRun, LowDisk }
 
-/** A coding agent as the controls under the message box offer it: what it says of itself, and its models, or why it lists none. */
+/** A coding agent, as every page that shows or offers one names it: what it says of itself, and its models, or why it lists none. */
 export interface AgentOffered {
   id: string
   label: string
@@ -36,6 +36,8 @@ export interface AgentOffered {
   /** Its accounts' list, where it has one: `claude`, `codex`. */
   list?: string
   models: AgentModels
+  /** How its tool calls read in the chat. */
+  calls?: AgentCalls
   /** The account its models were asked on, where it has a list of them: a model it does not offer says whose plan leaves it out. */
   account?: ModelsAccount
 }
@@ -56,6 +58,7 @@ export const agents = read(async (host: RpcComputerHost, input: { driver?: strin
         ...(agent.logo !== undefined ? { logo: agent.logo } : {}),
         ...(agent.accounts ? { list: agent.accounts.list } : {}),
         models,
+        ...(agent.calls !== undefined ? { calls: agent.calls } : {}),
         ...(account ? { account } : {}),
       }
     }),

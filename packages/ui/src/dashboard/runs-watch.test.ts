@@ -10,7 +10,7 @@ const until = async (done: () => boolean): Promise<void> => {
 }
 const settle = (): Promise<void> => new Promise(resolve => setTimeout(resolve, 40))
 
-/** A project's runs as its host says them, as a test changes them. */
+/** A project's runs as the sessions say them, as a test changes them. */
 function project(): { source: ConstructorParameters<typeof RunsWatch>[0]; cards: Map<string, AgentMeta>; reads: () => number } {
   const cards = new Map<string, AgentMeta>()
   let reads = 0

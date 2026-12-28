@@ -8,6 +8,7 @@ import { defineConfig, type Plugin, type UserConfig } from 'vite'
 import { fontLicenses } from '../../../scripts/font-licenses.mjs'
 import { scanClasses } from './module/vite.ts'
 import { dashboardStylesVersion } from '../src/dashboard/page-styles.ts'
+import type { Sessions } from '../src/sessions.ts'
 
 // Opt-in (`pnpm dev:daemon`, i.e. OPENAGENT_DEV_DAEMON=1): let the dev server actually start runs.
 //
@@ -53,11 +54,13 @@ function openagentDevDaemon(): Plugin {
         // repository's `@openagt/dashboard`, as its `openagent` hands it down.
         const { handDownDistribution } = (await import(new URL('../dist/cli/distribution.js', import.meta.url).href)) as typeof import('../src/cli/distribution.js')
         handDownDistribution(process.env, fileURLToPath(new URL('../../dashboard/dist/distribution.js', import.meta.url)))
+        // And this computer's sessions, as its `openagent` hands them to the dashboard.
+        const { localHost } = (await import(new URL('../../sessions/dist/index.js', import.meta.url).href)) as { localHost: () => Sessions }
         const cwd = process.env.OPENAGENT_DEV_DAEMON_CWD || process.cwd()
         // Ephemeral port: the dev server owns the address the browser talks to, and binding 4200
         // would collide with an `openagent` the developer is running in another terminal.
         const url = await new Promise<string>((resolvePromise, rejectPromise) => {
-          void runDaemon(cwd, { port: 0, onListening: state => resolvePromise(state.url) }).then(
+          void runDaemon(cwd, { port: 0, sessions: localHost(), onListening: state => resolvePromise(state.url) }).then(
             () => rejectPromise(new Error('the dev daemon exited before it bound')),
             rejectPromise,
           )

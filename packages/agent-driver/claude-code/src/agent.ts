@@ -1,5 +1,4 @@
 import { inFolder, type DriverReadyOptions, type RunAgent } from '@openagt/agent-driver'
-import { defineModule } from '@openagt/hooks'
 import { CLAUDE_CODE_CALLS } from './calls.js'
 import { ClaudeCodeDriver, claudeCodeReady, homeOf } from './claude-code.js'
 import { claudeSaved } from './claude-settings.js'
@@ -7,7 +6,7 @@ import { CLAUDE_CODE_LOGO } from './logo.js'
 import { claudeLogins } from './logins.js'
 
 /**
- * Claude Code as a coding agent runs are on (`run.agent`, #2394). A run's sessions bypass its
+ * Claude Code as a coding agent sessions are on (#2394). A run's sessions bypass its
  * permission prompts: the agent works in the run's own checkout, and nobody is there to approve a
  * tool. The person's Claude accounts are the list `claude` ({@link claudeLogins}). `checks` is how its
  * CLI is asked, swapped in tests.
@@ -30,5 +29,3 @@ export function claudeCodeAgent(checks: Pick<DriverReadyOptions, 'probe' | 'isRo
     resumeCommand: ({ id, cwd }) => inFolder(cwd, `claude --resume ${id}`),
   }
 }
-
-export default defineModule({ name: 'agent-driver-claude-code', hooks: { 'run.agent': [claudeCodeAgent()] } })

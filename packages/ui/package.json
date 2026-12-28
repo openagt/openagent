@@ -1,6 +1,6 @@
 {
   "name": "@openagt/ui",
-  "description": "OpenAgent's shell: the dashboard's pages and its server, and the openagent command that serves them, with the modules of the distribution that runs it (@openagt/dashboard). It starts a run on this computer's run host and shows every run from the files it keeps; it runs no coding agent itself.",
+  "description": "OpenAgent's shell: the dashboard's pages and its server, and the openagent command that serves them, with the modules of the distribution that runs it (@openagt/dashboard). It starts and shows this computer's sessions (@openagt/sessions); it runs no coding agent itself.",
   "keywords": [
     "ai",
     "agent",

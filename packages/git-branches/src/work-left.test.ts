@@ -45,7 +45,7 @@ test("what the runs left is read once while neither the runs nor the repository 
       if (startsRead(args)) reads++
       return git(args, cwd)
     }
-    const done: RunSummary = { id: 'run1', host: 'here', status: 'done', startedAt: '2026-07-16T00:00:00Z', endedAt: '2026-07-16T01:00:00Z', prompt: 'add the cart', branch: 'agent-run1' }
+    const done: RunSummary = { id: 'run1', status: 'done', startedAt: '2026-07-16T00:00:00Z', endedAt: '2026-07-16T01:00:00Z', prompt: 'add the cart', branch: 'agent-run1' }
     let runs = [done]
     const attention = gitBranchesModule({ git: countedGit }).hooks['app.attention']!
     const app = fakeApp({ runs: async () => runs })
@@ -86,7 +86,7 @@ test("once a minute old with nothing changed, what the runs left is answered as 
       }
       return git(args, cwd)
     }
-    const done: RunSummary = { id: 'run1', host: 'here', status: 'done', startedAt: '2026-07-16T00:00:00Z', endedAt: '2026-07-16T01:00:00Z', prompt: 'add the cart', branch: 'agent-run1' }
+    const done: RunSummary = { id: 'run1', status: 'done', startedAt: '2026-07-16T00:00:00Z', endedAt: '2026-07-16T01:00:00Z', prompt: 'add the cart', branch: 'agent-run1' }
     const attention = gitBranchesModule({ git: countedGit }).hooks['app.attention']!
     const app = fakeApp({ runs: async () => [done] })
     const waiting = async () => (await attention({ project }, app)).filter(item => item.kind === 'waiting').map(item => item.id)
@@ -123,7 +123,7 @@ test("what a finished run's checkout left uncommitted is asked of git once while
       most = Math.max(most, ++running)
       return git(args, cwd).finally(() => running--)
     }
-    const run2: RunSummary = { id: 'run2', host: 'here', status: 'done', startedAt: '2026-07-16T00:00:00Z', endedAt: '2026-07-16T01:00:00Z', prompt: 'look at the cart', branch: 'agent-run2' }
+    const run2: RunSummary = { id: 'run2', status: 'done', startedAt: '2026-07-16T00:00:00Z', endedAt: '2026-07-16T01:00:00Z', prompt: 'look at the cart', branch: 'agent-run2' }
     let runs: RunSummary[] = [run2, { ...run2, id: 'run3', branch: 'agent-run3' }]
     const attention = gitBranchesModule({ git: countedGit }).hooks['app.attention']!
     const app = fakeApp({ runs: async () => runs })

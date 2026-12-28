@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { FakeDriver, type FakeDriverSession, isPidAlive, type RunAgent, type AccountRotation, type Driver, type DriverTurn } from '@openagt/agent-driver'
 import { accountsPath, addAccount } from '../accounts/accounts.js'
 import { findRun } from '../record-store.js'
-import { CALLER_ENV, callerFromEnv, teamPath, type TeamCaller, PROFILES, settingsIn, type RunContext, type RunOptions } from '@openagt/hooks'
+import { CALLER_ENV, callerFromEnv, defineModule, teamPath, type TeamCaller, PROFILES, settingsIn, type RunContext, type RunOptions } from '@openagt/hooks'
 import { localStore } from '@openagt/local-data'
 import { markerCard, runnerMark, writeMarker } from './records.js'
 import { runCommand } from './run.js'
@@ -16,6 +16,7 @@ import { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_
 import { handDownAgents, removeRepo, testRepo } from './test-repo.js'
 import { fakeGithub, testAgent, testRun } from './run-test-support.js'
 import { NAME_FILE_ENV, TITLE_SYSTEM } from './title.js'
+import type { SessionPlugin } from '../plugin.js'
 
 // The detached start, with the spawn faked: the process asked for, the id answered. The marker is
 // the run's process's to write: pushing it takes seconds, and the page waits on the id.
@@ -311,7 +312,7 @@ test("a run starts with its profile's context and repos, Default's for what its 
       { id: 'blog', name: 'Blog', options: { 'git-branches': { repos: [from(blog, 'blog')] } } },
     ])
     const scripted: RunAgent = { ...testAgent('scripted'), driver: () => new FakeDriver({ turns: [{ text: 'Read.' }], sessionId: 's-1' }) }
-    const through = testRun({ also: [{ name: 'scripted', hooks: { 'run.agent': [scripted] } }] })
+    const through = testRun({ also: [defineModule<SessionPlugin>({ name: 'scripted', hooks: {}, sessions: { agents: [scripted] } })] })
     const run = async (picks: Partial<Parameters<typeof runProject>[1]>) => {
       const { id } = await runProject(repo, { prompt: 'Read the docs', driver: 'scripted', ...picks }, through)
       const { context, repos } = runnerMark((await findRun(repo, id))!) ?? {}

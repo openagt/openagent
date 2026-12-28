@@ -29,7 +29,7 @@ import { POPUP_MOTION_CLASS, usePopupPosition } from './ui/popup-placement.js'
 // module's list, `composer.control` at `project`), at the right how it works, every pick one
 // click, no submenus: first a tinted band with the agent profile (`head`), which every pick
 // under it starts from (Rom's pick B, #3108), then one list with no headings (#3111): the agent (`agent`), then the session (the modules' `setup` lines, the
-// caller's own, "Runs on", then `context`: the repos and the branch). On a phone the same as a
+// caller's own, then `context`: the repos and the branch). On a phone the same as a
 // sheet from the bottom, the page dimmed behind it: the left column first, then the right.
 // Inside a session the project is fixed: the menu is the right column alone, with what a session
 // still takes. The modules' lines stay mounted with the menu shut, saying what they pick for the
@@ -95,7 +95,6 @@ export function BoxMenu({
   setup,
   controls,
   busy,
-  runOn,
   box,
   text,
 }: {
@@ -104,8 +103,6 @@ export function BoxMenu({
   /** The box the modules' lines are drawn for. */
   controls: ControlBox
   busy: boolean
-  /** The launcher's "Runs on" line, where a project brings a host beside this computer. */
-  runOn?: ReactNode
   /** The message box: in a session the menu stands over it, on its left edge, and covers none of what is typed. */
   box?: RefObject<HTMLElement | null> | undefined
   /** What holds the box's text, which takes the caret back as the menu closes (#2983). */
@@ -185,7 +182,6 @@ export function BoxMenu({
         <MenuPart title="This session">
           <ComposerControls at="setup" box={controls} onSaid={onSaid} />
           {setup.lines}
-          {runOn}
           <ComposerControls at="context" box={controls} onSaid={onSaid} />
         </MenuPart>
       </div>

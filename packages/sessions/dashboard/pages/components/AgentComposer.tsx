@@ -64,7 +64,6 @@ export function AgentComposer({
   context,
   contextSet,
   publish,
-  ranOn,
   step,
   overBox,
   options,
@@ -101,8 +100,6 @@ export function AgentComposer({
   publish?: string | undefined
   /** A session with no project: the projects it has a copy of, by id, which the button under the box says. */
   under?: readonly string[] | undefined
-  /** Where the session runs, in words, when that is not this computer: after the button under the box. */
-  ranOn?: ReactNode
   /** The session's next step (`NextStep.tsx`): its label at the right of the row under the box, and its card, which opens on the box. */
   step?: { label: ReactNode; card: ReactNode } | undefined
   /** What stands right on the box: the messages queued for after the turn. */
@@ -324,7 +321,6 @@ export function AgentComposer({
         submitBusyLabel={live ? 'Sending…' : 'Continuing…'}
         inAgent
         {...(sent ? { sent } : {})}
-        ranOn={ranOn}
         rowEnd={step?.label}
         onBox={step?.card}
         overBox={overBox}

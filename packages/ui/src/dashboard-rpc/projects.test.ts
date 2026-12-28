@@ -6,11 +6,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { listProjects } from '../distribution-hooks.js'
 import { listTestProject } from '../test-projects.js'
-import type { RunHost, RunSummary } from '@openagt/hooks'
-import { fakeHost } from '@openagt/hooks/testing'
+import type { RunSummary } from '@openagt/hooks'
+import { fakeSessions } from '../test-sessions.js'
+import type { Sessions } from '../sessions.js'
 import type { ProjectState } from '../project-state.js'
 import { provideTestContext } from './test-context.js'
-import { onCommands, onProjects, onRunHosts, onStartCheck, onWorksIn } from './projects.js'
+import { onCommands, onProjects, onStartCheck, onWorksIn } from './projects.js'
 import { SESSIONS_ID } from '../project-address.js'
 
 // Against the real registry, pointed at a temp $XDG_CONFIG_HOME so the user's own is never touched.
@@ -75,49 +76,24 @@ test('onCommands says whether the project has a remote, and its address only wit
 })
 
 
-test("the launcher's check is this computer's host's, for the agent picked, and a Start drawing near: the run's naming session is started for its project and agent", async () => {
+test("the launcher's check is the sessions', for the agent picked, and a Start drawing near: the run's naming session is started for its project and agent", async () => {
   const { dir, restore } = await registered()
   try {
     const asked: unknown[] = []
-    const host: RunHost = {
-      ...fakeHost(),
+    const sessions: Sessions = {
+      ...fakeSessions(),
       check: async request => {
         asked.push([request.project?.dir, request.options])
         if (request.options['agent-driver']?.driver === 'codex') throw new Error('the check broke')
         return { problems: ['Claude Code is not logged in.'], warnings: [], fix: { kind: 'log-in', command: 'claude login', problem: 'Claude Code is not logged in.' }, ownLoggedOut: true }
       },
     }
-    provideTestContext({ host })
+    provideTestContext({ sessions })
     const id = (await listProjects())[0]!.id
     assert.deepEqual(await onStartCheck(id), { problems: ['Claude Code is not logged in.'], warnings: [], fix: { kind: 'log-in', command: 'claude login', problem: 'Claude Code is not logged in.' } })
     assert.deepEqual(await onStartCheck(id, { 'agent-driver': { driver: 'codex' } }), { problems: [], warnings: ['the check broke'] }, 'a check that breaks is said, and stops nothing')
     assert.deepEqual(asked, [[dir, {}], [dir, { 'agent-driver': { driver: 'codex' } }]])
-    provideTestContext({ host: fakeHost() })
-    assert.equal(await onStartCheck(id), null, 'a host with no check says nothing')
-  } finally {
-    await restore()
-  }
-})
-
-test('"Run on" offers the hosts beside this computer of the modules on in a project, and the launcher\'s check is the picked host\'s; a session with no project, or a project unknown here, has none (#2394)', async () => {
-  const { dir, restore } = await registered()
-  try {
-    const asked: unknown[] = []
-    const actions: RunHost = {
-      ...fakeHost({ id: 'actions', label: 'GitHub Actions' }),
-      check: async request => (asked.push([request.project?.dir, request.options]), { problems: ['Its repository has no workflow openagent-agent.yml yet.'], warnings: [] }),
-    }
-    const inProject: (string | undefined)[] = []
-    provideTestContext({ host: fakeHost(), otherHosts: async project => (inProject.push(project?.dir), [actions]) })
-    const id = (await listProjects())[0]!.id
-    assert.deepEqual(await onRunHosts(id), [{ id: 'actions', label: 'GitHub Actions' }])
-    assert.deepEqual(inProject, [dir])
-    assert.deepEqual(await onStartCheck(id, { 'agent-driver': { driver: 'claude-code' } }, 'actions'), { problems: ['Its repository has no workflow openagent-agent.yml yet.'], warnings: [] })
-    assert.deepEqual(asked, [[dir, { 'agent-driver': { driver: 'claude-code' } }]])
-    assert.equal(await onStartCheck(id, { 'agent-driver': { driver: 'claude-code' } }, 'claude-web'), null, 'a host the project has not says nothing: the Start refuses it')
-    assert.deepEqual(await onRunHosts(SESSIONS_ID), [])
-    assert.deepEqual(await onRunHosts('nowhere-1'), [])
-    assert.deepEqual(inProject, [dir, dir, dir], 'a session and an unknown project ask for none')
+    assert.equal(await onStartCheck('nowhere-1'), null, 'a project unknown here: nothing to say')
   } finally {
     await restore()
   }
@@ -129,7 +105,7 @@ test("where the project's next session works is read as the Start decides it, wi
     const at = '2026-12-20T10:00:00.000Z'
     const run = (id: string, status: 'running' | 'done', worksIn?: 'folder'): RunSummary => ({ id, title: id, status, startedAt: at, ...(worksIn ? { options: { 'git-branches': { worksIn } } } : {}) }) as unknown as RunSummary
     let runs: RunSummary[] = []
-    provideTestContext({ host: { ...fakeHost(), list: async () => runs } })
+    provideTestContext({ sessions: { ...fakeSessions(), list: async () => runs } })
     const id = (await listProjects())[0]!.id
     assert.deepEqual(await onWorksIn(id), { place: 'folder' })
     // One at work on a branch of its own, and one that ended in the folder, are in nobody's way.

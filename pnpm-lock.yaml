@@ -41,10 +41,10 @@ importers:
       '@openagt/agent-driver':
         specifier: workspace:*
         version: link:../core
+    devDependencies:
       '@openagt/hooks':
         specifier: workspace:*
         version: link:../../hooks
-    devDependencies:
       '@types/node':
         specifier: ^20.0.0
         version: 20.19.43
@@ -57,9 +57,6 @@ importers:
       '@openagt/agent-driver':
         specifier: workspace:*
         version: link:../core
-      '@openagt/hooks':
-        specifier: workspace:*
-        version: link:../../hooks
     devDependencies:
       '@types/node':
         specifier: ^20.0.0
@@ -192,12 +189,6 @@ importers:
 
   packages/dashboard:
     dependencies:
-      '@openagt/agent-driver-claude-code':
-        specifier: workspace:*
-        version: link:../agent-driver/claude-code
-      '@openagt/agent-driver-codex':
-        specifier: workspace:*
-        version: link:../agent-driver/codex
       '@openagt/ask':
         specifier: workspace:*
         version: link:../ask
@@ -1216,6 +1207,12 @@ importers:
       '@openagt/agent-driver':
         specifier: workspace:*
         version: link:../agent-driver/core
+      '@openagt/agent-driver-claude-code':
+        specifier: workspace:*
+        version: link:../agent-driver/claude-code
+      '@openagt/agent-driver-codex':
+        specifier: workspace:*
+        version: link:../agent-driver/codex
       '@openagt/git-branches':
         specifier: workspace:*
         version: link:../git-branches
@@ -1238,12 +1235,6 @@ importers:
         specifier: ^2.5.0
         version: 2.9.0
     devDependencies:
-      '@openagt/agent-driver-claude-code':
-        specifier: workspace:*
-        version: link:../agent-driver/claude-code
-      '@openagt/agent-driver-codex':
-        specifier: workspace:*
-        version: link:../agent-driver/codex
       '@shadcn/react':
         specifier: ^0.2.1
         version: 0.2.1(@types/react@19.2.17)(react@19.2.7)
