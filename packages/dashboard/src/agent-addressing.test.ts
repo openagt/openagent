@@ -1,20 +1,14 @@
-import '../../../../scripts/only-by-test-node.mjs'
+import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { join } from 'node:path'
 import { mkdtemp, rm, mkdir, writeFile, readFile, realpath, stat } from 'node:fs/promises'
 import { hostname, tmpdir } from 'node:os'
-import { callModule } from './module-calls.js'
-import { onModuleAgents, onRun, onWaiting } from './reads.js'
-import { listTestProject } from '../test-projects.js'
-import { worktreePath, addWorktree, agentBranchName } from '@openagt/git-branches'
+import { worktreePath, addWorktree, agentBranchName, nodeGitRunner } from '@openagt/git-branches'
 import { dataDir } from '@openagt/local-data'
-import { nodeGitRunner } from '../git.js'
-import { projectId as idFor } from '../project-id.js'
 import { OPENAGENT_DIR, dataScopeAt } from '@openagt/hooks'
 import { INBOX_FILE, waitingPath, writeRun } from '@openagt/sessions'
-import { RESUMED_FILE, provideTestContext } from './test-context.js'
-import { testPackagesBut, withDistribution } from '../test-distribution.js'
+import { RESUMED_FILE, calls, listProject } from './test-support.js'
 
 // #749, #1774: what is addressed at a RUN has to resolve the run's own checkout, not the project:
 // the run's card is there, and so is the inbox its tool reads. Addressed at the project root, a
@@ -29,7 +23,7 @@ type Done = { ok: true } | { ok: false; error: string }
 
 /** What a press on a session's page came to, called as the page calls it: done, or why not, in the words the module's server part or the call said it. */
 async function press(projectId: string, pkg: string, name: string, input: unknown): Promise<Done> {
-  const called = await callModule(projectId, pkg, name, input)
+  const called = await calls.callModule(projectId, pkg, name, input)
   if (!called.ok) return called
   const done = called.output as Done
   return done.ok ? { ok: true } : done
@@ -78,14 +72,11 @@ async function projectWithWorktreeAgent(
   await mkdir(process.env.XDG_CONFIG_HOME, { recursive: true })
   // Its record, as its tool keeps it, in the project's data under this config home: what a resume is refused without.
   if (run.record !== false) assert.ok((await writeRun(dir, card as Parameters<typeof writeRun>[1], [])).ok, 'the record landed')
-  await listTestProject(dir, new Date().toISOString())
-  // The context every RPC reads (D3). In tests it is a global that outlives an await,
-  // unlike the request-scoped one a real serve() provides.
-  provideTestContext()
+  const id = await listProject(dir)
 
   return {
     dir,
-    projectId: idFor(dir),
+    projectId: id,
     agentId,
     agentInbox: join(worktree, OPENAGENT_DIR, INBOX_FILE),
     rootInbox: join(dir, OPENAGENT_DIR, INBOX_FILE),
@@ -265,7 +256,7 @@ test('a resumed run reads as running, not as its recorded first leg (#768)', asy
     const recorded = join(await dataDir(await dataScopeAt(ctx.dir)), 'agents', 'someone@example.com')
     await mkdir(recorded, { recursive: true })
     await writeFile(join(recorded, `${ctx.agentId}.json`), JSON.stringify({ id: ctx.agentId, startedAt: '2026-07-19T10:00:00.000Z', status: 'waiting' }))
-    const agents = await onModuleAgents(ctx.projectId)
+    const agents = await calls.onModuleAgents(ctx.projectId)
     const mine = agents.filter(agent => agent.id === ctx.agentId)
     assert.equal(mine.length, 1, 'still one row, not two')
     assert.equal(mine[0]?.status, 'running', 'and it reads as live, not as the recorded first leg')
@@ -284,12 +275,12 @@ test('the run a page opens is read whole, by its id: its prompt and its options;
     const prompt = 'Make the list smaller. '.repeat(40)
     const options = { 'git-branches': { base: 'dev' } }
     await writeFile(join(recorded, `${id}.json`), JSON.stringify({ id, startedAt: '2026-07-18T10:00:00.000Z', status: 'done', intent: prompt, caller: { options } }))
-    const run = await onRun(ctx.projectId, id)
+    const run = await calls.onRun(ctx.projectId, id)
     assert.equal(run?.intent, prompt)
     assert.equal(run?.base, 'dev')
     assert.deepEqual(run?.options, options)
-    assert.equal(await onRun(ctx.projectId, '2026-07-18T10-00-00-001Z'), null)
-    assert.equal(await onRun(ctx.projectId, '../card'), null)
+    assert.equal(await calls.onRun(ctx.projectId, '2026-07-18T10-00-00-001Z'), null)
+    assert.equal(await calls.onRun(ctx.projectId, '../card'), null)
   } finally {
     ctx.restore()
     await rm(ctx.dir, { recursive: true, force: true })
@@ -316,7 +307,7 @@ test("work a run left uncommitted is what waits on the person, as the module tha
     const card = join(worktreePath(ctx.dir, ctx.agentId), OPENAGENT_DIR, `${ctx.agentId}.json`)
     await writeFile(card, JSON.stringify({ ...JSON.parse(await readFile(card, 'utf8')), branch: agentBranchName(ctx.agentId) }))
     await writeFile(join(worktreePath(ctx.dir, ctx.agentId), 'draft.md'), 'not committed\n')
-    const items = (await onWaiting()).items.filter(item => item.run === ctx.agentId)
+    const items = (await calls.onWaiting()).items.filter(item => item.run === ctx.agentId)
     assert.deepEqual(items.map(item => [item.module, item.id, item.words]), [['git-branches', `uncommitted:${ctx.agentId}`, 'Needs commit']])
   } finally {
     ctx.restore()

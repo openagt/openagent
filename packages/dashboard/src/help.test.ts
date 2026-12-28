@@ -1,4 +1,4 @@
-import '../../../../scripts/only-by-test-node.mjs'
+import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { execFile } from 'node:child_process'
@@ -31,8 +31,7 @@ function binOf(pkg: string, name?: string): string {
 }
 
 test("every program's --help is its usage on stdout, exit 0, in lines a terminal shows whole", async () => {
-  // `ui`'s command as a distribution runs it: the demo's.
-  const openagent = fileURLToPath(new URL('../e2e/openagent-bin.js', import.meta.url))
+  const openagent = fileURLToPath(new URL('./bin.js', import.meta.url))
   for (const [bin, args] of [[openagent, []] as [string, string[]], ...PROGRAMS.map(([pkg, args, name]): [string, string[]] => [binOf(pkg, name), args])]) {
     const said = [bin, ...args].join(' ')
     const { stdout, stderr } = await promisify(execFile)(process.execPath, [bin, ...args, '--help'])

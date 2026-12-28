@@ -12,13 +12,13 @@ import { parseArgs, printStartupFooter, runCli, type CliIO } from './cli.js'
 import { openagentPackage, openagentVersion } from '../version.js'
 import { noSessions } from '../test-sessions.js'
 
-/** The demo's distribution, whose runs are scripted (`e2e/distribution.ts`): what these tests serve the dashboard with. Its package is this one. */
-const DISTRIBUTION = fileURLToPath(new URL('../e2e/distribution.js', import.meta.url))
+/** The distribution these tests serve the dashboard with, which lists no package. The package its file is in is this one. */
+const DISTRIBUTION = fileURLToPath(new URL('../test-distribution.js', import.meta.url))
 process.env[DISTRIBUTION_ENV] = DISTRIBUTION
 
 const sessions = async () => noSessions
 
-/** `openagent`, as a distribution runs it: with the demo's. */
+/** `openagent`, as a distribution runs it. */
 const cli = (argv: string[], io: CliIO): Promise<number> => runCli(argv, { distribution: DISTRIBUTION, sessions, io })
 
 function capture(): { io: CliIO; out: string[]; err: string[] } {

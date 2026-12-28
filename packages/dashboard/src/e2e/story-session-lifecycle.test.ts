@@ -5,8 +5,6 @@ import { readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { StartPlace } from '@openagt/sessions/server'
 import { makeWorld, waitFor, release, git } from './harness.js'
-import { onModuleAgents, onActivity, onRun } from '../dashboard-rpc/reads.js'
-import { callModule } from '../dashboard-rpc/module-calls.js'
 
 // The run lifecycle stories (README.md): what a user sees between clicking Start and reading the
 // recorded run's row — through the same RPCs the dashboard calls, this computer's sessions, and a
@@ -14,7 +12,7 @@ import { callModule } from '../dashboard-rpc/module-calls.js'
 
 /** What git-branches' server part answers about a run, as the project's row above its message box calls it. */
 async function branchesRead<T>(rpc: Awaited<ReturnType<typeof makeWorld>>['rpc'], projectId: string, name: 'worktree' | 'handoff', agentId: string): Promise<T> {
-  const said = await rpc(callModule)(projectId, '@openagt/git-branches', name, { agentId })
+  const said = await rpc.callModule(projectId, '@openagt/git-branches', name, { agentId })
   assert.ok(said.ok, `${name}: ${said.ok ? '' : said.error}`)
   return said.output as T
 }
@@ -63,7 +61,7 @@ test("start a run, watch it live, and read the recorded row when it ends", async
     // the user's own checkout's branch and "clean".
     assert.deepEqual(await branchesRead<Worktree>(rpc, project.id, 'worktree', agentId), { checkout: { path: kept, dirty: false }, branch: `agent-${agentId}` })
     // Remove worktree, in the session's menu, takes it: then only the branch its record names is left to say.
-    const removed = await rpc(callModule)(project.id, '@openagt/git-branches', 'removeCheckout', { agentId })
+    const removed = await rpc.callModule(project.id, '@openagt/git-branches', 'removeCheckout', { agentId })
     assert.equal(removed.ok && (removed.output as { ok: boolean }).ok, true, `remove failed: ${JSON.stringify(removed)}`)
     await world.waitRetired(project, agentId)
     assert.deepEqual(await branchesRead<Worktree>(rpc, project.id, 'worktree', agentId), { branch: `agent-${agentId}` })
@@ -74,12 +72,12 @@ test("start a run, watch it live, and read the recorded row when it ends", async
       return events.some(e => e.kind === 'end') ? events : undefined
     }, 'the recorded replay to carry the whole diary')
     assert.ok(replay.some(e => e.kind === 'driver' && e.event.type === 'text'))
-    const activity = await rpc(onActivity)()
+    const activity = await rpc.onActivity()
     assert.ok(activity.items.some(a => a.agentId === agentId && a.kind === 'finished' && a.status === 'done'))
     // The feed also names the project as read whole, which is what lets the browser's notifier tell
     // this apart from a poll that simply could not reach it (#1625).
     assert.ok(activity.whole.includes(project.id))
-    assert.ok((await rpc(onModuleAgents)(project.id)).some(r => r.id === agentId))
+    assert.ok((await rpc.onModuleAgents(project.id)).some(r => r.id === agentId))
 
     // The project's row reads the branch off the repository: it exists, and it is not pushed.
     const handoff = await waitFor(async () => {
@@ -108,7 +106,7 @@ test('two runs at once, each in its own checkout (#736)', async () => {
 
     // Both rows are live in the sidebar, and each names its own checkout under the project's
     // worktrees dir — the user's checkout is neither.
-    const agents = await rpc(onModuleAgents)(project.id)
+    const agents = await rpc.onModuleAgents(project.id)
     assert.equal(agents.filter(r => [runA, runB].includes(r.id) && r.status === 'running').length, 2)
     const [wtA, wtB] = [await world.folder(project, runA), await world.folder(project, runB)]
     assert.ok(wtA && wtB, 'each run reports a checkout of its own')
@@ -132,7 +130,7 @@ test("the Changes and Files panes find a run's work: in its checkout while it wo
     const project = await world.addProject()
     /** What a pane's function answers about the run, as the page calls it. */
     const pane = async (pkg: '@openagt/ui-pane-changes' | '@openagt/ui-pane-files', name: 'run' | 'tree', agentId: string): Promise<Record<string, unknown>> => {
-      const said = await rpc(callModule)(project.id, pkg, name, { agentId })
+      const said = await rpc.callModule(project.id, pkg, name, { agentId })
       assert.ok(said.ok, `${pkg} ${name}: ${said.ok ? '' : said.error}`)
       return said.output as Record<string, unknown>
     }
@@ -160,7 +158,7 @@ test("the Changes and Files panes find a run's work: in its checkout while it wo
     assert.equal(kept['source'], 'checkout')
     assert.deepEqual(Object.keys(kept['changes'] as object), ['work.txt'])
     // The checkout removed (Remove worktree): its work is read on its branch.
-    const removed = await rpc(callModule)(project.id, '@openagt/git-branches', 'removeCheckout', { agentId })
+    const removed = await rpc.callModule(project.id, '@openagt/git-branches', 'removeCheckout', { agentId })
     assert.equal(removed.ok && (removed.output as { ok: boolean }).ok, true, `remove failed: ${JSON.stringify(removed)}`)
     await world.waitRetired(project, agentId)
     const ended = await pane('@openagt/ui-pane-changes', 'run', agentId)
@@ -212,7 +210,7 @@ test("a start the sessions refuse says why, and nothing is started", async () =>
     const project = await world.addProject()
     // The sessions' own refusal is what the person reads.
     assert.deepEqual(await world.sessions(project.id, 'start', { prompt: 'refuse this one' }), { ok: false, error: 'the project has no such command' })
-    assert.deepEqual(await rpc(onModuleAgents)(project.id), [], 'nothing was started')
+    assert.deepEqual(await rpc.onModuleAgents(project.id), [], 'nothing was started')
   } finally {
     await world.close()
   }
@@ -238,7 +236,7 @@ test("two sessions in the project's folder: beside the person's uncommitted chan
     assert.equal(await readFile(join(project.cwd, 'mine.txt'), 'utf8'), 'not committed\n')
     const left = await branchesRead<{ inFolder?: true; pendingFiles?: string[] }>(rpc, project.id, 'handoff', edits)
     assert.deepEqual([left.inFolder, left.pendingFiles], [true, ['README.md']], "the session's change, not the person's")
-    assert.equal((await rpc(onRun)(project.id, edits))?.branch, undefined, 'its record names no branch')
+    assert.equal((await rpc.onRun(project.id, edits))?.branch, undefined, 'its record names no branch')
 
     await release(project, held)
     await world.waitAgent(project, held, 'done')

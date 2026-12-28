@@ -1,9 +1,9 @@
 import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { readFile, writeFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { resolveDashboardBundle } from '../dashboard/bundle.js'
 import { needsChrome, smoke } from './smoke.js'
 
 // OpenAgent started again into a new build under an open session page (#2637), in a real browser
@@ -26,7 +26,7 @@ test('a session page stays put through a restart into a new build, shows the car
 
     // OpenAgent stops, its runs pausing, and starts again into another build: its page is another
     // (the build is its digest, read as OpenAgent starts), put back as it was once OpenAgent is up.
-    const index = join((await resolveDashboardBundle())!, 'index.html')
+    const index = join(createRequire(import.meta.url).resolve('@openagt/ui/package.json'), '..', 'dist', 'dashboard-bundle', 'index.html')
     const built = await readFile(index, 'utf8')
     try {
       await demo().restart(async () => {

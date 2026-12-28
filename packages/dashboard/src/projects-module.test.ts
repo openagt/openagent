@@ -1,4 +1,4 @@
-import '../../../../scripts/only-by-test-node.mjs'
+import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { execFileSync } from 'node:child_process'
@@ -7,12 +7,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { excludeFromGit } from '@openagt/git-branches'
 import { dataDir, writeData, writeFileWhole } from '@openagt/local-data'
-import { listProjects } from '../distribution-hooks.js'
 import { OPENAGENT_DIR, dataScopeAt } from '@openagt/hooks'
-import { handDownTestDistribution } from '../test-distribution.js'
-import { callModule } from './module-calls.js'
-
-handDownTestDistribution()
+import { calls, listedProjects } from './test-support.js'
 
 // Add project and Remove project, as the dashboard calls them: the projects module's functions
 // (`@openagt/projects`), with the distribution's modules behind them. The app says whether a
@@ -20,7 +16,7 @@ handDownTestDistribution()
 
 /** A function of the projects module, called as the page calls it; its answer, or the call's failure thrown. */
 async function projects<T>(name: string, input: object): Promise<T> {
-  const called = await callModule(null, '@openagt/projects', name, input)
+  const called = await calls.callModule(null, '@openagt/projects', name, input)
   if (!called.ok) throw new Error(called.error)
   return called.output as T
 }
@@ -37,25 +33,25 @@ test('a project with an agent at work is not removed, a lock a dead process left
   Object.assign(process.env, env)
   try {
     assert.deepEqual(await addProject(folder), { ok: true, path: folder })
-    const [project] = await listProjects()
+    const [project] = await listedProjects()
     // A run's lock, as sessions keeps one while the run's process is alive: this process stands in for it.
     const lock = join(folder, '.agent-runner', 'runs', '2026-10-06T10-00-00-000Z.lock')
     await mkdir(join(folder, '.agent-runner', 'runs'), { recursive: true })
     await writeFile(lock, `${process.pid}\n`)
 
     assert.deepEqual(await removeProject(project!.id, false), { ok: false, error: 'An agent is working in this project. Stop it, then remove the project.' })
-    assert.equal((await listProjects()).length, 1, 'still on the list')
+    assert.equal((await listedProjects()).length, 1, 'still on the list')
 
     // The process died and left its lock: nothing is working there.
     await writeFile(lock, `${2 ** 31 - 1}\n`)
     assert.deepEqual(await removeProject(project!.id, false), { ok: true })
-    assert.deepEqual(await listProjects(), [])
+    assert.deepEqual(await listedProjects(), [])
 
     // A project whose folder was deleted by hand can still be taken off the list.
     assert.deepEqual(await addProject(folder), { ok: true, path: folder })
     await rm(folder, { recursive: true, force: true })
     assert.deepEqual(await removeProject(project!.id, false), { ok: true })
-    assert.deepEqual(await listProjects(), [])
+    assert.deepEqual(await listedProjects(), [])
   } finally {
     for (const [key, value] of Object.entries(before)) {
       if (value === undefined) delete process.env[key]
@@ -105,7 +101,7 @@ test('removing a project with its files: OpenAgent\'s own go, each named; the pe
     const remote = git('ls-remote', 'origin')
     const head = git('rev-parse', 'HEAD')
     const worked = git('rev-parse', 'agent-worked')
-    const [project] = await listProjects()
+    const [project] = await listedProjects()
 
     const outcome = await removeProject(project!.id, true)
     assert.deepEqual(outcome, {
@@ -116,7 +112,7 @@ test('removing a project with its files: OpenAgent\'s own go, each named; the pe
         failed: [],
       },
     })
-    assert.deepEqual(await listProjects(), [])
+    assert.deepEqual(await listedProjects(), [])
     assert.deepEqual((await readdir(folder)).sort(), ['.git', 'mine.txt'], 'only the person\'s own is left in the folder')
     assert.equal(await readFile(join(folder, 'mine.txt'), 'utf8'), 'mine\n')
     assert.equal(git('rev-parse', 'HEAD'), head, 'the person\'s branch is where it was')
@@ -159,7 +155,7 @@ test('removing a project with its files keeps what is not OpenAgent\'s to delete
     // A second checkout of the same repository, on the list as a project of its own.
     git('worktree', 'add', '-q', '-b', 'second', second)
     assert.deepEqual(await addProject(second), { ok: true, path: second })
-    const project = (await listProjects()).find(listed => listed.path === folder)
+    const project = (await listedProjects()).find(listed => listed.path === folder)
 
     const outcome = await removeProject(project!.id, true)
     assert.equal(outcome.ok, true)
@@ -176,7 +172,7 @@ test('removing a project with its files keeps what is not OpenAgent\'s to delete
     assert.equal(await readFile(join(folder, '.agent-runner', 'config.yml'), 'utf8'), 'personal:\n  memory: off\n')
     assert.equal(await readFile(join(await dataDir(await dataScopeAt(folder)), 'card.json'), 'utf8'), '{}\n', 'the records the other project reads are whole')
     assert.equal(git('status', '--porcelain').trim(), '', 'what stays is still hidden from git')
-    assert.deepEqual((await listProjects()).map(listed => listed.path), [second])
+    assert.deepEqual((await listedProjects()).map(listed => listed.path), [second])
   } finally {
     for (const [key, value] of Object.entries(before)) {
       if (value === undefined) delete process.env[key]
@@ -199,9 +195,9 @@ test('removing a project with its files while a run of this machine is alive, on
     await usedProject(folder)
     // A run that holds its lock and has no card yet: still booting, and at work all the same.
     await writeFile(join(folder, '.agent-runner', 'runs', 'booting.lock'), `${process.pid}\n`)
-    const [project] = await listProjects()
+    const [project] = await listedProjects()
     assert.deepEqual(await removeProject(project!.id, true), { ok: false, error: 'An agent is working in this project. Stop it, then remove the project.' })
-    assert.equal((await listProjects()).length, 1, 'still on the list')
+    assert.equal((await listedProjects()).length, 1, 'still on the list')
     assert.deepEqual((await readdir(join(folder, '.agent-runner', 'runs'))).sort(), ['booting.lock', 'r1.stderr'])
 
     // The run ended. A scheduler set to keep running is alive here (this process stands in for it):
@@ -216,7 +212,7 @@ test('removing a project with its files while a run of this machine is alive, on
       { path: await dataDir(await dataScopeAt(folder)), reason: 'a clean-up before it did not finish' },
       { path: '.openagent', reason: 'a clean-up before it did not finish' },
     ])
-    assert.deepEqual(await listProjects(), [])
+    assert.deepEqual(await listedProjects(), [])
     assert.equal(await readFile(join(await dataDir(await dataScopeAt(folder)), 'card.json'), 'utf8'), '{}\n', 'the records are whole')
     assert.equal(await readFile(join(folder, OPENAGENT_DIR, '.gitignore'), 'utf8').then(() => true, () => false), true, "and so is the dashboard's directory")
   } finally {

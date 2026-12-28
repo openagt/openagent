@@ -2,9 +2,6 @@ import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { makeWorld, waitFor, release } from './harness.js'
-import { onWaiting, onModuleAgents } from '../dashboard-rpc/reads.js'
-import { onPreferences, pinSession, unpinDeleted } from '../dashboard-rpc/preferences.js'
-import { callModule } from '../dashboard-rpc/module-calls.js'
 
 // The steering stories (README.md): everything the user does TO a run — answer its question (through
 // ask's server part), say something to it, stop it — reaches the run through this computer's sessions, which go
@@ -30,7 +27,7 @@ test('answer a waiting run’s question from Waiting on human; the answer resume
     await world.waitAgent(project, agentId, 'waiting')
     assert.notEqual(await world.folder(project, agentId), null, 'a waiting run keeps its checkout')
     const waiting = await waitFor(
-      async () => (await rpc(onWaiting)()).items.find(item => item.words === 'Needs answer' && item.run === agentId),
+      async () => (await rpc.onWaiting()).items.find(item => item.words === 'Needs answer' && item.run === agentId),
       'Waiting on human to list the waiting run',
     )
     assert.equal(waiting.projectId, project.id)
@@ -40,7 +37,7 @@ test('answer a waiting run’s question from Waiting on human; the answer resume
     // The answer is ask's, as its card sends it: a pick that is not one of the question's options
     // is refused, and nothing is resumed.
     const answer = async (picked: string) => {
-      const called = await rpc(callModule)(project.id, '@openagt/ask', 'answer', { agentId, question: gate.id, picked })
+      const called = await rpc.callModule(project.id, '@openagt/ask', 'answer', { agentId, question: gate.id, picked })
       return called.ok ? called.output : called
     }
     assert.deepEqual(await answer('no-such-option'), { ok: false, error: 'every pick must be one of the question\'s options' })
@@ -56,7 +53,7 @@ test('answer a waiting run’s question from Waiting on human; the answer resume
     assert.ok(replay.some(e => e.kind === 'driver' && e.event.type === 'text' && e.event.text.includes('The user chose: Right')), 'the resumed turn carried the answer')
 
     // Answered means gone from "Waiting on human", and the question no longer open to a second answer.
-    assert.equal((await rpc(onWaiting)()).items.some(item => item.words === 'Needs answer' && item.run === agentId), false)
+    assert.equal((await rpc.onWaiting()).items.some(item => item.words === 'Needs answer' && item.run === agentId), false)
     assert.deepEqual(await answer(right.id), { ok: false, error: 'that question is no longer open' })
   } finally {
     await world.close()
@@ -94,7 +91,7 @@ test('say something to a working run: the message is its next turn; said to an e
     assert.deepEqual(await world.sessions(project.id, 'message', { agentId, text: 'Ship it', publish: 'pr' }), { ok: true })
     assert.deepEqual((await world.hostCalls()).at(-1), { call: 'resume', id: agentId, text: 'Ship it', publish: 'pr' })
     assert.deepEqual(await world.sessions(project.id, 'message', { agentId, text: 'Ship it', publish: 'push' }), { ok: false, error: 'unknown publish level' })
-    assert.equal((await rpc(onModuleAgents)(project.id)).filter(r => r.id === agentId).length, 1, 'one run, one row')
+    assert.equal((await rpc.onModuleAgents(project.id)).filter(r => r.id === agentId).length, 1, 'one run, one row')
   } finally {
     await world.close()
   }
@@ -119,16 +116,16 @@ test('stop a run; its checkout is reclaimed, then the run is deleted (#737/#1032
     // One rule (E5): the checkout goes once its work is on the remote, whatever the run did.
     await world.waitRetired(project, agentId)
     assert.equal(await world.folder(project, agentId), null, 'no checkout of its own is left')
-    assert.ok((await rpc(onModuleAgents)(project.id)).some(r => r.id === agentId && r.status === 'stopped'), 'the run\'s row survives')
+    assert.ok((await rpc.onModuleAgents(project.id)).some(r => r.id === agentId && r.status === 'stopped'), 'the run\'s row survives')
 
     // Delete is the destructive sibling: the row itself disappears from the dashboard, and the page takes its pin with it.
-    await rpc(pinSession)(agentId, true)
-    assert.deepEqual((await rpc(onPreferences)()).pinnedRuns, [agentId])
+    await rpc.pinSession(agentId, true)
+    assert.deepEqual((await rpc.onPreferences()).pinnedRuns, [agentId])
     const deleted = await world.sessions(project.id, 'remove', { agentId })
     assert.equal(deleted.ok, true, `delete failed: ${'error' in deleted ? deleted.error : ''}`)
-    assert.equal((await rpc(onModuleAgents)(project.id)).some(r => r.id === agentId), false)
-    await rpc(unpinDeleted)(agentId)
-    assert.equal((await rpc(onPreferences)()).pinnedRuns, undefined)
+    assert.equal((await rpc.onModuleAgents(project.id)).some(r => r.id === agentId), false)
+    await rpc.unpinDeleted(agentId)
+    assert.equal((await rpc.onPreferences()).pinnedRuns, undefined)
   } finally {
     await world.close()
   }
@@ -160,15 +157,15 @@ test('a waiting run’s kept checkout can be removed by hand (#737)', async () =
     await world.waitRecorded(project, agentId)
     // git-branches' read of the checkout a run kept: what offers Remove worktree.
     const kept = async () => {
-      const read = await rpc(callModule)(project.id, '@openagt/git-branches', 'checkout', { agentId })
+      const read = await rpc.callModule(project.id, '@openagt/git-branches', 'checkout', { agentId })
       return read.ok && (read.output as { kept: boolean }).kept
     }
     await waitFor(async () => ((await kept()) ? true : undefined), 'the kept checkout to be offered removing')
     // git-branches' Remove worktree, in the session's menu.
-    const removed = await rpc(callModule)(project.id, '@openagt/git-branches', 'removeCheckout', { agentId })
+    const removed = await rpc.callModule(project.id, '@openagt/git-branches', 'removeCheckout', { agentId })
     assert.equal(removed.ok && (removed.output as { ok: boolean }).ok, true, `remove failed: ${JSON.stringify(removed)}`)
     assert.equal(await kept(), false)
-    assert.ok((await rpc(onModuleAgents)(project.id)).some(r => r.id === agentId && r.status === 'waiting'), 'the run\'s row survives, still waiting')
+    assert.ok((await rpc.onModuleAgents(project.id)).some(r => r.id === agentId && r.status === 'waiting'), 'the run\'s row survives, still waiting')
   } finally {
     await world.close()
   }

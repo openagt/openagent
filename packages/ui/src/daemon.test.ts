@@ -1,15 +1,16 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { test } from 'node:test'
 import { mkdtemp, writeFile, rm, mkdir, readdir, realpath } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { basename, join, resolve } from 'node:path'
 import { createHooks, type AppContext, OPENAGENT_DIR } from '@openagt/hooks'
 import { noSessions } from './test-sessions.js'
 import type { Sessions } from './sessions.js'
 import { runDaemon, type DaemonState, type RunDaemonOptions } from './daemon.js'
 import { handDownTestDistribution } from './test-distribution.js'
+import { listTestProject } from './test-projects.js'
 
 handDownTestDistribution()
 
@@ -38,8 +39,6 @@ async function startDaemon(opts: Omit<RunDaemonOptions, 'sessions'> & { sessions
   return { done, state: await listening }
 }
 import { listProjects } from './distribution-hooks.js'
-import projectsModule from '@openagt/projects/module'
-import { gitignorePath, openagentGitignore } from '@openagt/projects'
 import { projectId } from './project-id.js'
 
 const sleep = (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms))
@@ -47,7 +46,7 @@ const sleep = (ms: number): Promise<void> => new Promise(resolve => setTimeout(r
 /** Fake an activated workspace: the install-written ignore file is the activation marker (#1600). */
 async function activate(cwd: string): Promise<void> {
   await mkdir(join(cwd, OPENAGENT_DIR), { recursive: true })
-  await writeFile(gitignorePath(cwd), openagentGitignore())
+  await writeFile(join(cwd, OPENAGENT_DIR, '.gitignore'), '*\n')
 }
 
 async function tmpWorkspace(): Promise<string> {
@@ -213,11 +212,10 @@ test('the dashboard adds no folder by itself, not even its own start folder, so 
   }
 })
 
-test('the repository the caller starts in is added once the dashboard listens, by the projects module, as Add project adds it; started again inside it, it is the project already there; outside a repository there is none', async () => {
+test('the repository the caller starts in is added once the dashboard listens, by the module that keeps the list of projects; started again inside it, it is the project already there; outside a repository there is none', async () => {
   const folder = await realpath(await mkdtemp(join(tmpdir(), 'openagent-daemon-add-')))
   const cfg = await realpath(await mkdtemp(join(tmpdir(), 'openagent-daemon-add-cfg-')))
-  // The add's git reads the process's own environment, and a new folder's first commit needs an author.
-  const own = { XDG_CONFIG_HOME: cfg, GIT_AUTHOR_NAME: 'Test', GIT_AUTHOR_EMAIL: 'test@example.com', GIT_COMMITTER_NAME: 'Test', GIT_COMMITTER_EMAIL: 'test@example.com' }
+  const own = { XDG_CONFIG_HOME: cfg }
   const before = Object.fromEntries(Object.keys(own).map(key => [key, process.env[key]]))
   Object.assign(process.env, own)
   // The daemon reads the list through the distribution handed down: its environment has it.
@@ -228,7 +226,16 @@ test('the repository the caller starts in is added once the dashboard listens, b
   const told: ({ id: string; path: string; added: boolean; address: string } | undefined)[] = []
   // The modules are told of the project added (`app.lifecycle`): a scheduler starts with it.
   const added: string[] = []
-  const hooks = createHooks([{ module: projectsModule }, { module: { name: 'fake-module', hooks: { 'app.lifecycle': { projectAdded: project => void added.push(project.dir) } } } }])
+  // Stands in for the projects module: the repository the folder is in, put on the list.
+  const folderGiven = async (given: string) => {
+    const root = spawnSync('git', ['rev-parse', '--show-toplevel'], { cwd: given, encoding: 'utf8' })
+    if (root.status !== 0) return undefined
+    const path = root.stdout.trim()
+    const there = (await listProjects()).some(project => project.path === path)
+    const { id } = await listTestProject(path)
+    return { project: { id, name: basename(path), dir: path }, added: !there }
+  }
+  const hooks = createHooks([{ module: { name: 'fake-projects', hooks: { 'app.lifecycle': { folderGiven } } } }, { module: { name: 'fake-module', hooks: { 'app.lifecycle': { projectAdded: project => void added.push(project.dir) } } } }])
   try {
     // Aborted as soon as it listens: the add comes before the daemon waits, so it has run once it is done.
     for (const project of [folder, join(folder, 'src'), outside]) {

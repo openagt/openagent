@@ -3,6 +3,7 @@
 // `POST /_rpc/<name>`; the dashboard's `rpc/` modules are typed stubs against their signatures, so
 // a rename that misses one is a type error rather than a 404 at runtime.
 
+import { somethingChanged } from '../dashboard/kept-reads.js'
 import * as reads from './reads.js'
 import * as projects from './projects.js'
 import * as preferences from './preferences.js'
@@ -13,6 +14,9 @@ import * as person from './person.js'
 
 import * as plugins from './plugins.js'
 import * as attention from './attention.js'
+
+/** Every RPC, by name, as its module types it. */
+export const RPCS = { ...reads, ...projects, ...preferences, ...update, ...modules, ...person, ...plugins, ...attention }
 
 /** One RPC: called with whatever the browser sent, answering with whatever JSON.stringify keeps. */
 export type RpcHandler = (...args: never[]) => unknown
@@ -31,9 +35,19 @@ export type RpcHandler = (...args: never[]) => unknown
  */
 export const RPC_HANDLERS: Record<string, RpcHandler> = Object.assign(
   Object.create(null) as Record<string, RpcHandler>,
-  Object.fromEntries(
-    [reads, projects, preferences, update, modules, person, plugins, attention]
-      .flatMap(module => Object.entries(module))
-      .filter((entry): entry is [string, RpcHandler] => typeof entry[1] === 'function'),
-  ),
+  Object.fromEntries(Object.entries<unknown>(RPCS).filter((entry): entry is [string, RpcHandler] => typeof entry[1] === 'function')),
 )
+
+/**
+ * Call the RPC `name`. One that changes something, which is any but an `on…`: no answer read before it
+ * stands in for a fresh one, while it works nor after (`kept-reads.ts`).
+ */
+export async function callRpc(name: string, args: unknown[]): Promise<unknown> {
+  const changes = !/^on[A-Z]/.test(name)
+  if (changes) somethingChanged()
+  try {
+    return await RPC_HANDLERS[name]!(...(args as never[]))
+  } finally {
+    if (changes) somethingChanged()
+  }
+}

@@ -8,7 +8,7 @@ import { appendFileSync } from 'node:fs'
 import { appendInbox, promptLines, takeInbox, type DriverModel, type RunAgent } from '@openagt/agent-driver'
 import { sessionsHere, waitingPath, type SpawnedResume, type SpawnedRun } from '@openagt/sessions'
 import { AGENT_ID_ENV, sessionsHomeOf } from '@openagt/hooks'
-import type { Sessions } from '../sessions.js'
+import type { Sessions } from '@openagt/ui/cli'
 import { FAKE_RUN } from './fixture.js'
 
 /**

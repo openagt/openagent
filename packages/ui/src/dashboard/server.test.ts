@@ -8,6 +8,7 @@ import { networkInterfaces, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { startDashboard, type Dashboard, type DashboardOptions } from './server.js'
 import { isExpectedHost, isSameOriginRequest } from './rpc-serve.js'
+import { handDownDistribution, installPackages, pagePackage } from '../test-distribution.js'
 import { testDashboardOptions } from '../dashboard-rpc/test-context.js'
 import type { IncomingMessage } from 'node:http'
 import type { AppRoute } from '@openagt/hooks'
@@ -154,14 +155,17 @@ test('an unparseable absolute-form request target gets a 400 and the server surv
 
 test('the files of the computer\'s modules are served with no project added, and the SPA shell is not what answers for one that is none', async () => {
   const bundle = await fakeBundle()
+  await installPackages(bundle, { accounts: pagePackage('accounts'), tasks: pagePackage('tasks') })
+  const handBack = await handDownDistribution(bundle, [{ package: 'accounts', for: 'computer' }, 'tasks'])
   const dash = await dashboard({ clientBundleDir: bundle })
   try {
-    const module = await fetch(dash.url + '/_computer-modules/%40openagt%2Fsessions/dashboard.js')
+    const module = await fetch(dash.url + '/_computer-modules/accounts/dashboard.js')
     assert.equal(module.status, 200)
     assert.match(module.headers.get('content-type') ?? '', /javascript/)
     assert.match(await module.text(), /export/)
-    assert.equal((await fetch(dash.url + '/_computer-modules/%40openagt%2Fui-pane-files/dashboard.js')).status, 404)
+    assert.equal((await fetch(dash.url + '/_computer-modules/tasks/dashboard.js')).status, 404)
   } finally {
+    handBack()
     await dash.close()
     await rm(bundle, { recursive: true, force: true })
   }
