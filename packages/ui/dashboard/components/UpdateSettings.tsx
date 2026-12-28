@@ -16,7 +16,7 @@ import {
 } from '../rpc/update.js'
 import { usePolled } from '../lib/use-async.js'
 import { reloadPage, useOutdatedPage } from '../lib/build-watch.js'
-import { formatAge, formatClock, formatDateTime, formatElapsed, formatRelative } from '../lib/format-date.js'
+import { formatAge, formatClock, formatDateTime, formatDuration, formatElapsed, formatRelative } from '../lib/format-date.js'
 import { useAction } from '../lib/use-action.js'
 import { useNow } from '../lib/use-now.js'
 import { useTeam } from '../lib/team.js'
@@ -40,7 +40,8 @@ import { useProjectLabel } from '../lib/project-labels.js'
 // where it stands ("Update to 9f2e1a4 (main)", linked to where each is read), what runs, when it was
 // released and how far behind it is (#2753), and the one press that fits (Check again, Update now,
 // Try again), Check again over how long ago it last looked. A look keeps the card as it stands, its
-// Check again saying "Checking…", so the card does not jump each time the page opens. Under it, rows
+// Check again saying "Checking…", so the card does not jump each time the page opens. While OpenAgent
+// updates automatically, it says when it next does ("Updates automatically in 3m", #3216), and is read again then. Under it, rows
 // say where updates come from and the owners' "Update automatically"; last, the latest updates, or those coming in the one
 // out. A commit is named by its hash, then its place under main's newest: "e3ef5ac (main~3)" (#3182).
 // The page looks for an update as it opens. Being the page about the update, it loads the new build at once when OpenAgent
@@ -56,6 +57,9 @@ import { useProjectLabel } from '../lib/project-labels.js'
 const UPDATING_EVERY_MS = 2_000
 const EVERY_MS = 60_000
 
+/** How long after an automatic update is due the page asks: once it started. */
+const DUE_AFTER_MS = 500
+
 /** Whether an update is under way. */
 function going(state: UpdateStep | undefined): boolean {
   return state?.step === 'checking' || state?.step === 'building' || state?.step === 'restarting'
@@ -67,6 +71,14 @@ export function UpdateSettings() {
   const [often, setOften] = useState(false)
   const { value: update, reload } = usePolled<OpenAgentUpdate | null | undefined>(onOpenAgentUpdate, undefined, often ? UPDATING_EVERY_MS : EVERY_MS, [])
   if (going(update?.state) !== often) setOften(!often)
+  // Read again as the automatic update it says is due, so the page follows it from its start.
+  const due = update?.next?.at
+  useEffect(() => {
+    const ms = due === undefined ? 0 : Date.parse(due) - Date.now()
+    if (ms <= 0) return
+    const timer = setTimeout(() => void reload(), ms + DUE_AFTER_MS)
+    return () => clearTimeout(timer)
+  }, [due, reload])
   const { value: auto, reload: reloadAuto } = usePolled<boolean | null | undefined>(onUpdateAutomatically, undefined, null, [])
   // The list follows what runs and the update out, read once what runs is known.
   const target = update && 'to' in update.state ? update.state.to : undefined
@@ -114,7 +126,7 @@ export function UpdateSettings() {
   const branch = update.branch ?? 'main'
   return (
     <SettingsSection>
-      <StatusCard update={update} list={list} searching={looking.busy && !busy && !going(update.state)} ownersOnly={ownersOnly} pressed={busy} onCheck={() => void look()} onUpdate={() => void press()} />
+      <StatusCard update={update} auto={auto === true} list={list} searching={looking.busy && !busy && !going(update.state)} ownersOnly={ownersOnly} pressed={busy} onCheck={() => void look()} onUpdate={() => void press()} />
       {(error ?? looking.error) && (
         <p role="alert" className="text-sm text-danger">
           {error ?? looking.error}
@@ -313,11 +325,31 @@ function checkedWords(at: string, now: number): string {
 /** How long a look reads as just made. */
 const JUST_NOW_MS = 10_000
 
-/** Where the update stands, on a card: its icon, its words, a grey line, and the one press that fits, Check again over how long ago it looked ("Checked 20s ago") and saying "Checking…" while the page looks; a failure with the end of its log. `ownersOnly`, the words set when the viewer is a teammate: Update now and Try again are held back for Check again, and the card says who updates. */
-function StatusCard({ update, list, searching, ownersOnly, pressed, onCheck, onUpdate }: { update: OpenAgentUpdate; list: UpdateList | null | undefined; searching: boolean; ownersOnly: string | undefined; pressed: boolean; onCheck: () => void; onUpdate: () => void }) {
+/** When OpenAgent next updates by itself, on the card: how long until then, the moment itself in its tooltip. None before the first look, while an update goes, nor once one is ready for the next start. */
+function NextAutomatic({ update: { state, next }, now }: { update: OpenAgentUpdate; now: number }) {
+  if (!next || going(state) || state.step === 'idle' || state.step === 'built') return null
+  if (state.step === 'available' && state.diverged) return 'Not updated automatically: this checkout has commits of its own'
+  const ms = Date.parse(next.at) - now
+  const time = (
+    <time dateTime={next.at} title={formatDateTime(next.at)}>
+      {ms > 0 ? `in ${formatDuration(ms)}` : 'now'}
+    </time>
+  )
+  const when = next.waits ? <>once no session works, {time} at the latest</> : time
+  if (state.step !== 'available') return <>Updates automatically: next check {when}</>
+  return (
+    <>
+      Updates automatically {when}
+      {!next.waits && ', later if a session works'}
+    </>
+  )
+}
+
+/** Where the update stands, on a card: its icon, its words, a grey line, and the one press that fits, Check again over how long ago it looked ("Checked 20s ago") and saying "Checking…" while the page looks; a failure with the end of its log. `ownersOnly`, the words set when the viewer is a teammate: Update now and Try again are held back for Check again, and the card says who updates. `auto`, OpenAgent updates automatically: the card says when it next does. */
+function StatusCard({ update, auto, list, searching, ownersOnly, pressed, onCheck, onUpdate }: { update: OpenAgentUpdate; auto: boolean; list: UpdateList | null | undefined; searching: boolean; ownersOnly: string | undefined; pressed: boolean; onCheck: () => void; onUpdate: () => void }) {
   const step = update.state.step
-  // A second at a time while it builds, and while it may say how long ago it looked.
-  const now = useNow(step === 'building' || step === 'current' || step === 'available')
+  // A second at a time while it builds, and while it may say how long ago it looked or when it next updates.
+  const now = useNow(auto || step === 'building' || step === 'current' || step === 'available')
   const status = statusOf(update, list, searching, now)
   const Icon = status.icon
   const withheld = ownersOnly !== undefined && (status.press === 'update' || status.press === 'retry')
@@ -334,6 +366,12 @@ function StatusCard({ update, list, searching, ownersOnly, pressed, onCheck, onU
           <p className="text-sm font-medium">{status.title}</p>
           {status.line !== undefined && <p className="mt-0.5 text-xs text-faint-foreground">{status.line}</p>}
           {withheld && <p className="mt-0.5 text-xs text-faint-foreground">{ownersOnly}</p>}
+          {auto && (
+            // Not read out at each change, as the rest of the card is: it counts down.
+            <p aria-live="off" className="mt-0.5 text-xs text-faint-foreground empty:hidden">
+              <NextAutomatic update={update} now={now} />
+            </p>
+          )}
         </div>
         {press !== undefined && (
           <div className="flex shrink-0 flex-col items-end gap-1">
