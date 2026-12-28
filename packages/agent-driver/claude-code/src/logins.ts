@@ -60,6 +60,22 @@ function whoIn(dir: string): LoginWho {
   }
 }
 
+/** What a person is told of a login whose plan ended, and where they renew it. */
+export const PLAN_ENDED = 'This Claude account has no paid plan: its plan has ended or a payment is past due. Renew it at https://claude.ai/settings/billing'
+
+/**
+ * Whether the login kept in `dir` has no paid plan, as Claude Code keeps it: billed for nothing, and
+ * no plan named. A login stays signed in when its plan ends, and `/usage` then names no limit (#3249).
+ */
+function unpaid(dir: string): boolean {
+  try {
+    const account = (JSON.parse(readFileSync(join(dir, '.claude.json'), 'utf8')) as { oauthAccount?: Record<string, unknown> }).oauthAccount
+    return account?.['billingType'] === 'none' && !account['planDisplayName']
+  } catch {
+    return false
+  }
+}
+
 /** What Claude Code's accounts reach for, swapped in tests: never the real `claude`, which would log this computer's person out. */
 export interface ClaudeLoginsDeps {
   /** How a sign-in is run. Claude Code's own (`claude auth login`, in the account's folder) when unsaid. */
@@ -122,6 +138,11 @@ export function claudeLogins(deps: ClaudeLoginsDeps = {}): AgentLogins {
       rmSync(claudeUsagePath(env), { force: true })
     },
     addedLoginThere,
+    planEnded(account, env) {
+      if (account.login !== undefined) return addedLoginThere(account, env) && unpaid(accountFolder(account, env)) ? PLAN_ENDED : undefined
+      // A login handed in by the environment is not the one kept here.
+      return !CLAUDE_ENV_LOGINS.some(name => env[name]) && unpaid(ownDir(env)) ? PLAN_ENDED : undefined
+    },
     async signIn(accounts, said, env) {
       // A folder no account on the list names is a sign-in's that never ended its own way (its process
       // stopped as it was cancelled): logged out there and taken away before the next one begins.

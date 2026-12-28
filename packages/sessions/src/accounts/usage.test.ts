@@ -113,3 +113,20 @@ test('checked again by hand, an account a limit keeps out is read anew, no readi
     ])
     assert.equal(readAccounts(path)[1]!.limitedUntil, NOW + 3 * HOUR, 'no reading: the limit stands')
   }))
+
+test('an account with no reading whose plan ended is kept out as one its agent refused, saying why; one with a reading has a plan (#3249)', () =>
+  inDir(async env => {
+    const path = accountsPath('claude', env)
+    addAccount('Dani', 'd', path)
+    addAccount('Rom', 'r', path)
+    const claude = testLogins('claude', {
+      usage: account => Promise.resolve(account.name === 'Rom' ? [{ window: 'seven_day', percentUsed: 5 }] : undefined),
+      planEnded: account => (account.login !== undefined ? 'Its plan ended' : undefined),
+    })
+    await usage(env, claude)
+    assert.deepEqual(readAccounts(path).map(account => [account.name, account.refused, account.limitedAt]), [
+      ['This computer', undefined, undefined],
+      ['Dani', 'Its plan ended', NOW],
+      ['Rom', undefined, undefined],
+    ])
+  }))

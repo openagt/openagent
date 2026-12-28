@@ -41,8 +41,9 @@ const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', '
 /**
  * `Jul 25 at 7am (Asia/Jerusalem)`, with the minutes and the zone both optional. Newer Claude
  * Code prints a comma where older versions print `at` — `Jul 25, 7am` — and both are in the wild.
+ * A reset in another year than now's has its year too: `Jan 3, 2027, 4pm` (#3249).
  */
-const RESETS_AT = /^([a-z]{3})\s+(\d{1,2})(?:\s+at\s+|,\s*)(\d{1,2})(?::(\d{2}))?\s*(am|pm)\s*(?:\(([^)]+)\))?$/i
+const RESETS_AT = /^([a-z]{3})\s+(\d{1,2})(?:,\s*(\d{4}))?(?:\s+at\s+|,\s*)(\d{1,2})(?::(\d{2}))?\s*(am|pm)\s*(?:\(([^)]+)\))?$/i
 
 /** How far `zone` is ahead of UTC at `at`, in ms. */
 function zoneOffsetMs(at: number, zone: string): number {
@@ -76,8 +77,8 @@ function zonedTimeToEpoch(year: number, month: number, day: number, hour: number
 /**
  * Parse the agent's reset prose into an epoch.
  *
- * The agent prints no year (`Jul 25 at 7am (Asia/Jerusalem)`), which is why the
- * driver keeps this as text. It is recoverable here because we know something
+ * The agent prints no year for a reset in this one (`Jul 25 at 7am (Asia/Jerusalem)`), which is
+ * why the driver keeps this as text. It is recoverable here because we know something
  * the driver does not: a *weekly* window resets within seven days, so of the
  * candidate years exactly one lands anywhere near now.
  *
@@ -87,7 +88,7 @@ function zonedTimeToEpoch(year: number, month: number, day: number, hour: number
 export function parseResetsAt(text: string, now: number): number | undefined {
   const match = RESETS_AT.exec(text.trim())
   if (!match) return undefined
-  const [, monthName, dayText, hourText, minuteText, meridiem, zoneText] = match
+  const [, monthName, dayText, yearText, hourText, minuteText, meridiem, zoneText] = match
   const month = MONTHS.indexOf((monthName ?? '').toLowerCase()) + 1
   if (month === 0) return undefined
   const day = Number(dayText)
@@ -99,7 +100,7 @@ export function parseResetsAt(text: string, now: number): number | undefined {
 
   const nowYear = new Date(now).getUTCFullYear()
   let best: number | undefined
-  for (const year of [nowYear - 1, nowYear, nowYear + 1]) {
+  for (const year of yearText !== undefined ? [Number(yearText)] : [nowYear - 1, nowYear, nowYear + 1]) {
     let at: number
     try {
       at = zonedTimeToEpoch(year, month, day, hour, minute, zone)

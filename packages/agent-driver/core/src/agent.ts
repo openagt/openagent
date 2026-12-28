@@ -1156,4 +1156,10 @@ export interface AgentLogins {
    * signed in to again under its name. Unsaid: an added login never ends here.
    */
   addedLoginThere?(account: AgentAccount, env: NodeJS.ProcessEnv): boolean
+  /**
+   * Why the account can run nothing although it is signed in, in words for the person: its plan
+   * ended or a payment is past due, as far as the agent keeps that. Asked only once {@link usage}
+   * had no reading: one with a reading has a plan. Unsaid: only a turn's refusal says so.
+   */
+  planEnded?(account: AgentAccount, env: NodeJS.ProcessEnv): string | undefined
 }

@@ -7,7 +7,7 @@ import type { DriverQuota } from '@openagt/agent-driver'
 import type { MintOptions } from './claude-login.js'
 import { claudeAccountsDir } from './claude-accounts.js'
 import { claudeUsagePath, keepClaudeReading } from './claude-code-quota.js'
-import { claudeLogins, READING_KEPT_MS } from './logins.js'
+import { claudeLogins, PLAN_ENDED, READING_KEPT_MS } from './logins.js'
 
 // Claude Code's accounts (`RunAgent.accounts`): its own login and who it is, a new one signed in
 // with `claude auth login` in a folder of its own, how full each is through `/usage`, the reading
@@ -231,6 +231,25 @@ test("an added account says how full it is with /usage in its own folder, the re
     keepClaudeReading(READING, join(folder, 'openagent-usage.json'), NOW - 60_000)
     await logins.usage(ADDED, env)
     assert.equal(asked.length, 1, 'the kept reading serves')
+  }))
+
+test('a login billed for nothing that names no plan has none: its plan ended; one billed, one that names its plan, one signed out and one given by the environment are not said so (#3249)', () =>
+  inDir(async env => {
+    const logins = claudeLogins()
+    assert.equal(logins.planEnded!(ADDED, env), undefined, 'signed out: no folder')
+    const folder = join(claudeAccountsDir(env), ADDED.login)
+    await mkdir(folder, { recursive: true })
+    const billed = (account: Record<string, string>) => writeFile(join(folder, '.claude.json'), JSON.stringify({ oauthAccount: { accountUuid: 'work-uuid', ...account } }))
+    await billed({ billingType: 'none' })
+    assert.equal(logins.planEnded!(ADDED, env), PLAN_ENDED)
+    await billed({ billingType: 'none', planDisplayName: 'Team' })
+    assert.equal(logins.planEnded!(ADDED, env), undefined)
+    await billed({ billingType: 'stripe_subscription' })
+    assert.equal(logins.planEnded!(ADDED, env), undefined)
+
+    await signedInAs(env, { displayName: 'Ada', billingType: 'none' })
+    assert.equal(logins.planEnded!(OWN, env), PLAN_ENDED)
+    assert.equal(logins.planEnded!(OWN, { ...env, CLAUDE_CODE_OAUTH_TOKEN: 'given' }), undefined)
   }))
 
 test("logout is Claude Code's own, in the user's environment, and what was read of the login goes with it", () =>

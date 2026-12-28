@@ -85,8 +85,14 @@ function monthOnly(account: AccountRow): boolean {
   return account.windows.some(window => window.label === 'month') && !account.windows.some(window => window.label === 'week')
 }
 
-/** How much of an account is left, as its row and the graph say it: of its week, else of its longest window. */
+/** Whether no run can take the account until the person does something: signed out, or refused by its agent. What was last read of its limits says nothing then. */
+function isOut(account: AccountRow): boolean {
+  return account.loggedOut === true || account.refused !== undefined
+}
+
+/** How much of an account is left, as its row and the graph say it: of its week, else of its longest window; none said of one that is out. */
 function leftOf(account: AccountRow, week: Week | undefined): number | undefined {
+  if (isOut(account)) return undefined
   const percent = week?.percent ?? longest(account)?.percent
   return percent !== undefined ? quotaLeft(percent) : undefined
 }
@@ -103,18 +109,20 @@ export function paceWords(week: Week): string {
   return `${formatDuration(Math.abs(deviation))} ${deviation > 0 ? 'over' : 'under'} pace`
 }
 
-/** The line under the account's name: until when a limit or a refusal keeps it out, else when its week resets and how it is going. */
+/** The line under the account's name: signed out, until when a limit or a refusal keeps it out, else when its week resets and how it is going. */
 function standing(account: AccountRow, week: Week | undefined, now: number): { words: string; title?: string } {
-  if (account.state === 'limited' && account.limitedUntil !== undefined) return account.refused !== undefined ? { words: `Refused, tried again in ${timeUntil(account.limitedUntil, now)}`, title: account.refused } : { words: `Limited, free again in ${timeUntil(account.limitedUntil, now)}` }
+  if (account.loggedOut) return { words: 'Signed out: runs skip it until it is signed in to again, in Settings › Accounts' }
+  if (account.limitedUntil !== undefined) return { words: account.refused !== undefined ? `Refused, tried again in ${timeUntil(account.limitedUntil, now)}` : `Limited, free again in ${timeUntil(account.limitedUntil, now)}` }
   if (week) return { words: `Resets ${formatResetDay(week.boundary.resetsAt)} · ${paceWords(week)}`, title: formatResetTooltip(week.boundary.resetsAt) }
   const window = longest(account)
   if (window?.resetsAt !== undefined) return { words: `Resets ${formatResetDay(window.resetsAt)}`, title: formatResetTooltip(window.resetsAt) }
   return { words: window === undefined ? 'Not read yet' : 'Reset not known yet' }
 }
 
-/** What a row says at its end: limited, refused, or how much is left. */
+/** What a row says at its end: signed out, limited, refused, or how much is left. */
 function rowWords(account: AccountRow, left: number | undefined): string {
-  if (account.state === 'limited') return account.refused !== undefined ? 'refused' : 'limited'
+  if (account.loggedOut) return 'signed out'
+  if (account.limitedUntil !== undefined) return account.refused !== undefined ? 'refused' : 'limited'
   return left !== undefined ? `${left}% left` : ''
 }
 
@@ -139,6 +147,7 @@ function AccountHead({ row, week, now }: { row: PoolRow; week: Week | undefined;
         <p className="pl-6 text-xs text-muted-foreground" {...(title !== undefined ? { title } : {})}>
           {words}
         </p>
+        {account.refused !== undefined && <p className="pl-6 text-xs break-words text-warning">{account.refused}</p>}
       </div>
       {left !== undefined && (
         <span className="shrink-0 text-2xl font-semibold tabular-nums">
@@ -247,7 +256,7 @@ function AccountRows({ rows, shown, now, offset, onPick }: { rows: PoolRow[]; sh
     <div className="border-t border-border pt-3">
       <div className="-mx-2 space-y-1" aria-label="Accounts">
         {rows.map(({ key, label, Logo, account }) => {
-          const week = weekOf(account, now)
+          const week = isOut(account) ? undefined : weekOf(account, now)
           const left = leftOf(account, week)
           const words = rowWords(account, left)
           return (
@@ -265,7 +274,7 @@ function AccountRows({ rows, shown, now, offset, onPick }: { rows: PoolRow[]; sh
                 <span className="truncate">{account.name}</span>
               </span>
               <LineBar left={left} line={week && offset !== undefined ? lineLeft(week, offset) : undefined} />
-              <span className="w-16 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{words}</span>
+              <span className={cn('w-16 shrink-0 text-right text-xs tabular-nums', isOut(account) ? 'text-warning' : 'text-muted-foreground')}>{words}</span>
             </button>
           )
         })}
@@ -337,13 +346,13 @@ function PoolAccounts({ rows, now, module, saved }: { rows: PoolRow[]; now: numb
   const line: Line | undefined = module && offset !== undefined ? { label: module.option.label, reach: module.option.reach, offset, onChange: setOffset } : undefined
   // The one runs take first, until a row is pressed.
   const shown = rows.find(row => row.key === picked) ?? rows.find(row => row.account.state === 'in-use') ?? rows[0]!
-  const week = weekOf(shown.account, now)
+  const week = isOut(shown.account) ? undefined : weekOf(shown.account, now)
   return (
     <div className="space-y-4">
       <AccountHead row={shown} week={week} now={now} />
       {week && <WeekGraph week={week} line={line} />}
       {/* A month's limit alone has no week to draw nor a line on it: said in their place. */}
-      {!week && monthOnly(shown.account) && <p className="text-xs text-muted-foreground">No weekly limit: automations use this account until the month is used up.</p>}
+      {!week && !isOut(shown.account) && monthOnly(shown.account) && <p className="text-xs text-muted-foreground">No weekly limit: automations use this account until the month is used up.</p>}
       {week && line && (
         <p className="text-xs text-muted-foreground">
           {line.label} <strong className="font-semibold text-foreground">{Math.round(lineLeft(week, line.offset))}%</strong> left on this account. Drag to change.
