@@ -28,6 +28,9 @@
     "test": "cd dashboard && vitest run",
     "clean": "rm -rf dist"
   },
+  "dependencies": {
+    "@openagt/sessions": "workspace:*"
+  },
   "devDependencies": {
     "@tailwindcss/vite": "^4.0.0",
     "@testing-library/dom": "^10.4.1",

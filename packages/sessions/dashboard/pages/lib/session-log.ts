@@ -1,6 +1,7 @@
 import type { ChoiceRequest, RunEvent } from '@openagt/hooks'
 import { answeredQuestion, byField, splitParts, type BackgroundTask, type By, type DriverEvent, type KeptImage, type ToldPart } from '@openagt/agent-driver/browser'
-import { isPrompt, type CallOutput, type LogWindow, type ToolStep } from '@openagt/ui/module'
+import { isPrompt, type LogWindow } from '@openagt/ui/module'
+import type { CallOutput, ToolStep } from './tool-calls.js'
 import { attachmentsOf, messageWords } from './attachments.js'
 import type { RailRow } from './prompt-rail.js'
 import { isOwnMessage } from './sent-messages.js'

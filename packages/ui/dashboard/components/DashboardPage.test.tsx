@@ -1,17 +1,17 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { useContext, useEffect } from 'react'
 import { act, cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react'
-import type { ActiveAgent } from '../../src/index.js'
 import { hiddenAtRest } from '../test-controls.js'
 
 // The Overview's own layout: its cards on a grid, ordered, sized and hidden by the person's layout
-// for the page (#overview layouts). The cards are tested on their own; here they are stand-ins, the
-// agents at work are handed in as the shell reads them, and the preferences are a plain object a write changes.
-vi.mock('../rpc/agents.js', () => ({ onNamesRuns: async () => true, onCodingAgents: async () => [] }))
+// for the page (#overview layouts). The cards are tested on their own; here they are stand-ins, and the
+// preferences are a plain object a write changes.
 vi.mock('./OnboardingChecklist.js', () => ({ OnboardingChecklist: () => <div>onboarding</div> }))
-const modules = vi.hoisted(() => ({ gone: false }))
+const modules = vi.hoisted(() => ({ gone: false, stale: false }))
 vi.mock('./ModuleCards.js', async () => {
   const { Section } = await import('./ui/section.js')
   const { PartDescription } = await import('./PartDescription.js')
+  const { StaleReads } = await import('../lib/use-async.js')
   // A package's card as packages draw them: a part with a link to its page at its heading's right, and the sentence that says what it is.
   const node = (
     <Section title="Hot" action={<a href="/tickets">Every ticket of the project</a>}>
@@ -26,11 +26,22 @@ vi.mock('./ModuleCards.js', async () => {
     </Section>
   )
   const waiting = { id: 'waiting-on-human', label: 'Waiting on human', order: 5, width: '2/3', minWidth: '1/2', needsYou: true, node: queue }
-  // The coding agents' package's usage card, a half wide, after the agents at work.
+  // The sessions' package's card of the agents at work, a half wide, whose read may have only an earlier visit's answer.
+  function AtWork() {
+    const tell = useContext(StaleReads)
+    useEffect(() => {
+      const reader = {}
+      tell?.(reader, modules.stale)
+      return () => tell?.(reader, false)
+    }, [tell])
+    return <div>what is at work</div>
+  }
+  const working = { id: '@x/working', label: 'At work', order: 6, width: '1/2', minWidth: '1/2', node: <AtWork /> }
+  // The same package's usage card, a half wide, after it.
   const usage = { id: '@x/usage', label: 'Usage', order: 9, width: '1/2', minWidth: '1/3', node: <div>usage</div> }
   // A package's card a third wide, beside the Overview's own.
   const notes = { id: '@x/notes/recent', label: 'Notes', order: 41, width: '1/3', minWidth: '1/4', node: <div>notes</div> }
-  return { OverviewNotices: () => null, useModuleCards: () => [waiting, usage, notes, ...(modules.gone ? [] : [{ id: '@x/tickets/hot', label: 'Hot tickets', order: 50, width: '1/2', minWidth: '1/3', node }])] }
+  return { OverviewNotices: () => null, useModuleCards: () => [waiting, working, usage, notes, ...(modules.gone ? [] : [{ id: '@x/tickets/hot', label: 'Hot tickets', order: 50, width: '1/2', minWidth: '1/3', node }])] }
 })
 // The screen's size, as the page reads it: a desktop's unless a test says a phone's.
 const screenSize = vi.hoisted(() => ({ phone: false }))
@@ -42,38 +53,33 @@ const { DashboardPage } = await import('./DashboardPage.js')
 const { PhoneBarActions } = await import('./PhoneBar.js')
 const { FADE_AFTER_MS } = await import('./FadeWhileStale.js')
 
-const active = (agentId: string, projectId = 'p1'): ActiveAgent => ({ projectId, projectName: projectId, agentId, status: 'running', startedAt: '2026-07-25T09:00:00.000Z', updatedAt: '2026-07-25T10:00:00.000Z', intent: `working on ${agentId}` })
 const projects = [{ id: 'p1', name: 'alpha' }, { id: 'p2', name: 'beta' }] as never[]
-/** The agents at work, as the shell read them. */
-let working: ActiveAgent[] = []
 /** The modules' pages as the sidebar lists them: none known until a test says. */
-const overview = (scope: string | null = null, kept = { waiting: false, active: false }, read = true) => (
-  <DashboardPage onSelectAgent={() => {}} waitingState={!read ? 'unknown' : kept.waiting ? 'kept' : 'fresh'} active={{ active: working, state: !read ? 'unknown' : kept.active ? 'kept' : 'fresh' }} projects={projects} scope={scope} start={<p>the box</p>} />
+const overview = (scope: string | null = null, waitingState: 'unknown' | 'kept' | 'fresh' = 'fresh') => (
+  <DashboardPage waitingState={waitingState} projects={projects} scope={scope} start={<p>the box</p>} />
 )
 const show = (...args: Parameters<typeof overview>) => render(overview(...args))
 /** The cards drawn, in order, each with its grid classes. */
 const drawn = () => [...document.querySelectorAll<HTMLElement>('[data-card]')].map(el => ({ id: el.dataset['card'], spans: el.className }))
 
 /** Every card's id, in the cards' own order. */
-const ALL = ['start', 'waiting-on-human', 'working', '@x/usage', '@x/notes/recent', '@x/tickets/hot']
+const ALL = ['start', 'waiting-on-human', '@x/working', '@x/usage', '@x/notes/recent', '@x/tickets/hot']
 
 beforeEach(() => {
-  working = []
   screenSize.phone = false
   prefs.value = { onboardingDismissed: true }
   prefs.loaded = true
   prefs.updatePreferences.mockReset()
   modules.gone = false
+  modules.stale = false
 })
 afterEach(cleanup)
 
 describe('the Overview', () => {
-  test('with no layout picked, the cards stand in their own order and widths; the agents at work show even while none works', async () => {
-    working = []
+  test('with no layout picked, the cards stand in their own order and widths', async () => {
     show()
     await screen.findByText('Waiting on human')
     expect(drawn().map(card => card.id)).toEqual(ALL)
-    expect(screen.getByText('No agent is at work.')).toBeTruthy()
     // Two columns once the page has the room: what needs the person two thirds wide, what is at work
     // and the usage a half each, side by side; in a middling column each is a half, in a narrow one the
     // whole row; a half is a half from a middling column on; a row's cards fill it.
@@ -87,29 +93,9 @@ describe('the Overview', () => {
     expect(drawn()[5]!.spans).toContain('@2xl:basis-[calc(50%_-_1rem)]')
     expect(drawn()[5]!.spans).not.toContain('@4xl:')
     expect(drawn()[5]!.spans).toContain('grow-[6]')
-    cleanup()
-    working = [active('r1', 'p1')]
-    show()
-    expect(await screen.findByText('working on r1')).toBeTruthy()
-    expect(drawn().map(card => card.id)).toEqual(ALL)
-    cleanup()
-    // With a project picked, only that project's agents count.
-    show('p2')
-    await screen.findByText('Waiting on human')
-    expect(screen.queryByText('working on r1')).toBeNull()
-    cleanup()
-    // A session with no project counts in each project it has a copy of.
-    working = [{ ...active('s1', 'session'), under: [{ id: 'p2', name: 'beta' }] }]
-    show('p2')
-    expect(await screen.findByText('working on s1')).toBeTruthy()
-    cleanup()
-    show('p1')
-    await screen.findByText('Waiting on human')
-    expect(screen.queryByText('working on s1')).toBeNull()
   })
 
   test('"Set up OpenAgent" is the first part of the page, above the box that starts a session, whatever the layout; its ✕ takes it off', async () => {
-    working = []
     prefs.value = {}
     show()
     const discover = await screen.findByText('onboarding')
@@ -128,14 +114,13 @@ describe('the Overview', () => {
   })
 
   test('a layout orders, sizes and hides the cards; one it does not name comes after, at its own width; a width narrower than a card fits is not kept', async () => {
-    working = []
     prefs.value = {
       onboardingDismissed: true,
       overviewLayouts: { '*': [{ id: '@x/tickets/hot', width: '1/3' }, { id: '@x/usage', hidden: true }, { id: 'waiting-on-human', width: '1/4' }, { id: 'gone' }, { id: '@x/notes/recent', width: '1/4' }] },
     }
     show()
     await screen.findByText('Waiting on human')
-    expect(drawn().map(card => card.id)).toEqual(['@x/tickets/hot', 'waiting-on-human', '@x/notes/recent', 'start', 'working'])
+    expect(drawn().map(card => card.id)).toEqual(['@x/tickets/hot', 'waiting-on-human', '@x/notes/recent', 'start', '@x/working'])
     expect(screen.queryByText('usage')).toBeNull()
     expect(drawn()[0]!.spans).toContain('@4xl:basis-[calc(33.333%_-_1.333rem)]')
     // What needs the person fits half at the narrowest: a quarter is passed over for its own width, two thirds.
@@ -144,7 +129,6 @@ describe('the Overview', () => {
   })
 
   test("a project's layout is its own; a project never arranged is laid out as all projects are", async () => {
-    working = []
     prefs.value = { onboardingDismissed: true, overviewLayouts: { '*': [{ id: 'waiting-on-human' }], p1: [{ id: '@x/tickets/hot' }] } }
     show('p1')
     await screen.findByText('Waiting on human')
@@ -162,7 +146,6 @@ describe('the Overview', () => {
   })
 
   test('the box that starts a session is a card: first until the person moves it, taken off and put back where it stood, full width at any place', async () => {
-    working = []
     show()
     await screen.findByText('the box')
     expect(drawn().map(card => card.id)).toEqual(ALL)
@@ -202,16 +185,15 @@ describe('the Overview', () => {
     prefs.value = { onboardingDismissed: true, overviewLayouts: { '*': ALL.map(id => ({ id, ...(id === 'waiting-on-human' ? { hidden: true } : {}) })) } }
     show()
     await screen.findByText('the box')
-    expect(place()).toEqual(['start', 'notices', 'working'])
+    expect(place()).toEqual(['start', 'notices', '@x/working'])
   })
 
   test('Customize arranges the page on its cards: a width, ✕ to the tray, + back from it, the arrow keys to move; each change is this page\'s layout at once', async () => {
-    working = []
     prefs.value = { onboardingDismissed: true, overviewLayouts: { '*': [{ id: '@x/usage' }], p1: [{ id: '@x/usage' }, { id: '@x/notes/recent', hidden: true }] } }
     show('p1')
     fireEvent.click(await screen.findByRole('button', { name: 'Customize' }))
     expect(screen.getByRole('status').textContent).toMatch(/Arranging the layout for alpha/)
-    // Every shown card has its bar; the agents at work, though none works, are there to be placed.
+    // Every shown card has its bar.
     expect(screen.getAllByRole('toolbar').map(bar => bar.getAttribute('aria-label'))).toEqual(['Usage', 'Prompt box', 'Waiting on human', 'At work', 'Hot tickets'])
     // The card hidden waits in the tray.
     const tray = within(screen.getByRole('region', { name: 'Cards not on the page' }))
@@ -232,7 +214,7 @@ describe('the Overview', () => {
     // The arrow keys on a card's handle move it among the cards on the page: Usage passes the box.
     // (Each press here is read against the layout the page started with: the stand-in preferences do not change.)
     fireEvent.keyDown(screen.getByRole('button', { name: 'Move Usage: arrow keys' }), { key: 'ArrowRight' })
-    expect(saved()['p1']!.map(place => place.id)).toEqual(['@x/notes/recent', 'start', '@x/usage', 'waiting-on-human', 'working', '@x/tickets/hot'])
+    expect(saved()['p1']!.map(place => place.id)).toEqual(['@x/notes/recent', 'start', '@x/usage', 'waiting-on-human', '@x/working', '@x/tickets/hot'])
     // Back to the all-projects layout: the project's own is forgotten, and the other layouts stay.
     fireEvent.click(screen.getByRole('button', { name: 'Use the all-projects layout' }))
     expect(saved()).toEqual({ '*': [{ id: '@x/usage' }] })
@@ -302,7 +284,6 @@ describe('the Overview', () => {
   })
 
   test('a card dragged from the tray shows where it lands, a bar beside the card under the pointer or at the end, and lands there', async () => {
-    working = []
     prefs.value = { onboardingDismissed: true, overviewLayouts: { '*': [{ id: '@x/notes/recent', hidden: true }] } }
     show()
     fireEvent.click(await screen.findByRole('button', { name: 'Customize' }))
@@ -330,7 +311,6 @@ describe('the Overview', () => {
   })
 
   test('a card that leaves the page while it is dragged (its package removed) is dropped on nothing: no layout is written', async () => {
-    working = []
     const { rerender } = show()
     fireEvent.click(await screen.findByRole('button', { name: 'Customize' }))
     const transfer = { dataTransfer: { effectAllowed: '', setData: () => {} } }
@@ -350,11 +330,10 @@ describe('the Overview', () => {
     window.removeEventListener('error', caught)
     expect(thrown).toEqual([])
     expect(prefs.updatePreferences).not.toHaveBeenCalled()
-    expect(drawn().map(card => card.id)).toEqual(['start', 'waiting-on-human', 'working', '@x/usage', '@x/notes/recent'])
+    expect(drawn().map(card => card.id)).toEqual(['start', 'waiting-on-human', '@x/working', '@x/usage', '@x/notes/recent'])
   })
 
   test('a card dragged on the page leaves the page still, shows where it lands, and moves only when dropped', async () => {
-    working = []
     show()
     fireEvent.click(await screen.findByRole('button', { name: 'Customize' }))
     const transfer = { dataTransfer: { effectAllowed: '', setData: () => {} } }
@@ -367,11 +346,10 @@ describe('the Overview', () => {
     expect(prefs.updatePreferences).not.toHaveBeenCalled()
     fireEvent.drop(document.querySelector('[data-card="waiting-on-human"]')!, transfer)
     const order = (prefs.updatePreferences.mock.lastCall![0] as { overviewLayouts: Record<string, { id: string }[]> }).overviewLayouts['*']!.map(place => place.id)
-    expect(order).toEqual(['start', '@x/notes/recent', 'waiting-on-human', 'working', '@x/usage', '@x/tickets/hot'])
+    expect(order).toEqual(['start', '@x/notes/recent', 'waiting-on-human', '@x/working', '@x/usage', '@x/tickets/hot'])
   })
 
   test('the cards slide to their places after a drag, never after a key or a press, nor under reduced motion', async () => {
-    working = []
     const slide = vi.fn((update: () => void) => update())
     document.startViewTransition = slide as never
     const reduced = window.matchMedia
@@ -401,7 +379,6 @@ describe('the Overview', () => {
   })
 
   test('with every card off the page, the page says so beside the press that brings them back, which gives a room to drop the first one into', async () => {
-    working = []
     prefs.value = { onboardingDismissed: true, overviewLayouts: { '*': ALL.map(id => ({ id, hidden: true })) } }
     show()
     const said = await screen.findByText(/Every card is off the Overview/)
@@ -418,24 +395,19 @@ describe('the Overview', () => {
   test('a card showing only what an earlier visit read is faded once its fresh read has been out for a second, until it is read again', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     try {
-      working = [active('r1', 'p1')]
-      show(null, { waiting: false, active: true })
-      await screen.findByText('working on r1')
+      modules.stale = true
+      show()
+      await screen.findByText('what is at work')
       const faded = () => [...document.querySelectorAll<HTMLElement>('[data-stale]')].map(el => el.dataset['card'])
       // A read that answers within the second never fades its card: no flicker on every load.
       expect(faded()).toEqual([])
       act(() => vi.advanceTimersByTime(FADE_AFTER_MS))
-      expect(faded()).toEqual(['working'])
-      expect(document.querySelector('[data-card="working"]')!.className).toContain('opacity-60')
+      expect(faded()).toEqual(['@x/working'])
+      expect(document.querySelector('[data-card="@x/working"]')!.className).toContain('opacity-60')
       cleanup()
-      // What waits on the person only an earlier visit read: its card, a package's, fades itself.
-      show(null, { waiting: true, active: false })
-      await screen.findByText('working on r1')
-      act(() => vi.advanceTimersByTime(FADE_AFTER_MS))
-      expect(faded()).toEqual([])
-      cleanup()
+      modules.stale = false
       show()
-      await screen.findByText('working on r1')
+      await screen.findByText('what is at work')
       act(() => vi.advanceTimersByTime(FADE_AFTER_MS))
       expect(faded()).toEqual([])
     } finally {
@@ -444,7 +416,7 @@ describe('the Overview', () => {
   })
 
   test('on a first visit nothing is drawn under Waiting on human until it has answered, so nothing is pushed when it does', async () => {
-    const { rerender } = show(null, { waiting: false, active: false }, false)
+    const { rerender } = show(null, 'unknown')
     await screen.findByText('Waiting on human')
     expect(drawn().map(card => card.id)).toEqual(['start', 'waiting-on-human'])
     rerender(overview())

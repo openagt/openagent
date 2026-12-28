@@ -1,6 +1,4 @@
-import type { AgentMeta } from '../../src/index.js'
-import { runName } from '../../src/client.js'
-import { formatDateTimeShort } from './format-date.js'
+import { formatDateTimeShort, runName, type AgentMeta } from '@openagt/ui/module'
 
 // What to call a session in a list, and when a list should wait for that name rather than show the
 // person's prompt and swap it a second later ({@link awaitingName}).

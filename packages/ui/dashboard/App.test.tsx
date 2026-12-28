@@ -2,9 +2,9 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createElement, useContext, useEffect, useLayoutEffect, type ReactNode } from 'react'
 import { openMenu, phoneScreen } from './test-utils.js'
-import { defineUiModule, useModuleHost, useOpenAgentDown, usePinnedRuns, usePolled, useSessionsAt, useWaiting, agentLabel, type UiBannerProps, type UiCardProps, type UiPageProps, type UiView, type UiModuleDefinition, type UiOverviewStartProps, type UiSessionPagesProps } from './module/index.js'
+import { defineUiModule, useModuleHost, useOpenAgentDown, usePolled, usePreferences, useSessionsAt, useWaiting, runName, type AgentMeta, type UiBannerProps, type UiCardProps, type UiPageProps, type UiView, type UiModuleDefinition, type UiOverviewStartProps, type UiSessionPagesProps } from './module/index.js'
 import { projectsChanged } from './lib/shell-projects.js'
-import { useRun } from './lib/use-run.js'
+import { onRun } from './rpc/reads.js'
 import { forgetRemembered } from './lib/use-async.js'
 import { inPlace } from './lib/in-place.js'
 import { HostServicesContext } from './lib/host-services.js'
@@ -109,8 +109,8 @@ let sessionPage: ((props: UiSessionPagesProps) => ReactNode) | null = null
  */
 function SessionPages(props: UiSessionPagesProps) {
   const { projectId, agentId, projectName, started, onShown, onNew, onBack } = props
-  const { run, state } = useRun(projectId, agentId)
-  const label = run ? agentLabel(run) : undefined
+  const { value: run, state } = usePolled<AgentMeta | null>(agentId !== null ? () => onRun(projectId, agentId) : null, null, 2000, [projectId, agentId], { remember: `run:${projectId}:${agentId}` })
+  const label = run ? runName(run) : undefined
   const gone = agentId !== null && run === null && state === 'fresh' && (agentId !== started.id || started.listed === true)
   useLayoutEffect(() => {
     if (agentId !== null) onShown({ projectId, agentId, label, listed: run !== null, gone })
@@ -161,7 +161,7 @@ function SessionList() {
     }, [], 2000, [scope])
   const sessions = read.filter(({ agent }) => !gone.has(agent.id))
   const { agentHref, openAgent } = useModuleHost()
-  const pins = usePinnedRuns()
+  const pins = usePreferences().pinnedRuns ?? []
   const waiting = useWaiting().all.items
   const part = (name: string, rows: typeof sessions) => (
     <section data-rail-part={name}>
@@ -170,11 +170,11 @@ function SessionList() {
           <li key={agent.id}>
             <a
               href={agentHref(projectId, agent.id)}
-              aria-label={`${agentLabel(agent)} · ${waiting.find(item => item.run === agent.id && item.projectId === projectId)?.words ?? agent.status}`}
+              aria-label={`${runName(agent)} · ${waiting.find(item => item.run === agent.id && item.projectId === projectId)?.words ?? agent.status}`}
               aria-current={open?.agentId === agent.id ? 'page' : undefined}
               onClick={inPlace(() => openAgent(projectId, agent.id))}
             >
-              {agentLabel(agent)}
+              {runName(agent)}
             </a>
           </li>
         ))}
@@ -1054,7 +1054,7 @@ describe('the project select (#1513)', () => {
       whole: [],
     }))
     answers.set('onDashboard', () => ({ totals: { projects: 2 }, active: [] }))
-    // The agents at work, as the shell reads them for the mark and the Overview alike.
+    // The agents at work, as the shell reads them for the mark.
     answers.set('onOverview', () => ({
       active: [
         { projectId: PROJECT.id, projectName: 'app', agentId: 'a2', status: 'running', intent: 'app works' },
@@ -1140,13 +1140,12 @@ describe('the project select (#1513)', () => {
     }
   })
 
-  test('all projects show until one is picked; then the Overview, what needs you and the agent list show only that project', async () => {
+  test('all projects show until one is picked; then the cards of the Overview, what needs you and the list of sessions show only that project', async () => {
     answerTwo()
     render(<App />)
     expect(await screen.findByText('card for app, site')).toBeTruthy()
     // Listed on the Overview alone: the sidebar has no "Waiting on human" of its own.
     expect(await screen.findAllByText('app asks')).toHaveLength(1)
-    expect(await screen.findByText('app works')).toBeTruthy()
     expect(await screen.findByText('app ran')).toBeTruthy()
 
     await pick('All projects', /site/)
@@ -1154,8 +1153,6 @@ describe('the project select (#1513)', () => {
     expect(await screen.findByText('card for site')).toBeTruthy()
     expect(await screen.findAllByText('site asks')).toHaveLength(1)
     expect(screen.queryByText('app asks')).toBeNull()
-    expect(screen.getByText('site works')).toBeTruthy()
-    expect(screen.queryByText('app works')).toBeNull()
     expect(await screen.findByText('site ran')).toBeTruthy()
     await waitFor(() => expect(screen.queryByText('app ran')).toBeNull())
     expect(document.title).toBe('(1) Overview · site — OpenAgent')

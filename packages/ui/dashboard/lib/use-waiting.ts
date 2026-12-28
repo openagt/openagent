@@ -28,6 +28,9 @@ export function useWaiting(): WaitingRead {
   return useContext(WaitingContext)
 }
 
+/** The state of work an item puts its session in: its work to commit, push or merge, else an answer. */
+export const needState = (need: Pick<Waiting, 'mark'>): 'waiting' | 'unlanded' => (need.mark === undefined || need.mark === 'question' ? 'waiting' : 'unlanded')
+
 /** `read` less what waits on the runs `gone` names, by their ids: sessions deleted here, which a later read no longer lists. */
 export function withoutRuns(read: ProjectionRead<Waiting>, gone: ReadonlySet<string>): ProjectionRead<Waiting> {
   if (gone.size === 0 || !read.items.some(item => item.run !== undefined && gone.has(item.run))) return read

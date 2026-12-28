@@ -1,20 +1,30 @@
-import { useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import type { SessionInfo } from '../../src/client.js'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { FolderOpen, Code, Check, ExternalLink, Link, Pin, PinOff, RotateCw, Square, Trash2, Copy } from 'lucide-react'
-import { sendOpenInApp, sendDeleteAgent } from '../rpc/control.js'
-import { useAction } from '../lib/use-action.js'
-import { useStop } from '../lib/use-stop.js'
-import { DaemonDown } from '../lib/use-daemon-health.js'
-import { HostServicesContext, INERT_HOST_SERVICES } from '../lib/host-services.js'
-import { usePin } from '../lib/pinned-runs.js'
-import { useSessionMenuFacts } from '../lib/session-menu-facts.js'
-import { describeSessionLink } from '../lib/session-link.js'
-import { PreferredEditorItems } from './PreferredEditorItems.js'
-import { cn } from '../lib/utils.js'
-import { Skeleton, useSkeleton } from './ui/skeleton.js'
-import { ConfirmDialog } from './ui/confirm-dialog.js'
-import { useMenuActions } from './Places.js'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuSubContent } from './ui/dropdown-menu.js'
+import {
+  cn,
+  ConfirmDialog,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  PreferredEditorItems,
+  sendDeleteAgent,
+  sendOpenInApp,
+  Skeleton,
+  useAction,
+  useMenuActions,
+  useModuleHost,
+  useOpenAgentDown,
+  useSkeleton,
+  type SessionInfo,
+} from '@openagt/ui/module'
+import { usePin } from './pinned-runs.js'
+import { describeSessionLink } from './session-link.js'
+import { useSessionMenuFacts } from './session-menu-facts.js'
+import { useStop } from './use-stop.js'
 
 /** Which session a menu is of, and what it says of it. */
 export interface SessionMenuOf {
@@ -72,7 +82,7 @@ export function useSessionMenu({ projectId, agentId, live, name, session, resume
       copiedTimer.current = setTimeout(() => setCopied(null), 1500)
     })
   }
-  const services = useContext(HostServicesContext) ?? INERT_HOST_SERVICES
+  const host = useModuleHost()
   const pin = usePin(agentId)
   // Per session, as in the composer: the page keeps this menu from one session to the next, and an answer is the session's it was pressed in.
   const { busy, error, run } = useAction(agentId)
@@ -80,7 +90,7 @@ export function useSessionMenu({ projectId, agentId, live, name, session, resume
   // The message box's Stop and this one are one press (`use-stop.ts`).
   const { stopping, error: stopError, stop: stopSession } = useStop(projectId, agentId, live)
   // OpenAgent is not answering: Stop cannot reach the agent, here as in the composer.
-  const down = useContext(DaemonDown)
+  const down = useOpenAgentDown()
 
   const [confirmDelete, setConfirmDelete] = useState(false)
 
@@ -96,7 +106,7 @@ export function useSessionMenu({ projectId, agentId, live, name, session, resume
         {pin.pinned ? <PinOff className="h-3.5 w-3.5 shrink-0" /> : <Pin className="h-3.5 w-3.5 shrink-0" />} {pin.pinned ? 'Unpin' : 'Pin'}
       </DropdownMenuItem>
       {/* The address of its page. Stays open on click so the confirmation is visible. */}
-      <DropdownMenuItem closeOnClick={false} onClick={() => copy('link', new URL(services.agentHref(projectId, agentId), window.location.origin).href)}>
+      <DropdownMenuItem closeOnClick={false} onClick={() => copy('link', new URL(host.agentHref(projectId, agentId), window.location.origin).href)}>
         {copied === 'link' ? <Check className="h-3.5 w-3.5 shrink-0 text-success" /> : <Link className="h-3.5 w-3.5 shrink-0" />} {copied === 'link' ? 'Copied' : 'Copy link'}
       </DropdownMenuItem>
       {/* Named for what it actually opens (#1195): once a session's worktree is gone this

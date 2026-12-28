@@ -1,4 +1,5 @@
-import { agentOf, formatDateTimeShort, modelName, PackageLogo, useAgents, type AgentMeta } from '@openagt/ui/module'
+import { formatDateTimeShort, PackageLogo, type AgentMeta } from '@openagt/ui/module'
+import { agentOf, modelName, useAgents } from '@openagt/sessions/parts'
 import type { RunEvent } from '@openagt/hooks'
 
 // The session-details strip behind "Show details" in the session's menu (always available now, so the

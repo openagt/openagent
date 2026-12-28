@@ -1,4 +1,5 @@
-import { effortLabel, rpcClient, type ModuleCommandResult, type UiHost, type UiProject } from '@openagt/ui/module'
+import { rpcClient, type ModuleCommandResult, type UiHost, type UiProject } from '@openagt/ui/module'
+import { effortLabel } from '@openagt/sessions/parts'
 import { switchedOnByOf, type SwitchedOnBy } from '@openagt/hooks'
 import type { DriverEffort } from '@openagt/agent-driver/browser'
 import type { PublishPick, TickDecision } from '../src/state.js'

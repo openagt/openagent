@@ -15,7 +15,6 @@ import {
   cn,
   formatAge,
   formatDateTime,
-  runSaid,
   useModuleHost,
   usePolled,
   useProjects,
@@ -23,6 +22,7 @@ import {
   type UiCardProps,
   type UiRunProps,
 } from '@openagt/ui/module'
+import { runSaid } from '@openagt/sessions/parts'
 import { StopTask } from './pages/components/StopTask.js'
 import type { LeftProcess, LeftRun } from '../src/engine/left-running.js'
 import { isOld, keptRuns, openAddress, portsSaid, shortCommand } from './left-running.js'

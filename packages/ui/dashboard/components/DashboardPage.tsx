@@ -1,4 +1,3 @@
-import type { ActiveAgent } from '../../src/index.js'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { SlidersHorizontal } from 'lucide-react'
@@ -6,9 +5,6 @@ import { Button } from './ui/button.js'
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js'
 import { updatePreferences, usePreferences, usePreferencesLoaded } from '../lib/preferences.js'
 import { OnboardingChecklist } from './OnboardingChecklist.js'
-import { useAgents, useNamesRuns } from '../lib/agents.js'
-import { Agents } from './Agents.js'
-import { useRunsDoing } from '../lib/use-doing.js'
 import { OverviewNotices, useModuleCards, type OverviewCard } from './ModuleCards.js'
 import { OverviewCards, TakeOffMark, UnderCards, type Arranging, type Under } from './CustomizeOverview.js'
 import { ALL_PROJECTS, arrangeCards } from '../../src/client.js'
@@ -23,14 +19,12 @@ const START = 'start'
 
 // The Overview landing page (#1139): what a new install can still set up ("Set up OpenAgent") while a step is open,
 // then the box that starts a session, first until the person moves it or takes it off, and a focused at-a-glance
-// board — what needs a human ("Waiting on human", `ui-card-waiting`'s card) with the notices under it, then the agents
-// working now and the account's usage, then the other cards the installed packages declare, in two columns (#1818: the
-// tickets package's hot tickets and AI Queue, the scheduler package's Automations). A card with nothing to show says so in its middle, a sentence under a quiet glyph ("No agent is at work.").
+// board of the cards the installed packages declare — what needs a human ("Waiting on human", `ui-card-waiting`'s card) with
+// the notices under it, then the agents working now and the account's usage (`sessions`' cards), then the others, in two
+// columns (#1818: the tickets package's hot tickets and AI Queue, the scheduler package's Automations). A card with nothing to show says so in its middle, a sentence under a quiet glyph ("No agent is at work.").
 // The page has no header (Rom's #2449): a line of counts under its name said again what the cards and the sidebar's badge
 // say, and Customize, its one press, stands in its corner.
-// OpenAgent's own cards are projections of the same .openagent files over the shell's own polls
-// (the agents at work, what waits on the person), so they stay live; selecting a row jumps into its project or
-// straight into a session. With one project picked in the sidebar's project select (#1513), every
+// With one project picked in the sidebar's project select (#1513), every
 // part but the usage bar shows that project's only, and the cards of packages it does not have are
 // not drawn.
 //
@@ -40,34 +34,22 @@ const START = 'start'
 // rendered only by the design gallery from then on, and the daemon went on computing their inputs
 // for nobody. Both are in the history, where a component nothing renders belongs.
 export function DashboardPage({
-  onSelectAgent,
   waitingState,
-  active,
   projects,
   scope,
   start,
 }: {
   /** The box that starts a session (StartAgentForm), a card the person arranges as any other: in the picked project, else in none. */
   start: ReactNode
-  /** Open one session (project + run): the Agents rows link straight to a session. */
-  onSelectAgent: (projectId: string, agentId: string) => void
   /** What is known of what waits on the person: until it is read, by this visit or an earlier one, no card is drawn after the card of it. */
   waitingState: ReadState
-  /** Every agent going right now, across the projects, and what is known of it. */
-  active: { active: ActiveAgent[]; state: ReadState }
   /** Every registered project. */
   projects: ProjectSummary[]
-  /** The one project the page shows (#1513), or null for all: the agents at work and the packages' cards show only its, and a card of a package it does not have is not drawn. */
+  /** The one project the page shows (#1513), or null for all: the cards show only its, and a card of a package it does not have is not drawn. */
   scope: string | null
 }) {
   // Its ✕ hides it (#958), and a switch in Settings › Appearance shows it again.
   const onboardingDismissed = usePreferences().onboardingDismissed ?? false
-  const namesRuns = useNamesRuns()
-  // A session with no project is at work in each project it has a copy of too, as their sidebars list it.
-  const working = active.active.filter(agent => scope === null || agent.projectId === scope || agent.under?.some(project => project.id === scope))
-  const doing = useRunsDoing(working)
-  // How each coding agent words its calls: a row of At work says its run's step as the run's chat does.
-  const codingAgents = useAgents()
   const shownProjects = scope === null ? projects : projects.filter(project => project.id === scope)
   // Every card the Overview can show here, each with the widths it stands at; the person's layout
   // for this page (the picked project's, else all projects') orders them, sizes them, and hides some.
@@ -81,22 +63,12 @@ export function DashboardPage({
     // The box that starts a session, first until the person moves it, the whole row at any place (Rom's #2451:
     // the person moves it or takes it off as any card; "New agent session" starts one without it).
     { id: START, label: 'Prompt box', order: 0, width: '1', minWidth: '1', node: start },
-    // Under what needs the person, what is at work and the usage a half each (his pick: the usage's sentence needs the room), then a column two thirds wide down the page's left and one a third wide
-    // beside it, the packages' cards taking their turns in both: each third comes after the card it
-    // stands beside (the hot tickets beside what is at work, the account's usage, the one figure that
-    // governs everything the agent may do next (#1139), beside the queue), so what stands under
-    // what needs the person never moves the thirds to the left.
-    {
-      id: 'working',
-      stale: active.state === 'kept',
-      label: 'At work',
-      order: 6,
-      width: '1/2',
-      minWidth: '1/2',
-      node: <Agents working={working} state={active.state} namesRuns={namesRuns} doing={doing} codingAgents={codingAgents} projectsNamed={scope === null} onSelectAgent={onSelectAgent} />,
-    },
     // The cards the installed packages declare (#1818): a package's own summary of its data, only
     // when one of the projects shown (every registered one, or the picked one alone) has the package.
+    // By their orders: under what needs the person, what is at work and the usage a half each (his pick: the usage's sentence
+    // needs the room), then a column two thirds wide down the page's left and one a third wide beside it, the cards taking
+    // their turns in both: each third comes after the card it stands beside, so what stands under what needs the person
+    // never moves the thirds to the left.
     ...moduleCards,
   ]
   // Until a layout names them, the cards stand by their order.

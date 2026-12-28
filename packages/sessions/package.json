@@ -1,6 +1,6 @@
 {
   "name": "@openagt/sessions",
-  "description": "OpenAgent's sessions: a coding agent run from start to end in its own checkout, steered, stopped and resumed; this computer as their host, which deletes them too and sweeps the sessions with no project; the sessions' records; the coding agents' accounts, the next free one taking over at a usage limit; the dashboard's pages of sessions, a session's own and the one that starts one; and what the dashboard shows of the agents: their models, updates, usage and accounts, with the skill that tells an agent how to add and list those. The agents are run by @openagt/agent-driver.",
+  "description": "OpenAgent's sessions: a coding agent run from start to end in its own checkout, steered, stopped and resumed; this computer as their host, which deletes them too and sweeps the sessions with no project; the sessions' records; the coding agents' accounts, the next free one taking over at a usage limit; the dashboard's pages of sessions, a session's own and the one that starts one, and the parts of a session that other packages' pages show; and what the dashboard shows of the agents: their models, updates, usage and accounts, with the skill that tells an agent how to add and list those. The agents are run by @openagt/agent-driver.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -40,11 +40,12 @@
     },
     "./server": "./dist/server.js",
     "./dashboard": "./dist/dashboard/dashboard.js",
+    "./parts": "./dist/dashboard/parts.js",
     "./SKILL.md": "./SKILL.md",
     "./package.json": "./package.json"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json && vite build -c dashboard/vite.config.ts",
+    "build": "tsc -p tsconfig.build.json && vite build -c dashboard/vite.config.ts && vite build -c dashboard/parts/vite.config.ts",
     "prepack": "node -e \"if(!process.env.npm_config_user_agent?.startsWith('pnpm/')){console.error('Pack and publish with pnpm: it replaces workspace:* with the real version, npm does not');process.exit(1)}\"",
     "typecheck": "tsc --noEmit && tsc --noEmit -p dashboard/tsconfig.json",
     "test": "tsc -p tsconfig.test.json && node ../../scripts/test-node.mjs && cd dashboard && vitest run",

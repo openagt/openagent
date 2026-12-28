@@ -8,9 +8,8 @@ import { runsAgain, useRunsPace } from './runs-changed.js'
 // an agent left going in another project still means it is working for you.
 //
 // `onOverview` is the read that answers this (#437, `active` = every running agent across the
-// registry). The shell reads it once for the mark, the tab icon and the Overview's "Working now"
-// and "Agents at work": one small read, where the Overview used to poll `onDashboard`, which
-// builds every project's queue and tickets too, beside it.
+// registry), one small read: the shell's for the mark and the tab icon, and `sessions`' for the
+// Overview's "At work". Remembered under one name, both asking at once is one call.
 
 /** Stable initial, so the poll does not churn on every render. */
 const IDLE: Overview = { active: [], recent: [] }

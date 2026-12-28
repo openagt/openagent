@@ -1,6 +1,7 @@
 import { type ChoiceRequest, type RunEvent, STOPPED_ACT } from '@openagt/hooks'
 import { type By, type QuestionAnswered, answeredQuestion } from '@openagt/agent-driver/browser'
-import { blocksShownElsewhere, cn, foldScreenRows, formatAge, formatRunEvent, isPerson, isPrompt, useMountedModules, useOptionsAt, usePreferences, useViewsAt, withoutBlocks, type Call, type LogWindow, type ToolStep } from '@openagt/ui/module'
+import { blocksShownElsewhere, cn, foldScreenRows, formatAge, formatRunEvent, isPerson, isPrompt, useMountedModules, useOptionsAt, usePreferences, useViewsAt, withoutBlocks, type LogWindow } from '@openagt/ui/module'
+import type { Call, ToolStep } from '../lib/tool-calls.js'
 import { fromScheduler, sentBy, whoActed } from '../lib/who-acted.js'
 import { schedulerCommand, schedulerNews, schedulerPrinted, type PromptCards } from '../lib/scheduler-message.js'
 import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react'

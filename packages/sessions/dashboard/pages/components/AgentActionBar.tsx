@@ -4,7 +4,8 @@ import type { RunEvent } from '@openagt/hooks'
 import { AgentActionsMenu } from './AgentActionsMenu.js'
 import { AgentErrorCount } from './AgentErrorCount.js'
 import { PaneToggles } from './Panes.js'
-import { Button, capitalized, inBackground, runCell, ShowSidebarButton, StatePill, TopBar, useNow } from '@openagt/ui/module'
+import { Button, capitalized, ShowSidebarButton, StatePill, TopBar, useNow } from '@openagt/ui/module'
+import { inBackground, runCell } from '@openagt/sessions/parts'
 
 // One agent's top bar: on a phone a back arrow first, which goes to the page shown before; its name with a small ⌄, which is the session's menu (AgentActionsMenu), and
 // its state in a word on the state's soft fill; and at the end the count of what it could not get
