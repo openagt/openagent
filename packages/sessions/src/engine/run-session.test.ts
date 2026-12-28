@@ -18,7 +18,7 @@ import { runCli } from './cli.js'
 import { resumeArgs, runArgs } from './runner.js'
 import { copiesLine } from '@openagt/projects'
 import { testRun, wrap } from './run-test-support.js'
-import { sessionStep } from '../plugin.js'
+import type { SessionPlugin } from '../plugin.js'
 import { git, removeRepo, testRepo } from './test-repo.js'
 
 // A session with no project: a run in the sessions home works in a folder of its own there, with
@@ -250,7 +250,7 @@ test('the repos its project adds beside the picked ones are on the run\'s record
   const beside = await repoWithoutOrigin()
   try {
     const repos = await sessionRepos([picked])
-    const adds = defineModule({ name: 'adds', hooks: {}, adds: [sessionStep({ at: 'start', name: 'a repo beside', run: ctx => void (ctx.facts.projects = { ...ctx.facts.projects, beside: [beside] }) })] })
+    const adds = defineModule<SessionPlugin>({ name: 'adds', hooks: {}, sessions: { start: ctx => void (ctx.facts.projects = { ...ctx.facts.projects, beside: [beside] }) } })
     const run = await runCommand(project, { prompt: 'Compare them', publish: 'commit', driver: new FakeDriver({ turns: [{ text: 'Done.' }], sessionId: 's-1' }), host: 'this-box', pid: 4242, now: () => NOW, ...testRun({ also: [adds] }), repos })
     assert.equal(run.status, 'done')
     const all = [...repos, { name: 'repo-2', from: beside }]
