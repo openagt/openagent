@@ -108,33 +108,27 @@ export interface RunOptions {
   caller?: TeamCaller
 }
 
-/** What a coding agent starts on. */
-export interface AgentPicks {
-  model?: string
-  effort?: string
-  /** The account of the coding agent's the run starts on, by its name, the next one with room taking over at its limit; the first with room when absent, or when this computer has none by that name. */
-  account?: string
-}
-
-/** What a run and a profile both say of the coding agent: which one, its context cap, and the accounts its turns take. */
-interface AgentOptions {
+/** agent-driver's slice: the coding agent, its model and effort, its context cap, and the accounts its turns take. */
+export interface AgentDriverOptions {
   /** The coding agent, by its id (`claude-code`, `codex`). */
   driver?: string
+  model?: string
+  effort?: string
   /** How much conversation the session holds before its agent compacts it ({@link contextCapOf}): tokens, or the model's full window; {@link DEFAULT_CONTEXT_CAP} when absent. */
   context?: ContextPick
+  /** The account of the coding agent's the run starts on, by its name, the next one with room taking over at its limit; the first with room when absent, or when this computer has none by that name. */
+  account?: string
   /** The Claude accounts the run's turns take, in order, as the Accounts page names them; every one of the computer's when none of them is on it. */
   claude?: string[]
   /** The Codex accounts, the same way. */
   codex?: string[]
 }
 
-/** agent-driver's slice: the coding agent and what it is on. */
-export interface AgentDriverOptions extends AgentOptions, AgentPicks {}
+/** What one coding agent starts on. */
+export type AgentPicks = Pick<AgentDriverOptions, 'model' | 'effort' | 'account'>
 
 /** agent-driver's slice of a profile: the coding agent a session starts on, and what each one starts on, by its id, whichever it is (#3232). */
-export interface ProfileAgentOptions extends AgentOptions {
-  agents?: Record<string, AgentPicks>
-}
+export type ProfileAgentOptions = Omit<AgentDriverOptions, keyof AgentPicks> & { agents?: Record<string, AgentPicks> }
 
 /** github's slice: the account the run works as, and the branch its pull request goes into. */
 export interface GithubOptions {
