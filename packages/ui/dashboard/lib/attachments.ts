@@ -26,3 +26,11 @@ export function attachmentsOf(of: { images?: readonly string[] | undefined; file
   const names = [...(of.images ?? []), ...(of.files ?? [])]
   return names.length > 0 ? names : undefined
 }
+
+/** A message in words where its images and files are not drawn (a queued one's row, the jump list): its own, else how many of each it is: `2 images and 1 file`. */
+export function messageWords(text: string, attachments: readonly string[] = []): string {
+  if (text.trim() !== '' || attachments.length === 0) return text
+  const files = attachments.filter(isKeptFile).length
+  const counted = (count: number, one: string): string[] => (count === 0 ? [] : [`${count} ${one}${count === 1 ? '' : 's'}`])
+  return [...counted(attachments.length - files, 'image'), ...counted(files, 'file')].join(' and ')
+}

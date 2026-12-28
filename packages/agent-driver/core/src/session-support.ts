@@ -44,10 +44,10 @@ export function promptExtras(opts: PromptExtras): PromptExtras {
   }
 }
 
-/** What the agent is sent: the prompt, then where the files it goes with are, each part the caller attached and its added sentence, each after an empty line. */
+/** What the agent is sent: the prompt, then where the files it goes with are, each part the caller attached and its added sentence, each after an empty line. A prompt that is images or files alone has no words: the rest goes without it. */
 export function promptSent(prompt: string, extras: PromptExtras): string {
   const files = filesPart(extras.files)
-  return [prompt, ...(files !== undefined ? [files] : []), ...(extras.attached ?? []).map(part => part.text), ...(extras.added !== undefined ? [extras.added] : [])].join('\n\n')
+  return [...(prompt !== '' ? [prompt] : []), ...(files !== undefined ? [files] : []), ...(extras.attached ?? []).map(part => part.text), ...(extras.added !== undefined ? [extras.added] : [])].join('\n\n')
 }
 
 /** The `start` event of a prompt: the prompt as written, the attached text, who told each part of it and what of it the scheduler's check found, the added sentence, the images and the files named apart, and who it is from. */

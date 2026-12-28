@@ -9,7 +9,7 @@ import { FOR_RESTART, byField, isOpenAgent, type ToldPart, type By, type RunAski
 import type { Leg } from './leg.js'
 import { inboxPath } from './live-card.js'
 import { publishChange, type Publish } from './records.js'
-import { isBareCommand, itemsToName, nameRun, type NamedFrom } from './title.js'
+import { namesNoWork, itemsToName, nameRun, type NamedFrom } from './title.js'
 import { Told } from './told.js'
 import { fromLine } from './who.js'
 import { pausedFor } from './paused-for.js'
@@ -397,7 +397,7 @@ function nameSession(leg: Leg, session: DriverSession | undefined, stopped: Abor
   const unnamed = process.env.OPENAGENT_NAME_RUN !== '0' && session !== undefined && leg.card.title === undefined
   const mayName = unnamed && leg.earlier === undefined
   // What the run was asked, on every leg: a continued leg's prompt is the message that continues it.
-  const bare = isBareCommand(leg.card.intent ?? leg.prompt)
+  const bare = namesNoWork(leg.card.intent ?? leg.prompt)
   const handed: { prompt: string; from: NamedFrom } | undefined =
     !mayName || !bare
       ? undefined

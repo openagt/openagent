@@ -123,7 +123,7 @@ export const Composer = forwardRef<ComposerHandle, {
   onDetach?: ((path: string) => void) | undefined
   /** Inside a session: how full its context is, at the right of the row under the box, after the controls there. */
   sessionContext?: ReactNode
-  /** Run the composed text; `later` when it was sent with Cmd/Ctrl+Enter, which a working agent reads after its turn; `attachments`, the names of the images and files it goes with (`attachments.ts`). */
+  /** Run the composed text, empty for images or files alone; `later` when it was sent with Cmd/Ctrl+Enter, which a working agent reads after its turn; `attachments`, the names of the images and files it goes with (`attachments.ts`). */
   onSubmit: (text: string, sent: { later: boolean; attachments: string[] }) => void | Promise<void>
   /** Mirror the live prompt out, so the launcher can drive its note. */
   onPromptChange?: ((prompt: string) => void) | undefined
@@ -133,7 +133,7 @@ export const Composer = forwardRef<ComposerHandle, {
   busy: boolean
   submitLabel: string
   submitBusyLabel: string
-  /** Offered while a working agent's box has text: a second press beside the send, named this, which sends with `later`, read after the
+  /** Offered while a working agent's box has something to send: a second press beside the send, named this, which sends with `later`, read after the
    *  agent's turn, as Cmd/Ctrl+Enter does. Absent, no such press: the launcher, an ended session. */
   queueLabel?: string | undefined
   placeholder?: string | undefined
@@ -201,6 +201,8 @@ export const Composer = forwardRef<ComposerHandle, {
   const attachments = useBoxAttachments(draftKey, { images: imageStore, files: fileStore })
   // Words about what was dropped or pasted, above the box until the next drop or send.
   const [attachNote, setAttachNote] = useState<string | null>(null)
+  // Something to send: words, or an image or a file alone.
+  const hasMessage = prompt.trim() !== '' || attachments.attachments.length > 0
   // What holds a send, whatever the box holds: the one list the arrow and the keyboard both read.
   // An image or a file still being kept holds it too, and one that could not be, until it is taken out.
   const attachHold = attachmentsHold(attachments.attachments)
@@ -284,7 +286,7 @@ export const Composer = forwardRef<ComposerHandle, {
   const submit = (e?: FormEvent, later = false) => {
     e?.preventDefault()
     const text = prompt.trim()
-    if (!text || held || submittingRef.current) return
+    if (!hasMessage || held || submittingRef.current) return
     submittingRef.current = true
     // Where there is no Queue press, a Cmd/Ctrl+Enter spins the send.
     setSendingLater(later && queueLabel !== undefined)
@@ -408,11 +410,10 @@ export const Composer = forwardRef<ComposerHandle, {
   )
 
   // The send is a single icon press, on a session's page and on the launcher alike, that only shows
-  // once the box has text (#721): it grows in from the middle as it fades in, and its room opens
+  // once the box has something to send (#721), words, an image or a file: it grows in from the middle as it fades in, and its room opens
   // with it, by a negative margin (0 <- -w) rather than its width, so the text to its left gives way
   // smoothly; `aria-hidden` while empty keeps it out of the a11y tree. Its name and tooltip say what
   // it does ("Start agent" on the launcher).
-  const hasPrompt = !!prompt.trim()
   // What holds the presses back, said on both in place of what they do.
   const heldTip = busy ? submitBusyLabel : down ? (inAgent ? 'OpenAgent is not answering: a message sent goes once it is back' : 'OpenAgent is not answering') : attachHold
   // Beside Queue, the send says what "now" means.
@@ -435,16 +436,16 @@ export const Composer = forwardRef<ComposerHandle, {
               variant={later === swapped ? 'default' : 'ghost'}
               size="icon-sm"
               onClick={later ? () => submit(undefined, true) : submit}
-              disabled={held || !hasPrompt}
-              aria-hidden={!hasPrompt}
-              tabIndex={hasPrompt ? undefined : -1}
+              disabled={held || !hasMessage}
+              aria-hidden={!hasMessage}
+              tabIndex={hasMessage ? undefined : -1}
               aria-label={later ? queueLabel : submitLabel}
               className={cn(
                 // `disabled:opacity-*` overrides the base (the button is disabled while empty/busy), so the
                 // hidden state must force it to 0 and the shown state back to full for the busy spinner.
                 'relative shrink-0 transition-[margin,opacity,scale,color,background-color] duration-180 ease-out motion-reduce:transition-none max-md:after:absolute max-md:after:-inset-2',
                 IN_BOX,
-                hasPrompt
+                hasMessage
                   ? // Full while it spins; faded while something else holds it (another press sending, OpenAgent not answering).
                     cn('ml-0 scale-100 opacity-100', spins ? 'disabled:opacity-100' : 'disabled:opacity-40')
                   // The hidden press takes no room: its own width (1.75rem) back.
@@ -463,7 +464,7 @@ export const Composer = forwardRef<ComposerHandle, {
   // One slot, three states (#1455): with an idleControl, the empty box shows it (Stop / Resume)
   // and typing swaps in the send arrow, with Queue before it while the agent works — instead of the
   // launcher's collapse-to-nothing.
-  const slotEl = !hasPrompt && idleControl ? idleControl : (
+  const slotEl = !hasMessage && idleControl ? idleControl : (
     <>
       {queueLabel !== undefined && press(true)}
       {press(false)}

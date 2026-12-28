@@ -10,7 +10,7 @@ import { sessionStep } from '../plugin.js'
 import { earlierPrs, isPublish, lasting, markOptions, markerCard, NO_PUBLISH, projectFolders, runnerMark, type Publish, type RunnerMark } from './records.js'
 import type { InstalledSkillsPick, ProjectSkillsPick } from './profile.js'
 import { waitingPath, withRunLock } from './run-lock.js'
-import { askName, isBareCommand, type AskedName } from './title.js'
+import { askName, namesNoWork, type AskedName } from './title.js'
 import { detailOf, effortOf, modelOf } from './session.js'
 import { parkForRestart, pausable } from './restart.js'
 
@@ -156,11 +156,12 @@ export interface RunOutcome {
 
 /**
  * Whether a run is named the moment it starts: not a run another tool marked, whose marker may
- * carry its name, nor a bare command, named from its report (`title.ts`); and not when the person
- * turned naming off (`OPENAGENT_NAME_RUN=0`).
+ * carry its name, nor one whose prompt says nothing of the work (a bare command, images alone),
+ * named from its report (`title.ts`); and not when the person turned naming off
+ * (`OPENAGENT_NAME_RUN=0`).
  */
 export function namedAtStart(opts: { prompt: string; marked?: boolean }): boolean {
-  return process.env.OPENAGENT_NAME_RUN !== '0' && !opts.marked && !isBareCommand(opts.prompt)
+  return process.env.OPENAGENT_NAME_RUN !== '0' && !opts.marked && !namesNoWork(opts.prompt)
 }
 
 export async function runCommand(repo: string, opts: RunOptions): Promise<RunOutcome> {
@@ -336,14 +337,14 @@ export async function resumeRun(repo: string, opts: ResumeOptions): Promise<RunO
       const title = typeof question?.['title'] === 'string' ? (question['title'] as string) : 'your question'
       prompt = continuationPrompt(title, opts.answer)
       resume = { answer: opts.answer, ...byField(opts.by) }
-    } else if (opts.text) {
+    } else if (opts.text !== undefined && (opts.text !== '' || Object.keys(attachments(opts)).length > 0)) {
       // A run stopped before its agent took its own prompt never had it: it goes first, the words after it. One paused
       // then has it waiting first, as it was given (`parkForRestart`): it goes alone.
-      const untaken = card.intent !== undefined && card.status !== 'paused' && !diary.some(line => line.kind === 'start')
+      const untaken = card.intent && card.status !== 'paused' && !diary.some(line => line.kind === 'start')
       prompt = untaken ? `${card.intent}\n\n${opts.text}` : opts.text
       resume = { text: opts.text, ...attachments(opts), ...byField(opts.by) }
     } else {
-      throw new Error('a text or an answer is needed to resume a run')
+      throw new Error('a text, images or files, or an answer is needed to resume a run')
     }
 
     // The level its record names, or the one this resume gives it from here on.

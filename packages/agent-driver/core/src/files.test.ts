@@ -94,6 +94,7 @@ test('the agent is told where each file is, after the prompt and before what the
     assert.ok(part.includes(`\n- ${join(dir, '.openagent-files', HASH, 'spec.pdf')}\n- ${join(dir, '.openagent-files', HASH, 'logs.zip')}`))
     assert.equal(promptSent('Read these', { files, attached: [{ text: 'Context' }], added: 'Commit it.' }), `Read these\n\n${part}\n\nContext\n\nCommit it.`)
     assert.equal(promptSent('Read it', {}), 'Read it')
+    assert.equal(promptSent('', { files, added: 'Commit it.' }), `${part}\n\nCommit it.`, 'files alone: no empty line where the words would be')
     assert.deepEqual(startEvent('Read these', { files }), { type: 'start', prompt: 'Read these', files })
   } finally {
     if (before === undefined) delete process.env['HOME']

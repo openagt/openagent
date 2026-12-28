@@ -767,6 +767,38 @@ test('the images a run is started with go with its own prompt, a resume\'s with 
   }
 })
 
+test('images alone start a run, which is named from its report, and continue it; nothing at all does not', async () => {
+  const repo = await testRepo()
+  try {
+    const screenshot = `${'a'.repeat(64)}.png`
+    const another = `${'b'.repeat(64)}.png`
+    const asked: string[] = []
+    const driver = (): Driver => ({
+      id: 'claude-code',
+      namingModel: 'haiku',
+      start: opts =>
+        new FakeDriver({
+          respond: prompt => {
+            if (!prompt.includes('Name this coding session')) return 'I aligned the settings rows.'
+            asked.push(prompt)
+            return 'Settings rows alignment'
+          },
+        }).start(opts),
+    })
+    const first = await runCommand(repo, { prompt: '', images: [screenshot], driver: driver(), now: () => NOW, ...testRun() })
+    assert.equal(first.status, 'done')
+    assert.equal(asked.length, 1, 'named once, from its report')
+    assert.match(asked[0]!, /--------\nI aligned the settings rows\.\n--------/)
+    assert.equal((await findRun(repo, first.id))?.title, 'Settings rows alignment')
+    assert.equal((await resumeRun(repo, { id: first.id, text: '', images: [another], driver: driver(), now: () => NOW, ...testRun() })).status, 'done')
+    const diary = await readUntimedDiary(repo, first.id)
+    assert.deepEqual(diary.filter(l => l.kind === 'start').map(l => [l['prompt'], l['images']]), [['', [screenshot]], ['', [another]]])
+    await assert.rejects(resumeRun(repo, { id: first.id, text: '', driver: driver(), now: () => NOW, ...testRun() }), /a text, images or files, or an answer is needed/)
+  } finally {
+    await removeRepo(repo)
+  }
+})
+
 test('a signal that comes while the run records and reclaims is ignored: the run ends as it ended', async () => {
   const repo = await testRepo()
   try {

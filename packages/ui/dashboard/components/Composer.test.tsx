@@ -787,6 +787,24 @@ describe('images', () => {
     expect(onSubmit).toHaveBeenCalledWith('What word is in it?', { later: false, attachments: [kept(1)] })
   })
 
+  test('an image goes alone: the send is there with no words, in the place of a working agent\'s Stop, and gone once the image is taken out', async () => {
+    sendImage.mockResolvedValue({ ok: true, name: kept(1) })
+    const { onSubmit } = renderComposer({ inAgent: true, queueLabel: 'Queue', idleControl: <button type="button">Stop</button> })
+    expect(screen.queryByRole('button', { name: 'Send' })).toBeNull()
+    paste([image()])
+    expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(false))
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    expect(onSubmit).toHaveBeenCalledWith('', { later: false, attachments: [kept(1)] })
+    // The first send settles before the next press counts.
+    await act(async () => {})
+    fireEvent.click(screen.getByRole('button', { name: 'Queue' }))
+    expect(onSubmit).toHaveBeenLastCalledWith('', { later: true, attachments: [kept(1)] })
+    fireEvent.click(screen.getByRole('button', { name: 'Remove image 1' }))
+    expect(screen.getByRole('button', { name: 'Stop' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Send' })).toBeNull()
+  })
+
   test('the send waits while an image is still being kept, and while one could not be, until its X takes it out', async () => {
     let answer: (value: unknown) => void = () => {}
     sendImage.mockReturnValueOnce(new Promise(resolve => (answer = resolve))).mockResolvedValueOnce({ ok: false, error: 'The image is larger than the agent takes' })

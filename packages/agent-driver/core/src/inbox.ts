@@ -55,11 +55,16 @@ function isInboxLine(value: unknown): value is InboxLine {
   if (!value || typeof value !== 'object') return false
   const v = value as Record<string, unknown>
   if (v['by'] !== undefined && byOf(v['by']) === undefined) return false
-  if (v['kind'] === 'message') return typeof v['text'] === 'string' && v['text'].trim().length > 0 && (v['publish'] === undefined || typeof v['publish'] === 'string') && (v['id'] === undefined || typeof v['id'] === 'string') && (v['images'] === undefined || (Array.isArray(v['images']) && v['images'].every(isAgentImage))) && (v['files'] === undefined || (Array.isArray(v['files']) && v['files'].every(isFileName))) && (v['options'] === undefined || (typeof v['options'] === 'object' && v['options'] !== null && !Array.isArray(v['options'])))
+  if (v['kind'] === 'message') return typeof v['text'] === 'string' && (v['text'].trim() !== '' || goesWithSome(v)) && (v['publish'] === undefined || typeof v['publish'] === 'string') && (v['id'] === undefined || typeof v['id'] === 'string') && (v['images'] === undefined || (Array.isArray(v['images']) && v['images'].every(isAgentImage))) && (v['files'] === undefined || (Array.isArray(v['files']) && v['files'].every(isFileName))) && (v['options'] === undefined || (typeof v['options'] === 'object' && v['options'] !== null && !Array.isArray(v['options'])))
   if (v['kind'] === 'answer') return typeof v['question'] === 'string' && typeof v['answer'] === 'string'
   if (v['kind'] === 'cancel') return typeof v['id'] === 'string'
   if (v['kind'] === 'stop-task') return typeof v['task'] === 'string' && v['task'] !== ''
   return v['kind'] === 'now' && (v['id'] === undefined || typeof v['id'] === 'string')
+}
+
+/** Whether a message goes with an image or a file: one that does needs no words. */
+function goesWithSome({ images, files }: Record<string, unknown>): boolean {
+  return [images, files].some(names => Array.isArray(names) && names.length > 0)
 }
 
 /**

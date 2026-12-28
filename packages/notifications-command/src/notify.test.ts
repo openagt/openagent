@@ -22,6 +22,7 @@ test('the news: a waiting run always, a done run only with a pull request new to
 test("the message names the project, the prompt's first line cut short, and what the run needs or did, on one line", () => {
   assert.equal(messageOf('shop', '/work-queue', { status: 'waiting', question: 'Ship\nit?' }), 'shop: "/work-queue" is waiting for you: Ship it?')
   assert.equal(messageOf('shop', '/work-queue', { status: 'waiting', question: 'Ship it?', pr: { url: 'https://x/pull/1' } }), 'shop: "/work-queue" is waiting for you: Ship it? (pull request: https://x/pull/1)')
+  assert.equal(messageOf('shop', '', { status: 'waiting', question: 'Ship it?' }), 'shop is waiting for you: Ship it?', 'a run of images alone has no words to name')
   const long = messageOf('shop', `${'a'.repeat(100)}\nsecond line`, { status: 'done', pr: { url: 'https://x/pull/1' } })
   assert.equal(long, `shop: "${'a'.repeat(79)}…" opened a pull request: https://x/pull/1`)
 })

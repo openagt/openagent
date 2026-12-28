@@ -196,7 +196,7 @@ test("a Start goes to this computer's host, of the modules the daemon runs, with
     const { done, state } = await startDaemon(cwd, { port: 0, signal: ac.signal, env, hooks })
     assert.deepEqual(await sendStart(state.url, cwd, '/work-queue now', { options: { 'agent-driver': { driver: 'codex' } } }), { ok: true, agentId: 'run-1' })
     assert.deepEqual(host.requests.map(request => [request.project?.dir, request.prompt, request.options['agent-driver']]), [[cwd, '/work-queue now', { driver: 'codex' }]])
-    assert.deepEqual(await sendStart(state.url, cwd, '   '), { ok: false, error: 'a non-empty prompt is required' })
+    assert.deepEqual(await sendStart(state.url, cwd, '   '), { ok: false, error: 'a prompt, an image or a file is required' })
     assert.deepEqual(await callRpc(state.url, 'sendStart', ['no-such-project', 'x']), { ok: false, error: 'unknown project: no-such-project' })
     assert.equal(host.requests.length, 1)
     ac.abort()
