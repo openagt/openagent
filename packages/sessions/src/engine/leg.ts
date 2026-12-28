@@ -14,7 +14,7 @@ import type { AskedName } from './title.js'
  */
 export interface RunDeps {
   driver: Driver
-  /** The modules of the run's distribution: the skills they give it, and what they do in it (`sessionStep`). */
+  /** The modules of the run's distribution: the skills they give it, and what they do in it (`SessionPlugin`). */
   modules: readonly DistributionEntry[]
   host?: string
   pid?: number

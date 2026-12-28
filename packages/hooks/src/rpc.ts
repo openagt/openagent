@@ -92,7 +92,7 @@ export interface ModuleOn {
   plugin: boolean
   /** The skills it gives the runs, by name. */
   skills: string[]
-  /** It does something in the runs beside giving them skills (`Added.inRuns`). */
+  /** It does something in the runs beside giving them skills: it gives `@openagt/sessions` functions. */
   inRuns: boolean
 }
 

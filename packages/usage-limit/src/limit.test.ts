@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { createHooks, type AgentAccount, type DriverQuota, type DriverRateWindow, type Hooks } from '@openagt/hooks'
 import { memoryStore } from '@openagt/hooks/testing'
-import { automationLimit, type AutomationRoom } from '@openagt/scheduled-agents/plugin'
+import type { AutomationRoom, ScheduledAgentsPlugin } from '@openagt/scheduled-agents/plugin'
 import { QUOTA_KEPT_MS, keepQuota } from './limit.js'
 import { LINE, usageLimitModule } from './module.js'
 
@@ -20,8 +20,8 @@ function distribution(on: boolean, own = 10, codex: Record<string, number> = {})
 
 /** Where a run on one of `accounts` may go, as Automations asks the plugin: anywhere while it is off. */
 async function room(hooks: Hooks, accounts: AgentAccount[], agent = 'claude-code'): Promise<AutomationRoom> {
-  const [limit] = await hooks.added(automationLimit)
-  return limit ? limit.value({ dir: '/project', agent, accounts, now: NOW, settings: hooks.settings }) : {}
+  const [module] = await hooks.on<ScheduledAgentsPlugin>()
+  return (await module?.['scheduled-agents']?.automationLimit?.({ dir: '/project', agent, accounts, now: NOW, settings: hooks.settings })) ?? {}
 }
 
 test('a beta plugin kept per computer, off until a person switches it on: off, automations are not held, wherever an account stands', async () => {

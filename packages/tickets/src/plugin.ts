@@ -1,5 +1,5 @@
 import { nodeGitRunner } from '@openagt/git-branches'
-import { issueAssignedAgents, pullRequestMerged } from '@openagt/github/plugin'
+import type { GithubPlugin } from '@openagt/github/plugin'
 import { defineModule } from '@openagt/hooks'
 import { ticketsAttention } from './attention.js'
 import { projectIssueClaims } from './claimants.js'
@@ -19,7 +19,7 @@ const COMMANDS = ['plan', 'plan-tickets', 'triage', 'update-tickets', 'suggest-t
  * (`claimants.ts`): a maintainer's words there reach that session. As a pull request merges, it closes
  * the tickets it closes (`merged.ts`).
  */
-export default defineModule({
+export default defineModule<GithubPlugin>({
   name: 'tickets',
   plugin: { scope: 'project', label: 'Tickets', about: 'Tickets with their plans, and the queue of what agents work on next. Adds the Tickets and Queue pages.' },
   hooks: {
@@ -30,8 +30,8 @@ export default defineModule({
       ...COMMANDS.map(name => ({ name, dir: new URL(`../commands/${name}/`, import.meta.url) })),
     ],
   },
-  adds: [
-    issueAssignedAgents(({ project }) => projectIssueClaims(project.dir, nodeGitRunner())),
-    pullRequestMerged(({ project, pullRequest, openedBy }) => closeMergedTickets(project.dir, pullRequest, nodeGitRunner(), openedBy)),
-  ],
+  github: {
+    issueAssignedAgents: ({ project }) => projectIssueClaims(project.dir, nodeGitRunner()),
+    pullRequestMerged: ({ project, pullRequest, openedBy }) => closeMergedTickets(project.dir, pullRequest, nodeGitRunner(), openedBy),
+  },
 })

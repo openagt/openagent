@@ -2,7 +2,6 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { type AttentionItem, type RunQuestion, type WaitingRun } from '@openagt/hooks'
 import { fakeApp, fakeRun } from '@openagt/hooks/testing'
-import { sessionStep } from '@openagt/sessions/plugin'
 import ask, { NEEDS_ANSWER, PERSON_ANSWERS } from './module.js'
 
 // The module: its skill, for an agent with no question tool of its own; its step, which has a run
@@ -20,18 +19,15 @@ test('a plugin kept per project; its skill goes to an agent that has no question
 })
 
 test("its step, before the agent's turns, has the run ask: a message ending on the block is a question", async () => {
-  const [step] = sessionStep.of(ask)
-  assert.ok(step?.at === 'before-agent')
   const ctx = fakeRun()
-  await step.run(ctx)
+  await ask.sessions.beforeAgent!(ctx)
   assert.equal(ctx.asking?.questionIn('Done.'), undefined)
   assert.equal(ctx.asking?.questionIn('```await-choices\n{ "title": "Ship it?", "options": [{ "label": "Yes" }] }\n```')?.title, 'Ship it?')
 })
 
 test("its step tells the agent a person answers it: its own program's \"non-interactive\" is not nobody answering; a task that says nobody will answer still stands", async () => {
-  const [step] = sessionStep.of(ask)
   const ctx = fakeRun()
-  await step!.run(ctx)
+  await ask.sessions.beforeAgent!(ctx)
   assert.deepEqual(ctx.context, [{ text: PERSON_ANSWERS }])
   assert.match(PERSON_ANSWERS, /^A person reads this session and answers your questions, unless your task says nobody will answer you\./)
   assert.match(PERSON_ANSWERS, /non-interactively: that is how OpenAgent runs it, and does not mean nobody answers\./)

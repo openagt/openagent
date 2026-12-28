@@ -3,15 +3,15 @@ import { test } from 'node:test'
 import { createHooks, defineModule, type HandlerError } from '@openagt/hooks'
 import { memoryStore } from '@openagt/hooks/testing'
 import { automationRoom } from './automation-room.js'
-import { automationLimit, type AutomationLimit, type AutomationLimitArgs } from './plugin.js'
+import type { AutomationLimit, AutomationLimitArgs, ScheduledAgentsPlugin } from './plugin.js'
 
-// Where a run an automation starts by itself may go, as the plugins that limit automations say (`automationLimit`).
+// Where a run an automation starts by itself may go, as the plugins that limit automations say (`ScheduledAgentsPlugin`).
 
 const ARGS = { dir: '/project', agent: 'codex', accounts: [{ name: 'This computer' }, { name: 'Work' }], now: 0 }
 
 /** The room as `limits` give it, each a plugin's of its own, in that order. */
 function roomOf(limits: AutomationLimit[], errors: HandlerError[] = []) {
-  const modules = limits.map((limit, i) => ({ module: defineModule({ name: `limit-${i + 1}`, plugin: { scope: 'computer' }, hooks: {}, adds: [automationLimit(limit)] }), on: true }))
+  const modules = limits.map((limit, i) => ({ module: defineModule<ScheduledAgentsPlugin>({ name: `limit-${i + 1}`, plugin: { scope: 'computer' }, hooks: {}, 'scheduled-agents': { automationLimit: limit } }), on: true }))
   return automationRoom(createHooks(modules, { store: memoryStore(), onError: error => errors.push(error) }), ARGS)
 }
 
@@ -36,5 +36,5 @@ test('a limit that throws holds the run back, named, and is told', async () => {
     throw new Error('the usage could not be read')
   }
   assert.deepEqual(await roomOf([throws, async () => ({ account: 'Work' })], errors), { reason: 'limit-1 could not tell: the usage could not be read' })
-  assert.deepEqual(errors.map(({ module, hook }) => [module, hook]), [['limit-1', 'automation limit']])
+  assert.deepEqual(errors.map(({ module, hook }) => [module, hook]), [['limit-1', 'scheduled-agents.automationLimit']])
 })

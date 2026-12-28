@@ -6,10 +6,10 @@ import { join } from 'node:path'
 import type { Store } from '@openagt/local-data'
 import type { AppContext, AppLifecycle } from './app.js'
 import { createHooks, DISTRIBUTION_ENV, loadDistribution, loadHandedDown, type DistributionEntry, type HandlerError } from './loader.js'
-import { defineHook } from './hook.js'
 import { defineModule, type ModuleDefinition } from './module.js'
 import type { ProjectRef } from './project.js'
 import type { RunAgent } from './agent.js'
+import type { RunOptions } from './run.js'
 import { fakeHost, memoryStore } from './testing.js'
 
 // The loader: a distribution checked, its modules' hooks called in order, a plugin's only where it
@@ -22,12 +22,10 @@ function hooksOf(entries: DistributionEntry[], errors: HandlerError[] = []) {
   return createHooks(entries, { store: memoryStore(), onError: error => errors.push(error), projects: async () => [P1, P2] })
 }
 
-/** A hook as a package offers one: `sessions`' step of a session, for example. */
-const step = defineHook<string>('step', {
-  check(name) {
-    if (name === '') throw new Error('A step has a name')
-  },
-})
+/** The functions a package takes from the modules, as it says them: `sessions`' `SessionPlugin`, for example. */
+interface BoardPlugin {
+  board: { card?(title: string): string }
+}
 
 /** A coding agent that never runs: enough for the loader, which only lists it. */
 const agent = (id: string): RunAgent => ({ id, label: id, ready: async () => ({ problems: [], warnings: [] }), driver: () => { throw new Error('no runs here') } })
@@ -41,34 +39,35 @@ test('a distribution that is wrong is refused, saying what is wrong', () => {
   refused([{ module: { name: 'github', hooks: { 'run.steps': [] } } as unknown as ModuleDefinition }], /github fills run.steps, which is no hook/)
   refused([{ module: defineModule({ name: 'github', hooks: {} }), on: true }], /github is a core module, always on/)
   refused([{ module: { name: 'notifications-command', plugin: { scope: 'machine' }, hooks: {} } as unknown as ModuleDefinition }], /notifications-command keeps its Enabled row nowhere/)
-  refused([{ module: { name: 'github', hooks: {}, adds: [{ name: 'account' }] } as unknown as ModuleDefinition }], /github adds something no package's hook made/)
   refused([{ module: defineModule({ name: 'bridge-elsewhere', hooks: { 'app.route': [{ path: '/bridge', handle: () => {} }] } }) }], /bridge-elsewhere's route "\/bridge" is no route's path/)
   refused([{ module: defineModule({ name: 'bridge-elsewhere', hooks: { 'app.route': [{ path: '/_bridge/start', handle: () => {} }] } }) }], /bridge-elsewhere's route "\/_bridge\/start" is no route's path/)
   refused([{ module: defineModule({ name: 'safe', hooks: { 'cli.command': [{ name: '--vm', about: 'The VM.', run: async () => 0 }] } }) }], /safe's command "--vm" is no word of the openagent command/)
 })
 
-test("what the modules add to a package's hook is in the distribution's order, then each module's own, each with its module, and a plugin's with its package; what they add to another hook is not in it", async () => {
-  const other = defineHook<string>('other')
+test("a package calls the functions the modules on give it, in the distribution's order; a plugin that is off, and a module that gives it none, are not called (#3220)", async () => {
   const hooks = hooksOf([
-    { module: defineModule({ name: 'github', hooks: {}, adds: [step('told'), other('else'), step('account')] }), package: '@openagt/github' },
-    { module: defineModule({ name: 'ask', plugin: { scope: 'project' }, hooks: {}, adds: [step('ask')] }), package: '@openagt/ask', on: true },
+    { module: defineModule<BoardPlugin>({ name: 'github', hooks: {}, board: { card: title => `github: ${title}` } }) },
+    { module: defineModule({ name: 'skills', hooks: {} }) },
+    { module: defineModule<BoardPlugin>({ name: 'ask', plugin: { scope: 'project' }, hooks: {}, board: { card: title => `ask: ${title}` } }), on: true },
+    { module: defineModule<BoardPlugin>({ name: 'tickets', plugin: { scope: 'project' }, hooks: {}, board: { card: title => `tickets: ${title}` } }) },
   ])
-  assert.deepEqual(await hooks.added(step), [
-    { module: 'github', value: 'told' },
-    { module: 'github', value: 'account' },
-    { module: 'ask', plugin: '@openagt/ask', value: 'ask' },
-  ])
-  assert.deepEqual(await hooks.added(other), [{ module: 'github', value: 'else' }])
+  const cards = (await hooks.on<BoardPlugin>()).flatMap(module => module.board?.card?.('Ship it') ?? [])
+  assert.deepEqual(cards, ['github: Ship it', 'ask: Ship it'])
 })
 
-test('a package that calls what a module adds says what threw, as the loader says it of a handler', () => {
+test('a key or a function no package takes is a type error, also where the module names no type', () => {
+  // @ts-expect-error a misspelled function
+  defineModule<BoardPlugin>({ name: 'tickets', hooks: {}, board: { crad: () => '' } })
+  // @ts-expect-error a misspelled key
+  defineModule<BoardPlugin>({ name: 'tickets', hooks: {}, baord: { card: () => '' } })
+  // @ts-expect-error the type is not named
+  defineModule({ name: 'tickets', hooks: {}, board: { card: () => '' } })
+})
+
+test('a package that calls what a module gives it says what threw, as the loader says it of a handler', () => {
   const errors: HandlerError[] = []
-  hooksOf([], errors).report('tickets', 'step', new Error('the disk is full'))
-  assert.deepEqual(messages(errors), ['tickets step: the disk is full'])
-})
-
-test('a hook refuses a value that is wrong where the module adds it', () => {
-  assert.throws(() => step(''), /A step has a name/)
+  hooksOf([], errors).report('tickets', 'board.card', new Error('the disk is full'))
+  assert.deepEqual(messages(errors), ['tickets board.card: the disk is full'])
 })
 
 test('a plugin is off until its Enabled row is on, in the scope it keeps the row; a core module is always on', async () => {
@@ -123,28 +122,27 @@ test("a question of every module's rows reads each scope's settings once, and on
   const counting: Store = { ...store, read: (scope, path) => (reads.push(`${scope.kind} ${path}`), store.read(scope, path)) }
   const hooks = createHooks(
     [
-      { module: defineModule({ name: 'tickets', plugin: { scope: 'project' }, hooks: {}, adds: [step('tickets')] }), on: true },
-      { module: defineModule({ name: 'queue', plugin: { scope: 'project' }, hooks: {}, adds: [step('queue')] }), on: true },
-      { module: defineModule({ name: 'browser', plugin: { scope: 'project' }, hooks: {}, adds: [step('browser')] }) },
-      { module: defineModule({ name: 'notifications-command', plugin: { scope: 'computer' }, hooks: {}, adds: [step('notifications-command')] }), on: true },
+      { module: defineModule({ name: 'tickets', plugin: { scope: 'project' }, hooks: { 'run.skills': () => [{ name: 'tickets', dir: '/skills/tickets' }] } }), on: true },
+      { module: defineModule({ name: 'queue', plugin: { scope: 'project' }, hooks: { 'run.skills': () => [{ name: 'queue', dir: '/skills/queue' }] } }), on: true },
+      { module: defineModule({ name: 'browser', plugin: { scope: 'project' }, hooks: { 'run.skills': () => [{ name: 'browser', dir: '/skills/browser' }] } }) },
+      { module: defineModule({ name: 'notifications-command', plugin: { scope: 'computer' }, hooks: { 'run.skills': () => [{ name: 'notify', dir: '/skills/notify' }] } }), on: true },
       { module: defineModule({ name: 'discord', plugin: { scope: 'person' }, hooks: { 'app.attention': async () => [] } }), on: true },
     ],
     { store: counting, onError: () => {} },
   )
-  assert.deepEqual((await hooks.added(step, { project: P1 })).map(one => one.value), ['tickets', 'queue', 'notifications-command'])
-  assert.deepEqual(reads.sort(), ['computer settings.json', 'project settings.json'], "discord's row is not read: it gives no step")
+  assert.deepEqual((await hooks.skills({ project: P1 })).map(skill => skill.module), ['tickets', 'queue', 'notifications-command'])
+  assert.deepEqual(reads.sort(), ['computer settings.json', 'project settings.json'], "discord's row is not read: it gives no skill")
   reads.length = 0
   assert.deepEqual((await hooks.on(P1)).map(module => module.name), ['tickets', 'queue', 'notifications-command', 'discord'])
   assert.deepEqual(reads.sort(), ['computer settings.json', 'person settings.json', 'project settings.json'])
 })
 
-test('a run goes without the plugins its options name: none of their steps, skills or items; a core module named there stays on', async () => {
+test('a run goes without the plugins its options name: none of their functions, skills or items; a core module named there stays on', async () => {
   const hooks = hooksOf([
     {
       module: defineModule({
         name: 'github',
         hooks: { 'run.skills': () => [{ name: 'github', dir: '/skills/github', command: 'github' }] },
-        adds: [step('account')],
       }),
     },
     {
@@ -155,40 +153,40 @@ test('a run goes without the plugins its options name: none of their steps, skil
           'run.skills': () => [{ name: 'browser', dir: '/skills/browser', command: 'browser' }],
           'app.attention': () => [{ kind: 'setup', scope: 'project', words: 'Chrome is missing' }],
         },
-        adds: [step('chrome')],
       }),
     },
   ])
   await hooks.setEnabled('browser', true, P1)
   const every = { project: P1, options: {} }
   const without = { project: P1, options: { plugins: { without: ['browser', 'github'] } } }
-  assert.deepEqual((await hooks.added(step, every)).map(one => one.value), ['account', 'chrome'])
-  assert.deepEqual((await hooks.added(step, without)).map(one => one.value), ['account'])
+  const names = async (project: ProjectRef, options: RunOptions) => (await hooks.on(project, options)).map(module => module.name)
+  assert.deepEqual(await names(P1, every.options), ['github', 'browser'])
+  assert.deepEqual(await names(P1, without.options), ['github'])
   assert.deepEqual((await hooks.skills(every)).map(skill => `${skill.module}: ${skill.name}`), ['github: github', 'browser: browser'])
   assert.deepEqual((await hooks.skills(without)).map(skill => skill.name), ['github'])
   assert.deepEqual(await hooks.attention(every), { items: [{ kind: 'setup', scope: 'project', words: 'Chrome is missing', module: 'browser' }], whole: true })
   assert.deepEqual(await hooks.attention(without), { items: [], whole: true })
-  assert.deepEqual((await hooks.added(step, { project: P2, options: {} })).map(one => one.value), ['account'], 'the browser is off in p2')
+  assert.deepEqual(await names(P2, {}), ['github'], 'the browser is off in p2')
   assert.deepEqual((await hooks.skills({ project: P2 }, { every: true })).map(skill => skill.name), ['github', 'browser'], "a clean-up asks every module's skills, a plugin that is off too")
 })
 
-test("a leg goes with the plugins its options name, switched off where it runs: their steps and skills; one it goes without stays off (#2770)", async () => {
+test("a leg goes with the plugins its options name, switched off where it runs: their functions and skills; one it goes without stays off (#2770)", async () => {
   const hooks = hooksOf([
     {
       module: defineModule({
         name: 'replies',
         plugin: { scope: 'project' },
         hooks: { 'run.skills': () => [{ name: 'reply', dir: '/skills/reply', command: 'replies' }] },
-        adds: [step('owed')],
       }),
     },
   ])
   const off = { project: P1, options: {} }
   const going = { project: P1, options: { plugins: { with: ['replies'] } } }
-  assert.deepEqual((await hooks.added(step, off)).map(one => one.value), [], 'off in p1')
-  assert.deepEqual((await hooks.added(step, going)).map(one => one.value), ['owed'])
+  const names = async (options: RunOptions) => (await hooks.on(P1, options)).map(module => module.name)
+  assert.deepEqual(await names(off.options), [], 'off in p1')
+  assert.deepEqual(await names(going.options), ['replies'])
   assert.deepEqual((await hooks.skills(going)).map(skill => skill.name), ['reply'])
-  assert.deepEqual((await hooks.added(step, { project: P1, options: { plugins: { with: ['replies'], without: ['replies'] } } })).map(one => one.value), [])
+  assert.deepEqual(await names({ plugins: { with: ['replies'], without: ['replies'] } }), [])
 })
 
 test('asked about this computer, a plugin kept per project is asked where it is on in a project, and handed the projects it is on in', async () => {
