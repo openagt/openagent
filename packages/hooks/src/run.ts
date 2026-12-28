@@ -211,8 +211,8 @@ export interface ProfilesOptions {
 }
 
 /**
- * What each module found out about a run, by the module's name: one module's steps hand the next
- * what they found (github reads the branch git-branches read back), and the run's record keeps it,
+ * What each package found out about a run, by its module's name: one hands the next what it found
+ * (github reads the branch git-branches read back), and the run's record keeps it,
  * so a resume starts from it. A module's facts are declared here when the module moves onto the hooks.
  */
 export interface RunFacts {
@@ -225,7 +225,7 @@ export interface RunFacts {
 export interface ProjectsFacts {
   /**
    * The folders of the repos the run's project adds beside its own (`ProjectRecord.repos`), found
-   * on this computer or cloned to it at `RunOrder.CLONE`: git-branches copies each into the
+   * on this computer or cloned to it as the run starts: git-branches copies each into the
    * session's folder beside the repos picked for the run, as it copies those.
    */
   beside?: string[]
@@ -246,7 +246,7 @@ export interface GitBranchesFacts {
   /**
    * The copies of the run's repos (`GitBranchesOptions.repos`) made for this start of a run in a
    * project, beside its checkout: the folder they are in, the branch each is on, and the repos
-   * copied now. The agent is told where they are, at `RunOrder.CONTEXT`.
+   * copied now. The agent is told where they are before it starts.
    */
   copies?: { folder: string; branch: string; made: { name: string; from: string }[] }
   /** Every repo the session has a copy of, where its project adds some beside the ones its options name: what its record keeps. */
@@ -377,22 +377,22 @@ export interface RunContext {
   readonly options: RunOptions
   /** What a resume brings; none on the run's first start. */
   readonly resume?: RunInput
-  /** The folder the agent works in, set at `RunOrder.WORKSPACE`. */
+  /** The folder the agent works in, once the run's checkout is made. */
   workspace?: string
-  /** The skills the run's modules give it (`run.skills`), the plugins it goes without left out: linked where it works at `RunOrder.SKILLS`. */
+  /** The skills the run's modules give it (`run.skills`), the plugins it goes without left out: linked where it works. */
   readonly skills: readonly RunSkill[]
-  /** What the steps before `RunOrder.RUN` tell the agent: handed over with the first prompt the run's process sends, after an empty line each. A step gives the text; the pipeline says the plugin it is of. */
+  /** What the steps before the agent starts tell it: handed over with the first prompt the run's process sends, after an empty line each. A step gives the text; sessions says the plugin it is of. */
   readonly context: ToldPart[]
   /**
-   * Variables the run works with, added at `RunOrder.ACCOUNTS`: the account it works as at its git
-   * host, say. Its agent's environment gets them, and so does the run's own git (its checkout's
+   * Variables the run works with, such as those of the account it works as at its git
+   * host. Its agent's environment gets them, and so does the run's own git (its checkout's
    * fetch, its record's push).
    */
   readonly env: Record<string, string>
   /** What each module found out about the run (github's pull request, git-branches' branch): kept on its record. */
   readonly facts: RunFacts
   /**
-   * How the run asks the person, set before `RunOrder.RUN` by the module that asks (ask): a turn
+   * How the run asks the person, set before the agent starts by the module that asks (ask): a turn
    * that ends on a question then ends the run `waiting`, its question waiting for the answer that
    * resumes it. Without it, a turn that asks just ends the run: the person replies with a message.
    */
@@ -420,10 +420,18 @@ export interface RunQuestion extends Question {
   id: string
 }
 
-/** A step of the run pipeline. */
+/**
+ * Where a module's step stands in a run:
+ *
+ * - `start`: the run works as its account, and nothing of it is made yet.
+ * - `before-agent`: the agent starts next. The run's checkout is made and its skills are linked.
+ * - `end`: the run is over, however it ended. Its record is saved, and its checkout reclaimed.
+ */
+export type RunStepPlace = 'start' | 'before-agent' | 'end'
+
+/** What a module does in a run. Steps at the same place run in the distribution's order. */
 export interface RunStep {
-  /** Where it stands: a `RunOrder`, or any number between. */
-  order: number
+  at: RunStepPlace
   /** What it does, in a few words, for the run's log and its errors: "make the worktree". */
   name: string
   run(ctx: RunContext): void | Promise<void>

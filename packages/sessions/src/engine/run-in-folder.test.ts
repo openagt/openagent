@@ -13,7 +13,7 @@ import { readRunLine } from './run-line.js'
 import { runArgs, type SpawnedRun } from './runner.js'
 import { resumeRun, runCommand } from './run.js'
 import { IN_FOLDER_COMMIT_LINE } from './session.js'
-import { fakeGithub, sweptWhenKeptOut, testModules, ticking, wrap } from './run-test-support.js'
+import { fakeGithub, sweptWhenKeptOut, testRun, ticking, wrap } from './run-test-support.js'
 import { git, readUntimedDiary, removeRepo, testRepo } from './test-repo.js'
 
 // A run that works in the project's own folder (#2963), from its command line to its end, on a real
@@ -56,7 +56,7 @@ test("a run in the project's folder edits it where the person left it, commits n
       await writeFile(join(cwd, prompt.includes('more') ? 'more.txt' : 'fixed.txt'), 'fixed\n')
     })
     const now = ticking()
-    const outcome = await runCommand(repo, { prompt: 'fix it', driver, inFolder: true, now, modules: testModules() })
+    const outcome = await runCommand(repo, { prompt: 'fix it', driver, inFolder: true, now, ...testRun() })
     assert.equal(outcome.status, 'done')
     const own = worktreePath(repo, outcome.id)
     assert.deepEqual([driver.starts[0]?.cwd, driver.starts[0]?.skillsFolder], [repo, own])
@@ -74,7 +74,7 @@ test("a run in the project's folder edits it where the person left it, commits n
     const start = (await readUntimedDiary(repo, outcome.id)).find(line => line.kind === 'start')
     assert.match(JSON.stringify(start), /You work in the project's own folder/)
 
-    await resumeRun(repo, { id: outcome.id, text: 'and more', driver, now, modules: testModules() })
+    await resumeRun(repo, { id: outcome.id, text: 'and more', driver, now, ...testRun() })
     assert.equal(driver.starts[1]?.cwd, repo)
     const left = ' M README.md\n?? fixed.txt\n?? more.txt\n'
     assert.equal((await state())[0], left)
@@ -84,7 +84,7 @@ test("a run in the project's folder edits it where the person left it, commits n
     assert.equal((await state())[0], left)
 
     // Its own folder there again, the run is deleted.
-    await resumeRun(repo, { id: outcome.id, text: 'and more', driver, now, modules: testModules() })
+    await resumeRun(repo, { id: outcome.id, text: 'and more', driver, now, ...testRun() })
     assert.equal(await exists(own), true)
     await host.delete!(ref)
     assert.equal(await exists(own), false)
@@ -100,7 +100,7 @@ test("a run in the project's folder edits it where the person left it, commits n
 test("a run in the project's folder at Commit is told to commit only its own changes, on the branch the folder is on", async () => {
   const repo = await busyRepo()
   try {
-    const outcome = await runCommand(repo, { prompt: 'fix it', publish: 'commit', driver: workingDriver(async () => {}), inFolder: true, now: ticking(), modules: testModules() })
+    const outcome = await runCommand(repo, { prompt: 'fix it', publish: 'commit', driver: workingDriver(async () => {}), inFolder: true, now: ticking(), ...testRun() })
     const start = (await readUntimedDiary(repo, outcome.id)).find(line => line.kind === 'start')
     assert.equal(start?.['added'], IN_FOLDER_COMMIT_LINE)
     assert.match(IN_FOLDER_COMMIT_LINE, /none of the person's/)
@@ -129,7 +129,7 @@ test("two runs in the project's folder at once: a message to one reaches it alon
           }),
           inFolder: true,
           now,
-          modules: testModules(),
+          ...testRun(),
         }),
       ),
     )
@@ -145,10 +145,10 @@ test("a run in the project's folder needs no account of OpenAgent's at the git h
   const repo = await busyRepo()
   try {
     const driver = workingDriver(async () => {})
-    const outcome = await runCommand(repo, { prompt: 'fix it', driver, inFolder: true, now: ticking(), modules: testModules({ github: fakeGithub({}) }) })
+    const outcome = await runCommand(repo, { prompt: 'fix it', driver, inFolder: true, now: ticking(), ...testRun({ github: fakeGithub({}) }) })
     assert.equal(outcome.status, 'done')
     await assert.rejects(async () => {
-      const own = await runCommand(repo, { prompt: 'fix it', driver, now: ticking(), modules: testModules({ github: fakeGithub({}) }) })
+      const own = await runCommand(repo, { prompt: 'fix it', driver, now: ticking(), ...testRun({ github: fakeGithub({}) }) })
       if (own.status === 'failed') throw new Error(own.detail)
     }, /no GitHub account/, 'one on a branch of its own does')
   } finally {

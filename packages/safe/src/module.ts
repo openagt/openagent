@@ -1,5 +1,5 @@
 import { rm } from 'node:fs/promises'
-import { RunOrder, defineModule, type AttentionItem, type ModuleDefinition, type RunContext } from '@openagt/hooks'
+import { defineModule, type AttentionItem, type ModuleDefinition, type RunContext } from '@openagt/hooks'
 import { VM_ADDRESS } from './address.js'
 import { readSafety, safetyPath, type Safety } from './safety.js'
 
@@ -16,7 +16,7 @@ export const module: ModuleDefinition = defineModule({
   plugin: { scope: 'computer', label: 'Safe', about: 'Beta. Keep your agents away from your own accounts: Safe Mode, and a VM they run in.' },
   hooks: {
     'app.attention': args => (args.project === undefined ? hint() : []),
-    'run.step': [{ order: RunOrder.CONTEXT, name: "say where the VM's servers open", run: sayVmAddress }],
+    'run.step': [{ at: 'before-agent', name: "say where the VM's servers open", run: sayVmAddress }],
     'cli.command': [{ name: 'vm', about: 'The virtual machine your agents run in: say how it is, set it up, start, stop, resize or delete it. `openagent vm --help` says how.', run: async argv => (await import('./command.js')).runVmCommand(argv) }],
     'app.uninstall': {
       check: async () => uninstallRefusal(readSafety()),

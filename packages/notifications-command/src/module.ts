@@ -1,5 +1,5 @@
 import { homedir } from 'node:os'
-import { defineModule, RunOrder, type ModuleDefinition, type RunContext } from '@openagt/hooks'
+import { defineModule, type ModuleDefinition, type RunContext } from '@openagt/hooks'
 import { NOTIFY_COMMAND } from './command.js'
 import { newsOf, runCommandFor } from './notify.js'
 
@@ -19,9 +19,9 @@ export function notificationsCommand(opts: { timeoutMs?: number } = {}): ModuleD
     plugin: { scope: 'computer', label: 'Notification command', about: 'Runs a command of yours when something waits on you.' },
     hooks: {
       'run.step': [
-        { order: RunOrder.CLONE, name: 'note the pull request the run starts with', run: ctx => void atStart.set(ctx, ctx.facts.github?.pr?.url) },
+        { at: 'start', name: 'note the pull request the run starts with', run: ctx => void atStart.set(ctx, ctx.facts.github?.pr?.url) },
         {
-          order: RunOrder.NOTIFY,
+          at: 'end',
           name: "run the person's command",
           async run(ctx) {
             const pr = ctx.facts.github?.pr

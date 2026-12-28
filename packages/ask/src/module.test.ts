@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { RunOrder, type AttentionItem, type RunQuestion, type WaitingRun } from '@openagt/hooks'
+import { type AttentionItem, type RunQuestion, type WaitingRun } from '@openagt/hooks'
 import { fakeApp, fakeRun } from '@openagt/hooks/testing'
 import ask, { NEEDS_ANSWER, PERSON_ANSWERS } from './module.js'
 
@@ -20,7 +20,7 @@ test('a plugin kept per project; its skill goes to an agent that has no question
 
 test("its step, before the agent's turns, has the run ask: a message ending on the block is a question", async () => {
   const [step] = ask.hooks['run.step']!
-  assert.ok(step && step.order < RunOrder.RUN)
+  assert.ok(step?.at === 'before-agent')
   const ctx = fakeRun()
   await step.run(ctx)
   assert.equal(ctx.asking?.questionIn('Done.'), undefined)

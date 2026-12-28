@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { mkdtemp, readFile, realpath, rm } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createHooks, RunOrder, type ProjectRef, type PullRequest, type RunOutcome } from '@openagt/hooks'
+import { createHooks, type ProjectRef, type PullRequest, type RunOutcome } from '@openagt/hooks'
 import { fakeRun, memoryStore } from '@openagt/hooks/testing'
 import { NOTIFY_COMMAND, notificationsCommand } from './module.js'
 
@@ -20,10 +20,10 @@ test('a plugin kept per computer, off until a person switches it on: its steps a
   assert.deepEqual(await createHooks([{ module }], { store }).steps({ options: {} }), [])
   const on = await createHooks([{ module, on: true }], { store }).steps({ options: {} })
   assert.deepEqual(
-    on.map(step => [step.order, step.name]),
+    on.map(step => [step.at, step.name]),
     [
-      [RunOrder.CLONE, 'note the pull request the run starts with'],
-      [RunOrder.NOTIFY, "run the person's command"],
+      ['start', 'note the pull request the run starts with'],
+      ['end', "run the person's command"],
     ],
   )
 })

@@ -4,7 +4,7 @@ import { readFile, stat, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { appendInbox, takeInbox, FakeDriver, promptSent } from '@openagt/agent-driver'
 import { appendDiary, findRun, readDiary } from '../record-store.js'
-import { defineModule, enabledSetting, RunOrder, settingsIn, splitParts, type Driver, type DriverSession, type DriverModel, type DriverPromptOptions, type DriverStartOptions, type PartLength, type PromptLine } from '@openagt/hooks'
+import { defineModule, enabledSetting, settingsIn, splitParts, type Driver, type DriverSession, type DriverModel, type DriverPromptOptions, type DriverStartOptions, type PartLength, type PromptLine } from '@openagt/hooks'
 import { localStore } from '@openagt/local-data'
 import { worktreePath } from '@openagt/git-branches'
 import { inboxPath } from './live-card.js'
@@ -13,7 +13,7 @@ import { resumeRun, runCommand } from './run.js'
 import { AFRESH_NOTICE, earlierWorkLine, NO_LEVEL_LINE, PUBLISH_LINES, STOPPED_DETAIL } from './session.js'
 import { recordRun, runnerMark } from './records.js'
 import { readUntimedDiary, removeRepo, testRepo } from './test-repo.js'
-import { NOW, fakeGitHost, fakeGithub, wrap, QUESTION, committingDriver, ticking, testModules, type GitHost } from './run-test-support.js'
+import { NOW, fakeGitHost, fakeGithub, wrap, QUESTION, committingDriver, ticking, testRun, type GitHost } from './run-test-support.js'
 
 
 // A run after its first turn, on a real repository with the agent faked: stopped by a signal, ended
@@ -53,7 +53,7 @@ test('a signal to the run\'s process stops it: the agent asked to end its turn, 
   try {
     let prompted!: () => void
     const started = new Promise<void>(resolve => (prompted = resolve))
-    const running = runCommand(repo, { prompt: '/work-queue', model: 'opus', driver: patientDriver('stop', () => prompted()), now: () => NOW, modules: testModules() })
+    const running = runCommand(repo, { prompt: '/work-queue', model: 'opus', driver: patientDriver('stop', () => prompted()), now: () => NOW, ...testRun() })
     await started
     const pressed = Date.now()
     process.kill(process.pid, 'SIGINT') // what a dashboard's Stop sends; this test's own process has the run's handler
@@ -77,7 +77,7 @@ test('a second signal ends an agent that does not stop: the session killed, the 
   try {
     let prompted!: () => void
     const started = new Promise<void>(resolve => (prompted = resolve))
-    const running = runCommand(repo, { prompt: '/work-queue', model: 'opus', driver: patientDriver('signal', () => prompted()), now: () => NOW, modules: testModules() })
+    const running = runCommand(repo, { prompt: '/work-queue', model: 'opus', driver: patientDriver('signal', () => prompted()), now: () => NOW, ...testRun() })
     await started
     const pressed = Date.now()
     process.kill(process.pid, 'SIGINT')
@@ -113,7 +113,7 @@ test('a run stopped before its agent took its prompt, continued with a message, 
         return new FakeDriver({ turns: [] }).start(opts)
       },
     }
-    const running = runCommand(repo, { prompt: 'Redesign the checkout page', driver: slow, now: () => NOW, modules: testModules() })
+    const running = runCommand(repo, { prompt: 'Redesign the checkout page', driver: slow, now: () => NOW, ...testRun() })
     await started
     process.kill(process.pid, 'SIGINT')
     const first = await running
@@ -129,7 +129,7 @@ test('a run stopped before its agent took its prompt, continued with a message, 
         return fake
       },
     }
-    const second = await resumeRun(repo, { id: first.id, text: 'Use the new colours', driver: going, now: () => NOW, modules: testModules() })
+    const second = await resumeRun(repo, { id: first.id, text: 'Use the new colours', driver: going, now: () => NOW, ...testRun() })
     assert.equal(second.status, 'done')
     assert.deepEqual(sent, [promptSent('Redesign the checkout page\n\nUse the new colours', {})], 'no earlier conversation said gone: it had none')
   } finally {
@@ -163,7 +163,7 @@ test('a message a stopped run never read is not sent when the run is continued: 
         }
       },
     }
-    const running = runCommand(repo, { prompt: '/work-queue', driver: working, now: () => NOW, modules: testModules() })
+    const running = runCommand(repo, { prompt: '/work-queue', driver: working, now: () => NOW, ...testRun() })
     await started
     process.kill(process.pid, 'SIGINT')
     const first = await running
@@ -178,7 +178,7 @@ test('a message a stopped run never read is not sent when the run is continued: 
         return fake
       },
     }
-    const second = await resumeRun(repo, { id: first.id, text: 'go on', driver: going, now: () => NOW, modules: testModules() })
+    const second = await resumeRun(repo, { id: first.id, text: 'go on', driver: going, now: () => NOW, ...testRun() })
     assert.equal(second.status, 'done')
     assert.deepEqual(sent.map(prompt => prompt.split('\n')[0]), ['go on'])
   } finally {
@@ -189,12 +189,12 @@ test('a message a stopped run never read is not sent when the run is continued: 
 test('what was said to a run while none of its processes worked goes on in the order it came; on its question, a message queued for later waits behind the answer', async () => {
   const repo = await testRepo()
   try {
-    const first = await runCommand(repo, { prompt: '/work-queue', driver: new FakeDriver({ turns: [{ text: QUESTION }], sessionId: 's-ask' }), now: () => NOW, modules: testModules() })
+    const first = await runCommand(repo, { prompt: '/work-queue', driver: new FakeDriver({ turns: [{ text: QUESTION }], sessionId: 's-ask' }), now: () => NOW, ...testRun() })
     assert.equal(first.status, 'waiting')
     const waiting = waitingPath(repo, first.id)
     // Queued for later while the question waits: nothing goes on with it alone.
     await appendInbox(waiting, { kind: 'message', text: 'and the docs', id: 'm1', later: true })
-    const idle = await resumeRun(repo, { id: first.id, inbox: true, driver: new FakeDriver({}), now: () => NOW, modules: testModules() })
+    const idle = await resumeRun(repo, { id: first.id, inbox: true, driver: new FakeDriver({}), now: () => NOW, ...testRun() })
     assert.equal(idle.status, 'waiting')
     assert.equal((await findRun(repo, first.id))?.status, 'waiting', 'the question still waits')
     // The answer comes: it goes first, the queued message after it, then what came after both.
@@ -209,7 +209,7 @@ test('what was said to a run while none of its processes worked goes on in the o
         return fake
       },
     }
-    const second = await resumeRun(repo, { id: first.id, inbox: true, driver: going, now: () => NOW, modules: testModules() })
+    const second = await resumeRun(repo, { id: first.id, inbox: true, driver: going, now: () => NOW, ...testRun() })
     assert.equal(second.status, 'done')
     assert.deepEqual(sent.map(prompt => prompt.split('\n')[0]), ['You paused to ask: "Ship it?". The user chose: Approve. Continue with that decision.', 'and the docs', 'then the tests'])
     assert.deepEqual(await takeInbox(waiting), [], 'all taken')
@@ -223,7 +223,7 @@ test('a run whose last turn asked ends waiting and keeps its checkout; the answe
   try {
     // First session: the agent asks. Second session, resumed by the recorded id: it finishes.
     const asking = new FakeDriver({ turns: [{ text: QUESTION }], sessionId: 's-ask' })
-    const first = await runCommand(repo, { prompt: '/work-queue', model: 'opus', driver: asking, host: 'this-box', pid: 4242, now: () => NOW, modules: testModules() })
+    const first = await runCommand(repo, { prompt: '/work-queue', model: 'opus', driver: asking, host: 'this-box', pid: 4242, now: () => NOW, ...testRun() })
     assert.equal(first.status, 'waiting')
     assert.deepEqual(first.checkout, { reclaimed: false, reason: 'waiting' })
     assert.equal(await stat(worktreePath(repo, first.id)).then(() => true, () => false), true, 'the checkout waits for the answer')
@@ -253,7 +253,7 @@ test('a run whose last turn asked ends waiting and keeps its checkout; the answe
         return new FakeDriver({ turns: [{ text: 'Shipped.' }], sessionId: 's-ask' }).start(opts)
       },
     }
-    const second = await resumeRun(repo, { id: first.id, answer: 'Approve', driver: finishing, host: 'this-box', pid: 4243, now: () => new Date(NOW.getTime() + 3_600_000), modules: testModules() })
+    const second = await resumeRun(repo, { id: first.id, answer: 'Approve', driver: finishing, host: 'this-box', pid: 4243, now: () => new Date(NOW.getTime() + 3_600_000), ...testRun() })
     assert.equal(resumedWith, 's-ask', 'the session resumes by the id the record carries')
     assert.equal(second.id, first.id, 'the same run')
     assert.match(questionAtResume, /^name: ask$/m, 'a kept checkout is given the links a new one gets before the agent goes on')
@@ -276,11 +276,11 @@ test('a run whose last turn asked ends waiting and keeps its checkout; the answe
 test('a resumed run whose coding agent cannot start is recorded failed, not as the end its kept checkout had before', async () => {
   const repo = await testRepo()
   try {
-    const first = await runCommand(repo, { prompt: '/work-queue', driver: new FakeDriver({ turns: [{ text: QUESTION }], sessionId: 's-ask' }), now: () => NOW, modules: testModules() })
+    const first = await runCommand(repo, { prompt: '/work-queue', driver: new FakeDriver({ turns: [{ text: QUESTION }], sessionId: 's-ask' }), now: () => NOW, ...testRun() })
     assert.equal(first.status, 'waiting')
     const dying: Driver = { id: 'fake', start: async () => { throw new Error('codex: not installed') } }
     const later = new Date(NOW.getTime() + 60_000)
-    const second = await resumeRun(repo, { id: first.id, answer: 'Approve', driver: dying, now: () => later, modules: testModules() })
+    const second = await resumeRun(repo, { id: first.id, answer: 'Approve', driver: dying, now: () => later, ...testRun() })
     assert.equal(second.status, 'failed')
     const card = await findRun(repo, first.id)
     assert.equal(card?.status, 'failed', 'the record says how this leg ended')
@@ -297,14 +297,14 @@ test('a question asked with the agent’s own tool ends the run waiting as a wri
     // As Claude Code's AskUserQuestion: the agent said a sentence, and the driver stopped the turn on its question.
     const question = { title: 'Which colour?', header: 'Colour', options: [{ id: 'opt:0', label: 'Blue' }, { id: 'opt:1', label: 'Green', detail: 'Light green' }], recommended: 'opt:0' }
     const asking = new FakeDriver({ turns: [{ text: 'One thing first.', question }], sessionId: 's-tool' })
-    const first = await runCommand(repo, { prompt: 'Make the background light', driver: asking, now: () => NOW, modules: testModules() })
+    const first = await runCommand(repo, { prompt: 'Make the background light', driver: asking, now: () => NOW, ...testRun() })
     assert.equal(first.status, 'waiting')
     const diary = await readUntimedDiary(repo, first.id)
     assert.deepEqual(diary.find(l => l.kind === 'question'), { kind: 'question', ...question })
     assert.deepEqual(diary.at(-1), { kind: 'ended', status: 'waiting' })
 
     const finishing = new FakeDriver({ turns: [{ text: 'Made it green.' }], sessionId: 's-tool' })
-    const second = await resumeRun(repo, { id: first.id, answer: 'Green', driver: finishing, now: () => NOW, modules: testModules() })
+    const second = await resumeRun(repo, { id: first.id, answer: 'Green', driver: finishing, now: () => NOW, ...testRun() })
     assert.equal(second.status, 'done')
     const resumed = (await readUntimedDiary(repo, first.id)).filter(l => l.kind === 'start').at(-1)
     assert.equal(resumed?.['prompt'], 'You paused to ask: "Which colour?". The user chose: Green. Continue with that decision.')
@@ -318,14 +318,14 @@ test('a run that goes without ask waits on nothing its agent asks: its turn ends
   try {
     // A question asked with the agent's own tool is still how its turn ended: the diary has it.
     const question = { title: 'Which colour?', options: [{ id: 'opt:0', label: 'Blue' }] }
-    const tool = await runCommand(repo, { prompt: '/paint', driver: new FakeDriver({ turns: [{ text: 'One thing first.', question }] }), now: () => NOW, modules: testModules(), pluginsWithout: ['ask'] })
+    const tool = await runCommand(repo, { prompt: '/paint', driver: new FakeDriver({ turns: [{ text: 'One thing first.', question }] }), now: () => NOW, ...testRun(), pluginsWithout: ['ask'] })
     assert.equal(tool.status, 'done')
     assert.deepEqual(tool.checkout, { reclaimed: false, reason: 'next-message' })
     const diary = await readUntimedDiary(repo, tool.id)
     assert.deepEqual(diary.find(l => l.kind === 'question'), { kind: 'question', ...question })
     assert.deepEqual(diary.at(-1), { kind: 'ended', status: 'done' })
     // A block the agent wrote is words, where no module reads one.
-    const written = await runCommand(repo, { prompt: '/plan', driver: new FakeDriver({ turns: [{ text: QUESTION }] }), now: () => new Date(NOW.getTime() + 60_000), modules: testModules(), pluginsWithout: ['ask'] })
+    const written = await runCommand(repo, { prompt: '/plan', driver: new FakeDriver({ turns: [{ text: QUESTION }] }), now: () => new Date(NOW.getTime() + 60_000), ...testRun(), pluginsWithout: ['ask'] })
     assert.equal(written.status, 'done')
     assert.equal((await readUntimedDiary(repo, written.id)).some(l => l.kind === 'question'), false)
   } finally {
@@ -338,7 +338,7 @@ test('a resumed run whose conversation its coding agent no longer has goes on in
   try {
     const gitHost = fakeGitHost('agent-fix-it')
     gitHost.open()
-    const first = await runCommand(repo, { prompt: '/fix-it', driver: committingDriver(), now: () => NOW, modules: testModules({ gitHost }) })
+    const first = await runCommand(repo, { prompt: '/fix-it', driver: committingDriver(), now: () => NOW, ...testRun({ gitHost }) })
     assert.equal(first.status, 'done')
     assert.equal((await findRun(repo, first.id))?.caller?.['sessionId'], 's-1')
 
@@ -351,7 +351,7 @@ test('a resumed run whose conversation its coding agent no longer has goes on in
         return fake
       },
     }
-    const second = await resumeRun(repo, { id: first.id, text: '/reply a comment came', driver: forgetful, now: () => NOW, modules: testModules({ gitHost }) })
+    const second = await resumeRun(repo, { id: first.id, text: '/reply a comment came', driver: forgetful, now: () => NOW, ...testRun({ gitHost }) })
     assert.equal(second.id, first.id, 'the same run')
     assert.equal(second.status, 'done')
     const pointer = earlierWorkLine(first.id, { url: 'https://example.com/x/y/pull/12' })
@@ -375,10 +375,10 @@ test('a resumed run whose conversation its coding agent no longer has goes on in
 test('a conversation that starts afresh is told where its earlier work is, then each part it was told before: the record says each apart', async () => {
   const repo = await testRepo()
   try {
-    const tells = defineModule({ name: 'tells', hooks: { 'run.step': [{ order: RunOrder.CONTEXT, name: 'tell', run: ctx => void ctx.context.push({ text: 'OpenAgent brings you new comments.' }) }] } })
-    const modules = () => testModules({ also: [tells] })
-    const first = await runCommand(repo, { prompt: 'Fix the typo', driver: new FakeDriver({ turns: [{ text: 'Done.' }], sessionId: 's-1' }), now: () => NOW, modules: modules() })
-    await resumeRun(repo, { id: first.id, text: 'Go on', driver: new FakeDriver({ turns: [{ text: 'Done again.' }], sessionId: 's-2', gone: ['s-1'] }), now: () => NOW, modules: modules() })
+    const tells = defineModule({ name: 'tells', hooks: { 'run.step': [{ at: 'before-agent' as const, name: 'tell', run: ctx => void ctx.context.push({ text: 'OpenAgent brings you new comments.' }) }] } })
+    const modules = () => testRun({ also: [tells] })
+    const first = await runCommand(repo, { prompt: 'Fix the typo', driver: new FakeDriver({ turns: [{ text: 'Done.' }], sessionId: 's-1' }), now: () => NOW, ...modules() })
+    await resumeRun(repo, { id: first.id, text: 'Go on', driver: new FakeDriver({ turns: [{ text: 'Done again.' }], sessionId: 's-2', gone: ['s-1'] }), now: () => NOW, ...modules() })
     const start = (await readUntimedDiary(repo, first.id)).filter(l => l.kind === 'start').at(-1)!
     assert.deepEqual(splitParts(start['attached'] as string, start['attachedParts'] as PartLength[]), [{ text: earlierWorkLine(first.id, undefined) }, { text: 'OpenAgent brings you new comments.' }])
   } finally {
@@ -389,7 +389,7 @@ test('a conversation that starts afresh is told where its earlier work is, then 
 test('a resumed run whose record names no conversation goes on in a fresh one the same way', async () => {
   const repo = await testRepo()
   try {
-    const first = await runCommand(repo, { prompt: '/work-queue', driver: new FakeDriver({ turns: [{ text: 'Done.' }] }), now: () => NOW, modules: testModules() })
+    const first = await runCommand(repo, { prompt: '/work-queue', driver: new FakeDriver({ turns: [{ text: 'Done.' }] }), now: () => NOW, ...testRun() })
     const card = await findRun(repo, first.id)
     delete card!.caller!['sessionId']
     await recordRun(repo, card!, (await readDiary(repo, first.id))!)
@@ -405,7 +405,7 @@ test('a resumed run whose record names no conversation goes on in a fresh one th
         return fake
       },
     }
-    const second = await resumeRun(repo, { id: first.id, text: 'one more thing', driver: fresh, now: () => NOW, modules: testModules() })
+    const second = await resumeRun(repo, { id: first.id, text: 'one more thing', driver: fresh, now: () => NOW, ...testRun() })
     assert.equal(second.status, 'done')
     assert.equal(resumedWith, undefined)
     assert.deepEqual(sent, [promptSent('one more thing', { attached: [{ text: earlierWorkLine(first.id, undefined) }] })])
@@ -428,9 +428,9 @@ test("a plugin's steps get each leg of a run as it starts and as it ends, its pu
       plugin: { scope: 'computer' },
       hooks: {
         'run.step': [
-          { order: RunOrder.CLONE, name: 'note the start', run: ctx => void seen.push(`start|${ctx.facts.github?.pr?.url ?? ''}`) },
+          { at: 'start' as const, name: 'note the start', run: ctx => void seen.push(`start|${ctx.facts.github?.pr?.url ?? ''}`) },
           {
-            order: RunOrder.NOTIFY,
+            at: 'end' as const,
             name: 'note the end',
             run: ctx => {
               const end = ctx.outcome
@@ -442,27 +442,27 @@ test("a plugin's steps get each leg of a run as it starts and as it ends, its pu
     })
     const settings = settingsIn(localStore())
     await settings.set(enabledSetting('notes-the-run', 'computer', false), true)
-    const modules = (gitHost?: GitHost) => testModules({ ...(gitHost ? { gitHost } : {}), also: [plugin] })
+    const modules = (gitHost?: GitHost) => testRun({ ...(gitHost ? { gitHost } : {}), also: [plugin] })
 
     const asking = new FakeDriver({ turns: [{ text: QUESTION }], sessionId: 's-ask' })
-    const first = await runCommand(repo, { prompt: '/work-queue', driver: asking, now: () => NOW, modules: modules() })
+    const first = await runCommand(repo, { prompt: '/work-queue', driver: asking, now: () => NOW, ...modules() })
     assert.equal(first.status, 'waiting')
     assert.deepEqual(seen.splice(0), ['start|', 'end|waiting|Ship it?||repo|/work-queue'])
 
     const gitHost = fakeGitHost('agent-fix-it')
     gitHost.open()
-    const second = await resumeRun(repo, { id: first.id, answer: 'Approve', driver: committingDriver(), now: () => NOW, modules: modules(gitHost) })
+    const second = await resumeRun(repo, { id: first.id, answer: 'Approve', driver: committingDriver(), now: () => NOW, ...modules(gitHost) })
     assert.equal(second.status, 'done')
     assert.deepEqual(seen.splice(0), ['start|', 'end|done||https://example.com/x/y/pull/12|repo|/work-queue'], "the run's first prompt, not the answer that continued it")
 
     // Continued again: this leg starts with the pull request the last one opened.
-    const third = await resumeRun(repo, { id: first.id, text: 'one more thing', driver: new FakeDriver({ turns: [{ text: 'Done.' }] }), now: () => NOW, modules: modules(gitHost) })
+    const third = await resumeRun(repo, { id: first.id, text: 'one more thing', driver: new FakeDriver({ turns: [{ text: 'Done.' }] }), now: () => NOW, ...modules(gitHost) })
     assert.equal(third.status, 'done')
     assert.deepEqual(seen.splice(0), ['start|https://example.com/x/y/pull/12', 'end|done||https://example.com/x/y/pull/12|repo|/work-queue'])
 
     // Switched off on this computer, its steps are no run's, whatever the run's end.
     await settings.set(enabledSetting('notes-the-run', 'computer', false), false)
-    const fourth = await runCommand(repo, { prompt: '/work-queue', driver: new FakeDriver({ turns: [{ text: QUESTION }], sessionId: 's-ask-2' }), now: () => new Date(NOW.getTime() + 60_000), modules: modules() })
+    const fourth = await runCommand(repo, { prompt: '/work-queue', driver: new FakeDriver({ turns: [{ text: QUESTION }], sessionId: 's-ask-2' }), now: () => new Date(NOW.getTime() + 60_000), ...modules() })
     assert.equal(fourth.status, 'waiting')
     assert.deepEqual(seen, [])
   } finally {
@@ -476,23 +476,23 @@ test('a run that opens another pull request keeps the one before among its earli
     // Whatever the run's branch, the request the git host has for it now.
     let request = { number: 12, url: 'https://example.com/x/y/pull/12' }
     const gitHost: GitHost = { requestOfBranch: async () => request }
-    const first = await runCommand(repo, { prompt: 'fix it', driver: committingDriver(), now: () => NOW, modules: testModules({ gitHost }) })
+    const first = await runCommand(repo, { prompt: 'fix it', driver: committingDriver(), now: () => NOW, ...testRun({ gitHost }) })
     assert.equal(first.status, 'done')
     assert.equal((await findRun(repo, first.id))?.caller?.['earlierPrs'], undefined, 'one request has no earlier one')
 
     request = { number: 13, url: 'https://example.com/x/y/pull/13' }
-    await resumeRun(repo, { id: first.id, text: 'move it to a new branch', driver: new FakeDriver({ turns: [{ text: 'Moved.' }] }), now: () => NOW, modules: testModules({ gitHost }) })
+    await resumeRun(repo, { id: first.id, text: 'move it to a new branch', driver: new FakeDriver({ turns: [{ text: 'Moved.' }] }), now: () => NOW, ...testRun({ gitHost }) })
     const moved = await findRun(repo, first.id)
     assert.deepEqual(moved?.pr, request)
     assert.deepEqual(moved?.caller?.['earlierPrs'], [{ number: 12, url: 'https://example.com/x/y/pull/12' }])
 
     // The same request again: nothing new among the earlier ones.
-    await resumeRun(repo, { id: first.id, text: 'one more thing', driver: new FakeDriver({ turns: [{ text: 'Done.' }] }), now: () => NOW, modules: testModules({ gitHost }) })
+    await resumeRun(repo, { id: first.id, text: 'one more thing', driver: new FakeDriver({ turns: [{ text: 'Done.' }] }), now: () => NOW, ...testRun({ gitHost }) })
     assert.deepEqual((await findRun(repo, first.id))?.caller?.['earlierPrs'], [{ number: 12, url: 'https://example.com/x/y/pull/12' }])
 
     // The work moved back to the first branch: its request is the run's again, and no earlier one.
     request = { number: 12, url: 'https://example.com/x/y/pull/12' }
-    await resumeRun(repo, { id: first.id, text: 'back to the first branch', driver: new FakeDriver({ turns: [{ text: 'Back.' }] }), now: () => NOW, modules: testModules({ gitHost }) })
+    await resumeRun(repo, { id: first.id, text: 'back to the first branch', driver: new FakeDriver({ turns: [{ text: 'Back.' }] }), now: () => NOW, ...testRun({ gitHost }) })
     const back = await findRun(repo, first.id)
     assert.deepEqual(back?.pr, request)
     assert.deepEqual(back?.caller?.['earlierPrs'], [{ number: 13, url: 'https://example.com/x/y/pull/13' }])
@@ -513,7 +513,7 @@ test('a line already in the inbox when the turn ends becomes the next turn of th
         })
       },
     }
-    const outcome = await runCommand(repo, { prompt: '/work-queue', model: 'opus', publish: 'commit', driver: chatty, now: () => NOW, modules: testModules() })
+    const outcome = await runCommand(repo, { prompt: '/work-queue', model: 'opus', publish: 'commit', driver: chatty, now: () => NOW, ...testRun() })
     assert.equal(outcome.status, 'done')
     const diary = await readUntimedDiary(repo, outcome.id)
     assert.deepEqual(diary.filter(l => l.kind === 'start').map(l => l['prompt']), ['/work-queue', 'also add a test'])
@@ -538,8 +538,8 @@ test("on a machine shared by a team, each message's start says who sent it: the 
         })
       },
     }
-    const outcome = await runCommand(repo, { prompt: 'Fix the typo', startedFor: suleiman, driver: chatty, now: () => NOW, modules: testModules() })
-    await resumeRun(repo, { id: outcome.id, text: 'Thanks.', by: rom, driver: new FakeDriver({ turns: [{ text: 'Welcome.' }] }), now: () => NOW, modules: testModules() })
+    const outcome = await runCommand(repo, { prompt: 'Fix the typo', startedFor: suleiman, driver: chatty, now: () => NOW, ...testRun() })
+    await resumeRun(repo, { id: outcome.id, text: 'Thanks.', by: rom, driver: new FakeDriver({ turns: [{ text: 'Welcome.' }] }), now: () => NOW, ...testRun() })
     const starts = (await readUntimedDiary(repo, outcome.id)).filter(l => l.kind === 'start')
     assert.deepEqual(starts.map(l => l['by']), [{ login: 'suleimansh', name: 'Suleiman Shahbari' }, rom, rom])
   } finally {
@@ -551,9 +551,9 @@ test("a run a scheduler's row starts is the scheduler's, for whose comment calle
   const repo = await testRepo()
   try {
     const found = 'The scheduler starts this command when its check prints something.\nYou are called on issue #7:\n- @brillout commented:\nFix it.\n\nPlease.'
-    const told = defineModule({ name: 'tells', hooks: { 'run.step': [{ order: RunOrder.CONTEXT, name: 'tell', run: ctx => void ctx.context.push({ text: 'OpenAgent brings you new comments.' }) }] } })
-    const outcome = await runCommand(repo, { prompt: '/reply', attached: found, row: 'reply', calledBy: 'brillout', driver: new FakeDriver({ turns: [{ text: 'Replied.' }] }), now: () => NOW, modules: testModules({ also: [told] }) })
-    await resumeRun(repo, { id: outcome.id, text: 'New on your pull request', row: 'reply', driver: new FakeDriver({ turns: [{ text: 'Done.' }] }), now: () => NOW, modules: testModules() })
+    const told = defineModule({ name: 'tells', hooks: { 'run.step': [{ at: 'before-agent' as const, name: 'tell', run: ctx => void ctx.context.push({ text: 'OpenAgent brings you new comments.' }) }] } })
+    const outcome = await runCommand(repo, { prompt: '/reply', attached: found, row: 'reply', calledBy: 'brillout', driver: new FakeDriver({ turns: [{ text: 'Replied.' }] }), now: () => NOW, ...testRun({ also: [told] }) })
+    await resumeRun(repo, { id: outcome.id, text: 'New on your pull request', row: 'reply', driver: new FakeDriver({ turns: [{ text: 'Done.' }] }), now: () => NOW, ...testRun() })
     const starts = (await readUntimedDiary(repo, outcome.id)).filter(l => l.kind === 'start')
     assert.deepEqual(starts.map(l => l['by']), [{ openagent: 'scheduler', row: 'reply', for: 'brillout' }, { openagent: 'scheduler', row: 'reply' }])
     // What its check found is named apart from what the modules hand the agent after it: the page shows it alone.
@@ -569,12 +569,12 @@ test("a resume a row asks for with its plugin goes with that plugin, switched of
   const repo = await testRepo()
   try {
     const legs: string[] = []
-    const replies = defineModule({ name: 'replies', plugin: { scope: 'project' }, hooks: { 'run.step': [{ order: RunOrder.CONTEXT, name: 'owed', run: ctx => void legs.push(ctx.resume?.text ?? ctx.prompt) }] } })
-    const modules = () => testModules({ also: [replies] })
-    const outcome = await runCommand(repo, { prompt: 'Fix the typo', driver: new FakeDriver({ turns: [{ text: 'Fixed.' }] }), now: () => NOW, modules: modules() })
-    await resumeRun(repo, { id: outcome.id, text: 'Wrong place', row: 'reply', plugin: 'replies', driver: new FakeDriver({ turns: [{ text: 'Moved.' }] }), now: () => NOW, modules: modules() })
+    const replies = defineModule({ name: 'replies', plugin: { scope: 'project' }, hooks: { 'run.step': [{ at: 'before-agent' as const, name: 'owed', run: ctx => void legs.push(ctx.resume?.text ?? ctx.prompt) }] } })
+    const modules = () => testRun({ also: [replies] })
+    const outcome = await runCommand(repo, { prompt: 'Fix the typo', driver: new FakeDriver({ turns: [{ text: 'Fixed.' }] }), now: () => NOW, ...modules() })
+    await resumeRun(repo, { id: outcome.id, text: 'Wrong place', row: 'reply', plugin: 'replies', driver: new FakeDriver({ turns: [{ text: 'Moved.' }] }), now: () => NOW, ...modules() })
     assert.deepEqual(runnerMark((await findRun(repo, outcome.id))!)?.resumed?.plugin, 'replies')
-    await resumeRun(repo, { id: outcome.id, text: 'Thanks.', driver: new FakeDriver({ turns: [{ text: 'Welcome.' }] }), now: () => NOW, modules: modules() })
+    await resumeRun(repo, { id: outcome.id, text: 'Thanks.', driver: new FakeDriver({ turns: [{ text: 'Welcome.' }] }), now: () => NOW, ...modules() })
     assert.deepEqual(legs, ['Wrong place'], "off in the project: only the row's leg went with it")
   } finally {
     await removeRepo(repo)
@@ -597,7 +597,7 @@ test("the agent is told who a message is from when that is not the session's per
         })
       },
     }
-    const outcome = await runCommand(repo, { prompt: 'Fix the typo', startedFor: suleiman, driver: chatty, now: () => NOW, modules: testModules() })
+    const outcome = await runCommand(repo, { prompt: 'Fix the typo', startedFor: suleiman, driver: chatty, now: () => NOW, ...testRun() })
     assert.equal(outcome.status, 'done')
     const from = 'This message is from Rom (@brillout), not from Suleiman Shahbari (@suleimansh), whom this session was started for.'
     const starts = (await readUntimedDiary(repo, outcome.id)).filter(l => l.kind === 'start')
@@ -616,7 +616,7 @@ test("the agent is told who a message is from when that is not the session's per
         return fake
       },
     }
-    await resumeRun(repo, { id: outcome.id, text: 'Go on, the stop was not meant.', by: { login: 'suleimansh', name: 'Suleiman Shahbari' }, driver: going, now: () => NOW, modules: testModules() })
+    await resumeRun(repo, { id: outcome.id, text: 'Go on, the stop was not meant.', by: { login: 'suleimansh', name: 'Suleiman Shahbari' }, driver: going, now: () => NOW, ...testRun() })
     assert.deepEqual(resumed, [promptSent('Go on, the stop was not meant.', {})], 'nothing of who stopped it, nor of whom it is from: its person')
     assert.deepEqual((await readUntimedDiary(repo, outcome.id)).filter(l => l.kind === 'start').at(-1)?.['by'], { login: 'suleimansh', name: 'Suleiman Shahbari' })
   } finally {
@@ -639,7 +639,7 @@ test('a message that says how far to take the work changes the run\'s level from
         })
       },
     }
-    const outcome = await runCommand(repo, { prompt: 'fix the typo', publish: 'commit', driver: chatty, now: () => NOW, modules: testModules() })
+    const outcome = await runCommand(repo, { prompt: 'fix the typo', publish: 'commit', driver: chatty, now: () => NOW, ...testRun() })
     assert.equal(outcome.status, 'done')
     const starts = (await readUntimedDiary(repo, outcome.id)).filter(l => l.kind === 'start')
     assert.deepEqual(starts.map(l => [l['prompt'], l['added']]), [
@@ -660,18 +660,18 @@ test('the account a run works as at the git host is on its record, and a resume 
   const repo = await testRepo()
   try {
     const github = fakeGithub({ 'octo-computer': {}, 'octo-one': {} })
-    const first = await runCommand(repo, { prompt: 'Fix the typo', gitAccount: 'octo-one', driver: new FakeDriver({ turns: [{ text: 'Done.' }], sessionId: 's-1' }), now: ticking(), modules: testModules({ github }) })
+    const first = await runCommand(repo, { prompt: 'Fix the typo', gitAccount: 'octo-one', driver: new FakeDriver({ turns: [{ text: 'Done.' }], sessionId: 's-1' }), now: ticking(), ...testRun({ github }) })
     const card = await findRun(repo, first.id)
     assert.equal(runnerMark(card!)?.gitAccount, 'octo-one')
     assert.equal(card!.caller?.['gitAccount'], 'octo-one', 'what the dashboard reads')
-    await resumeRun(repo, { id: first.id, text: 'Go on.', driver: new FakeDriver({ turns: [{ text: 'Done.' }] }), now: ticking(), modules: testModules({ github }) })
+    await resumeRun(repo, { id: first.id, text: 'Go on.', driver: new FakeDriver({ turns: [{ text: 'Done.' }] }), now: ticking(), ...testRun({ github }) })
     assert.equal((await findRun(repo, first.id))!.caller?.['gitAccount'], 'octo-one')
     assert.deepEqual(github.workedAs, ['octo-one', 'octo-one'])
 
     // A run that worked as no account at GitHub, in a repository that was on none then.
-    const unnamed = await runCommand(repo, { prompt: 'Fix the other typo', driver: new FakeDriver({ turns: [{ text: 'Done.' }], sessionId: 's-2' }), now: ticking(), modules: testModules() })
+    const unnamed = await runCommand(repo, { prompt: 'Fix the other typo', driver: new FakeDriver({ turns: [{ text: 'Done.' }], sessionId: 's-2' }), now: ticking(), ...testRun() })
     assert.equal((await findRun(repo, unnamed.id))!.caller?.['gitAccount'], undefined)
-    await resumeRun(repo, { id: unnamed.id, text: 'Go on.', driver: new FakeDriver({ turns: [{ text: 'Done.' }] }), now: ticking(), modules: testModules({ github }) })
+    await resumeRun(repo, { id: unnamed.id, text: 'Go on.', driver: new FakeDriver({ turns: [{ text: 'Done.' }] }), now: ticking(), ...testRun({ github }) })
     assert.equal((await findRun(repo, unnamed.id))!.caller?.['gitAccount'], 'octo-computer')
   } finally {
     await removeRepo(repo)
@@ -683,16 +683,16 @@ test('a resume can give the run a new level, or take its level away; its record 
   try {
     const prompts: string[] = []
     const listening = (text: string): Driver => ({ id: 'fake', start: async opts => wrap(await new FakeDriver({ turns: [{ text }], sessionId: 's-1' }).start(opts), async prompt => void prompts.push(prompt)) })
-    const first = await runCommand(repo, { prompt: 'Fix the typo', publish: 'commit', driver: listening('Done.'), host: 'this-box', pid: 4242, now: ticking(), modules: testModules() })
+    const first = await runCommand(repo, { prompt: 'Fix the typo', publish: 'commit', driver: listening('Done.'), host: 'this-box', pid: 4242, now: ticking(), ...testRun() })
     assert.equal((await findRun(repo, first.id))?.caller?.['publish'], 'commit', 'a reader finds the level beside the host')
-    await resumeRun(repo, { id: first.id, text: 'Ship it.', publish: 'pr', driver: listening('Done.'), host: 'this-box', pid: 4243, now: ticking(), modules: testModules() })
+    await resumeRun(repo, { id: first.id, text: 'Ship it.', publish: 'pr', driver: listening('Done.'), host: 'this-box', pid: 4243, now: ticking(), ...testRun() })
     assert.equal(prompts[1], `Ship it.\n\n${PUBLISH_LINES.pr}`)
     assert.equal(runnerMark((await findRun(repo, first.id))!)?.publish, 'pr')
     assert.equal((await findRun(repo, first.id))?.caller?.['publish'], 'pr')
-    await resumeRun(repo, { id: first.id, text: 'Go on.', driver: listening('Done.'), host: 'this-box', pid: 4244, now: ticking(), modules: testModules() })
+    await resumeRun(repo, { id: first.id, text: 'Go on.', driver: listening('Done.'), host: 'this-box', pid: 4244, now: ticking(), ...testRun() })
     assert.equal(prompts[2], 'Go on.', 'no level given: the one it was given last, which its conversation has')
     assert.equal(runnerMark((await findRun(repo, first.id))!)?.publish, 'pr')
-    await resumeRun(repo, { id: first.id, text: 'Keep it local.', publish: null, driver: listening('Done.'), host: 'this-box', pid: 4245, now: ticking(), modules: testModules() })
+    await resumeRun(repo, { id: first.id, text: 'Keep it local.', publish: null, driver: listening('Done.'), host: 'this-box', pid: 4245, now: ticking(), ...testRun() })
     assert.equal(prompts[3], `Keep it local.\n\n${NO_LEVEL_LINE}`, 'its level taken away: said once, as its earlier sentence was')
     assert.equal(runnerMark((await findRun(repo, first.id))!)?.publish, undefined)
     assert.equal((await findRun(repo, first.id))?.caller?.['publish'], undefined)
@@ -726,7 +726,7 @@ test('a line written after the last turn took the inbox, while the card still sa
         }
       },
     }
-    const outcome = await runCommand(repo, { prompt: '/work-queue', attached: 'Found:\n["one entry"]', model: 'opus', driver: recording, now: () => NOW, modules: testModules() })
+    const outcome = await runCommand(repo, { prompt: '/work-queue', attached: 'Found:\n["one entry"]', model: 'opus', driver: recording, now: () => NOW, ...testRun() })
     assert.equal(outcome.status, 'done')
     assert.deepEqual(outcome.checkout, { reclaimed: false, reason: 'next-message' })
     const diary = await readUntimedDiary(repo, outcome.id)
@@ -755,9 +755,9 @@ test('the images a run is started with go with its own prompt, a resume\'s with 
         },
       }
     }
-    const first = await runCommand(repo, { prompt: 'What word is in this screenshot?', images: [screenshot], driver: seeing(), now: () => NOW, modules: testModules() })
+    const first = await runCommand(repo, { prompt: 'What word is in this screenshot?', images: [screenshot], driver: seeing(), now: () => NOW, ...testRun() })
     assert.equal(first.status, 'done')
-    const second = await resumeRun(repo, { id: first.id, text: 'And in this one?', images: [another], driver: seeing(), now: () => NOW, modules: testModules() })
+    const second = await resumeRun(repo, { id: first.id, text: 'And in this one?', images: [another], driver: seeing(), now: () => NOW, ...testRun() })
     assert.equal(second.status, 'done')
     assert.deepEqual(images, [[screenshot], [another]])
     const diary = await readUntimedDiary(repo, first.id)
@@ -775,7 +775,7 @@ test('a signal that comes while the run records and reclaims is ignored: the run
       process.kill(process.pid, 'SIGINT')
       await new Promise(resolve => setTimeout(resolve, 50))
     })
-    const outcome = await runCommand(repo, { prompt: '/work-queue', model: 'opus', driver: new FakeDriver({ turns: [{ text: 'Done.' }] }), now: () => NOW, modules: testModules({ gitHost }) })
+    const outcome = await runCommand(repo, { prompt: '/work-queue', model: 'opus', driver: new FakeDriver({ turns: [{ text: 'Done.' }] }), now: () => NOW, ...testRun({ gitHost }) })
     assert.equal(outcome.status, 'done')
     assert.deepEqual(outcome.checkout, { reclaimed: false, reason: 'next-message' })
     assert.equal((await findRun(repo, outcome.id))?.status, 'done')
@@ -787,14 +787,14 @@ test('a signal that comes while the run records and reclaims is ignored: the run
 test('a resume waits while another process of the run holds its lock, then reads the run as that one left it', async () => {
   const repo = await testRepo()
   try {
-    const first = await runCommand(repo, { prompt: '/work-queue', model: 'opus', driver: new FakeDriver({ turns: [{ text: QUESTION }], sessionId: 's-ask' }), now: () => NOW, modules: testModules() })
+    const first = await runCommand(repo, { prompt: '/work-queue', model: 'opus', driver: new FakeDriver({ turns: [{ text: QUESTION }], sessionId: 's-ask' }), now: () => NOW, ...testRun() })
     assert.equal(first.status, 'waiting')
     // The run's own process, or an earlier resume, still at work.
     const alive = new Set([777])
     await acquireRunLock(repo, first.id, { pid: 777, isAlive: pid => alive.has(pid) })
     let started = false
     const finishing: Driver = { id: 'fake', start: async opts => ((started = true), new FakeDriver({ turns: [{ text: 'Shipped.' }] }).start(opts)) }
-    const resuming = resumeRun(repo, { id: first.id, answer: 'Approve', driver: finishing, pid: 778, isAlive: pid => alive.has(pid), now: () => NOW, modules: testModules() })
+    const resuming = resumeRun(repo, { id: first.id, answer: 'Approve', driver: finishing, pid: 778, isAlive: pid => alive.has(pid), now: () => NOW, ...testRun() })
     await new Promise(resolve => setTimeout(resolve, 1200))
     assert.equal(started, false, 'the resume waits for the holder')
     assert.equal((await findRun(repo, first.id))?.status, 'waiting')
@@ -831,22 +831,22 @@ test("a session's context cap goes with each prompt to its agent, its mark keeps
   try {
     const caps: (number | undefined)[] = []
     const driver = capsDriver(caps)
-    const full = await runCommand(repo, { prompt: 'read it all', context: 'full', driver, now: () => NOW, modules: testModules() })
+    const full = await runCommand(repo, { prompt: 'read it all', context: 'full', driver, now: () => NOW, ...testRun() })
     assert.equal(full.status, 'done')
     assert.equal(runnerMark((await findRun(repo, full.id))!)?.context, 'full')
-    const capped = await runCommand(repo, { prompt: 'read some', driver, now: () => new Date(NOW.getTime() + 60_000), modules: testModules() })
+    const capped = await runCommand(repo, { prompt: 'read some', driver, now: () => new Date(NOW.getTime() + 60_000), ...testRun() })
     assert.deepEqual(caps, [undefined, 500_000])
     assert.equal(runnerMark((await findRun(repo, capped.id))!)?.context, 500_000, 'the default is kept as the pick it ran with')
     // A run from before the cap: its mark has no pick.
-    const older = await runCommand(repo, { prompt: 'read it all, before the cap', context: 'full', driver, now: () => new Date(NOW.getTime() + 120_000), modules: testModules() })
+    const older = await runCommand(repo, { prompt: 'read it all, before the cap', context: 'full', driver, now: () => new Date(NOW.getTime() + 120_000), ...testRun() })
     const card = (await findRun(repo, older.id))!
     const { context: _context, ...before } = card.caller!['runner'] as Record<string, unknown>
     await recordRun(repo, { ...card, caller: { ...card.caller, runner: before } }, (await readDiary(repo, older.id)) ?? [])
     assert.equal(runnerMark((await findRun(repo, older.id))!)?.context, undefined)
     caps.length = 0
-    await resumeRun(repo, { id: full.id, text: 'go on', driver, now: () => NOW, modules: testModules() })
-    await resumeRun(repo, { id: capped.id, text: 'go on', driver, now: () => NOW, modules: testModules() })
-    await resumeRun(repo, { id: older.id, text: 'go on', driver, now: () => NOW, modules: testModules() })
+    await resumeRun(repo, { id: full.id, text: 'go on', driver, now: () => NOW, ...testRun() })
+    await resumeRun(repo, { id: capped.id, text: 'go on', driver, now: () => NOW, ...testRun() })
+    await resumeRun(repo, { id: older.id, text: 'go on', driver, now: () => NOW, ...testRun() })
     assert.deepEqual(caps, [undefined, 500_000, undefined])
   } finally {
     await removeRepo(repo)
@@ -862,22 +862,22 @@ test("a message changes a session's Context from it on (#2598): sent while it wo
     const driver = capsDriver(caps, async (cwd, i) => {
       if (i === 0) await appendInbox(inboxPath(cwd), { kind: 'message', text: 'keep less', options: { publish: 'pr', 'agent-driver': { driver: 'fake', context: 200_000 } } })
     })
-    const run = await runCommand(repo, { prompt: 'read some', driver, now: () => NOW, modules: testModules() })
+    const run = await runCommand(repo, { prompt: 'read some', driver, now: () => NOW, ...testRun() })
     assert.equal(run.status, 'done')
     assert.deepEqual(caps, [500_000, 200_000])
     assert.equal(runnerMark((await findRun(repo, run.id))!)?.context, 200_000, 'the record says it at once')
     // Sent to it ended, the message's Context is the resumed leg's, from its first prompt on; one that names none keeps it.
     caps.length = 0
     const plain = capsDriver(caps)
-    await resumeRun(repo, { id: run.id, text: 'read it all', context: 'full', driver: plain, now: () => NOW, modules: testModules() })
+    await resumeRun(repo, { id: run.id, text: 'read it all', context: 'full', driver: plain, now: () => NOW, ...testRun() })
     assert.equal(runnerMark((await findRun(repo, run.id))!)?.context, 'full')
-    await resumeRun(repo, { id: run.id, text: 'go on', driver: plain, now: () => NOW, modules: testModules() })
+    await resumeRun(repo, { id: run.id, text: 'go on', driver: plain, now: () => NOW, ...testRun() })
     assert.deepEqual(caps, [undefined, undefined])
     // What waited for it: the first line's Context goes with the resume, a later line's from that line on.
     caps.length = 0
     await appendInbox(waitingPath(repo, run.id), { kind: 'message', text: 'less again', options: { publish: 'pr', 'agent-driver': { driver: 'fake', context: 300_000 } } })
     await appendInbox(waitingPath(repo, run.id), { kind: 'message', text: 'and less still', options: { 'agent-driver': { context: 200_000 } } })
-    await resumeRun(repo, { id: run.id, inbox: true, driver: plain, now: () => NOW, modules: testModules() })
+    await resumeRun(repo, { id: run.id, inbox: true, driver: plain, now: () => NOW, ...testRun() })
     assert.deepEqual(caps, [300_000, 200_000])
     assert.equal(runnerMark((await findRun(repo, run.id))!)?.context, 200_000)
   } finally {
@@ -919,7 +919,7 @@ test("a message changes a session's model and effort from it on (#3004): one tha
       for (const line of [picking('same', { model: 'opus', effort: 'high' }), picking('context', { context: 200_000 }), picking('effort', { effort: 'high' }), picking('lower', { effort: 'low' }), picking('fable', { model: 'fable' })]) ownTurn.push(sent.ownTurn?.(line) ?? false)
       await appendInbox(inboxPath(cwd), picking('on Fable', { model: 'fable' }))
     })
-    const run = await runCommand(repo, { prompt: 'build it', model: 'opus', effort: 'high', driver, now: () => NOW, modules: testModules() })
+    const run = await runCommand(repo, { prompt: 'build it', model: 'opus', effort: 'high', driver, now: () => NOW, ...testRun() })
     assert.equal(run.status, 'done')
     assert.deepEqual(ownTurn, [false, false, false, true, true])
     assert.deepEqual(picks, ['opus high', 'fable -'])
@@ -930,26 +930,26 @@ test("a message changes a session's model and effort from it on (#3004): one tha
     // Sent to it ended, it goes on with it; a resume that picks an effort alone keeps the model.
     picks.length = 0
     const plain = picksDriver(picks)
-    await resumeRun(repo, { id: run.id, text: 'go on', driver: plain, now: () => NOW, modules: testModules() })
-    await resumeRun(repo, { id: run.id, text: 'think harder', effort: 'max', driver: plain, now: () => NOW, modules: testModules() })
+    await resumeRun(repo, { id: run.id, text: 'go on', driver: plain, now: () => NOW, ...testRun() })
+    await resumeRun(repo, { id: run.id, text: 'think harder', effort: 'max', driver: plain, now: () => NOW, ...testRun() })
     assert.deepEqual(picks, ['fable -', 'fable max'])
     assert.deepEqual(runnerMark((await findRun(repo, run.id))!)?.picked, { model: 'fable', effort: 'max' })
     // What waited for it: the first line's pick goes with the resume, a later line's from that line on.
     picks.length = 0
     await appendInbox(waitingPath(repo, run.id), picking('lower', { model: 'fable', effort: 'low' }))
     await appendInbox(waitingPath(repo, run.id), picking('back to Opus', { model: 'opus' }))
-    await resumeRun(repo, { id: run.id, inbox: true, driver: plain, now: () => NOW, modules: testModules() })
+    await resumeRun(repo, { id: run.id, inbox: true, driver: plain, now: () => NOW, ...testRun() })
     assert.deepEqual(picks, ['fable low', 'opus -'])
     card = (await findRun(repo, run.id))!
     assert.deepEqual(runnerMark(card)?.picked, { model: 'opus' })
     assert.equal(card.model, 'opus')
     // A resume that picks a model alone leaves no effort before it on the record: the leg after it runs at the model's own level too.
     picks.length = 0
-    await resumeRun(repo, { id: run.id, text: 'think hard', effort: 'max', driver: plain, now: () => NOW, modules: testModules() })
+    await resumeRun(repo, { id: run.id, text: 'think hard', effort: 'max', driver: plain, now: () => NOW, ...testRun() })
     assert.equal((await findRun(repo, run.id))?.effort, 'max')
-    await resumeRun(repo, { id: run.id, text: 'on Sonnet', model: 'sonnet', driver: plain, now: () => NOW, modules: testModules() })
+    await resumeRun(repo, { id: run.id, text: 'on Sonnet', model: 'sonnet', driver: plain, now: () => NOW, ...testRun() })
     assert.equal((await findRun(repo, run.id))?.effort, undefined)
-    await resumeRun(repo, { id: run.id, text: 'go on', driver: plain, now: () => NOW, modules: testModules() })
+    await resumeRun(repo, { id: run.id, text: 'go on', driver: plain, now: () => NOW, ...testRun() })
     assert.deepEqual(picks, ['opus max', 'sonnet -', 'sonnet -'])
   } finally {
     await removeRepo(repo)
@@ -974,20 +974,20 @@ test("a pick the coding agent's models do not allow is not taken, and the log sa
       ownTurn.push(sent.ownTurn?.(line({ model: 'gpt-6-sol' })) ?? false, sent.ownTurn?.(line({ model: 'haiku' })) ?? false)
     })
     const driver: Driver = { ...listing, listModels: async () => models }
-    const run = await runCommand(repo, { prompt: 'build it', model: 'opus', effort: 'high', driver, now: () => NOW, modules: testModules() })
+    const run = await runCommand(repo, { prompt: 'build it', model: 'opus', effort: 'high', driver, now: () => NOW, ...testRun() })
     assert.deepEqual(ownTurn, [true, false, true])
     const notices = async () => ((await readDiary(repo, run.id)) ?? []).flatMap(line => (line.kind === 'notice' ? [String(line['message'])] : []))
     picks.length = 0
-    await resumeRun(repo, { id: run.id, text: 'on GPT', model: 'gpt-6-sol', driver, now: () => NOW, modules: testModules() })
+    await resumeRun(repo, { id: run.id, text: 'on GPT', model: 'gpt-6-sol', driver, now: () => NOW, ...testRun() })
     assert.equal((await notices()).at(-1), 'gpt-6-sol is not a model of this coding agent\'s: the session goes on with Opus 5.5.')
-    await resumeRun(repo, { id: run.id, text: 'think at max', effort: 'max', driver, now: () => NOW, modules: testModules() })
+    await resumeRun(repo, { id: run.id, text: 'think at max', effort: 'max', driver, now: () => NOW, ...testRun() })
     assert.equal((await notices()).at(-1), 'Opus 5.5 does not think at max: it goes on at its own level.')
     assert.deepEqual(picks, ['opus high', 'opus -'], 'the model stays, at its own level')
     // A conversation bigger than the model holds.
     const card = (await findRun(repo, run.id))!
     await recordRun(repo, { ...card, contextTokens: 350_000 }, (await readDiary(repo, run.id)) ?? [])
     picks.length = 0
-    await resumeRun(repo, { id: run.id, text: 'on Haiku', model: 'haiku', driver, now: () => NOW, modules: testModules() })
+    await resumeRun(repo, { id: run.id, text: 'on Haiku', model: 'haiku', driver, now: () => NOW, ...testRun() })
     assert.equal((await notices()).at(-1), 'Haiku 5.5 holds 200k, less than this conversation\'s 350k: the session goes on with Opus 5.5. Pick a Context Haiku 5.5 holds first, and once the conversation is compacted to it, pick Haiku 5.5.')
     assert.deepEqual(picks, ['opus -'])
     assert.deepEqual(runnerMark((await findRun(repo, run.id))!)?.picked, { model: 'opus' }, 'the pick before it, at its own level, stands')
@@ -1029,7 +1029,7 @@ test("a message moves a session to another of its agent's accounts (#3017): the 
       await appendInbox(inboxPath(cwd), picking('on Dani', { account: 'Dani' }))
       await appendInbox(inboxPath(cwd), { kind: 'message', text: 'and then' })
     })
-    const run = await runCommand(repo, { prompt: 'build it', driver, now: () => NOW, modules: testModules() })
+    const run = await runCommand(repo, { prompt: 'build it', driver, now: () => NOW, ...testRun() })
     assert.equal(run.status, 'done')
     assert.deepEqual(ownTurn, [false, false, true])
     // The line after it names none: the session stays on Dani's, which a limit alone moves it from.
@@ -1038,7 +1038,7 @@ test("a message moves a session to another of its agent's accounts (#3017): the 
     // What waited for it ended: the first line's account goes with the resume's first prompt.
     seen.length = 0
     await appendInbox(waitingPath(repo, run.id), picking('back to Rom', { account: 'Rom' }))
-    await resumeRun(repo, { id: run.id, inbox: true, driver: accountsDriver(seen), now: () => NOW, modules: testModules() })
+    await resumeRun(repo, { id: run.id, inbox: true, driver: accountsDriver(seen), now: () => NOW, ...testRun() })
     assert.deepEqual(seen, ['Rom Rom'])
   } finally {
     await removeRepo(repo)

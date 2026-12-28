@@ -7,11 +7,10 @@ import type { Store } from '@openagt/local-data'
 import type { AppContext, AppLifecycle } from './app.js'
 import { createHooks, DISTRIBUTION_ENV, loadDistribution, loadHandedDown, type DistributionEntry, type HandlerError } from './loader.js'
 import { defineModule, type ModuleDefinition } from './module.js'
-import { RunOrder } from './order.js'
 import type { ProjectRef } from './project.js'
 import type { RunAgent } from './agent.js'
-import type { RunStep } from './run.js'
-import { fakeHost, fakeRun, memoryStore } from './testing.js'
+import type { RunStep, RunStepPlace } from './run.js'
+import { fakeHost, memoryStore } from './testing.js'
 
 // The loader: a distribution checked, its modules' hooks called in order, a plugin's only where it
 // is on, and a handler that throws told and gone past.
@@ -23,7 +22,7 @@ function hooksOf(entries: DistributionEntry[], errors: HandlerError[] = []) {
   return createHooks(entries, { store: memoryStore(), onError: error => errors.push(error), projects: async () => [P1, P2] })
 }
 
-const marker = (name: string, order: number, done: string[]): RunStep => ({ order, name, run: () => void done.push(name) })
+const step = (name: string, at: RunStepPlace = 'before-agent'): RunStep => ({ at, name, run: () => {} })
 
 /** A coding agent that never runs: enough for the loader, which only lists it. */
 const agent = (id: string): RunAgent => ({ id, label: id, ready: async () => ({ problems: [], warnings: [] }), driver: () => { throw new Error('no runs here') } })
@@ -37,26 +36,25 @@ test('a distribution that is wrong is refused, saying what is wrong', () => {
   refused([{ module: { name: 'github', hooks: { 'run.steps': [] } } as unknown as ModuleDefinition }], /github fills run.steps, which is no hook/)
   refused([{ module: defineModule({ name: 'github', hooks: {} }), on: true }], /github is a core module, always on/)
   refused([{ module: { name: 'notifications-command', plugin: { scope: 'machine' }, hooks: {} } as unknown as ModuleDefinition }], /notifications-command keeps its Enabled row nowhere/)
-  refused([{ module: defineModule({ name: 'github', hooks: { 'run.step': [{ order: Number.NaN, name: 'account', run: () => {} }] } }) }], /github's step "account" stands at no order/)
+  refused([{ module: defineModule({ name: 'github', hooks: { 'run.step': [{ at: 'middle' as RunStepPlace, name: 'account', run: () => {} }] } }) }], /github's step "account" stands at no place of a run: start, before-agent, end/)
   refused([{ module: defineModule({ name: 'bridge-elsewhere', hooks: { 'app.route': [{ path: '/bridge', handle: () => {} }] } }) }], /bridge-elsewhere's route "\/bridge" is no route's path/)
   refused([{ module: defineModule({ name: 'bridge-elsewhere', hooks: { 'app.route': [{ path: '/_bridge/start', handle: () => {} }] } }) }], /bridge-elsewhere's route "\/_bridge\/start" is no route's path/)
   refused([{ module: defineModule({ name: 'safe', hooks: { 'cli.command': [{ name: '--vm', about: 'The VM.', run: async () => 0 }] } }) }], /safe's command "--vm" is no word of the openagent command/)
 })
 
-test("a run's steps go by order; at the same order, by the distribution's order, then by each module's own", async () => {
-  const done: string[] = []
+test("a run's steps are the modules' in the distribution's order, then each module's own, each with its module, and a plugin's with its package", async () => {
   const hooks = hooksOf([
-    { module: defineModule({ name: 'sessions', hooks: { 'run.step': [marker('turns', RunOrder.RUN, done), marker('record', RunOrder.RECORD, done)] } }) },
-    { module: defineModule({ name: 'git-branches', hooks: { 'run.step': [marker('reclaim', RunOrder.CLEANUP, done), marker('worktree', RunOrder.WORKSPACE, done)] } }) },
-    { module: defineModule({ name: 'github', hooks: { 'run.step': [marker('pull request', RunOrder.RECORD, done), marker('account', RunOrder.ACCOUNTS, done)] } }) },
+    { module: defineModule({ name: 'github', hooks: { 'run.step': [step('told', 'end'), step('account', 'start')] } }), package: '@openagt/github' },
+    { module: defineModule({ name: 'ask', plugin: { scope: 'project' }, hooks: { 'run.step': [step('ask')] } }), package: '@openagt/ask', on: true },
   ])
   assert.deepEqual(
-    (await hooks.steps({ options: {} })).map(step => `${step.module}: ${step.name}`),
-    ['github: account', 'git-branches: worktree', 'sessions: turns', 'sessions: record', 'github: pull request', 'git-branches: reclaim'],
+    (await hooks.steps({ options: {} })).map(({ run: _run, ...said }) => said),
+    [
+      { at: 'end', name: 'told', module: 'github' },
+      { at: 'start', name: 'account', module: 'github' },
+      { at: 'before-agent', name: 'ask', module: 'ask', plugin: '@openagt/ask' },
+    ],
   )
-  const result = await hooks.run(fakeRun({ settings: hooks.settings }))
-  assert.deepEqual(done, ['account', 'worktree', 'turns', 'record', 'pull request', 'reclaim'])
-  assert.deepEqual(result, { outcome: { status: 'done' }, errors: [] })
 })
 
 test('a plugin is off until its Enabled row is on, in the scope it keeps the row; a core module is always on', async () => {
@@ -109,7 +107,6 @@ test("a question of every module's rows reads each scope's settings once, and on
   const store = memoryStore()
   const reads: string[] = []
   const counting: Store = { ...store, read: (scope, path) => (reads.push(`${scope.kind} ${path}`), store.read(scope, path)) }
-  const step = (name: string): RunStep => ({ order: RunOrder.RUN, name, run: () => {} })
   const hooks = createHooks(
     [
       { module: defineModule({ name: 'tickets', plugin: { scope: 'project' }, hooks: { 'run.step': [step('tickets')] } }), on: true },
@@ -127,24 +124,12 @@ test("a question of every module's rows reads each scope's settings once, and on
   assert.deepEqual(reads.sort(), ['computer settings.json', 'person settings.json', 'project settings.json'])
 })
 
-test("what a step tells the agent is its plugin's, by its package; a core module's is OpenAgent's own", async () => {
-  const tells = (text: string): RunStep => ({ order: RunOrder.CONTEXT, name: 'tell', run: ctx => void ctx.context.push({ text }) })
-  const hooks = hooksOf([
-    { module: defineModule({ name: 'projects', hooks: { 'run.step': [tells('Your repos are here.')] } }), package: '@openagt/projects' },
-    { module: defineModule({ name: 'ask', plugin: { scope: 'project' }, hooks: { 'run.step': [tells('A person answers.')] } }), package: '@openagt/ask', on: true },
-  ])
-  const ctx = fakeRun({ project: P1, settings: hooks.settings })
-  await hooks.run(ctx)
-  assert.deepEqual(ctx.context, [{ text: 'Your repos are here.' }, { text: 'A person answers.', plugin: '@openagt/ask' }])
-})
-
 test('a run goes without the plugins its options name: none of their steps, skills or items; a core module named there stays on', async () => {
-  const done: string[] = []
   const hooks = hooksOf([
     {
       module: defineModule({
         name: 'github',
-        hooks: { 'run.step': [marker('account', RunOrder.ACCOUNTS, done)], 'run.skills': () => [{ name: 'github', dir: '/skills/github', command: 'github' }] },
+        hooks: { 'run.step': [step('account', 'start')], 'run.skills': () => [{ name: 'github', dir: '/skills/github', command: 'github' }] },
       }),
     },
     {
@@ -152,7 +137,7 @@ test('a run goes without the plugins its options name: none of their steps, skil
         name: 'browser',
         plugin: { scope: 'project' },
         hooks: {
-          'run.step': [marker('chrome', RunOrder.CONTEXT, done)],
+          'run.step': [step('chrome')],
           'run.skills': () => [{ name: 'browser', dir: '/skills/browser', command: 'browser' }],
           'app.attention': () => [{ kind: 'setup', scope: 'project', words: 'Chrome is missing' }],
         },
@@ -173,13 +158,12 @@ test('a run goes without the plugins its options name: none of their steps, skil
 })
 
 test("a leg goes with the plugins its options name, switched off where it runs: their steps and skills; one it goes without stays off (#2770)", async () => {
-  const done: string[] = []
   const hooks = hooksOf([
     {
       module: defineModule({
         name: 'replies',
         plugin: { scope: 'project' },
-        hooks: { 'run.step': [marker('owed', RunOrder.CONTEXT, done)], 'run.skills': () => [{ name: 'reply', dir: '/skills/reply', command: 'replies' }] },
+        hooks: { 'run.step': [step('owed')], 'run.skills': () => [{ name: 'reply', dir: '/skills/reply', command: 'replies' }] },
       }),
     },
   ])

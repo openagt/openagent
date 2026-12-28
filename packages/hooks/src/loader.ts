@@ -7,13 +7,12 @@ import type { GitAccess, GitAccounts } from './account.js'
 import { ROUTE_PATH, type AppContext, type AppRoute, type AppStart, type AppStopping, type AttentionArgs, type AttentionRead, type CleanupReport, type GivenFolder, type ProjectRemoval, type ProjectsLifecycle } from './app.js'
 import { COMMAND_NAME } from './cli.js'
 import { HOOK_NAMES, MODULE_NAME, type HookName, type ModuleDefinition } from './module.js'
-import { runPipeline, type OrderedStep, type PipelineResult } from './pipeline.js'
 import type { ProjectRef } from './project.js'
 import type { RunAgent } from './agent.js'
 import type { AutomationLimitArgs, AutomationRoom } from './automation.js'
 import type { AssignedAgents } from './issue.js'
 import type { PullRequestMergedArgs } from './pull-request.js'
-import type { RunContext, RunHost, RunOptions, RunSkill, SkillArgs } from './run.js'
+import type { RunHost, RunOptions, RunSkill, RunStep, RunStepPlace, SkillArgs } from './run.js'
 import { enabledSetting, ownEnabledSetting, SETTING_SCOPES, settingsIn, type Setting, type Settings } from './settings.js'
 
 /** A module, as a distribution lists it. */
@@ -42,6 +41,15 @@ export interface HooksOptions {
   onError?: (error: HandlerError) => void
 }
 
+/** A step of a run, with the module that gives it, and its package when that is a plugin. */
+export interface ModuleStep extends RunStep {
+  module: string
+  plugin?: string
+}
+
+/** The places of a run a module's step stands at. */
+const STEP_PLACES: readonly RunStepPlace[] = ['start', 'before-agent', 'end']
+
 /** A skill, with the module that gives it. */
 export interface GivenSkill extends RunSkill {
   module: string
@@ -55,7 +63,7 @@ export interface GivenSkill extends RunSkill {
  * core module is always on.
  *
  * A handler that throws is told to `onError`, and the others go on: one module never takes the
- * app down. A run step that throws is no such handler: it fails the run (`run`).
+ * app down. A run's step that throws is no such handler: it is sessions' to run, and to fail the run with.
  */
 export interface Hooks {
   /** The modules, in the distribution's order. */
@@ -73,10 +81,8 @@ export interface Hooks {
    * that has no row of its own. A project switched to what every project has follows it again.
    */
   setEnabled(name: string, on: boolean, project?: ProjectRef): Promise<void>
-  /** A run's steps, sorted by order; at the same order, in the distribution's order, then each module's own. */
-  steps(run: { project?: ProjectRef; options: RunOptions }): Promise<OrderedStep[]>
-  /** Run a run's steps, as {@link runPipeline} does. */
-  run(ctx: RunContext): Promise<PipelineResult>
+  /** What the modules on for a run do in it (`run.step`), in the distribution's order, then each module's own. */
+  steps(run: { project?: ProjectRef; options: RunOptions }): Promise<ModuleStep[]>
   /**
    * The skills the modules on for a run give it; with `every`, every module's, the plugins that
    * are off too: what a clean-up takes back the rules hiding their links for. A second skill of a
@@ -320,14 +326,6 @@ export function createHooks(entries: readonly DistributionEntry[], opts: HooksOp
     }
   }
 
-  const steps = async (run: { project?: ProjectRef; options: RunOptions }): Promise<OrderedStep[]> => {
-    const all = (await onModules(run.project, run.options, 'run.step')).flatMap(module =>
-      (module.hooks['run.step'] ?? []).map(step => ({ order: step.order, name: step.name, module: module.name, ...(module.plugin ? { plugin: packageOf.get(module) ?? module.name } : {}), run: (ctx: RunContext) => step.run(ctx) })),
-    )
-    // A stable sort: at the same order, the distribution's order and each module's own stay.
-    return all.sort((a, b) => a.order - b.order)
-  }
-
   const hooks: Hooks = {
     modules,
     settings,
@@ -353,8 +351,11 @@ export function createHooks(entries: readonly DistributionEntry[], opts: HooksOp
       }
       if (on) await switchedOn(name, project)
     },
-    steps,
-    run: async ctx => runPipeline(await steps({ ...(ctx.project ? { project: ctx.project } : {}), options: ctx.options }), ctx),
+    async steps(run) {
+      return (await onModules(run.project, run.options, 'run.step')).flatMap(module =>
+        (module.hooks['run.step'] ?? []).map(step => ({ at: step.at, name: step.name, module: module.name, ...(module.plugin ? { plugin: packageOf.get(module) ?? module.name } : {}), run: ctx => step.run(ctx) })),
+      )
+    },
     async skills(args, opts = {}) {
       const given: { module: string; item: GivenSkill }[] = []
       for (const module of opts.every ? modules : await onModules(args.project, args.options, 'run.skills')) {
@@ -567,7 +568,7 @@ function check(entries: readonly DistributionEntry[]): void {
     if (module.plugin !== undefined && !SETTING_SCOPES.includes(module.plugin.scope)) throw new Error(`${name} keeps its Enabled row nowhere: per person, per computer or per project`)
     if (on !== undefined && module.plugin === undefined) throw new Error(`${name} is a core module, always on: only a plugin starts on or off`)
     for (const hook of Object.keys(module.hooks)) if (!(HOOK_NAMES as readonly string[]).includes(hook)) throw new Error(`${name} fills ${hook}, which is no hook`)
-    for (const step of module.hooks['run.step'] ?? []) if (!Number.isFinite(step.order)) throw new Error(`${name}'s step "${step.name}" stands at no order`)
+    for (const step of module.hooks['run.step'] ?? []) if (!STEP_PLACES.includes(step.at)) throw new Error(`${name}'s step "${step.name}" stands at no place of a run: ${STEP_PLACES.join(', ')}`)
     for (const route of module.hooks['app.route'] ?? []) if (!ROUTE_PATH.test(route.path)) throw new Error(`${name}'s route ${JSON.stringify(route.path)} is no route's path: /_ and a name`)
     for (const command of module.hooks['cli.command'] ?? []) if (!COMMAND_NAME.test(command.name)) throw new Error(`${name}'s command ${JSON.stringify(command.name)} is no word of the openagent command: lower-case words joined by dashes`)
   }

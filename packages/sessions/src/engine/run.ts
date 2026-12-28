@@ -1,9 +1,11 @@
 import { errorMessage, moreRepos, type SessionProject, type SessionRepo } from '@openagt/git-branches'
 import { projectId } from '@openagt/projects'
-import { startingContext, projectNameOf, repositoryAddress, sessionsHome, sessionsHomeOf, type ContextPick, type GitRunner, continuationPrompt, createHooks, type DistributionEntry, type ProjectRef, type RunFacts, type PromptLine, type RunInput, type RunOptions as ModuleOptions, type TeamCaller, byField, personOf, type By } from '@openagt/hooks'
+import { startingContext, projectNameOf, repositoryAddress, sessionsHome, sessionsHomeOf, type ContextPick, type GitRunner, continuationPrompt, createHooks, type DistributionEntry, type ProjectRef, type RunContext, type RunFacts, type PromptLine, type RunInput, type RunOptions as ModuleOptions, type TeamCaller, byField, personOf, type By } from '@openagt/hooks'
 import { findRun, readDiary } from '../record-store.js'
 import { type RunCard, type RunStatus, appendInbox, attachments, givenAccount, givenAgent, givenContext, givenRepos, attachmentsOf, promptLines, takeInbox, type AgentPick } from '@openagt/agent-driver'
-import { runProcess, withLeg, type Leg, type RunDeps } from './leg.js'
+import { runProcess, type Leg, type RunDeps } from './leg.js'
+import { runPipeline } from './pipeline.js'
+import { stepsOf } from './steps.js'
 import { earlierPrs, isPublish, lasting, markOptions, markerCard, NO_PUBLISH, projectFolders, runnerMark, type Publish, type RunnerMark } from './records.js'
 import type { InstalledSkillsPick, ProjectSkillsPick } from './profile.js'
 import { waitingPath, withRunLock } from './run-lock.js'
@@ -12,13 +14,13 @@ import { detailOf, effortOf, modelOf } from './session.js'
 import { parkForRestart, pausable } from './restart.js'
 
 /**
- * One run (#1774): one pipeline of steps (`@openagt/hooks`' `run.step`), each the part of a module
- * of the run's distribution: the checkout from git-branches, the run's skills linked into it (the
- * ones its modules give it, `run.skills`, asked before its first step), the
+ * One run (#1774): one list of steps (`steps.ts`): the checkout from git-branches, the run's skills
+ * linked into it (the ones its modules give it, `run.skills`, asked before its first step), the
  * agent's session with the prompt once and the agent's own loop to the end (`session.ts`), then
- * where the work went read back, the record saved (`module.ts`), the checkout reclaimed and the
- * person told. A step that prepares the run and fails ends it failed, recorded with what went
- * wrong; the steps that finish it run whatever its end. This process records the run and reclaims
+ * where the work went read back, the record saved and the checkout reclaimed. The plugins on for
+ * the run have steps of their own in it (`run.step`): ask's question, the person told at its end. A
+ * step that prepares the run and fails ends it failed, recorded with what went wrong; the steps that
+ * finish it run whatever its end. This process records the run and reclaims
  * the checkout when the agent stops; a run that dies is caught by the sweep, which a scheduler
  * runs on every tick.
  *
@@ -38,8 +40,7 @@ import { parkForRestart, pausable } from './restart.js'
  * One-shot: `agent-runner run <prompt>` runs on its own. A scheduler's tick spawns the same thing
  * with the marker already written and the id chosen.
  *
- * The pull request a run's branch has is read back by the module that answers for the project's
- * git host, a step of its own; a project no module answers for records none.
+ * The pull request a run's branch has on GitHub is read back; a project that is not there records none.
  *
  * A run may be started from a branch other than origin's default (`run --base <ref>`), and with
  * its pull request going into one (`run --pr-base <branch>`); both are on its record for its whole
@@ -162,7 +163,6 @@ export function namedAtStart(opts: { prompt: string; marked?: boolean }): boolea
 }
 
 export async function runCommand(repo: string, opts: RunOptions): Promise<RunOutcome> {
-  needsSessions(opts.modules)
   const here = runProcess(opts)
   const startedAt = opts.startedAt ?? here.clock()
   const id = opts.id ?? runIdFrom(startedAt)
@@ -171,7 +171,7 @@ export async function runCommand(repo: string, opts: RunOptions): Promise<RunOut
   const mark: RunnerMark = { host: here.host, pid: here.pid, ...lasts, context: startingContext(lasts.context) }
 
   return withRunLock(repo, id, here, async () => {
-    // A person's run marks itself once it works as its accounts (this package's step, `module.ts`);
+    // A person's run marks itself once it works as its accounts (`steps.ts`);
     // a scheduler's run was marked before it was spawned. The marker never writes `.git/config`, so
     // the agent's own git is never locked out by it. The run's record waits on it, so it lands after.
     const card = markerCard({ id, startedAt, prompt: opts.prompt, driver: opts.driver.id, ...modelOf(opts.model), mark })
@@ -299,7 +299,6 @@ function publishOf(line: PromptLine): Pick<ResumeOptions, 'publish'> {
  * here is not.
  */
 export async function resumeRun(repo: string, opts: ResumeOptions): Promise<RunOutcome> {
-  needsSessions(opts.modules)
   const here = runProcess(opts)
   // Another process of this run, the one that ended it and still records and reclaims, or a
   // resume started just before this one, goes first: this one waits, then reads the run as that
@@ -397,11 +396,6 @@ function scheduled(row: string, calledBy: string | undefined): By {
   return { openagent: 'scheduler', row, ...(calledBy !== undefined ? { for: calledBy } : {}) }
 }
 
-/** A distribution with no sessions module has nothing to run a run's agent: refused before anything is written. */
-function needsSessions(modules: readonly DistributionEntry[]): void {
-  if (!modules.some(entry => entry.module.name === 'sessions')) throw new Error("the run's distribution has no sessions module, which runs the agent")
-}
-
 /** What the run's record keeps of what its modules found out: where a resume starts from. */
 function recordedFacts(card: RunCard, mark: RunnerMark): RunFacts {
   const earlier = earlierPrs(card)
@@ -452,7 +446,7 @@ export async function projectOf(dir: string, git: GitRunner): Promise<ProjectRef
   return { id: projectId(dir), name: await projectNameOf(dir, git), dir, ...(remote !== undefined ? { remote } : {}) }
 }
 
-/** What a leg starts from beside what this package's steps share: the run's modules, and what the run brings them. */
+/** What a leg starts from beside what its steps share: the run's modules, and what the run brings them. */
 interface LegStart {
   modules: readonly DistributionEntry[]
   /** What a resume brings; none for a fresh run. */
@@ -466,7 +460,7 @@ interface LegStart {
 }
 
 /**
- * A leg of the run, through the steps of the run's modules in their order. A signal stops the run:
+ * A leg of the run, through its steps in their order (`steps.ts`). A signal stops the run:
  * the first asks the agent to end its turn where it is, as Esc does in Claude Code, and the driver
  * ends its process tree only when it cannot ask or the agent does not stop; a second one ends the
  * tree at once. The handlers stay until this process is done, so a signal that comes while the run
@@ -488,28 +482,26 @@ async function runLeg(given: Omit<Leg, 'killed'>, start: LegStart): Promise<RunO
     leg.here.logs = { projects: projectFolders(async () => hooks.settings), ...leg.here.logs }
     const project = await projectOf(leg.repo, leg.here.git)
     const options = withPlugin(optionsOf(leg.mark, start.branch, start.profile), leg.mark.resumed?.plugin)
-    // The skills the modules on for this run give it, for the agent it is on: the skills module links them where it works.
+    // The skills the modules on for this run give it, for the agent it is on: linked where it works.
     const skills = await hooks.skills({ ...(project ? { project } : {}), agent: leg.driver, options })
-    const ctx = withLeg(
-      {
-        id: leg.id,
-        ...(project ? { project } : {}),
-        // The run's first prompt, also on a resume: what continues it is the agent's (`leg.prompt`).
-        prompt: leg.card.intent ?? leg.prompt,
-        ...(leg.mark.for !== undefined ? { for: leg.mark.for } : {}),
-        options,
-        ...(start.resume ? { resume: start.resume } : {}),
-        skills,
-        context: [],
-        env: {},
-        facts: start.facts,
-        signal: stop.signal,
-        settings: hooks.settings,
-      },
-      leg,
-    )
-    const { outcome, errors } = await hooks.run(ctx)
-    for (const { module, step, error } of errors) leg.here.log(`[agent-runner] ${module} could not ${step}: ${errorMessage(error)}`)
+    const ctx: RunContext = {
+      id: leg.id,
+      ...(project ? { project } : {}),
+      // The run's first prompt, also on a resume: what continues it is the agent's (`leg.prompt`).
+      prompt: leg.card.intent ?? leg.prompt,
+      ...(leg.mark.for !== undefined ? { for: leg.mark.for } : {}),
+      options,
+      ...(start.resume ? { resume: start.resume } : {}),
+      skills,
+      context: [],
+      env: {},
+      facts: start.facts,
+      signal: stop.signal,
+      settings: hooks.settings,
+    }
+    const modules = await hooks.steps({ ...(project ? { project } : {}), options })
+    const { outcome, errors } = await runPipeline(stepsOf(leg, modules), ctx)
+    for (const { step, error } of errors) leg.here.log(`[agent-runner] ${step.module !== undefined ? `${step.module} ` : ''}could not ${step.name}: ${errorMessage(error)}`)
     // Paused: what its agent had not read waits for it, after the line that says OpenAgent restarted and what that cut off;
     // after the run's own prompt instead, when its agent never took it. Paused before its session began, the leg sent nothing it was given.
     if (outcome.status === 'paused') await parkForRestart(leg.repo, leg.id, leg.unread ?? leg.queued ?? [], leg.cutOff ?? [], untakenPrompt(leg))

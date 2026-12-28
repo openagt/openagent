@@ -16,7 +16,7 @@ import { resumeRun, runCommand } from './run.js'
 import { PAUSED_DETAIL } from './session.js'
 import { sweep } from './sweep.js'
 import { readUntimedDiary, removeRepo, testRepo } from './test-repo.js'
-import { NOW, testModules } from './run-test-support.js'
+import { NOW, testRun } from './run-test-support.js'
 
 // A run paused for an OpenAgent restart (#2452), in this process, on a real repository with the
 // agent faked: recorded paused with its checkout and what it had not read, kept by the sweep, and
@@ -56,7 +56,7 @@ test('a pause stops the turn where it is: the run recorded paused, not stopped, 
   try {
     let prompted!: () => void
     const started = new Promise<void>(resolve => (prompted = resolve))
-    const running = runCommand(repo, { prompt: '/work-queue', model: 'opus', driver: patientDriver(() => prompted()), now: () => NOW, modules: testModules() })
+    const running = runCommand(repo, { prompt: '/work-queue', model: 'opus', driver: patientDriver(() => prompted()), now: () => NOW, ...testRun() })
     await started
     process.kill(process.pid, PAUSE_SIGNAL)
     const outcome = await running
@@ -85,7 +85,7 @@ test('a pause stops the turn where it is: the run recorded paused, not stopped, 
         return fake
       },
     }
-    const resumed = await resumeRun(repo, { id: outcome.id, inbox: true, driver: going, now: () => NOW, modules: testModules() })
+    const resumed = await resumeRun(repo, { id: outcome.id, inbox: true, driver: going, now: () => NOW, ...testRun() })
     assert.equal(resumed.status, 'done')
     assert.deepEqual(sent.map(prompt => prompt.split('\n')[0]), [restartedPrompt([]), 'Also update the docs.'], 'the restart first, then what the agent never read, each once')
     assert.deepEqual(await takeInbox(waitingPath(repo, outcome.id)), [])
@@ -106,7 +106,7 @@ test("a run an update paused before its agent's first turn goes on with its own 
     // The pause comes as the run begins: its leg is paused before any of its steps.
     process.kill(process.pid, PAUSE_SIGNAL)
     await new Promise(resolve => setTimeout(resolve, 100))
-    const first = await runCommand(repo, { id, prompt: '/update-tickets', row: 'update-tickets', model: 'opus', driver: new FakeDriver({ turns: [] }), now: () => NOW, modules: testModules() })
+    const first = await runCommand(repo, { id, prompt: '/update-tickets', row: 'update-tickets', model: 'opus', driver: new FakeDriver({ turns: [] }), now: () => NOW, ...testRun() })
     assert.equal(first.status, 'paused')
     assert.deepEqual(await readUntimedDiary(repo, id), [{ kind: 'ended', status: 'paused', detail: PAUSED_DETAIL, by: { openagent: 'update' } }], 'its agent never had a turn, and the update paused it')
     const scheduler = { openagent: 'scheduler', row: 'update-tickets' }
@@ -123,7 +123,7 @@ test("a run an update paused before its agent's first turn goes on with its own 
         return fake
       },
     }
-    const second = await resumeRun(repo, { id, inbox: true, driver: going, now: () => NOW, modules: testModules() })
+    const second = await resumeRun(repo, { id, inbox: true, driver: going, now: () => NOW, ...testRun() })
     assert.equal(second.status, 'done')
     assert.equal(sent.length, 1)
     assert.equal(sent[0]!.split('\n')[0], '/update-tickets')
@@ -154,7 +154,7 @@ test('messages queued for after the turn outlive two restarts in a row: paused a
       process.kill(process.pid, PAUSE_SIGNAL)
       return running
     }
-    const first = await pausedWhile(driver => runCommand(repo, { prompt: 'Fix the cache', model: 'opus', driver, now: () => NOW, modules: testModules() }), queuedLines)
+    const first = await pausedWhile(driver => runCommand(repo, { prompt: 'Fix the cache', model: 'opus', driver, now: () => NOW, ...testRun() }), queuedLines)
     assert.equal(first.status, 'paused')
     const texts = (lines: readonly InboxLine[]) => lines.map(line => (line.kind === 'message' ? line.text.split('\n')[0] : line.kind))
     const parked = await takeInbox(waitingPath(repo, first.id))
@@ -162,7 +162,7 @@ test('messages queued for after the turn outlive two restarts in a row: paused a
     for (const line of parked) await appendInbox(waitingPath(repo, first.id), line)
 
     // Back, it goes on with the restart line, the two queued behind it; a second restart pauses that first prompt.
-    const second = await pausedWhile(driver => resumeRun(repo, { id: first.id, inbox: true, driver, now: () => NOW, modules: testModules() }), [])
+    const second = await pausedWhile(driver => resumeRun(repo, { id: first.id, inbox: true, driver, now: () => NOW, ...testRun() }), [])
     assert.equal(second.status, 'paused')
     const again = await takeInbox(waitingPath(repo, first.id))
     assert.deepEqual(texts(again), [restartedPrompt([]), 'Task one', 'Task two'], 'the two never sent wait again, behind the new restart line')
@@ -179,7 +179,7 @@ test('messages queued for after the turn outlive two restarts in a row: paused a
         return fake
       },
     }
-    assert.equal((await resumeRun(repo, { id: first.id, inbox: true, driver: going, now: () => NOW, modules: testModules() })).status, 'done')
+    assert.equal((await resumeRun(repo, { id: first.id, inbox: true, driver: going, now: () => NOW, ...testRun() })).status, 'done')
     assert.deepEqual(sent.map(prompt => prompt.split('\n')[0]), [restartedPrompt([]), 'Task one', 'Task two'])
   } finally {
     await removeRepo(repo)
@@ -217,7 +217,7 @@ test('a bare command an update paused in its first turn is named from the report
     let prompted!: () => void
     const started = new Promise<void>(resolve => (prompted = resolve))
     const patient = patientDriver(() => prompted(), [])
-    const running = runCommand(repo, { prompt: '/work-queue', model: 'opus', driver: naming(async () => 'Not asked', opts => patient.start(opts), asked), now: () => NOW, modules: testModules() })
+    const running = runCommand(repo, { prompt: '/work-queue', model: 'opus', driver: naming(async () => 'Not asked', opts => patient.start(opts), asked), now: () => NOW, ...testRun() })
     await started
     process.kill(process.pid, PAUSE_SIGNAL)
     const first = await running
@@ -227,7 +227,7 @@ test('a bare command an update paused in its first turn is named from the report
 
     const report = 'Pressing ↑ now brings back an earlier message with the caret at its start; it is in pull request #2596.'
     const going = naming(async () => 'Up-arrow caret at start', opts => new FakeDriver({ turns: [{ text: report }], sessionId: 's-1' }).start(opts), asked)
-    const second = await resumeRun(repo, { id: first.id, inbox: true, driver: going, now: () => NOW, modules: testModules() })
+    const second = await resumeRun(repo, { id: first.id, inbox: true, driver: going, now: () => NOW, ...testRun() })
     assert.equal(second.status, 'done')
     assert.equal((await findRun(repo, first.id))?.title, 'Up-arrow caret at start')
     assert.equal(asked.length, 1)
@@ -236,7 +236,7 @@ test('a bare command an update paused in its first turn is named from the report
     assert.ok(kinds.lastIndexOf('title') < kinds.lastIndexOf('ended'))
 
     // Named, a later leg does not name it again.
-    await resumeRun(repo, { id: first.id, text: 'Thanks.', driver: going, now: () => NOW, modules: testModules() })
+    await resumeRun(repo, { id: first.id, text: 'Thanks.', driver: going, now: () => NOW, ...testRun() })
     assert.equal(asked.length, 1)
   } finally {
     await removeRepo(repo)
@@ -258,7 +258,7 @@ test('a pause that comes while a bare command is named from its report does not 
       async opts => (await paused(opts), 'Queued plan requests'),
       opts => new FakeDriver({ turns: [{ text: 'I put requests for new plans for two tickets on the queue.' }] }).start(opts),
     )
-    const run = await runCommand(repo, { prompt: '/plan-tickets', model: 'opus', driver, now: () => NOW, modules: testModules() })
+    const run = await runCommand(repo, { prompt: '/plan-tickets', model: 'opus', driver, now: () => NOW, ...testRun() })
     assert.equal(run.status, 'done')
     assert.equal((await findRun(repo, run.id))?.title, 'Queued plan requests')
   } finally {

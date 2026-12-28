@@ -14,7 +14,7 @@ import { markerCard, writeMarker } from './records.js'
 import { sweep } from './sweep.js'
 import { NAME_FILE_ENV } from './title.js'
 import { git, readUntimedDiary, removeRepo, testRepo } from './test-repo.js'
-import { NOW, fakeGitHost, wrap, QUESTION, committingDriver, sweptWhenKeptOut, testModules } from './run-test-support.js'
+import { NOW, fakeGitHost, wrap, QUESTION, committingDriver, sweptWhenKeptOut, testRun } from './run-test-support.js'
 
 
 // One run end to end on a real repository, with the agent faked: the marker, the checkout, the
@@ -40,7 +40,7 @@ test('a run: marker, checkout, the live card, the prompt once, the record, the c
     }
     const gitHost = fakeGitHost('agent-fix-it')
     gitHost.open()
-    const outcome = await runCommand(repo, { prompt: '/work-queue', model: 'opus', driver: wrapped, host: 'this-box', pid: 4242, now: () => NOW, modules: testModules({ gitHost }) })
+    const outcome = await runCommand(repo, { prompt: '/work-queue', model: 'opus', driver: wrapped, host: 'this-box', pid: 4242, now: () => NOW, ...testRun({ gitHost }) })
     assert.equal(outcome.id, '2026-09-16T14-01-00-000Z')
     assert.equal(outcome.status, 'done')
     assert.equal(outcome.branch, 'agent-fix-it')
@@ -89,7 +89,7 @@ test('a run: marker, checkout, the live card, the prompt once, the record, the c
 test("an agent that commits nothing: done, no PR, its checkout and empty branch kept for its next message, until the sweep takes both; a driver that throws: failed with the reason", async () => {
   const repo = await testRepo()
   try {
-    const quiet = await runCommand(repo, { prompt: '/work-queue', model: 'opus', driver: new FakeDriver({ turns: [{ text: 'Nothing is queued.' }] }), now: () => NOW, modules: testModules() })
+    const quiet = await runCommand(repo, { prompt: '/work-queue', model: 'opus', driver: new FakeDriver({ turns: [{ text: 'Nothing is queued.' }] }), now: () => NOW, ...testRun() })
     assert.equal(quiet.status, 'done')
     assert.equal(quiet.pr, undefined)
     assert.deepEqual(quiet.checkout, { reclaimed: false, reason: 'next-message' })
@@ -102,7 +102,7 @@ test("an agent that commits nothing: done, no PR, its checkout and empty branch 
     assert.equal(quietRecord?.branch, undefined, 'and the record names no branch that is gone')
 
     const dying: Driver = { id: 'fake', start: async () => { throw new Error('claude: not logged in') } }
-    const failed = await runCommand(repo, { prompt: '/work-queue', model: 'opus', driver: dying, now: () => new Date(NOW.getTime() + 60_000), modules: testModules() })
+    const failed = await runCommand(repo, { prompt: '/work-queue', model: 'opus', driver: dying, now: () => new Date(NOW.getTime() + 60_000), ...testRun() })
     assert.equal(failed.status, 'failed')
     assert.equal(failed.detail, 'claude: not logged in')
     const card = await findRun(repo, failed.id)
@@ -123,7 +123,7 @@ test('a run is named by the agent\'s small model: the name on its record, and a 
       namingModel: 'haiku',
       start: opts => new FakeDriver({ respond: prompt => (prompt.includes('Name this coding session') ? 'README.md condensing' : 'Done.') }).start(opts),
     }
-    const run = await runCommand(repo, { prompt: 'make readme.md shorter', driver, now: () => NOW, modules: testModules() })
+    const run = await runCommand(repo, { prompt: 'make readme.md shorter', driver, now: () => NOW, ...testRun() })
     assert.equal(run.status, 'done')
     const record = await findRun(repo, run.id)
     assert.equal(record?.title, 'README.md condensing')
@@ -139,7 +139,7 @@ test('a run is named by the agent\'s small model: the name on its record, and a 
     const was = process.env.OPENAGENT_NAME_RUN
     process.env.OPENAGENT_NAME_RUN = '0'
     try {
-      const unnamed = await runCommand(repo, { prompt: 'make readme.md shorter again', driver, now: () => new Date(NOW.getTime() + 120_000), modules: testModules() })
+      const unnamed = await runCommand(repo, { prompt: 'make readme.md shorter again', driver, now: () => new Date(NOW.getTime() + 120_000), ...testRun() })
       assert.equal((await findRun(repo, unnamed.id))?.title, undefined)
       assert.deepEqual((await readUntimedDiary(repo, unnamed.id)).filter(line => line.kind === 'title'), [])
     } finally {
@@ -177,7 +177,7 @@ test('a fresh run is named while its checkout is made, not after its agent has s
         },
       },
     }
-    const run = await runCommand(repo, { prompt: 'make readme.md shorter', driver, now: () => NOW, modules: testModules({ also: [slow] }) })
+    const run = await runCommand(repo, { prompt: 'make readme.md shorter', driver, now: () => NOW, ...testRun({ also: [slow] }) })
     assert.equal(run.status, 'done')
     assert.equal(namedFirst, true)
     assert.equal((await findRun(repo, run.id))?.title, 'Readme condensing')
@@ -206,7 +206,7 @@ test('a run handed the name its starter asked for keeps that one, and asks none 
     const file = join(dir, 'name.json')
     await writeFile(file, JSON.stringify({ title: 'Readme condensing' }))
     process.env[NAME_FILE_ENV] = file
-    const run = await runCommand(repo, { prompt: 'make readme.md shorter', driver, now: () => NOW, modules: testModules() })
+    const run = await runCommand(repo, { prompt: 'make readme.md shorter', driver, now: () => NOW, ...testRun() })
     assert.equal((await findRun(repo, run.id))?.title, 'Readme condensing')
     assert.ok(!asked.some(prompt => prompt.includes('Name this coding session')), 'no name asked twice')
 
@@ -216,7 +216,7 @@ test('a run handed the name its starter asked for keeps that one, and asks none 
       naming: { title: Promise.resolve('Started early'), stop: new AbortController() },
       driver,
       now: () => new Date(NOW.getTime() + 60_000),
-      modules: testModules(),
+      ...testRun(),
     })
     assert.equal((await findRun(repo, early.id))?.title, 'Started early')
   } finally {
@@ -242,7 +242,7 @@ test('a run asked only a slash command keeps it while it works, and is named fro
           },
         }).start(opts),
     }
-    const run = await runCommand(repo, { prompt: '/work-queue', driver, now: () => NOW, modules: testModules() })
+    const run = await runCommand(repo, { prompt: '/work-queue', driver, now: () => NOW, ...testRun() })
     assert.equal(run.status, 'done')
     assert.equal(asked.length, 1, 'named once, not also from the command')
     assert.match(asked[0]!, /--------\nI planned the ticket "base-ui rename warnings"\.\n--------/)
@@ -256,7 +256,7 @@ test('a run asked only a slash command keeps it while it works, and is named fro
 
     // A run that ends on a question has not reported its work: it is not named from the question.
     const asking: Driver = { id: 'claude-code', namingModel: 'haiku', start: opts => new FakeDriver({ respond: prompt => (prompt.includes('Name this coding session') ? 'Ship it question' : QUESTION) }).start(opts) }
-    const waiting = await runCommand(repo, { prompt: '/work-queue', driver: asking, now: () => new Date(NOW.getTime() + 60_000), modules: testModules() })
+    const waiting = await runCommand(repo, { prompt: '/work-queue', driver: asking, now: () => new Date(NOW.getTime() + 60_000), ...testRun() })
     assert.equal(waiting.status, 'waiting')
     assert.equal((await findRun(repo, waiting.id))?.title, undefined)
   } finally {
@@ -281,7 +281,7 @@ test('a bare command run for a thread on the git host is named, as it starts, af
         }).start(opts),
     }
     const handed = '- @rom commented (https://github.com/o/r/issues/7#c1):\nCan the project card show its repos?'
-    const run = await runCommand(repo, { prompt: '/reply', attached: handed, for: 'github.com/o/r/issues/7', driver, now: () => NOW, modules: testModules() })
+    const run = await runCommand(repo, { prompt: '/reply', attached: handed, for: 'github.com/o/r/issues/7', driver, now: () => NOW, ...testRun() })
     assert.equal(run.status, 'done')
     assert.equal(asked.length, 1, 'named once, not also from its report')
     assert.match(asked[0]!, /what people wrote on an issue or a pull request/)
@@ -309,7 +309,7 @@ test('a bare command started for a known task is named after that task as it sta
         }).start(opts),
     }
     const task = '[Login page](tickets/2026-08-01_login-page.md)'
-    const run = await runCommand(repo, { prompt: '/work-queue', attached: `Found:\n["${task}","Another task"]`, task, driver, now: () => NOW, modules: testModules() })
+    const run = await runCommand(repo, { prompt: '/work-queue', attached: `Found:\n["${task}","Another task"]`, task, driver, now: () => NOW, ...testRun() })
     assert.equal(run.status, 'done')
     assert.equal(asked.length, 1, 'named once, not also from its report')
     assert.ok(asked[0]!.includes(`--------\n${task}\n--------`), 'asked from the task alone, not the rest of what was found')
@@ -342,7 +342,7 @@ test('a bare command started for the items it works on is named after the comman
         }).start(opts),
     }
     const items = ['tickets/2026-08-01_login-page.md', 'tickets/2026-08-02_cart-totals.md']
-    const run = await runCommand(repo, { prompt: '/plan-tickets', attached: `Found:\n${JSON.stringify(items)}`, items, driver, now: () => NOW, modules: testModules() })
+    const run = await runCommand(repo, { prompt: '/plan-tickets', attached: `Found:\n${JSON.stringify(items)}`, items, driver, now: () => NOW, ...testRun() })
     assert.equal(run.status, 'done')
     assert.equal(asked.length, 1, 'named once, not also from its report')
     assert.ok(asked[0]!.includes(`--------\n/plan-tickets\n${items.join('\n')}\n--------`), 'asked from the command and its items alone')
@@ -373,7 +373,7 @@ test('a bare command run for a thread on the git host that its thread gives no n
         }).start(opts),
     }
     const handed = '- @rom opened (https://github.com/o/r/issues/7):\nPossible to re-use these?'
-    const run = await runCommand(repo, { prompt: '/reply', attached: handed, for: 'github.com/o/r/issues/7', driver, now: () => NOW, modules: testModules() })
+    const run = await runCommand(repo, { prompt: '/reply', attached: handed, for: 'github.com/o/r/issues/7', driver, now: () => NOW, ...testRun() })
     assert.equal(run.status, 'done')
     assert.equal(asked.length, 2, 'named from the thread, then from its report')
     assert.ok(asked[0]!.includes(`--------\n${handed}\n--------`))
@@ -408,13 +408,13 @@ test('a run\'s card says its name is being asked while it is, not once the ask e
         })
       },
     }
-    const run = await runCommand(repo, { prompt: 'make readme.md shorter', naming: { title, stop: new AbortController() }, driver, now: () => NOW, modules: testModules() })
+    const run = await runCommand(repo, { prompt: 'make readme.md shorter', naming: { title, stop: new AbortController() }, driver, now: () => NOW, ...testRun() })
     assert.deepEqual(seen, [true, undefined])
     assert.equal((await findRun(repo, run.id))?.title, undefined)
 
     // A slash command is named from its report, at its end: nothing is asked while it works.
     seen.length = 0
-    await runCommand(repo, { prompt: '/work-queue', driver, now: () => new Date(NOW.getTime() + 60_000), modules: testModules() })
+    await runCommand(repo, { prompt: '/work-queue', driver, now: () => new Date(NOW.getTime() + 60_000), ...testRun() })
     assert.deepEqual(seen, [undefined, undefined])
   } finally {
     await removeRepo(repo)
@@ -434,7 +434,7 @@ test('a run told how hard to think starts its agent that way and keeps it on its
         return session
       },
     }
-    const run = await runCommand(repo, { prompt: 'think about it', effort: 'high', driver, now: () => NOW, modules: testModules() })
+    const run = await runCommand(repo, { prompt: 'think about it', effort: 'high', driver, now: () => NOW, ...testRun() })
     assert.equal(run.status, 'done')
     // The naming session is the agent's own small model and thinks as it does by default; the run's
     // own session is the one told.
@@ -452,7 +452,7 @@ test('a run marked by another tool keeps that tool\'s own fields on its record, 
     // and keys of its own under its own key. Neither is an argument of the run.
     const marker = markerCard({ id: 'sub-1', startedAt: NOW.toISOString(), prompt: 'write about.html', driver: 'fake', mark: { host: 'laptop', pid: 1 } })
     await writeMarker(repo, { ...marker, title: 'Write about.html from the README', caller: { ...marker.caller, task: 'write-about-html', retries: 'sub-0' } })
-    const run = await runCommand(repo, { prompt: 'write about.html', id: 'sub-1', marked: true, driver: new FakeDriver({ respond: () => 'Done.' }), now: () => NOW, modules: testModules() })
+    const run = await runCommand(repo, { prompt: 'write about.html', id: 'sub-1', marked: true, driver: new FakeDriver({ respond: () => 'Done.' }), now: () => NOW, ...testRun() })
     assert.equal(run.status, 'done')
     const ended = await findRun(repo, 'sub-1')
     assert.equal(ended?.status, 'done', 'the run ended and wrote its own record')
@@ -479,7 +479,7 @@ test('the tick\'s run does not mark itself again, and a dirty tree keeps the che
         })
       },
     }
-    const outcome = await runCommand(repo, { prompt: '/work-queue', id: 'given-id', marked: true, model: 'opus', driver: messy, now: () => NOW, modules: testModules() })
+    const outcome = await runCommand(repo, { prompt: '/work-queue', id: 'given-id', marked: true, model: 'opus', driver: messy, now: () => NOW, ...testRun() })
     assert.equal(outcome.id, 'given-id')
     assert.equal(outcome.status, 'done')
     assert.deepEqual(outcome.checkout, { reclaimed: false, reason: 'dirty' })
@@ -513,7 +513,7 @@ test("a run holds its lock while the agent works: a sweep of this machine leaves
         })
       },
     }
-    const outcome = await runCommand(repo, { prompt: '/work-queue', model: 'opus', driver: working, host: 'this-box', pid: 4242, isAlive, now: () => NOW, modules: testModules() })
+    const outcome = await runCommand(repo, { prompt: '/work-queue', model: 'opus', driver: working, host: 'this-box', pid: 4242, isAlive, now: () => NOW, ...testRun() })
     assert.equal(seen.holder, 4242, 'the lock is held through the session')
     assert.deepEqual(seen.swept, { recorded: [], reclaimed: [], kept: [] })
     assert.equal(seen.card, 'running')
@@ -534,7 +534,7 @@ test("a checkout whose project tracks its own .gitignore in the live directory k
     await git(['add', '.openagent'], repo)
     await git(['commit', '-qm', 'add the project'], repo)
     await git(['push', '-q', 'origin', 'HEAD'], repo)
-    const outcome = await runCommand(repo, { prompt: '/work-queue', model: 'opus', driver: new FakeDriver({ turns: [{ text: 'Nothing to do.' }] }), now: () => NOW, modules: testModules() })
+    const outcome = await runCommand(repo, { prompt: '/work-queue', model: 'opus', driver: new FakeDriver({ turns: [{ text: 'Nothing to do.' }] }), now: () => NOW, ...testRun() })
     assert.equal(outcome.status, 'done')
     assert.deepEqual(outcome.checkout, { reclaimed: false, reason: 'next-message' }, 'the checkout stayed clean: its tracked .gitignore unchanged, the live files ignored')
   } finally {
@@ -552,7 +552,7 @@ test("an agent whose process exits with an error: the ended line says it exited,
         return Object.assign(session, { prompt: async () => Promise.reject(new AgentExitError('codex', 1, "You've hit your usage limit.")) })
       },
     }
-    const failed = await runCommand(repo, { prompt: 'say hi', driver: exiting, now: () => NOW, modules: testModules() })
+    const failed = await runCommand(repo, { prompt: 'say hi', driver: exiting, now: () => NOW, ...testRun() })
     assert.equal(failed.status, 'failed')
     assert.equal(failed.detail, "codex exited (1): You've hit your usage limit.")
     assert.deepEqual((await readUntimedDiary(repo, failed.id)).at(-1), { kind: 'ended', status: 'failed', detail: 'codex exited (1)' })

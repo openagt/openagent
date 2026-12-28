@@ -2,6 +2,7 @@ import { hostname } from 'node:os'
 import { type AnyDiaryLine, type RunCard, isPidAlive, type AgentPick } from '@openagt/agent-driver'
 import type { RecordDeps } from '../record-store.js'
 import { nodeGitRunner } from '@openagt/git-branches'
+import type { GithubRunDeps } from '@openagt/github'
 import type { GitRunner, DistributionEntry, RunContext, Driver, InboxLine, PromptLine, SessionLog, By } from '@openagt/hooks'
 import type { RunnerMark } from './records.js'
 import type { AskedName } from './title.js'
@@ -9,19 +10,21 @@ import type { AskedName } from './title.js'
 /**
  * What a run's process is handed beside what the run is asked, the same for a fresh run and a
  * continued one: the coding agent, and every dependency a test may stand in for, the real one when
- * absent. What a module of the run works with is the module's own (`DistributionEntry`).
+ * absent.
  */
 export interface RunDeps {
   driver: Driver
-  /** The modules the run goes through: its distribution's, this package's among them (`module.ts`). */
+  /** The modules of the run's distribution: the skills they give it, and what they do in it (`run.step`). */
   modules: readonly DistributionEntry[]
   host?: string
   pid?: number
   /** Whether a pid is a live process here: what the run's lock asks of its holder. */
   isAlive?: (pid: number) => boolean
   now?: () => Date
-  /** The git this process reads the run's project with. */
+  /** The git the run's project is read with, and its checkout made. */
   git?: GitRunner
+  /** What GitHub's part of the run works with. */
+  github?: GithubRunDeps
   logs?: RecordDeps
   log?: (line: string) => void
 }
@@ -32,6 +35,8 @@ export interface RunProcess {
   pid: number
   isAlive: (pid: number) => boolean
   git: GitRunner
+  /** What {@link RunDeps} stands in for, handed to the packages that do a part of the run: each works with its own when absent. */
+  standIns: Pick<RunDeps, 'git' | 'github'>
   clock: () => string
   logs: RecordDeps
   log: (line: string) => void
@@ -44,6 +49,7 @@ export function runProcess(deps: RunDeps): RunProcess {
     pid: deps.pid ?? process.pid,
     isAlive: deps.isAlive ?? isPidAlive,
     git: deps.git ?? nodeGitRunner(),
+    standIns: deps,
     clock: () => now().toISOString(),
     logs: deps.logs ?? {},
     log: deps.log ?? (() => {}),
@@ -58,8 +64,8 @@ export interface EarlierLeg {
 
 /**
  * One process's part of a run, a leg: a fresh run's whole life, or a continued run from its resume
- * to its next end. What this package's steps share beside the run's context: what the run was
- * asked, what this process works with, and the run's record as it goes. What the other modules
+ * to its next end. What its steps share beside the run's context (`steps.ts`): what the run was
+ * asked, what this process works with, and the run's record as it goes. What the other packages
  * find out is in the context's facts.
  */
 export interface Leg {
@@ -113,23 +119,10 @@ export interface Leg {
    * agent's turns open the run's live record from it.
    */
   card: RunCard
+  /** When the agent started, in this process, ISO: the pull requests it opens are the ones opened since. */
+  agentStarted?: string
   /** The live record the agent's session keeps; none until its agent has started. */
   live?: SessionLog
   /** The record as this leg wrote it. */
   recorded?: { card: RunCard; diary: AnyDiaryLine[] }
-}
-
-const LEGS = new WeakMap<RunContext, Leg>()
-
-/** A run's context with this process's leg of the run behind it, for this package's steps. */
-export function withLeg(ctx: RunContext, leg: Leg): RunContext {
-  LEGS.set(ctx, leg)
-  return ctx
-}
-
-/** The leg behind a run's context: only a run this process runs has one. */
-export function legOf(ctx: RunContext): Leg {
-  const leg = LEGS.get(ctx)
-  if (!leg) throw new Error(`run ${ctx.id} is not one this process runs`)
-  return leg
 }

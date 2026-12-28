@@ -23,7 +23,7 @@ export interface BesideDeps {
 /**
  * Find the folders of the repos the run's project adds beside its own, and hand them to the run's
  * facts. One that is nowhere on this computer is cloned, as the run's account at its host (the
- * environment the accounts step gave the run); one that cannot be refuses the run, saying which,
+ * environment its account gave the run); one that cannot be refuses the run, saying which,
  * rather than starting a session without it.
  */
 export async function findBeside(ctx: RunContext, deps: BesideDeps = {}): Promise<void> {
