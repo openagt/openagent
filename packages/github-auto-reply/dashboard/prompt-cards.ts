@@ -1,7 +1,7 @@
 // reply's prompt as cards (`chat.promptCards`), from what its shell line printed (`../src/replies.ts` writes each line), a
 // card each: who wrote, where, and their words, without what is written for the agent around them. A
 // thread's head, `New on your pull request #2618 (<url>):`, then one item a line, `- @suleimansh commented (<url>):` and the
-// comment's words under it; a thread's red checks and conflict together, as GitHub's. Under `On GitHub, you were handed these
+// comment's words under it; a thread's red checks, conflict and merge together, as GitHub's. Under `On GitHub, you were handed these
 // and have not cleared them:`, the words an ended session is woken for, which it was handed before
 // (`- @suleimansh on #2725: <words> (<url>)`), are owed, not news: no card, and a prompt of them alone says how many under
 // it, no more, as the session's Owed on GitHub list names them. An output read as no such thing is shown as text.
@@ -23,7 +23,7 @@ type Thing =
   | { kind: 'issue'; login: string; place: Place; title: string }
   /** Commits someone pushed to the agent's pull request. */
   | { kind: 'pushed'; login: string; place: Place; sha: string; headline: string; url: string }
-  /** What GitHub says of a thread, no person's: its red checks and its conflict, one line each, on one card. */
+  /** What GitHub says of a thread: its red checks, its conflict and its merge, one line each, on one card. */
   | { kind: 'github'; place: Place; lines: UiPromptCardLine[] }
   /** Words the agent was handed before and has not cleared: no card. */
   | { kind: 'owed' }
@@ -52,10 +52,10 @@ const THREAD = /^(?:New on|On|You are called on) (?:your )?(pull request|issue|d
 const REMINDER = 'On GitHub, you were handed these and have not cleared them:'
 
 /**
- * What the agent is told after commits someone pushed, how it reviews them; after a call in a discussion, how it answers
+ * What the agent is told once its pull request is merged, what it does now; after commits someone pushed, how it reviews them; after a call in a discussion, how it answers
  * there; and after words that do not call it, that they may not be for it. Its words are the agent's, not news.
  */
-const FOR_THE_AGENT = ['Review the commits above on your own', 'Answer in the discussion, ', 'The words above that do not call you ']
+const FOR_THE_AGENT = ['Your pull request is merged: ', 'Review the commits above on your own', 'Answer in the discussion, ', 'The words above that do not call you ']
 
 const LOGIN = String.raw`([\w-]+(?:\[bot\])?)`
 /** A new issue: `A new issue: #2628, "Title" (<url>), opened by @brillout, who can write to the project.`, then the comments its opener wrote in it, each as under a thread's head. */
@@ -66,6 +66,7 @@ const PUSHED = new RegExp(String.raw`^- @${LOGIN} pushed ([0-9a-f]+) "(.*)" \((\
 const CHECK = /^- The check "(.+)" failed \((.+)\)\.$/
 const CHECKS = /^- The checks (.+) failed\.$/
 const CONFLICT = /^- It conflicts with (.+), which moved since\.$/
+const MERGED = new RegExp(String.raw`^- (?:@${LOGIN} merged it|It was merged)\.$`)
 /** A comment of the reminder, as its owed list has it on one line: `@x on #7: words (<url>)`, `@x on #7, a.ts line 3: …`, `@x reviewed #7: …`. */
 const OWED = new RegExp(String.raw`^- @${LOGIN} (on|reviewed|requested changes on|opened) #\d+(?:, (.+?))?: `)
 
@@ -93,7 +94,7 @@ export function replyCards({ text: printed, automation }: UiPrompt): UiPromptCar
   let reminder = false
   // The words being read, line by line, until the next item.
   let words: string[] | undefined
-  // In what the agent is told after commits, or after a discussion's call: no news until the next head.
+  // In what the agent is told after a merge, commits, or a discussion's call: no news until the next head.
   let skipping = false
   const close = (): void => {
     const last = items.at(-1)
@@ -164,6 +165,8 @@ function threadItem(line: string, thread: Place): Thing | undefined {
   if (checks) return { kind: 'github', place: thread, lines: [{ mark: 'danger', text: `The checks ${checks[1]!.replace(/"([^"]+)" \(([^)]+)\)/g, (_, name: string, url: string) => check(name, url))} failed.` }] }
   const conflict = CONFLICT.exec(line)
   if (conflict) return { kind: 'github', place: thread, lines: [{ mark: 'warning', text: `It conflicts with ${conflict[1]}, which moved since.` }] }
+  const merged = MERGED.exec(line)
+  if (merged) return { kind: 'github', place: thread, lines: [{ text: merged[1] !== undefined ? `@${merged[1]} merged it.` : 'It was merged.' }] }
   return undefined
 }
 

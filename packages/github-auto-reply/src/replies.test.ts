@@ -7,7 +7,7 @@ import { writeRun } from '@openagt/sessions'
 import type { RunCard } from '@openagt/agent-driver'
 import { nodeGitRunner } from '@openagt/git-branches'
 import type { GhRunner } from '@openagt/github'
-import { ADDRESSED_TO_OTHERS, EDITED_TEXT, baseGreenLine, MAYBE_NOT_FOR_YOU, OPEN_SLACK, OTHER_AGENTS_NOTES, REVIEW_LINE, WHOLE_READ_EVERY_MS, answeredBy, answersFor, discussionArgs, discussionLine, editableForkLine, eyesArgs, lastDiscussionArgs, named, outsiderLine, type Answer, type Given, type Told, forgetLooks, listReplies as listRepliesOf, parseThreads, repliesArgs, runOfComment, seenArgs, takenElsewhere } from './replies.js'
+import { ADDRESSED_TO_OTHERS, EDITED_TEXT, baseGreenLine, MAYBE_NOT_FOR_YOU, OPEN_SLACK, OTHER_AGENTS_NOTES, REVIEW_LINE, WHOLE_READ_EVERY_MS, answeredBy, answersFor, discussionArgs, discussionLine, editableForkLine, eyesArgs, lastDiscussionArgs, MERGED_LINE, named, outsiderLine, type Answer, type Given, type Told, forgetLooks, listReplies as listRepliesOf, parseThreads, repliesArgs, runOfComment, seenArgs, takenElsewhere } from './replies.js'
 import { clear, owe, owedPath, readOwed, updateOwed } from './owed.js'
 
 // What came on the project's open issues and pull requests for this machine's agents: which run a
@@ -587,6 +587,55 @@ function commit(pr: number, sha: string, author: string | null, at: string, over
   const user = (login: string | null) => (login === null ? null : { login })
   return { url: `https://github.com/o/r/pull/${pr}/commits/${sha}`, commit: { abbreviatedOid: sha, committedDate: at, messageHeadline: over.headline ?? 'minor refactor', messageBody: over.body ?? '', parents: { totalCount: over.parents ?? 1 }, author: { user: user(author) }, committer: { user: user(over.committer !== undefined ? over.committer : author) } } }
 }
+
+test("the merge of the agent's own pull request wakes it once, to go on with what waited for it; a working one is told at once; not one it pressed itself in that turn, nor someone else's pull request (#3198: a follow-up was to come after the merge, and nothing woke the agent)", () => {
+  const LATER = '2026-10-19T12:30:00Z'
+  const merged = (over: Record<string, unknown> = {}) => parseThreads(answer([], [], { prs: [pr(1, { state: 'MERGED', mergedAt: LATER, mergedBy: { login: 'rom' }, autoMergeRequest: null, ...over })] }), { agents: ['octo-agent'] })
+  const ended = card('r1', 1)
+  const [woken] = answersFor(merged(), [ended], 'this-box')
+  assert.equal(woken?.text, `On your pull request #1 (https://github.com/o/r/pull/1), merged, since your last turn began:\n- @rom merged it.\n\n${MERGED_LINE}`)
+  assert.deepEqual([woken?.by, woken?.seen, woken?.owed, woken?.keys], ['rom', [], undefined, ['merged #1']], 'for whoever merged it; nothing to put 👀 on, nor to answer')
+  assert.deepEqual(answersFor(merged(), [ended], 'this-box', undefined, [{ run: 'r1', since: BEFORE, keys: ['merged #1'] }]), [], 'once')
+  const { endedAt: _endedAt, ...going } = ended
+  const working = { ...going, status: 'running' as const, turnStartedAt: AFTER }
+  assert.deepEqual(answersFor(merged(), [working], 'this-box').map(a => [a.text.split(':\n')[0], a.hand]), [['New on your pull request #1 (https://github.com/o/r/pull/1), merged', true]])
+  assert.deepEqual(answersFor(merged({ mergedAt: BEFORE }), [ended], 'this-box'), [], 'merged before its last turn began: it knew')
+
+  // Merged as the agent's account: by the agent in its turn, by a press on the session's page after it, or by GitHub once the checks passed.
+  const asAgent = (over: Record<string, unknown> = {}) => merged({ mergedBy: { login: 'octo-agent' }, ...over })
+  const its = { ...working, caller: { ...working.caller, gitAccount: 'octo-agent' } }
+  assert.deepEqual(answersFor(asAgent(), [its], 'this-box'), [], 'it pressed merge itself, and goes on')
+  assert.deepEqual(answersFor(asAgent(), [{ ...its, status: 'done' as const, endedAt: '2026-10-19T12:31:00.000Z' }], 'this-box'), [], 'or ended right after')
+  const after = answersFor(asAgent(), [{ ...its, status: 'done' as const, endedAt: '2026-10-19T12:29:00.000Z' }], 'this-box')
+  assert.deepEqual(after.map(a => [who([a])[0], a.by]), [['r1', undefined]], 'pressed on its page once it ended: no person of GitHub to name')
+  assert.deepEqual(who(answersFor(asAgent({ autoMergeRequest: { enabledAt: AFTER } }), [its], 'this-box')), ['r1'], 'GitHub merged it while it worked on something else')
+
+  assert.deepEqual(answersFor(merged(), [card('r2', undefined, { branch: 'other' })], 'this-box'), [], "no session's: nobody is woken, and none is started")
+  assert.deepEqual(answersFor(merged({ mergedAt: null, mergedBy: null, state: 'CLOSED' }), [ended], 'this-box'), [], 'closed without a merge')
+})
+
+test("a merge since the first look is told until its session takes it, then no more; one from before the first look, or over a day old, wakes nobody", async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'replies-merged-'))
+  try {
+    let merges: [number, string][] = [[1, '2026-10-19T11:00:00Z']]
+    const gh: GhRunner = async args => {
+      if (args[1] === 'graphql') return JSON.stringify(answer([], [], { prs: merges.map(([number, mergedAt]) => pr(number, { state: 'MERGED', mergedAt, mergedBy: { login: 'rom' }, autoMergeRequest: null })) }))
+      return args[1] === '--include' ? 'HTTP/2.0 200 OK\n\n[]' : '[]'
+    }
+    let runs = [card('r1', 1), card('r2', 2), card('r3', 3)]
+    const look = async (now: string) => who(await listReplies(dir, { gh, host: 'this-box', runs: async () => runs, cache: join(dir, 'look.json'), since: SINCE, now: () => Date.parse(now), agents: () => ['octo-agent'], people: async () => ['rom'], calledAs: async () => undefined, assignedAgents: async () => [] }))
+    assert.deepEqual(await look('2026-10-19T11:05:00Z'), [], 'merged before the first look')
+    merges = [...merges, [2, '2026-10-19T11:06:00Z']]
+    assert.deepEqual(await look('2026-10-19T11:07:00Z'), ['r2'])
+    assert.deepEqual(await look('2026-10-19T11:08:00Z'), ['r2'], 'no session took it yet: told again')
+    runs = [runs[0]!, card('r2', 2, { turnStartedAt: '2026-10-19T11:09:00.000Z', endedAt: '2026-10-19T11:10:00.000Z' }), runs[2]!]
+    assert.deepEqual(await look('2026-10-19T11:11:00Z'), [], 'it took it')
+    merges = [...merges, [3, '2026-10-19T11:12:00Z']]
+    assert.deepEqual(await look('2026-10-20T12:00:00Z'), [], 'the computer was away for over a day')
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
 
 test("commits someone else pushed to the agent's own pull request wake it to review each, in a table rated 0 to 10, with numbered disagreements and suggestions; never its own (an account of OpenAgent's wrote or committed it, or Claude's trailer), a merge, what came before, nor on a pull request it was called on (vikejs/vike#3841)", () => {
   const recent = (pr: number) => ({
