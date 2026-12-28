@@ -16,7 +16,7 @@ describe("OpenAgent's stop to start again, as the chat's card says it", () => {
     expect(before.stops.get(paused)).toEqual({ wentOn: false, cutOff: [] })
     expect(before.said.size).toBe(0)
 
-    const back = prompt(restartedPrompt(['pnpm test'], false), '2026-12-09T15:34:54.000Z')
+    const back = prompt(restartedPrompt(['pnpm test']), '2026-12-09T15:34:54.000Z')
     const after = restartStops([prompt('fix the parser'), paused, back])
     expect(after.stops.get(paused)).toEqual({ wentOn: true, pausedMs: 72_000, cutOff: ['pnpm test'] })
     expect(after.stops.has(back)).toBe(false)
@@ -24,7 +24,7 @@ describe("OpenAgent's stop to start again, as the chat's card says it", () => {
   })
 
   test("a prompt OpenAgent went on with whose stop is not among the lines read is the stop's row itself", () => {
-    const back: RunEvent = { kind: 'driver', event: { type: 'start', prompt: restartedPrompt([], false), by: { openagent: 'restart' } } }
+    const back: RunEvent = { kind: 'driver', event: { type: 'start', prompt: restartedPrompt([]), by: { openagent: 'restart' } } }
     const { stops, said } = restartStops([back])
     expect(stops.get(back)).toEqual({ wentOn: true, cutOff: [] })
     expect(said.size).toBe(0)

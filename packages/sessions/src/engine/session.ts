@@ -389,7 +389,7 @@ export async function sessionTurns(leg: Leg, { workspace, own }: { workspace: st
  * for items that are known (`run --item`: the tickets `/plan-tickets` was handed), after its command and them.
  *
  * A bare command still unnamed is named from the report of whichever leg first ends done, not the
- * first leg's alone: a run an update paused in its first minute (#2452), or one that ended on a
+ * first leg's alone: a run OpenAgent paused in its first minute (#2452), or one that ended on a
  * question, ends that leg with no report of its work, and its next leg, the one that does the work,
  * was never named, so the run kept its command ("/work-queue · Needs merge").
  */
