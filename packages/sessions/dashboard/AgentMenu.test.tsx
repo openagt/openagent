@@ -113,7 +113,7 @@ describe('the control under the message box', () => {
     await waitFor(() => expect(within(segments('Model')).getAllByRole('radio').map(radio => radio.textContent)).toEqual(['Opus 5.5']))
     await waitFor(() => expect([pickedIn('Model'), pickedIn('Effort')]).toEqual(['Opus 5.5', 'Low']))
     // Nobody picked the model: the agent's default, said as such, which a new version of the agent may change.
-    expect(say).toHaveBeenLastCalledWith({ words: "Coding agent: Claude Code · Model: Opus 5.5 (Claude Code's default: none picked) · Effort: Low · Account: Ada, 22% used", short: entries('Opus 5.5 Low', 'Ada', 22) })
+    expect(say).toHaveBeenLastCalledWith({ words: "Coding agent: Claude Code · Model: Opus 5.5 (Claude Code's default: none picked) · Effort: Low · Account: Ada, 78% left", short: entries('Opus 5.5 Low', 'Ada', 22) })
     // The model's own levels, each real; a level picked goes with the run's options with the model in force, which is
     // then picked: a new version of the agent with another default leaves it as it is.
     expect(within(segments('Effort')).getAllByRole('radio').map(radio => radio.textContent)).toEqual(['Low', 'High'])
@@ -121,7 +121,7 @@ describe('the control under the message box', () => {
     expect(within(segments('Effort')).getAllByRole('radio').map(radio => radio.getAttribute('title'))).toEqual(['Quick, straightforward implementation', null])
     fireEvent.click(within(segments('Effort')).getByRole('radio', { name: 'High' }))
     expect(seen).toHaveBeenLastCalledWith({ 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'high' } })
-    await waitFor(() => expect(say).toHaveBeenLastCalledWith({ words: 'Coding agent: Claude Code · Model: Opus 5.5 · Effort: High · Account: Ada, 22% used', short: entries('Opus 5.5 High', 'Ada', 22) }))
+    await waitFor(() => expect(say).toHaveBeenLastCalledWith({ words: 'Coding agent: Claude Code · Model: Opus 5.5 · Effort: High · Account: Ada, 78% left', short: entries('Opus 5.5 High', 'Ada', 22) }))
     // Back on the profile's agent, nothing of it is the session's own.
     fireEvent.click(within(segments('Coding agent')).getByRole('radio', { name: 'Codex' }))
     expect(seen).toHaveBeenLastCalledWith({})
@@ -334,13 +334,13 @@ describe('the control under the message box', () => {
     const seen = vi.fn()
     const say = vi.fn()
     renderWithHost(<Box box="launcher" seen={seen} say={say} />, host)
-    await waitFor(() => expect(within(segments('Account')).getAllByRole('radio').map(radio => radio.textContent)).toEqual(['Ada 22%', 'Dani 61%']))
-    expect(pickedIn('Account')).toBe('Ada 22%')
+    await waitFor(() => expect(within(segments('Account')).getAllByRole('radio').map(radio => radio.textContent)).toEqual(['Ada 78% left', 'Dani 39% left']))
+    expect(pickedIn('Account')).toBe('Ada 78% left')
     expect(screen.queryByRole('button', { name: 'Account' })).toBeNull()
     fireEvent.click(within(segments('Account')).getByRole('radio', { name: /Dani/ }))
     expect(seen).toHaveBeenLastCalledWith({ 'agent-driver': { driver: 'claude-code', account: 'Dani' } })
-    await waitFor(() => expect(pickedIn('Account')).toBe('Dani 61%'))
-    expect(say.mock.lastCall?.[0]?.words).toContain('Account: Dani, 61% used')
+    await waitFor(() => expect(pickedIn('Account')).toBe('Dani 39% left'))
+    expect(say.mock.lastCall?.[0]?.words).toContain('Account: Dani, 39% left')
     // This computer's order is left as it is: nothing is run.
     expect(host.runComputerCommand).not.toHaveBeenCalled()
     const add = screen.getByRole('link', { name: 'Add account' })
@@ -378,32 +378,32 @@ describe('the control under the message box', () => {
     })
     const say = vi.fn()
     renderWithHost(<Box box="launcher" say={say} />, { ...base, callComputer })
-    await waitFor(() => expect(pickedIn('Account')).toBe('Dani 61%'))
-    expect(say.mock.lastCall?.[0]?.words).toContain('Account: Dani, 61% used')
+    await waitFor(() => expect(pickedIn('Account')).toBe('Dani 39% left'))
+    expect(say.mock.lastCall?.[0]?.words).toContain('Account: Dani, 39% left')
     expect(within(segments('Account')).getByRole('radio', { name: /Ada/ }).textContent).toBe('Ada limited')
     const press = screen.getByRole('button', { name: 'Check the accounts again' })
     fireEvent.click(press)
     await waitFor(() => expect(press.getAttribute('aria-busy')).toBe('true'))
     expect(callComputer).toHaveBeenCalledWith('recheck', {})
-    await waitFor(() => expect(within(segments('Account')).getByRole('radio', { name: /Ada/ }).textContent).toBe('Ada 22%'))
+    await waitFor(() => expect(within(segments('Account')).getByRole('radio', { name: /Ada/ }).textContent).toBe('Ada 78% left'))
     expect(press.getAttribute('aria-busy')).toBe('false')
     // Free again, the first one is the one the session takes.
-    expect(pickedIn('Account')).toBe('Ada 22%')
-    expect(say.mock.lastCall?.[0]?.words).toContain('Account: Ada, 22% used')
+    expect(pickedIn('Account')).toBe('Ada 78% left')
+    expect(say.mock.lastCall?.[0]?.words).toContain('Account: Ada, 78% left')
   })
 
   test("the launcher's line names the account its run takes, with how full it is, one account too (#2776)", async () => {
     const { host } = hostFor()
     const say = vi.fn()
     renderWithHost(<Box box="launcher" say={say} />, host)
-    await waitFor(() => expect(say).toHaveBeenLastCalledWith({ words: "Coding agent: Claude Code · Model: Opus 5.5 (Claude Code's default: none picked) · Effort: Low · Account: Ada, 22% used", short: entries('Opus 5.5 Low', 'Ada', 22) }))
+    await waitFor(() => expect(say).toHaveBeenLastCalledWith({ words: "Coding agent: Claude Code · Model: Opus 5.5 (Claude Code's default: none picked) · Effort: Low · Account: Ada, 78% left", short: entries('Opus 5.5 Low', 'Ada', 22) }))
     cleanup()
     // One account: no other takes over at its limit, so how full it is matters all the more.
     const alone = hostFor({ list: { ...LISTED, claude: LISTED.claude.slice(0, 1) }, usage: { ...USED, claude: USED.claude.slice(0, 1) } })
     const sayAlone = vi.fn()
     renderWithHost(<Box box="launcher" say={sayAlone} />, alone.host)
-    await waitFor(() => expect(pickedIn('Account')).toBe('Ada 22%'))
-    await waitFor(() => expect(sayAlone).toHaveBeenLastCalledWith({ words: "Coding agent: Claude Code · Model: Opus 5.5 (Claude Code's default: none picked) · Effort: Low · Account: Ada, 22% used", short: entries('Opus 5.5 Low', 'Ada', 22) }))
+    await waitFor(() => expect(pickedIn('Account')).toBe('Ada 78% left'))
+    await waitFor(() => expect(sayAlone).toHaveBeenLastCalledWith({ words: "Coding agent: Claude Code · Model: Opus 5.5 (Claude Code's default: none picked) · Effort: Low · Account: Ada, 78% left", short: entries('Opus 5.5 Low', 'Ada', 22) }))
   })
 
   test("the launcher's line comes in whole: the account with the model from the first word, not added seconds later while how full each account is still being read", async () => {
@@ -438,7 +438,7 @@ describe('the control under the message box', () => {
     // Claude Code and Codex can be picked while the accounts are still out.
     expect(within(segments('Coding agent')).getAllByRole('radio').map(radio => radio.textContent)).toEqual(['Claude Code', 'Codex'])
     answer({ ok: true, output: LISTED })
-    await waitFor(() => expect(say).toHaveBeenLastCalledWith({ words: "Coding agent: Claude Code · Model: Opus 5.5 (Claude Code's default: none picked) · Effort: Low · Account: Ada, 22% used", short: entries('Opus 5.5 Low', 'Ada', 22) }))
+    await waitFor(() => expect(say).toHaveBeenLastCalledWith({ words: "Coding agent: Claude Code · Model: Opus 5.5 (Claude Code's default: none picked) · Effort: Low · Account: Ada, 78% left", short: entries('Opus 5.5 Low', 'Ada', 22) }))
     await waitFor(() => expect(pickedIn('Account')).toMatch(/^Ada/))
     expect(rows()).toEqual(ROWS)
   })
@@ -493,7 +493,7 @@ describe('the control under the message box', () => {
     await waitFor(() => expect(say.mock.calls.map(([value]) => value).filter(Boolean)).toHaveLength(2))
     expect(say.mock.calls.map(([value]) => value).filter(Boolean)).toEqual([
       { words: 'Coding agent: Claude Code · Model: Opus 5.5 · Effort: High · Account: Dani', short: entries('Opus 5.5 High', 'Dani') },
-      { words: 'Coding agent: Claude Code · Model: Opus 5.5 · Effort: High · Account: Dani, 61% used', short: entries('Opus 5.5 High', 'Dani', 61.4) },
+      { words: 'Coding agent: Claude Code · Model: Opus 5.5 · Effort: High · Account: Dani, 39% left', short: entries('Opus 5.5 High', 'Dani', 61.4) },
     ])
   })
 
@@ -501,8 +501,8 @@ describe('the control under the message box', () => {
     const { host } = hostFor({ list: { ...LISTED, claude: LISTED.claude.slice(0, 1) }, usage: { ...USED, claude: USED.claude.slice(0, 1) } })
     const say = vi.fn()
     renderWithHost(<Box box="session" codingAccount="This computer" say={say} start={{ 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'high' } }} />, host)
-    await waitFor(() => expect(say).toHaveBeenLastCalledWith({ words: 'Coding agent: Claude Code · Model: Opus 5.5 · Effort: High · Account: Ada, 22% used', short: entries('Opus 5.5 High', 'Ada', 22) }))
-    expect(screen.getByText('Ada').closest('[data-setup-line]')?.textContent).toMatch(/Ada·22%/)
+    await waitFor(() => expect(say).toHaveBeenLastCalledWith({ words: 'Coding agent: Claude Code · Model: Opus 5.5 · Effort: High · Account: Ada, 78% left', short: entries('Opus 5.5 High', 'Ada', 22) }))
+    expect(screen.getByText('Ada').closest('[data-setup-line]')?.textContent).toMatch(/Ada·78% left/)
   })
 
   test("in a session its account is a pick among its agent's (#3017): the one its record says lit; another goes with the next message, and says so; one at its limit, or refused, says it, and can be picked", async () => {
@@ -512,8 +512,8 @@ describe('the control under the message box', () => {
     const say = vi.fn()
     const start: RunOptions = { 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'high', account: 'This computer' } }
     renderWithHost(<Box box="session" codingAccount="This computer" seen={seen} say={say} start={start} />, host)
-    await waitFor(() => expect(pickedIn('Account')).toBe('Ada 22%'))
-    expect(within(segments('Account')).getAllByRole('radio').map(radio => radio.textContent)).toEqual(['Ada 22%', 'Dani limited', 'Rom refused'])
+    await waitFor(() => expect(pickedIn('Account')).toBe('Ada 78% left'))
+    expect(within(segments('Account')).getAllByRole('radio').map(radio => radio.textContent)).toEqual(['Ada 78% left', 'Dani limited', 'Rom refused'])
     expect(screen.queryByText('From your next message on')).toBeNull()
     // No account is added from a session: that is the launcher's.
     expect(screen.queryByRole('link', { name: 'Add account' })).toBeNull()
@@ -543,7 +543,7 @@ describe('the control under the message box', () => {
     // A row of the profile's form: its pick says the accounts, and its list ticks them.
     const accounts = await screen.findByRole('button', { name: 'Claude Code accounts' })
     expect(accounts.textContent).toBe('Dani')
-    await waitFor(() => expect(within(segments('Account')).getAllByRole('radio').map(radio => radio.textContent)).toEqual(['Dani 61%']))
+    await waitFor(() => expect(within(segments('Account')).getAllByRole('radio').map(radio => radio.textContent)).toEqual(['Dani 39% left']))
     await openMenu(accounts)
     const checked = (name: string) => screen.getByRole('menuitemcheckbox', { name }).getAttribute('aria-checked')
     await waitFor(() => expect([checked('Every Claude Code account, also new ones'), checked('Claude Code account Dani')]).toEqual(['false', 'true']))
@@ -558,7 +558,7 @@ describe('the control under the message box', () => {
     const { host } = hostFor()
     const seen = vi.fn()
     renderWithHost(<Box box="profile" defaults={on({ driver: 'claude-code', model: 'opus', effort: 'high', context: 'full', claude: ['Dani'] })} seen={seen} />, host)
-    await waitFor(() => expect(['Coding agent', 'Model', 'Effort', 'Context', 'Account'].map(pickedIn)).toEqual(['Claude Code', 'Opus 5.5', 'High', 'Full window', 'Dani 61%']))
+    await waitFor(() => expect(['Coding agent', 'Model', 'Effort', 'Context', 'Account'].map(pickedIn)).toEqual(['Claude Code', 'Opus 5.5', 'High', 'Full window', 'Dani 39% left']))
     // Adding an account leaves the editor, so it is not offered in it.
     expect(screen.queryByRole('link', { name: 'Add account' })).toBeNull()
     fireEvent.click(within(segments('Effort')).getByRole('radio', { name: 'Low' }))

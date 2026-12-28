@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Check, Copy, Info, MoreHorizontal, Plus } from 'lucide-react'
-import { Button, HEADING_PRESS_CLASS, isUnreachable, useAskOn, Dialog, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, FocusHome, GaugeFace, Input, Panel, PanelGroup, Skeleton, Slot, Tooltip, TooltipContent, TooltipTrigger, cn, useModuleHost, useOpenAgentDown, usePerson, usePolled, type ModuleHost } from '@openagt/ui/module'
+import { Button, HEADING_PRESS_CLASS, isUnreachable, useAskOn, Dialog, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, FocusHome, GaugeFace, quotaLeft, Input, Panel, PanelGroup, Skeleton, Slot, Tooltip, TooltipContent, TooltipTrigger, cn, useModuleHost, useOpenAgentDown, usePerson, usePolled, type ModuleHost } from '@openagt/ui/module'
 import { ClaudeLogo, CodexLogo } from './logos.js'
 import { server, useAgentStates } from './reads.js'
 import { InstallAgent } from './setup.js'
@@ -12,7 +12,7 @@ import { accountWindows } from './accounts.js'
 // limit, adding one: the command's own sign-in, which goes on by itself while the card follows it,
 // in a dialog the "Add" at the card's title opens (his pick over a sign-in unfolding inside the card).
 // A row looks as the Overview's other cards' do: the agent's mark, who, where it comes from, and how
-// full it is in rings. Pressing it opens what can be done with it: renaming it, removing it,
+// much of it is left in rings. Pressing it opens what can be done with it: renaming it, removing it,
 // logging out. Which one a session starts on is picked beside its coding agent: under the message
 // box, and for every session in the Default profile.
 
@@ -199,7 +199,7 @@ function AccountFacts({ agent, account, reads, reading, now, place, inUse, next 
         ) : (
           windows.map(window => (
             <span key={window.window} className="block">
-              {`${Math.round(window.percentUsed)}% ${WINDOWS[window.window]?.said ?? window.window}`}
+              {`${quotaLeft(window.percentUsed)}% left ${WINDOWS[window.window]?.said ?? window.window}`}
               {window.resetsAt !== undefined && window.resetsAt > now && <span className="text-muted-foreground">{`, resets ${moment(window.resetsAt, now)}`}</span>}
             </span>
           ))
@@ -537,10 +537,10 @@ function AccountRow({
           <span className="flex shrink-0 gap-1.5 self-center">
             {reads!.windows.map(window => {
               const words = WINDOWS[window.window]
-              const share = Math.round(window.percentUsed)
+              const left = quotaLeft(window.percentUsed)
               return (
-                <span key={window.window} role="meter" aria-label={words?.label ?? window.window} aria-valuenow={share} aria-valuemin={0} aria-valuemax={100} title={`${share}% ${words?.said ?? ''}`} className="flex w-8 flex-col items-center">
-                  <GaugeFace label={words?.label ?? window.window} share={share} />
+                <span key={window.window} role="meter" aria-label={words?.label ?? window.window} aria-valuenow={left} aria-valuemin={0} aria-valuemax={100} title={`${left}% left ${words?.said ?? ''}`} className="flex w-8 flex-col items-center">
+                  <GaugeFace label={words?.label ?? window.window} left={left} />
                 </span>
               )
             })}
@@ -549,7 +549,7 @@ function AccountRow({
           // Every row has its ring, so a row with nothing to say still lines up; a dash claims no number. While its first reading is
           // under way an arc turns round it, where its usage then shows: nothing moves as the reading comes in (#2802).
           <span title={firstReading ? 'Getting usage…' : account.own ? 'No reading of its usage yet' : 'Not used yet'} className="flex w-8 shrink-0 flex-col items-center self-center">
-            <GaugeFace label="usage" share={undefined} busy={firstReading} />
+            <GaugeFace label="usage" left={undefined} busy={firstReading} />
           </span>
         )}
       </button>
