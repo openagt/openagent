@@ -1,6 +1,8 @@
 import { projectId } from '@openagt/projects'
-import { createHooks, loadHandedDown, SCHEDULED_COMMANDS, type AutomationLimitArgs, type AutomationRoom, type Hooks, type ScheduledCommands, type Settings, type SwitchedOnBy } from '@openagt/hooks'
+import { createHooks, loadHandedDown, SCHEDULED_COMMANDS, type Hooks, type ScheduledCommands, type Settings, type SwitchedOnBy } from '@openagt/hooks'
+import { automationRoom } from './automation-room.js'
 import type { PacePick } from './pace.js'
+import type { AutomationLimitArgs, AutomationRoom } from './plugin.js'
 
 /**
  * This computer's switches (when, and who switched each on) and paces of a project's scheduled commands (#2394, decision 9): kept in
@@ -32,11 +34,12 @@ function handedDown(): Promise<Settings | undefined> {
 }
 
 /**
- * Where the plugins on that limit unattended work (`automation.limit`) let a run go: asked through
+ * Where the plugins on that limit automations (`automationLimit`) let a run go: asked through
  * the distribution handed down to this process. Outside OpenAgent there is none, and nothing holds it.
  */
-export async function automationLimit(args: Omit<AutomationLimitArgs, 'settings'>): Promise<AutomationRoom> {
-  return (await (await handedHooks())?.automationLimit(args)) ?? {}
+export async function roomFor(args: Omit<AutomationLimitArgs, 'settings'>): Promise<AutomationRoom> {
+  const hooks = await handedHooks()
+  return hooks !== undefined ? automationRoom(hooks, args) : {}
 }
 
 /** Why a switch or a pace cannot be saved here. */

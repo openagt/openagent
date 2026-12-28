@@ -10,7 +10,7 @@ import { assignedAtWork } from './assigned.js'
 import { USAGE } from './cli.js'
 
 // The update-tickets check leaves an issue to whoever works on it (#2804), as the project's plugins say who that is
-// (`issue.assignedAgents`): Tickets the holders of its ticket, then and before, github-auto-reply a run started for it,
+// (`issueAssignedAgents`): Tickets the holders of its ticket, then and before, github-auto-reply a run started for it,
 // which answers a new issue before any ticket names it (#2610). Only the agents still at work count.
 
 const git = nodeGitRunner()

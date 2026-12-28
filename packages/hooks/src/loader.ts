@@ -9,9 +9,6 @@ import { COMMAND_NAME } from './cli.js'
 import { HOOK_NAMES, MODULE_NAME, type HookName, type ModuleDefinition } from './module.js'
 import type { ProjectRef } from './project.js'
 import type { RunAgent } from './agent.js'
-import type { AutomationLimitArgs, AutomationRoom } from './automation.js'
-import type { AssignedAgents } from './issue.js'
-import type { PullRequestMergedArgs } from './pull-request.js'
 import type { Hook } from './hook.js'
 import type { RunHost, RunOptions, RunSkill, SkillArgs } from './run.js'
 import { enabledSetting, ownEnabledSetting, SETTING_SCOPES, settingsIn, type Setting, type Settings } from './settings.js'
@@ -85,6 +82,8 @@ export interface Hooks {
    * in `project` when one is named, and for a run with `options`, without the plugins it goes without.
    */
   added<T>(hook: Hook<T>, where?: { project?: ProjectRef; options?: RunOptions }): Promise<Given<T>[]>
+  /** Say that what `module` adds to the hook named `hook` threw, as `onError` is told of a handler: the package that called it goes on without it. */
+  report(module: string, hook: string, error: unknown): void
   /**
    * The skills the modules on for a run give it; with `every`, every module's, the plugins that
    * are off too: what a clean-up takes back the rules hiding their links for. A second skill of a
@@ -97,24 +96,6 @@ export interface Hooks {
   hosts(project?: ProjectRef): Promise<RunHost[]>
   /** How git reaches `remote` as an account: the first module with an account for it says. */
   gitAccess(remote: string): Promise<GitAccess | undefined>
-  /**
-   * Where a run an automation starts by itself may go, as every module on that limits one
-   * (`automation.limit`) answers, in the distribution's order: the first that holds it back says
-   * why, else the first account one names; with none, wherever runs go. One that throws holds it back.
-   */
-  automationLimit(args: Omit<AutomationLimitArgs, 'settings'>): Promise<AutomationRoom>
-  /**
-   * The agents assigned to each issue of `project`, as every module on there that keeps such work
-   * (`issue.assignedAgents`) answers: an issue once, by its address in any case, its agents each once, in
-   * the distribution's order. One that throws names nobody.
-   */
-  assignedAgents(project: ProjectRef): Promise<AssignedAgents[]>
-  /**
-   * A pull request of the project merged: every module on there that closes something then
-   * (`pullRequest.merged`) is told, in the distribution's order. Answers what they closed, in that order.
-   * One that throws closed nothing, and the others are still told.
-   */
-  pullRequestMerged(args: PullRequestMergedArgs): Promise<string[]>
   /** OpenAgent's accounts at the git hosts, as every module's `account.access` answers for its hosts. */
   readonly gitAccounts: GitAccounts
   /** The addresses the modules on answer for callers that are no page of the app's; a second route at a path is left out. */
@@ -359,6 +340,7 @@ export function createHooks(entries: readonly DistributionEntry[], opts: HooksOp
         hook.of(module).map(value => ({ module: module.name, ...(module.plugin ? { plugin: packageOf.get(module) ?? module.name } : {}), value })),
       )
     },
+    report,
     async skills(args, opts = {}) {
       const given: { module: string; item: GivenSkill }[] = []
       for (const module of opts.every ? modules : await onModules(args.project, args.options, 'run.skills')) {
@@ -383,46 +365,6 @@ export function createHooks(entries: readonly DistributionEntry[], opts: HooksOp
     async routes() {
       const given = (await onModules(undefined, undefined, 'app.route')).flatMap(module => (module.hooks['app.route'] ?? []).map(item => ({ module: module.name, item })))
       return firstOfEach(given, route => `a route at ${route.path}`, 'app.route')
-    },
-    async automationLimit(args) {
-      let account: string | undefined
-      for (const module of await onModules(undefined, undefined, 'automation.limit')) {
-        try {
-          const room = await module.hooks['automation.limit']!({ ...args, settings })
-          if ('reason' in room) return room
-          account ??= room.account
-        } catch (error) {
-          report(module.name, 'automation.limit', error)
-          // A limit that cannot say where the room is holds the run back: it may be the one past its line.
-          return { reason: `${module.name} could not tell: ${error instanceof Error ? error.message : String(error)}` }
-        }
-      }
-      return account !== undefined ? { account } : {}
-    },
-    async assignedAgents(project) {
-      const byIssue = new Map<string, AssignedAgents>()
-      for (const module of await onModules(project, undefined, 'issue.assignedAgents')) {
-        try {
-          for (const { issue, agents } of await module.hooks['issue.assignedAgents']!({ project })) {
-            const kept = byIssue.get(issue.toLowerCase()) ?? { issue, agents: [] }
-            byIssue.set(issue.toLowerCase(), { issue: kept.issue, agents: [...new Set([...kept.agents, ...agents])] })
-          }
-        } catch (error) {
-          report(module.name, 'issue.assignedAgents', error)
-        }
-      }
-      return [...byIssue.values()].filter(({ agents }) => agents.length > 0)
-    },
-    async pullRequestMerged(args) {
-      const closed: string[] = []
-      for (const module of await onModules(args.project, undefined, 'pullRequest.merged')) {
-        try {
-          closed.push(...(await module.hooks['pullRequest.merged']!(args)))
-        } catch (error) {
-          report(module.name, 'pullRequest.merged', error)
-        }
-      }
-      return closed
     },
     gitAccess,
     gitAccounts: {

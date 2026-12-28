@@ -1,7 +1,8 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { createHooks, type AgentAccount, type DriverQuota, type DriverRateWindow } from '@openagt/hooks'
+import { createHooks, type AgentAccount, type DriverQuota, type DriverRateWindow, type Hooks } from '@openagt/hooks'
 import { memoryStore } from '@openagt/hooks/testing'
+import { automationLimit, type AutomationRoom } from '@openagt/scheduled-agents/plugin'
 import { QUOTA_KEPT_MS, keepQuota } from './limit.js'
 import { LINE, usageLimitModule } from './module.js'
 
@@ -17,32 +18,36 @@ function distribution(on: boolean, own = 10, codex: Record<string, number> = {})
   return createHooks([{ module: usageLimitModule({ claudeQuota: ownQuota, codexUsage: async account => week(codex[account.name] ?? 0) }), on }], { store: memoryStore() })
 }
 
-const ask = (accounts: AgentAccount[], agent = 'claude-code') => ({ dir: '/project', agent, accounts, now: NOW })
+/** Where a run on one of `accounts` may go, as Automations asks the plugin: anywhere while it is off. */
+async function room(hooks: Hooks, accounts: AgentAccount[], agent = 'claude-code'): Promise<AutomationRoom> {
+  const [limit] = await hooks.added(automationLimit)
+  return limit ? limit.value({ dir: '/project', agent, accounts, now: NOW, settings: hooks.settings }) : {}
+}
 
 test('a beta plugin kept per computer, off until a person switches it on: off, automations are not held, wherever an account stands', async () => {
   const module = usageLimitModule()
   assert.equal(module.plugin?.scope, 'computer')
   assert.match(module.plugin?.about ?? '', /^Beta\./)
-  assert.deepEqual(await distribution(false, 99).automationLimit(ask([{ name: 'This computer' }])), {})
+  assert.deepEqual(await room(distribution(false, 99), [{ name: 'This computer' }]), {})
 })
 
 test("on, a run goes on the first account under the computer's one line, whoever's it is, and waits with every account past it", async () => {
   const hooks = distribution(true, 60)
   const accounts: AgentAccount[] = [{ name: 'This computer' }, { name: 'Rom', login: 'r', owner: 'brillout', windows: week(45) }]
   // Half a day of the week's allowance past the boundary until it is moved: 43% + 7, so 45% has room.
-  assert.deepEqual(await hooks.automationLimit(ask(accounts)), { account: 'Rom' })
+  assert.deepEqual(await room(hooks, accounts), { account: 'Rom' })
   await hooks.settings.set(LINE, -10)
-  const none = await hooks.automationLimit(ask(accounts))
+  const none = await room(hooks, accounts)
   assert.ok('reason' in none)
   assert.match(none.reason, /^every Claude account is past the line \(This computer: .* the 33% line \(-10 on the week's 43%\); Rom: .*\)$/)
   await hooks.settings.set(LINE, 30)
-  assert.deepEqual(await hooks.automationLimit(ask(accounts)), { account: 'This computer' })
+  assert.deepEqual(await room(hooks, accounts), { account: 'This computer' })
 })
 
 test("Codex's accounts are each read from their own home and held to the same line; an agent it cannot read is not held", async () => {
   const hooks = distribution(true, 10, { 'This computer': 80, Work: 20 })
-  assert.deepEqual(await hooks.automationLimit(ask([{ name: 'This computer' }, { name: 'Work', login: 'w' }], 'codex')), { account: 'Work' })
-  assert.deepEqual(await hooks.automationLimit(ask([{ name: 'This computer' }], 'gemini')), {})
+  assert.deepEqual(await room(hooks, [{ name: 'This computer' }, { name: 'Work', login: 'w' }], 'codex'), { account: 'Work' })
+  assert.deepEqual(await room(hooks, [{ name: 'This computer' }], 'gemini'), {})
 })
 
 test('the line is held to the reach of the handle, and anything but a number reads as unset', () => {

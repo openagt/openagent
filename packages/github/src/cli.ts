@@ -1,6 +1,6 @@
 import { Refused, UsageError, parseCommandArgs, runCommandLine, helpRows, helpText, type Command, type Failure } from '@openagt/hooks/command'
 import { errorMessage, followMerge, nodeGitRunner, projectRoot, worktreePath } from '@openagt/git-branches'
-import { createHooks, loadHandedDown, projectNameOf, repositoryAddress, sessionsHomeOf, type GitRunner, type MergedPullRequest, type PullRequestMergedArgs } from '@openagt/hooks'
+import { createHooks, loadHandedDown, projectNameOf, repositoryAddress, sessionsHomeOf, type GitRunner } from '@openagt/hooks'
 import { projectId } from '@openagt/projects'
 import { dashboardUrl } from '@openagt/hooks/secure-address'
 import { hasBrew, installCommand, nodeGhRunner, type GhRunner } from './gh.js'
@@ -11,6 +11,8 @@ import { openRequest, type OpenOutcome } from './open.js'
 import { closingOnlyOnOwnLines } from './closing.js'
 import { closeRequest, mergeRequest, outsidersIssues, type OutsidersIssue, type WatchStarter } from './merge.js'
 import { spawnMergeWatch, watchAndMerge } from './merge-watch.js'
+import { tellPullRequestMerged } from './merged.js'
+import type { MergedPullRequest, PullRequestMergedArgs } from './plugin.js'
 import { GIT_HOST_NAME, homeUrlFor, pushFork } from './home.js'
 import { MAX_PEOPLE, peopleByEmail } from './people.js'
 import { createRepository, offerRepository, type CreateOffer, type CreateOutcome } from './create.js'
@@ -129,7 +131,7 @@ function realServices(): Services {
     fetch,
     merged: async args => {
       const modules = await loadHandedDown()
-      return modules !== undefined ? createHooks(modules).pullRequestMerged(args) : []
+      return modules !== undefined ? tellPullRequestMerged(createHooks(modules), args) : []
     },
   }
 }
@@ -231,7 +233,7 @@ function accountGh(user: string | undefined, ctx: Context): Promise<GhRunner> {
 
 /**
  * A pull request merged: the project's folder comes up to it, and the plugins on in the project are
- * told (`pullRequest.merged`), so they close what it closes right then, not at
+ * told (`pullRequestMerged`), so they close what it closes right then, not at
  * the next update from the tracker. Neither stops the merge's answer. Answers what they closed.
  */
 async function landed(cwd: string, number: number, { gh, git, merged }: Pick<Services, 'gh' | 'git' | 'merged'>): Promise<string[]> {

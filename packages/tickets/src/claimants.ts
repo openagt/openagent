@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 import { commandReader } from '@openagt/hooks/command'
-import type { GitRunner, AssignedAgents } from '@openagt/hooks'
+import type { AssignedAgents } from '@openagt/github/plugin'
+import type { GitRunner } from '@openagt/hooks'
 import { TICKETS_DIR, ticketClaimsName } from './names.js'
 import { readTickets, type TicketsFs } from './tickets.js'
 
@@ -8,7 +9,7 @@ import { readTickets, type TicketsFs } from './tickets.js'
  * The agents assigned to each issue an open ticket tracks (its `Issue:` line): who claimed the ticket, as
  * the tickets in `fs` keep them, its claims (`.claims.md`), its holder now first, also one whose
  * claim predates that record. A ticket nobody claimed is left out. Tickets names them as the agents
- * assigned to the issue (`issue.assignedAgents`), so a maintainer's words there reach the session that works on it.
+ * assigned to the issue (`issueAssignedAgents`), so a maintainer's words there reach the session that works on it.
  */
 export async function issueClaims(fs: TicketsFs): Promise<AssignedAgents[]> {
   const tickets = await readTickets(TICKETS_DIR, fs)

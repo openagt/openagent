@@ -6,7 +6,8 @@ import { actedSince, copyHome, handWhileWorking, listCopiedRuns, listRuns, proje
 import type { AnyDiaryLine, RunCard } from '@openagt/agent-driver'
 import { MISSED_WAKES, open, owe, owedForPath, owedPath, readOwed, updateOwed, type OwedLine } from './owed.js'
 import { errorMessage, nodeGitRunner } from '@openagt/git-branches'
-import { createHooks, loadHandedDown, sameLogin, type GitRunner, type InboxLine, type AssignedAgents } from '@openagt/hooks'
+import { createHooks, loadHandedDown, sameLogin, type GitRunner, type InboxLine } from '@openagt/hooks'
+import { agentsAssigned, type AssignedAgents } from '@openagt/github/plugin'
 import { dashboardUrl } from '@openagt/hooks/secure-address'
 import { allHere, openedBy, openerOf, sessionsLinked } from './opener.js'
 import { reportedBy } from './reported-by.js'
@@ -158,7 +159,7 @@ import { calledHere, runsHere } from './accounts-here.js'
  * - on every thread an agent takes part in, open or closed, every maintainer's word that goes to no
  *   caller's run (#3037), told it may be left when it is not for the run. On an issue it goes to the
  *   last run that works on it, whatever started it (a plugin's Start work, the work queue, a call):
- *   one started for it, one the project's plugins name as an agent assigned to it (`issue.assignedAgents`),
+ *   one started for it, one the project's plugins name as an agent assigned to it (`issueAssignedAgents`),
  *   one that commented on it (its comment's first line links its
  *   session), one whose pull request closes it (#2861: the session asked Rom a question there, and
  *   Rom answered with no call; #2925: a follow-up 12 minutes after the issue was closed went to
@@ -593,7 +594,7 @@ export interface Thread {
   replies: Reply[]
   /** The issues a pull request closes, by their addresses: its runs work on them. */
   closes?: string[]
-  /** The agents assigned to an issue, as the project's plugins say (`issue.assignedAgents`): each a run's id or a branch, the one working on it now first. Its runs work on the issue. */
+  /** The agents assigned to an issue, as the project's plugins say (`issueAssignedAgents`): each a run's id or a branch, the one working on it now first. Its runs work on the issue. */
   assignedAgents?: readonly string[]
   /** A thread one of OpenAgent's accounts opened itself: which, when, its addresses, and its text. */
   own?: { account: string; at: string; addresses: string[]; text: string }
@@ -1810,12 +1811,12 @@ async function workedOn(card: RunCard, folder: string | undefined): Promise<stri
 }
 
 /**
- * The agents assigned to each issue of the project at `repo`, as the plugins on there say (`issue.assignedAgents`),
+ * The agents assigned to each issue of the project at `repo`, as the plugins on there say (`issueAssignedAgents`),
  * through the distribution handed down to this process: nobody outside OpenAgent, nor in the sessions home.
  */
 async function assignedAgentsOf(repo: string, git: GitRunner): Promise<AssignedAgents[]> {
   const [modules, project] = await Promise.all([loadHandedDown(), projectOf(repo, git)])
-  return modules !== undefined && project !== undefined ? createHooks(modules).assignedAgents(project) : []
+  return modules !== undefined && project !== undefined ? agentsAssigned(createHooks(modules), project) : []
 }
 
 /**

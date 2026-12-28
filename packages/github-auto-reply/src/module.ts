@@ -7,6 +7,7 @@ import { handWhileWorking, listRuns, lockHolder, readyToRun, runIdFrom, startRes
 import { sessionStep } from '@openagt/sessions/plugin'
 import { isPidAlive } from '@openagt/agent-driver'
 import { accountLogins, accountsRoot, ghAs, nodeGhRunner, peopleLogins } from '@openagt/github'
+import { issueAssignedAgents } from '@openagt/github/plugin'
 import { calledHere, runsHere } from './accounts-here.js'
 import { listRunsOnIssues } from './issues.js'
 import { REPLY, forgetLooks } from './replies.js'
@@ -148,8 +149,10 @@ export default defineModule({
     // Its command is the check's, by name: on the PATH of the check and of the run.
     'run.skills': () => [{ name: REPLY, dir: new URL('../', import.meta.url), command: 'github-auto-reply' }],
     'app.lifecycle': { ...unheardLifecycle(), projectRemoved: project => forgetLooks(project.dir) },
-    // A run started for an issue is assigned to it while it works: a plugin that keeps work by issue leaves it to that run.
-    'issue.assignedAgents': ({ project }) => listRunsOnIssues(project.dir).catch(() => []),
   },
-  adds: [sessionStep({ at: 'before-agent', name: "bring the pull requests' comments", run: bringsComments })],
+  adds: [
+    sessionStep({ at: 'before-agent', name: "bring the pull requests' comments", run: bringsComments }),
+    // A run started for an issue is assigned to it while it works: a plugin that keeps work by issue leaves it to that run.
+    issueAssignedAgents(({ project }) => listRunsOnIssues(project.dir).catch(() => [])),
+  ],
 })

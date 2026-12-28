@@ -1,7 +1,8 @@
 import { type RunCard } from '@openagt/agent-driver'
 import { freesIn, isLimited, markerCard, runnerMark, type Publish, type RunnerMark } from '@openagt/sessions'
-import type { AutomationLimitArgs, AutomationRoom, DriverReadiness, AgentAccount, TeamCaller } from '@openagt/hooks'
+import type { DriverReadiness, AgentAccount, TeamCaller } from '@openagt/hooks'
 import type { DataWrite } from '@openagt/local-data'
+import type { AutomationLimitArgs, AutomationRoom } from './plugin.js'
 import { AGENT_LABELS, AGENT_SKILLS_DIR, DEFAULT_AGENT, NOW_READY_MS, isAgent, type AgentName } from './names.js'
 import type { LastRun } from './records.js'
 import { dueFrom, localStamp, paceInForce, paceText } from './pace.js'
@@ -49,7 +50,7 @@ export interface TickDeps {
   ready: (agent: AgentName) => Promise<DriverReadiness>
   /** An agent's accounts the project's runs use, in the order they try them: unattended work goes on the first not at its limit, or where {@link TickDeps.limit} finds room. A run for `caller`, a teammate, uses theirs and the shared ones, in their order. */
   accounts?: (agent: AgentName, caller?: TeamCaller) => Promise<AgentAccount[]>
-  /** Where the modules that limit unattended work (`automation.limit`, a plugin's) let a run go; none: wherever runs go. */
+  /** Where the plugins that limit automations (`automationLimit`) let a run go; none: wherever runs go. */
   limit?: (args: Omit<AutomationLimitArgs, 'settings' | 'dir'>) => Promise<AutomationRoom>
   mint: () => string
   writeMarker: (card: RunCard) => Promise<DataWrite>

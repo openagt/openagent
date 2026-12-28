@@ -1,12 +1,13 @@
 import { projectRoot } from '@openagt/git-branches'
-import { createHooks, loadHandedDown, projectNameOf, repositoryAddress, dataScopeAt, type AssignedAgents, type GitRunner, type ProjectRef } from '@openagt/hooks'
+import { agentsAssigned, type AssignedAgents } from '@openagt/github/plugin'
+import { createHooks, loadHandedDown, projectNameOf, repositoryAddress, dataScopeAt, type GitRunner, type ProjectRef } from '@openagt/hooks'
 import { projectId } from '@openagt/projects'
 import { dataDir } from '@openagt/local-data'
 import { holdingRun } from './holding-run.js'
 
 /** How {@link assignedAtWork} learns who is assigned, and whether one is at work: a test gives its own. */
 export interface AssignedDeps {
-  /** The agents the project's plugins assign to its issues (`issue.assignedAgents`). */
+  /** The agents the project's plugins assign to its issues (`issueAssignedAgents`). */
   assigned?: (project: ProjectRef) => Promise<readonly AssignedAgents[]>
   /** Whether `agent` is a run of the project, its data at `dataDir`, still at work. */
   atWork?: (dataDir: string, agent: string) => Promise<boolean>
@@ -14,7 +15,7 @@ export interface AssignedDeps {
 
 /**
  * The issues of the project whose clone `cwd` is in that an agent at work is assigned to, as the project's plugins say
- * (`issue.assignedAgents`): Tickets names who holds or held each issue's ticket, github-auto-reply the run started for the
+ * (`issueAssignedAgents`): Tickets names who holds or held each issue's ticket, github-auto-reply the run started for the
  * issue, before it writes any ticket (#2610). Each issue keeps those of its agents that are runs of the project still at
  * work; one that ended, or a branch, is none. Whoever keeps work by issue leaves these to them: the update-tickets check.
  */
@@ -33,5 +34,5 @@ export async function assignedAtWork(cwd: string, git: GitRunner, deps: Assigned
 /** What the plugins on in `project` answer, through the distribution handed down to this process: none outside OpenAgent. */
 async function askedOfPlugins(project: ProjectRef): Promise<readonly AssignedAgents[]> {
   const modules = await loadHandedDown()
-  return modules !== undefined ? createHooks(modules).assignedAgents(project) : []
+  return modules !== undefined ? agentsAssigned(createHooks(modules), project) : []
 }
