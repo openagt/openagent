@@ -1,5 +1,5 @@
 import { MODULE_NAME } from './module.js'
-import { PUBLISH_LEVELS, agentOver, contextPickOf, installedPicksOf, type GitBranchesOptions, type Publish, type RunOptions } from './run.js'
+import { PUBLISH_LEVELS, contextPickOf, installedPicksOf, profileAgentOver, type AgentPicks, type GitBranchesOptions, type ProfileAgentOptions, type Publish, type RunOptions } from './run.js'
 import { addressOfRemote } from './repository-address.js'
 import { defineSetting } from './settings.js'
 
@@ -57,7 +57,7 @@ export const PERSON_INFO = defineSetting<PersonInfo>({
  * `publish` may be `nothing`, "Off" said as such: with none set, a session started from the
  * dashboard commits.
  */
-export type ProfileOptions = Omit<RunOptions, 'host' | 'publish' | 'profiles' | 'caller'> & { publish?: Publish | 'nothing' }
+export type ProfileOptions = Omit<RunOptions, 'host' | 'publish' | 'profiles' | 'caller' | 'agent-driver'> & { 'agent-driver'?: ProfileAgentOptions; publish?: Publish | 'nothing' }
 
 /**
  * An agent profile, a profile for short (#2394): a name and a saved set of run options, made once
@@ -125,8 +125,8 @@ export function profileOf(saved: readonly Profile[], id: string | undefined): Pr
 
 /**
  * What a session on the profile `id` starts with, among `saved`: the profile's options, and
- * Default's for what it leaves unset, field by field within a module's slice. The coding agent goes
- * with its model, its effort and its account ({@link agentOver}).
+ * Default's for what it leaves unset, field by field within a module's slice, and
+ * within what each coding agent starts on ({@link profileAgentOver}).
  */
 export function profileOptions(saved: readonly Profile[], id: string | undefined): ProfileOptions {
   const base = profileOf(saved, undefined).options
@@ -135,7 +135,7 @@ export function profileOptions(saved: readonly Profile[], id: string | undefined
   const merged: Record<string, unknown> = { ...base, ...own }
   for (const [module, slice] of Object.entries(base)) {
     const over: unknown = (own as Record<string, unknown>)[module]
-    if (isMap(slice) && isMap(over)) merged[module] = module === 'agent-driver' ? agentOver(over, slice) : { ...slice, ...over }
+    if (isMap(slice) && isMap(over)) merged[module] = module === 'agent-driver' ? profileAgentOver(over, slice) : { ...slice, ...over }
   }
   return merged as ProfileOptions
 }
@@ -180,7 +180,17 @@ function checkedSlice(module: string, slice: Record<string, unknown>): Record<st
   }
   if (module === 'github') keep('account', text)
   if (module === 'agent-driver') {
-    for (const field of ['driver', 'model', 'effort', 'account']) keep(field, text)
+    // What a coding agent starts on is under its id, never beside it.
+    for (const field of ['model', 'effort', 'account']) delete kept[field]
+    keep('driver', text)
+    keep('agents', value => {
+      if (!isMap(value)) return undefined
+      const agents = Object.entries(value).flatMap(([driver, picks]): [string, AgentPicks][] => {
+        const read = Object.entries(isMap(picks) ? picks : {}).filter(([field, pick]) => ['model', 'effort', 'account'].includes(field) && text(pick) !== undefined)
+        return read.length > 0 ? [[driver, Object.fromEntries(read.map(([field, pick]) => [field, text(pick)]))]] : []
+      })
+      return agents.length > 0 ? Object.fromEntries(agents) : undefined
+    })
     keep('context', contextPickOf)
     keep('claude', namesOrNone)
     keep('codex', namesOrNone)

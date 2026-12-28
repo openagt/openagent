@@ -61,15 +61,27 @@ export function contextCapOf(pick: ContextPick | undefined): number | undefined 
   return typeof pick === 'number' ? pick : undefined
 }
 
+/** One coding agent's picks over the ones under them, field by field, but the effort of another model. */
+function picksOver<T extends AgentPicks>(own: T, under: AgentPicks): T & AgentPicks {
+  const { effort, ...rest } = under
+  return { ...rest, ...(effort !== undefined && own.model === undefined ? { effort } : {}), ...own }
+}
+
+/** A profile's coding agent options over Default's: each agent's picks over the same agent's, the rest field by field. */
+export function profileAgentOver(own: ProfileAgentOptions, under: ProfileAgentOptions): ProfileAgentOptions {
+  const agents = { ...under.agents }
+  for (const [driver, picks] of Object.entries(own.agents ?? {})) agents[driver] = picksOver(picks, agents[driver] ?? {})
+  return { ...under, ...own, ...(Object.keys(agents).length > 0 ? { agents } : {}) }
+}
+
 /**
- * A coding agent's options over the ones under them, a session's over its profile's: the model, the
- * effort and the account are one agent's own, so naming an agent takes none of them from under it,
- * but the account where it is the same agent. The rest goes field by field.
+ * A session's coding agent options over its profile's: on the agent the session names, else the
+ * profile's, else `first`, with what the profile has that agent start on where the session does not say.
  */
-export function agentOver(own: AgentDriverOptions, under: AgentDriverOptions): AgentDriverOptions {
-  if (own.driver === undefined) return { ...under, ...own }
-  const { driver, model: _model, effort: _effort, account, ...rest } = under
-  return { ...rest, ...(account !== undefined && driver === own.driver ? { account } : {}), ...own }
+export function agentOver(own: AgentDriverOptions, profile: ProfileAgentOptions, first?: string): AgentDriverOptions {
+  const { agents, ...rest } = profile
+  const driver = own.driver ?? profile.driver ?? first
+  return { ...rest, ...picksOver(own, (driver !== undefined ? agents?.[driver] : undefined) ?? {}), ...(driver !== undefined ? { driver } : {}) }
 }
 
 /** How far a run takes its work when its agent finishes: a commit, its branch pushed, its pull request, or the request set to merge once its checks pass. */
@@ -96,20 +108,32 @@ export interface RunOptions {
   caller?: TeamCaller
 }
 
-/** agent-driver's slice: the coding agent, its model and effort, its context cap, and the accounts its turns take. */
-export interface AgentDriverOptions {
-  /** The coding agent, by the name a person picks it by (`claude`, `codex`). */
-  driver?: string
+/** What a coding agent starts on. */
+export interface AgentPicks {
   model?: string
   effort?: string
-  /** How much conversation the session holds before its agent compacts it ({@link contextCapOf}): tokens, or the model's full window; {@link DEFAULT_CONTEXT_CAP} when absent. */
-  context?: ContextPick
   /** The account of the coding agent's the run starts on, by its name, the next one with room taking over at its limit; the first with room when absent, or when this computer has none by that name. */
   account?: string
+}
+
+/** What a run and a profile both say of the coding agent: which one, its context cap, and the accounts its turns take. */
+interface AgentOptions {
+  /** The coding agent, by its id (`claude-code`, `codex`). */
+  driver?: string
+  /** How much conversation the session holds before its agent compacts it ({@link contextCapOf}): tokens, or the model's full window; {@link DEFAULT_CONTEXT_CAP} when absent. */
+  context?: ContextPick
   /** The Claude accounts the run's turns take, in order, as the Accounts page names them; every one of the computer's when none of them is on it. */
   claude?: string[]
   /** The Codex accounts, the same way. */
   codex?: string[]
+}
+
+/** agent-driver's slice: the coding agent and what it is on. */
+export interface AgentDriverOptions extends AgentOptions, AgentPicks {}
+
+/** agent-driver's slice of a profile: the coding agent a session starts on, and what each one starts on, by its id, whichever it is (#3232). */
+export interface ProfileAgentOptions extends AgentOptions {
+  agents?: Record<string, AgentPicks>
 }
 
 /** github's slice: the account the run works as, and the branch its pull request goes into. */

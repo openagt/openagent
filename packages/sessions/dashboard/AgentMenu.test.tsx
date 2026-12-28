@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { UserRound } from 'lucide-react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import type { AgentDriverOptions, RunOptions } from '@openagt/hooks'
+import type { AgentDriverOptions, ProfileAgentOptions, RunOptions } from '@openagt/hooks'
 import { SetupRows, forgetRemembered, type ModuleCallResult, type UiComposerControlProps, type UiComposerIn } from '@openagt/ui/module'
 import { fakeHost, loadingLines, openMenu, renderWithHost } from '@openagt/ui/module/testing'
 import { AgentControl, ModelWords } from './AgentMenu.js'
@@ -83,8 +83,12 @@ function Box({ box, start = {}, defaults = {}, seen, say = () => {}, codingAccou
   return box === 'profile' ? <SetupRows>{control}</SetupRows> : control
 }
 
-/** A profile's pick of the coding agent, as the box hands it to its controls. */
-const on = (slice: AgentDriverOptions): RunOptions => ({ 'agent-driver': slice })
+/** A profile's options of the coding agents, as the box hands them to its controls. */
+const profile = (slice: ProfileAgentOptions): RunOptions => ({ 'agent-driver': slice })
+
+/** A profile whose sessions start on one coding agent, at a model and an effort. */
+const on = ({ driver, model, effort, context }: { driver: string } & Pick<AgentDriverOptions, 'model' | 'effort' | 'context'>): RunOptions =>
+  profile({ driver, ...(context !== undefined ? { context } : {}), agents: { [driver]: { ...(model !== undefined ? { model } : {}), ...(effort !== undefined ? { effort } : {}) } } })
 
 /** The control while what its session's profile has is still being read. */
 const Unread = ({ say }: Pick<UiComposerControlProps, 'say'>) => <AgentControl in="launcher" options={{}} onChange={() => {}} busy={false} say={say} />
@@ -256,6 +260,17 @@ describe('the control under the message box', () => {
     expect(seen).toHaveBeenLastCalledWith({})
     await waitFor(() => expect([pickedIn('Model'), pickedIn('Effort')]).toEqual(['Opus 5.5', 'High']))
     expect(say).toHaveBeenLastCalledWith(expect.objectContaining({ short: entries('Opus 5.5 High', 'Ada', 22) }))
+  })
+
+  test("a session switched to another coding agent is on what its profile has that one start on (#3232)", async () => {
+    const codex = { ...OFFERED[1], models: { models: [{ id: 'sol', name: 'Sol' }, { id: 'astra', name: 'Astra', efforts: [{ id: 'low' }, { id: 'high' }] }] } }
+    const { host } = hostFor({ agents: [OFFERED[0], codex], defaults: { ...DEFAULTS, codex: { model: 'sol', efforts: {} } } })
+    const seen = vi.fn()
+    renderWithHost(<Box box="launcher" defaults={profile({ driver: 'claude-code', agents: { codex: { model: 'astra', effort: 'high' } } })} seen={seen} />, host)
+    await waitFor(() => expect(pickedIn('Model')).toBe('Opus 5.5'))
+    fireEvent.click(within(segments('Coding agent')).getByRole('radio', { name: 'Codex' }))
+    expect(seen).toHaveBeenLastCalledWith({ 'agent-driver': { driver: 'codex' } })
+    await waitFor(() => expect([pickedIn('Model'), pickedIn('Effort')]).toEqual(['Astra', 'High']))
   })
 
   test('the models not in view are under More, whose press says the one picked of them; a pick there is as any', async () => {
@@ -554,21 +569,32 @@ describe('the control under the message box', () => {
     expect(seen).toHaveBeenLastCalledWith({ 'agent-driver': { claude: ['This computer'] } })
   })
 
-  test("a profile's editor has the launcher's rows, on the profile's own options over Default's: its agent, model, effort, context and account (#3072)", async () => {
-    const { host } = hostFor()
+  test("a profile's editor has each coding agent's model, effort and account in view, over Default's: one is set without a change of the agent sessions start on (#3232)", async () => {
+    const codex = { ...OFFERED[1], models: { models: [{ id: 'sol', name: 'Sol' }, { id: 'astra', name: 'Astra', efforts: [{ id: 'low' }, { id: 'high' }] }] } }
+    const { host } = hostFor({ agents: [OFFERED[0], codex], defaults: { ...DEFAULTS, codex: { model: 'sol', efforts: { astra: 'low' } } } })
     const seen = vi.fn()
-    renderWithHost(<Box box="profile" defaults={on({ driver: 'claude-code', model: 'opus', effort: 'high', context: 'full', claude: ['Dani'] })} seen={seen} />, host)
-    await waitFor(() => expect(['Coding agent', 'Model', 'Effort', 'Context', 'Account'].map(pickedIn)).toEqual(['Claude Code', 'Opus 5.5', 'High', 'Full window', 'Dani 39% left']))
+    renderWithHost(<Box box="profile" defaults={profile({ driver: 'claude-code', context: 'full', claude: ['Dani'], agents: { 'claude-code': { model: 'opus', effort: 'high' } } })} seen={seen} />, host)
+    const of = (agent: string, row: string) => within(within(screen.getByRole('region', { name: agent })).getByRole('radiogroup', { name: row }))
+    const lit = (agent: string, row: string) => of(agent, row).getAllByRole('radio').find(radio => radio.getAttribute('aria-checked') === 'true')?.textContent
+    await waitFor(() => expect([lit('Claude Code', 'Model'), lit('Claude Code', 'Effort'), lit('Claude Code', 'Account'), lit('Codex', 'Model')]).toEqual(['Opus 5.5', 'High', 'Dani 39% left', 'Sol']))
+    expect([pickedIn('Default coding agent'), pickedIn('Context')]).toEqual(['Claude Code', 'Full window'])
     // Adding an account leaves the editor, so it is not offered in it.
     expect(screen.queryByRole('link', { name: 'Add account' })).toBeNull()
-    fireEvent.click(within(segments('Effort')).getByRole('radio', { name: 'Low' }))
-    expect(seen).toHaveBeenLastCalledWith({ 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'low' } })
-    fireEvent.click(within(segments('Coding agent')).getByRole('radio', { name: 'Codex' }))
-    expect(seen).toHaveBeenLastCalledWith({ 'agent-driver': { driver: 'codex' } })
+
+    fireEvent.click(of('Codex', 'Model').getByRole('radio', { name: 'Astra' }))
+    expect(seen).toHaveBeenLastCalledWith(profile({ agents: { codex: { model: 'astra' } } }))
+    await waitFor(() => expect(lit('Codex', 'Effort')).toBe('Low'))
+    fireEvent.click(of('Codex', 'Effort').getByRole('radio', { name: 'High' }))
+    fireEvent.click(of('Claude Code', 'Effort').getByRole('radio', { name: 'Low' }))
+    const agents = { codex: { model: 'astra', effort: 'high' }, 'claude-code': { model: 'opus', effort: 'low' } }
+    expect(seen).toHaveBeenLastCalledWith(profile({ agents }))
+    expect(pickedIn('Default coding agent')).toBe('Claude Code')
+    fireEvent.click(within(segments('Default coding agent')).getByRole('radio', { name: 'Codex' }))
+    expect(seen).toHaveBeenLastCalledWith(profile({ driver: 'codex', agents }))
     // Default's accounts are not the profile's: every one of them is a pick of its own.
     await openMenu(screen.getByRole('button', { name: 'Claude Code accounts' }))
     fireEvent.click(await screen.findByRole('menuitemcheckbox', { name: 'Every Claude Code account, also new ones' }))
-    expect(seen).toHaveBeenLastCalledWith({ 'agent-driver': { driver: 'codex', claude: [] } })
+    expect(seen).toHaveBeenLastCalledWith(profile({ driver: 'codex', agents, claude: [] }))
   })
 
   test("this computer's own login, logged out, is offered to a profile only while it is picked, and says so", async () => {

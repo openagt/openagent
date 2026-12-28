@@ -186,7 +186,7 @@ export function localHost(deps: LocalHostDeps = {}): RunHost {
     // session that run will take is started now, while the person types, unless one already waits.
     async check({ project, options: given }) {
       const dir = placeOf(project)
-      const driver = (await onProfile(given, settings))['agent-driver']?.driver
+      const driver = (await onProfile(given, settings, reads.agents))['agent-driver']?.driver
       void (async () => {
         const agent = driver ?? (await firstAgent())
         if (agent !== undefined && (await namesRuns())) await naming().prepare(dir, agent)
@@ -206,7 +206,7 @@ export function localHost(deps: LocalHostDeps = {}): RunHost {
       await refuseAttachments({ images, files })
       // A run whose options name no coding agent is on its profile's.
       const dir = placeOf(project)
-      const options = await withDefaults(await onProfile(given, settings), dir, reads.agents)
+      const options = await withDefaults(await onProfile(given, settings, reads.agents), dir, reads.agents)
       const driver = options['agent-driver']?.driver
       // A run is refused before it spends a checkout when its coding agent cannot start, or the account it works as cannot be used here.
       const login = options.github?.account ?? (await loginFor(dir, options.profiles?.profile))
@@ -514,9 +514,13 @@ let readyNaming: ReadyNaming | undefined
  * Default's where they name no profile. The run's own process takes the rest from the profile. A
  * store that cannot be read has no profile.
  */
-async function onProfile(options: RunOptions, settings: () => Promise<Settings>): Promise<RunOptions> {
+async function onProfile(options: RunOptions, settings: () => Promise<Settings>, agents: () => Promise<readonly RunAgent[]>): Promise<RunOptions> {
   const saved = await settings().then(read => read.get(PROFILES)).catch((): Profile[] => [])
-  const agent = agentOver(options['agent-driver'] ?? {}, profileOptions(saved, options.profiles?.profile)['agent-driver'] ?? {})
+  const own = options['agent-driver'] ?? {}
+  const held = profileOptions(saved, options.profiles?.profile)['agent-driver'] ?? {}
+  // Neither names an agent: it is on this computer's first, and on what the profile has that one start on.
+  const first = own.driver === undefined && held.driver === undefined && held.agents !== undefined ? (await agents().catch((): RunAgent[] => []))[0]?.id : undefined
+  const agent = agentOver(own, held, first)
   return Object.keys(agent).length > 0 ? { ...options, 'agent-driver': agent } : options
 }
 

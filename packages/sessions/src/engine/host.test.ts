@@ -143,8 +143,8 @@ test('a run whose options name no coding agent is on its profile\'s, Default\'s 
   try {
     const settings = memorySettings()
     await settings.set(PROFILES, [
-      { id: 'default', name: 'Default', options: { 'agent-driver': { driver: 'codex', model: 'gpt-5', effort: 'high', account: 'Work', context: 'full' } } },
-      { id: 'opus', name: 'Opus', options: { 'agent-driver': { driver: 'claude-code', model: 'opus' } } },
+      { id: 'default', name: 'Default', options: { 'agent-driver': { driver: 'codex', context: 'full', agents: { codex: { model: 'gpt-5', effort: 'high', account: 'Work' }, 'claude-code': { model: 'sonnet' } } } } },
+      { id: 'opus', name: 'Opus', options: { 'agent-driver': { driver: 'claude-code', agents: { 'claude-code': { model: 'opus' } } } } },
     ])
     const checked: (string | undefined)[] = []
     const { host: here, runs } = host({ settings: async () => settings, ready: async (_dir, driver) => (checked.push(driver), NOTHING_WRONG) })
@@ -157,11 +157,17 @@ test('a run whose options name no coding agent is on its profile\'s, Default\'s 
       runs.map(run => [run.driver, run.model, run.effort, run.context, run.env?.[ACCOUNT_ENV]]),
       [
         ['codex', 'gpt-5', 'high', 'full', 'Work'],
-        ['claude-code', undefined, undefined, 'full', undefined],
+        ['claude-code', 'sonnet', undefined, 'full', undefined],
         ['claude-code', 'opus', undefined, 'full', undefined],
-        ['codex', undefined, undefined, 500_000, 'Home'],
+        ['codex', 'gpt-5', 'high', 500_000, 'Home'],
       ],
     )
+    // No profile says which agent: it is the computer's first, on what the profile has that one start on.
+    await settings.set(PROFILES, [{ id: 'default', name: 'Default', options: { 'agent-driver': { agents: { codex: { model: 'gpt-5' }, 'claude-code': { model: 'haiku' } } } } }])
+    const { host: first, runs: started } = host({ settings: async () => settings, agents: async () => [testAgent('claude-code'), testAgent('codex')] })
+    await first.start({ project, prompt: 'x', options: {}, title: false })
+    assert.deepEqual([started[0]?.driver, started[0]?.model], ['claude-code', 'haiku'])
+    await settings.set(PROFILES, [{ id: 'default', name: 'Default', options: { 'agent-driver': { driver: 'codex' } } }])
     await here.check!({ project, options: {} })
     assert.equal(checked.at(-1), 'codex', 'a check is asked of the agent the picks would run')
   } finally {
