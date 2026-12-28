@@ -1,13 +1,11 @@
-// The dashboard's RPC surface (#405), served in-process by the daemon so `sendStart` can reach
-// the daemon's own `startAgent`. The browser calls the functions of the modules below by name over
+// The dashboard's RPC surface (#405), served in-process by the daemon so `sendStartedAgain` can
+// reach the daemon's own `startedIn`. The browser calls the functions of the modules below by name over
 // `POST /_rpc/<name>`; the dashboard's `rpc/` modules are typed stubs against their signatures, so
 // a rename that misses one is a type error rather than a 404 at runtime.
 
 import * as reads from './reads.js'
-import * as control from './control.js'
 import * as projects from './projects.js'
 import * as preferences from './preferences.js'
-import * as defaults from './defaults.js'
 import * as update from './update.js'
 
 import * as modules from './modules.js'
@@ -35,7 +33,7 @@ export type RpcHandler = (...args: never[]) => unknown
 export const RPC_HANDLERS: Record<string, RpcHandler> = Object.assign(
   Object.create(null) as Record<string, RpcHandler>,
   Object.fromEntries(
-    [reads, control, projects, preferences, defaults, update, modules, person, plugins, attention]
+    [reads, projects, preferences, update, modules, person, plugins, attention]
       .flatMap(module => Object.entries(module))
       .filter((entry): entry is [string, RpcHandler] => typeof entry[1] === 'function'),
   ),

@@ -1,16 +1,15 @@
-import { sendStop } from '../rpc/control.js'
 import { onActivity } from '../rpc/reads.js'
 import type { HostServices } from './host-services.js'
 import { readModuleAgents } from './module-agents.js'
 import { sendToScreen, watchScreen } from './screen.js'
 
 // The shell's services for modules (#1774) that are questions for the daemon: a project's
-// runs, the runs that started or ended lately, a run's live screen, a run stopped. They need nothing of the page
+// runs, the runs that started or ended lately, a run's live screen. They need nothing of the page
 // on screen, so they are the same for the page's life; the shell adds to them the ones that do,
-// which navigate or start a run.
+// which navigate, or start or stop a run.
 
-/** The services only the shell can give: they go somewhere on the page, or land on a run. */
-type ShellServices = 'openAgent' | 'agentHref' | 'openPage' | 'pageHref' | 'openProject' | 'projectHref' | 'adjustPage' | 'backToPage' | 'openSettings' | 'settingsHref' | 'startRun' | 'configureRun'
+/** The services only the shell can give: they go somewhere on the page, or are the sessions module's (`ui.sessions`). */
+type ShellServices = 'openAgent' | 'agentHref' | 'openPage' | 'pageHref' | 'openProject' | 'projectHref' | 'adjustPage' | 'backToPage' | 'openSettings' | 'settingsHref' | 'startRun' | 'stopRun' | 'configureRun'
 
 export const DAEMON_SERVICES: Omit<HostServices, ShellServices> = {
   // Asked at once by two cards, or soon again, the same runs are read once.
@@ -18,5 +17,4 @@ export const DAEMON_SERVICES: Omit<HostServices, ShellServices> = {
   activity: onActivity,
   watchScreen,
   sendToScreen,
-  stopRun: (projectId, agentId) => sendStop(projectId, agentId).catch((err: unknown) => ({ ok: false as const, error: err instanceof Error ? err.message : String(err) })),
 }

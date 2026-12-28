@@ -2,7 +2,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 
 const stopTask = vi.fn(async (..._args: unknown[]) => ({ ok: true }))
-vi.mock('../../../../ui/dashboard/rpc/control.js', () => ({ stopTask }))
+vi.mock('../../parts/server.js', () => ({ projectSessions: { stopTask } }))
 
 const { BackgroundTasksPane, lasted } = await import('./BackgroundTasksPane.js')
 
@@ -31,6 +31,6 @@ test('a time said short: seconds, minutes and seconds, hours and minutes', () =>
 test("each command's ■ stops that one, and spins until the command is gone", async () => {
   render(<BackgroundTasksPane projectId="p1" agentId="r1" background={[{ id: 'b6pgvzpj0', description: 'Run the dev server', command: 'pnpm dev', since: new Date().toISOString() }]} />)
   fireEvent.click(screen.getByRole('button', { name: 'Stop Run the dev server' }))
-  expect(stopTask).toHaveBeenCalledWith('p1', 'r1', 'b6pgvzpj0')
+  expect(stopTask).toHaveBeenCalledWith('p1', { agentId: 'r1', task: 'b6pgvzpj0' })
   expect(await screen.findByRole('button', { name: 'Stopping Run the dev server' })).toBeTruthy()
 })

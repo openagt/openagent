@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type MutableRefObject } from 'react'
 import type { RunEvent } from '@openagt/hooks'
-import { isPrompt, keepSending, keepWaiting, keptSending, keptWaiting, onKeptWaiting, sendNow, useAction, withdrawMessage } from '@openagt/ui/module'
+import { isPrompt, keepSending, keepWaiting, keptSending, keptWaiting, onKeptWaiting, useAction } from '@openagt/ui/module'
 import type { GiveBack, QueuedMessage } from '../components/AgentComposer.js'
 import type { WaitingMessage } from '../components/ChatMessages.js'
 import type { QueuedRow } from '../components/QueuedBar.js'
+import { projectSessions } from '../../parts/server.js'
 import { messageWords } from './attachments.js'
 import { queuedInLog } from './queued-log.js'
 import { dropSentPick, sentPickRead, useSentPick } from './next-options.js'
@@ -179,7 +180,7 @@ export function useMessagesOnTheirWay(
   // Taken back, a message's pick of the model and the effort is not the session's.
   const withdraw = (id: string) => {
     dropSentPick(projectId, agentId, id)
-    void withdrawMessage(projectId, agentId, id)
+    void projectSessions.withdraw(projectId, { agentId, id })
   }
   // Take a message back from the run; edited, it goes back into the box.
   const takeBack = (message: Queued, edit: boolean) => {
@@ -198,7 +199,7 @@ export function useMessagesOnTheirWay(
     id: message.id,
     text: message.text,
     ...(message.attachments !== undefined ? { attachments: message.attachments } : {}),
-    ...(next ? { next } : message.id === last ? { onSendNow: () => void now.run(() => sendNow(projectId, agentId), NOT_SENT_NOW), sendingNow: now.busy, refused: now.error ?? undefined } : {}),
+    ...(next ? { next } : message.id === last ? { onSendNow: () => void now.run(() => projectSessions.sendNow(projectId, { agentId }), NOT_SENT_NOW), sendingNow: now.busy, refused: now.error ?? undefined } : {}),
     onEdit: () => takeBack(message, true),
   }))
   // The ones queued for after the turn are in the bar over the box (`QueuedBar.tsx`): the ones the run's log says
@@ -213,7 +214,7 @@ export function useMessagesOnTheirWay(
   const handle = (id: string) => setHandled(was => new Set([...was, id]))
   // A send now of one: this page's own (`own`), once the run took it, waits in the chat as the others do.
   const sendQueuedNow = (id: string, own: boolean, sent?: () => void) => () =>
-    void queuedNow.run(() => sendNow(projectId, agentId, id), NOT_SENT_NOW).then(done => {
+    void queuedNow.run(() => projectSessions.sendNow(projectId, { agentId, id }), NOT_SENT_NOW).then(done => {
       if (!done.ok) return
       sent?.()
       if (own) setQueued(was => was.map(other => (other.id === id ? { ...other, later: false } : other)))

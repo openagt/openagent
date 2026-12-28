@@ -20,8 +20,7 @@ vi.mock('../../../../ui/dashboard/lib/preferences.js', () => ({
 // The editor picker (#727) detects installed editors over an RPC; stub it to none in the test.
 vi.mock('../../../../ui/dashboard/lib/editors.js', () => ({ useDetectedEditors: () => [] }))
 // Composer loads its own projects for the `@` picker (#743); stub the reads.
-const onCommands = vi.hoisted(() => vi.fn())
-vi.mock('../../../../ui/dashboard/rpc/projects.js', () => ({ onProjects: () => Promise.resolve([]), onCommands }))
+vi.mock('../../../../ui/dashboard/rpc/projects.js', () => ({ onProjects: () => Promise.resolve([]) }))
 // An image dropped or pasted is kept by the dashboard: here the call answers what the test says.
 
 // Stub the Tiptap editor (it needs a real DOM/ProseMirror): a plain input driving onChange, a
@@ -108,8 +107,6 @@ beforeEach(async () => {
   updatePreferences.mockReset()
   sessionStorage.clear()
   localStorage.clear()
-  onCommands.mockReset()
-  onCommands.mockResolvedValue({ gitHost: true, remote: true, address: 'github.com/acme/shop' })
 })
 afterEach(cleanup)
 

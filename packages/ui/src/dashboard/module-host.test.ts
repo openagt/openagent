@@ -106,7 +106,14 @@ export default { echo }`,
     assert.deepEqual(await callModuleFunction(file, 'claim', host, { id: 't1' }), { ok: true, output: { claimed: 't1' } })
     assert.deepEqual(await callModuleFunction(file, 'nothing', host, {}), { ok: true, output: null })
     assert.deepEqual(await callModuleFunction(file, 'throws', host, {}), { ok: false, error: 'broken read' })
-    assert.deepEqual(await callModuleFunction(file, 'hangs', host, {}, 20), { ok: false, error: 'the call hangs took too long' })
+    assert.deepEqual(await callModuleFunction(file, 'hangs', host, {}, { timeoutMs: 20 }), { ok: false, error: 'the call hangs took too long' })
+    // Told of what changes something, once it is done, and of no read.
+    let told = 0
+    const changed = (): void => void told++
+    await callModuleFunction(file, 'echo', host, {}, { changed })
+    assert.equal(told, 0)
+    await callModuleFunction(file, 'claim', host, { id: 't1' }, { changed })
+    assert.equal(told, 1)
     // What the file exports beside its functions is none of them: a plain function, its default, a name off the prototype.
     for (const name of ['missing', 'plain', 'default', 'toString']) assert.deepEqual(await callModuleFunction(file, name, host, {}), { ok: false, error: `the module has no function ${name}` })
     assert.deepEqual(await callModuleFunction(file, 'echo', host, ['x']), { ok: false, error: 'a call takes an object' })

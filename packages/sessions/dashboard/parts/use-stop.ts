@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import { sendStop } from '@openagt/ui/module'
+import { projectSessions } from './server.js'
 
 // One Stop per run, whichever control presses it (the message box's square and its Esc, the
 // session's menu): pressed in one, each reads "Stopping…". A Stop the daemon says it signalled holds
@@ -34,10 +34,10 @@ export function useStop(projectId: string, agentId: string | undefined, live: bo
     if (key && !live && state === 'landed') set(key, undefined)
   }, [key, live, state])
   const stop = (): void => {
-    if (!key || pressed.has(key)) return
+    if (!key || agentId === undefined || pressed.has(key)) return
     set(key, 'sent')
     setRefused(null)
-    sendStop(projectId, agentId)
+    projectSessions.stop(projectId, { agentId })
       .then(result => {
         set(key, result.ok ? 'landed' : undefined)
         if (!result.ok) setRefused({ key, error: result.error })

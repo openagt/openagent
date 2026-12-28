@@ -11,6 +11,4 @@ export type * from '../../src/dashboard-rpc/projects.js'
 // file's path; the transport addresses calls by name now, so the path carries no meaning.
 
 export const onProjects = rpc<typeof impl.onProjects>('onProjects')
-export const onCommands = rpc<typeof impl.onCommands>('onCommands')
-export const onStartCheck = rpc<typeof impl.onStartCheck>('onStartCheck')
-export const onWorksIn = rpc<typeof impl.onWorksIn>('onWorksIn')
+export const sendOpenInApp = rpc<typeof impl.sendOpenInApp>('sendOpenInApp')

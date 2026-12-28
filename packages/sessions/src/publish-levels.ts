@@ -1,13 +1,13 @@
 import type { Publish, WorksIn } from '@openagt/hooks'
 
 /**
- * How far a run takes its work when its agent finishes, node-free so every surface shares
- * one copy: the registry's preference sanitizer, the daemon's Start and the dashboard bundle. How far a
- * project lets a run go is its sessions' to say.
- * The levels are the run options' (`RunOptions.publish`); the Auto menu draws the ones the modules
- * offer (`composer.auto`) after "Off", the pick that hands the run no level: nothing is added to
+ * "When it finishes": how far a session takes its work when its agent finishes, node-free so the
+ * page and the server part share one copy. How far a project lets a session go is `engine/host.ts`'s
+ * to say.
+ * The levels are the session's options' (`RunOptions.publish`); the Auto menu draws the ones the modules
+ * offer (`composer.auto`) after "Off", the pick that hands the session no level: nothing is added to
  * the person's message then, and whether the agent commits is its own, by the skills in its
- * checkout. Until a person picks, a run on a branch of its own commits its work and pushes nothing:
+ * checkout. Until a person picks, a session on a branch of its own commits its work and pushes nothing:
  * what leaves the machine is the person's to ask for. One that works in the project's own folder
  * leaves its changes uncommitted there, beside the person's.
  */
@@ -19,7 +19,7 @@ export type PublishLevel = Publish
  * What the Auto menu can pick, in its order: the project's folder, nothing, then each level, each going further than the
  * one before. `folder` works in the project's own folder and hands the run no level, where that is offered (a project's
  * session started from the dashboard on this computer); `nothing` is the same no level, on a branch of its own, where it
- * is not. Spelled here, not imported: the dashboard's bundle takes no value from the hooks' Node entry.
+ * is not. Spelled here, not imported: the page's bundle takes no value from the hooks' Node entry.
  */
 export const PUBLISH_PICKS = ['folder', 'nothing', 'commit', 'branch', 'pr', 'merge'] as const satisfies readonly ('folder' | 'nothing' | Publish)[]
 

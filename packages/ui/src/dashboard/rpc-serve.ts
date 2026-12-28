@@ -43,7 +43,7 @@ export function isJsonRequest(req: IncomingMessage): boolean {
  * DNS-rebinding guard, the other half of the CSRF check above. A page on `evil.com` whose DNS
  * re-answers as `127.0.0.1` is *same-origin* with this server as far as the browser is concerned,
  * so its `fetch()` takes the passing branch of {@link isSameOriginRequest} — and every RPC behind
- * the mount, `sendStart` included, is reachable from a page the user merely visited.
+ * the mount, a session's start included, is reachable from a page the user merely visited.
  *
  * The `Host` header is what still gives the attacker away: it carries the name the browser was
  * asked for (`evil.com`), not the address it resolved to. The dashboard listens on this
@@ -266,8 +266,8 @@ async function serveBatch(req: IncomingMessage, res: ServerResponse): Promise<vo
  * Mount the dashboard's RPC surface (#405) on the daemon's `node:http` server: `POST /_rpc/<name>`
  * for the calls, `POST /_rpc/<module>/<name>` for a module's functions (`@openagt/hooks/rpc`), sent
  * `[projectId, input]`, `GET /_rpc/events` for the live stream, `GET /_rpc/changes` for when to
- * read the runs again. It runs in the daemon process, so `sendStart` reaches the daemon's own
- * `startAgent` through the wired {@link DashboardContext}.
+ * read the runs again. It runs in the daemon process, and acts through the wired
+ * {@link DashboardContext}.
  *
  * Cross-origin POSTs are rejected (CSRF: a page on evil.com must not steer or start a session), as
  * are requests carrying someone else's `Host` (DNS rebinding: the same page must not reach us by

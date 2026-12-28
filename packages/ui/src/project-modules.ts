@@ -173,3 +173,11 @@ export async function findBroughtModule(name: string): Promise<ProjectModule | u
   const pkg = (await projectsPackages()).find(brought => brought.name === name)
   return pkg ? readModule(pkg) : undefined
 }
+
+/**
+ * The module `name` names for a call in the project at `root`: one the project has, or one of this
+ * computer's, which every project has, and so do the sessions with none.
+ */
+export async function findModuleIn(root: string, name: string): Promise<ProjectModule | undefined> {
+  return (await findProjectModule(root, name)) ?? findComputerModule(name)
+}

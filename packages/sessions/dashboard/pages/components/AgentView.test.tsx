@@ -14,9 +14,14 @@ const onBridgeQuestion = vi.hoisted(() => vi.fn(async () => null as unknown))
 const onBridgeEvents = vi.hoisted(() => vi.fn(async () => [] as unknown))
 const onBridgeAnswer = vi.hoisted(() => vi.fn(async () => null as unknown))
 const onRunCheckout = vi.hoisted(() => vi.fn(async () => null as string | null))
+const { sendMessage, withdrawMessage, sendNow } = vi.hoisted(() => ({
+  sendMessage: vi.fn(async () => ({ ok: true }) as unknown),
+  withdrawMessage: vi.fn(async () => ({ ok: true }) as unknown),
+  sendNow: vi.fn(async () => ({ ok: true }) as unknown),
+}))
 // The models each agent lists, with what one of them holds: the daemon's read, stubbed here so the
-// context circle has a window to measure against.
-vi.mock('../../parts/server.js', () => ({ sessionsServer: {
+// context circle has a window to measure against; and what is said to a session.
+vi.mock('../../parts/server.js', () => ({ projectSessions: { message: sendMessage, withdraw: withdrawMessage, sendNow, stopTask: vi.fn(async () => ({ ok: true })) }, sessionsServer: {
   agents: () => Promise.resolve([{ id: 'claude-code', label: 'Claude Code', logo: '<svg/>', models: { models: [{ id: 'opus', name: 'Opus 5.5', resolvedId: 'claude-opus-5-5', contextWindow: 200_000 }] } }, { id: 'codex', label: 'Codex', models: { models: [] } }]),
   naming: () => Promise.resolve(true),
 } }))
@@ -31,18 +36,6 @@ vi.mock('../../../../ui/dashboard/rpc/reads.js', () => ({
   onBridgeEvents,
   onBridgeAnswer,
   onRunCheckout,
-}))
-const { sendMessage, withdrawMessage, sendNow } = vi.hoisted(() => ({
-  sendMessage: vi.fn(async () => ({ ok: true }) as unknown),
-  withdrawMessage: vi.fn(async () => ({ ok: true }) as unknown),
-  sendNow: vi.fn(async () => ({ ok: true }) as unknown),
-}))
-vi.mock('../../../../ui/dashboard/rpc/control.js', () => ({
-  sendMessage,
-  withdrawMessage,
-  sendNow,
-  sendStart: vi.fn(async () => null),
-  stopTask: vi.fn(async () => ({ ok: true })),
 }))
 // The page's parts read the preferences module, whose RPC reads must not fetch a daemon that is
 // not there.
@@ -553,10 +546,10 @@ describe('a message sent while the agent works', () => {
     fireEvent.click(screen.getByText('queue-one'))
     const id = `m${queuedIds}`
     fireEvent.click(screen.getByRole('button', { name: 'Send now' }))
-    expect(sendNow).toHaveBeenCalledWith('p1', 'run-1')
+    expect(sendNow).toHaveBeenCalledWith('p1', { agentId: 'run-1' })
     edited.length = 0
     fireEvent.click(screen.getByRole('button', { name: 'Cancel and edit message' }))
-    expect(withdrawMessage).toHaveBeenCalledWith('p1', 'run-1', id)
+    expect(withdrawMessage).toHaveBeenCalledWith('p1', { agentId: 'run-1', id })
     expect(edited).toEqual(['and then this'])
     expect(queuedBoxes()).toHaveLength(0)
   })
@@ -591,17 +584,17 @@ describe('a message sent while the agent works', () => {
     expect(bar.compareDocumentPosition(composer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     // Send now: the run hands it to the agent at its next step, and it waits in the chat as the others do.
     fireEvent.click(within(within(bar).getAllByRole('listitem')[0]!).getByRole('button', { name: 'Send now' }))
-    expect(sendNow).toHaveBeenCalledWith('p1', 'run-1', first)
+    expect(sendNow).toHaveBeenCalledWith('p1', { agentId: 'run-1', id: first })
     await waitFor(() => expect(queuedBoxes().map(box => box.textContent)).toEqual(['after the turn']))
     expect(within(screen.getByRole('region', { name: 'Queued messages' })).getByText('1 message queued')).toBeTruthy()
     // Edit takes it back into the box; remove takes it back, and that is all.
     fireEvent.click(within(screen.getByRole('region', { name: 'Queued messages' })).getByRole('button', { name: 'Edit' }))
-    expect(withdrawMessage).toHaveBeenLastCalledWith('p1', 'run-1', second)
+    expect(withdrawMessage).toHaveBeenLastCalledWith('p1', { agentId: 'run-1', id: second })
     expect(edited).toEqual(['after the turn'])
     expect(screen.queryByRole('region', { name: 'Queued messages' })).toBeNull()
     fireEvent.click(screen.getByText('queue-later'))
     fireEvent.click(within(screen.getByRole('region', { name: 'Queued messages' })).getByRole('button', { name: 'Remove' }))
-    expect(withdrawMessage).toHaveBeenLastCalledWith('p1', 'run-1', `m${queuedIds}`)
+    expect(withdrawMessage).toHaveBeenLastCalledWith('p1', { agentId: 'run-1', id: `m${queuedIds}` })
     expect(edited).toEqual(['after the turn'])
     expect(screen.queryByRole('region', { name: 'Queued messages' })).toBeNull()
   })
@@ -619,10 +612,10 @@ describe('a message sent while the agent works', () => {
     expect(queuedBoxes()).toHaveLength(0)
     expect(screen.getAllByLabelText('Your message').map(n => n.textContent)).toEqual(['go'])
     fireEvent.click(within(within(bar()).getAllByRole('listitem')[1]!).getByRole('button', { name: 'Send now' }))
-    expect(sendNow).toHaveBeenCalledWith('p1', 'run-1', 'p1')
+    expect(sendNow).toHaveBeenCalledWith('p1', { agentId: 'run-1', id: 'p1' })
     await waitFor(() => expect(within(bar()).getAllByRole('listitem')).toHaveLength(1))
     fireEvent.click(within(bar()).getByRole('button', { name: 'Edit' }))
-    expect(withdrawMessage).toHaveBeenLastCalledWith('p1', 'run-1', 'g1')
+    expect(withdrawMessage).toHaveBeenLastCalledWith('p1', { agentId: 'run-1', id: 'g1' })
     expect(edited).toEqual(["@brillout on #3841, src/a.ts line 3: Why?\n\n@brillout on #3841: Let's remove?"])
     expect(screen.queryByRole('region', { name: 'Queued messages' })).toBeNull()
     // Removed on another device: the log says it is no longer queued.
@@ -688,9 +681,9 @@ describe('a message sent while the agent works', () => {
     const { rerender } = render(view({ live: true, events: before }))
     expect(queuedBoxes().map(n => n.textContent)).toEqual(['and then this', 'and then this'])
     fireEvent.click(screen.getByRole('button', { name: 'Send now' }))
-    expect(sendNow).toHaveBeenCalledWith('p1', 'run-1')
+    expect(sendNow).toHaveBeenCalledWith('p1', { agentId: 'run-1' })
     fireEvent.click(screen.getAllByRole('button', { name: 'Cancel and edit message' })[0]!)
-    expect(withdrawMessage).toHaveBeenCalledWith('p1', 'run-1', first)
+    expect(withdrawMessage).toHaveBeenCalledWith('p1', { agentId: 'run-1', id: first })
     const read = [...before, { kind: 'driver', event: { type: 'steered', text: 'and then this', id: second } } as RunEvent]
     rerender(view({ live: true, events: read }))
     expect(queuedBoxes()).toHaveLength(0)

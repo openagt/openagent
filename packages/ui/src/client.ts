@@ -2,8 +2,6 @@
 // here — `formatRunEvent` and the run-view derivations — with no Node imports, so
 // the client can import these at runtime without dragging the server barrel (sandbox,
 // node:fs/http, …) into the browser bundle. Types come from the root entry.
-export { isPublishPick, pickIn, publishes, takesBranch, type PublishPick } from './publish-levels.js'
-export type { WorkPlace } from './works-in.js'
 export { formatRunEvent } from './terminal.js'
 export { actWords, byOpenAgent, isPerson, whoWords } from './by-words.js'
 export { ACCENTS, accentOf, CODE_FONTS, DOCUMENT_FONTS, FONTS, fontFace, type Accent, type CodeFont, type DocumentFont, type Font } from './appearance.js'
@@ -28,7 +26,4 @@ export { pendingChoices } from './open-choices.js'
 export { waitingKey } from './dashboard/keys.js'
 export type { ProjectionRead } from './dashboard/projects.js'
 
-
-// How long a run just started counts as starting, so the page and a Stop wait for it alike.
-export { STARTING_AT_MOST_MS } from './starting.js'
 export { ALL_PROJECTS, CARD_WIDTHS, arrangeCards, widthsFor, type CardPlace, type CardWidth, type LayoutCard, type OverviewLayouts } from './overview-layout.js'

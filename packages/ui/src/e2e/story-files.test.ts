@@ -5,7 +5,6 @@ import { Readable } from 'node:stream'
 import { filesDir, keepFile } from '@openagt/agent-driver'
 import { makeWorld, waitFor } from './harness.js'
 import { onAgent } from '../dashboard-rpc/reads.js'
-import { sendMessage } from '../dashboard-rpc/control.js'
 
 // A file of any kind dropped into the box (README.md): the page sends its bytes to sessions'
 // route (`composer.attachments`), which keeps it on this computer under its hash and its own name, and a
@@ -30,7 +29,7 @@ test('a PDF goes with the start and a Zip with a message to the ended run, and t
     const starts = async () => (await rpc(onAgent)(project.id, agentId)).events.flatMap(e => (e.kind === 'driver' && e.event.type === 'start' ? [[e.event.prompt, e.event.files]] : []))
     assert.deepEqual(await starts(), [['Read the spec', [spec.name]]], 'the record names the file with its prompt, apart from it')
 
-    assert.deepEqual(await rpc(sendMessage)(project.id, 'And these logs?', agentId, null, { files: [logs.name] }), { ok: true })
+    assert.deepEqual(await world.sessions(project.id, 'message', { agentId, text: 'And these logs?', files: [logs.name] }), { ok: true })
     assert.deepEqual((await world.hostCalls()).at(-1), { call: 'resume', id: agentId, text: 'And these logs?', files: [logs.name] })
     const resumed = await waitFor(async () => {
       const said = await starts()
@@ -42,8 +41,8 @@ test('a PDF goes with the start and a Zip with a message to the ended run, and t
 
     // What names no file the dashboard keeps is refused, and nothing is resumed.
     const calls = (await world.hostCalls()).length
-    assert.deepEqual(await rpc(sendMessage)(project.id, 'Look', agentId, null, { files: ['/etc/passwd'] }), { ok: false, error: 'Files are named by the names the dashboard kept them under.' })
-    assert.deepEqual(await rpc(sendMessage)(project.id, 'Look', agentId, null, { files: [`${'f'.repeat(64)}/gone.pdf`] }), { ok: false, error: 'A file is no longer on this computer. Take it out and add it again.' })
+    assert.deepEqual(await world.sessions(project.id, 'message', { agentId, text: 'Look', files: ['/etc/passwd'] }), { ok: false, error: 'Files are named by the names the dashboard kept them under.' })
+    assert.deepEqual(await world.sessions(project.id, 'message', { agentId, text: 'Look', files: [`${'f'.repeat(64)}/gone.pdf`] }), { ok: false, error: 'A file is no longer on this computer. Take it out and add it again.' })
     await assert.rejects(world.startAgent(project, 'Look', { files: [`${'f'.repeat(64)}/gone.pdf`] }), /A file is no longer on this computer/)
     assert.equal((await world.hostCalls()).length, calls)
   } finally {

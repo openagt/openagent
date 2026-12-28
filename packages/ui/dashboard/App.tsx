@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type CSS
 import { projectLabels } from '@openagt/hooks'
 import type { ProjectionRead, ProjectSummary, Waiting } from '../src/index.js'
 import { onWaiting } from './rpc/reads.js'
-import { sendStart } from './rpc/control.js'
+import { unpinDeleted } from './rpc/preferences.js'
 import { onPlugins, type Plugins } from './rpc/plugins.js'
 import { onProjects } from './rpc/projects.js'
 import { AgentHistory, type PageEntry, type Peek, type StartedSession } from './components/AgentHistory.js'
@@ -62,6 +62,9 @@ const EMPTY_PROJECTS: ProjectSummary[] = []
 /** Stable initial for the poll of what waits on the person, so it does not churn on every render. */
 const EMPTY_WAITING: ProjectionRead<Waiting> = { items: [], whole: [] }
 
+
+/** What a module is told that asks for a session started or stopped while the module that has them is not there. */
+const NO_SESSIONS = { ok: false as const, error: 'The part of OpenAgent that runs sessions did not load. Reload the page to try again.' }
 
 /** A module's page as the sidebar, the bar of pages and the jump list draw it: by its address word. */
 function barPage({ id, label, icon }: ListedPage): PageEntry {
@@ -310,12 +313,13 @@ export function App() {
   }
 
   // A session deleted, from its page or its row in the sidebar: the lists of sessions leave its row
-  // out at once (#1032, `gone`), and what waited on it goes with it. The daemon
-  // took its pin off: the pins are read again. Its own page would point at a session that no longer
-  // exists: it goes to the project's launcher.
+  // out at once (#1032, `gone`), and what waited on it goes with it, as does its pin, whoever pinned
+  // it: the pins are read again then. Its own page would point at a session that no longer exists: it
+  // goes to the project's launcher.
   const sessionDeleted = (inProject: string, id: string) => {
     setDeletedRuns(was => new Set([...was, id]))
-    refreshPreferences()
+    // A pin that could not be taken off is one nothing shows.
+    void unpinDeleted(id).catch(() => {}).finally(refreshPreferences)
     if (inProject === projectId && id === agentId) go({ projectId, agentId: null })
   }
 
@@ -398,13 +402,15 @@ export function App() {
     openSettings: (entry, item) => showSettings(entry, item),
     settingsHref: (entry, item) => hrefOf({ projectId: null, agentId: null, settings: entry, ...(item ? { settingsItem: item } : {}) }),
     startRun: async (inProject, prompt, opts) => {
+      if (!modules.sessions) return NO_SESSIONS
       // Several started in a row (Start all) would edit one folder at once: each gets a branch of its own.
-      const result = await sendStart(inProject, prompt, { ...(opts?.title !== undefined ? { title: opts.title } : {}), ...(opts?.land === false ? { options: { 'git-branches': { worksIn: 'branch' } } } : {}) })
+      const result = await modules.sessions.start(inProject, { prompt, ...(opts?.title !== undefined ? { title: opts.title } : {}), ...(opts?.land === false ? { options: { 'git-branches': { worksIn: 'branch' } } } : {}) })
       if (!result.ok) return result
       // A module starting several runs in a row asks not to land (#1818): the rail learns of the run as of any other.
       if (opts?.land ?? true) agentStarted(inProject, prompt, result.agentId)
       return result
     },
+    stopRun: async (inProject, id) => (modules.sessions ? modules.sessions.stop(inProject, id) : NO_SESSIONS),
     // The launcher rehydrates a stashed draft once as it mounts (#1066): the same carry every
     // "Configure first, then run" uses.
     configureRun: (inProject, prompt) => {

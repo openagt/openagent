@@ -4,6 +4,7 @@
 // (`exports["./parts"]`, `packages/ui/src/dashboard/page.ts`). This package's own pages import it by
 // that name too, so they share that copy.
 export { agentLabel, awaitingName } from './agent-label.js'
+export { AutoMenu, autoPickIn, autoSaid, IN_FOLDER, levelsWithFolder, useAutoLevels, type AutoLevel } from './AutoMenu.js'
 export { agentLogKey, readAgentLogAhead } from './agent-log.js'
 export { agentOf, anyModelName, cappedWindow, modelContextWindow, modelName, useAgents, useCodingAgents, useNamesRuns, useRunCalls, type AgentOffered, type CodingAgent } from './agents.js'
 export { effortLabel } from './effort.js'

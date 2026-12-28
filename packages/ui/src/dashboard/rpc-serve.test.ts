@@ -77,7 +77,7 @@ test('every RPC the modules export is dispatchable by its own name', () => {
   // The registry is built from the modules' exports rather than a hand-written list, which is what
   // makes "exported but never registered" impossible — the failure that shipped per-project
   // preferences broken (#866) as a 400 with nothing else to go on.
-  for (const name of ['onRun', 'onProjects', 'sendStop', 'onPreferences', 'onStartCheck']) {
+  for (const name of ['onRun', 'onProjects', 'sendStartedAgain', 'onPreferences']) {
     assert.equal(typeof RPC_HANDLERS[name], 'function', name)
   }
 })
@@ -85,10 +85,10 @@ test('every RPC the modules export is dispatchable by its own name', () => {
 test('a call reaches its handler and comes back as JSON', async () => {
   const server = await mounted()
   try {
-    const { status, body } = await call(server.url, 'sendStart', ['p1', 'do a thing', 'build'])
+    const { status, body } = await call(server.url, 'sendStartedAgain', ['/work/shop'])
     assert.equal(status, 200)
-    // The stub context refuses the start, which is the handler's own answer travelling back.
-    assert.deepEqual(JSON.parse(body), { ret: { ok: false, error: 'not wired in this test' } })
+    // The stub context refuses the folder, which is the handler's own answer travelling back.
+    assert.deepEqual(JSON.parse(body).ret.project, { ok: false, error: 'not wired in this test' })
   } finally {
     await server.close()
   }
@@ -109,29 +109,29 @@ test("a module's function is called at /_rpc/<module>/<name> with the project an
 })
 
 test('a call that is not sent as JSON is refused before its handler runs: what a page of another origin can send without asking', async () => {
-  let started = 0
-  const server = await mounted({ startAgent: async () => (started++, { ok: false, error: 'not wired in this test' }) })
+  let ran = 0
+  const server = await mounted({ startedIn: async () => (ran++, undefined) })
   try {
     // The three kinds a browser sends across origins with no question asked, and no kind at all.
     for (const type of ['text/plain', 'application/x-www-form-urlencoded', 'multipart/form-data; boundary=x', 'application/jsonp', undefined]) {
-      const res = await fetch(`${server.url}/_rpc/sendStart`, {
+      const res = await fetch(`${server.url}/_rpc/sendStartedAgain`, {
         method: 'POST',
         headers: { ...(type !== undefined ? { 'content-type': type } : {}) },
-        body: JSON.stringify(['p1', 'do a thing', 'build']),
+        body: JSON.stringify(['/work/shop']),
       })
       assert.equal(res.status, 415, String(type))
       assert.deepEqual(await res.json(), { error: 'a call is sent as application/json' })
     }
-    assert.equal(started, 0)
-    const json = await fetch(`${server.url}/_rpc/sendStart`, { method: 'POST', headers: { 'content-type': 'Application/JSON; charset=utf-8' }, body: JSON.stringify(['p1', 'do a thing', 'build']) })
+    assert.equal(ran, 0)
+    const json = await fetch(`${server.url}/_rpc/sendStartedAgain`, { method: 'POST', headers: { 'content-type': 'Application/JSON; charset=utf-8' }, body: JSON.stringify(['/work/shop']) })
     assert.equal(json.status, 200)
-    assert.equal(started, 1)
+    assert.equal(ran, 1)
     // A page another program serves on this computer says whose it is, and is refused whatever it sends.
-    const elsewhere = await fetch(`${server.url}/_rpc/sendStart`, { method: 'POST', headers: { origin: 'http://localhost:3000', 'content-type': 'application/json' }, body: JSON.stringify(['p1', 'do a thing', 'build']) })
+    const elsewhere = await fetch(`${server.url}/_rpc/sendStartedAgain`, { method: 'POST', headers: { origin: 'http://localhost:3000', 'content-type': 'application/json' }, body: JSON.stringify(['/work/shop']) })
     assert.equal(elsewhere.status, 403)
-    assert.equal(started, 1)
+    assert.equal(ran, 1)
     // The question a browser asks first is never answered with a yes.
-    const asked = await fetch(`${server.url}/_rpc/sendStart`, { method: 'OPTIONS', headers: { origin: 'http://localhost:3000', 'access-control-request-method': 'POST', 'access-control-request-headers': 'content-type' } })
+    const asked = await fetch(`${server.url}/_rpc/sendStartedAgain`, { method: 'OPTIONS', headers: { origin: 'http://localhost:3000', 'access-control-request-method': 'POST', 'access-control-request-headers': 'content-type' } })
     assert.equal(asked.headers.get('access-control-allow-origin'), null)
     assert.notEqual(asked.status, 200)
   } finally {
@@ -186,12 +186,12 @@ test('an RPC that throws answers 500 and the daemon stays up', async () => {
   // A rejected promise inside the mount used to be an unhandled rejection, which takes the process
   // with it. A failing call is a failing call.
   const server = await mounted({
-    startAgent: () => {
+    startedIn: () => {
       throw new Error('the disk is on fire')
     },
   })
   try {
-    const { status, body } = await call(server.url, 'sendStart', ['p1', 'x', 'build'])
+    const { status, body } = await call(server.url, 'sendStartedAgain', ['/work/shop'])
     assert.equal(status, 500)
     assert.match(JSON.parse(body).error, /the disk is on fire/)
     // Still serving.

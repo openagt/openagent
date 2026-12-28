@@ -24,6 +24,7 @@ import { images } from './images.js'
 import { files } from './files.js'
 import { SessionPages } from './pages/components/SessionPages.js'
 import { OverviewStart } from './pages/components/OverviewStart.js'
+import { projectSessions } from './parts/server.js'
 
 export default defineUiModule({
   name: 'sessions',
@@ -43,6 +44,11 @@ export default defineUiModule({
     ],
     'ui.action': [installFix, connectFix],
     'ui.option': [images, files],
-    'ui.sessions': { Pages: SessionPages, OverviewStart },
+    'ui.sessions': {
+      Pages: SessionPages,
+      OverviewStart,
+      start: (projectId, start) => projectSessions.start(projectId, start),
+      stop: (projectId, agentId) => projectSessions.stop(projectId, { agentId }).catch((err: unknown) => ({ ok: false as const, error: err instanceof Error ? err.message : String(err) })),
+    },
   },
 })

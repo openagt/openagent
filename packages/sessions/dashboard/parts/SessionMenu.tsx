@@ -11,7 +11,6 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   PreferredEditorItems,
-  sendDeleteAgent,
   sendOpenInApp,
   Skeleton,
   useAction,
@@ -23,6 +22,7 @@ import {
 } from '@openagt/ui/module'
 import { usePin } from './pinned-runs.js'
 import { describeSessionLink } from './session-link.js'
+import { projectSessions } from './server.js'
 import { useSessionMenuFacts } from './session-menu-facts.js'
 import { useStop } from './use-stop.js'
 
@@ -205,7 +205,7 @@ export function useSessionMenu({ projectId, agentId, live, name, session, resume
           confirmLabel="Delete"
           confirmBusyLabel="Deleting…"
           fallbackError="Could not delete the agent."
-          onConfirm={() => sendDeleteAgent(projectId, agentId)}
+          onConfirm={() => projectSessions.remove(projectId, { agentId })}
           onSuccess={onDeleted}
         />
       )}

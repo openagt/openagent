@@ -79,7 +79,8 @@ test("a project's runs are read as the sessions list them, one of them by its id
 
 test("a run's events as they are now: what is streamed of it up to the end-of-replay marker, without the message being written", async () => {
   const sessions = fakeSessions()
-  const { id } = await sessions.start({ prompt: 'p', options: {} })
+  const id = 'run-1'
+  sessions.add(id)
   sessions.emit(id, { kind: 'log', message: 'one' })
   sessions.emit(id, { kind: 'partial', text: 'wri' })
   sessions.emit(id, { kind: 'stream-sync' })
@@ -89,7 +90,8 @@ test("a run's events as they are now: what is streamed of it up to the end-of-re
 
 test("a read of a run's events waits no longer than it is told to, and has what came by then", async () => {
   const sessions = fakeSessions()
-  const { id } = await sessions.start({ prompt: 'p', options: {} })
+  const id = 'run-1'
+  sessions.add(id)
   // No end-of-replay marker follows.
   sessions.emit(id, { kind: 'log', message: 'one' })
   assert.deepEqual(await readRunEvents(sessions, { id }, 20), [{ kind: 'log', message: 'one' }])

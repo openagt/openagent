@@ -6,7 +6,7 @@ import type { Editor } from '@tiptap/core'
 // goes, lands or is refused, which AgentComposer.test.tsx, with its stand-in composer, cannot see. The daemon's reads
 // and the session's other menus are stubbed as in those two files.
 const sendMessage = vi.hoisted(() => vi.fn())
-vi.mock('../../../../ui/dashboard/rpc/control.js', () => ({ sendMessage, sendStop: vi.fn() }))
+vi.mock('../../parts/server.js', () => ({ sessionsServer: { agents: async () => [], naming: async () => true, profileDefaults: async () => ({}) }, projectSessions: { message: sendMessage, stop: vi.fn() } }))
 vi.mock('../../../../ui/dashboard/lib/preferences.js', () => ({
   usePreferences: () => ({}),
   usePreferencesLoaded: () => true,
@@ -14,9 +14,9 @@ vi.mock('../../../../ui/dashboard/lib/preferences.js', () => ({
   useActiveProjectId: () => 'p1',
 }))
 vi.mock('../../../../ui/dashboard/lib/editors.js', () => ({ useDetectedEditors: () => [] }))
-vi.mock('../../../../ui/dashboard/rpc/projects.js', () => ({ onProjects: () => Promise.resolve([]), onCommands: vi.fn(async () => ({ commands: [] })) }))
-vi.mock('../lib/use-project-launcher.js', async importOriginal => ({ ...(await importOriginal<object>()), useProjectLauncher: () => ({ gitHost: true, remote: true }) }))
-vi.mock('../../../../ui/dashboard/components/AutoMenu.js', () => ({ AutoMenu: () => null, autoSaid: () => '', IN_FOLDER: [], useAutoLevels: () => [] }))
+vi.mock('../../../../ui/dashboard/rpc/projects.js', () => ({ onProjects: () => Promise.resolve([]) }))
+vi.mock('../lib/use-project-remote.js', async importOriginal => ({ ...(await importOriginal<object>()), useProjectRemote: () => ({ remote: true }) }))
+vi.mock('../../parts/AutoMenu.js', () => ({ AutoMenu: () => null, autoSaid: () => '', IN_FOLDER: [], useAutoLevels: () => [] }))
 vi.mock('./ProfileMenu.js', () => ({ ProfileOff: () => null }))
 import { keptDraft } from '../../../../ui/dashboard/lib/draft-handoff.js'
 
@@ -51,7 +51,7 @@ test('a refused message comes back as the same draft, its picked file a chip aga
   act(() => context.add('README.md'))
   await waitFor(() => expect(filesSaid()).toBe('README.md'))
   fireEvent.keyDown(box, { key: 'Enter' })
-  await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', 'look at #README.md\n\nContext: README.md', 'run-1'))
+  await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', { agentId: 'run-1', text: 'look at #README.md\n\nContext: README.md' }))
   // Typed while the message went.
   act(() => void box.editor.commands.insertContent('and then'))
   await act(async () => answer({ ok: false, error: 'resume refused' }))
@@ -83,7 +83,7 @@ test('a message refused once another session is shown is sent again from its own
   act(() => void box.editor.commands.insertContent('look at this'))
   act(() => context.add('README.md'))
   fireEvent.keyDown(box, { key: 'Enter' })
-  await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', 'look at this\n\nContext: README.md', 'run-1'))
+  await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', { agentId: 'run-1', text: 'look at this\n\nContext: README.md' }))
   page.rerender(<Session id="run-2" />)
   await act(async () => answer({ ok: false, error: 'resume refused' }))
   page.rerender(<Session id="run-1" />)
@@ -91,7 +91,7 @@ test('a message refused once another session is shown is sent again from its own
   await waitFor(() => expect(again.editor.storage.markdown.getMarkdown()).not.toBe(''))
   fireEvent.keyDown(again, { key: 'Enter' })
   await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(2))
-  expect(sendMessage).toHaveBeenLastCalledWith('p1', 'look at this\n\nContext: README.md', 'run-1')
+  expect(sendMessage).toHaveBeenLastCalledWith('p1', { agentId: 'run-1', text: 'look at this\n\nContext: README.md' })
 })
 
 test('a file picked while a message went keeps its Context once that message lands, and goes with the next one', async () => {
@@ -102,14 +102,14 @@ test('a file picked while a message went keeps its Context once that message lan
   act(() => void box.editor.commands.insertContent([{ type: 'text', text: 'look at ' }, { type: 'token', attrs: { kind: 'file', label: '#README.md', text: '#README.md' } }]))
   act(() => context.add('README.md'))
   fireEvent.keyDown(box, { key: 'Enter' })
-  await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', 'look at #README.md\n\nContext: README.md', 'run-1'))
+  await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', { agentId: 'run-1', text: 'look at #README.md\n\nContext: README.md' }))
   // Picked while the message went: a chip in the box, and the file in the Context.
   act(() => void box.editor.commands.insertContent([{ type: 'text', text: 'then ' }, { type: 'token', attrs: { kind: 'file', label: '#src/b.ts', text: '#src/b.ts' } }]))
   act(() => context.add('src/b.ts'))
   await act(async () => answer({ ok: true }))
   expect(filesSaid()).toBe('src/b.ts')
   fireEvent.keyDown(box, { key: 'Enter' })
-  await waitFor(() => expect(sendMessage).toHaveBeenLastCalledWith('p1', 'then #src/b.ts\n\nContext: src/b.ts', 'run-1'))
+  await waitFor(() => expect(sendMessage).toHaveBeenLastCalledWith('p1', { agentId: 'run-1', text: 'then #src/b.ts\n\nContext: src/b.ts' }))
 })
 
 test('repicking the same file while sending keeps its Context', async () => {
@@ -152,7 +152,7 @@ test('a click on Queue sends a working agent the message for after its turn', as
   act(() => void box.editor.commands.insertContent('then the docs'))
   expect(screen.getByRole('button', { name: 'Send now' })).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Queue' }))
-  await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', 'then the docs', 'run-1', null, expect.objectContaining({ later: true })))
+  await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', expect.objectContaining({ agentId: 'run-1', text: 'then the docs', later: true })))
 })
 
 test('a message landing leaves the caret where it was put in the next one', async () => {

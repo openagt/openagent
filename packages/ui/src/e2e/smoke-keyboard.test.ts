@@ -79,7 +79,7 @@ test('Escape in a question over a working run closes the question and stops noth
     // github's offer of a repository for the project, as its server part would answer it.
     await page.route(`**/_rpc/${encodeURIComponent('@openagt/github')}/repositoryOffer`, route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ ret: { ok: true, output: { repository: 'demo/shop' } } }) }))
     let stops = 0
-    await page.route('**/_rpc/sendStop', route => (stops++, route.fallback()))
+    await page.route('**/_rpc/*/stop', route => (stops++, route.fallback()))
     await start(page, 'hold the escape')
     await runIn('hold the escape', ['running'])
     await page.getByRole('button', { name: 'Stop agent' }).waitFor()

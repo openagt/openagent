@@ -5,18 +5,15 @@ import { act, cleanup, fireEvent, render as renderAlone, screen, waitFor } from 
 // The session's menu holds the folder / editor / Stop / Delete actions, so it pulls
 // their RPC + editor reads; stub them.
 const sendOpenInApp = vi.fn(async () => ({ ok: true as const }))
-const sendStop = vi.fn(async (): Promise<{ ok: true } | { ok: false; error: string }> => ({ ok: true }))
-const sendDeleteAgent = vi.fn(async () => ({ ok: true as const }))
+const stopSession = vi.fn(async (): Promise<{ ok: true } | { ok: false; error: string }> => ({ ok: true }))
+const removeSession = vi.fn(async () => ({ ok: true as const }))
 const openSettings = vi.hoisted(() => vi.fn())
 vi.mock('../../../../ui/dashboard/lib/host-services.js', async importOriginal => {
   const actual = await importOriginal<typeof import('../../../../ui/dashboard/lib/host-services.js')>()
   return { ...actual, INERT_HOST_SERVICES: { ...actual.INERT_HOST_SERVICES, openSettings } }
 })
-vi.mock('../../../../ui/dashboard/rpc/control.js', () => ({
-  sendOpenInApp,
-  sendStop,
-  sendDeleteAgent,
-}))
+vi.mock('../../../../ui/dashboard/rpc/projects.js', () => ({ sendOpenInApp }))
+vi.mock('../../parts/server.js', () => ({ projectSessions: { stop: stopSession, remove: removeSession } }))
 // The editor picker (#727) lives in the menu's editor submenu; stub the preference store and the
 // detected-editors read so the tests drive a fixed set.
 const updatePreferences = vi.hoisted(() => vi.fn())
@@ -43,7 +40,7 @@ const openMenu = () => fireEvent.click(screen.getByRole('button', { name: /sessi
 
 beforeEach(() => {
   sendOpenInApp.mockClear()
-  sendDeleteAgent.mockClear()
+  removeSession.mockClear()
   updatePreferences.mockClear()
   prefs = {}
   detectedEditors = []
@@ -151,9 +148,9 @@ describe('AgentActionsMenu (#toolbar-menu)', () => {
     fireEvent.click(await screen.findByText('Delete session…'))
     // The confirm dialog, not a bare delete: the session and its history go for good.
     await waitFor(() => expect(screen.getByText('Delete this session?')).toBeTruthy())
-    expect(sendDeleteAgent).not.toHaveBeenCalled()
+    expect(removeSession).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
-    await waitFor(() => expect(sendDeleteAgent).toHaveBeenCalledWith('p1', 'run-1'))
+    await waitFor(() => expect(removeSession).toHaveBeenCalledWith('p1', { agentId: 'run-1' }))
   })
 
   test("Delete names what stays: a session on its branch keeps it in git; one in the project's folder, which has no branch, leaves its changes there", async () => {
@@ -172,7 +169,7 @@ describe('AgentActionsMenu (#toolbar-menu)', () => {
 
   test('while the delete is on its way, the focus stays on its button in the dialog', async () => {
     let done = (_: { ok: true }) => {}
-    sendDeleteAgent.mockImplementationOnce(() => new Promise(resolve => (done = resolve)))
+    removeSession.mockImplementationOnce(() => new Promise(resolve => (done = resolve)))
     const onDeleted = vi.fn()
     render(<AgentActionsMenu projectId="p1" agentId="run-1" events={[]} label="my session" onDeleted={onDeleted} />)
     openMenu()
@@ -184,7 +181,7 @@ describe('AgentActionsMenu (#toolbar-menu)', () => {
     expect(document.activeElement).toBe(busy)
     expect(busy.getAttribute('aria-disabled')).toBe('true')
     fireEvent.click(busy)
-    expect(sendDeleteAgent).toHaveBeenCalledTimes(1)
+    expect(removeSession).toHaveBeenCalledTimes(1)
     done({ ok: true })
     await waitFor(() => expect(onDeleted).toHaveBeenCalledTimes(1))
   })
@@ -210,7 +207,7 @@ describe('the live-session action: Stop', () => {
     const { rerender } = render(ui(true))
     openMenu()
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Stop agent' }))
-    await waitFor(() => expect(sendStop).toHaveBeenCalledWith('p1', 'run-menu-stop'))
+    await waitFor(() => expect(stopSession).toHaveBeenCalledWith('p1', { agentId: 'run-menu-stop' }))
     openMenu()
     expect((await screen.findByRole('menuitem', { name: 'Stopping…' })).getAttribute('aria-disabled')).toBe('true')
     rerender(ui(false))
@@ -230,7 +227,7 @@ describe('the live-session action: Stop', () => {
   })
 
   test('a Stop that reached nothing says why, and holds nothing', async () => {
-    sendStop.mockResolvedValueOnce({ ok: false, error: 'This run is on another-box.' })
+    stopSession.mockResolvedValueOnce({ ok: false, error: 'This run is on another-box.' })
     render(<AgentActionsMenu projectId="p1" agentId="run-menu-refused" events={[]} live onDeleted={vi.fn()} />)
     openMenu()
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Stop agent' }))
@@ -257,11 +254,11 @@ describe('the live-session action: Stop', () => {
   })
 
   test('a run stopped from the menu and continued later can be stopped again', async () => {
-    sendStop.mockClear()
+    stopSession.mockClear()
     const { rerender } = render(<AgentActionsMenu projectId="p1" agentId="run-1" events={[]} live onDeleted={vi.fn()} />)
     openMenu()
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Stop agent' }))
-    await waitFor(() => expect(sendStop).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(stopSession).toHaveBeenCalledTimes(1))
     openMenu()
     expect(await screen.findByRole('menuitem', { name: 'Stopping…' })).toBeTruthy()
     rerender(<AgentActionsMenu projectId="p1" agentId="run-1" events={[]} live={false} onDeleted={vi.fn()} />)
@@ -272,12 +269,12 @@ describe('the live-session action: Stop', () => {
 
   test('a Stop for A, still out or landed once B is shown, leaves B stoppable', async () => {
     let finish!: () => void
-    sendStop.mockReturnValueOnce(new Promise(resolve => { finish = () => resolve({ ok: true }) }))
+    stopSession.mockReturnValueOnce(new Promise(resolve => { finish = () => resolve({ ok: true }) }))
     const ui = (agentId: string) => <AgentActionsMenu projectId="p1" agentId={agentId} events={[]} live onDeleted={vi.fn()} />
     const { rerender } = render(ui('A'))
     openMenu()
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Stop agent' }))
-    await waitFor(() => expect(sendStop).toHaveBeenCalledWith('p1', 'A'))
+    await waitFor(() => expect(stopSession).toHaveBeenCalledWith('p1', { agentId: 'A' }))
     rerender(ui('B'))
     openMenu()
     expect((await screen.findByRole('menuitem', { name: 'Stop agent' })).getAttribute('aria-disabled')).toBeNull()
@@ -287,7 +284,7 @@ describe('the live-session action: Stop', () => {
 
   test('while OpenAgent is not answering, Stop is off and sends nothing', async () => {
     const { DaemonDown } = await import('../../../../ui/dashboard/lib/use-daemon-health.js')
-    sendStop.mockClear()
+    stopSession.mockClear()
     render(
       <DaemonDown.Provider value>
         <AgentActionsMenu projectId="p1" agentId="run-1" events={[]} live onDeleted={vi.fn()} />
@@ -297,7 +294,7 @@ describe('the live-session action: Stop', () => {
     const stop = await screen.findByRole('menuitem', { name: 'Stop agent' })
     expect(stop.getAttribute('aria-disabled')).toBe('true')
     fireEvent.click(stop)
-    expect(sendStop).not.toHaveBeenCalled()
+    expect(stopSession).not.toHaveBeenCalled()
   })
 })
 

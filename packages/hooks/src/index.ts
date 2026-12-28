@@ -59,14 +59,12 @@ export {
   type RunContext,
   type RunAsking,
   type RunQuestion,
-  type RunRequest,
   type RunRef,
   type RunSummary,
   type RunsWanted,
-  type RunAct,
 } from './run.js'
 export type { RunEvent, RunFeedEvent, RunReplayed, RunPartial, ChoiceOption, ChoiceRequest, ChoiceBy } from './run-event.js'
-export { STOPPED_ACT, limitGoOn, limitWindowWords, restartedPrompt, restartOf, ROOM_AGAIN_PROMPT, switchedAccountPrompt, switchedNotice, switchedOf, type AccountSwitch } from './run-event.js'
+export { limitGoOn, limitWindowWords, restartedPrompt, restartOf, ROOM_AGAIN_PROMPT, switchedAccountPrompt, switchedNotice, switchedOf, type AccountSwitch } from './run-event.js'
 export { AGENT_ID_ENV, runName } from './run-name.js'
 export { dataScopeAt } from './data-scope.js'
 export { SETTING_SCOPES, SETTINGS_FILE, defineSetting, settingsIn, settingsAs, enabledSetting, ownEnabledSetting, type Setting, type SettingScope, type Settings } from './settings.js'

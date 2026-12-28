@@ -1,54 +1,33 @@
 import { basename, resolve } from 'node:path'
-import { currentCaller } from './team/caller.js'
 import { stat } from 'node:fs/promises'
-import { MODULE_NAME, type Hooks, type RunOptions, sessionsHome, type WorksIn } from '@openagt/hooks'
+import { type Hooks, sessionsHome } from '@openagt/hooks'
 import { readRunEvents } from './store/index.js'
-import type { StartAgentOptions, StartAgentResult, StartedInResult } from './dashboard/types.js'
-import { ownRunsWatch } from './dashboard/runs-watch.js'
+import type { StartedInResult } from './dashboard/types.js'
 import { liveScreen } from './screens.js'
 import { errorMessage } from './error-message.js'
-import { projectId } from './project-id.js'
-import { distributionSettings, listProjects, projectRefAt } from './distribution-hooks.js'
-import { sessionDefaults } from './session-defaults.js'
-import { isPublishPick, pickWhere, publishLevelOf } from './publish-levels.js'
-import { worksInOf } from './works-in.js'
+import { listProjects } from './distribution-hooks.js'
 import { projectAddresses, SESSIONS_ID } from './project-address.js'
-import { readySessionsHome } from './sessions-home.js'
 import type { Sessions } from './sessions.js'
 
 /**
- * What the daemon does for a project (#393): start a run, and find the project the folder
- * `openagent` was typed in is. Split from daemon.ts so that file reads as the daemon's lifecycle
- * (ports, boot, shutdown). The daemon runs no agent itself: a Start here goes to this computer's
- * sessions (`sessions.ts`), and the run belongs to them: they name the run, and put it on its
- * profile's options where the Start's name none. Adding and removing a project is the projects module's.
+ * What the daemon does for a project (#393): find the project the folder `openagent` was typed in
+ * is, and where a session's screen answers. Split from daemon.ts so that file reads as the daemon's
+ * lifecycle (ports, boot, shutdown). Adding and removing a project is the projects module's; starting
+ * a session, the sessions module's.
  */
-
-/**
- * Why a Start's picks are refused before anything is asked of the project, or nothing: only what
- * reads as the thing it names goes on.
- */
-function refusedPicks(options: StartAgentOptions): string | undefined {
-  if (options.options !== undefined && !isRunOptions(options.options)) return 'The run options are one object per module.'
-  if (options.title !== undefined && (typeof options.title !== 'string' || options.title.trim() === '')) return 'A run is named in words.'
-  return undefined
-}
 
 /** Inputs to {@link createProjectRuntime}. */
 export interface ProjectRuntimeOptions {
-  /** The daemon's home workspace; a run with no project id targets it. */
-  cwd: string
   /** Env for the registry lookups (#393). */
   env: NodeJS.ProcessEnv
-  /** This computer's sessions: what a Start here starts one of. */
-  sessions: Pick<Sessions, 'start' | 'list' | 'events'>
+  /** This computer's sessions. */
+  sessions: Pick<Sessions, 'list' | 'events'>
   /** What makes the folder `openagent` was typed in a project: the distribution's modules (`app.lifecycle`). */
   folderGiven?: Hooks['folderGiven']
 }
 
 /** The per-project surface the dashboard drives, plus its teardown. */
 export interface ProjectRuntime {
-  onStart: (prompt: string, options?: StartAgentOptions, targetProjectId?: string) => Promise<StartAgentResult>
   /**
    * The folder `openagent` was started in, made a project by the modules (`folderGiven`, the
    * projects module's): the listed project that holds it, or the repository it is in, added; none
@@ -61,57 +40,8 @@ export interface ProjectRuntime {
   screenOf: (projectId: string, agentId: string) => Promise<string | undefined>
 }
 
-/**
- * The daemon's per-project runtime (#393). The home `cwd` is the default target: a request with
- * no project id (or the home id) resolves to it without a registry lookup.
- */
-export function createProjectRuntime({ cwd, env, sessions, folderGiven = async () => undefined }: ProjectRuntimeOptions): ProjectRuntime {
-  const homeId = projectId(resolve(cwd))
-
-  // A project id resolves to its repo path via the registry; the home id (or none)
-  // resolves to the daemon's own `cwd` without a lookup.
-  const resolveProject = async (id: string | undefined): Promise<string | undefined> => {
-    if (!id || id === homeId) return cwd
-    if (id === SESSIONS_ID) return sessionsHome(env)
-    const records = await listProjects(env)
-    return records.find(record => record.id === id)?.path
-  }
-
-  // Start: this computer's sessions, which answer the id of the run they began. The daemon holds nothing
-  // about the run: no slot, no cap (a person's click is the brake), no process to stop at shutdown.
-  const onStart = async (prompt: string, options: StartAgentOptions = {}, targetProjectId?: string): Promise<StartAgentResult> => {
-    // A session with no project runs in a folder of its own in the sessions home.
-    const noProject = targetProjectId === SESSIONS_ID
-    const refused = refusedPicks(options)
-    if (refused !== undefined) return { ok: false, error: refused }
-    const projectCwd = noProject ? await readySessionsHome(sessionsHome(env)) : await resolveProject(targetProjectId)
-    if (!projectCwd) return { ok: false, error: `unknown project: ${targetProjectId}` }
-    // Where the Start picks no level it is the one of the profile it is on (#3072). A session works in the
-    // project's own folder, or on a branch of its own, as that level says (`works-in.ts`).
-    // In the folder it is given no level; on a branch of its own, with none picked anywhere, it commits its work and pushes
-    // nothing. How far the project lets a pick go is its sessions' to say. With no project the level is for the session's copies of repos.
-    const picked = isPublishPick(options.publish) ? options.publish : (await sessionDefaults(options.options?.profiles?.profile, env)).publish
-    const place = (!noProject ? (await worksInOf(options.options ?? {}, picked, await distributionSettings(env)))?.place : undefined) ?? 'branch'
-    const publish = publishLevelOf(pickWhere(picked, place))
-    const project = noProject ? undefined : await projectRefAt(targetProjectId ?? homeId, projectCwd)
-    // The images and the files are taken by their names, or refused.
-    const images = options.images ?? []
-    const files = options.files ?? []
-    const started = await sessions
-      .start({
-        ...(project ? { project } : {}),
-        prompt,
-        ...(images.length > 0 ? { images } : {}),
-        ...(files.length > 0 ? { files } : {}),
-        ...(options.title !== undefined ? { title: Promise.resolve(options.title.trim()) } : {}),
-        options: runOptionsOf(options, publish, place),
-      })
-      .then(({ id }) => ({ ok: true as const, id }), (err: unknown) => ({ ok: false as const, error: errorMessage(err) }))
-    // The project's runs are read again now, so the pages that list them show the new one at once.
-    if (started.ok) ownRunsWatch.poke(projectCwd)
-    return started.ok ? { ok: true, agentId: started.id } : { ok: false, error: started.error }
-  }
-
+/** The daemon's per-project runtime (#393). */
+export function createProjectRuntime({ env, sessions, folderGiven = async () => undefined }: ProjectRuntimeOptions): ProjectRuntime {
   const onStartedIn = async (folder: string): Promise<StartedInResult | undefined> => {
     const given = await folderGiven(resolve(folder)).then(
       found => found,
@@ -131,7 +61,7 @@ export function createProjectRuntime({ cwd, env, sessions, folderGiven = async (
   // A screen is on this computer's loopback, and lives while its run has a checkout: a finished
   // run's events name none that answers, so they are not read.
   const screenOf = async (project: string, agentId: string): Promise<string | undefined> => {
-    const projectCwd = await resolveProject(project)
+    const projectCwd = project === SESSIONS_ID ? sessionsHome(env) : (await listProjects(env)).find(record => record.id === project)?.path
     if (!projectCwd) return undefined
     const run = { id: agentId, ...(project === SESSIONS_ID ? {} : { project: { id: project, name: basename(projectCwd), dir: projectCwd } }) }
     if ((await sessions.list(run.project, { ids: [agentId] }).catch(() => []))[0]?.checkout === undefined) return undefined
@@ -139,44 +69,5 @@ export function createProjectRuntime({ cwd, env, sessions, folderGiven = async (
     return events ? liveScreen(events) : undefined
   }
 
-  return { onStart, onStartedIn, screenOf }
-}
-
-/**
- * Whether `value` reads as run options: an object of the modules' slices, each an object, beside
- * the pick every run has, a word: how far it takes its work. What a
- * slice holds is its module's to check: its steps refuse what they do not take.
- */
-export function isRunOptions(value: unknown): value is RunOptions {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
-  return Object.entries(value).every(([key, slice]) =>
-    key === 'publish' ? typeof slice === 'string' : MODULE_NAME.test(key) && typeof slice === 'object' && slice !== null && !Array.isArray(slice),
-  )
-}
-
-/** The picks a Start's controls made (`options`) over the level it was given (`flat`), slice by slice. */
-function withPicked(flat: RunOptions, picked: RunOptions | undefined): RunOptions {
-  if (picked === undefined) return flat
-  const merged: Record<string, unknown> = { ...flat }
-  for (const [key, slice] of Object.entries(picked)) {
-    const was = merged[key]
-    merged[key] = typeof slice === 'object' && typeof was === 'object' && was !== null ? { ...was, ...slice } : slice
-  }
-  return merged as RunOptions
-}
-
-/**
- * A Start's picks as the run's options: one slice per module that acts on them (#2394), with the
- * level and the place the Start decided. Who the run is for is the signed-in caller's, never a page's word: on a
- * machine shared by a team, their logins and the shared ones are the ones it takes.
- */
-export function runOptionsOf(options: StartAgentOptions, publish: RunOptions['publish'], place: WorksIn = 'branch'): RunOptions {
-  const { caller: _said, ...asked } = withPicked(publish !== undefined ? { publish } : {}, options.options)
-  // The place is named only for a run in the project's folder: a run told nothing gets a branch of its own.
-  const { worksIn: _place, ...branches } = asked['git-branches'] ?? {}
-  const own = place === 'folder' ? { ...branches, worksIn: place } : branches
-  const { 'git-branches': _branches, ...others } = asked
-  const picked: RunOptions = Object.keys(own).length > 0 ? { ...others, 'git-branches': own } : others
-  const caller = currentCaller()
-  return caller ? { ...picked, caller } : picked
+  return { onStartedIn, screenOf }
 }

@@ -105,7 +105,7 @@ export type RunEvent = { at?: string } & (
   | { kind: 'log'; message: string }
   /**
    * Something done to the session from outside its agent, by `by` when that is known: its
-   * words say what, as a reader shows them before "by" and who ({@link STOPPED_ACT}, "Pushed",
+   * words say what, as a reader shows them before "by" and who ("Stopped", "Pushed",
    * "Merged into main"). Written into the session's diary by whoever did it, never by its agent:
    * what a person's message or answer did is said by its own `start` or `steered`.
    */
@@ -174,9 +174,6 @@ export type RunEvent = { at?: string } & (
    */
   | { kind: 'end'; ok: boolean; stopped?: boolean; waiting?: boolean; paused?: boolean; detail?: string; by?: By }
 )
-
-/** The words of the `act` a Stop writes: the run's `end`, stopped, follows once its agent heard it. */
-export const STOPPED_ACT = 'Stopped'
 
 /**
  * The end-of-replay marker (#1383): a run's stream sends it once, after the events the

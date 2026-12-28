@@ -2,9 +2,9 @@ import { pathToFileURL } from 'node:url'
 import { callerPerson, currentCaller } from '../team/caller.js'
 import { isRunId } from '../store/index.js'
 import { pullRequestsRead } from './pr-states.js'
-import type { Hooks, PackageHooks, ProjectRef, RunAct, RunFacts, RunQuestion, RunSummary, RunsWanted } from '@openagt/hooks'
-import { byField, type InboxLine } from '@openagt/agent-driver'
-import { isLive, rpcKind, type LiveRoom, type RpcComputerHost, type RpcFunction, type RpcHost } from '@openagt/hooks/rpc'
+import type { Hooks, PackageHooks, ProjectRef, RunFacts, RunQuestion, RunSummary, RunsWanted } from '@openagt/hooks'
+import { byField, type By, type InboxLine } from '@openagt/agent-driver'
+import { isLive, rpcKind, type LiveRoom, type RpcComputerHost, type RpcFunction, type RpcHost, type RpcKind } from '@openagt/hooks/rpc'
 import { somethingChanged } from './kept-reads.js'
 
 // The daemon's side of a module's server part (`@openagt/hooks/rpc`): the host a function is given
@@ -32,7 +32,7 @@ export interface ServerHostDeps extends ComputerHostDeps {
   /** Write down on a run's record what a module's press did, in its slice of the run's facts; throws why it is not written. */
   record: (agentId: string, facts: RunFacts) => Promise<void>
   /** Write in a run's log what a module's press did to it, and by whom; never throws. */
-  note: (agentId: string, act: RunAct) => Promise<void>
+  note: (agentId: string, act: { act: string; by?: By }) => Promise<void>
 }
 
 /** What every function's host is made of: the distribution's settings, its modules, and its lifecycle. */
@@ -134,8 +134,12 @@ export async function readsOf(file: string): Promise<string[]> {
 
 /** How large the input of one call may be, as JSON: what a page asks with, never a payload, unless its function takes one (`maxInput`). */
 export const MAX_CALL_INPUT = 16 * 1024
-/** How long one call may take before it answers an error instead. */
-export const CALL_TIMEOUT_MS = 20_000
+/**
+ * How long one call may take before it answers an error instead. One that changes something has
+ * longer: a Stop waits half a minute for a session that is just starting, and a Delete removes a
+ * whole checkout.
+ */
+export const CALL_TIMEOUT_MS: Readonly<Record<RpcKind, number>> = { read: 20_000, act: 60_000 }
 
 /** What a call answered: its JSON, or why there is none. */
 export type ModuleCallResult = { ok: true; output: unknown } | { ok: false; error: string }
@@ -144,10 +148,10 @@ export type ModuleCallResult = { ok: true; output: unknown } | { ok: false; erro
  * Call function `name` of the server part at `file` with `host` and `input`. Refused: a part that
  * did not load, a function it does not have, an input that is not an object or is larger than the
  * function takes (its `maxInput`, else {@link MAX_CALL_INPUT}). A
- * function that throws or runs past {@link CALL_TIMEOUT_MS} answers an error; nothing a function
- * does stops the daemon.
+ * function that throws or runs past `timeoutMs` ({@link CALL_TIMEOUT_MS}) answers an error; nothing a
+ * function does stops the daemon. `changed` is told once one that changes something is done.
  */
-export async function callModuleFunction(file: string, name: string, host: RpcComputerHost, input: unknown, timeoutMs = CALL_TIMEOUT_MS): Promise<ModuleCallResult> {
+export async function callModuleFunction(file: string, name: string, host: RpcComputerHost, input: unknown, { timeoutMs, changed }: { timeoutMs?: number; changed?: () => void } = {}): Promise<ModuleCallResult> {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return { ok: false, error: 'a call takes an object' }
   const functions = await load(file)
   if (!functions) return { ok: false, error: 'the module’s server part did not load' }
@@ -159,7 +163,7 @@ export async function callModuleFunction(file: string, name: string, host: RpcCo
   if (changes) somethingChanged()
   let timer: NodeJS.Timeout | undefined
   const timeout = new Promise<ModuleCallResult>(resolve => {
-    timer = setTimeout(() => resolve({ ok: false, error: `the call ${name} took too long` }), timeoutMs)
+    timer = setTimeout(() => resolve({ ok: false, error: `the call ${name} took too long` }), timeoutMs ?? CALL_TIMEOUT_MS[fn.rpc])
   })
   try {
     return await Promise.race([
@@ -171,6 +175,9 @@ export async function callModuleFunction(file: string, name: string, host: RpcCo
     ])
   } finally {
     clearTimeout(timer)
-    if (changes) somethingChanged()
+    if (changes) {
+      somethingChanged()
+      changed?.()
+    }
   }
 }

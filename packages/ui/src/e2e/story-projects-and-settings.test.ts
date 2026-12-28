@@ -7,7 +7,6 @@ import { onProjects } from '../dashboard-rpc/projects.js'
 import { callModule } from '../dashboard-rpc/module-calls.js'
 import { onModuleAgents, onDocs } from '../dashboard-rpc/reads.js'
 import { onPreferences, patchPreferences } from '../dashboard-rpc/preferences.js'
-import { sendStart } from '../dashboard-rpc/control.js'
 
 // The projects & settings stories (README.md): registering a repo, what the sidebar then shows,
 // how settings written in the dashboard reach the agents the daemon starts, and the usage panel.
@@ -51,7 +50,7 @@ test('unknown projects degrade quietly: reads are empty, writes are refused (#42
   try {
     await world.addProject()
     assert.deepEqual(await rpc(onModuleAgents)('no-such-project'), [])
-    const refused = await rpc(sendStart)('no-such-project', 'do something')
+    const refused = await world.sessions('no-such-project', 'start', { prompt: 'do something' })
     assert.equal(refused.ok, false)
   } finally {
     await world.close()

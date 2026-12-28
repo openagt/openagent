@@ -3,7 +3,6 @@ import { rmSync } from 'node:fs'
 import { mkdtemp, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { RunRequest } from '@openagt/hooks'
 import type { Driver, DriverSession, ReadyPrompt } from '@openagt/agent-driver'
 
 // A run's short name, the way Claude Code on the web names a session: "README.md condensing" for
@@ -356,12 +355,15 @@ export async function givenName(file: string, signal?: AbortSignal, waitMs = GIV
 /** How long a name handed to a run waits for it there: a run that never comes for it leaves no file behind. */
 const HANDED_NAME_KEPT_MS = 2 * 60_000
 
+/** A run's short name, as whoever starts the run is asking for it; `false` where runs are not named (the person's setting). */
+export type StartName = Promise<string | undefined> | false
+
 /**
  * How a run started in a process of its own gets its name: not at all, where runs are not named;
  * from the ask of whoever starts it, handed over in a file the process waits on ({@link givenName});
  * or by asking itself. `env` is the process's; `started` is called once it is spawned.
  */
-export function nameHandOver(title: RunRequest['title']): { env: Record<string, string>; started: () => void } {
+export function nameHandOver(title: StartName | undefined): { env: Record<string, string>; started: () => void } {
   if (title === false) return { env: { OPENAGENT_NAME_RUN: '0' }, started: () => {} }
   if (title === undefined) return { env: {}, started: () => {} }
   const file = join(tmpdir(), `openagent-name-${randomUUID()}.json`)

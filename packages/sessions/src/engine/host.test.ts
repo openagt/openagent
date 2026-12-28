@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { spawn } from 'node:child_process'
-import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { logCardFile, appendInbox, takeInbox, type InboxLine, type DriverReadiness } from '@openagt/agent-driver'
@@ -307,6 +307,12 @@ test('a line said to a working run goes to its inbox; one to a run that ended wa
       { kind: 'message', text: 'compare with the blog', options: { 'git-branches': { repos: [{ name: 'blog', from: '/w/blog' }] } } },
     ])
     await assert.rejects(here.steer({ id: 'no-such-run', project }, { kind: 'message', text: 'go on' }), /no run no-such-run in this project/)
+    // One another computer started has its conversation there: nothing said to it here resumes it.
+    const elsewhere = '2026-09-16T14-03-00-000Z'
+    await writeMarker(repo, markerCard({ id: elsewhere, startedAt: NOW.toISOString(), prompt: 'fix it', driver: 'claude-code', mark: { host: 'laptop' } }))
+    await assert.rejects(here.steer({ id: elsewhere, project }, { kind: 'message', text: 'go on' }), /This run is on laptop\. Continue it there\./)
+    assert.equal(resumes.length, 3)
+    assert.deepEqual(await takeInbox(waitingPath(repo, elsewhere)), [])
   } finally {
     await removeRepo(repo)
   }
@@ -593,6 +599,9 @@ test("a session with no project works in a folder of its own, with no git of its
     const { host: here } = host()
     const id = '2026-09-16T14-01-00-000Z'
     assert.deepEqual(await here.list(undefined, { ids: [id] }), [], 'no folder yet, and no record')
+    // A start makes the sessions' home, as a project's folder is there before its sessions.
+    await here.start({ prompt: 'Read the news', options: {} })
+    assert.equal((await stat(join(sessionsHome(), '.openagent'))).isDirectory(), true)
     const folder = sessionFolder(sessionsHome(), id)
     await mkdir(liveDir(folder), { recursive: true })
     await writeFile(join(liveDir(folder), logCardFile(id)), JSON.stringify({ id, startedAt: NOW.toISOString(), status: 'running', intent: 'fix it', caller: { host: HERE } }))

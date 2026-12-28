@@ -58,6 +58,11 @@ export async function pinSession(agentId: string, pinned: boolean): Promise<Patc
   }
 }
 
+/** Take a deleted session's pin off, whoever pinned it. */
+export async function unpinDeleted(agentId: string): Promise<void> {
+  if (typeof agentId === 'string' && isRunId(agentId)) await contextPreferences().unpinDeleted(agentId)
+}
+
 /** The editors installed on this server (#727), for the "Preferred editor" picker. */
 export async function onEditors(): Promise<EditorInfo[]> {
   return detectEditors().catch(() => [])

@@ -5,7 +5,6 @@ import { join } from 'node:path'
 import { imagesDir, type KeptImage } from '@openagt/agent-driver'
 import { makeWorld, waitFor } from './harness.js'
 import { onAgent } from '../dashboard-rpc/reads.js'
-import { sendMessage } from '../dashboard-rpc/control.js'
 import { callModule } from '../dashboard-rpc/module-calls.js'
 
 // An image dropped or pasted into the box (README.md): the page sends its bytes once, the module
@@ -48,7 +47,7 @@ test('a screenshot goes with the start and with a message to the ended run, and 
     assert.deepEqual(await starts(), [['What word is in this screenshot?', [kept.name]]], 'the record names the image with its prompt')
 
     // Said to the ended run, the message resumes it with its own image.
-    assert.deepEqual(await rpc(sendMessage)(project.id, 'And in this one?', agentId, null, { images: [kept.name] }), { ok: true })
+    assert.deepEqual(await world.sessions(project.id, 'message', { agentId, text: 'And in this one?', images: [kept.name] }), { ok: true })
     assert.deepEqual((await world.hostCalls()).at(-1), { call: 'resume', id: agentId, text: 'And in this one?', images: [kept.name] })
     // One read: the diary moves from the run's checkout to its record as the run ends.
     const resumed = await waitFor(async () => {
@@ -60,7 +59,7 @@ test('a screenshot goes with the start and with a message to the ended run, and 
     await world.waitRetired(project, agentId)
 
     // An image alone, with no words, continues the run, and starts one.
-    assert.deepEqual(await rpc(sendMessage)(project.id, '', agentId, null, { images: [kept.name] }), { ok: true })
+    assert.deepEqual(await world.sessions(project.id, 'message', { agentId, text: '', images: [kept.name] }), { ok: true })
     assert.deepEqual((await world.hostCalls()).at(-1), { call: 'resume', id: agentId, text: '', images: [kept.name] })
     assert.deepEqual((await waitFor(async () => (await starts())[2], 'the turn of the image alone to reach the run\'s diary')), ['', [kept.name]])
     await world.waitAgent(project, agentId, 'done')
@@ -71,14 +70,14 @@ test('a screenshot goes with the start and with a message to the ended run, and 
     await world.waitRetired(project, wordless)
     // With no image either, there is nothing to send, and nothing to start.
     const before = (await world.hostCalls()).length
-    assert.deepEqual(await rpc(sendMessage)(project.id, ' ', agentId, null), { ok: true })
+    assert.deepEqual(await world.sessions(project.id, 'message', { agentId, text: ' ' }), { ok: true })
     await assert.rejects(world.startAgent(project, ' '), /a prompt, an image or a file is required/)
     assert.equal((await world.hostCalls()).length, before)
 
     // What names no image the dashboard keeps is refused, and nothing is resumed.
     const calls = (await world.hostCalls()).length
-    assert.deepEqual(await rpc(sendMessage)(project.id, 'Look', agentId, null, { images: ['/etc/passwd'] }), { ok: false, error: 'Images are named by the names the dashboard kept them under.' })
-    assert.deepEqual(await rpc(sendMessage)(project.id, 'Look', agentId, null, { images: [`${'f'.repeat(64)}.png`] }), { ok: false, error: 'An image is no longer on this computer. Take it out and add it again.' })
+    assert.deepEqual(await world.sessions(project.id, 'message', { agentId, text: 'Look', images: ['/etc/passwd'] }), { ok: false, error: 'Images are named by the names the dashboard kept them under.' })
+    assert.deepEqual(await world.sessions(project.id, 'message', { agentId, text: 'Look', images: [`${'f'.repeat(64)}.png`] }), { ok: false, error: 'An image is no longer on this computer. Take it out and add it again.' })
     await assert.rejects(world.startAgent(project, 'Look', { images: [`${'f'.repeat(64)}.png`] }), /An image is no longer on this computer/)
     assert.equal((await world.hostCalls()).length, calls)
     // Bytes that are no image of the kind they say are not kept.

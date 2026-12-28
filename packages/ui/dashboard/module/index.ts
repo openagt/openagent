@@ -227,7 +227,7 @@ export function rpcClient<Server>(host: Pick<ModuleHost, 'call'>): RpcClient<Ser
 }
 
 /**
- * The same for a package that is this computer's, whose functions are called in no project:
+ * The same for a package that is this computer's, its functions called in no project:
  * `computerRpcClient<typeof import('../src/server.js')>(host)`, each function with its input alone.
  */
 export function computerRpcClient<Server>(host: Pick<ModuleHost, 'callComputer'>): ComputerRpcClient<Server> {
@@ -338,8 +338,6 @@ export { OptionLabel } from '../components/ui/option-label.js'
 // A row of the one menu under the message box (`composer.control`), or of a profile's editor; the menu it is drawn in.
 export { PICK_CLASS as SETUP_PICK_CLASS, SetupChip, SetupGroup, SetupLine, SetupLoading, SetupPress, SetupRow, SetupRows, SetupSaid, usePickClass, useRowSaves } from '../components/SessionSetup.js'
 export { useBoxMenu, type BoxMenuState } from '../components/BoxMenu.js'
-// The "When it finishes" row, the shell's own among them: how far a session takes its work, for a profile's editor.
-export { AutoMenu, autoPickIn, useAutoLevels, type AutoLevel } from '../components/AutoMenu.js'
 export { Segmented, segmentClass } from '../components/ui/segmented.js'
 // A project's mark: its logo, else its two letters on its colour.
 export { ProjectMark } from '../components/ProjectMark.js'

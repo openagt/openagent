@@ -56,10 +56,10 @@ test('a read asked alone, a call that changes something, and every call while th
   const fetchMock = vi.fn(async () => new Response(JSON.stringify({ ret: null })))
   vi.stubGlobal('fetch', fetchMock)
   await read('onProjects')()
-  await Promise.all([read('sendStop')('p1', 'a1'), read('onRun')('p1')])
+  await Promise.all([read('sendStartedAgain')('p1', 'a1'), read('onRun')('p1')])
   localStorage.setItem('openagent:calls-each', '1')
   await Promise.all([read('onProjects')(), read('onRun')('p1')])
-  expect(fetchMock.mock.calls.map(call => (call as unknown as [string])[0])).toEqual(['/_rpc/onProjects', '/_rpc/sendStop', '/_rpc/onRun', '/_rpc/onProjects', '/_rpc/onRun'])
+  expect(fetchMock.mock.calls.map(call => (call as unknown as [string])[0])).toEqual(['/_rpc/onProjects', '/_rpc/sendStartedAgain', '/_rpc/onRun', '/_rpc/onProjects', '/_rpc/onRun'])
 })
 
 test('a batch refused whole (signed out, say) answers each call as the request was', async () => {

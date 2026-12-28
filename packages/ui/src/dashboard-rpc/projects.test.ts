@@ -1,18 +1,12 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { execFileSync } from 'node:child_process'
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { listProjects } from '../distribution-hooks.js'
 import { listTestProject } from '../test-projects.js'
-import type { RunSummary } from '@openagt/hooks'
-import { fakeSessions } from '../test-sessions.js'
-import type { Sessions } from '../sessions.js'
 import type { ProjectState } from '../project-state.js'
 import { provideTestContext } from './test-context.js'
-import { onCommands, onProjects, onStartCheck, onWorksIn } from './projects.js'
-import { SESSIONS_ID } from '../project-address.js'
+import { onProjects } from './projects.js'
 
 // Against the real registry, pointed at a temp $XDG_CONFIG_HOME so the user's own is never touched.
 async function registered(): Promise<{ dir: string; restore: () => Promise<void> }> {
@@ -54,67 +48,6 @@ test('onProjects carries what each project’s state says: its errors, and nothi
     const here = { id: 'projects:not-activated', words: 'Folder not on this disk' }
     state = { errors: [], notes: [here] }
     assert.deepEqual((await onProjects())[0]?.notes, [here])
-  } finally {
-    await restore()
-  }
-})
-
-test('onCommands says whether the project has a remote, and its address only with a remote', async () => {
-  const { dir, restore } = await registered()
-  const git = (...args: string[]): string => execFileSync('git', args, { cwd: dir, encoding: 'utf8' })
-  try {
-    provideTestContext()
-    const id = (await listProjects())[0]!.id
-    git('init', '-q', '-b', 'main')
-    assert.deepEqual(await onCommands(id), { remote: false }, 'no remote: no address')
-    git('remote', 'add', 'origin', 'https://example.com/x.git')
-    assert.deepEqual(await onCommands(id), { remote: true, address: 'example.com/x' })
-    assert.equal(await onCommands('no-such-project'), null)
-  } finally {
-    await restore()
-  }
-})
-
-
-test("the launcher's check is the sessions', for the agent picked, and a Start drawing near: the run's naming session is started for its project and agent", async () => {
-  const { dir, restore } = await registered()
-  try {
-    const asked: unknown[] = []
-    const sessions: Sessions = {
-      ...fakeSessions(),
-      check: async request => {
-        asked.push([request.project?.dir, request.options])
-        if (request.options['agent-driver']?.driver === 'codex') throw new Error('the check broke')
-        return { problems: ['Claude Code is not logged in.'], warnings: [], fix: { kind: 'log-in', command: 'claude login', problem: 'Claude Code is not logged in.' }, ownLoggedOut: true }
-      },
-    }
-    provideTestContext({ sessions })
-    const id = (await listProjects())[0]!.id
-    assert.deepEqual(await onStartCheck(id), { problems: ['Claude Code is not logged in.'], warnings: [], fix: { kind: 'log-in', command: 'claude login', problem: 'Claude Code is not logged in.' } })
-    assert.deepEqual(await onStartCheck(id, { 'agent-driver': { driver: 'codex' } }), { problems: [], warnings: ['the check broke'] }, 'a check that breaks is said, and stops nothing')
-    assert.deepEqual(asked, [[dir, {}], [dir, { 'agent-driver': { driver: 'codex' } }]])
-    assert.equal(await onStartCheck('nowhere-1'), null, 'a project unknown here: nothing to say')
-  } finally {
-    await restore()
-  }
-})
-
-test("where the project's next session works is read as the Start decides it, with how many sessions are at work in the project's folder (#2963)", async () => {
-  const { restore } = await registered()
-  try {
-    const at = '2026-12-20T10:00:00.000Z'
-    const run = (id: string, status: 'running' | 'done', worksIn?: 'folder'): RunSummary => ({ id, title: id, status, startedAt: at, ...(worksIn ? { options: { 'git-branches': { worksIn } } } : {}) }) as unknown as RunSummary
-    let runs: RunSummary[] = []
-    provideTestContext({ sessions: { ...fakeSessions(), list: async () => runs } })
-    const id = (await listProjects())[0]!.id
-    assert.deepEqual(await onWorksIn(id), { place: 'folder' })
-    // One at work on a branch of its own, and one that ended in the folder, are in nobody's way.
-    runs = [run('2026-12-20T10-00-00-000Z', 'running'), run('2026-12-20T10-01-00-000Z', 'done', 'folder'), run('2026-12-20T10-02-00-000Z', 'running', 'folder')]
-    assert.deepEqual(await onWorksIn(id), { place: 'folder', others: 1 })
-    assert.deepEqual(await onWorksIn(id, {}, 'pr'), { place: 'branch', others: 1 })
-    assert.deepEqual(await onWorksIn(id, {}, 'commit'), { place: 'branch', others: 1 })
-    assert.equal(await onWorksIn('nowhere-1'), null)
-    assert.equal(await onWorksIn(SESSIONS_ID), null, 'a session with no project has a folder of its own')
   } finally {
     await restore()
   }
