@@ -1,6 +1,7 @@
 import { accountsFor, accountsPath, freesIn, markLimited, noteWindows, pickAccount, preferredFirst, readAccounts, usableAccounts, withLogin } from './accounts.js'
 import { firstFree, stillLimited } from './recheck.js'
-import { switchedAccountPrompt, switchedNotice, type AccountRotation, type AccountTurn, type AgentAccount, type AgentLogins, type DriverTurn, type RotatedTurn, type TeamCaller } from '@openagt/hooks'
+import { switchedAccountPrompt, switchedNotice, type TeamCaller } from '@openagt/hooks'
+import type { AccountRotation, AccountTurn, AgentAccount, AgentLogins, DriverTurn, RotatedTurn } from '@openagt/agent-driver'
 
 // The rotation a driver is handed (`AccountRotation`): a turn runs on the first
 // free account of the list, and one its account's limit stops, or its agent refuses the account,

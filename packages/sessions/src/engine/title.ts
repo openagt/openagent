@@ -3,7 +3,8 @@ import { rmSync } from 'node:fs'
 import { mkdtemp, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { RunRequest, Driver, DriverSession, ReadyPrompt } from '@openagt/hooks'
+import type { RunRequest } from '@openagt/hooks'
+import type { Driver, DriverSession, ReadyPrompt } from '@openagt/agent-driver'
 
 // A run's short name, the way Claude Code on the web names a session: "README.md condensing" for
 // "make readme.md shorter". The person's own words are the whole prompt — too long for a list and

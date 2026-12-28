@@ -1,6 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import type { HostPerson, ProjectRef, RunSummary, Team } from '@openagt/hooks'
+import type { HostPerson } from '@openagt/git-branches/plugin'
+import type { ProjectRef, RunSummary, Team } from '@openagt/hooks'
 import { rpcKind } from '@openagt/hooks/rpc'
 import { rpcHost } from '@openagt/hooks/testing'
 import { teamMembers, type MembersDeps } from './members.js'

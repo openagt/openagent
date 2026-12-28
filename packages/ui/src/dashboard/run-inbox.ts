@@ -4,7 +4,8 @@ import { contextRun, runHostOf } from '../dashboard-rpc/context.js'
 
 import { runRefAt } from '../distribution-hooks.js'
 import { withAgentLock } from '../agent-locks.js'
-import { LOCAL_HOST, byField, type InboxLine, type RunAct } from '@openagt/hooks'
+import { LOCAL_HOST, type RunAct } from '@openagt/hooks'
+import { byField, type InboxLine } from '@openagt/agent-driver'
 import { callerPerson } from '../team/caller.js'
 
 /**

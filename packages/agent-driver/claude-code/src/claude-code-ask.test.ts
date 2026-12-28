@@ -3,8 +3,7 @@ import { test } from 'node:test'
 import { Readable, Writable } from 'node:stream'
 import { ClaudeCodeDriver } from './claude-code.js'
 import { StreamJsonParser, askedQuestion } from './claude-code-stream.js'
-import type { CliIo, SpawnLike, SpawnedProcess } from '@openagt/agent-driver'
-import type { DriverEvent } from '@openagt/hooks'
+import type { CliIo, SpawnLike, SpawnedProcess, DriverEvent } from '@openagt/agent-driver'
 
 // The lines Claude Code 2.1.318 writes when its agent calls AskUserQuestion under
 // `--permission-prompt-tool stdio`, as read off a real run (trimmed to the fields read).

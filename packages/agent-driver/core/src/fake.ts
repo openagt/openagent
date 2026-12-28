@@ -2,7 +2,7 @@ import { makeEmit, promptSent, startEvent } from './session-support.js'
 import { finishTurn } from './inbox.js'
 import { attachLog } from './session-log.js'
 import { ConversationGoneError } from './gone.js'
-import type { Driver, DriverEvent, DriverPromptOptions, DriverSession, DriverStartOptions, DriverTurn, DriverUsage, SessionLog, Question } from '@openagt/hooks'
+import type { Driver, DriverEvent, DriverPromptOptions, DriverSession, DriverStartOptions, DriverTurn, DriverUsage, SessionLog, Question } from './agent.js'
 
 /** One scripted turn the {@link FakeDriver} replays. */
 export interface FakeTurn {

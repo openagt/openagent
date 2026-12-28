@@ -1,6 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import type { RunQuestion, InboxLine } from '@openagt/hooks'
+import type { RunQuestion } from '@openagt/hooks'
+import type { InboxLine } from '@openagt/agent-driver'
 import { rpcHost } from '@openagt/hooks/testing'
 import { answer } from './server.js'
 

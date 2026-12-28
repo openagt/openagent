@@ -10,8 +10,7 @@ import { PassThrough, Readable } from 'node:stream'
 import { CodexDriver, codexReady, parseCodexModels } from './codex.js'
 import { CodexAppServerParser, codexAsyncQuestion, codexQuestion, parseCodexUsage } from './codex-app-server.js'
 import { defaultCodexHome } from './codex-home.js'
-import { AgentExitError, ConversationGoneError, keepImage, type Loaded, type SpawnLike, type SpawnedProcess } from '@openagt/agent-driver'
-import type { Driver, DriverEvent, DriverPromptOptions } from '@openagt/hooks'
+import { AgentExitError, ConversationGoneError, keepImage, type Loaded, type SpawnLike, type SpawnedProcess, type Driver, type DriverEvent, type DriverPromptOptions } from '@openagt/agent-driver'
 
 type Message = { method: string; params: Record<string, unknown> }
 const note = (method: string, params: Record<string, unknown>): Message => ({ method, params })

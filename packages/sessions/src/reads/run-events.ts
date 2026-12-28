@@ -1,5 +1,5 @@
-import { byField, byOf, type ChoiceOption, type DriverEvent, type KeptImage, type RunEvent } from '@openagt/hooks'
-import type { AnyDiaryLine } from '../record.js'
+import type { ChoiceOption, RunEvent } from '@openagt/hooks'
+import { byField, byOf, type AnyDiaryLine, type DriverEvent, type KeptImage } from '@openagt/agent-driver'
 
 /**
  * A run's diary, read as the events its host streams (`RunHost.events`, #1769): what the run page

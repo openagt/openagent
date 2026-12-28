@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
-import { configFile, writePrivate } from '@openagt/agent-driver'
-import { inTurnFor, ownsIt, whoseIs, type AgentAccount, type DriverRateWindow, type TeamCaller } from '@openagt/hooks'
+import { configFile, writePrivate, type AgentAccount, type DriverRateWindow } from '@openagt/agent-driver'
+import { inTurnFor, ownsIt, whoseIs, type TeamCaller } from '@openagt/hooks'
 
 // The accounts an agent's runs may use, when a person has more than one: their own login, which the
 // agent keeps where it always does, and the ones added beside it. What an added account's login is,

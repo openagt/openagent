@@ -1,7 +1,7 @@
 import { readFile, stat } from 'node:fs/promises'
 import { isAbsolute, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import type { DriverEvent, KeptImage } from '@openagt/hooks'
+import type { DriverEvent, KeptImage } from './agent.js'
 import { keepAnyImage, RUN_IMAGE_MAX_BYTES } from './images.js'
 
 // The images of a run's, kept by its log as they were when the agent saw them, so the chat shows

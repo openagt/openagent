@@ -3,7 +3,8 @@ import { test } from 'node:test'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { defineModule, DISTRIBUTION_ENV, type RunAgent } from '@openagt/hooks'
+import { defineModule, DISTRIBUTION_ENV } from '@openagt/hooks'
+import type { RunAgent } from '@openagt/agent-driver'
 import { codingAgent, codingAgents } from './agents.js'
 
 // The coding agents a run can be on: those its distribution's modules bring, by their ids.

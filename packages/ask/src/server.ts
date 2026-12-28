@@ -1,6 +1,5 @@
-import { answersPrompt, type Question, type QuestionAnswered } from '@openagt/hooks'
+import { answersPrompt, type Question, type QuestionAnswered, type InboxLine } from '@openagt/agent-driver'
 import { act, type RpcHost } from '@openagt/hooks/rpc'
-import type { InboxLine } from '@openagt/hooks'
 import { saidOf } from './said.js'
 
 // ask's server part (`@openagt/hooks/rpc`): the answer the question's card sends, in the project of

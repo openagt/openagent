@@ -1,4 +1,5 @@
-import { PROFILES, profileOptions, type AgentDriverOptions, type Profile, type RunAgent, type Settings } from '@openagt/hooks'
+import { PROFILES, profileOptions, type AgentDriverOptions, type Profile, type Settings } from '@openagt/hooks'
+import type { RunAgent } from '@openagt/agent-driver'
 
 // What the person's profiles say of their coding agents, as this package and a scheduler read it.
 // The Default profile's is what every session starts with where it picks nothing (#3072).

@@ -1,5 +1,5 @@
 import { codingAgents } from '../agents.js'
-import type { AgentLogins } from '@openagt/hooks'
+import type { AgentLogins } from '@openagt/agent-driver'
 import { accountsPath } from './accounts.js'
 import { addingPath, startAddingProcess } from './adding.js'
 

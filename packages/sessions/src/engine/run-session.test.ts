@@ -4,9 +4,10 @@ import { lstat, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises
 import { existsSync, mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
-import { FakeDriver, appendInbox } from '@openagt/agent-driver'
+import { FakeDriver, appendInbox, type Driver } from '@openagt/agent-driver'
 import { findRun, readDiary } from '../record-store.js'
-import { defineModule, type Driver, sessionsHome } from '@openagt/hooks'
+import { defineModule, sessionsHome } from '@openagt/hooks'
+import type { SkillsPlugin } from '@openagt/skills/plugin'
 import { dataDir, SESSIONS } from '@openagt/local-data'
 import { addSessionRepos, sessionFolder, SESSION_FOLDER_STAYS, sessionRepos, worktreePath } from '@openagt/git-branches'
 import { inboxPath, readLiveCard } from './live-card.js'
@@ -66,7 +67,7 @@ test('a run in the sessions home works in its own folder, keeps it, and is recor
   await mkdir(skill, { recursive: true })
   await writeFile(join(skill, 'SKILL.md'), '---\nname: a-skill\n---\n')
   const seen: { cwd?: string } = {}
-  const outcome = await runCommand(home, { prompt: 'Read the news', driver: writingDriver(seen), host: 'this-box', pid: 4242, now: () => NOW, ...testRun({ also: [{ name: 'a-module', hooks: { 'run.skills': () => [{ name: 'a-skill', dir: skill }] } }] }) })
+  const outcome = await runCommand(home, { prompt: 'Read the news', driver: writingDriver(seen), host: 'this-box', pid: 4242, now: () => NOW, ...testRun({ also: [defineModule<SkillsPlugin>({ name: 'a-module', hooks: {}, skills: { runSkills: () => [{ name: 'a-skill', dir: skill }] } })] }) })
 
   assert.equal(seen.cwd, sessionFolder(home, ID), 'the agent works in the session folder')
   assert.equal(outcome.status, 'done')

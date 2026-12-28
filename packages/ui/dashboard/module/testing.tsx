@@ -49,7 +49,6 @@ export function fakeHost(pkg: string, services: Partial<Omit<ModuleHost, 'packag
     backToPage: () => {},
     openSettings: () => {},
     settingsHref: settingsPath,
-    people: async () => [],
     startRun: nothing,
     stopRun: nothing,
     configureRun: () => {},

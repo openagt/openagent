@@ -8,6 +8,7 @@ import { cleanup } from './cleanup.js'
 import { syncProjectFolder } from './folder-behind.js'
 import { branchesOnOrigin } from './origin-branches.js'
 import { originGit } from './origin-git.js'
+import { gitAccountsOf } from './plugin.js'
 import { unpublishedItems, unpublishedRuns, withCopies, type CopyWork, type Unpublished } from './unpublished.js'
 import { readHandoff, sessionCopies, workAt } from './handoff.js'
 import { worktreeDirEntries } from './worktree.js'
@@ -57,7 +58,7 @@ async function attention(args: AttentionArgs, app: AppContext, git: GitRunner): 
   const project = args.project
   // No project: the sessions that have none, whose work is all in their copies of repos.
   if (!project) return workLeft(undefined, app, git)
-  const [origin, unpublished] = await Promise.all([originGit(project.dir, remote => app.gitAccess(remote), git).catch(() => undefined), workLeft(project, app, git)])
+  const [origin, unpublished] = await Promise.all([originGit(project.dir, gitAccountsOf(app.hooks).git, git).catch(() => undefined), workLeft(project, app, git)])
   const items: AttentionItem[] = [...unpublished]
   const behind = await syncProjectFolder(project.dir, { git, origin }).catch(() => undefined)
   if (behind) {

@@ -41,7 +41,8 @@
     "clean": "rm -rf dist dist-test"
   },
   "dependencies": {
-    "@openagt/hooks": "workspace:*"
+    "@openagt/hooks": "workspace:*",
+    "@openagt/skills": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^20.0.0",

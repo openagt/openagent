@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import type { KeyboardEvent, ReactElement } from 'react'
-import { continuationPrompt } from '@openagt/hooks'
+import { continuationPrompt } from '@openagt/agent-driver/browser'
 import type { UiQuestion, UiQuestionProps } from '@openagt/ui/module'
 import { fakeHost, OpenAgentDown, renderWithHost, type FakeHost } from '@openagt/ui/module/testing'
 import { QuestionCard } from './QuestionCard.js'

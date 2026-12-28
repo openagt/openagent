@@ -1,8 +1,7 @@
 import { spawn as nodeSpawn } from 'node:child_process'
 import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
-import { configFile, isPidAlive, parseResetsAt, writePrivate, type SpawnLike } from '@openagt/agent-driver'
-import type { DriverQuota, DriverQuotaWindow } from '@openagt/hooks'
+import { configFile, isPidAlive, parseResetsAt, writePrivate, type SpawnLike, type DriverQuota, type DriverQuotaWindow } from '@openagt/agent-driver'
 import { CLAUDE_ENV_LOGINS } from './claude-accounts.js'
 
 /** How long we wait for the readout before calling it a timeout. */

@@ -1,6 +1,7 @@
 import { nodeGitRunner } from '@openagt/git-branches'
 import type { GithubPlugin } from '@openagt/github/plugin'
 import { defineModule } from '@openagt/hooks'
+import type { SkillsPlugin } from '@openagt/skills/plugin'
 import { ticketsAttention } from './attention.js'
 import { projectIssueClaims } from './claimants.js'
 import { closeMergedTickets } from './merged.js'
@@ -19,19 +20,19 @@ const COMMANDS = ['plan', 'plan-tickets', 'triage', 'update-tickets', 'suggest-t
  * (`claimants.ts`): a maintainer's words there reach that session. As a pull request merges, it closes
  * the tickets it closes (`merged.ts`).
  */
-export default defineModule<GithubPlugin>({
+export default defineModule<GithubPlugin & SkillsPlugin>({
   name: 'tickets',
   plugin: { scope: 'project', label: 'Tickets', about: 'Tickets with their plans, and the queue of what agents work on next. Adds the Tickets and Queue pages.' },
-  hooks: {
-    'app.attention': ticketsAttention(),
-    'run.skills': () => [
+  hooks: { 'app.attention': ticketsAttention() },
+  github: {
+    issueAssignedAgents: ({ project }) => projectIssueClaims(project.dir, nodeGitRunner()),
+    pullRequestMerged: ({ project, pullRequest, openedBy }) => closeMergedTickets(project.dir, pullRequest, nodeGitRunner(), openedBy),
+  },
+  skills: {
+    runSkills: () => [
       { name: 'tickets', dir: new URL('../', import.meta.url), command: 'tickets' },
       { name: 'queue', dir: new URL('../skills/queue/', import.meta.url), command: 'queue' },
       ...COMMANDS.map(name => ({ name, dir: new URL(`../commands/${name}/`, import.meta.url) })),
     ],
-  },
-  github: {
-    issueAssignedAgents: ({ project }) => projectIssueClaims(project.dir, nodeGitRunner()),
-    pullRequestMerged: ({ project, pullRequest, openedBy }) => closeMergedTickets(project.dir, pullRequest, nodeGitRunner(), openedBy),
   },
 })

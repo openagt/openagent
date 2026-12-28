@@ -1,4 +1,4 @@
-import type { DriverModel, PersonalSetup, RunAgent } from '@openagt/hooks'
+import type { DriverModel, PersonalSetup, RunAgent } from '@openagt/agent-driver'
 import { readPersonal } from './engine/config.js'
 import { agentModels } from './models.js'
 

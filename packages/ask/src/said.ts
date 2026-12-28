@@ -1,4 +1,4 @@
-import type { Question } from '@openagt/hooks'
+import type { Question } from '@openagt/agent-driver'
 
 // What a question's answer says to the agent, written from what was picked and read back from it:
 // the picked options' labels in their order, then the person's own words, parted by commas. One

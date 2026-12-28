@@ -1,8 +1,8 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { PassThrough, Readable, Writable } from 'node:stream'
-import { FOR_RESTART, restartOf, restartedPrompt } from '@openagt/hooks'
-import type { SpawnLike, SpawnedProcess } from '@openagt/agent-driver'
+import { restartOf, restartedPrompt } from '@openagt/hooks'
+import { type SpawnLike, type SpawnedProcess, FOR_RESTART } from '@openagt/agent-driver'
 import { ClaudeCodeDriver } from './claude-code.js'
 
 // An OpenAgent restart ends a Claude Code turn idle on a command in the background, and the command

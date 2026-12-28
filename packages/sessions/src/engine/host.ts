@@ -1,10 +1,11 @@
 import { appendFile, rm, stat } from 'node:fs/promises'
 import { hostname } from 'node:os'
 import { join } from 'node:path'
-import { appendInbox, attachments, givenRepos, promptLines, takeInbox, logDiaryFile, isCommitId, isRunId, type RunCard, type RunPatch, isPidAlive, refusedImages, refusedFiles, readSkillFile } from '@openagt/agent-driver'
+import { appendInbox, attachments, promptLines, takeInbox, logDiaryFile, isCommitId, isRunId, type RunCard, type RunPatch, isPidAlive, refusedImages, refusedFiles, readSkillFile, type InboxLine, type PromptLine, type RunAgent, byField, type DriverReadiness } from '@openagt/agent-driver'
+import { givenRepos } from './given.js'
 import { appendDiary, deleteRun, findRun, patchRun, type RecordDeps } from '../record-store.js'
 import { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV, isSkillName } from './names.js'
-import { callerEnv, callerNow, originUrl, LOCAL_HOST, MODULE_NAME, PUBLISH_LEVELS, isBranchName, NAME_RUNS, PROFILES, agentOver, isProfileId, profileOptions, sessionsHomeOf, type Profile, type ProjectRef, type Settings, type RunAct, type RunFacts, type RunHost, type RunInput, type RunOptions, type RunReadiness, type RunRef, type RunRequest, type InboxLine, type PromptLine, type RunAgent, type RunSummary, type RunsWanted, sessionsHome, byField, STOPPED_ACT, worksInFolder } from '@openagt/hooks'
+import { callerEnv, callerNow, originUrl, LOCAL_HOST, MODULE_NAME, PUBLISH_LEVELS, isBranchName, NAME_RUNS, PROFILES, agentOver, isProfileId, profileOptions, sessionsHomeOf, type Profile, type ProjectRef, type Settings, type RunAct, type RunFacts, type RunHost, type RunInput, type RunOptions, type RunRef, type RunRequest, type RunSummary, type RunsWanted, sessionsHome, STOPPED_ACT, worksInFolder } from '@openagt/hooks'
 import { dropInFolder, dropScratch, sessionFolder, discardWorktree, worktreePath } from '@openagt/git-branches'
 import { copyPullRequests, listedRuns, liveCard, ownFolder, runEvents, runsChangedHere, type RunReadsDeps } from '../reads/run-reads.js'
 import { handedDownSettings, installedSkillsWords, runProfile } from './profile.js'
@@ -36,7 +37,7 @@ export interface LocalHostDeps {
   spawnRun?: typeof spawnRun
   spawnResume?: typeof spawnResume
   /** Whether a run on the coding agent `driver` (the distribution's first when none is named) can start here, working as `login` at the git host when one is named; one that `publishes` nothing needs no account there. */
-  ready?: (dir: string, driver: string | undefined, login?: string, publishes?: boolean) => Promise<RunReadiness>
+  ready?: (dir: string, driver: string | undefined, login?: string, publishes?: boolean) => Promise<DriverReadiness>
   /** The account at the git host a run on `profile` works as when it names none: its profile's. */
   loginFor?: (dir: string, profile: string | undefined) => Promise<string | undefined>
   isAlive?: (pid: number) => boolean
@@ -52,7 +53,7 @@ export interface LocalHostDeps {
   agents?: () => Promise<readonly RunAgent[]>
   /** How what a deleted run left running is found and stopped: this computer's processes. */
   leftovers?: StopLeftDeps
-  /** Whether a pull request can be opened at the host of `remote`, a repository's address, as one of OpenAgent's accounts there: the modules' (`account.access`). */
+  /** Whether a pull request can be opened at the host of `remote`, a repository's address, as one of OpenAgent's accounts there: the modules' (`GitBranchesPlugin`). */
   takesRequests?: (remote: string) => Promise<boolean>
   /** Whether the project's folder has an `origin` remote, the one every push goes to: its git's. */
   hasOrigin?: (dir: string) => Promise<boolean>
@@ -83,8 +84,8 @@ export function localHost(deps: LocalHostDeps = {}): RunHost {
    * the coding agent's CLI twice. A problem is asked again each time, so a fix is seen at once; a
    * Start asks anew whatever the launcher said.
    */
-  const passed = new Map<string, { at: number; readiness: Promise<RunReadiness> }>()
-  const keptReady = (dir: string, driver: string | undefined, publishes: boolean): Promise<RunReadiness> => {
+  const passed = new Map<string, { at: number; readiness: Promise<DriverReadiness> }>()
+  const keptReady = (dir: string, driver: string | undefined, publishes: boolean): Promise<DriverReadiness> => {
     const key = JSON.stringify([dir, driver ?? null, publishes, callerNow() ?? null])
     const known = passed.get(key)
     if (known && Date.now() - known.at < READY_KEPT_MS) return known.readiness

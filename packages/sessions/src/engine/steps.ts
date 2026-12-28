@@ -7,6 +7,7 @@ import { nameHumans, pushToFork, readRequest, tellHeader, workAsAccount } from '
 import { sessionsHome, type ModuleDefinition, type RunContext, type RunOutcome } from '@openagt/hooks'
 import { findBeside, repositoryHere, tellCopies } from '@openagt/projects'
 import { linkSkills } from '@openagt/skills'
+import type { RunSkill } from '@openagt/skills/plugin'
 import { checkoutOf } from './host.js'
 import type { EarlierLeg, Leg } from './leg.js'
 import { hideLiveDir, inboxPath, liveDir, readLiveCard, readLiveDiary } from './live-card.js'
@@ -29,9 +30,9 @@ export interface OnModule {
  * What the leg `leg` of a run goes through, in this order: the account it works as, its checkout with
  * its skills, what its agent is told, the agent's turns; then, whatever its end, where the work went
  * read back, the record saved and the checkout reclaimed. `on` is the modules on for the run, whose
- * functions (`SessionPlugin`) run where their names say.
+ * functions (`SessionPlugin`) run where their names say; `skills` is what they give it.
  */
-export function stepsOf(leg: Leg, on: readonly OnModule[]): Steps {
+export function stepsOf(leg: Leg, on: readonly OnModule[], skills: readonly RunSkill[]): Steps {
   const { git, github } = leg.here.standIns
   const plugins = (when: keyof SessionPlugin['sessions']): Step[] =>
     on.flatMap(({ module, package: name = module.name }) =>
@@ -47,7 +48,7 @@ export function stepsOf(leg: Leg, on: readonly OnModule[]): Steps {
       { name: 'find the repos the project adds beside its own', run: ctx => findBeside(ctx) },
       { name: 'make the checkout', run: ctx => makeCheckout(ctx, git) },
       { name: "push to the account's fork where it cannot write to the project, from its checkout and its copies of repos", run: ctx => pushToFork(ctx, github) },
-      { name: 'link the skills', run: ctx => linkSkills(ctx, git) },
+      { name: 'link the skills', run: ctx => linkSkills(ctx, skills, git) },
       { name: 'tell the agent where its repos are', run: tellCopies },
       { name: 'tell the agent its projects', run: tellProjects },
       { name: 'tell the agent to name the humans in its commits', run: nameHumans },

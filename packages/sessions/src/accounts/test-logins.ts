@@ -1,4 +1,4 @@
-import type { AgentLogins } from '@openagt/hooks'
+import type { AgentLogins } from '@openagt/agent-driver'
 
 /**
  * A coding agent's accounts for tests (`RunAgent.accounts`), its list named `list`: installed, its

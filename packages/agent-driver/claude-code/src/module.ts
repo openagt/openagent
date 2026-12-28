@@ -1,5 +1,5 @@
-import { inFolder, type DriverReadyOptions } from '@openagt/agent-driver'
-import { defineModule, type RunAgent } from '@openagt/hooks'
+import { inFolder, type DriverReadyOptions, type RunAgent } from '@openagt/agent-driver'
+import { defineModule } from '@openagt/hooks'
 import { CLAUDE_CODE_CALLS } from './calls.js'
 import { ClaudeCodeDriver, claudeCodeReady, homeOf } from './claude-code.js'
 import { claudeSaved } from './claude-settings.js'

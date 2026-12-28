@@ -1,6 +1,6 @@
 import { readClaudeQuota } from '@openagt/agent-driver-claude-code'
 import { accountFolder, personalCodexHome, readCodexUsage } from '@openagt/agent-driver-codex'
-import type { AgentAccount, DriverQuota, DriverRateWindow } from '@openagt/hooks'
+import type { AgentAccount, DriverQuota, DriverRateWindow } from '@openagt/agent-driver'
 import type { AutomationLimit } from '@openagt/scheduled-agents/plugin'
 import { accountWithRoom, readClaudeAccount, readCodexAccount } from './accounts.js'
 import { LINE } from './line.js'

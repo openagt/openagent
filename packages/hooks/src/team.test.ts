@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { anyOwner, inTurnFor, ownsIt, teamCallerOf, whoseIs, type TeamCaller } from './team.js'
+import { anyOwner, inTurnFor, ownsIt, personOf, teamCallerOf, whoseIs, type TeamCaller } from './team.js'
 import { ownersOf, readTeam, teammateOf, withRoleNow, type Team } from './team-file.js'
 
 // A team with several owners: the first, who turned Team mode on, and each teammate made one.
@@ -78,4 +78,8 @@ test('an owner’s runs take what they added first; only the first owner’s hav
 
 test('a refusal names every owner', () => {
   assert.deepEqual([[], ['a'], ['a', 'b'], ['a', 'b', 'c']].map(anyOwner), ['an owner', '@a', '@a or @b', '@a, @b or @c'])
+})
+
+test('a session’s log names a team’s person by their username, name and picture alone', () => {
+  assert.deepEqual(personOf({ login: 'brillout', name: 'Rom', id: 1, owner: false, owners: ['suleimansh'] }), { login: 'brillout', name: 'Rom' })
 })

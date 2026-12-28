@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url'
 import { commandDirs, nodeGitRunner, skillLink } from '@openagt/git-branches'
 import { type GitRunner, createHooks, loadHandedDown } from '@openagt/hooks'
 import { projectOf } from '@openagt/sessions'
+import { skillsOf } from '@openagt/skills/plugin'
 import type { Unlisted } from './schedule.js'
 
 /** A skill a plugin on in the project gives its runs: its name, its folder, and the plugin. */
@@ -21,7 +22,7 @@ export interface PluginSkills {
 }
 
 /**
- * The skills the plugins on in the project give its runs (`run.skills`, #2394), read as a run's own
+ * The skills the plugins on in the project give its runs (`SkillsPlugin`, #2394), read as a run's own
  * process reads them: off the distribution handed down to this process. A scheduler OpenAgent
  * started has it; one started by hand, outside OpenAgent, has none, and schedules only the
  * project's own skills. A plugin whose skills could not be read is named with why.
@@ -34,7 +35,7 @@ export async function pluginSkills(repo: string, git: GitRunner = nodeGitRunner(
     if (!modules) return { skills: [], unreadable }
     const hooks = createHooks(modules, { onError: ({ module, error }) => void unreadable.push({ skill: `the ${module} plugin's skills`, reason: said(error) }) })
     const project = await projectOf(repo, git)
-    const skills = await hooks.skills({ ...(project ? { project } : {}), options: {} })
+    const skills = await skillsOf(hooks, { ...(project ? { project } : {}), options: {} })
     const listed = await Promise.all(
       skills.map(async (skill): Promise<PluginSkill> => {
         const link = await skillLink(skill).catch(() => undefined)

@@ -1,8 +1,7 @@
 import { spawn } from 'node:child_process'
 import { readFileSync, rmSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { configFile, writePrivate } from '@openagt/agent-driver'
-import type { AgentLogins, SignInSaid } from '@openagt/hooks'
+import { configFile, writePrivate, type AgentLogins, type SignInSaid } from '@openagt/agent-driver'
 import { nameTaken, signIn } from './login.js'
 import type { LoginWiring } from './wiring.js'
 

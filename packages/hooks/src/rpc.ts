@@ -5,28 +5,24 @@
 // {@link ComputerRpcClient}), so renaming a function on one side is a type error on the other.
 // Whether a function only reads is its own word: after one that changes something, the project's
 // data is taken in from origin again, and what was read of it is read anew.
-import type { GitAccess, GitAccounts } from './account.js'
-import type { InboxLine } from './agent.js'
+import type { InboxLine } from '@openagt/agent-driver'
 import type { ProjectsLifecycle } from './app.js'
+import type { PackageHooks } from './loader.js'
 import type { ProjectRef } from './project.js'
 import type { PullRequestRead, RunFacts, RunQuestion, RunSummary, RunsWanted } from './run.js'
 import type { Settings } from './settings.js'
 import type { TeamCaller } from './team.js'
 
-/** Where a pull request stands on the git host: still being asked, or answered (with its merge commit when merged, and the last commit of the branch it merged, when the git host says it). */
-export type MergeLookup = { pending: true } | { pending: false; commit?: string; head?: string }
-
 /**
  * What every function is handed: the settings, read and saved through the store, the registered
- * projects, OpenAgent's accounts at the git hosts, and the app's word to the modules.
+ * projects, the modules on, and the app's word to the modules.
  */
 export interface RpcComputerHost {
   readonly settings: Settings
   /** The projects of this computer's registry, in its order. */
   projects(): Promise<ProjectRef[]>
-  readonly accounts: GitAccounts
-  /** How git reaches `remote`, an https address, as one of the modules' accounts (`account.access`); none when no module has one for it. */
-  gitAccess(remote: string): Promise<GitAccess | undefined>
+  /** The modules on, for a package to call the functions they give it. */
+  readonly hooks: PackageHooks
   /** Tell the modules the list of projects changed: what the module that keeps the list does. */
   readonly lifecycle: ProjectsLifecycle
   /** Who called, on a machine shared by a team (Team mode): what is theirs, and shared with them, is what they see and change. None on a machine of one person. */
@@ -48,8 +44,6 @@ export interface RpcHost extends RpcComputerHost {
    * host that cannot list them throws, so "no runs" is never a guess.
    */
   runs(wanted?: RunsWanted): Promise<RunSummary[]>
-  /** The commit pull request `number` of `branch` merged as, as the module answering for the project's git host says (`account.access`): not merged, as far as anyone can tell, where none does. */
-  mergeCommit(branch: string, number: number): Promise<MergeLookup>
   /** The questions one run of the project still waits on, in the order asked: none for a run waiting on none, or an id that names no run. */
   questions(agentId: string): Promise<RunQuestion[]>
   /**
@@ -73,27 +67,6 @@ export interface RpcHost extends RpcComputerHost {
   record(agentId: string, facts: RunFacts): Promise<void>
   /** Say how pull requests stand, as the module just read them at its git host: the lists of runs mark each run's requests by it. */
   pullRequestsRead(prs: readonly PullRequestRead[]): void
-  /**
-   * The modules on in the project, in the distribution's order, each with what it gives the
-   * project's runs; for a session with no project, the ones every project has.
-   * With `every`, every module of the distribution, the plugins that are off too: what a profile,
-   * made for any project, can leave out.
-   */
-  modulesOn(opts?: { every?: boolean }): Promise<ModuleOn[]>
-}
-
-/** A module on in a project, and what it gives the project's runs. */
-export interface ModuleOn {
-  /** The module, by its name. */
-  name: string
-  /** Its name as a person reads it. */
-  label: string
-  /** It is a plugin: a run can go without it (`RunOptions.plugins`). */
-  plugin: boolean
-  /** The skills it gives the runs, by name. */
-  skills: string[]
-  /** It does something in the runs beside giving them skills: it gives `@openagt/sessions` functions. */
-  inRuns: boolean
 }
 
 /** Whether a function only reads, or changes something. */

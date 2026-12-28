@@ -1,4 +1,5 @@
-import { answeredQuestion, byField, splitParts, type BackgroundTask, type By, type ChoiceRequest, type DriverEvent, type KeptImage, type RunEvent, type ToldPart } from '@openagt/hooks'
+import type { ChoiceRequest, RunEvent } from '@openagt/hooks'
+import { answeredQuestion, byField, splitParts, type BackgroundTask, type By, type DriverEvent, type KeptImage, type ToldPart } from '@openagt/agent-driver/browser'
 import { isPrompt, type LogWindow } from '../../src/client.js'
 import { attachmentsOf, messageWords } from './attachments.js'
 import type { RailRow } from './prompt-rail.js'

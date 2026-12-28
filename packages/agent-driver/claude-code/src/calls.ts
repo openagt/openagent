@@ -1,4 +1,4 @@
-import type { AgentCalls } from '@openagt/hooks'
+import type { AgentCalls } from '@openagt/agent-driver'
 
 /**
  * How Claude Code's tool calls read in the chat (`RunAgent.calls`): its `action` events are

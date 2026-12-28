@@ -1,11 +1,10 @@
 /**
- * The coding agent's contract (#2394): what a module fills `run.agent` with, and what the run
- * engine, a host and a page read of a run's agent. The adapters (`agent-driver-claude-code`,
- * `agent-driver-codex`) implement it; agent-driver holds what they build it with.
+ * The coding agent's contract (#2394): what an adapter (`agent-driver-claude-code`,
+ * `agent-driver-codex`) implements, and what whoever runs an agent, or shows a session of one,
+ * reads of it. The rest of this package is what an adapter builds it with.
  */
 
 import type { AgentCalls } from './calls.js'
-import type { RunOptions } from './run.js'
 import type { PartLength, ToldPart } from './told-part.js'
 import type { By } from './by.js'
 
@@ -81,7 +80,7 @@ export interface AgentSaved {
 }
 
 /**
- * A coding agent, as a module fills `run.agent` with it (#2394): what a run on it is built with,
+ * A coding agent, as its adapter gives it (#2394): what a run on it is built with,
  * and whether one can start here. The run engine names no agent: it takes the one a run's options
  * or record name from the modules of its distribution.
  */
@@ -100,7 +99,7 @@ export interface RunAgent {
   readonly calls?: AgentCalls
   /**
    * Its accounts on this computer: the list its turns take, the accounts a person added for it in
-   * OpenAgent beside its own login, and a profile's picks among them (`RunOptions['agent-driver']`).
+   * OpenAgent beside its own login, and a profile's picks among them.
    * None: it runs on whatever login it has.
    */
   readonly accounts?: AgentLogins
@@ -213,7 +212,7 @@ export interface DriverStartOptions {
   noTools?: boolean
   /**
    * Variables this session's agent gets on top of the driver's own environment: the run's
-   * (`RunContext.env` in `@openagt/hooks`), such as the account it works as at its git host.
+   * own, such as the account it works as at its git host.
    */
   env?: Readonly<Record<string, string>>
   /**
@@ -308,7 +307,7 @@ export interface GivenItem {
   note?: string
   /** What it says, which opens under it. */
   text?: string
-  /** The name its text is kept under instead, where the log only names it: read as it is opened (`RunHost.kept`). */
+  /** The name its text is kept under instead, where the log only names it: read as it is opened (`readSkillFile`). */
   kept?: string
   /** What is under it, which opens with it: a skill's `SKILL.md`. */
   items?: GivenItem[]
@@ -872,13 +871,13 @@ export type InboxLine =
    * Claude Code's ⌘Enter does, rather than handing it to the agent while it works. `images` are the
    * images it goes with, by the names this computer keeps them under ({@link DriverPromptOptions.images}),
    * and `files` the files ({@link DriverPromptOptions.files}); with either, `text` may be empty.
-   * `options` are what the session box's controls changed for it and the messages after it, one
-   * slice per module: a repo given to the session, say, which the tool that runs it copies into the
-   * session's folder before the message is sent, handing the agent the line saying where. `by` is
+   * `options` are the caller's own, what changes with this message for it and the ones after it (a
+   * repo given to the session, say): a driver reads none of them, and hands them back with the line
+   * ({@link DriverPromptOptions.onInboxLine}), for the caller to act on before it is sent. `by` is
    * who sent it: a person signed in, on a machine shared by a team, or OpenAgent itself; the
    * `start` or `steered` event it becomes says so.
    */
-  | { kind: 'message'; text: string; publish?: string; id?: string; later?: true; images?: string[]; files?: string[]; options?: RunOptions; by?: By }
+  | { kind: 'message'; text: string; publish?: string; id?: string; later?: true; images?: string[]; files?: string[]; options?: object; by?: By }
   /** The user's answer to the question the agent stopped on: the question's title and the chosen label or labels. `by` as on a message. */
   | { kind: 'answer'; question: string; answer: string; by?: By }
   /** Take back the message `id`, which has not reached the agent yet: the person edits it instead. */

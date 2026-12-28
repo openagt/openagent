@@ -1,5 +1,5 @@
-import type { By, ChoiceRequest, QuestionAnswered, RunEvent } from '@openagt/hooks'
-import { answeredQuestion, STOPPED_ACT } from '@openagt/hooks'
+import { type ChoiceRequest, type RunEvent, STOPPED_ACT } from '@openagt/hooks'
+import { type By, type QuestionAnswered, answeredQuestion } from '@openagt/agent-driver/browser'
 import { foldScreenRows, formatRunEvent, isPerson, isPrompt, type LogWindow } from '../../src/client.js'
 import { fromScheduler, sentBy, whoActed } from '../lib/who-acted.js'
 import { schedulerCommand, schedulerNews, schedulerPrinted, type PromptCards } from '../lib/scheduler-message.js'

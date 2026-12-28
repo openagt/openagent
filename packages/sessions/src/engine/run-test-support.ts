@@ -4,8 +4,8 @@ import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
 import { hostname, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { FakeDriver, type FakeDriverSession, promptSent } from '@openagt/agent-driver'
-import { defineModule, type GitRunner, type AgentLogins, type DistributionEntry, type DriverModel, type DriverReadiness, type ModuleDefinition, type PullRequest, type Question, type RunAgent, type RunAgentOptions, type RunAgentReadyOptions, type Driver, type DriverSession, type DriverStartOptions } from '@openagt/hooks'
+import { FakeDriver, type FakeDriverSession, promptSent, type AgentLogins, type DriverModel, type DriverReadiness, type Question, type RunAgent, type RunAgentOptions, type RunAgentReadyOptions, type Driver, type DriverSession, type DriverStartOptions } from '@openagt/agent-driver'
+import { defineModule, type GitRunner, type DistributionEntry, type ModuleDefinition, type PullRequest } from '@openagt/hooks'
 import type { SessionPlugin } from '../plugin.js'
 import gitBranches from '@openagt/git-branches/module'
 import type { GithubRunDeps } from '@openagt/github'
@@ -13,6 +13,7 @@ import type { RunDeps } from './leg.js'
 import { githubModule } from '@openagt/github/module'
 import skills from '@openagt/skills/module'
 import projects from '@openagt/projects/module'
+import type { SkillsPlugin } from '@openagt/skills/plugin'
 import sessions from './module.js'
 import { git } from './test-repo.js'
 import { EMPTY_KEPT_MS, sweep } from './sweep.js'
@@ -165,14 +166,13 @@ const PLUGINS: DistributionEntry[] = await (async () => {
   }
   const [logs, ask] = [await skill('logs'), await skill('ask')]
   return [
-    { module: { name: 'logs', plugin: { scope: 'project' }, hooks: { 'run.skills': () => [{ name: 'logs', dir: logs }] } }, on: true },
+    { module: defineModule<SkillsPlugin>({ name: 'logs', plugin: { scope: 'project' }, hooks: {}, skills: { runSkills: () => [{ name: 'logs', dir: logs }] } }), on: true },
     {
-      module: defineModule<SessionPlugin>({
+      module: defineModule<SessionPlugin & SkillsPlugin>({
         name: 'ask',
         plugin: { scope: 'project' },
-        hooks: {
-          'run.skills': ({ agent }) => (agent?.ownQuestionTool ? [] : [{ name: 'ask', dir: ask }]),
-        },
+        hooks: {},
+        skills: { runSkills: ({ agent }) => (agent?.ownQuestionTool ? [] : [{ name: 'ask', dir: ask }]) },
         sessions: { beforeAgent: ctx => void (ctx.asking = { questionIn: text => (text.includes(QUESTION.trim()) ? SHIP_IT : undefined) }) },
       }),
       on: true,

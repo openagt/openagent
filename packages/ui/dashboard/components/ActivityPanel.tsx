@@ -1,7 +1,7 @@
 import { useEffect, useState, type ComponentType, type ReactNode } from 'react'
 import { quotaLeft } from './ui/gauge.js'
 import { Bot, Folder, GitBranch, List as ListIcon, SquareTerminal } from 'lucide-react'
-import type { BackgroundTask } from '@openagt/hooks'
+import type { BackgroundTask } from '@openagt/agent-driver/browser'
 import { ActivityPart as Part, EnvironmentRow, repoPath } from './EnvironmentRow.js'
 import { lasted } from './BackgroundTasksPane.js'
 import { useNow } from '../lib/use-now.js'

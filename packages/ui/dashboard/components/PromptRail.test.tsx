@@ -1,4 +1,5 @@
-import { continuationPrompt, type RunEvent } from '@openagt/hooks'
+import type { RunEvent } from '@openagt/hooks'
+import { continuationPrompt } from '@openagt/agent-driver/browser'
 import type { ReactElement, ReactNode } from 'react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, render as rendered, screen, within } from '@testing-library/react'

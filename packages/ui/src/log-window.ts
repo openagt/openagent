@@ -1,4 +1,5 @@
-import { byField, limitGoOn, type By, type DriverEvent, type RunEvent } from '@openagt/hooks'
+import { limitGoOn, type RunEvent } from '@openagt/hooks'
+import { byField, type By, type DriverEvent } from '@openagt/agent-driver/browser'
 
 // The part of a run's log its page holds. A run's log only grows, and a page that was sent all of
 // it, from its first line, before it showed anything waited longer the longer the run was: 1,800

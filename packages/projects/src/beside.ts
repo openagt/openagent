@@ -1,4 +1,5 @@
-import { addressOfRemote, PROJECTS, repositoryAddress, type GitAccess, type RunContext } from '@openagt/hooks'
+import type { GitAccess } from '@openagt/git-branches/plugin'
+import { addressOfRemote, PROJECTS, repositoryAddress, type RunContext } from '@openagt/hooks'
 import { cloneProject, type Cloned } from './clone.js'
 import { REPO_FOLDERS } from './list.js'
 import { thisComputersRepos } from './repos.js'
