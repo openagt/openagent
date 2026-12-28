@@ -1,3 +1,4 @@
+import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'

@@ -1,3 +1,4 @@
+import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { beforeEach, test } from 'node:test'
 import { createHooks, defineModule, type AttentionItem, type Hooks, type RunQuestion, type RunSummary, type WaitingRun } from '@openagt/hooks'

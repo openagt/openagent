@@ -1,3 +1,4 @@
+import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { asksOf, MARK_COLOUR, marksOf, marksSvg, owed, stateOf, type Comment } from './thread.js'

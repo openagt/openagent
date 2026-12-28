@@ -1,3 +1,4 @@
+import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { PROFILES, type GithubFacts, type ProjectRef, type PullRequest, type PullRequestCheck, type RunSummary } from '@openagt/hooks'

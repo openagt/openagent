@@ -1,3 +1,4 @@
+import '../../../scripts/only-by-test-node.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync, statSync, writeFileSync } from 'node:fs'

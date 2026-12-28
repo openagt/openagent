@@ -1,3 +1,4 @@
+import '../../../../scripts/only-by-test-node.mjs'
 import { test } from 'node:test'
 import { needsChrome, smoke } from './smoke.js'
 

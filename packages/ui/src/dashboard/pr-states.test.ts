@@ -1,3 +1,4 @@
+import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { afterEach, test } from 'node:test'
 import { forgetPullRequestStates, onPrMoved, pullRequestState, pullRequestsRead, requestsOfRun } from './pr-states.js'

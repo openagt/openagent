@@ -1,3 +1,4 @@
+import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { FIRST_COMMIT_MESSAGE, installProject, type InstallFs } from './install.js'

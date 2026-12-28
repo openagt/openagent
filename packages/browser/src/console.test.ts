@@ -1,3 +1,4 @@
+import '../../../scripts/only-by-test-node.mjs'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { consoleCall, consoleLog, errorsNote, flooded, heardOnce, logEntry, printConsole, PRINT_LIMIT, thrown, went } from './console.js'

@@ -1,3 +1,4 @@
+import '../../../../scripts/only-by-test-node.mjs'
 import assert from 'node:assert/strict'
 import { mkdtemp, writeFile } from 'node:fs/promises'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'

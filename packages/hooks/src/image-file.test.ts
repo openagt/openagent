@@ -1,3 +1,4 @@
+import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { IMAGE_FILE_MAX_BYTES, imageDataUrl, imageFileType } from './image-file.js'

@@ -1,3 +1,4 @@
+import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { keptPeople, MAX_PEOPLE, type GitHubPerson } from './people.js'

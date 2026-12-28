@@ -1,3 +1,4 @@
+import '../../../scripts/only-by-test-node.mjs'
 import { after, beforeEach, test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { GitAccounts } from '@openagt/git-branches/plugin'

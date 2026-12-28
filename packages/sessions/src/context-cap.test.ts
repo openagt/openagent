@@ -1,3 +1,4 @@
+import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { capWords, capsUnder, CONTEXT_CAPS, holdsFullWindow } from './context-cap.js'

@@ -1,3 +1,4 @@
+import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { FIX_CHECK_ASK, FIX_COMMENT_ASK, FIX_CONFLICT_ASK, actionsJobOf, checksArgs, checksGoing, failedLogTail, fixText, parseChecks, redChecksLine } from './checks.js'

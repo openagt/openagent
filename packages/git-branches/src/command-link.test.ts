@@ -1,3 +1,4 @@
+import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { readdir, readFile, lstat, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
