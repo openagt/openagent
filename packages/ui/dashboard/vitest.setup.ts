@@ -1,4 +1,4 @@
-import { createElement, type ReactNode } from 'react'
+import { createElement } from 'react'
 import { configure } from '@testing-library/react'
 import { beforeEach, vi } from 'vitest'
 import { forgetRemembered } from './lib/use-async.js'
@@ -41,20 +41,6 @@ window.IntersectionObserver = class {
     return []
   }
 }
-
-// jsdom lays nothing out, and the library behind the shell's resizable panes (`ui/resizable`)
-// measures its panels as they come to the page. In its place: plain elements that say what they
-// were given. A group keeps the callback it would call after a person dragged a line, as
-// `layoutChanged` on its element, for a test to call.
-vi.mock('react-resizable-panels', () => {
-  type Props = Record<string, unknown> & { children?: ReactNode }
-  return {
-    Group: ({ children, orientation, className, disabled, onLayoutChanged }: Props) =>
-      createElement('div', { 'data-group': '', 'data-orientation': orientation, 'data-disabled': disabled ? '' : undefined, className, ref: (el: HTMLElement | null) => void (el && Object.assign(el, { layoutChanged: onLayoutChanged })) }, children),
-    Panel: ({ children, id, defaultSize, className }: Props) => createElement('div', { 'data-panel': '', id, 'data-default-size': defaultSize, className }, children),
-    Separator: ({ children, className, 'aria-label': label }: Props) => createElement('div', { role: 'separator', 'data-separator': '', 'aria-label': label, className }, children),
-  }
-})
 
 // A tooltip opens once the pointer has rested on its trigger a moment (ui/tooltip.tsx), and a
 // test's pointer never rests: it only arrives. Here every tooltip opens as the pointer comes.

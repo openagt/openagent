@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type Component
 import { flushSync } from 'react-dom'
 import { RENDER_KINDS, UPDATES_SETTINGS } from '@openagt/hooks/ui'
 import { onModules, type DashboardModule } from '../rpc/modules.js'
-import type { ActionPlace, OptionPlace, RenderKind, RenderKinds, UiAction, UiActionAt, UiModuleDefinition, UiOption, UiRender, UiSettingsEntry, UiSettingsPart, UiTextRender, UiView, ViewPlace } from '../module/index.js'
+import type { ActionPlace, UiSessions, OptionPlace, RenderKind, RenderKinds, UiAction, UiActionAt, UiModuleDefinition, UiOption, UiRender, UiSettingsEntry, UiSettingsPart, UiTextRender, UiView, ViewPlace } from '../module/index.js'
 import { usePolled } from './use-async.js'
 import { knowModuleReads } from './rpc.js'
 import { missingFile } from './build-watch.js'
@@ -58,6 +58,8 @@ export interface MountedModules {
   options: { [P in OptionPlace]: MountedOption<P>[] }
   /** How each kind of content looks: the first module's for a kind. */
   renders: Mounted<UiRender>[]
+  /** The pages of sessions: the first module of this computer's that has them. */
+  sessions?: Mounted<UiSessions>
   /** True once the module list was read and every module in it imported or skipped. */
   loaded: boolean
 }
@@ -81,7 +83,7 @@ const NOTHING_MOUNTED: MountedModules = nothingAt(false)
 
 /** What is mounted when the modules bring only `parts`, at their places; loaded unless said. For the shell's tests and the modules'. */
 export function mountedOf(
-  parts: { views?: { [P in ViewPlace]?: MountedView<P>[] }; actions?: { [P in ActionPlace]?: MountedAction<P>[] }; options?: { [P in OptionPlace]?: MountedOption<P>[] }; renders?: Mounted<UiRender>[]; loaded?: boolean } = {},
+  parts: { views?: { [P in ViewPlace]?: MountedView<P>[] }; actions?: { [P in ActionPlace]?: MountedAction<P>[] }; options?: { [P in OptionPlace]?: MountedOption<P>[] }; renders?: Mounted<UiRender>[]; sessions?: Mounted<UiSessions>; loaded?: boolean } = {},
 ): MountedModules {
   const nothing = nothingAt(parts.loaded ?? true)
   return {
@@ -90,6 +92,7 @@ export function mountedOf(
     actions: { ...nothing.actions, ...parts.actions },
     options: { ...nothing.options, ...parts.options },
     ...(parts.renders ? { renders: parts.renders } : {}),
+    ...(parts.sessions ? { sessions: parts.sessions } : {}),
   }
 }
 
@@ -270,8 +273,9 @@ export function steady(was: MountedModules, next: MountedModules): MountedModule
   const actions = steadyPlaces(was.actions, next.actions)
   const options = steadyPlaces(was.options, next.options)
   const renders = steadyList(was.renders, next.renders)
-  if (views === was.views && actions === was.actions && options === was.options && renders === was.renders && next.loaded === was.loaded) return was
-  return { views, actions, options, renders, loaded: next.loaded }
+  const sessions = was.sessions && next.sessions && sameEntry(was.sessions, next.sessions) ? was.sessions : next.sessions
+  if (views === was.views && actions === was.actions && options === was.options && renders === was.renders && sessions === was.sessions && next.loaded === was.loaded) return was
+  return { views, actions, options, renders, ...(sessions ? { sessions } : {}), loaded: next.loaded }
 }
 
 /** `next`'s lists by place, each kept as `was` had it where it holds the same entries; `was` itself where every one is. */
@@ -322,6 +326,8 @@ function mount(loadedModules: { module: DashboardModule; definition: UiModuleDef
     }
     for (const action of definition.hooks['ui.action'] ?? []) actions[action.place]?.push({ ...action, ...of })
     for (const option of definition.hooks['ui.option'] ?? []) options[option.place]?.push({ ...option, ...of })
+    const sessions = definition.hooks['ui.sessions']
+    if (sessions && of.computer) mounted.sessions ??= { ...sessions, ...of }
     for (const render of definition.hooks['ui.render'] ?? []) if (!mounted.renders.some(each => each.kind === render.kind)) mounted.renders.push({ ...render, ...of })
   }
   // Numbers, not a list the shell keeps: a third package sits between two others without the shell knowing it exists.

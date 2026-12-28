@@ -9,7 +9,6 @@ import {
   PanelGroup,
   PanelRow,
   PartDescription,
-  StopTask,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
@@ -24,6 +23,7 @@ import {
   type UiCardProps,
   type UiRunProps,
 } from '@openagt/ui/module'
+import { StopTask } from './pages/components/StopTask.js'
 import type { LeftProcess, LeftRun } from '../src/engine/left-running.js'
 import { isOld, keptRuns, openAddress, portsSaid, shortCommand } from './left-running.js'
 import { server } from './reads.js'

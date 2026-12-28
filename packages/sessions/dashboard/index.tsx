@@ -1,5 +1,6 @@
-// sessions' UI (#2394): the package's `./dashboard` export. Everything the dashboard shows of
-// the coding agents: the control under the message box that picks the agent, its model and how hard
+// sessions' UI (#2394): the package's `./dashboard` export. The pages of sessions, a project's "New
+// agent session" page and one session's own, with the Overview's box that starts one (`pages/`); and
+// everything the dashboard shows of the coding agents: the control under the message box that picks the agent, its model and how hard
 // it thinks (and says them in a session); the Overview's usage card; Settings › Coding agent;
 // the coding agents' versions and their updates, in Settings › Updates; the accounts card, on the Overview and the Accounts
 // page; what sessions left running on this computer, on the Overview and in a session's Activity
@@ -20,6 +21,8 @@ import { connectFix, installFix } from './setup.js'
 import { AGENT_SETTINGS } from '../src/attention-items.js'
 import { images } from './images.js'
 import { files } from './files.js'
+import { SessionPages } from './pages/components/SessionPages.js'
+import { OverviewStart } from './pages/components/OverviewStart.js'
 
 export default defineUiModule({
   name: 'sessions',
@@ -38,5 +41,6 @@ export default defineUiModule({
     ],
     'ui.action': [installFix, connectFix],
     'ui.option': [images, files],
+    'ui.sessions': { Pages: SessionPages, OverviewStart },
   },
 })
