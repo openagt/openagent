@@ -94,7 +94,7 @@ async function modulesOn(project: ProjectRef | undefined, every: boolean): Promi
     label: module.plugin?.label ?? module.name,
     plugin: module.plugin !== undefined,
     skills: given.filter(skill => skill.module === module.name).map(skill => skill.name),
-    inRuns: (module.adds ?? []).some(added => added.inRuns),
+    inRuns: 'sessions' in module,
   }))
 }
 
