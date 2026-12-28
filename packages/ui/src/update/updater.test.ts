@@ -1,5 +1,5 @@
 import { strict as assert } from 'node:assert'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -141,6 +141,38 @@ test('the next update keeps the build that runs, for the sessions it started, an
     assert.equal(runs, 2)
     assert.deepEqual(await pointedBuild(home), { commit: fourth })
   } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('a build a session at work was started from stays through later updates, and goes with the first update after the session ends (#3244)', async () => {
+  const { root, home, push } = await repos()
+  const second = push('second')
+  let session: ReturnType<typeof spawn> | undefined
+  try {
+    const update = async (running: string): Promise<void> => void (await checkoutUpdater({ home, running, restart: () => {}, commands: BUILDS }).update())
+    await update(home)
+    const builds = await buildsOf(home)
+    const inUse = buildFolder(builds, second)
+    await writeFile(join(inUse, 'runner.mjs'), 'setInterval(() => {}, 1000)')
+    session = spawn(process.execPath, [join(inUse, 'runner.mjs')], { stdio: 'ignore' })
+    await new Promise(resolve => session!.once('spawn', resolve))
+    const third = push('third')
+    await update(inUse)
+    const fourth = push('fourth')
+    await update(buildFolder(builds, third))
+    const fifth = push('fifth')
+    await update(buildFolder(builds, fourth))
+    assert.ok(existsSync(inUse), 'the session still runs from it')
+    assert.ok(!existsSync(buildFolder(builds, third)), 'one nothing runs goes')
+    const ended = new Promise(resolve => session!.once('exit', resolve))
+    session.kill()
+    await ended
+    push('sixth')
+    await update(buildFolder(builds, fifth))
+    assert.ok(!existsSync(inUse), 'gone once the session ended')
+  } finally {
+    session?.kill()
     await rm(root, { recursive: true, force: true })
   }
 })

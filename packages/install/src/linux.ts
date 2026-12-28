@@ -29,9 +29,9 @@ export function unitWord(value: string, opts: { exec?: boolean } = {}): string {
  * `gh` or coding agent the person installed in their home, and a moved config folder holds the
  * registry. Started again only when it fails: a dashboard that ends well (one ran on its port
  * already, and it handed over) stays ended. A stop signals the dashboard alone
- * (`KillMode=mixed`): it pauses the sessions at work where they can go on, which the next start
- * resumes (#2452), and only what is left after it ends is killed; with systemd's default, every
- * session's process would be ended with it, mid-turn.
+ * (`KillMode=process`): it pauses the sessions at work where they can go on, which the next start
+ * resumes (#2452). One that crashes leaves them at work, and the next start finds them (#3244);
+ * with systemd's default, every session's process would be ended with it, mid-turn.
  */
 export function dashboardUnit(opts: { node: string; dashboard: string; vars: { [name: string]: string } }): string {
   return `[Unit]
@@ -44,7 +44,7 @@ ${Object.entries(opts.vars)
   .map(([name, value]) => `Environment=${unitWord(`${name}=${value}`)}`)
   .join('\n')}
 Restart=on-failure
-KillMode=mixed
+KillMode=process
 
 [Install]
 WantedBy=default.target

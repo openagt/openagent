@@ -20,7 +20,7 @@ export type UpdateStep =
   | { step: 'checking' }
   /** Making `to` ready (building the commit, installing the release), since `since` (ISO). */
   | { step: 'building'; to: string; since: string }
-  /** Ready: OpenAgent stops its sessions where they can go on and starts again into `to`. */
+  /** Ready: OpenAgent starts again into `to`, the sessions at work going on meanwhile. */
   | { step: 'restarting'; to: string }
   /** Ready, and this OpenAgent cannot start itself again (no launcher started it): its next start runs `to`. */
   | { step: 'built'; to: string }
@@ -33,10 +33,8 @@ export type UpdateStep =
 
 /** When OpenAgent next updates by itself, its owner's switch on (`auto-update.ts`). */
 export interface NextUpdate {
-  /** When it next looks for an update, and takes the one out (ISO); when it `waits`, when it takes it at the latest. */
+  /** When it next looks for an update, and takes the one out (ISO). */
   at: string
-  /** An update is out and waits while a session works: it is taken as soon as none does. */
-  waits?: true
 }
 
 /** OpenAgent's update as the page and the command read it: what it follows, what runs, and the update's step. */
@@ -173,7 +171,7 @@ export function updater(opts: UpdaterOptions): Updater {
         await writeFile(join(folder, READY_MARK), `${new Date().toISOString()}\n`)
       }
       await source.pointAt(to)
-      // The folders nothing runs any more go: the one that runs stays until the next update, for the sessions it started.
+      // The folders nothing runs any more go: a session at work goes on in the one it was started from (`in-use.ts`).
       await source.drop([to, await source.running()])
       if (!opts.restart) return set({ step: 'built', to })
       log(`[openagent] update: starting again into ${short(to)}`)

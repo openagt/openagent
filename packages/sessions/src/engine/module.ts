@@ -32,7 +32,7 @@ export interface SessionsDeps {
  * session can be on; what they need of the person (`attention.ts`), with the installs a press started ended as the app
  * stops; the sessions with no project swept while the app runs (`sessions-sweep.ts`); and the
  * images a person's messages go with, served to the page (`images-route.ts`). The runs at work are
- * paused as the app stops to start again, and go on once it is back (`restart.ts`). A project is not
+ * paused as the app's service stops, and go on once it is back (`restart.ts`); an update leaves them at work. A project is not
  * taken off the list while a run's process is alive there, and one taken off with its files loses
  * what this tool left in it (`cleanup.ts`). A demo scripts the coding agents, and the processes its
  * paused runs go on in (`deps`).
@@ -44,7 +44,7 @@ export function sessionsWith({ agents = [claudeCodeAgent(), codexAgent()], spawn
     hooks: {
       'app.attention': async args => agentAttention(args, await handedDownSettings()),
       'app.lifecycle': {
-        // Once the app is back, the runs it paused to start again go on; as it stops to start again, it pauses them (`restart.ts`).
+        // Once the app is back, the runs it paused go on; as its service stops, it pauses them (`restart.ts`).
         started: app => {
           sweepSessions(app)
           // Each agent's models are asked once now, so the first page that names one finds them known: a CLI takes a second to say them.
@@ -53,7 +53,7 @@ export function sessionsWith({ agents = [claudeCodeAgent(), codexAgent()], spawn
         },
         stopping: async how => {
           endInstalls()
-          if (how?.restart) await pauseRuns(await runFolders(), how.updated !== undefined ? { updated: how.updated } : {})
+          if (how?.pause) await pauseRuns(await runFolders())
         },
         refuseRemoval: async project => ((await runsAlive(project.dir)).length > 0 ? 'An agent is working in this project. Stop it, then remove the project.' : undefined),
         projectRemoved: (project, app, { files }) => (files ? removeOwnFiles(project, app) : undefined),

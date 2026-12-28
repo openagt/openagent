@@ -5,6 +5,7 @@ import { addressOfRemote } from '@openagt/hooks'
 import { errorMessage } from '../error-message.js'
 import type { OpenAgentPackage } from '../version.js'
 import { hashOf, stateFolder } from './checkout.js'
+import { unusedOf } from './in-use.js'
 import { READY_MARK, changeUrl, execLogged, type Exec, type UpdateChange, type UpdateSource } from './source.js'
 
 /**
@@ -207,10 +208,11 @@ export function releaseSource(opts: ReleaseSourceOptions): UpdateSource {
       await rename(`${file}.new`, file)
     },
     async drop(keep) {
-      for (const entry of await readdir(releases).catch(() => [])) {
-        const version = entry.replace(/\.log$/, '')
-        if (keep.includes(version) || !VERSION.test(version)) continue
-        await rm(join(releases, entry), { recursive: true, force: true })
+      const versions = new Set((await readdir(releases).catch(() => [])).map(entry => entry.replace(/\.log$/, '')))
+      const old = [...versions].filter(version => !keep.includes(version) && VERSION.test(version))
+      for (const folder of await unusedOf(old.map(version => join(releases, version)))) {
+        await rm(`${folder}.log`, { force: true })
+        await rm(folder, { recursive: true, force: true })
       }
     },
     async changes(from, to, max) {

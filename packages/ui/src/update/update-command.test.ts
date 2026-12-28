@@ -79,7 +79,7 @@ test('the dashboard that runs does the update: the command says its steps until 
   // What each look finds: `gone`, no answer, as while it starts again.
   const stories: { answers: (OpenAgentUpdate | 'gone')[]; code: number; out: string[]; err?: RegExp }[] = [
     // The restart seen, then gone a while, then back on the build.
-    { answers: [building, building, { from: 'checkout', running: old, state: { step: 'restarting', to: commit } }, { from: 'checkout', running: old, state: { step: 'restarting', to: commit } }, 'gone', 'gone', back], code: 0, out: ['◆ Installing and building ccccccc…', '◆ Built ccccccc. OpenAgent starts again into it: the sessions working now pause, and go on by themselves once it is back.', '◆ OpenAgent is back, on ccccccc.'] },
+    { answers: [building, building, { from: 'checkout', running: old, state: { step: 'restarting', to: commit } }, { from: 'checkout', running: old, state: { step: 'restarting', to: commit } }, 'gone', 'gone', back], code: 0, out: ['◆ Installing and building ccccccc…', '◆ Built ccccccc. OpenAgent starts again into it: the sessions working now go on meanwhile.', '◆ OpenAgent is back, on ccccccc.'] },
     // Started again between two looks: the new one answers at once.
     { answers: [building, back], code: 0, out: ['◆ Installing and building ccccccc…', '◆ OpenAgent is back, on ccccccc.'] },
     // Gone between two looks, the restart unseen.

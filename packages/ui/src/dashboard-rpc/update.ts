@@ -33,7 +33,7 @@ export async function onUpdateList(): Promise<UpdateList | null> {
   return (await contextOpenAgentUpdate()?.list()) ?? null
 }
 
-/** The updates from `from` to `to`, for "What changed" on a session an update paused and on the gear. */
+/** The updates from `from` to `to`, for "What changed" on the gear. */
 export async function updateChanges(from: string, to: string): Promise<UpdateChange[] | null> {
   return (await contextOpenAgentUpdate()?.changes(String(from), String(to))) ?? null
 }

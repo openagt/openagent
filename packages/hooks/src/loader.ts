@@ -243,7 +243,7 @@ export function createHooks(entries: readonly DistributionEntry[], opts: HooksOp
       report(module.name, 'app.lifecycle.started', error)
     }
   }
-  const stopOne = async (module: ModuleDefinition, how: AppStopping = { restart: false }): Promise<void> => {
+  const stopOne = async (module: ModuleDefinition, how: AppStopping = { pause: false }): Promise<void> => {
     const stop = live.get(module)
     if (!stop) return
     live.delete(module)
@@ -330,7 +330,7 @@ export function createHooks(entries: readonly DistributionEntry[], opts: HooksOp
         await startOne(module, start)
       }
     },
-    async stopping(how = { restart: false }) {
+    async stopping(how = { pause: false }) {
       for (const module of [...live.keys()].reverse()) await stopOne(module, how)
     },
     projectAdded,

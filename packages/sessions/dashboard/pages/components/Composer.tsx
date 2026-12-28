@@ -1,7 +1,7 @@
 import { forwardRef, useContext, useEffect, useImperativeHandle, useRef, useState, type FormEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { ArrowUp, FileText, ListEnd, Loader2, X } from 'lucide-react'
-import { BoxMenu, BoxNotes, Button, cn, DaemonDown, ImageTiles, keepDraft, keptDraft, ModuleSlot, onKeptDraft, onProjects, SESSIONS_ID, shortcut, takePendingDraft, Tooltip, TooltipContent, TooltipsPastBox, TooltipTrigger, typedInto, useActiveProjectId, useIsMobile, useLoaded, useModHeld, useProjectLabel, type ControlBox, type ProjectSummary, type SessionSetup } from '@openagt/ui/module'
+import { BoxMenu, BoxNotes, Button, cn, DaemonDown, ImageTiles, keepDraft, keptDraft, ModuleSlot, onKeptDraft, onProjects, shortcut, takePendingDraft, Tooltip, TooltipContent, TooltipsPastBox, TooltipTrigger, typedInto, useActiveProjectId, useIsMobile, useLoaded, useModHeld, useProjectLabel, type ControlBox, type ProjectSummary, type SessionSetup } from '@openagt/ui/module'
 import { PromptEditor, type PromptDraft, type PromptEditorHandle } from './PromptEditor.js'
 import { CommandsMenu } from './CommandsMenu.js'
 import { useMenuEntries } from '../lib/use-menu-entries.js'

@@ -203,12 +203,10 @@ export type RunFeedEvent = RunEvent | RunReplayed | RunPartial
 
 /**
  * What a run paused for an OpenAgent restart (#2452) is resumed with, before anything the person
- * said to it that its agent had not read: OpenAgent's words to the agent, never the person's. It
- * says the restart was an update only when one caused it: a machine started again, or the
- * service's stop, is a restart alone. A reader of the run's prompts (the chat) knows it by these
+ * said to it that its agent had not read: OpenAgent's words to the agent, never the person's. A reader of the run's prompts (the chat) knows it by these
  * words and shows it as OpenAgent's note ({@link restartOf}).
  */
-function restartedLine(updated: boolean): string {
+function restartedLine(updated = false): string {
   return `OpenAgent restarted${updated ? ' (it was updated)' : ''} and interrupted your last turn: go on where you were. Commands you ran in the background were ended with it; start again any you were waiting on.`
 }
 
@@ -217,14 +215,14 @@ const CUT_OFF_OPENING = 'These were still running when it did, and were cut off 
 /**
  * The restart's line, and after it what the agent was still running when the restart ended its
  * turn ({@link DriverTurn.cutOff}), one per line: the agent learns which work never finished, a
- * test run's result it was waiting on too. `updated`: an update caused the restart.
+ * test run's result it was waiting on too.
  */
-export function restartedPrompt(cutOff: readonly string[], updated = false): string {
-  const line = restartedLine(updated)
+export function restartedPrompt(cutOff: readonly string[]): string {
+  const line = restartedLine()
   return cutOff.length === 0 ? line : `${line}\n\n${CUT_OFF_OPENING}\n${cutOff.map(what => `- ${what}`).join('\n')}`
 }
 
-/** The restart a {@link restartedPrompt} says: whether an update caused it, and what it cut off, nothing when nothing was; undefined when `prompt` is none. */
+/** The restart a {@link restartedPrompt} says: whether an update caused it, in the log of a session from when updates paused them (until #3244), and what it cut off, nothing when nothing was; undefined when `prompt` is none. */
 export function restartOf(prompt: string): { updated: boolean; cutOff: string[] } | undefined {
   for (const updated of [true, false]) {
     const line = restartedLine(updated)

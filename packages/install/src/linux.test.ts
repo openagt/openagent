@@ -19,8 +19,8 @@ test('the dashboard service runs node on the dashboard, with the terminal’s va
   assert.match(unit, /^Environment="PATH=\/home\/a\/bin:\/usr\/bin"$/m)
   assert.match(unit, /^Environment="XDG_CONFIG_HOME=\/home\/a\/cfg"$/m)
   assert.match(unit, /^Restart=on-failure$/m)
-  // The dashboard pauses the sessions at work before it ends (#2452): systemd's default would end their processes with it.
-  assert.match(unit, /^KillMode=mixed$/m)
+  // The dashboard pauses the sessions at work as it stops (#2452), and one that crashes leaves them at work (#3244): systemd's default would end their processes with it.
+  assert.match(unit, /^KillMode=process$/m)
   assert.match(unit, /^WantedBy=default.target$/m)
 })
 

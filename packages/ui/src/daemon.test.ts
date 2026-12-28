@@ -138,19 +138,19 @@ test("the modules' own work starts once the dashboard listens, told its address,
   }
 })
 
-test("a SIGTERM, a service's stop, stops the modules to restart, the runs pausing, the dashboard closed first; Ctrl+C stops them as before, the runs left at work (#2452)", async () => {
-  for (const [signal, restart] of [['SIGTERM', true], ['SIGINT', false]] as const) {
+test("a SIGTERM, a service's stop, stops the modules, the runs pausing, the dashboard closed first; Ctrl+C stops them as before, the runs left at work (#2452)", async () => {
+  for (const [signal, pause] of [['SIGTERM', true], ['SIGINT', false]] as const) {
     const cwd = await tmpWorkspace()
     const env = await configEnv(cwd)
     let url = ''
-    const told: { restart: boolean | undefined; answered: boolean }[] = []
+    const told: { pause: boolean | undefined; answered: boolean }[] = []
     let up!: () => void
     const started = new Promise<void>(resolve => (up = resolve))
     const lifecycle = {
       started: () => up(),
-      stopping: async (how?: { restart: boolean }) => {
+      stopping: async (how?: { pause: boolean }) => {
         const answered = await fetch(url).then(() => true, () => false)
-        told.push({ restart: how?.restart, answered })
+        told.push({ pause: how?.pause, answered })
       },
     }
     const hooks = createHooks([{ module: { name: 'fake-module', hooks: { 'app.lifecycle': lifecycle } } }])
@@ -162,7 +162,7 @@ test("a SIGTERM, a service's stop, stops the modules to restart, the runs pausin
       await sleep(50)
       process.emit(signal)
       assert.equal(await done, 'stopped')
-      assert.deepEqual(told, [{ restart, answered: !restart }], signal)
+      assert.deepEqual(told, [{ pause, answered: !pause }], signal)
     } finally {
       await rm(cwd, { recursive: true, force: true })
     }

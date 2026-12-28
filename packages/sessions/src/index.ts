@@ -5,7 +5,6 @@ export { markerCard, writeMarker, withdrawMarker, recordRun, runnerMark, isPubli
 export { runIdFrom, projectOf, withPlugin } from './engine/run.js'
 export { machineBooted, sweep, type SweepDeps, type SweepResult } from './engine/sweep.js'
 export { listenForPause, parkForRestart, pausable } from './engine/restart.js'
-export { pausedFor } from './engine/paused-for.js'
 export { readyToRun, spawnRun, spawnResume, startRun, startResume, runArgs, resumeArgs, driverFor, type SpawnedRun, type SpawnedResume } from './engine/runner.js'
 export { readRunLine } from './engine/run-line.js'
 export { acquireRunLock, lockHolder, releaseRunLock, runLockPath, runStderrPath, waitingPath } from './engine/run-lock.js'

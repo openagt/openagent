@@ -232,7 +232,7 @@ describe("ProjectRail's Settings gear and an update of OpenAgent", () => {
     expect(gear.querySelector('[data-update-mark]')).toBeNull()
   })
 
-  test('while OpenAgent updates, a blue badge with an up arrow that bobs; its hover says the sessions are paused and go on', async () => {
+  test('while OpenAgent updates, a blue badge with an up arrow that bobs; its hover says the sessions go on', async () => {
     withNotice({ updating: true, see: () => {}, others: [] })
     const gear = screen.getByRole('link', { name: 'Settings, Updating OpenAgent' })
     const badge = gear.querySelector('[data-update-mark="updating"]')!
@@ -241,7 +241,7 @@ describe("ProjectRail's Settings gear and an update of OpenAgent", () => {
     expect(badge.querySelector('svg')).toBeTruthy()
     fireEvent.focus(gear)
     const tip = await screen.findByRole('tooltip')
-    expect(tip.textContent).toBe('Updating OpenAgent' + 'The sessions are paused and go on by themselves.')
+    expect(tip.textContent).toBe('Updating OpenAgent' + 'The sessions at work go on meanwhile.')
   })
 
   test('while an update of OpenAgent is out, the still blue dot; its hover says it: the one place it shows', async () => {
