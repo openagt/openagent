@@ -1,6 +1,5 @@
 {
   "name": "@openagt/util-chrome",
-  "version": "0.0.1",
   "description": "Find the Chrome of this computer: the one CHROME_PATH names, else one where Chrome usually is on this platform, else a Chrome command on PATH.",
   "license": "MIT",
   "repository": {

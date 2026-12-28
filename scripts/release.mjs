@@ -7,8 +7,8 @@
 //
 // The version: the dashboard's latest on npm with its patch bumped, or the dashboard's own version in
 // the repository when that is higher, which is how a person moves to a new minor. Every package gets
-// it, written into this checkout only: the repository keeps the version it had. The packages people
-// install by name are published last, each one once npm lists everything it depends on.
+// it, written into this checkout only: in the repository, no other package says a version. The packages
+// people install by name are published last, each one once npm lists everything it depends on.
 //
 // The commit released: written into every package as `gitHead`, npm's field for it, which is how the next
 // run knows what was released. Not the git tag: GitHub can refuse it (see release.yml).

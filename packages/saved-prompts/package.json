@@ -1,6 +1,5 @@
 {
   "name": "@openagt/saved-prompts",
-  "version": "0.0.1",
   "description": "The prompts a person saved, theirs in every project or one project's: the message box's `/` menu and its Commands menu load one into the box, and “Save prompt…” saves what the box holds as one.",
   "license": "MIT",
   "repository": {
