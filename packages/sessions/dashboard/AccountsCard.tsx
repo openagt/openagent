@@ -412,6 +412,16 @@ function AddAccount({ agent, now, failed, suggested, field, onChanged, onClose }
   )
 }
 
+/**
+ * The card's grid holds every agent's accounts, one after another: as many columns as fit, never more than there
+ * are accounts. An open account's details take the whole card's width under its line of accounts, and `dense` lets
+ * the accounts after it stay on that line, so opening one moves none sideways (#3251).
+ */
+const columns = (accounts: number): string => cn('grid-flow-row-dense grid-cols-1', accounts > 1 && '@[40rem]:grid-cols-2', accounts > 2 && '@[60rem]:grid-cols-3')
+
+/** One place of the grid: 16 in from its edges, a hairline over it and one at its left. Both stand just outside it, so the card's own edge cuts off those of its first line and first column. */
+const CELL = 'relative min-w-0 px-4 py-3 text-sm before:absolute before:-top-px before:right-4 before:left-4 before:h-px before:bg-hairline after:absolute after:inset-y-3 after:-left-px after:w-px after:bg-hairline'
+
 /** An open row, and the press that waits for a yes in it: taking an account off is a sign-in to undo. */
 type Opened = { asking?: 'remove' | 'logout' }
 
@@ -425,12 +435,12 @@ function AgentAccounts({ agent, accounts, usage, reading, onPress, onSignInAgain
     onPress(args)
   }
   return (
-    // One item of the card per agent, its accounts the card's rows; a hairline from inset to inset after the first agent's.
-    <li className="relative before:absolute before:top-0 before:right-4 before:left-4 before:h-px not-first:before:bg-hairline">
-      <FocusHome as="section" aria-label={agent.name}>
+    // One item of the card per agent, for a screen reader; its accounts stand in the card's own grid.
+    <li className="contents">
+      <FocusHome as="section" aria-label={agent.name} className="contents">
         {/* An agent with no account keeps its place on the card, as a row that adds one. */}
         {accounts.length === 0 && missing}
-        <ul>
+        <ul className="contents">
           {accounts.map((account, index) => (
             <AccountRow
               key={account.name}
@@ -501,60 +511,61 @@ function AccountRow({
   const isOpen = open !== undefined
   const cancel = useRef<HTMLButtonElement>(null)
   return (
-    // A row of the card, as a panel's: 16 in from its edges, its logo on the name's line, lit under the
-    // pointer, a hairline from inset to inset over every row but the first. The press covers the row; what
-    // an open row holds stands above that cover, under the name.
-    <li
-      className={cn(
-        'relative px-4 py-3 text-sm',
-        'before:absolute before:top-0 before:right-4 before:left-4 before:h-px not-first:before:bg-hairline',
-        'pointer-fine:hover:bg-foreground/4 pointer-fine:hover:before:opacity-0 pointer-fine:[&:hover+li]:before:opacity-0 has-[[data-cover]:active]:bg-foreground/8',
-        'has-[[data-cover]:focus-visible]:ring-2 has-[[data-cover]:focus-visible]:ring-focus has-[[data-cover]:focus-visible]:ring-inset',
-      )}
-    >
-      <button
-        data-cover
-        type="button"
-        aria-label={`Details of ${shown}`}
-        aria-expanded={isOpen}
-        onClick={() => onOpen(isOpen ? undefined : {})}
-        className="flex w-full min-w-0 items-start gap-3 text-left outline-none after:absolute after:inset-0"
-      >
-        <span className="flex h-5 w-4 shrink-0 items-center">
-          <agent.Logo className="size-4 text-muted-foreground" />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="flex min-w-0 items-center gap-1.5">
-            <span className="min-w-0 truncate font-medium">{shown}</span>
-            {inUse && <span className="shrink-0 text-xs text-success">in use</span>}
-          </span>
-          <span className={cn('mt-1 block truncate text-xs', limited || out || full !== undefined ? 'text-warning' : 'text-muted-foreground')}>{out ? 'signed out: sign in again' : limited ? `${account.refused !== undefined ? 'refused, tried again' : 'limited, resets'} in ${timeUntil(account.limitedUntil!, now)}` : (full ?? source(account))}</span>
-        </span>
-        <MoreHorizontal className="size-4 shrink-0 self-center text-muted-foreground" aria-hidden />
-        {reading ? (
-          <Skeleton className="size-8 shrink-0 self-center rounded-full" />
-        ) : (reads?.windows.length ?? 0) > 0 ? (
-          <span className="flex shrink-0 gap-1.5 self-center">
-            {reads!.windows.map(window => {
-              const words = WINDOWS[window.window]
-              const left = quotaLeft(window.percentUsed)
-              return (
-                <span key={window.window} role="meter" aria-label={words?.label ?? window.window} aria-valuenow={left} aria-valuemin={0} aria-valuemax={100} title={`${left}% left ${words?.said ?? ''}`} className="flex w-8 flex-col items-center">
-                  <GaugeFace label={words?.label ?? window.window} left={left} />
-                </span>
-              )
-            })}
-          </span>
-        ) : (
-          // Every row has its ring, so a row with nothing to say still lines up; a dash claims no number. While its first reading is
-          // under way an arc turns round it, where its usage then shows: nothing moves as the reading comes in (#2802).
-          <span title={firstReading ? 'Getting usage…' : account.own ? 'No reading of its usage yet' : 'Not used yet'} className="flex w-8 shrink-0 flex-col items-center self-center">
-            <GaugeFace label="usage" left={undefined} busy={firstReading} />
-          </span>
+    // The account's place in the grid, lit under the pointer, its press covering it; open, its details after it.
+    // Where accounts stand side by side, the open one and its details are lit as one.
+    <li className="contents">
+      <div
+        className={cn(
+          CELL,
+          'pointer-fine:hover:bg-foreground/4 has-[[data-cover]:active]:bg-foreground/8',
+          'has-[[data-cover]:focus-visible]:ring-2 has-[[data-cover]:focus-visible]:ring-focus has-[[data-cover]:focus-visible]:ring-inset',
+          isOpen && 'pb-2 @[40rem]:bg-foreground/4',
         )}
-      </button>
+      >
+        <button
+          data-cover
+          type="button"
+          aria-label={`Details of ${shown}`}
+          aria-expanded={isOpen}
+          onClick={() => onOpen(isOpen ? undefined : {})}
+          className="flex w-full min-w-0 items-start gap-3 text-left outline-none after:absolute after:inset-0"
+        >
+          <span className="flex h-5 w-4 shrink-0 items-center">
+            <agent.Logo className="size-4 text-muted-foreground" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="flex min-w-0 items-center gap-1.5">
+              <span className="min-w-0 truncate font-medium">{shown}</span>
+              {inUse && <span className="shrink-0 text-xs text-success">in use</span>}
+            </span>
+            <span className={cn('mt-1 block truncate text-xs', limited || out || full !== undefined ? 'text-warning' : 'text-muted-foreground')}>{out ? 'signed out: sign in again' : limited ? `${account.refused !== undefined ? 'refused, tried again' : 'limited, resets'} in ${timeUntil(account.limitedUntil!, now)}` : (full ?? source(account))}</span>
+          </span>
+          <MoreHorizontal className="size-4 shrink-0 self-center text-muted-foreground" aria-hidden />
+          {reading ? (
+            <Skeleton className="size-8 shrink-0 self-center rounded-full" />
+          ) : (reads?.windows.length ?? 0) > 0 ? (
+            <span className="flex shrink-0 gap-1.5 self-center">
+              {reads!.windows.map(window => {
+                const words = WINDOWS[window.window]
+                const left = quotaLeft(window.percentUsed)
+                return (
+                  <span key={window.window} role="meter" aria-label={words?.label ?? window.window} aria-valuenow={left} aria-valuemin={0} aria-valuemax={100} title={`${left}% left ${words?.said ?? ''}`} className="flex w-8 flex-col items-center">
+                    <GaugeFace label={words?.label ?? window.window} left={left} />
+                  </span>
+                )
+              })}
+            </span>
+          ) : (
+            // Every row has its ring, so a row with nothing to say still lines up; a dash claims no number. While its first reading is
+            // under way an arc turns round it, where its usage then shows: nothing moves as the reading comes in (#2802).
+            <span title={firstReading ? 'Getting usage…' : account.own ? 'No reading of its usage yet' : 'Not used yet'} className="flex w-8 shrink-0 flex-col items-center self-center">
+              <GaugeFace label="usage" left={undefined} busy={firstReading} />
+            </span>
+          )}
+        </button>
+      </div>
       {isOpen && (
-        <div className="relative space-y-1.5 pt-2 pl-7">
+        <div className="col-span-full space-y-1.5 pr-4 pb-3 pl-11 text-sm @[40rem]:bg-foreground/4">
           <AccountFacts agent={agent} account={account} reads={reads} reading={reading} now={now} place={place} inUse={inUse} next={next} />
           {/* A teammate's account is theirs to name. */}
           {account.mine !== false && (
@@ -771,7 +782,7 @@ function NoAccount({ agent, installed, primary, disabled, onAdd }: { agent: (typ
   const { states, reload } = useAgentStates(useModuleHost())
   const state = installed ? undefined : states?.find(one => one.list === agent.id)
   return (
-    <div className="space-y-2 px-4 py-3 text-sm">
+    <div className={cn(CELL, 'space-y-2')}>
       <div className="flex min-w-0 items-center gap-3">
         <span className="flex h-5 w-4 shrink-0 items-center self-start">
           <agent.Logo className="size-4 text-muted-foreground" />
@@ -879,12 +890,12 @@ export function AccountsCard({ quiet = false }: { /** No press of the card is th
       }
     >
       {/* Waits in the room of its emptiest answer: a row an agent. */}
-      <Slot of={{ value: list, state }} shape={<Skeleton className="h-31 w-full rounded-lg" />}>
+      <Slot className="@container" of={{ value: list, state }} shape={<Skeleton className="h-31 w-full rounded-lg" />}>
         {list =>
           !list!.ok ? (
             <p className="text-sm text-danger">{list!.error}</p>
           ) : (
-            <Panel>
+            <Panel className={columns(AGENTS.reduce((sum, agent) => sum + Math.max(shown(agent.id).length, 1), 0))}>
               {AGENTS.map(agent => (
                 <AgentAccounts
                   key={agent.id}
