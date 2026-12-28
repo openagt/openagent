@@ -519,19 +519,26 @@ describe('EventList question and answer', () => {
     expect(screen.getByTestId('live-line').textContent).toBe('')
   })
 
-  test('a question passed by with a message instead is one grey line, named by its header, opening to the question', () => {
-    const header = asked.map(e => (e.kind === 'choice' ? { ...e, header: 'Colour' } : e))
-    render(<EventList events={[...header, { kind: 'driver', event: { type: 'start', prompt: 'run ls first' } }, { kind: 'driver', event: { type: 'text', text: 'Done.' } }] as RunEvent[]} projectId="p1" agentId="r1" stick={false} />)
+  test('a question a message was sent to instead keeps its card, to read only, over that message (#3223)', () => {
+    const { given, modules } = questionCard()
+    render(<ModulesContext.Provider value={modules}><EventList events={[...asked, { kind: 'driver', event: { type: 'start', prompt: 'run ls first' } }, { kind: 'driver', event: { type: 'text', text: 'Done.' } }] as RunEvent[]} projectId="p1" agentId="r1" stick={false} /></ModulesContext.Provider>)
+    // It asks nothing any more.
     expect(screen.queryByRole('region', { name: 'Which color do you prefer?' })).toBeNull()
-    const line = screen.getByRole('button', { name: /Asked “Colour”\s*Replied in chat/ })
-    expect(screen.queryByText('Which color do you prefer?', { selector: 'div:not([data-markdown])' })).toBeNull()
-    fireEvent.click(line)
-    expect(screen.getByText('Which color do you prefer?', { selector: 'div:not([data-markdown])' })).toBeTruthy()
+    const card = screen.getByRole('group', { name: 'Which color do you prefer?' })
+    expect(given.at(-1)).toMatchObject({ question: { title: 'Which color do you prefer?' }, answered: 'message' })
+    expect(card.compareDocumentPosition(screen.getByText('run ls first')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  test('with no header, the passed question is named by the question itself', () => {
-    render(<EventList events={[...asked, { kind: 'driver', event: { type: 'start', prompt: 'run ls first' } }] as RunEvent[]} projectId="p1" agentId="r1" stick={false} />)
-    expect(screen.getByRole('button', { name: /Asked “Which color do you prefer\?”/ })).toBeTruthy()
+  test("a question answered in its card keeps the card, to read only, with what the agent was told of each question, one left unanswered included (#3223)", () => {
+    const { given, modules } = questionCard()
+    const several = asked.map(e => (e.kind === 'choice' ? { ...e, next: [{ title: 'Which size?', options: [{ id: 's', label: 'Small' }] }, { title: 'Who for?', options: [{ id: 'a', label: 'Anyone' }] }] } : e))
+    const prompt = answersPrompt([{ question: 'Which color do you prefer?', answer: 'Red' }, { question: 'Which size?' }, { question: 'Who for?', answer: 'Anyone' }])
+    render(<ModulesContext.Provider value={modules}><EventList events={[...several, { kind: 'driver', event: { type: 'start', prompt } }] as RunEvent[]} projectId="p1" agentId="r1" stick={false} /></ModulesContext.Provider>)
+    expect(given.at(-1)!.answered).toEqual(['Red', undefined, 'Anyone'])
+    expect(within(screen.getByRole('group', { name: 'Your answer' })).getByRole('group', { name: 'Which color do you prefer?' })).toBeTruthy()
+    // Once, where it stood, and no sentence of OpenAgent's.
+    expect(screen.getAllByRole('group', { name: 'Which color do you prefer?' })).toHaveLength(1)
+    expect(screen.queryByText(/You paused to ask/)).toBeNull()
   })
 
   test('the card waits for the words above it: not while more are coming', () => {
@@ -665,7 +672,7 @@ describe('EventList question and answer', () => {
   test('the questions answered at once are one box, a row per question with its answer under it', () => {
     render(<EventList events={resumed(answersPrompt([{ question: 'Which color do you prefer?', answer: 'Red' }, { question: 'Which fields?', answer: 'Title, Time' }, { question: 'Who signs up?' }]))} projectId="p1" stick={false} />)
     const box = screen.getByRole('group', { name: 'Your answer' })
-    expect(Array.from(box.children).map(n => n.textContent)).toEqual(['Which color do you prefer?', 'Red', 'Which fields?', 'Title, Time', 'Who signs up?', 'Skipped'])
+    expect(Array.from(box.children).map(n => n.textContent)).toEqual(['Which color do you prefer?', 'Red', 'Which fields?', 'Title, Time', 'Who signs up?', 'Not answered'])
     expect(screen.queryByText(/You paused to ask/)).toBeNull()
     // The card is gone: its question was answered.
     expect(screen.queryByRole('region', { name: 'Which color do you prefer?' })).toBeNull()
@@ -682,15 +689,6 @@ describe('EventList question and answer', () => {
     expect(screen.getAllByRole('group', { name: 'Your answer' }).map(n => n.textContent)).toEqual(['Which color do you prefer?Red', 'Which size?Small'])
     expect(screen.queryByText(/\? Which/)).toBeNull()
     expect(screen.queryByRole('button', { name: /^Asking/ })).toBeNull()
-  })
-
-  test('skipped, the box says the question was skipped, and the question is not left in the chat as text', () => {
-    render(<EventList events={resumed('You paused to ask: "Which color do you prefer?". The user skipped it. Continue without an answer.')} projectId="p1" stick={false} />)
-    const box = screen.getByRole('group', { name: 'Your answer' })
-    expect(Array.from(box.children).map(n => n.textContent)).toEqual(['Which color do you prefer?', 'Skipped'])
-    expect(screen.queryByText(/You paused to ask/)).toBeNull()
-    expect(screen.queryByText(/○ Red/)).toBeNull()
-    expect(screen.getAllByRole('group', { name: 'Your message' })).toHaveLength(1)
   })
 
   test('an answered question goes on the same turn: one footer at its end, whose copy takes all the agent said since my message', async () => {

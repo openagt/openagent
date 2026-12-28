@@ -1,6 +1,5 @@
-import type { RunEvent } from '@openagt/hooks'
+import { type ChoiceRequest, type RunEvent, STOPPED_ACT } from '@openagt/hooks'
 import { type By, type QuestionAnswered, answeredQuestion } from '@openagt/agent-driver/browser'
-import { STOPPED_ACT } from '@openagt/hooks'
 import { foldScreenRows, formatRunEvent, isPerson, isPrompt, type LogWindow } from '../../src/client.js'
 import { fromScheduler, sentBy, whoActed } from '../lib/who-acted.js'
 import { schedulerCommand, schedulerNews, schedulerPrinted, type PromptCards } from '../lib/scheduler-message.js'
@@ -47,7 +46,7 @@ import {
 } from '../lib/session-log.js'
 import { messageContexts, sentPrompt } from '../lib/sent-context.js'
 import { splitAttachments } from '../lib/attachments.js'
-import { ActBubble, Answer, PassedChoice, Prompt, Reply, SchedulerMessage, ReplyFooter, WaitingPrompt, Writing, type WaitingMessage } from './ChatMessages.js'
+import { ActBubble, Answer, Prompt, Reply, SchedulerMessage, ReplyFooter, WaitingPrompt, Writing, type WaitingMessage } from './ChatMessages.js'
 import { FoldLine, Hovered, RowLine, ScreenRow, StoppedRule, StoppingLine, WorkingLine, stoppedHover } from './ChatLines.js'
 import { restartStops, wentOnFrom, type RestartStop } from '../lib/restart-stop.js'
 import { RestartCard } from './RestartCard.js'
@@ -67,9 +66,9 @@ import {
 //   - The message text: the user's prompt (`driver` `start`) and the agent's reply (`driver` `text`)
 //     render their raw text inline, truncated to one line when long and expanding in place on click
 //     (#476/#520).
-//   - Everything the person did (a message, a press, a Stop, an answer) is a bubble on the right,
-//     and nothing else is: the side says who did it (#2989). A new kind of action of the person is
-//     drawn so too. Only OpenAgent's scheduler writes there as well, for the person (SchedulerMessage).
+//   - Everything the person did (a message, a press, a Stop) is a bubble on the right, and nothing
+//     else is: the side says who did it (#2989). A new kind of action of the person is drawn so too.
+//     An answer is the one exception: the question's card stays where it was, its picks marked (#3223). Only OpenAgent's scheduler writes there as well, for the person (SchedulerMessage).
 //   - The agent's steps between two messages (`driver` `action` and `thought`): one folded line
 //     for the whole run of them (ToolCalls), opening to one line per step.
 //   - Choice gates, when the log knows its project: an open gate is the question's card, answered
@@ -145,13 +144,14 @@ interface ChatOfRows {
  * What a row of the chat draws, by what its event is: an answer to a question, the person's message, what they pressed,
  * where the agent was stopped, the agent's reply, a run of its steps, a question asked or answered, or a line in the chat's own
  * words (`words`), else the terminal's. `message`: the row's text, when it is a message; `own`, the person's;
- * `answer`, the answer it was; `answeredHere`, the answer just given in its question's place.
+ * `answer`, the answer it was, and `asked`, the question it answers; `answeredHere`, the answer just given in its question's place.
  */
-function RowBody({ e, message, own, answer, answeredHere, footer, cards, steps, choiceRow, words, chat }: { e: RunEvent; message: string | null; own: boolean; answer: QuestionAnswered | undefined; answeredHere: QuestionAnswered | undefined; footer: ReactNode; /** Under a folded turn's answer: the modules' cards of the steps behind its line. */ cards?: ReactNode; steps: ToolStep[] | undefined; choiceRow: ChoiceRow | undefined; words: RowWords | undefined; chat: ChatOfRows }) {
+function RowBody({ e, message, own, answer, asked, answeredHere, footer, cards, steps, choiceRow, words, chat }: { e: RunEvent; message: string | null; own: boolean; answer: QuestionAnswered | undefined; asked: ChoiceRequest | undefined; answeredHere: QuestionAnswered | undefined; footer: ReactNode; /** Under a folded turn's answer: the modules' cards of the steps behind its line. */ cards?: ReactNode; steps: ToolStep[] | undefined; choiceRow: ChoiceRow | undefined; words: RowWords | undefined; chat: ChatOfRows }) {
   const { acted, byOther } = chat
   const sent = sentPrompt(e, chat.contexts.get(e))
-  if (answer) return <Answer {...answer} sent={sent} from={byOther(sentBy(e))} />
-  if (answeredHere) return <Answer {...answeredHere} />
+  const askedIn = (choice: ChoiceRequest | undefined) => (choice && chat.asks ? { choice, ...chat.asks } : undefined)
+  if (answer) return <Answer {...answer} asked={askedIn(asked)} sent={sent} from={byOther(sentBy(e))} />
+  if (answeredHere) return <Answer {...answeredHere} asked={askedIn(choiceRow?.choice)} />
   if (own && message !== null) {
     if (fromScheduler(e)) return <SchedulerMessage news={schedulerNews(e, chat.promptCards)} text={schedulerPrinted(e) ?? message} sent={sent} command={schedulerCommand(e)} projectId={chat.projectId} at={e.at} started={e === acted.scheduled} />
     return (
@@ -180,14 +180,13 @@ function RowBody({ e, message, own, answer, answeredHere, footer, cards, steps, 
     )
   }
   if (steps) return <ToolCalls steps={steps} live={chat.goingOn.has(e)} />
-  if (choiceRow?.passed) return <PassedChoice choice={choiceRow.choice} footer={footer} />
   if (choiceRow && choiceRow.pick === undefined && chat.asks) {
-    // The question the agent waits on, answered here, under what it said.
-    if (chat.writing) return null
+    // The question the agent waits on, answered here, under what it said; or one the person sent a message to instead.
+    if (chat.writing && !choiceRow.passed) return null
     const { projectId, agentId } = chat.asks
     return (
       <div className="mt-1 flex min-w-0 flex-1 flex-col gap-2">
-        <AskedQuestion key={`${agentId}:${chatGate(choiceRow.choice)}`} projectId={projectId} agentId={agentId} question={choiceRow.choice} active={e === chat.asking} focused={e === chat.openedOn} onSaid={chat.onSaid} focusNext={chat.focusNext} />
+        <AskedQuestion key={`${agentId}:${chatGate(choiceRow.choice)}`} projectId={projectId} agentId={agentId} question={choiceRow.choice} active={e === chat.asking} focused={e === chat.openedOn} onSaid={chat.onSaid} focusNext={chat.focusNext} answered={choiceRow.passed ? 'message' : undefined} />
         {footer}
       </div>
     )
@@ -601,7 +600,6 @@ export function EventList({
     <StepPictureViewer>
       <MessageScrollerProvider autoScroll={stick} defaultScrollPosition={openAt ?? (stick ? 'end' : 'start')}>
         <Glide working={working} onGlide={setGlide} />
-        <KeepFollowing viewport={viewport} stick={stick} settling={openAt === 'end' && !openedAt && !texts.loaded} keyed={scrollKeyed} />
         <FollowSent sent={(sending === undefined || answeredInPlace ? 0 : 1) + queued.length} />
         {cut && onOlder && <OlderLines viewport={viewport} from={from} loading={loadingOlder} onOlder={onOlder} />}
         {/* A layer of its own: "Jump to latest" stays under the message box's bar. */}
@@ -662,7 +660,7 @@ export function EventList({
                   {!foldedAt(i) && startedRows(i)}
                   {/* A message stands 18 under the row before it, the rows' 12 and 6 of its own, as far as T3 Code's stands under an answer. */}
                   {!behindFold.has(e) && !restarts.said.has(e) && <MessageScrollerItem messageId={idOf(e)} data-prompt={(own && !answer) || undefined} className={`group/row relative flex items-start gap-2 ${rowBox(e)} ${answer || inPlace ? 'mt-1 mb-3' : own || pressed ? 'mt-1.5 first:mt-0' : ''}`}>
-                    <RowBody e={e} message={message} own={own} answer={answer} answeredHere={inPlace ? sentAnswer : undefined} footer={footer} cards={foldedCalls.has(e) ? <CallCards calls={foldedCalls.get(e)!} answer /> : undefined} steps={steps.get(e)} choiceRow={choiceRow} words={words} chat={chat} />
+                    <RowBody e={e} message={message} own={own} answer={answer} asked={choiceRows?.asked.get(e)} answeredHere={inPlace ? sentAnswer : undefined} footer={footer} cards={foldedCalls.has(e) ? <CallCards calls={foldedCalls.get(e)!} answer /> : undefined} steps={steps.get(e)} choiceRow={choiceRow} words={words} chat={chat} />
                     {/* A line of steps, a message, a subagent's message or the rule of a stop has no time at its end, as Claude
                         Code's has none: the column it takes would narrow a message being written as it lands. */}
                     {!own && !pressed && !picked && message === null && chunkHead && at !== undefined && footer === undefined && !steps.has(e) && !(e.kind === 'end' && e.stopped) && !restarts.stops.has(e) && (
@@ -702,6 +700,7 @@ export function EventList({
           <MessageScrollerButton className="data-[direction=end]:bottom-[calc(var(--chat-bottom,0px)+1.25rem)] data-[direction=start]:top-[calc(var(--chat-top,0px)+0.75rem)]" />
         </MessageScroller>
         {/* After the scroller, so the rows are measured and its own opening place is already applied. */}
+        <KeepFollowing viewport={viewport} stick={stick} settling={openAt === 'end' && !openedAt && !texts.loaded} question={asking && written === '' ? idOf(asking) : undefined} keyed={scrollKeyed} />
         {openedAt && <OpenAtReply messageId={idOf(openedAt)} viewport={viewport} />}
       </MessageScrollerProvider>
     </StepPictureViewer>
