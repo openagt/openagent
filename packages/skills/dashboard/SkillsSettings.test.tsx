@@ -160,6 +160,8 @@ describe('Update all (#3096)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Update all' }))
     const said = await screen.findByRole('status')
     expect(said.textContent).toBe('2 updated')
+    // With the check of "✓ Saved" (#3215).
+    expect(said.querySelector('svg.text-success')).toBeTruthy()
     // Under the button, at the section's right (#3123).
     expect(said.parentElement?.className).toContain('text-right')
     // Not the pasted one, which has nowhere to update from.
@@ -176,7 +178,9 @@ describe('Update all (#3096)', () => {
     await screen.findByRole('list', { name: 'Installed skills' })
     fireEvent.click(screen.getByRole('button', { name: 'Update all' }))
     expect((await screen.findByRole('status')).textContent).toBe('1 already up to date')
-    expect(screen.getByRole('alert').textContent).toBe('human-parsable: The repository is gone.')
+    const failed = screen.getByRole('alert')
+    expect(failed.textContent).toBe('human-parsable: The repository is gone.')
+    expect(failed.querySelector('svg')).toBeTruthy()
   })
 
   test('with one skill to update, or none, there is no such button: the row\'s Update is the same press', async () => {

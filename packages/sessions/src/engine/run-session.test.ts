@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { FakeDriver, appendInbox } from '@openagt/agent-driver'
 import { findRun, readDiary } from '../record-store.js'
-import { defineModule, RunOrder, type Driver, sessionsHome } from '@openagt/hooks'
+import { defineModule, type Driver, sessionsHome } from '@openagt/hooks'
 import { dataDir, SESSIONS } from '@openagt/local-data'
 import { addSessionRepos, sessionFolder, SESSION_FOLDER_STAYS, sessionRepos, worktreePath } from '@openagt/git-branches'
 import { inboxPath, readLiveCard } from './live-card.js'
@@ -16,8 +16,9 @@ import { markerCard, runnerMark, writeMarker } from './records.js'
 import { sweep } from './sweep.js'
 import { runCli } from './cli.js'
 import { resumeArgs, runArgs } from './runner.js'
-import { copiesLine } from '@openagt/projects/module'
-import { testModules, wrap } from './run-test-support.js'
+import { copiesLine } from '@openagt/projects'
+import { testRun, wrap } from './run-test-support.js'
+import { sessionStep } from '../plugin.js'
 import { git, removeRepo, testRepo } from './test-repo.js'
 
 // A session with no project: a run in the sessions home works in a folder of its own there, with
@@ -65,7 +66,7 @@ test('a run in the sessions home works in its own folder, keeps it, and is recor
   await mkdir(skill, { recursive: true })
   await writeFile(join(skill, 'SKILL.md'), '---\nname: a-skill\n---\n')
   const seen: { cwd?: string } = {}
-  const outcome = await runCommand(home, { prompt: 'Read the news', driver: writingDriver(seen), host: 'this-box', pid: 4242, now: () => NOW, modules: testModules({ also: [{ name: 'a-module', hooks: { 'run.skills': () => [{ name: 'a-skill', dir: skill }] } }] }) })
+  const outcome = await runCommand(home, { prompt: 'Read the news', driver: writingDriver(seen), host: 'this-box', pid: 4242, now: () => NOW, ...testRun({ also: [{ name: 'a-module', hooks: { 'run.skills': () => [{ name: 'a-skill', dir: skill }] } }] }) })
 
   assert.equal(seen.cwd, sessionFolder(home, ID), 'the agent works in the session folder')
   assert.equal(outcome.status, 'done')
@@ -85,9 +86,9 @@ test('a run in the sessions home works in its own folder, keeps it, and is recor
 
 test('a session goes on in the same folder when it is resumed', async () => {
   const home = await freshHome()
-  await runCommand(home, { prompt: 'Read the news', driver: writingDriver(), host: 'this-box', pid: 4242, now: () => NOW, modules: testModules() })
+  await runCommand(home, { prompt: 'Read the news', driver: writingDriver(), host: 'this-box', pid: 4242, now: () => NOW, ...testRun() })
   const seen: { cwd?: string } = {}
-  const outcome = await resumeRun(home, { id: ID, text: 'And the weather', driver: writingDriver(seen), host: 'this-box', pid: 4243, modules: testModules() })
+  const outcome = await resumeRun(home, { id: ID, text: 'And the weather', driver: writingDriver(seen), host: 'this-box', pid: 4243, ...testRun() })
   assert.equal(outcome.status, 'done')
   assert.equal(seen.cwd, sessionFolder(home, ID))
   assert.equal((await findRun(home, ID))?.status, 'done')
@@ -124,7 +125,7 @@ test('a session with repos and a level: its agent is told to take each copy it c
   const repo = await repoWithoutOrigin()
   try {
     const repos = await sessionRepos([repo])
-    const outcome = await runCommand(home, { prompt: 'Fix it', publish: 'pr', driver: writingDriver(), host: 'this-box', pid: 4242, now: () => NOW, modules: testModules(), repos })
+    const outcome = await runCommand(home, { prompt: 'Fix it', publish: 'pr', driver: writingDriver(), host: 'this-box', pid: 4242, now: () => NOW, ...testRun(), repos })
     assert.equal(outcome.status, 'done')
     const copy = join(sessionFolder(home, ID), 'repo')
     // The level's sentence, what it covers, then what a level that opens a pull request says last.
@@ -160,7 +161,7 @@ test('a session with repos has a copy of each in its folder, on its own branch, 
     const repos = await sessionRepos([withOrigin, withNone])
     assert.deepEqual(repos, [{ name: 'repo', from: withOrigin }, { name: 'repo-2', from: withNone }], 'two folders of one name are told apart')
     const seen: { cwd?: string } = {}
-    const outcome = await runCommand(home, { prompt: 'Compare them', driver: writingDriver(seen), host: 'this-box', pid: 4242, now: () => NOW, modules: testModules(), repos })
+    const outcome = await runCommand(home, { prompt: 'Compare them', driver: writingDriver(seen), host: 'this-box', pid: 4242, now: () => NOW, ...testRun(), repos })
     assert.equal(outcome.status, 'done')
     const folder = sessionFolder(home, ID)
     assert.equal(seen.cwd, folder, 'the agent starts in the session folder, the repos in it')
@@ -186,11 +187,11 @@ test('a resumed session keeps its copies as the agent left them, and makes again
   const two = await repoWithoutOrigin()
   try {
     const repos = await sessionRepos([one, two])
-    await runCommand(home, { prompt: 'Start', driver: writingDriver(), host: 'this-box', pid: 4242, now: () => NOW, modules: testModules(), repos })
+    await runCommand(home, { prompt: 'Start', driver: writingDriver(), host: 'this-box', pid: 4242, now: () => NOW, ...testRun(), repos })
     const folder = sessionFolder(home, ID)
     await writeFile(join(folder, 'repo', 'work.txt'), 'the agent was here\n')
     await rm(join(folder, 'repo-2'), { recursive: true, force: true })
-    const outcome = await resumeRun(home, { id: ID, text: 'Go on', driver: writingDriver(), host: 'this-box', pid: 4243, modules: testModules() })
+    const outcome = await resumeRun(home, { id: ID, text: 'Go on', driver: writingDriver(), host: 'this-box', pid: 4243, ...testRun() })
     assert.equal(outcome.status, 'done')
     assert.equal(await readFile(join(folder, 'repo', 'work.txt'), 'utf8'), 'the agent was here\n', 'a copy that stayed is kept as it is')
     assert.equal(await branchOf(join(folder, 'repo-2')), `agent-${ID}`, 'a copy that is gone is made again')
@@ -218,7 +219,7 @@ test('a run in a project with repos works in its checkout of the project, has a 
         return new FakeDriver({ turns: [{ text: 'Done.' }], sessionId: 's-1' }).start(opts)
       },
     })
-    const first = await runCommand(project, { prompt: 'Compare them', driver: driver(), host: 'this-box', pid: 4242, now: () => NOW, modules: testModules(), repos })
+    const first = await runCommand(project, { prompt: 'Compare them', driver: driver(), host: 'this-box', pid: 4242, now: () => NOW, ...testRun(), repos })
     assert.equal(first.status, 'done')
     assert.equal(cwds[0], worktreePath(project, first.id), 'the agent works in its checkout of the project')
     const folder = sessionFolder(home, first.id)
@@ -232,7 +233,7 @@ test('a run in a project with repos works in its checkout of the project, has a 
     assert.ok(told.includes(`${copy} (copied from ${other})`), 'the line names the copy and where it came from')
     assert.equal((await readDiary(project, first.id))?.find(line => line.kind === 'start')?.['attached'], told, 'the agent is handed where the copies are, with its prompt')
 
-    const resumed = await resumeRun(project, { id: first.id, text: 'Go on', driver: driver(), host: 'this-box', pid: 4243, modules: testModules() })
+    const resumed = await resumeRun(project, { id: first.id, text: 'Go on', driver: driver(), host: 'this-box', pid: 4243, ...testRun() })
     assert.equal(resumed.status, 'done')
     assert.equal(await readFile(join(copy, 'work.txt'), 'utf8'), 'the agent was here\n', 'a resumed run keeps its copy as it is')
     assert.deepEqual((await readDiary(project, first.id))?.filter(line => line.kind === 'start').map(line => line['attached']), [told, undefined], 'and is not told again of a copy it has')
@@ -249,8 +250,8 @@ test('the repos its project adds beside the picked ones are on the run\'s record
   const beside = await repoWithoutOrigin()
   try {
     const repos = await sessionRepos([picked])
-    const adds = defineModule({ name: 'adds', hooks: { 'run.step': [{ order: RunOrder.CLONE, name: 'a repo beside', run: ctx => void (ctx.facts.projects = { ...ctx.facts.projects, beside: [beside] }) }] } })
-    const run = await runCommand(project, { prompt: 'Compare them', publish: 'commit', driver: new FakeDriver({ turns: [{ text: 'Done.' }], sessionId: 's-1' }), host: 'this-box', pid: 4242, now: () => NOW, modules: testModules({ also: [adds] }), repos })
+    const adds = defineModule({ name: 'adds', hooks: {}, adds: [sessionStep({ at: 'start', name: 'a repo beside', run: ctx => void (ctx.facts.projects = { ...ctx.facts.projects, beside: [beside] }) })] })
+    const run = await runCommand(project, { prompt: 'Compare them', publish: 'commit', driver: new FakeDriver({ turns: [{ text: 'Done.' }], sessionId: 's-1' }), host: 'this-box', pid: 4242, now: () => NOW, ...testRun({ also: [adds] }), repos })
     assert.equal(run.status, 'done')
     const all = [...repos, { name: 'repo-2', from: beside }]
     assert.deepEqual((await findRun(project, run.id))?.caller?.['repos'], all)
@@ -326,7 +327,7 @@ test('a message gives a running session a repo: copied before the message goes, 
         })
       },
     }
-    const outcome = await runCommand(project, { prompt: 'Fix it', publish: 'commit', driver, host: 'this-box', pid: 4242, now: () => NOW, modules: testModules() })
+    const outcome = await runCommand(project, { prompt: 'Fix it', publish: 'commit', driver, host: 'this-box', pid: 4242, now: () => NOW, ...testRun() })
     assert.equal(outcome.status, 'done')
     const folder = sessionFolder(sessionsHome(), outcome.id)
     const copy = join(folder, 'repo')
@@ -358,7 +359,7 @@ test("a copy the agent adds itself while its turn runs (its `add` command) is th
         })
       },
     }
-    const outcome = await runCommand(home, { prompt: 'Work on the other repo', driver, host: 'this-box', pid: 4242, now: () => NOW, modules: testModules() })
+    const outcome = await runCommand(home, { prompt: 'Work on the other repo', driver, host: 'this-box', pid: 4242, now: () => NOW, ...testRun() })
     assert.equal(outcome.status, 'done')
     assert.deepEqual((await findRun(home, ID))?.caller?.['repos'], [{ name: 'repo', from: other }])
   } finally {
@@ -386,7 +387,7 @@ test("a copy the agent adds while its turn runs is on the session's live record 
         })
       },
     }
-    const outcome = await runCommand(home, { prompt: 'Work on the other repo', driver, host: 'this-box', pid: 4242, now: () => NOW, modules: testModules() })
+    const outcome = await runCommand(home, { prompt: 'Work on the other repo', driver, host: 'this-box', pid: 4242, now: () => NOW, ...testRun() })
     assert.equal(outcome.status, 'done')
     assert.deepEqual(during, [{ name: 'repo', from: other }])
     assert.deepEqual((await findRun(home, ID))?.caller?.['repos'], [{ name: 'repo', from: other }], 'once, at its end too')
@@ -401,8 +402,8 @@ test('a resume with a message that gives a session with no project a repo: copie
   const two = await repoWithoutOrigin()
   try {
     const repos = await sessionRepos([one])
-    await runCommand(home, { prompt: 'Start', driver: writingDriver(), host: 'this-box', pid: 4242, now: () => NOW, modules: testModules(), repos })
-    const outcome = await resumeRun(home, { id: ID, text: 'Now the other one', repos: [two, one], driver: writingDriver(), host: 'this-box', pid: 4243, modules: testModules() })
+    await runCommand(home, { prompt: 'Start', driver: writingDriver(), host: 'this-box', pid: 4242, now: () => NOW, ...testRun(), repos })
+    const outcome = await resumeRun(home, { id: ID, text: 'Now the other one', repos: [two, one], driver: writingDriver(), host: 'this-box', pid: 4243, ...testRun() })
     assert.equal(outcome.status, 'done')
     const folder = sessionFolder(home, ID)
     const added = { name: 'repo-2', from: two }

@@ -33,6 +33,7 @@ function updater(): Updater & { asked: number; looked: number; followed: string[
     follow: async (branch: string) => {
       one.followed.push(branch)
     },
+    plan: () => {},
   }
   return one
 }

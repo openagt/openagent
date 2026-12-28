@@ -3,6 +3,7 @@ import { beforeEach, test } from 'node:test'
 import { existsSync } from 'node:fs'
 import { changeSafety, safetyPath } from './safety.js'
 import { fakeApp, fakeRun } from '@openagt/hooks/testing'
+import { sessionStep } from '@openagt/sessions/plugin'
 import { VM_LINKS, module, uninstallRefusal } from './module.js'
 
 beforeEach(() => changeSafety({ safeMode: false, vm: undefined, seen: undefined }))
@@ -34,7 +35,7 @@ test('`openagent --uninstall` waits while the computer has a VM, then takes off 
 })
 
 test("in the VM, each run's agent is told the address the person opens what it runs at; elsewhere, nothing", async () => {
-  const [step] = module.hooks['run.step']!
+  const [step] = sessionStep.of(module)
   const told = async () => {
     const ctx = fakeRun()
     await step!.run(ctx)

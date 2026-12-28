@@ -83,18 +83,18 @@ function projectOnce(projectId: string, root: string): () => Promise<ProjectRef 
 
 /**
  * The modules on in `project` (none: a session with no project), each with the skills it gives its
- * runs and whether it has a step of them; with `every`, every module of the distribution's.
+ * runs and whether it does something else in them; with `every`, every module of the distribution's.
  */
 async function modulesOn(project: ProjectRef | undefined, every: boolean): Promise<ModuleOn[]> {
   const hooks = await distributionHooks()
   const where = project ? { project } : {}
-  const [on, given, steps] = await Promise.all([every ? hooks.modules : hooks.on(project), hooks.skills(where, { every }), every ? [] : hooks.steps({ ...where, options: {} })])
+  const [on, given] = await Promise.all([every ? hooks.modules : hooks.on(project), hooks.skills(where, { every })])
   return on.map(module => ({
     name: module.name,
     label: module.plugin?.label ?? module.name,
     plugin: module.plugin !== undefined,
     skills: given.filter(skill => skill.module === module.name).map(skill => skill.name),
-    steps: every ? module.hooks['run.step'] !== undefined : steps.some(step => step.module === module.name),
+    inRuns: (module.adds ?? []).some(added => added.inRuns),
   }))
 }
 

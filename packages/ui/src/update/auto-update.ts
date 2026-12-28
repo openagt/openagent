@@ -10,6 +10,8 @@ import type { Updater } from './updater.js'
  * session runs (a test run, a build), so with an update every few minutes none of them ever
  * finished. It updates as soon as no session works, and after {@link HOLD_MAX_MS} whatever works.
  * An update a person presses waits for nothing.
+ *
+ * When it next goes is told to the updater (`plan`), for Settings › Updates to say (#3216).
  */
 
 /** The owner's switch, of this computer: "Update automatically". */
@@ -56,6 +58,11 @@ export function watchUpdates(updater: Updater, settings: Settings, signal: Abort
   let timers: NodeJS.Timeout[] = []
   /** Since when an update that is out waits for the sessions at work. */
   let held: number | undefined
+  /** When the next tick is. */
+  let nextTick = Date.now() + firstMs
+  /** Tell the updater when the next automatic update is: at each tick, and as one starts or ends to wait. */
+  const plan = (): void => updater.plan(held === undefined ? { at: new Date(nextTick).toISOString() } : { at: new Date(held + holdMaxMs).toISOString(), waits: true })
+  plan()
   /** One look at a time: a look that waits and a tick never update twice. */
   let looking = false
   const update = async (): Promise<void> => {
@@ -64,12 +71,14 @@ export function watchUpdates(updater: Updater, settings: Settings, signal: Abort
       if (held === undefined) {
         if ((await updater.check()).step !== 'available') return
         held = Date.now()
+        plan()
         log('[openagent] update: one is out, and waits while a session works')
       }
       if (Date.now() - held < holdMaxMs) return
       log('[openagent] update: it waited long enough for the sessions at work')
     }
     held = undefined
+    plan()
     await updater.update({ auto: true })
   }
   const look = async (work: () => Promise<void>): Promise<void> => {
@@ -87,14 +96,20 @@ export function watchUpdates(updater: Updater, settings: Settings, signal: Abort
       if (auto) await update()
       else {
         held = undefined
+        plan()
         if (ticks % LOOKS_EVERY === 0) await updater.check()
       }
       ticks++
     })
-  const first = setTimeout(() => {
+  const onTick = (): void => {
+    nextTick = Date.now() + everyMs
+    plan()
     void tick()
+  }
+  const first = setTimeout(() => {
+    onTick()
     timers = [
-      setInterval(() => void tick(), everyMs).unref(),
+      setInterval(onTick, everyMs).unref(),
       // An update that waits goes as soon as no session works, not at the next tick: sessions rarely all rest at once.
       setInterval(() => void (held !== undefined && look(update)), holdLookMs).unref(),
     ]

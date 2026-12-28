@@ -1,5 +1,5 @@
 // A session of OpenAgent (#3194): what turns a coding agent, run by @openagt/agent-driver, into a session
-// in its own checkout over the distribution's `run.step`s, with this computer as its host, and what the
+// in its own checkout, with this computer as its host, and what the
 // scheduler, the hosts beside this computer and the dashboard share of it: the session's mark and record,
 // its lock, its name.
 export { markerCard, writeMarker, withdrawMarker, recordRun, runnerMark, isPublish, PUBLISH_LEVELS, type Publish, type RunnerMark } from './engine/records.js'

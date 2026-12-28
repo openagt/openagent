@@ -5,46 +5,44 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { FakeDriver } from '@openagt/agent-driver'
 import { findRun } from '../record-store.js'
-import { type GitRunner, createHooks, type Driver } from '@openagt/hooks'
+import type { Driver, Given, GitRunner } from '@openagt/hooks'
+import type { Leg } from './leg.js'
+import { stepsOf } from './steps.js'
+import type { SessionStep, SessionStepPlace } from '../plugin.js'
 import { worktreePath } from '@openagt/git-branches'
 import { resumeRun, runCommand } from './run.js'
 import { BACKGROUND_WAITS, STOPPED_DETAIL } from './session.js'
 import { git, readUntimedDiary, removeRepo, testRepo } from './test-repo.js'
-import { NOW, committingDriver, fakeGithub, testModules } from './run-test-support.js'
+import { NOW, committingDriver, fakeGithub, testRun } from './run-test-support.js'
 
 
-// A run is one pipeline of its modules' steps (`steps/`): what prepares it, the agent's turns, and
-// what finishes it whatever its end.
+// A run is one list of steps (`steps.ts`): what prepares it, the agent's turns, and what finishes it
+// whatever its end.
 
 /** An agent that must never start: the run ends before its turns. */
 const unstarted = (started: { yes: boolean }): Driver => ({ id: 'fake', start: async opts => ((started.yes = true), new FakeDriver({ turns: [{ text: 'Done.' }] }).start(opts)) })
 
-test("a run's steps, in their order: its account, its project's repository, its checkout and skills, where its repos are, how it asks the person, the agent's turns, then where the work went, the record and the reclaim", async () => {
-  const steps = await createHooks(testModules()).steps({ options: {} })
-  assert.deepEqual(
-    steps.map(step => `${step.module}: ${step.name}`),
-    [
-      "github: work as the run's account",
-      "sessions: work in the run's environment",
-      "projects: make sure the project's repository is here",
-      'projects: find the repos the project adds beside its own',
-      'git-branches: make the checkout',
-      "github: push to the account's fork where it cannot write to the project, from its checkout and its copies of repos",
-      'skills: link the skills',
-      'projects: tell the agent where its repos are',
-      'git-branches: tell the agent its projects',
-      'github: tell the agent to name the humans in its commits',
-      'github: tell the agent to open what it posts with its header',
-      'ask: ask the person',
-      'github: note when the agent starts',
-      'sessions: run the agent',
-      'git-branches: read the branch back',
-      'github: read the pull request back',
-      'sessions: save the record',
-      'git-branches: reclaim the checkout',
-      'sessions: record the branch gone',
-    ],
-  )
+test("a run's steps, in their order: its account, its project's repository, its checkout and skills, where its repos are, how it asks the person, the agent's turns, then where the work went, the record and the reclaim; a plugin's stand where they say", () => {
+  const plugin = (at: SessionStepPlace): Given<SessionStep> => ({ module: 'a-plugin', plugin: '@me/a-plugin', value: { at, name: at, run: () => {} } })
+  const { work, finish } = stepsOf({ here: { standIns: {} } } as Leg, [plugin('end'), plugin('before-agent'), plugin('start')])
+  assert.deepEqual(work.map(step => step.name), [
+    "work as the run's account",
+    "work in the run's environment",
+    'start',
+    "make sure the project's repository is here",
+    'find the repos the project adds beside its own',
+    'make the checkout',
+    "push to the account's fork where it cannot write to the project, from its checkout and its copies of repos",
+    'link the skills',
+    'tell the agent where its repos are',
+    'tell the agent its projects',
+    'tell the agent to name the humans in its commits',
+    'tell the agent to open what it posts with its header',
+    'before-agent',
+    'run the agent',
+  ])
+  assert.deepEqual(finish.map(step => step.name), ['read the branch back', 'read the pull request back', 'save the record', 'reclaim the checkout', 'record the branch gone', 'end'])
+  assert.deepEqual([finish.at(-1)?.module, finish.at(-1)?.plugin], ['a-plugin', '@me/a-plugin'], 'named with its plugin, for the log')
 })
 
 test("a run works as its account from its first step: its agent is handed the account's environment, this process works in it until the leg ends, and the record names the account", async () => {
@@ -61,10 +59,10 @@ test("a run works as its account from its first step: its agent is handed the ac
         return new FakeDriver({ turns: [{ text: 'Done.' }], sessionId: 's-1' }).start(opts)
       },
     }
-    const picked = await runCommand(repo, { prompt: 'fix it', gitAccount: 'octo-two', driver, now: () => NOW, modules: testModules({ github }) })
+    const picked = await runCommand(repo, { prompt: 'fix it', gitAccount: 'octo-two', driver, now: () => NOW, ...testRun({ github }) })
     assert.equal(picked.status, 'done')
     assert.equal((await findRun(repo, picked.id))?.caller?.['gitAccount'], 'octo-two')
-    const unpicked = await runCommand(repo, { prompt: 'fix it again', driver, now: () => new Date(NOW.getTime() + 60_000), modules: testModules({ github }) })
+    const unpicked = await runCommand(repo, { prompt: 'fix it again', driver, now: () => new Date(NOW.getTime() + 60_000), ...testRun({ github }) })
     assert.equal((await findRun(repo, unpicked.id))?.caller?.['gitAccount'], 'octo-one', 'none picked: the account runs use, by its login')
     assert.deepEqual(seen, [{ handed: 'tok-two', here: 'tok-two' }, { handed: 'tok-one', here: 'tok-one' }])
     assert.deepEqual(github.workedAs, ['octo-two', 'octo-one'])
@@ -81,7 +79,7 @@ test("a run's agent is told, in its framing, to give every wait it leaves in the
   try {
     const framed: (string | undefined)[] = []
     const driver: Driver = { id: 'fake', start: async opts => ((framed.push(opts.system), new FakeDriver({ turns: [{ text: 'Done.' }], sessionId: 's-1' }).start(opts))) }
-    const run = await runCommand(repo, { prompt: 'fix it', driver, now: () => NOW, modules: testModules() })
+    const run = await runCommand(repo, { prompt: 'fix it', driver, now: () => NOW, ...testRun() })
     assert.equal(run.status, 'done')
     assert.deepEqual(framed, [BACKGROUND_WAITS])
     assert.match(BACKGROUND_WAITS, /^Give every wait you leave in the background a time limit, so it ends by itself: `timeout 20m <command>`/)
@@ -94,7 +92,7 @@ test('a run whose account cannot be worked as is recorded failed at its first st
   const repo = await testRepo()
   try {
     const started = { yes: false }
-    const outcome = await runCommand(repo, { prompt: 'fix it', gitAccount: 'stranger', driver: unstarted(started), now: () => NOW, modules: testModules({ github: fakeGithub({ 'octo-one': {} }) }) })
+    const outcome = await runCommand(repo, { prompt: 'fix it', gitAccount: 'stranger', driver: unstarted(started), now: () => NOW, ...testRun({ github: fakeGithub({ 'octo-one': {} }) }) })
     assert.equal(outcome.status, 'failed')
     assert.match(outcome.detail ?? '', /^work as the run's account: This session works as @stranger on GitHub, and it cannot be used here: OpenAgent has no GitHub account stranger$/)
     assert.deepEqual(outcome.checkout, { reclaimed: false, reason: 'no checkout' })
@@ -109,7 +107,7 @@ test('a run whose checkout cannot be made is recorded failed, saying which step 
   const repo = await testRepo()
   try {
     const started = { yes: false }
-    const outcome = await runCommand(repo, { prompt: '/work-queue', base: 'no-such-branch', driver: unstarted(started), now: () => NOW, modules: testModules() })
+    const outcome = await runCommand(repo, { prompt: '/work-queue', base: 'no-such-branch', driver: unstarted(started), now: () => NOW, ...testRun() })
     assert.equal(outcome.status, 'failed')
     assert.match(outcome.detail ?? '', /^make the checkout: .*no-such-branch/)
     assert.deepEqual(outcome.checkout, { reclaimed: false, reason: 'no checkout' })
@@ -134,7 +132,7 @@ test('a run stopped while its checkout is made is not started: the agent never r
       return out
     }
     const started = { yes: false }
-    const outcome = await runCommand(repo, { prompt: '/work-queue', driver: unstarted(started), now: () => NOW, modules: testModules({ git: signalling }) })
+    const outcome = await runCommand(repo, { prompt: '/work-queue', driver: unstarted(started), now: () => NOW, ...testRun({ git: signalling }) })
     assert.equal(outcome.status, 'stopped', outcome.detail)
     assert.equal(outcome.detail, STOPPED_DETAIL)
     assert.equal(started.yes, false, 'the steps still to prepare the run, and its turns, are skipped')
@@ -153,7 +151,7 @@ test('a continued run whose checkout cannot be made is recorded failed, its reco
   const repo = await testRepo()
   const elsewhere = await mkdtemp(join(tmpdir(), 'agent-runner-elsewhere-'))
   try {
-    const first = await runCommand(repo, { prompt: 'fix it', driver: committingDriver(), now: () => NOW, modules: testModules() })
+    const first = await runCommand(repo, { prompt: 'fix it', driver: committingDriver(), now: () => NOW, ...testRun() })
     assert.equal(first.status, 'done')
     assert.equal(first.branch, 'agent-fix-it')
     const before = await readUntimedDiary(repo, first.id)
@@ -162,7 +160,7 @@ test('a continued run whose checkout cannot be made is recorded failed, its reco
     await git(['worktree', 'add', join(elsewhere, 'tree'), 'agent-fix-it'], repo)
 
     const started = { yes: false }
-    const outcome = await resumeRun(repo, { id: first.id, text: 'one more thing', driver: unstarted(started), now: () => NOW, modules: testModules() })
+    const outcome = await resumeRun(repo, { id: first.id, text: 'one more thing', driver: unstarted(started), now: () => NOW, ...testRun() })
     assert.equal(outcome.status, 'failed')
     assert.match(outcome.detail ?? '', /^make the checkout: /)
     assert.equal(started.yes, false)

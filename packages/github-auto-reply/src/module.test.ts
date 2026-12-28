@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { FIX_CHECK_ASK, FIX_COMMENT_ASK, FIX_CONFLICT_ASK } from '@openagt/github'
 import replies, { BRINGS_COMMENTS, unheardDeps, unheardLifecycle, unheardResume, unheardRun } from './module.js'
 import { readRunLine, resumeArgs, runArgs, withPlugin } from '@openagt/sessions'
+import { sessionStep } from '@openagt/sessions/plugin'
 import { OWED_ENV, owedForPath, owedPath, readOwed, updateOwed } from './owed.js'
 import { unheardPrompt } from './unheard.js'
 import { EDITED_TEXT, MAYBE_NOT_FOR_YOU } from './replies.js'
@@ -102,7 +103,7 @@ test("the reply skill leaves the ratings to the uncertainty skill and Tickets: a
 })
 
 test("each leg says that OpenAgent brings the run its pull requests' comments, how it puts its 🚀 on one it works on and how it clears one, for the session to hand a conversation that does not have it; each leg's agent is handed where its owed list is", async () => {
-  const [step] = replies.hooks['run.step']!
+  const [step] = sessionStep.of(replies)
   const leg = (resume?: RunContext['resume']) => ({ id: 'r1', project: { id: 'p', dir: '/projects/p' }, env: {}, context: [], ...(resume !== undefined ? { resume } : {}) }) as unknown as RunContext
   const first = leg()
   await step!.run(first)
@@ -124,7 +125,7 @@ test('a run started for a thread takes, as it starts, the comments that waited u
     const url = 'https://github.com/o/r/issues/5'
     const line = { url: `${url}#issuecomment-1`, said: '@rom on #5: /agent go', handed: '2026-12-06T21:00:00.000Z' }
     await updateOwed(owedForPath(dir, url), () => [line])
-    const [step] = replies.hooks['run.step']!
+    const [step] = sessionStep.of(replies)
     const resumed = { id: 'r5', project: { id: 'p', dir }, for: url, options: {}, env: {}, context: [], resume: { text: 'go on' } } as unknown as RunContext
     await step!.run(resumed)
     assert.deepEqual(await readOwed(owedPath(dir, 'r5')), [], 'a resume takes nothing: its list has what it was handed')
@@ -197,13 +198,13 @@ test("#2770: a run woken by the reply row of another project, in its own project
   const app: ProjectRef = { id: 'vike-app', name: 'vike-app', dir: '/projects/vike-app' }
   const id = '2026-12-13T12-30-59-325Z'
   assert.equal(await hooks.enabled(replies.name, app), false, 'off in its project')
-  assert.deepEqual(await hooks.steps({ project: app, options: {} }), [], 'a leg of its own gets nothing of it')
+  assert.deepEqual(await hooks.added(sessionStep, { project: app }), [], 'a leg of its own gets nothing of it')
   // The resume of release-me's reply row names the plugin its skill is: the leg goes with it.
   assert.equal(readRunLine(resumeArgs({ id, text: '/reply', row: 'reply', plugin: replies.name }).slice(1)).values.plugin, 'github-auto-reply')
   const options = withPlugin({}, replies.name)
   assert.deepEqual((await hooks.skills({ project: app, options })).map(skill => [skill.name, skill.command]), [['reply', 'github-auto-reply']], 'its command on the PATH')
   const leg = { id, project: app, options, env: {}, context: [], resume: { text: '/reply' } } as unknown as RunContext
-  for (const step of await hooks.steps({ project: app, options })) await step.run(leg)
+  for (const { value } of await hooks.added(sessionStep, { project: app, options })) await value.run(leg)
   assert.equal(leg.env[OWED_ENV], owedPath(app.dir, id), "its owed list, in its own project's, where the check writes it")
   assert.ok(leg.context.some(part => part.text === BRINGS_COMMENTS), 'told how to clear one')
 })

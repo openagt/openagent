@@ -7,13 +7,13 @@ import type { GitAccess, GitAccounts } from './account.js'
 import { ROUTE_PATH, type AppContext, type AppRoute, type AppStart, type AppStopping, type AttentionArgs, type AttentionRead, type CleanupReport, type GivenFolder, type ProjectRemoval, type ProjectsLifecycle } from './app.js'
 import { COMMAND_NAME } from './cli.js'
 import { HOOK_NAMES, MODULE_NAME, type HookName, type ModuleDefinition } from './module.js'
-import { runPipeline, type OrderedStep, type PipelineResult } from './pipeline.js'
 import type { ProjectRef } from './project.js'
 import type { RunAgent } from './agent.js'
 import type { AutomationLimitArgs, AutomationRoom } from './automation.js'
 import type { AssignedAgents } from './issue.js'
 import type { PullRequestMergedArgs } from './pull-request.js'
-import type { RunContext, RunHost, RunOptions, RunSkill, SkillArgs } from './run.js'
+import type { Hook } from './hook.js'
+import type { RunHost, RunOptions, RunSkill, SkillArgs } from './run.js'
 import { enabledSetting, ownEnabledSetting, SETTING_SCOPES, settingsIn, type Setting, type Settings } from './settings.js'
 
 /** A module, as a distribution lists it. */
@@ -42,6 +42,13 @@ export interface HooksOptions {
   onError?: (error: HandlerError) => void
 }
 
+/** What a module adds to a package's {@link Hook}, with the module, and its package when that is a plugin. */
+export interface Given<T> {
+  module: string
+  plugin?: string
+  value: T
+}
+
 /** A skill, with the module that gives it. */
 export interface GivenSkill extends RunSkill {
   module: string
@@ -55,7 +62,7 @@ export interface GivenSkill extends RunSkill {
  * core module is always on.
  *
  * A handler that throws is told to `onError`, and the others go on: one module never takes the
- * app down. A run step that throws is no such handler: it fails the run (`run`).
+ * app down. What a module adds to another package's hook ({@link Hooks.added}) is that package's to call.
  */
 export interface Hooks {
   /** The modules, in the distribution's order. */
@@ -73,10 +80,11 @@ export interface Hooks {
    * that has no row of its own. A project switched to what every project has follows it again.
    */
   setEnabled(name: string, on: boolean, project?: ProjectRef): Promise<void>
-  /** A run's steps, sorted by order; at the same order, in the distribution's order, then each module's own. */
-  steps(run: { project?: ProjectRef; options: RunOptions }): Promise<OrderedStep[]>
-  /** Run a run's steps, as {@link runPipeline} does. */
-  run(ctx: RunContext): Promise<PipelineResult>
+  /**
+   * What the modules on add to `hook`, in the distribution's order, then each module's own: those on
+   * in `project` when one is named, and for a run with `options`, without the plugins it goes without.
+   */
+  added<T>(hook: Hook<T>, where?: { project?: ProjectRef; options?: RunOptions }): Promise<Given<T>[]>
   /**
    * The skills the modules on for a run give it; with `every`, every module's, the plugins that
    * are off too: what a clean-up takes back the rules hiding their links for. A second skill of a
@@ -169,8 +177,9 @@ export function createHooks(entries: readonly DistributionEntry[], opts: HooksOp
   const isOn = async (module: ModuleDefinition, rows: Settings, project?: ProjectRef, options?: RunOptions): Promise<boolean> =>
     !module.plugin || (!options?.plugins?.without?.includes(module.name) && (options?.plugins?.with?.includes(module.name) === true || (await enabled(module.name, project, rows))))
   /** The modules on, in the distribution's order: those that fill `hook`, when one is named. Each scope's rows are read once for all of them. */
-  const onModules = async (project?: ProjectRef, options?: RunOptions, hook?: HookName): Promise<ModuleDefinition[]> => {
-    const asked = hook ? modules.filter(module => module.hooks[hook] !== undefined) : modules
+  const onModules = async (project?: ProjectRef, options?: RunOptions, hook?: HookName | Hook<unknown>): Promise<ModuleDefinition[]> => {
+    const fills = (module: ModuleDefinition): boolean => hook === undefined || (typeof hook === 'string' ? module.hooks[hook] !== undefined : hook.of(module).length > 0)
+    const asked = modules.filter(fills)
     const rows = settingsIn(readingOnce(store))
     const flags = await Promise.all(asked.map(module => isOn(module, rows, project, options)))
     return asked.filter((_, i) => flags[i])
@@ -320,14 +329,6 @@ export function createHooks(entries: readonly DistributionEntry[], opts: HooksOp
     }
   }
 
-  const steps = async (run: { project?: ProjectRef; options: RunOptions }): Promise<OrderedStep[]> => {
-    const all = (await onModules(run.project, run.options, 'run.step')).flatMap(module =>
-      (module.hooks['run.step'] ?? []).map(step => ({ order: step.order, name: step.name, module: module.name, ...(module.plugin ? { plugin: packageOf.get(module) ?? module.name } : {}), run: (ctx: RunContext) => step.run(ctx) })),
-    )
-    // A stable sort: at the same order, the distribution's order and each module's own stay.
-    return all.sort((a, b) => a.order - b.order)
-  }
-
   const hooks: Hooks = {
     modules,
     settings,
@@ -353,8 +354,11 @@ export function createHooks(entries: readonly DistributionEntry[], opts: HooksOp
       }
       if (on) await switchedOn(name, project)
     },
-    steps,
-    run: async ctx => runPipeline(await steps({ ...(ctx.project ? { project: ctx.project } : {}), options: ctx.options }), ctx),
+    async added(hook, { project, options } = {}) {
+      return (await onModules(project, options, hook as Hook<unknown>)).flatMap(module =>
+        hook.of(module).map(value => ({ module: module.name, ...(module.plugin ? { plugin: packageOf.get(module) ?? module.name } : {}), value })),
+      )
+    },
     async skills(args, opts = {}) {
       const given: { module: string; item: GivenSkill }[] = []
       for (const module of opts.every ? modules : await onModules(args.project, args.options, 'run.skills')) {
@@ -567,7 +571,7 @@ function check(entries: readonly DistributionEntry[]): void {
     if (module.plugin !== undefined && !SETTING_SCOPES.includes(module.plugin.scope)) throw new Error(`${name} keeps its Enabled row nowhere: per person, per computer or per project`)
     if (on !== undefined && module.plugin === undefined) throw new Error(`${name} is a core module, always on: only a plugin starts on or off`)
     for (const hook of Object.keys(module.hooks)) if (!(HOOK_NAMES as readonly string[]).includes(hook)) throw new Error(`${name} fills ${hook}, which is no hook`)
-    for (const step of module.hooks['run.step'] ?? []) if (!Number.isFinite(step.order)) throw new Error(`${name}'s step "${step.name}" stands at no order`)
+    for (const added of module.adds ?? []) if (typeof added?.hook !== 'string') throw new Error(`${name} adds something no package's hook made: adds: [sessionStep({ ... })]`)
     for (const route of module.hooks['app.route'] ?? []) if (!ROUTE_PATH.test(route.path)) throw new Error(`${name}'s route ${JSON.stringify(route.path)} is no route's path: /_ and a name`)
     for (const command of module.hooks['cli.command'] ?? []) if (!COMMAND_NAME.test(command.name)) throw new Error(`${name}'s command ${JSON.stringify(command.name)} is no word of the openagent command: lower-case words joined by dashes`)
   }

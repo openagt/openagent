@@ -5,11 +5,14 @@ import { hostname, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { FakeDriver, type FakeDriverSession, promptSent } from '@openagt/agent-driver'
-import { type GitRunner, RunOrder, type AgentLogins, type DistributionEntry, type DriverModel, type DriverReadiness, type ModuleDefinition, type PullRequest, type Question, type RunAgent, type RunAgentOptions, type RunAgentReadyOptions, type Driver, type DriverSession, type DriverStartOptions } from '@openagt/hooks'
-import { gitBranchesModule } from '@openagt/git-branches/module'
-import { githubModule, type GithubDeps } from '@openagt/github/module'
-import { skillsModule } from '@openagt/skills/module'
-import { projectsModule } from '@openagt/projects/module'
+import { type GitRunner, type AgentLogins, type DistributionEntry, type DriverModel, type DriverReadiness, type ModuleDefinition, type PullRequest, type Question, type RunAgent, type RunAgentOptions, type RunAgentReadyOptions, type Driver, type DriverSession, type DriverStartOptions } from '@openagt/hooks'
+import gitBranches from '@openagt/git-branches/module'
+import type { GithubRunDeps } from '@openagt/github'
+import type { RunDeps } from './leg.js'
+import { sessionStep } from '../plugin.js'
+import { githubModule } from '@openagt/github/module'
+import skills from '@openagt/skills/module'
+import projects from '@openagt/projects/module'
 import sessions from './module.js'
 import { git } from './test-repo.js'
 import { EMPTY_KEPT_MS, sweep } from './sweep.js'
@@ -121,8 +124,8 @@ export function publishingDriver(gitHost: ReturnType<typeof fakeGitHost>, seen: 
   }
 }
 
-/** GitHub as a test's run works as an account on it: what github's module asks of it there. */
-export type GithubAccounts = Pick<GithubDeps, 'onGithub' | 'workAs'>
+/** GitHub as a test's run works as an account on it: what its part of a run asks of it there. */
+export type GithubAccounts = Pick<GithubRunDeps, 'onGithub' | 'workAs'>
 
 /** GitHub with no repository a test's run is in: the run works as no account there. */
 export const noGithub: GithubAccounts = { onGithub: async () => false }
@@ -169,8 +172,8 @@ const PLUGINS: DistributionEntry[] = await (async () => {
         plugin: { scope: 'project' },
         hooks: {
           'run.skills': ({ agent }) => (agent?.ownQuestionTool ? [] : [{ name: 'ask', dir: ask }]),
-          'run.step': [{ order: RunOrder.CONTEXT, name: 'ask the person', run: ctx => void (ctx.asking = { questionIn: text => (text.includes(QUESTION.trim()) ? SHIP_IT : undefined) }) }],
         },
+        adds: [sessionStep({ at: 'before-agent', name: 'ask the person', run: ctx => void (ctx.asking = { questionIn: text => (text.includes(QUESTION.trim()) ? SHIP_IT : undefined) }) })],
       },
       on: true,
     },
@@ -217,21 +220,17 @@ export function testAgent(
 /** The tests' coding agents, as a distribution's module brings them: Claude Code's id first, the one a run names none on, then Codex's. */
 export const TEST_AGENTS: ModuleDefinition = { name: 'test-agents', hooks: { 'run.agent': [testAgent('claude-code', { accounts: 'claude' }), testAgent('codex', { accounts: 'codex' })] } }
 
-/**
- * The modules a test's run goes through, as OpenAgent's distribution lists them for a run: projects, git-branches and
- * github, each with what the test stands in for, the skills module, sessions, the plugins
- * logs and ask, and any module of the test's own.
- */
-export function testModules(deps: { gitHost?: GitHost; git?: GitRunner; github?: GithubAccounts; also?: ModuleDefinition[] } = {}): DistributionEntry[] {
+/** The modules of a test's run, as OpenAgent's distribution lists them, with the plugins logs and ask, and any module of the test's own. */
+export function testModules(also: readonly ModuleDefinition[] = []): DistributionEntry[] {
+  return [projects, gitBranches, githubModule(noGithub), skills, sessions, TEST_AGENTS].map((module): DistributionEntry => ({ module })).concat(PLUGINS, also.map(module => ({ module })))
+}
+
+/** What a test's run goes through (`RunDeps`): its modules, and what the test stands in for: GitHub, its pull requests, git. */
+export function testRun(deps: { gitHost?: GitHost; git?: GitRunner; github?: GithubAccounts; also?: readonly ModuleDefinition[] } = {}): Pick<RunDeps, 'modules' | 'git' | 'github'> {
   const gitHost = deps.gitHost ?? noGitHost
-  return [
-    { module: projectsModule() },
-    { module: gitBranchesModule(deps.git ? { git: deps.git } : {}) },
-    { module: githubModule({ ...(deps.github ?? noGithub), requestOfBranch: (dir, branch) => gitHost.requestOfBranch(dir, branch) }) },
-    { module: skillsModule() },
-    { module: sessions },
-    { module: TEST_AGENTS },
-    ...PLUGINS,
-    ...(deps.also ?? []).map(module => ({ module })),
-  ]
+  return {
+    modules: testModules(deps.also),
+    ...(deps.git ? { git: deps.git } : {}),
+    github: { ...(deps.github ?? noGithub), requestOfBranch: (dir, branch) => gitHost.requestOfBranch(dir, branch) },
+  }
 }

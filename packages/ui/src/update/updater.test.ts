@@ -211,6 +211,9 @@ test('a look at origin’s main builds nothing: up to date, or a newer main out 
     const third = push('third')
     assert.deepEqual(await updater.check(), { step: 'available', to: third, behind: 2, at: '2026-12-04T09:00:00.000Z' })
     assert.deepEqual((await updater.read()).state, { step: 'available', to: third, behind: 2, at: '2026-12-04T09:00:00.000Z' }, 'said to every reader')
+    assert.equal('next' in (await updater.read()), false, 'no automatic update is planned')
+    updater.plan({ at: '2026-12-04T09:05:00.000Z' })
+    assert.deepEqual((await updater.read()).next, { at: '2026-12-04T09:05:00.000Z' }, 'the next automatic one, once planned')
     assert.equal(runs, 0)
     assert.equal(await pointedBuild(home), undefined)
   } finally {
@@ -271,7 +274,9 @@ test('a checkout with commits of its own that main lacks, main moved on: an auto
     let runs = 0
     let restarted = 0
     const updater = checkoutUpdater({ home, running: home, restart: () => restarted++, commands: BUILDS, exec: async () => void runs++, now: () => new Date('2026-12-04T09:00:00Z') })
-    assert.deepEqual(await updater.update({ auto: true }), { step: 'available', to: second, behind: 1, at: '2026-12-04T09:00:00.000Z' })
+    const out = { step: 'available', to: second, behind: 1, at: '2026-12-04T09:00:00.000Z', diverged: true }
+    assert.deepEqual(await updater.update({ auto: true }), out)
+    assert.deepEqual(await updater.check(), out, 'a look says it too')
     assert.equal(runs, 0)
     assert.equal(restarted, 0, 'else it would start again at every look, into what it ran')
     assert.equal(await pointedBuild(home), undefined)

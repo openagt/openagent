@@ -13,7 +13,8 @@ import { ModulesContext, mountedOf } from '../lib/use-modules.js'
 // is named by its hash, then its place under main's newest: "e3ef5ac (main~3)" (#3182). The page looks for one as it opens. A tab
 // OpenAgent was updated under (#2637) loads the new build at once (#2810). A checkout's owner has it
 // follow another branch of GitHub instead of main, and main again (#2855). To a teammate, the card
-// offers Check again in place of Update now and says who updates (#2859).
+// offers Check again in place of Update now and says who updates (#2859). While OpenAgent updates
+// automatically, the card says when it next does (#3216).
 
 const update = vi.hoisted(() => ({
   onOpenAgentUpdate: vi.fn(),
@@ -281,6 +282,91 @@ test('the latest updates are listed, each its commit by its hash, linked, and it
   update.onUpdateList.mockResolvedValue({ running: { id: COMMIT }, coming: true, changes: [{ id: NEXT, title: 'Next' }] })
   inTeam({ on: false })
   expect(await screen.findByRole('heading', { name: 'Coming in this update' })).toBeTruthy()
+})
+
+describe('when OpenAgent next updates automatically (#3216)', () => {
+  /** The card's last grey line, once it reads `text`. */
+  const says = async (status: HTMLElement, text: string | null): Promise<void> => {
+    await vi.waitFor(() => expect(status.querySelector('[aria-live=off]')?.textContent || null).toBe(text))
+  }
+  /** A moment `minutes` from now, and some seconds. */
+  const inMinutes = (minutes: number): string => new Date(Date.now() + minutes * 60_000 + 30_000).toISOString()
+  const read = (state: object, next: object = { at: inMinutes(3) }): void => void update.onOpenAgentUpdate.mockResolvedValue({ from: 'checkout', running: COMMIT, state, next })
+
+  test('an update out: in how long, the moment itself in the tooltip; one that waits for a session, once none works and when at the latest', async () => {
+    update.onUpdateAutomatically.mockResolvedValue(true)
+    const at = inMinutes(3)
+    read(available, { at })
+    inTeam({ on: false })
+    const status = await card('Update to fedcba9 (main)')
+    await says(status, 'Updates automatically in 3m, later if a session works')
+    expect(within(status).getByText('in 3m').getAttribute('datetime')).toBe(at)
+    expect(within(status).getByText('in 3m').title).toBe(new Date(at).toLocaleString())
+    cleanup()
+    forgetRemembered()
+
+    read(available, { at: inMinutes(23), waits: true })
+    inTeam({ on: false })
+    await says(await card('Update to fedcba9 (main)'), 'Updates automatically once no session works, in 23m at the latest')
+  })
+
+  test('up to date, or after a failure: when it next checks; a teammate reads it too', async () => {
+    update.onUpdateAutomatically.mockResolvedValue(true)
+    read({ step: 'current', at: '2026-12-04T09:00:00Z' })
+    inTeam(teammate)
+    await says(await card('Up to date'), 'Updates automatically: next check in 3m')
+    cleanup()
+    forgetRemembered()
+
+    read({ step: 'failed', to: NEXT, error: 'The build of fedcba9 failed', at: '2026-12-03T21:00:00Z' })
+    inTeam({ on: false })
+    await says(await card('The build of fedcba9 (main) failed'), 'Updates automatically: next check in 3m')
+  })
+
+  test('a checkout with commits of its own says that no automatic update takes the one out', async () => {
+    update.onUpdateAutomatically.mockResolvedValue(true)
+    read({ ...available, diverged: true })
+    inTeam({ on: false })
+    await says(await card('Update to fedcba9 (main)'), 'Not updated automatically: this checkout has commits of its own')
+  })
+
+  test('nothing while it is switched off, while an update goes, or once one waits for the next start', async () => {
+    read(available)
+    inTeam({ on: false })
+    const status = await card('Update to fedcba9 (main)')
+    await screen.findByRole('switch', { name: 'Update automatically' })
+    await says(status, null)
+    cleanup()
+    forgetRemembered()
+
+    update.onUpdateAutomatically.mockResolvedValue(true)
+    for (const [state, title] of [
+      [{ step: 'building', to: NEXT, since: ago(0) }, 'Updating to fedcba9 (main)'],
+      [{ step: 'built', to: NEXT }, 'fedcba9 (main) is ready'],
+    ] as const) {
+      read(state)
+      inTeam({ on: false })
+      const going = await card(title)
+      await vi.waitFor(() => expect(screen.getByRole('switch', { name: 'Update automatically' }).getAttribute('aria-checked')).toBe('true'))
+      await says(going, null)
+      cleanup()
+      forgetRemembered()
+    }
+  })
+
+  test('the page reads it again as it is due: it follows the update from its start', async () => {
+    update.onUpdateAutomatically.mockResolvedValue(true)
+    const at = new Date(Date.now() + 300).toISOString()
+    update.onOpenAgentUpdate.mockImplementation(async () => ({
+      from: 'checkout',
+      running: COMMIT,
+      state: Date.now() < Date.parse(at) ? available : { step: 'building', to: NEXT, since: at },
+      next: { at },
+    }))
+    inTeam({ on: false })
+    await card('Update to fedcba9 (main)')
+    await vi.waitFor(() => expect(screen.getByText(/^Building… /)).toBeTruthy(), { timeout: 3_000 })
+  })
 })
 
 describe('the branch a checkout follows (#2855)', () => {

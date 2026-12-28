@@ -60,12 +60,11 @@ createInterface({ input: process.stdin }).on('line', raw => {
 }).on('close', () => process.exit(0))
 `
 
-/** The run's distribution: git-branches, sessions as built, and the stand-in agent, its driver on agent-driver's real process handling. */
+/** The run's distribution: sessions as built, and the stand-in agent, its driver on agent-driver's real process handling. */
 function distribution(): string {
   const at = (specifier: string): string => JSON.stringify(import.meta.resolve(specifier))
   const built = (path: string): string => JSON.stringify(new URL(`../../dist/${path}`, import.meta.url).href)
   return `
-import { gitBranchesModule } from ${at('@openagt/git-branches/module')}
 import sessions from ${built('engine/module.js')}
 import { attachLog, finishTurn, makeEmit, runCliSession } from ${at('@openagt/agent-driver')}
 import { spawn } from 'node:child_process'
@@ -121,7 +120,6 @@ class Session {
 const agent = { id: 'stand-in', label: 'Stand-in', ready: async () => ({ problems: [], warnings: [] }), driver: () => ({ id: 'stand-in', start: async opts => new Session(opts) }) }
 
 export default [
-  { module: gitBranchesModule() },
   { module: sessions },
   { module: { name: 'stand-in-agent', hooks: { 'run.agent': [agent] } } },
 ]
