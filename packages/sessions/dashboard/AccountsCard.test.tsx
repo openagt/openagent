@@ -91,11 +91,11 @@ describe('AccountsCard', () => {
     expect(await screen.findByText('Coding agent accounts')).toBeTruthy()
     expect(await screen.findByRole('button', { name: "What happens at an account's limit" })).toBeTruthy()
     await screen.findByRole('button', { name: 'Details of Ada' })
-    await waitFor(() => expect(ring('Ada', 'week')).toBe('61'))
-    expect(ring('Ada', '5 h')).toBe('2')
+    await waitFor(() => expect(ring('Ada', 'week')).toBe('39'))
+    expect(ring('Ada', '5 h')).toBe('98')
     expect(screen.getByText('limited, resets in 3 h')).toBeTruthy()
-    expect(ring('Old', '5 h')).toBe('40')
-    expect(within(screen.getByRole('region', { name: 'Codex' })).getByRole('meter', { name: 'month' }).getAttribute('aria-valuenow')).toBe('10')
+    expect(ring('Old', '5 h')).toBe('60')
+    expect(within(screen.getByRole('region', { name: 'Codex' })).getByRole('meter', { name: 'month' }).getAttribute('aria-valuenow')).toBe('90')
     // Work is at its limit, so Ada is the one runs take.
     expect(within(screen.getByRole('region', { name: 'Claude Code' })).getByText('in use').closest('li')!.textContent).toContain('Ada')
     // A row says where it comes from; its presses are behind it.
@@ -107,7 +107,7 @@ describe('AccountsCard', () => {
     expect(screen.queryByRole('button', { name: /first$/ })).toBeNull()
     await openRow('Old')
     // What its last run saw, said with when.
-    expect(facts('Old')).toMatchObject({ Usage: '40% of 5 hours', Read: expect.stringMatching(/, by its last run$/) })
+    expect(facts('Old')).toMatchObject({ Usage: '60% left of 5 hours', Read: expect.stringMatching(/, by its last run$/) })
     await openRow('Work')
     expect(facts('Work')).toMatchObject({ From: 'Added', Limit: expect.stringMatching(/^Resets /), Order: '1st of 4' })
     await openRow('Ada')
@@ -146,7 +146,7 @@ describe('AccountsCard', () => {
     expect(await screen.findByText('Ada')).toBeTruthy()
     expect(screen.queryByRole('meter')).toBeNull()
     answer({ claude: [{ name: 'This computer', windows: [{ window: 'seven_day', percentUsed: 7 }] }], codex: [] })
-    expect((await screen.findByRole('meter', { name: 'week' })).getAttribute('aria-valuenow')).toBe('7')
+    expect((await screen.findByRole('meter', { name: 'week' })).getAttribute('aria-valuenow')).toBe('93')
   })
 
   test("the person's own login with nothing read says no usage at all, and nothing false", async () => {
@@ -481,10 +481,10 @@ describe('AccountsCard', () => {
       codex: [],
     })
     const said = (name: string) => screen.getByRole('button', { name: `Details of ${name}` }).querySelector('.mt-1')
-    await waitFor(() => expect(said('Dani_4')?.textContent).toBe('full, resets in 2 days'))
+    await waitFor(() => expect(said('Dani_4')?.textContent).toBe('used up, resets in 2 days'))
     expect(said('Dani_4')?.className).toContain('text-warning')
     expect(said('Rom')?.textContent).toBe('limited, resets in 2 days')
-    expect(said('Dani')?.textContent).toBe('5 h full, resets in 3 h')
+    expect(said('Dani')?.textContent).toBe('5 h used up, resets in 3 h')
   })
 
   test('an added account has Remove, and the press runs the command', async () => {

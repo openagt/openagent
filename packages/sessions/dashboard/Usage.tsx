@@ -12,6 +12,8 @@ import {
   formatDuration,
   formatResetDay,
   formatResetTooltip,
+  quotaLeft,
+  quotaTone,
   useModuleHost,
   useOptionsAt,
   usePolled,
@@ -19,33 +21,22 @@ import {
   type UiActionResult,
 } from '@openagt/ui/module'
 import { QUOTA_WEEK_MS, boundaryFromResetsAt, type QuotaBoundary } from '@openagt/agent-driver/browser'
-import { weekDays, quotaTone, limitPercent, projectedRange, paceDeviationMs, type QuotaTone } from './quota-bar.js'
+import { onPace, limitPercent, paceDeviationMs } from './quota-bar.js'
 import { timeUntil } from './AgentAccounts.js'
 import { longest, useAllAccounts, type AccountRow, type AccountsView } from './accounts.js'
 import { ClaudeLogo, CodexLogo } from './logos.js'
 
 // The Overview's usage card: every account the person's runs may take, as one pool, their own and
 // the ones teammates share with them (#2710). One account at a time is drawn as its week (#960), the
-// one runs take first until a row is picked: one track edge to edge, from when the account's quota
-// week began to when it resets, its fill what has been spent, the `|` the boundary (how much of it
-// may be gone by now), its colour the two compared. Under it, each account is a row, a thin bar with
-// the same line on it; a press on one draws it.
+// one runs take first until a row is picked: one bar that empties to the left as a battery does, its
+// fill what is left of the week's quota (#3230), the `|` how much would be left at an even pace, its
+// colour how much is left. Under it, each account is a row, a thin bar emptying the same way; a
+// press on one draws it.
 //
 // A module may put a line on the bars (`usage.line`), as an offset from each account's boundary, the
-// same on every account, so one handle moves it on all of them: the graph draws the room left before
-// it, dimmed, and the handle; what the line means, where it is and how a move is kept are the
+// same on every account, so one handle moves it on all of them: automations stop once the fill is down
+// to it; what the line means, where it is and how a move is kept are the
 // module's. With no such module the card shows the accounts only.
-
-/**
- * The bar's colour per tone. Fill and marker share a scale so the comparison reads at a glance.
- * Under pace, the usual case, is the primary colour, so the bar follows the one a person picked.
- */
-const TONE_FILL: Record<QuotaTone, string> = {
-  under: 'bg-primary',
-  near: 'bg-info',
-  over: 'bg-warning',
-  full: 'bg-danger',
-}
 
 /** The lists whose accounts the card shows, each account by its agent's mark, so a Claude account is told from a Codex one (#2535). */
 const LISTS = [
@@ -94,14 +85,20 @@ function monthOnly(account: AccountRow): boolean {
   return account.windows.some(window => window.label === 'month') && !account.windows.some(window => window.label === 'week')
 }
 
-/** How full an account is, as its row and the graph say it: its week, else its longest window. */
-function percentOf(account: AccountRow, week: Week | undefined): number | undefined {
-  return week?.percent ?? longest(account)?.percent
+/** How much of an account is left, as its row and the graph say it: of its week, else of its longest window. */
+function leftOf(account: AccountRow, week: Week | undefined): number | undefined {
+  const percent = week?.percent ?? longest(account)?.percent
+  return percent !== undefined ? quotaLeft(percent) : undefined
 }
 
-/** How the week is going, in a word or two: "on pace" within the band the bar's colour calls near it, else how far over or under, "2d under pace". */
+/** Where the line is on an account's bar: how much of its week is left as automations stop. */
+function lineLeft(week: Week, offset: number): number {
+  return 100 - limitPercent(week.boundary.percent, offset)
+}
+
+/** How the week is going, in a word or two: "on pace" near it, else how far over or under, "2d under pace". */
 export function paceWords(week: Week): string {
-  if (quotaTone(week.percent, week.boundary.percent) === 'near') return 'on pace'
+  if (onPace(week.percent, week.boundary.percent)) return 'on pace'
   const deviation = paceDeviationMs(week.percent, week.boundary.percent, week.boundary.resetsAt - week.boundary.startsAt)
   return `${formatDuration(Math.abs(deviation))} ${deviation > 0 ? 'over' : 'under'} pace`
 }
@@ -115,21 +112,20 @@ function standing(account: AccountRow, week: Week | undefined, now: number): { w
   return { words: window === undefined ? 'Not read yet' : 'Reset not known yet' }
 }
 
-/** What a row says at its end: limited, refused, full, or how full. */
-function rowWords(account: AccountRow, percent: number | undefined): string {
+/** What a row says at its end: limited, refused, or how much is left. */
+function rowWords(account: AccountRow, left: number | undefined): string {
   if (account.state === 'limited') return account.refused !== undefined ? 'refused' : 'limited'
-  if (percent === undefined) return ''
-  return percent >= 100 ? 'full' : `${Math.round(percent)}%`
+  return left !== undefined ? `${left}% left` : ''
 }
 
 /**
  * The account drawn: its mark and name, whose it is where it is a teammate's, "in use" where it is
- * the one runs take first, how full it is in large, and under its name when it resets and how its
+ * the one runs take first, how much of it is left in large, and under its name when it resets and how its
  * week is going.
  */
 function AccountHead({ row, week, now }: { row: PoolRow; week: Week | undefined; now: number }) {
   const { account, label, Logo } = row
-  const percent = percentOf(account, week)
+  const left = leftOf(account, week)
   const { words, title } = standing(account, week, now)
   return (
     <div className="flex items-start justify-between gap-3">
@@ -144,7 +140,11 @@ function AccountHead({ row, week, now }: { row: PoolRow; week: Week | undefined;
           {words}
         </p>
       </div>
-      {percent !== undefined && <span className="text-2xl font-semibold tabular-nums">{account.state === 'limited' || percent < 100 ? `${Math.round(percent)}%` : 'full'}</span>}
+      {left !== undefined && (
+        <span className="shrink-0 text-2xl font-semibold tabular-nums">
+          {left}%<span className="ml-1 text-xs font-normal text-muted-foreground">left</span>
+        </span>
+      )}
     </div>
   )
 }
@@ -158,64 +158,45 @@ interface Line {
 }
 
 /**
- * The week as a track of days, each its own segment. With a line the fill is split in two (#960
- * Edit): what's already used, at full opacity, and the room left before the line, dimmed. The handle
- * sits on that room's right edge, its value said under it, and dragging it is what moves the line.
- * Without one, the track is what is used and the boundary.
- *
- * The boundary is drawn exactly where it gates the pace: continuous, not a value that jumps once a
- * day, so its place on the track always names the instant `now` falls on.
+ * The week's quota as a battery: the fill is what is left, emptying to the left, reddish once nearly
+ * nothing is, and the `|` how much would be left had the week been spent evenly until now, so a fill
+ * past it is quota to spare. With a line, its handle, its value said under it, and dragging it is
+ * what moves the line: automations stop once the fill is down to it. The even pace is said under
+ * the bar, or above it where the handle's value is.
  */
 function WeekGraph({ week, line }: { week: Week; line: Line | undefined }) {
   const { boundary, percent } = week
-  // Calendar days (#960 Edit): each segment's width is how much of that day is in the week.
-  const days = weekDays(boundary.startsAt, boundary.resetsAt)
-  const today = days.findIndex(day => boundary.percent >= day.startPercent && boundary.percent < day.endPercent)
-  const tone = quotaTone(percent, boundary.percent)
-  const limit = line && limitPercent(boundary.percent, line.offset)
-  // With no line there is no room to draw: the used fill alone.
-  const room = projectedRange(percent, limit ?? percent)
-  const label = `${Math.round(percent)}% of the week used, against a boundary of ${Math.round(boundary.percent)}% on day ${boundary.day} of 7`
-  /** How much of a day's segment a point of the week fills, 0-100. */
-  const within = (day: (typeof days)[number], at: number): number => Math.min(Math.max(((at - day.startPercent) / (day.endPercent - day.startPercent)) * 100, 0), 100)
+  const left = quotaLeft(percent)
+  const even = 100 - Math.min(Math.max(boundary.percent, 0), 100)
+  const tone = quotaTone(left)
+  const stop = line && lineLeft(week, line.offset)
+  const pace = (
+    <div className="relative h-4 text-xs text-muted-foreground" aria-hidden>
+      {/* Held within the bar's ends, half its own width from each. */}
+      <span className="absolute top-0 -translate-x-1/2 whitespace-nowrap" style={{ left: `clamp(2.75rem, ${even}%, calc(100% - 2.75rem))` }}>
+        even pace: {Math.round(even)}%
+      </span>
+    </div>
+  )
 
   return (
-    <div>
-      {/* One label per day, centred in its own share of the track; today's stands out. */}
-      <div className="relative h-4 text-xs text-muted-foreground">
-        {days.map(
-          (day, i) =>
-            day.label && (
-              <span key={i} className={cn('absolute top-0 -translate-x-1/2', i === today && 'font-semibold text-foreground')} style={{ left: `${(day.startPercent + day.endPercent) / 2}%` }}>
-                {day.label}
-              </span>
-            ),
-        )}
-      </div>
-      <div className="relative mt-2 h-4">
-        <div role="img" aria-label={label} className="absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2">
-          {days.map((day, i) => (
-            <div key={i} className="absolute inset-y-0 px-0.5" style={{ left: `${day.startPercent}%`, width: `${day.endPercent - day.startPercent}%` }}>
-              <div className="relative h-full overflow-hidden rounded-full bg-muted">
-                {/* The room left before the line, dimmed, under what is used. */}
-                {room.end > room.start && <div className={cn('absolute inset-y-0 left-0 opacity-35', TONE_FILL[tone])} style={{ width: `${within(day, room.end)}%` }} />}
-                <div className={cn('absolute inset-y-0 left-0', TONE_FILL[tone])} style={{ width: `${within(day, room.start)}%` }} />
-              </div>
-            </div>
-          ))}
-          {/* The boundary, through the track. */}
-          <div className="absolute top-1/2 h-3 w-0.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground/60" style={{ left: `${Math.min(Math.max(boundary.percent, 0), 100)}%` }} aria-hidden />
+    <div className="space-y-1">
+      {line && pace}
+      <div className="relative h-4">
+        <div role="img" aria-label={`${left}% of the week left, ${Math.round(even)}% at an even pace`} className={cn('absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full', tone.barTrack)}>
+          <div className={cn('absolute inset-y-0 left-0 rounded-full', tone.bar)} style={{ width: `${left}%` }} />
+          <div data-even-pace className="absolute top-1/2 h-3 w-0.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground/60" style={{ left: `${even}%` }} />
         </div>
         {/* The line, as a real `<input type="range">` so it is draggable and keyboard-operable, valued
-            on the track's own 0-100 scale so the thumb the browser draws sits on the dimmed room's
-            edge: a native thumb is always at (value - min) / (max - min) of the box. The offset's
+            on the track's own 0-100 scale so the thumb the browser draws sits where the
+            line is: a native thumb is always at (value - min) / (max - min) of the box. The offset's
             reach is held in the change handler instead, on the offset it makes. */}
-        {line && limit !== undefined && (
+        {line && stop !== undefined && (
           <input
             name="spend-offset"
             type="range"
             aria-label={line.label}
-            aria-valuetext={`${Math.round(limit)}%`}
+            aria-valuetext={`${Math.round(stop)}% left`}
             className={cn(
               'absolute inset-0 h-full w-full cursor-grab appearance-none bg-transparent active:cursor-grabbing',
               '[&::-webkit-slider-runnable-track]:bg-transparent',
@@ -228,19 +209,20 @@ function WeekGraph({ week, line }: { week: Week; line: Line | undefined }) {
             min={0}
             max={100}
             step="any"
-            value={limit}
+            value={stop}
             onChange={e => {
-              const rawOffset = Math.round(Number(e.target.value) - boundary.percent)
+              const rawOffset = Math.round(100 - Number(e.target.value) - boundary.percent)
               line.onChange(Math.min(Math.max(rawOffset, -line.reach), line.reach))
             }}
           />
         )}
       </div>
+      {!line && pace}
       {/* Where the line is, under the handle. */}
-      {limit !== undefined && (
-        <div className="relative mt-1 h-5" aria-hidden>
-          <span className="absolute top-0 -translate-x-1/2 rounded-sm bg-foreground px-1 text-xs font-medium tabular-nums text-background" style={{ left: `${limit}%` }}>
-            {Math.round(limit)}%
+      {stop !== undefined && (
+        <div className="relative h-5" aria-hidden>
+          <span className="absolute top-0 -translate-x-1/2 rounded-sm bg-foreground px-1 text-xs font-medium tabular-nums text-background" style={{ left: `${stop}%` }}>
+            {Math.round(stop)}%
           </span>
         </div>
       )}
@@ -248,12 +230,12 @@ function WeekGraph({ week, line }: { week: Week; line: Line | undefined }) {
   )
 }
 
-/** A row's bar: as thin as a line, filled as far as the account is gone, in the graph's colours, with the module's line on it. */
-function LineBar({ percent, tone, line }: { percent: number | undefined; tone: QuotaTone; line: number | undefined }) {
-  const used = Math.min(100, Math.max(0, percent ?? 0))
+/** A row's bar: as thin as a line, filled as far as the account has quota left, in the graph's colours, with the module's line on it. */
+function LineBar({ left, line }: { left: number | undefined; line: number | undefined }) {
+  const tone = left !== undefined ? quotaTone(left) : undefined
   return (
-    <span aria-hidden className="relative h-1.5 min-w-0 flex-1 rounded-full bg-foreground/10">
-      <span className={cn('absolute inset-y-0 left-0 rounded-full', TONE_FILL[tone])} style={{ width: `${used}%` }} />
+    <span aria-hidden className={cn('relative h-1.5 min-w-0 flex-1 rounded-full', tone?.barTrack ?? 'bg-foreground/10')}>
+      {tone && <span className={cn('absolute inset-y-0 left-0 rounded-full', tone.bar)} style={{ width: `${left}%` }} />}
       {line !== undefined && <span data-line className="absolute top-1/2 h-3 w-0.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground/60" style={{ left: `${line}%` }} />}
     </span>
   )
@@ -266,9 +248,8 @@ function AccountRows({ rows, shown, now, offset, onPick }: { rows: PoolRow[]; sh
       <div className="-mx-2 space-y-1" aria-label="Accounts">
         {rows.map(({ key, label, Logo, account }) => {
           const week = weekOf(account, now)
-          const percent = percentOf(account, week)
-          const tone = week ? quotaTone(week.percent, week.boundary.percent) : (percent ?? 0) >= 100 ? 'full' : 'under'
-          const words = rowWords(account, percent)
+          const left = leftOf(account, week)
+          const words = rowWords(account, left)
           return (
             <button
               key={key}
@@ -283,8 +264,8 @@ function AccountRows({ rows, shown, now, offset, onPick }: { rows: PoolRow[]; sh
                 <Logo className="size-4 shrink-0 text-muted-foreground" title={label} />
                 <span className="truncate">{account.name}</span>
               </span>
-              <LineBar percent={percent} tone={tone} line={week && offset !== undefined ? limitPercent(week.boundary.percent, offset) : undefined} />
-              <span className="w-12 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{words}</span>
+              <LineBar left={left} line={week && offset !== undefined ? lineLeft(week, offset) : undefined} />
+              <span className="w-16 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{words}</span>
             </button>
           )
         })}
@@ -362,10 +343,10 @@ function PoolAccounts({ rows, now, module, saved }: { rows: PoolRow[]; now: numb
       <AccountHead row={shown} week={week} now={now} />
       {week && <WeekGraph week={week} line={line} />}
       {/* A month's limit alone has no week to draw nor a line on it: said in their place. */}
-      {!week && monthOnly(shown.account) && <p className="text-xs text-muted-foreground">No weekly limit: automations use this account until the month is full.</p>}
+      {!week && monthOnly(shown.account) && <p className="text-xs text-muted-foreground">No weekly limit: automations use this account until the month is used up.</p>}
       {week && line && (
         <p className="text-xs text-muted-foreground">
-          {line.label} <strong className="font-semibold text-foreground">{Math.round(limitPercent(week.boundary.percent, line.offset))}%</strong> of this account. Drag to change.
+          {line.label} <strong className="font-semibold text-foreground">{Math.round(lineLeft(week, line.offset))}%</strong> left on this account. Drag to change.
           {justSaved && <SavedMark className="ml-2 align-bottom" />}
         </p>
       )}
@@ -384,7 +365,7 @@ function NoAccounts({ href, onAdd }: { href: string; onAdd: () => void }) {
   return (
     <div className="flex flex-col items-center py-4 text-center">
       <p className="text-sm font-medium">No accounts of yours here</p>
-      <p className="mt-1 text-xs text-muted-foreground">Add one to see how much of its limits is used.</p>
+      <p className="mt-1 text-xs text-muted-foreground">Add one to see how much of its limits is left.</p>
       <ButtonLink variant="secondary" className="mt-3" href={href} onGo={onAdd}>
         Add an account
       </ButtonLink>
@@ -395,7 +376,7 @@ function NoAccounts({ href, onAdd }: { href: string; onAdd: () => void }) {
 /** The module whose line the bars have (`usage.line`). */
 type UsageLine = ReturnType<typeof useOptionsAt<'usage.line'>>[number]
 
-/** The Overview's usage card (`overview.card`): the accounts the person's runs may take, how full each is, and the line a module puts on them. */
+/** The Overview's usage card (`overview.card`): the accounts the person's runs may take, how much of each is left, and the line a module puts on them. */
 export function Usage() {
   const host = useModuleHost()
   const { views } = useAllAccounts(host)

@@ -398,14 +398,14 @@ export type UiComposerIn =
  * One entry of what a control says on the box's menu button: its few words, and the one icon drawn
  * before them, quiet as the project's mark is: a package's `logo` (SVG markup, drawn in the text's
  * colour: the coding agent's mark before its model), or an `icon`. Both kept the same from render to
- * render: a module's own icon, or a logo's text. With a `share`, a ring filled that far stands in
- * the icon's place: how full the account a run takes is (#2674).
+ * render: a module's own icon, or a logo's text. With a `share`, a ring stands in the icon's place,
+ * filled as far as what is left: of the account a run takes (#2674).
  */
 export interface UiSaidEntry {
   words: string
   logo?: string
   icon?: UiIcon
-  /** How much of what the entry names is used, 0-100: drawn as a ring instead of the icon. */
+  /** How much of what the entry names is used, 0-100: what is left is drawn as a ring instead of the icon. */
   share?: number
 }
 
@@ -826,7 +826,7 @@ export interface OptionPlaces {
    * of its week is gone by now). The first module's.
    */
   'usage.line': {
-    /** What the line marks, as the card says it before where it is: "Automations stop at" ("61% of this account"). */
+    /** What the line marks, as the card says it before where it is: "Automations stop at" ("39% left on this account"). */
     label: string
     /** Where it is, in points from the pace, negative before it: read again every ten seconds. */
     read(host: UiHost): Promise<number>

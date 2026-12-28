@@ -247,9 +247,7 @@ export function quotaHeadroom(quota: QuotaBoundaryStatus | undefined): QuotaDeci
   const reached = quota.reached
   if (!reached) return { start: true }
   const { limit, boundary } = quota
-  const offsetText = `${limit.offset > 0 ? '+' : ''}${Math.round(limit.offset * 10) / 10}`
-  const line = limit.offset === 0
-    ? `the week's ${Math.round(boundary.percent)}%`
-    : `the ${Math.round(limit.percent)}% line (${offsetText} on the week's ${Math.round(boundary.percent)}%)`
-  return { start: false, reason: `${reached.label} is ${Math.round(reached.percentUsed)}% used, at or past day ${boundary.day} of ${line}` }
+  const offset = Math.round(limit.offset * 10) / 10
+  const moved = offset === 0 ? '' : ` (${offset > 0 ? '+' : ''}${offset} points on the week's pace)`
+  return { start: false, reason: `${reached.label} has ${Math.round(100 - reached.percentUsed)}% left: on day ${boundary.day} of the week automations stop at ${Math.round(100 - limit.percent)}% left${moved}` }
 }

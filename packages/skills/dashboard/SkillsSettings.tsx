@@ -98,15 +98,16 @@ interface UpdatedAll {
 }
 
 function UpdatedAllSaid({ changed, same, failed }: UpdatedAll) {
-  const said = [...(changed > 0 ? [`${changed} updated`] : []), ...(same > 0 ? [`${same} already up to date`] : [])].join(', ')
+  const upToDate = `${same} already up to date`
   return (
     // Under the button that was pressed (#3123), at the section's right.
     <div className="mb-2 space-y-1 text-right text-xs">
-      {said && (
+      {changed + same > 0 && (
         // The check of "✓ Saved" (#3215).
         <p role="status" className="text-muted-foreground">
           <Check className="mr-1 inline size-3.5 align-text-bottom text-success" aria-hidden />
-          {said}
+          {/* What is new stands out, the rest stays gray beside it (#3236). */}
+          {changed > 0 ? <><span className="text-foreground">{`${changed} updated`}</span>{same > 0 && ` (${upToDate})`}</> : upToDate}
         </p>
       )}
       {failed.map(({ name, error }) => (
