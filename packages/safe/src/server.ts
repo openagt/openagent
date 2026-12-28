@@ -1,3 +1,4 @@
+import { gitAccountsOf } from '@openagt/git-branches/plugin'
 import { anyOwner, sameLogin, type TeamCaller } from '@openagt/hooks'
 import { changeSafety, readSafety, type Safety } from './safety.js'
 import { act, read, type RpcComputerHost } from '@openagt/hooks/rpc'
@@ -44,7 +45,7 @@ const github = githubWarnings()
 /** Every warning. For the red bar, with Safe Mode off, the VM's alone; for Settings › Safe (`page`), all of them. With `again`, each check looks now rather than answer what it found before ("Check again"). */
 export const warnings = read(async (host: RpcComputerHost, { again, page }: { again?: boolean; page?: boolean }): Promise<WarningsRead> => {
   const safety = readSafety()
-  const looked = await github({ ...(again === true ? { again: true } : {}), ...(page === true ? { page: true } : {}) }, host.accounts).then(
+  const looked = await github({ ...(again === true ? { again: true } : {}), ...(page === true ? { page: true } : {}) }, gitAccountsOf(host.hooks)).then(
     items => ({ items, whole: true }),
     () => ({ items: [] as Warning[], whole: false }),
   )

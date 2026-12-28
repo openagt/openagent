@@ -14,8 +14,8 @@ test("the plugins' skills are read off the distribution handed down, as a run's 
     await writeFile(
       file,
       `export default [
-  { module: { name: 'nightly', hooks: { 'run.skills': () => [{ name: 'nightly', dir: new URL('./nightly/', import.meta.url) }] } } },
-  { module: { name: 'broken', hooks: { 'run.skills': () => { throw new Error('no skills today') } } } },
+  { module: { name: 'nightly', hooks: {}, skills: { runSkills: () => [{ name: 'nightly', dir: new URL('./nightly/', import.meta.url) }] } } },
+  { module: { name: 'broken', hooks: {}, skills: { runSkills: () => { throw new Error('no skills today') } } } },
 ]\n`,
     )
     const read = await pluginSkills(dir, undefined, { [DISTRIBUTION_ENV]: file })
@@ -43,7 +43,7 @@ test("a plugin's skill that names its command is read with the folder of that co
     await writeFile(join(pkg, 'package.json'), JSON.stringify({ name: '@acme/replies', bin: { replies: 'bin/replies' } }))
     await writeFile(join(pkg, 'bin', 'replies'), '#!/bin/sh\necho []\n')
     const file = join(dir, 'distribution.mjs')
-    await writeFile(file, `export default [{ module: { name: 'replies', hooks: { 'run.skills': () => [{ name: 'reply', dir: ${JSON.stringify(pkg)}, command: 'replies' }] } } }]\n`)
+    await writeFile(file, `export default [{ module: { name: 'replies', hooks: {}, skills: { runSkills: () => [{ name: 'reply', dir: ${JSON.stringify(pkg)}, command: 'replies' }] } } }]\n`)
     const read = await pluginSkills(dir, undefined, { [DISTRIBUTION_ENV]: file })
     assert.deepEqual(read.skills, [{ name: 'reply', dir: pkg, plugin: 'replies', commands: [join(pkg, 'bin')] }])
   } finally {

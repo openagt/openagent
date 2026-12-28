@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 import { liftSkillRules, skillLink } from '@openagt/git-branches'
 import { sessionsHome, defineModule, type AppContext, type ProjectCleanup, type ProjectRef } from '@openagt/hooks'
+import { skillsOf } from '@openagt/skills/plugin'
 import { cleanup } from './cleanup.js'
 import { runsAlive } from './run-lock.js'
 import { localHost, type LocalHostDeps } from './host.js'
@@ -67,7 +68,7 @@ async function runFolders(): Promise<string[]> {
 async function removeOwnFiles(project: ProjectRef, app: AppContext): Promise<ProjectCleanup> {
   const outcome = await cleanup(project.dir)
   if (!outcome.ok) throw new Error(`a run is still working here (${outcome.runs.join(', ')}): stop it first`)
-  const given = await app.skills({ project }, { every: true })
+  const given = await skillsOf(app.hooks, { project }, { every: true })
   await liftSkillRules(project.dir, await Promise.all(given.map(skillLink)))
   return { removed: outcome.removed, kept: outcome.kept }
 }

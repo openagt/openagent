@@ -402,10 +402,10 @@ describe("a design's comments", () => {
         if (name === 'design') return design
         if (name === 'comments') return [ASKED, { ...OWED, at: [600, 400] }, { ...NOTE, at: [900, 600] }]
         if (name === 'reply') return { ok: true, comment: { ...OWED, replies: [{ by: { name: 'Ana Lee' }, at: '2026-12-12T11:00:00.000Z', text: String(input['text']) }] }, sent: 'run-1' }
+        if (name === 'people') return (input['emails'] as string[]).map(email => ({ email, login: 'ana', avatar: 'https://avatars.example/ana.png' }))
         return null
       },
       [{ id: 'run-1', status: 'done', startedAt: '2026-12-11T10:00:00.000Z', title: 'Cart page design' }],
-      { people: async (_projectId: string, emails: string[]) => emails.map(email => ({ email, login: 'ana', avatar: 'https://avatars.example/ana.png' })) },
     )
     renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, host)
     expect(await screen.findByRole('button', { name: 'Comments: 1 owed' })).toBeTruthy()

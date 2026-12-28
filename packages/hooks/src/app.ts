@@ -1,9 +1,8 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { UpdatedCommits } from './by.js'
-import type { GitAccess } from './account.js'
+import type { PackageHooks } from './loader.js'
 import type { ProjectRef } from './project.js'
-import type { GivenSkill } from './loader.js'
-import type { PullRequestRead, RunOptions, RunQuestion, RunSummary, SkillArgs } from './run.js'
+import type { PullRequestRead, RunOptions, RunQuestion, RunSummary } from './run.js'
 import type { Settings } from './settings.js'
 
 /** What a module's life in the app is given. */
@@ -19,12 +18,10 @@ export interface AppContext {
   readonly signal: AbortSignal
   /** Where the app answers on this computer, for a module's own process to call it at; none before the app started. */
   readonly url?: string
-  /** How git reaches `remote`, an https address, as one of the modules' accounts (`account.access`); none when no module has one for it. */
-  gitAccess(remote: string): Promise<GitAccess | undefined>
+  /** The modules on, for a package to call the functions they give it. */
+  readonly hooks: PackageHooks
   /** Tell the other modules the list of projects changed: what the module that keeps the list does. */
   readonly lifecycle: ProjectsLifecycle
-  /** The skills the modules give a run, as the app's `skills` answers them: with `every`, every module's, the plugins that are off too. */
-  skills(args: SkillArgs, opts?: { every?: boolean }): Promise<GivenSkill[]>
   /**
    * The runs of `project`, or with none the sessions with no project's, as every host the modules
    * give there lists them (`run.host`): a working run as it stands now. A host that cannot list

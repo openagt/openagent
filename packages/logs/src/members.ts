@@ -1,4 +1,5 @@
-import { noreplyEmail, sameLogin, teammateOf, type HostPerson, type Team } from '@openagt/hooks'
+import type { HostPerson } from '@openagt/git-branches/plugin'
+import { noreplyEmail, sameLogin, teammateOf, type Team } from '@openagt/hooks'
 import { sessionsOf, type SessionsDeps } from './sessions.js'
 
 // The people of the team this computer is shared by (Team mode), each with the sessions they started

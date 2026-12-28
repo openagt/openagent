@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { AppContext, AppLifecycle, ProjectRef } from '@openagt/hooks'
+import { skillsOf } from '@openagt/skills/plugin'
 import { cleanup } from './cleanup.js'
 
 /** How often the projects the plugin is on in are looked at again: one it was switched on in starts its scheduler, one it was switched off in stops it. */
@@ -106,7 +107,7 @@ export function schedulersLifecycle(deps: Partial<SchedulersDeps> = {}): AppLife
 async function switchOnPluginRows(project: ProjectRef, plugin: string, now: Date, app: AppContext): Promise<string[]> {
   const [{ skillSchedule }, { updateState, withSwitchedOn }, { RUN_SKILLS_DIR }] = await Promise.all([import('./schedule.js'), import('./state.js'), import('./names.js')])
   const names: string[] = []
-  for (const skill of (await app.skills({ project, options: {} })).filter(one => one.module === plugin)) {
+  for (const skill of (await skillsOf(app.hooks, { project, options: {} })).filter(one => one.module === plugin)) {
     const md = await readFile(join(typeof skill.dir === 'string' ? skill.dir : fileURLToPath(skill.dir), 'SKILL.md'), 'utf8').catch(() => undefined)
     if (md !== undefined) names.push(...skillSchedule(skill.name, md, RUN_SKILLS_DIR).commands.filter(command => !command.startsOff).map(command => command.name))
   }

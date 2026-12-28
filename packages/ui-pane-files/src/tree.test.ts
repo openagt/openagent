@@ -4,9 +4,10 @@ import { mkdtemp, rm, writeFile, unlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, test } from 'node:test'
+import type { GitBranchesPlugin } from '@openagt/git-branches/plugin'
 import type { RunSummary } from '@openagt/hooks'
 import type { RpcHost } from '@openagt/hooks/rpc'
-import { memorySettings, rpcHost, runSummary } from '@openagt/hooks/testing'
+import { fakeHooks, memorySettings, rpcHost, runSummary } from '@openagt/hooks/testing'
 import { readAgentFileContent, readAgentTree, resolveAgentFiles } from './tree.js'
 
 const SETTINGS = memorySettings()
@@ -31,7 +32,6 @@ const inCheckout = (path: string): RpcHost =>
   settings: SETTINGS,
   root,
   runs: async () => [run({ checkout: path })],
-  mergeCommit: async () => ({ pending: false }),
 })
 
 /** A pull request on a run's branch, as the git host answers it. */
@@ -43,11 +43,13 @@ function deps(agent: Said, prs: { value?: Pr[]; pending?: boolean } = {}): RpcHo
     settings: SETTINGS,
     root,
     runs: async () => [run(agent)],
-    mergeCommit: async (_branch, number) => {
-      if (prs.pending && prs.value === undefined) return { pending: true }
-      const pr = prs.value?.find(pr => pr.number === number)
-      return pr?.mergeCommit ? { pending: false, commit: pr.mergeCommit } : { pending: false }
-    },
+    hooks: fakeHooks<GitBranchesPlugin>({ 'git-branches': { accounts: {
+      mergeCommit: async (_dir, _branch, number) => {
+        if (prs.pending && prs.value === undefined) return { pending: true }
+        const pr = prs.value?.find(pr => pr.number === number)
+        return pr?.mergeCommit ? { pending: false, commit: pr.mergeCommit } : { pending: false }
+      },
+    } } }),
   })
 }
 
@@ -182,7 +184,7 @@ test('no checkout, no branch and no merge commit on this machine: gone', async (
 
 test('a run starting here, in a project with no remote, reads the project HEAD its checkout is made from; one running elsewhere is pending', async () => {
   const head = git(root, 'rev-parse', 'HEAD')
-  const unknown: RpcHost = rpcHost({ settings: SETTINGS, root, runs: async () => [], mergeCommit: async () => ({ pending: false }) })
+  const unknown: RpcHost = rpcHost({ settings: SETTINGS, root, runs: async () => [] })
   assert.deepEqual(await resolve(unknown), { source: 'starting', ref: head }, 'the page opened before the run wrote its record')
   assert.deepEqual(await resolve(deps({ status: 'working', computer: 'this-machine' })), { source: 'starting', ref: head }, 'recorded, its checkout not made yet')
   assert.deepEqual(await resolve(deps({ status: 'working', computer: 'other-machine', branch: 'agent-not-here' })), { source: 'pending' }, 'running elsewhere, its branch not here yet')
@@ -201,7 +203,7 @@ test('a run starting here, in a project with a remote, reads origin’s default 
   git(project, 'push', '-q', 'origin', 'main')
   git(project, 'checkout', '-q', '-b', 'my-feature')
   commit(project, 'unpushed', { 'secret.txt': 's\n' })
-  const host: RpcHost = rpcHost({ settings: SETTINGS, root: project, runs: async () => [], mergeCommit: async () => ({ pending: false }) })
+  const host: RpcHost = rpcHost({ settings: SETTINGS, root: project, runs: async () => [] })
   assert.deepEqual(await resolveAgentFiles(host, 'run-x', undefined, 'this-machine'), { source: 'starting', ref: shared })
 })
 
@@ -217,7 +219,7 @@ test('a run starting here whose record names the branch it starts from reads tha
   git(project, 'checkout', '-q', '-b', 'my-feature')
   const unpushed = commit(project, 'unpushed', { 'mine.txt': 'm\n' })
   const recorded = (record: Said): RpcHost =>
-  rpcHost({ settings: SETTINGS, root: project, runs: async () => [run(record)], mergeCommit: async () => ({ pending: false }) })
+  rpcHost({ settings: SETTINGS, root: project, runs: async () => [run(record)] })
   const from = (host: RpcHost) => resolveAgentFiles(host, 'run-x', undefined, 'this-machine')
   assert.deepEqual(await from(recorded({ status: 'working', computer: 'this-machine', base: 'my-feature' })), { source: 'starting', ref: unpushed })
   assert.deepEqual((await readAgentTree(project, { source: 'starting', ref: unpushed })), { source: 'starting', files: ['a.txt', 'mine.txt'] })
@@ -233,7 +235,6 @@ test('a checkout reclaimed since it was listed is no source: its branch is read,
     settings: SETTINGS,
     root,
     runs: async () => [run({ checkout: gone, ...record })],
-    mergeCommit: async () => ({ pending: false }),
   })
   assert.deepEqual(await resolve(withGone({ status: 'working', computer: 'this-machine' })), { source: 'pending' }, 'its record not caught up: it ended, it is not starting')
   git(root, 'branch', '-f', 'agent-reclaimed', 'HEAD')
