@@ -176,6 +176,12 @@ export async function startDemo(options: DemoOptions = {}): Promise<Demo> {
     return (text ? (JSON.parse(text) as { ret?: T }).ret : undefined) as T
   }
 
+  /** Call function `name` of the server part of the package `pkg`, in `project` or, with null, in none: what it answers, or why the call was refused. */
+  async function callPart<T>(pkg: string, name: string, project: string | null, input: object): Promise<T | { ok: false; error: string }> {
+    const called = await call<{ ok: true; output: T } | { ok: false; error: string }>(`${encodeURIComponent(pkg)}/${name}`, project, input)
+    return called.ok ? called.output : called
+  }
+
   // The updates it shows stay out until one is pressed, rather than go in by themselves after a minute.
   if (options.install) await call('setUpdateAutomatically', false)
 
@@ -200,7 +206,7 @@ export async function startDemo(options: DemoOptions = {}): Promise<Demo> {
     const projects = await call<Array<{ id: string }>>('onProjects').catch(() => [])
     for (const { id: project } of projects) {
       const working = (await call<ModuleAgent[]>('onModuleAgents', project).catch(() => [])).filter(agent => agent.status === 'running')
-      for (const agent of working) await call('sendStop', project, agent.id).catch(() => {})
+      for (const agent of working) await callPart('@openagt/sessions', 'stop', project, { agentId: agent.id }).catch(() => {})
       const deadline = Date.now() + 10_000
       while (Date.now() < deadline) {
         const still = (await call<ModuleAgent[]>('onModuleAgents', project).catch(() => [])).some(agent => agent.status === 'running')
@@ -229,8 +235,7 @@ export async function startDemo(options: DemoOptions = {}): Promise<Demo> {
 
   try {
     // As the Add-project dialog adds one: the projects module's own function.
-    const adding = await call<{ ok: true; output: { ok: boolean; error?: string } } | { ok: false; error: string }>(`${encodeURIComponent('@openagt/projects')}/addProject`, null, { path: shop })
-    const added = adding.ok ? adding.output : adding
+    const added = await callPart<{ ok: boolean; error?: string }>('@openagt/projects', 'addProject', null, { path: shop })
     if (!added.ok) throw new Error(`could not add the demo project: ${added.error}`)
     // It has on every plugin with a page of its own, so each page can be walked.
     for (const plugin of SHOP_PLUGINS) {
@@ -239,7 +244,7 @@ export async function startDemo(options: DemoOptions = {}): Promise<Demo> {
     }
     if (options.seed) {
       for (const { prompt, until } of SEEDED) {
-        const started = await call<{ ok: true; agentId: string } | { ok: false; error: string }>('sendStart', id, prompt, { options: { 'git-branches': { worksIn: 'branch' } } })
+        const started = await callPart<{ ok: true; agentId: string }>('@openagt/sessions', 'start', id, { prompt, options: { 'git-branches': { worksIn: 'branch' } } })
         if (!started.ok) throw new Error(`could not start "${prompt}": ${started.error}`)
         await waitAgent(started.agentId, until)
       }

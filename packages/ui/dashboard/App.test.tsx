@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { createElement, useContext, useEffect, useLayoutEffect, type ReactNode } from 'react'
 import { openMenu, phoneScreen } from './test-utils.js'
 import { defineUiModule, useModuleHost, useOpenAgentDown, usePolled, usePreferences, useSessionsAt, useWaiting, runName, type AgentMeta, type UiBannerProps, type UiCardProps, type UiPageProps, type UiView, type UiModuleDefinition, type UiOverviewStartProps, type UiSessionPagesProps } from './module/index.js'
+import type { UiSessions } from './module/session-pages.js'
 import { projectsChanged } from './lib/shell-projects.js'
 import { onRun } from './rpc/reads.js'
 import { forgetRemembered } from './lib/use-async.js'
@@ -143,8 +144,15 @@ function OverviewStart({ projectId, projectName, onPickProject, onStarted }: UiO
   )
 }
 
+/** A session started for a module's part: the call is written down, and answers what the test says. */
+const start: UiSessions['start'] = async (...args) => {
+  calls.push({ name: 'start', args })
+  return (await answers.get('start')?.(...args)) as Awaited<ReturnType<UiSessions['start']>>
+}
+const stop: UiSessions['stop'] = async () => ({ ok: true })
+
 /** Their module, this computer's. */
-const SESSION_PAGES = { package: '@openagt/sessions', url: moduleOf('__sessionPages', { 'ui.sessions': { Pages: SessionPages, OverviewStart } }), projects: [], computer: true }
+const SESSION_PAGES = { package: '@openagt/sessions', url: moduleOf('__sessionPages', { 'ui.sessions': { Pages: SessionPages, OverviewStart, start, stop } }), projects: [], computer: true }
 
 /** A session as the stand-in for the logs module lists it. */
 interface Listed {
@@ -205,7 +213,6 @@ function answerShell(brought: unknown[]): void {
   const modules = [...brought, SESSION_LIST, SESSION_PAGES]
   answers.clear()
   answers.set('onProjects', () => [PROJECT])
-  answers.set('onSessionDefaults', () => ({}))
   answers.set('onModules', () => modules)
   answers.set('onWaiting', () => ({ items: [], whole: [] }))
   haveRuns()
@@ -984,12 +991,12 @@ describe('module cards on the Overview (#1818)', () => {
       )
     }
     answerOverview([{ package: '@acme/queue', url: moduleModule('__starterCard', { place: 'overview.card', id: 'starter', label: 'starter', View: Starter }), projects: [PROJECT.id] }])
-    answers.set('sendStart', () => ({ ok: true, agentId: '9-r' }))
+    answers.set('start', () => ({ ok: true, agentId: '9-r' }))
     window.history.replaceState(null, '', '/')
     render(<App />)
     fireEvent.click(await screen.findByRole('button', { name: 'start and stay' }))
-    await waitFor(() => expect(calls.filter(call => call.name === 'sendStart')).toHaveLength(1))
-    expect(calls.find(call => call.name === 'sendStart')?.args.slice(0, 2)).toEqual([PROJECT.id, 'work the queue'])
+    await waitFor(() => expect(calls.filter(call => call.name === 'start')).toHaveLength(1))
+    expect(calls.find(call => call.name === 'start')?.args).toEqual([PROJECT.id, expect.objectContaining({ prompt: 'work the queue' })])
     expect(window.location.pathname).toBe('/')
     fireEvent.click(await screen.findByRole('button', { name: 'start and go' }))
     await waitFor(() => expect(window.location.pathname).toBe('/app/9-r'))
@@ -1002,7 +1009,7 @@ describe('module cards on the Overview (#1818)', () => {
       return createElement('button', { onClick: () => void host.startRun(projects[0]!.id, 'tidy up') }, 'start')
     }
     answerOverview([{ package: '@acme/queue', url: moduleModule('__goneStarterCard', { place: 'overview.card', id: 'starter', label: 'starter', View: Starter }), projects: [PROJECT.id] }])
-    answers.set('sendStart', () => ({ ok: true, agentId: '9-d' }))
+    answers.set('start', () => ({ ok: true, agentId: '9-d' }))
     const run = { id: '9-d', status: 'done', startedAt: '2026-07-19T16:05:44.756Z', updatedAt: '2026-07-19T16:06:21.000Z', intent: 'tidy up' }
     let listed: unknown[] = []
     answers.set('onRun', () => listed[0] ?? null)

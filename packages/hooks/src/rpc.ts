@@ -29,7 +29,7 @@ export interface RpcComputerHost {
   readonly caller?: TeamCaller
 }
 
-/** What a function of a project's module is handed: also the project it is called in, and where its runs have their work. */
+/** What a function called in a project is handed: also the project, and where its runs have their work. */
 export interface RpcHost extends RpcComputerHost {
   /** The project's folder: an absolute path. */
   root: string
@@ -73,9 +73,9 @@ export type RpcKind = 'read' | 'act'
 
 /**
  * One function of a module's server part: called with a JSON object, bounded in size
- * ({@link RpcOptions.maxInput}), its answer JSON. A project's module's is called in one project
- * (`RpcHost`); the input's `agentId`, when it has one, names the run the call is about. A module of
- * the computer's is called in none, and handed only what every function is (`RpcComputerHost`).
+ * ({@link RpcOptions.maxInput}), its answer JSON. Called in one project (`RpcHost`), the input's
+ * `agentId`, when it has one, names the run the call is about. One of a module of the computer's may
+ * be called in none too, and is then handed only what every function is (`RpcComputerHost`).
  */
 export interface RpcFunction<I extends object = object, O = unknown, H extends RpcComputerHost = RpcHost> extends RpcOptions {
   (host: H, input: I): Promise<O>
@@ -141,7 +141,7 @@ export function isLive(value: unknown): value is LiveFunction {
 }
 
 /**
- * The client a project's module's UI part calls its server part through, typed by the server file
+ * The client a module's UI part calls its server part through in a project, typed by the server file
  * itself (`RpcClient<typeof import('../src/server.js')>`): each of its functions by its name, called
  * in one project with its input, answering what it answers. Anything else the file exports is none.
  */
@@ -150,7 +150,7 @@ export type RpcClient<Server> = {
 }
 
 /**
- * The same for a module of the computer's, whose functions are called in no project: each with its
+ * The same for a module of the computer's, its functions called in no project: each with its
  * input alone. A function that needs a project (`RpcHost`) is none of it.
  */
 export type ComputerRpcClient<Server> = {

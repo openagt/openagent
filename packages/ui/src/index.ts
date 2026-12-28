@@ -15,7 +15,6 @@
 
 export type { AgentError, SessionInfo } from './agent-view.js'
 export type { Preferences } from './registry.js'
-export type { PublishPick } from './publish-levels.js'
 export type { AgentDoing, AgentMeta, AgentStatus } from './store/runs.js'
 export type { Activity } from './dashboard/activity.js'
 export type { DashboardData } from './dashboard/dashboard.js'

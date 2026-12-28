@@ -1,18 +1,18 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { withAgentLock } from './agent-locks.js'
+import { oneAtATime } from './one-at-a-time.js'
 
 const tick = (): Promise<void> => new Promise(resolve => setImmediate(resolve))
 
-test('withAgentLock serializes holders of the same checkout, in arrival order', async () => {
+test('oneAtATime runs those of one session in the order they came', async () => {
   const order: string[] = []
   let releaseFirst = (): void => {}
-  const first = withAgentLock('/tmp/a', async () => {
+  const first = oneAtATime('/tmp/a', async () => {
     order.push('first:start')
     await new Promise<void>(resolve => (releaseFirst = resolve))
     order.push('first:end')
   })
-  const second = withAgentLock('/tmp/a', async () => {
+  const second = oneAtATime('/tmp/a', async () => {
     order.push('second')
   })
   await tick()
@@ -23,14 +23,14 @@ test('withAgentLock serializes holders of the same checkout, in arrival order', 
   assert.deepEqual(order, ['first:start', 'first:end', 'second'])
 })
 
-test('different checkouts never contend', async () => {
+test('those of different sessions never wait for each other', async () => {
   const order: string[] = []
   let release = (): void => {}
-  const held = withAgentLock('/tmp/a', async () => {
+  const held = oneAtATime('/tmp/a', async () => {
     await new Promise<void>(resolve => (release = resolve))
     order.push('a')
   })
-  await withAgentLock('/tmp/b', async () => {
+  await oneAtATime('/tmp/b', async () => {
     order.push('b')
   })
   assert.deepEqual(order, ['b']) // b finished while a was still parked
@@ -40,27 +40,10 @@ test('different checkouts never contend', async () => {
 
 test('a failed holder surfaces its own error and does not poison the next one (#refuse-loudly)', async () => {
   await assert.rejects(
-    withAgentLock('/tmp/a', async () => {
+    oneAtATime('/tmp/a', async () => {
       throw new Error('teardown broke')
     }),
     /teardown broke/,
   )
-  assert.equal(await withAgentLock('/tmp/a', async () => 'ran'), 'ran')
-})
-
-test('the key is the resolved path, so spellings of one checkout contend', async () => {
-  const order: string[] = []
-  let release = (): void => {}
-  const held = withAgentLock('/tmp/a/.', async () => {
-    await new Promise<void>(resolve => (release = resolve))
-    order.push('held')
-  })
-  const waiter = withAgentLock('/tmp/a', async () => {
-    order.push('waiter')
-  })
-  await tick()
-  assert.deepEqual(order, [])
-  release()
-  await Promise.all([held, waiter])
-  assert.deepEqual(order, ['held', 'waiter'])
+  assert.equal(await oneAtATime('/tmp/a', async () => 'ran'), 'ran')
 })

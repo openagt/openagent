@@ -18,14 +18,14 @@ async function sent(call: () => Promise<unknown>): Promise<unknown> {
   return JSON.parse(init.body as string)
 }
 
-const check = rpc<(projectId: string, driver?: string) => Promise<null>>('onStartCheck')
+const check = rpc<(projectId: string, agentId?: string) => Promise<null>>('onSessionMenu')
 
 test('a trailing argument left out is not sent', async () => {
   expect(await sent(() => check('p1', undefined))).toEqual(['p1'])
 })
 
 test('a trailing argument given is sent', async () => {
-  expect(await sent(() => check('p1', 'codex'))).toEqual(['p1', 'codex'])
+  expect(await sent(() => check('p1', 'a1'))).toEqual(['p1', 'a1'])
 })
 
 test('the lines a stream brings before anyone listens are handed over, in order, once someone does', async () => {
@@ -75,7 +75,7 @@ test('a read sent on a connection that went away without a word is given up afte
     expect(isUnreachable(await read)).toBe(true)
     // Asked together, in one request: each is given up the same way.
     expect((await two).map(isUnreachable)).toEqual([true, true])
-    const change = rpc<() => Promise<null>>('sendStart')()
+    const change = rpc<() => Promise<null>>('sendStartedAgain')()
     await vi.advanceTimersByTimeAsync(READ_MOST_MS * 2)
     const init = (unanswered.mock.calls.at(-1) as unknown as [string, RequestInit])[1]
     expect(init.signal ?? null).toBeNull()
@@ -88,7 +88,7 @@ test('a read sent on a connection that went away without a word is given up afte
 test('a change that meets OpenAgent restarting is made again until OpenAgent is back, and is given up after CHANGE_BACK_MS, at once on a device that is offline (#3097)', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
   try {
-    const change = rpc<() => Promise<string>>('sendStart')
+    const change = rpc<() => Promise<string>>('sendStartedAgain')
     // Back after two asks: the third is answered, and the press never fails.
     let asks = 0
     vi.stubGlobal('fetch', vi.fn(async () => (++asks < 3 ? Promise.reject(new TypeError('Failed to fetch')) : new Response(JSON.stringify({ ret: 'done' })))))
@@ -157,7 +157,7 @@ describe('a question the parts of a page each ask at once is asked once', () => 
   }
   const projects = rpc<() => Promise<{ n: number; list: number[] }>>('onProjects')
   const agents = rpc<(projectId: string) => Promise<{ n: number; list: number[] }>>('onRun')
-  const stop = rpc<(projectId: string, agentId: string) => Promise<unknown>>('sendStop')
+  const stop = rpc<(projectId: string, agentId: string) => Promise<unknown>>('sendStartedAgain')
   const repos = rpc<(projectId: null, input: object) => Promise<unknown>>(`${encodeURIComponent('@openagt/projects')}/repos`)
   const addProject = rpc<(projectId: null, input: object) => Promise<unknown>>(`${encodeURIComponent('@openagt/projects')}/addProject`)
 

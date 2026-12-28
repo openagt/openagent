@@ -6,7 +6,7 @@ import { openMenu } from '../../../../ui/dashboard/module/testing.js'
 import { COMPACTS_NEXT } from './ContextCaps.js'
 
 const stopTask = vi.hoisted(() => vi.fn(async (..._args: unknown[]) => ({ ok: true })))
-vi.mock('../../../../ui/dashboard/rpc/control.js', () => ({ stopTask }))
+vi.mock('../../parts/server.js', () => ({ projectSessions: { stopTask } }))
 
 const { ActivityPanel } = await import('./ActivityPanel.js')
 
@@ -108,7 +108,7 @@ describe("a session's Activity panel", () => {
     expect(within(part('Background tasks')).getAllByRole('button', { name: /^Stop / }).map(button => button.getAttribute('aria-label'))).toEqual(['Stop Count README lines', 'Stop pnpm test'])
     fireEvent.click(within(part('Background tasks')).getByRole('button', { name: 'Stop Count README lines' }))
     fireEvent.click(within(part('Background tasks')).getByRole('button', { name: 'Stop pnpm test' }))
-    expect(stopTask.mock.calls).toEqual([['p1', 'r1', 'aac4'], ['p1', 'r1', 't1']])
+    expect(stopTask.mock.calls).toEqual([['p1', { agentId: 'r1', task: 'aac4' }], ['p1', { agentId: 'r1', task: 't1' }]])
   })
 
   test("its Changes hold the modules' rows, told the session's work", () => {

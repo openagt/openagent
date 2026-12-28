@@ -1,6 +1,6 @@
 import { useCallback, useSyncExternalStore } from 'react'
 import type { RunOptions } from '@openagt/hooks'
-import type { PublishPick } from '@openagt/ui/module'
+import type { PublishPick } from '../../../src/publish-levels.js'
 
 // What was picked under the launcher's box for the session about to start, over what its profile
 // starts one with (#3072): that session's alone. Kept until it starts, for this page's life, so the

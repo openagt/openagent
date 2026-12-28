@@ -1,5 +1,5 @@
 import { Code, FolderOpen } from 'lucide-react'
-import { sendOpenInApp } from '../rpc/control.js'
+import { sendOpenInApp } from '../rpc/projects.js'
 import { useAction } from '../lib/use-action.js'
 import { PreferredEditorItems } from './PreferredEditorItems.js'
 import { DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger } from './ui/dropdown-menu.js'

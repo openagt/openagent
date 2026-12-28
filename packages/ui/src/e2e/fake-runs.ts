@@ -6,7 +6,7 @@
 import { spawn } from 'node:child_process'
 import { appendFileSync } from 'node:fs'
 import { appendInbox, promptLines, takeInbox, type DriverModel, type RunAgent } from '@openagt/agent-driver'
-import { localHost, waitingPath, type SpawnedResume, type SpawnedRun } from '@openagt/sessions'
+import { sessionsHere, waitingPath, type SpawnedResume, type SpawnedRun } from '@openagt/sessions'
 import { AGENT_ID_ENV, sessionsHomeOf } from '@openagt/hooks'
 import type { Sessions } from '../sessions.js'
 import { FAKE_RUN } from './fixture.js'
@@ -76,7 +76,7 @@ function pick<T extends object, K extends keyof T>(from: T, keys: readonly K[]):
 
 /** This computer's sessions with their runs scripted: nothing stands in the way of a run, which needs no coding agent's CLI and no login. */
 export function scriptedSessions(): Sessions {
-  return localHost({ spawnRun, spawnResume, ready: async () => ({ problems: [], warnings: [] }), loginFor: async () => undefined })
+  return sessionsHere({ spawnRun, spawnResume, ready: async () => ({ problems: [], warnings: [] }), loginFor: async () => undefined })
 }
 
 const LEVELS = ['low', 'medium', 'high', 'xhigh', 'max'].map(id => ({ id }))

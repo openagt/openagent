@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Loader2 } from 'lucide-react'
-import { cn, stopTask, Tooltip, TooltipContent, TooltipTrigger } from '@openagt/ui/module'
+import { cn, Tooltip, TooltipContent, TooltipTrigger } from '@openagt/ui/module'
+import { projectSessions } from '../../parts/server.js'
 
 // The ■ on one task of a working run, as Claude Code on the web has it on each row of its
 // Background tasks: a command its agent left in the background, or a subagent. It stops that one
@@ -19,7 +20,7 @@ export function StopTask({ projectId, agentId, task, name, className }: { projec
   const press = async () => {
     setStopping(true)
     setRefused(null)
-    const said = await stopTask(projectId, agentId, task).catch((err: unknown) => ({ ok: false as const, error: err instanceof Error ? err.message : String(err) }))
+    const said = await projectSessions.stopTask(projectId, { agentId, task }).catch((err: unknown) => ({ ok: false as const, error: err instanceof Error ? err.message : String(err) }))
     if (!said.ok) {
       setStopping(false)
       setRefused(said.error)

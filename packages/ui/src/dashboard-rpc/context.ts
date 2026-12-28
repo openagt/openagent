@@ -1,20 +1,12 @@
-import { readRun, readRuns, type AgentMeta } from '../store/index.js'
+import { readRuns, type AgentMeta } from '../store/index.js'
 import type { Sessions } from '../sessions.js'
 import { SESSIONS_ID } from '../project-address.js'
 import { defaultProjectsProvider, type ProjectsProvider } from '../dashboard/projects.js'
 import type { PreferencesStore } from '../registry.js'
 import type { Updater } from '../update/updater.js'
 import type { ProjectStateReader } from '../project-state.js'
-import type { StartAgentOptions, StartAgentResult, StartedInResult } from '../dashboard/types.js'
+import type { StartedInResult } from '../dashboard/types.js'
 import type { ProjectRef, RunRef } from '@openagt/hooks'
-
-/** Wired by the daemon so `sendStart` can reach the daemon's own `startAgent` closure. */
-export type StartAgentHandler = (
-  prompt: string,
-  options: StartAgentOptions,
-  projectId?: string,
-) => StartAgentResult | Promise<StartAgentResult>
-
 
 /** Wired by the daemon so `sendStartedAgain` can find or add the project a second `openagent` was started in. */
 export type StartedInHandler = (folder: string) => StartedInResult | undefined | Promise<StartedInResult | undefined>
@@ -29,9 +21,8 @@ export type StartedInHandler = (folder: string) => StartedInResult | undefined |
  * degradation matrix. There is one host now, and it wires all of it.
  */
 export interface DashboardContext {
-  startAgent: StartAgentHandler
   startedIn: StartedInHandler
-  /** This computer's sessions: what every start, stop, message and read of one goes through. */
+  /** This computer's sessions, as the dashboard reads them, and a module's press says a line to one. */
   sessions: Sessions
   /** The user-preferences store (#410), over the registry file. */
   preferences: PreferencesStore
@@ -115,13 +106,7 @@ export function contextRuns(project: { id: string; name: string; path: string } 
   return readRuns(contextSessions(), project ? { id: project.id, name: project.name, dir: project.path } : undefined)
 }
 
-/** One run of a project by their ids; none for a project not on the list, or a run that is not there. */
-export async function contextRun(projectId: string, agentId: string): Promise<AgentMeta | undefined> {
-  const at = await contextProject(projectId)
-  return at ? readRun(contextSessions(), at.project, agentId) : undefined
-}
-
-/** This computer's sessions: what every start, stop, message and read of one goes through. */
+/** This computer's sessions. */
 export function contextSessions(): Sessions {
   return fromContext('sessions')
 }
@@ -141,11 +126,6 @@ export function contextProjectState(): ProjectStateReader {
   return fromContext('projectState')
 }
 
-
-/** The daemon's own `startAgent`, so a start from the dashboard is the same start the CLI makes. */
-export function contextStartAgent(): DashboardContext['startAgent'] {
-  return fromContext('startAgent')
-}
 
 /** Find or add the project a second `openagent` was started in (#2141), which only the daemon can do. */
 export function contextStartedIn(): DashboardContext['startedIn'] {

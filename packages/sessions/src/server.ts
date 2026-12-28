@@ -1,5 +1,9 @@
 import { act, read, type RpcComputerHost, type RpcHost } from '@openagt/hooks/rpc'
-import { callerEnv, sessionsHome, NAME_RUNS, ROOM_AGAIN_PROMPT } from '@openagt/hooks'
+import { callerEnv, sessionsHome, NAME_RUNS, ROOM_AGAIN_PROMPT, type ProfileOptions, type RunOptions } from '@openagt/hooks'
+import { deleteSession, messageSession, sendMessageNow, stopSession, stopSessionTask, withdrawMessage, type Done, type SessionMessage } from './acts.js'
+import { sessionsHere } from './engine/here.js'
+import { profileStart, projectRemote, startCheck as startCheckHere, startPlace, startSession, type ProjectRemote, type SessionStart, type SessionStarted, type StartPlace } from './start.js'
+import type { PublishPick } from './publish-levels.js'
 import { defaultFirst } from './profile-agent.js'
 import { codingAgents } from './agents.js'
 import { IMAGE_CALL_INPUT } from './image-address.js'
@@ -18,13 +22,15 @@ import { leftRunning as leftRunningHere, stopLeft, type LeftRead, type LeftRun, 
 import { agentStates, installAgent, type AgentState } from './setup.js'
 import { updatesHere, type AgentUpdate, type AgentUpdateResult } from './updates.js'
 
-// sessions' server part (`@openagt/hooks/rpc`), called in no project, since what it reads is
-// this computer's (but for a run its usage limit stopped, read in its project): the coding agents with their models, the
-// accounts each agent's runs take (what the command's reads answer: the accounts card changes them
-// through the command, as an agent does), how full the account is against its boundary, what each
-// agent needs to run here, and its newer versions; the images a message box keeps for its message;
-// what sessions left running here, and a disk almost full (#2608).
+// sessions' server part (`@openagt/hooks/rpc`). In a project, or in the sessions with none: what its
+// pages do to a session (start, message, stop, delete: `start.ts`, `acts.ts`), and whether one was
+// stopped by its usage limit. In no project, since what it reads is this computer's: the coding agents
+// with their models, the accounts each agent's runs take (what the command's reads answer: the accounts
+// card changes them through the command, as an agent does), how full the account is against its
+// boundary, what each agent needs to run here, and its newer versions; the images a message box keeps
+// for its message; what sessions left running here, and a disk almost full (#2608).
 
+export type { Done, ProjectRemote, SessionMessage, SessionStart, SessionStarted, StartPlace }
 export type { AgentDefaults, AgentModels, AgentState, AgentUpdate, AgentUpdateResult, LimitStop, LeftRead, LeftRun, LowDisk }
 
 /** A coding agent, as every page that shows or offers one names it: what it says of itself, and its models, or why it lists none. */
@@ -129,6 +135,42 @@ export const keepImage = act(async (_host: RpcComputerHost, input: { type: strin
 }, { maxInput: IMAGE_CALL_INPUT })
 
 const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/
+
+/** The most a call that carries a person's words takes, as JSON: a prompt may have a whole log pasted in it. */
+const WORDS_CALL_INPUT = 5 * 1024 * 1024
+
+/** Start a session on the picks made for it: its id, or why there is none: `start`. */
+export const start = act((host: RpcHost, input: SessionStart): Promise<SessionStarted> => startSession(sessionsHere(), host, input), { maxInput: WORDS_CALL_INPUT })
+
+/** What would stop a session on these picks, asked before its start: `startCheck`. */
+export const startCheck = read((host: RpcHost, input: { options?: RunOptions }) => startCheckHere(sessionsHere(), host, input))
+
+/** Where a session on these picks would work, or null where there is nothing to say of it: `worksIn`. */
+export const worksIn = read((host: RpcHost, input: { options?: RunOptions; publish?: PublishPick }): Promise<StartPlace | null> => startPlace(sessionsHere(), host, input))
+
+/** What a session on the profile `profile` starts with, Default where none is named: what its box shows as picked where the session picks nothing: `profileDefaults`. */
+export const profileDefaults = read((host: RpcComputerHost, input: { profile?: string }): Promise<ProfileOptions> => profileStart(host, typeof input.profile === 'string' ? input.profile : undefined))
+
+/** Where the project's sessions can publish their work: `remote`. */
+export const remote = read((host: RpcHost, _input: object): Promise<ProjectRemote> => projectRemote(host.root))
+
+/** Say something to a session, which goes on with it: `message`. */
+export const message = act((host: RpcHost, input: SessionMessage): Promise<Done> => messageSession(sessionsHere(), host, input), { maxInput: WORDS_CALL_INPUT })
+
+/** Take back a message a session has not read yet: `withdraw`. */
+export const withdraw = act((host: RpcHost, input: { agentId: string; id: string }): Promise<Done> => withdrawMessage(sessionsHere(), host, input))
+
+/** Have a session read a message at its next step, or with no `id` every one it was handed: `sendNow`. */
+export const sendNow = act((host: RpcHost, input: { agentId: string; id?: string }): Promise<Done> => sendMessageNow(sessionsHere(), host, input))
+
+/** Stop a session where it is; a message goes on with it: `stop`. */
+export const stop = act((host: RpcHost, input: { agentId: string }): Promise<Done> => stopSession(sessionsHere(), host, input.agentId))
+
+/** Stop one task of a session, which goes on without it: `stopTask`. */
+export const stopTask = act((host: RpcHost, input: { agentId: string; task: string }): Promise<Done> => stopSessionTask(sessionsHere(), host, input))
+
+/** Delete a session that is not working, its record and its checkout with it: `remove`. */
+export const remove = act((host: RpcHost, input: { agentId: string }): Promise<Done> => deleteSession(sessionsHere(), host, input.agentId))
 
 /** Whether the run `agentId` of the project was stopped by its coding agent's usage limit, when the limit resets, and the account with room now: `limitStop`. */
 export const limitStop = read(async (host: RpcHost, input: { agentId: string }): Promise<LimitStop | null> => {

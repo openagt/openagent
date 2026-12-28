@@ -1,5 +1,5 @@
-import { AutoMenu, autoSaid, Button, cn, DaemonDown, IN_FOLDER, isPublishPick, keepDraft, keepDraftAttachments, keptDraft, keptDraftAttachments, overlayOpen, pressed, sendMessage, SESSIONS_ID, shortcut, Tooltip, TooltipContent, TooltipTrigger, untilReached, useAction, useAutoLevels, useIsMobile, type ControlBox, type PublishPick } from '@openagt/ui/module'
-import { useStop } from '@openagt/sessions/parts'
+import { Button, cn, DaemonDown, keepDraft, keepDraftAttachments, keptDraft, keptDraftAttachments, overlayOpen, pressed, SESSIONS_ID, shortcut, Tooltip, TooltipContent, TooltipTrigger, untilReached, useAction, useIsMobile, type ControlBox } from '@openagt/ui/module'
+import { AutoMenu, autoSaid, IN_FOLDER, useAutoLevels, useStop } from '@openagt/sessions/parts'
 import { useContext, useEffect, useRef, useState, type MutableRefObject, type ReactNode } from 'react'
 import { Loader2 } from 'lucide-react'
 import { IN_BOX } from '../lib/in-box.js'
@@ -7,7 +7,9 @@ import { Composer, type ComposerHandle } from './Composer.js'
 import { keepSentPick, sentOptions, useNextOptions, useRecordedOptions } from '../lib/next-options.js'
 import { useSessionDefaults } from '../lib/session-defaults.js'
 import { splitAttachments } from '../lib/attachments.js'
-import { useProjectLauncher } from '../lib/use-project-launcher.js'
+import { useProjectRemote } from '../lib/use-project-remote.js'
+import { projectSessions } from '../../parts/server.js'
+import { isPublishPick, type PublishPick } from '../../../src/publish-levels.js'
 import { promptWithContext, type ContextSet } from '../lib/use-context-set.js'
 import { worksInFolder, type RunOptions } from '@openagt/hooks'
 
@@ -38,7 +40,7 @@ export interface QueuedMessage {
 // are all said by the chat, and a question by its panel. Under it, at the right, its pull requests
 // or the step that waits (NextStep).
 //
-// A send is always the same call, `sendMessage`: the person's words, the next prompt of the same
+// A send is always the same call, `message`: the person's words, the next prompt of the same
 // conversation (#1774). What happens to them is the daemon's side of it: a run that is working
 // reads them at its next step (Send now, Enter) or when its turn ends (Queue, ⌘Enter), as Claude
 // Code's chat does — two presses beside each other while the agent works, so queuing is found
@@ -157,9 +159,9 @@ export function AgentComposer({
   // goes back to what the record says at once: a resume that fails before its run records the new
   // level keeps the old one, which must not read as changed.
   // Picked back to what the record says, there is nothing to send.
-  const launcher = useProjectLauncher(projectId)
+  const remote = useProjectRemote(projectId)
   // The levels offered, as the launcher's: every one with no project, the session's copies of repos being wherever each is.
-  const autoProject = projectId !== SESSIONS_ID && launcher ? { id: projectId, name: projectId, ...(launcher.remote ? { remote: launcher.address ?? 'origin' } : {}) } : undefined
+  const autoProject = projectId !== SESSIONS_ID && remote ? { id: projectId, name: projectId, ...(remote.remote ? { remote: remote.address ?? 'origin' } : {}) } : undefined
   const allLevels = useAutoLevels(projectId, autoProject)
   // One in the project's own folder stays there, and has no branch to take its work further: the folder is its only pick.
   const inFolder = worksInFolder(options)
@@ -191,12 +193,7 @@ export function AgentComposer({
     const id = crypto.randomUUID()
     const went = next !== null ? sentOptions(next, kept) : undefined
     const extras = { ...splitAttachments(attachments), ...(went !== undefined ? { options: went } : {}) }
-    // To an ended run, the level goes only when one was picked, and how it is sent only with images, files or changed options.
-    const send = () => {
-      if (wasLive) return sendMessage(projectId, text, agentId, picked, { id, ...(later ? { later } : {}), ...extras })
-      if (Object.keys(extras).length > 0) return sendMessage(projectId, text, agentId, picked, extras)
-      return picked !== null ? sendMessage(projectId, text, agentId, picked) : sendMessage(projectId, text, agentId)
-    }
+    const send = () => projectSessions.message(projectId, { agentId, text, ...(picked !== null ? { publish: picked } : {}), ...(wasLive ? { id } : {}), ...(wasLive && later ? { later } : {}), ...extras })
     // Sent is sent: one that meets OpenAgent restarting goes once it is back, also after the page was left.
     const outcome = await run(
       () => untilReached(send),

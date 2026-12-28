@@ -171,14 +171,13 @@ export async function runCli(argv: string[], opts: CliOptions): Promise<number> 
  * (SIGINT/SIGTERM).
  */
 async function runForegroundDaemonCmd(args: CliArgs, io: CliIO, { sessions, updates }: Pick<CliOptions, 'sessions' | 'updates'>): Promise<number> {
-  const cwd = process.cwd()
   const port = args.port ?? DEFAULT_DAEMON_PORT
   // The folder this was typed in, handed over: the modules make it a project when it is in a repository.
-  const project = cwd
+  const project = process.cwd()
   let ended: Awaited<ReturnType<typeof runDaemon>>
   try {
     let url = ''
-    ended = await runDaemon(cwd, {
+    ended = await runDaemon({
       port,
       sessions: await sessions(),
       ...(updates ? { updates } : {}),

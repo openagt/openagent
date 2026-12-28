@@ -1,12 +1,8 @@
 import { GitMerge } from 'lucide-react'
 import type { WorksIn } from '@openagt/hooks'
 import type { UiProject } from '@openagt/hooks/ui'
-import type { PublishPick } from '../../src/client.js'
-import { pickIn } from '../../src/client.js'
-import { useMountedModules } from '../lib/use-modules.js'
-import { onIn } from './Places.js'
-import { SetupRow } from './SessionSetup.js'
-import { Segmented } from './ui/segmented.js'
+import { Segmented, SetupRow, useOptionsAt } from '@openagt/ui/module'
+import { pickIn, type PublishPick } from '../../src/publish-levels.js'
 
 /** A level of the menu: its pick, and what the menu says of it. */
 export interface AutoLevel {
@@ -15,7 +11,7 @@ export interface AutoLevel {
   description?: string | undefined
 }
 
-/** The menu's first line, the shell's own: no level, so nothing is added to the message. */
+/** The menu's first line, no module's: no level, so nothing is added to the message. */
 const OFF: AutoLevel = { id: 'nothing', label: 'Off', description: 'Adds nothing to your message. The agent decides, and usually commits.' }
 
 /**
@@ -32,8 +28,7 @@ const FOLDER: AutoLevel = { id: 'folder', label: 'Project’s folder', descripti
  * for any project.
  */
 export function useAutoLevels(projectId?: string, project?: UiProject): AutoLevel[] {
-  const options = useMountedModules().options['composer.auto']
-  const modules = options.filter(option => onIn(option, projectId) && (option.offered?.(project) ?? true)).map((option): AutoLevel => ({ id: option.id as PublishPick, label: option.label, description: option.description }))
+  const modules = useOptionsAt('composer.auto', projectId).flatMap(({ option }): AutoLevel[] => ((option.offered?.(project) ?? true) ? [{ id: option.id as PublishPick, label: option.label, description: option.description }] : []))
   return [OFF, ...modules]
 }
 

@@ -1,20 +1,20 @@
-import { sendStart, useAction } from '@openagt/ui/module'
+import { useAction } from '@openagt/ui/module'
+import type { SessionStart } from '../../../src/server.js'
+import { projectSessions } from '../../parts/server.js'
 
-type StartArgs = Parameters<typeof sendStart>
-
-// Starting a run, for every surface that does (the launcher, the onboarding checklist): the
-// computer's sessions answer the new run's id, or say in words why there is none, and neither
-// surface hand-rolls the busy/error/finally scaffold useAction owns.
+// Starting a session from the box: this computer's sessions answer the new session's id, or say in
+// words why there is none, and the box does not hand-roll the busy/error/finally scaffold useAction
+// owns.
 export function useStartAgent(): {
   busy: boolean
   error: string | null
   reset: () => void
-  /** Start the run; resolves with its id, or `undefined` (error state set). */
-  start: (projectId: string, text: string, options?: StartArgs[2], fallback?: string) => Promise<{ agentId: string } | undefined>
+  /** Start the session; resolves with its id, or `undefined` (error state set). */
+  start: (projectId: string, prompt: string, picks?: Omit<SessionStart, 'prompt'>) => Promise<{ agentId: string } | undefined>
 } {
   const { busy, error, reset, run } = useAction()
-  const start = async (projectId: string, text: string, options: StartArgs[2] = {}, fallback = 'Failed to start the agent.') => {
-    const outcome = await run(() => sendStart(projectId, text, options), fallback)
+  const start = async (projectId: string, prompt: string, picks: Omit<SessionStart, 'prompt'> = {}) => {
+    const outcome = await run(() => projectSessions.start(projectId, { ...picks, prompt }), 'Failed to start the agent.')
     return outcome.ok ? outcome.value : undefined
   }
   return { busy, error, reset, start }

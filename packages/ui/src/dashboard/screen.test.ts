@@ -136,7 +136,7 @@ test('only a screen on this computer\'s own loopback is called, at its own two p
     'http://example.com/?t=abc',
     'http://localhost:5123/?t=abc',
     'http://127.0.0.1/?t=abc',
-    'http://127.0.0.1:5123/_rpc/sendStart?t=abc',
+    'http://127.0.0.1:5123/_rpc/onProjects?t=abc',
     'http://127.0.0.1:5123@example.com/?t=abc',
     'http://user:pass@127.0.0.1:5123/?t=abc#x',
     'file:///etc/passwd',

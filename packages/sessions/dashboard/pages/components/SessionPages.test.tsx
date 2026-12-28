@@ -57,7 +57,6 @@ beforeEach(() => {
   answers.set(`${SESSIONS}/agents`, () => ({ ok: true, output: [] }))
   answers.set(`${SESSIONS}/naming`, () => ({ ok: true, output: true }))
   answers.set('onPreferences', () => ({}))
-  answers.set('onSessionDefaults', () => ({}))
 })
 afterEach(() => {
   cleanup()

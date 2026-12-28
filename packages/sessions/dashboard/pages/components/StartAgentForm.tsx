@@ -2,12 +2,15 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { CircleAlert, TriangleAlert } from 'lucide-react'
 import type { Attention, RunOptions } from '@openagt/hooks'
-import { attentionKey, AutoMenu, autoPickIn, autoSaid, Button, cn, InlineMarkdown, keepDraft, keepDraftAttachments, levelsWithFolder, onStartCheck, RunSetupSteps, SESSIONS_ID, shortcut, stashPendingDraft, useAttention, useAutoLevels, useIsMobile, useLoaded, usePreferences, type ProjectSummary, type PublishPick, type StartPicks } from '@openagt/ui/module'
+import { attentionKey, Button, cn, InlineMarkdown, keepDraft, keepDraftAttachments, RunSetupSteps, SESSIONS_ID, shortcut, stashPendingDraft, useAttention, useIsMobile, useLoaded, usePreferences, type ProjectSummary, type StartPicks } from '@openagt/ui/module'
+import { AutoMenu, autoPickIn, autoSaid, levelsWithFolder, useAutoLevels } from '@openagt/sessions/parts'
+import type { PublishPick } from '../../../src/publish-levels.js'
+import { projectSessions } from '../../parts/server.js'
 import { useWorksIn } from '../lib/use-works-in.js'
 import { useLauncherPicks } from '../lib/launcher-picks.js'
 import { useSessionDefaults } from '../lib/session-defaults.js'
 import { useStartAgent } from '../lib/use-start-agent.js'
-import { useProjectLauncher } from '../lib/use-project-launcher.js'
+import { useProjectRemote } from '../lib/use-project-remote.js'
 
 import { promptWithContext } from '../lib/use-context-set.js'
 import { splitAttachments } from '../lib/attachments.js'
@@ -16,7 +19,7 @@ import { Composer, type ComposerHandle } from './Composer.js'
 
 
 // Start a run in the selected project (#405): a free-text box, where `/` lists the project's
-// commands, and Start (posted over `sendStart`), which the daemon hands to this computer's
+// commands, and Start (the server part's `start`), which hands it to this computer's
 // sessions. The editor + control row are the shared Composer (#721); this form owns the submit.
 // What would stop the run (a coding agent not installed or logged out) is said before the Start,
 // from the sessions' own check. What a press fixes is a step, as a module's item about the run says it in the check's place (connecting
@@ -84,7 +87,7 @@ export function StartAgentForm({
     composerRef.current?.focus()
   }, [refused, busy])
   const preferences = usePreferences()
-  const launcher = useProjectLauncher(projectId)
+  const origin = useProjectRemote(projectId)
   const noProject = projectId === SESSIONS_ID
   // What was picked for this session alone, and what its profile starts it with where nothing was.
   const [{ options, publish }, setPicks] = useLauncherPicks(projectId)
@@ -114,11 +117,11 @@ export function StartAgentForm({
   const placed = worksIn !== undefined
   const attention = useAttention(projectId, placed ? asked : undefined, fixed)
   // A project with no remote can publish nothing: its picks stop at the commit.
-  const remote = launcher?.remote ?? true
-  // The project as a place is given it, once the launcher is read: whether it has a remote is what a
+  const remote = origin?.remote ?? true
+  // The project as a place is given it, once its remote is read: whether it has a remote is what a
   // module tells its levels by. With no project the level is for the session's copies of repos,
   // whatever host each is on: every level is offered.
-  const autoProject = !noProject && launcher ? { id: projectId, name: projectName ?? projectId, ...(remote ? { remote: launcher.address ?? 'origin' } : {}) } : undefined
+  const autoProject = !noProject && origin ? { id: projectId, name: projectName ?? projectId, ...(remote ? { remote: origin.address ?? 'origin' } : {}) } : undefined
   const moduleLevels = useAutoLevels(projectId, autoProject)
   const levels = folderOffered ? levelsWithFolder(moduleLevels) : moduleLevels
   const publishPick = autoPickIn(chosen, levels, place)
@@ -133,7 +136,7 @@ export function StartAgentForm({
   // The check's lines a module's item about the run says in its own words, with its press: said once, as the item ("Connect GitHub").
   const answered = new Set((attention ?? []).flatMap(item => (item.kind === 'setup' && item.scope === 'run' && item.problem !== undefined ? [item.problem] : [])))
   const fixes = useTimesFewer(runItems)
-  const readiness = useLoaded(defaults && placed ? () => onStartCheck(projectId, asked) : null, null, [projectId, JSON.stringify(asked), JSON.stringify(defaults), placed, fixes])
+  const readiness = useLoaded(defaults && placed ? () => projectSessions.startCheck(projectId, { options: asked }) : null, null, [projectId, JSON.stringify(asked), JSON.stringify(defaults), placed, fixes])
   // What the menu button's hover says of the form's own row with the menu shut; the modules' rows say theirs.
   const setupSaid = autoSaid(publishPick, levels)
 

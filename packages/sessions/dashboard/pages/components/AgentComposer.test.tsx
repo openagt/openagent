@@ -5,9 +5,9 @@ import type { RunOptions } from '@openagt/hooks'
 // The two writes this component makes: what the person says to the run, and the slot's Stop (#1455).
 const sendMessage = vi.hoisted(() => vi.fn())
 const sendStop = vi.hoisted(() => vi.fn())
-vi.mock('../../../../ui/dashboard/rpc/control.js', () => ({ sendMessage, sendStop }))
+vi.mock('../../parts/server.js', () => ({ sessionsServer: { agents: async () => [], naming: async () => true, profileDefaults: async () => ({}) }, projectSessions: { message: sendMessage, stop: sendStop } }))
 // The "Auto" menu is tested on its own; here a stand-in says the pick it shows and offers a pick.
-vi.mock('../../../../ui/dashboard/components/AutoMenu.js', () => ({
+vi.mock('../../parts/AutoMenu.js', () => ({
   autoSaid: (publish: string, _levels: unknown, target?: { into: string }) => `auto ${publish}${target ? ` → ${target.into}` : ''}`,
   useAutoLevels: () => [],
   IN_FOLDER: [{ id: 'folder', label: 'Project’s folder' }],
@@ -20,7 +20,7 @@ vi.mock('../../../../ui/dashboard/components/AutoMenu.js', () => ({
     </span>
   ),
 }))
-vi.mock('../lib/use-project-launcher.js', () => ({ useProjectLauncher: () => ({ gitHost: true, remote: true }) }))
+vi.mock('../lib/use-project-remote.js', () => ({ useProjectRemote: () => ({ remote: true }) }))
 
 // The Composer is exercised by its own tests; here it only has to hand back a submit and report
 // the props this component sets on it.
@@ -201,7 +201,7 @@ describe('AgentComposer slot control (#1455)', () => {
     renderComposer({ agentId: 'run-stopped' })
     const stop = screen.getByRole('button', { name: 'Stop agent' })
     fireEvent.click(stop)
-    await waitFor(() => expect(sendStop).toHaveBeenCalledWith('p1', 'run-stopped'))
+    await waitFor(() => expect(sendStop).toHaveBeenCalledWith('p1', { agentId: 'run-stopped' }))
     // A landed Stop must not be re-fireable while the end event is still in flight: the button
     // waits ("Stopping…") until `live` flips, and takes no second press.
     await waitFor(() => expect(screen.getByRole('button', { name: 'Stop agent' }).getAttribute('aria-disabled')).toBe('true'))
@@ -284,7 +284,7 @@ describe('AgentComposer slot control (#1455)', () => {
     expect(sendStop).not.toHaveBeenCalled()
     // A press of its own in the box stops the agent, even when the box takes the key.
     fireEvent.keyDown(box, { key: 'Escape' })
-    await waitFor(() => expect(sendStop).toHaveBeenCalledWith('p1', 'run-esc'))
+    await waitFor(() => expect(sendStop).toHaveBeenCalledWith('p1', { agentId: 'run-esc' }))
     box.remove()
     sendStop.mockClear()
     cleanup()
@@ -314,8 +314,8 @@ describe('AgentComposer, live (#714)', () => {
     const onQueued = vi.fn()
     const { onContinued } = renderComposer({ onQueued })
     fireEvent.click(screen.getByText('submit'))
-    await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', 'hello', 'run-1', null, { id: expect.any(String) }))
-    const id = (sendMessage.mock.calls[0]![4] as { id: string }).id
+    await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', { agentId: 'run-1', text: 'hello', id: expect.any(String) }))
+    const id = (sendMessage.mock.calls[0]![1] as { id: string }).id
     await waitFor(() => expect(onQueued).toHaveBeenCalledWith({ id, text: 'hello', later: false }))
     // The run was live already: nothing was started, so the shell is told nothing.
     expect(onContinued).not.toHaveBeenCalled()
@@ -328,10 +328,10 @@ describe('AgentComposer, live (#714)', () => {
     // As the Activity panel's Context meter picks it, for the same session.
     act(() => setNextOptions('p1', 'run-1', { 'agent-driver': { driver: 'claude-code', context: 1_000_000 } }))
     fireEvent.click(screen.getByText('submit'))
-    await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', 'hello', 'run-1', null, { id: expect.any(String), options: { 'agent-driver': { driver: 'claude-code', context: 1_000_000 } } }))
+    await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', { agentId: 'run-1', text: 'hello', id: expect.any(String), options: { 'agent-driver': { driver: 'claude-code', context: 1_000_000 } } }))
     fireEvent.click(screen.getByText('submit'))
     await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(2))
-    expect(sendMessage.mock.calls[1]![4]).toEqual({ id: expect.any(String) })
+    expect(sendMessage.mock.calls[1]![1]).toEqual({ agentId: 'run-1', text: 'hello', id: expect.any(String) })
   })
 
   test('the model and the effort go with a message only once one of them changed: the session goes on with what a message names, and ends a turn for it (#3004)', async () => {
@@ -340,11 +340,11 @@ describe('AgentComposer, live (#714)', () => {
     renderComposer({ options })
     act(() => setNextOptions('p1', 'run-1', { 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'high', context: 200_000 } }))
     fireEvent.click(screen.getByText('submit'))
-    await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', 'hello', 'run-1', null, { id: expect.any(String), options: { 'agent-driver': { driver: 'claude-code', context: 200_000 } } }))
+    await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', { agentId: 'run-1', text: 'hello', id: expect.any(String), options: { 'agent-driver': { driver: 'claude-code', context: 200_000 } } }))
     act(() => setNextOptions('p1', 'run-1', { 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'low', context: 500_000 } }))
     fireEvent.click(screen.getByText('submit'))
     await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(2))
-    expect(sendMessage.mock.calls[1]![4]).toEqual({ id: expect.any(String), options: { 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'low', context: 500_000 } } })
+    expect(sendMessage.mock.calls[1]![1]).toEqual({ agentId: 'run-1', text: 'hello', id: expect.any(String), options: { 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'low', context: 500_000 } } })
   })
 
   test('a model picked with a message queued behind the turn stays in view until the session takes it, so an effort picked meanwhile goes with it, not with the model before; taken back, it is gone (#3004)', async () => {
@@ -354,7 +354,7 @@ describe('AgentComposer, live (#714)', () => {
     act(() => setNextOptions('p1', 'run-1', { 'agent-driver': { driver: 'claude-code', model: 'fable', effort: 'high' } }))
     fireEvent.click(screen.getByText('submit later'))
     await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(1))
-    const id = (sendMessage.mock.calls[0]![4] as { id: string }).id
+    const id = (sendMessage.mock.calls[0]![1] as { id: string }).id
     // The record says Opus until the turn ends: the box shows the pick, and compares the next one with it.
     const shown = renderHook(({ options }) => useRecordedOptions('p1', 'run-1', options), { initialProps: { options: recorded as RunOptions } })
     await waitFor(() => expect(shown.result.current?.['agent-driver']).toEqual({ driver: 'claude-code', model: 'fable', effort: 'high' }))
@@ -377,7 +377,7 @@ describe('AgentComposer, live (#714)', () => {
     const onQueued = vi.fn()
     renderComposer({ onQueued })
     fireEvent.click(screen.getByText('submit later'))
-    await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', 'hello', 'run-1', null, { id: expect.any(String), later: true }))
+    await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', { agentId: 'run-1', text: 'hello', id: expect.any(String), later: true }))
     await waitFor(() => expect(onQueued).toHaveBeenCalledWith(expect.objectContaining({ text: 'hello', later: true })))
   })
 
@@ -459,7 +459,7 @@ describe('AgentComposer, another session picked', () => {
     // Another page opened, a moment after the send.
     page.unmount()
     await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(2), { timeout: 4_000 })
-    expect(sendMessage.mock.calls[1]).toEqual(['p1', 'hello', 'run-1'])
+    expect(sendMessage.mock.calls[1]).toEqual(['p1', { agentId: 'run-1', text: 'hello' }])
     await waitFor(() => expect(onContinued).toHaveBeenCalledWith('hello'))
     expect(keptDraft('p1:run-1')).toBeUndefined()
   })
@@ -505,7 +505,7 @@ describe('AgentComposer, ended (#720, #1774)', () => {
     const onQueued = vi.fn()
     renderComposer({ onQueued })
     fireEvent.click(screen.getByText('submit with image'))
-    await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', 'and this?', 'run-1', null, { id: expect.any(String), images: [shot] }))
+    await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', { agentId: 'run-1', text: 'and this?', id: expect.any(String), images: [shot] }))
     await waitFor(() => expect(onQueued).toHaveBeenCalledWith({ id: expect.any(String), text: 'and this?', later: false, attachments: [shot] }))
     cleanup()
     sendMessage.mockClear()
@@ -513,7 +513,7 @@ describe('AgentComposer, ended (#720, #1774)', () => {
     renderComposer({ live: false, onSending })
     fireEvent.click(screen.getByText('submit with image'))
     expect(onSending).toHaveBeenCalledWith('and this?', [shot])
-    await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', 'and this?', 'run-1', null, { images: [shot] }))
+    await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', { agentId: 'run-1', text: 'and this?', images: [shot] }))
   })
 
   test('a message sent to an ended run is not queued: it continues the run', async () => {
@@ -529,7 +529,7 @@ describe('AgentComposer, ended (#720, #1774)', () => {
     sendMessage.mockResolvedValue({ ok: true })
     const { onContinued } = renderComposer({ live: false })
     fireEvent.click(screen.getByText('submit'))
-    await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', 'hello', 'run-1'))
+    await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', { agentId: 'run-1', text: 'hello' }))
     await waitFor(() => expect(onContinued).toHaveBeenCalledWith('hello'))
   })
 
@@ -582,7 +582,7 @@ describe('AgentComposer sending to an ended run', () => {
     fireEvent.click(screen.getByText('submit'))
     // Cleared of what it went with, which is all of it here (AgentComposer.editor.test.tsx: what was picked meanwhile stays).
     await waitFor(() => expect(remove).toHaveBeenCalledWith('src/app.ts'))
-    expect(sendMessage).toHaveBeenCalledWith('p1', 'hello\n\nContext: src/app.ts', 'run-1', null, { id: expect.any(String) })
+    expect(sendMessage).toHaveBeenCalledWith('p1', { agentId: 'run-1', text: 'hello\n\nContext: src/app.ts', id: expect.any(String) })
   })
 
   test('a refused message keeps the Context picked', async () => {
@@ -600,16 +600,16 @@ describe('AgentComposer sending to an ended run', () => {
     expect(screen.getByText(/Auto: commit/)).toBeTruthy()
     fireEvent.click(screen.getByText('submit'))
     // No pick: no level.
-    await waitFor(() => expect(sendMessage).toHaveBeenLastCalledWith('p1', 'hello', 'run-1', null, { id: expect.any(String) }))
+    await waitFor(() => expect(sendMessage).toHaveBeenLastCalledWith('p1', { agentId: 'run-1', text: 'hello', id: expect.any(String) }))
     fireEvent.click(screen.getByText('pick Open PR'))
     expect(screen.getByText(/Auto: pr/)).toBeTruthy()
     fireEvent.click(screen.getByText('submit'))
-    await waitFor(() => expect(sendMessage).toHaveBeenLastCalledWith('p1', 'hello', 'run-1', 'pr', { id: expect.any(String) }))
+    await waitFor(() => expect(sendMessage).toHaveBeenLastCalledWith('p1', { agentId: 'run-1', text: 'hello', publish: 'pr', id: expect.any(String) }))
     expect(screen.getByText(/Auto: pr/), 'still shown while the run has not taken it').toBeTruthy()
     // Picked back to what the record says: nothing to send.
     fireEvent.click(screen.getByText('pick Commit'))
     fireEvent.click(screen.getByText('submit'))
-    await waitFor(() => expect(sendMessage).toHaveBeenLastCalledWith('p1', 'hello', 'run-1', null, { id: expect.any(String) }))
+    await waitFor(() => expect(sendMessage).toHaveBeenLastCalledWith('p1', { agentId: 'run-1', text: 'hello', id: expect.any(String) }))
   })
 
   test('sent to an ended run, the menu goes back to what the record says: a resume that never records the level must not read as changed', async () => {
@@ -617,7 +617,7 @@ describe('AgentComposer sending to an ended run', () => {
     render(<AgentComposer projectId="p1" agentId="run-1" live={false} files={[]} publish="commit" />)
     fireEvent.click(screen.getByText('pick Open PR'))
     fireEvent.click(screen.getByText('submit'))
-    await waitFor(() => expect(sendMessage).toHaveBeenLastCalledWith('p1', 'hello', 'run-1', 'pr'))
+    await waitFor(() => expect(sendMessage).toHaveBeenLastCalledWith('p1', { agentId: 'run-1', text: 'hello', publish: 'pr' }))
     await waitFor(() => expect(screen.getByText(/Auto: commit/)).toBeTruthy())
   })
 

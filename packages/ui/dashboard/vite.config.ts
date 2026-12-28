@@ -13,8 +13,7 @@ import type { Sessions } from '../src/sessions.ts'
 // Opt-in (`pnpm dev:daemon`, i.e. OPENAGENT_DEV_DAEMON=1): let the dev server actually start runs.
 //
 // `pnpm dev` alone is the Vite dev server with no daemon behind it, so nothing answers `/_rpc` and
-// `sendStart` fails (the same gap that leaves preferences unpersisted in dev).
-// Only the daemon has the `startAgent` handler. This plugin brings that daemon up *inside the dev
+// a start fails (the same gap that leaves preferences unpersisted in dev). This plugin brings that daemon up *inside the dev
 // server's own process* and proxies `/_rpc` (the calls and the SSE stream) to it, so the
 // live-reload UI gets the full backend, run-starting included.
 //
@@ -55,12 +54,11 @@ function openagentDevDaemon(): Plugin {
         const { handDownDistribution } = (await import(new URL('../dist/cli/distribution.js', import.meta.url).href)) as typeof import('../src/cli/distribution.js')
         handDownDistribution(process.env, fileURLToPath(new URL('../../dashboard/dist/distribution.js', import.meta.url)))
         // And this computer's sessions, as its `openagent` hands them to the dashboard.
-        const { localHost } = (await import(new URL('../../sessions/dist/index.js', import.meta.url).href)) as { localHost: () => Sessions }
-        const cwd = process.env.OPENAGENT_DEV_DAEMON_CWD || process.cwd()
+        const { sessionsHere } = (await import(new URL('../../sessions/dist/index.js', import.meta.url).href)) as { sessionsHere: () => Sessions }
         // Ephemeral port: the dev server owns the address the browser talks to, and binding 4200
         // would collide with an `openagent` the developer is running in another terminal.
         const url = await new Promise<string>((resolvePromise, rejectPromise) => {
-          void runDaemon(cwd, { port: 0, sessions: localHost(), onListening: state => resolvePromise(state.url) }).then(
+          void runDaemon({ port: 0, sessions: sessionsHere(), onListening: state => resolvePromise(state.url) }).then(
             () => rejectPromise(new Error('the dev daemon exited before it bound')),
             rejectPromise,
           )

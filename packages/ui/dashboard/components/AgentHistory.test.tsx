@@ -15,7 +15,7 @@ const sendAddProject = vi.hoisted(() => vi.fn())
 const sendPickProjectDirectory = vi.hoisted(() => vi.fn())
 // The project picker at the top reads the repos on this computer: none here.
 const onRepos = vi.hoisted(() => vi.fn(() => Promise.resolve({ repos: [] })))
-vi.mock('../rpc/projects.js', () => ({ onProjects, sendAddProject, sendPickProjectDirectory, onRepos, sendAddRepoFolder: vi.fn(), onCloneTarget: vi.fn(), sendAddProjectFromAddress: vi.fn() }))
+vi.mock('../rpc/projects.js', () => ({ sendOpenInApp, onProjects, sendAddProject, sendPickProjectDirectory, onRepos, sendAddRepoFolder: vi.fn(), onCloneTarget: vi.fn(), sendAddProjectFromAddress: vi.fn() }))
 // The rail also carries the person's menu at its foot (#772 follow-up). Its theme row pulls the
 // preferences into jsdom, which this suite deliberately avoids. It is about the agents list, not
 // the menu (each has its own suite), so stub it out, and the person is a name.
@@ -24,7 +24,6 @@ vi.mock('../rpc/person.js', () => ({ onPerson: async () => ({ name: 'Ada Lovelac
 
 // The project's menu opens its folder and its editor.
 const sendOpenInApp = vi.hoisted(() => vi.fn(async () => ({ ok: true as const })))
-vi.mock('../rpc/control.js', async importOriginal => ({ ...(await importOriginal<object>()), sendOpenInApp }))
 
 const { AgentHistory } = await import('./AgentHistory.js')
 const { useSessionsAt } = await import('../lib/sessions.js')

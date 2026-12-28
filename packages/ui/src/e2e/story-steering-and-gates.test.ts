@@ -2,8 +2,7 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { makeWorld, waitFor, release } from './harness.js'
 import { onWaiting, onModuleAgents, onAgent, onRunCheckout } from '../dashboard-rpc/reads.js'
-import { sendMessage, sendStop, sendDeleteAgent } from '../dashboard-rpc/control.js'
-import { onPreferences, pinSession } from '../dashboard-rpc/preferences.js'
+import { onPreferences, pinSession, unpinDeleted } from '../dashboard-rpc/preferences.js'
 import { callModule } from '../dashboard-rpc/module-calls.js'
 
 // The steering stories (README.md): everything the user does TO a run — answer its question (through
@@ -73,7 +72,7 @@ test('say something to a working run: the message is its next turn; said to an e
 
     // Said while the run is certainly working: the line waits in the run's inbox, nothing is resumed,
     // and the run takes it when its turn ends, as a turn of its own.
-    assert.deepEqual(await rpc(sendMessage)(project.id, 'Also add a logout button', agentId), { ok: true })
+    assert.deepEqual(await world.sessions(project.id, 'message', { agentId, text: 'Also add a logout button' }), { ok: true })
     assert.equal((await world.hostCalls()).filter(call => call.call === 'resume').length, 0)
     await release(project, agentId)
     await world.waitAgent(project, agentId, 'done')
@@ -82,7 +81,7 @@ test('say something to a working run: the message is its next turn; said to an e
     assert.ok(first.some(e => e.kind === 'driver' && e.event.type === 'text' && e.event.text.includes('Also add a logout button')), 'the message became a turn')
 
     // Said once the run has ended: the sessions resume the same run with the text.
-    assert.deepEqual(await rpc(sendMessage)(project.id, 'One more thing', agentId), { ok: true })
+    assert.deepEqual(await world.sessions(project.id, 'message', { agentId, text: 'One more thing' }), { ok: true })
     assert.deepEqual((await world.hostCalls()).at(-1), { call: 'resume', id: agentId, text: 'One more thing' })
     await waitFor(async () => {
       const { events } = await rpc(onAgent)(project.id, agentId)
@@ -91,9 +90,9 @@ test('say something to a working run: the message is its next turn; said to an e
     // With the session's "Auto" changed, the new level goes with the words to the resume.
     await world.waitAgent(project, agentId, 'done')
     await world.waitRetired(project, agentId)
-    assert.deepEqual(await rpc(sendMessage)(project.id, 'Ship it', agentId, 'pr'), { ok: true })
+    assert.deepEqual(await world.sessions(project.id, 'message', { agentId, text: 'Ship it', publish: 'pr' }), { ok: true })
     assert.deepEqual((await world.hostCalls()).at(-1), { call: 'resume', id: agentId, text: 'Ship it', publish: 'pr' })
-    assert.deepEqual(await rpc(sendMessage)(project.id, 'Ship it', agentId, 'push' as never), { ok: false, error: 'unknown publish level' })
+    assert.deepEqual(await world.sessions(project.id, 'message', { agentId, text: 'Ship it', publish: 'push' }), { ok: false, error: 'unknown publish level' })
     assert.equal((await rpc(onModuleAgents)(project.id)).filter(r => r.id === agentId).length, 1, 'one run, one row')
   } finally {
     await world.close()
@@ -110,7 +109,7 @@ test('stop a run; its checkout is reclaimed, then the run is deleted (#737/#1032
     await world.waitAgent(project, agentId, 'running')
 
     // Stop is a signal to the pid the run's card names: the run ends `stopped`, not failed.
-    assert.deepEqual(await rpc(sendStop)(project.id, agentId), { ok: true })
+    assert.deepEqual(await world.sessions(project.id, 'stop', { agentId }), { ok: true })
     const end = await waitFor(() => tail.events.find(e => e.kind === 'end'), 'the end event')
     assert.equal(end.kind === 'end' && end.stopped, true)
     tail.stop()
@@ -121,12 +120,13 @@ test('stop a run; its checkout is reclaimed, then the run is deleted (#737/#1032
     assert.equal(await rpc(onRunCheckout)(project.id, agentId), null, 'no checkout of its own is left')
     assert.ok((await rpc(onModuleAgents)(project.id)).some(r => r.id === agentId && r.status === 'stopped'), 'the run\'s row survives')
 
-    // Delete is the destructive sibling: the row itself disappears from the dashboard, and its pin with it.
+    // Delete is the destructive sibling: the row itself disappears from the dashboard, and the page takes its pin with it.
     await rpc(pinSession)(agentId, true)
     assert.deepEqual((await rpc(onPreferences)()).pinnedRuns, [agentId])
-    const deleted = await rpc(sendDeleteAgent)(project.id, agentId)
+    const deleted = await world.sessions(project.id, 'remove', { agentId })
     assert.equal(deleted.ok, true, `delete failed: ${'error' in deleted ? deleted.error : ''}`)
     assert.equal((await rpc(onModuleAgents)(project.id)).some(r => r.id === agentId), false)
+    await rpc(unpinDeleted)(agentId)
     assert.equal((await rpc(onPreferences)()).pinnedRuns, undefined)
   } finally {
     await world.close()
@@ -140,7 +140,7 @@ test('a Stop pressed while the run is still starting stops it once its card name
     const project = await world.addProject()
     // The sessions answered the run's id; the run is still making its checkout, so no card names its pid yet.
     const agentId = await world.startAgent(project, 'hold: long experiment')
-    assert.deepEqual(await rpc(sendStop)(project.id, agentId), { ok: true })
+    assert.deepEqual(await world.sessions(project.id, 'stop', { agentId }), { ok: true })
     await world.waitAgent(project, agentId, 'stopped')
   } finally {
     await world.close()

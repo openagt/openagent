@@ -431,23 +431,6 @@ export interface RunQuestion extends Question {
   id: string
 }
 
-/** Starting a run. */
-export interface RunRequest {
-  /** The project the run is in; none for a session with no project. */
-  project?: ProjectRef
-  prompt: string
-  /** The images the prompt goes with, by the names this computer keeps them under ({@link DriverPromptOptions.images}). */
-  images?: string[]
-  /** The files the prompt goes with, by the names this computer keeps them under ({@link DriverPromptOptions.files}). */
-  files?: string[]
-  options: RunOptions
-  /**
-   * The run's short name, as whoever starts the run is already asking for it, so the run does not
-   * ask again; `false` where runs are not named (the person's setting). It is named as it starts when absent.
-   */
-  title?: Promise<string | undefined> | false
-}
-
 /** Which run is meant: its id, and the project it is in; none for a session with no project. */
 export interface RunRef {
   id: string
@@ -527,10 +510,4 @@ export interface RunsWanted {
   ids?: string[]
   /** The runs started at this time or later, ISO 8601. */
   since?: string
-}
-
-/** What was done to a run from outside its agent, as its log keeps it (`RunEvent`'s `act`). */
-export interface RunAct {
-  act: string
-  by?: By
 }

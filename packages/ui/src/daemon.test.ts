@@ -20,14 +20,14 @@ handDownTestDistribution()
  * The daemon's own promise comes back too — it resolves on shutdown, so abort the signal and
  * await it before the test removes the workspace underneath it.
  */
-async function startDaemon(cwd: string, opts: Omit<RunDaemonOptions, 'sessions'> & { sessions?: Sessions }): Promise<{ done: Promise<unknown>; state: DaemonState }> {
+async function startDaemon(opts: Omit<RunDaemonOptions, 'sessions'> & { sessions?: Sessions }): Promise<{ done: Promise<unknown>; state: DaemonState }> {
   let report!: (state: DaemonState) => void
   let fail!: (err: unknown) => void
   const listening = new Promise<DaemonState>((resolvePromise, rejectPromise) => {
     report = resolvePromise
     fail = rejectPromise
   })
-  const done = runDaemon(cwd, { sessions: fakeSessions(), hooks: createHooks([]), ...opts, onListening: state => report(state) })
+  const done = runDaemon({ sessions: fakeSessions(), hooks: createHooks([]), ...opts, onListening: state => report(state) })
   // runDaemon only settles on shutdown, so it is never awaited here. Settling *before* it binds
   // means it failed to come up: forward that, or `listening` would hang the test forever.
   void done.then(
@@ -40,24 +40,6 @@ import { listProjects } from './distribution-hooks.js'
 import projectsModule from '@openagt/projects/module'
 import { gitignorePath, openagentGitignore } from '@openagt/projects'
 import { projectId } from './project-id.js'
-
-// The dashboard steers + starts over the daemon's in-process RPC mount (#405/#426), not the
-// retired per-read HTTP routes. Post to `/_rpc/<name>` (same-origin) and return the unwrapped `ret`.
-async function callRpc(url: string, name: string, args: unknown[]): Promise<unknown> {
-  const res = await fetch(`${url}/_rpc/${name}`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', origin: url },
-    body: JSON.stringify(args),
-  })
-  const text = await res.text()
-  return text ? (JSON.parse(text) as { ret?: unknown }).ret : undefined
-}
-type StartResult = { ok: true; agentId: string } | { ok: false; error: string }
-// The home project's id: what the browser sends for the daemon's own workspace, which the
-// daemon resolves back to `cwd` (see `resolveProject`).
-const homeId = (cwd: string): string => projectId(resolve(cwd))
-const sendStart = (url: string, cwd: string, prompt: string, options: Record<string, unknown> = {}): Promise<StartResult> =>
-  callRpc(url, 'sendStart', [homeId(cwd), prompt, options]) as Promise<StartResult>
 
 const sleep = (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms))
 
@@ -89,7 +71,7 @@ test('runDaemon serves the dashboard, and shuts down when the signal aborts', as
   const env = await configEnv(cwd)
   const ac = new AbortController()
   try {
-    const { done, state } = await startDaemon(cwd, { port: 0, signal: ac.signal, env })
+    const { done, state } = await startDaemon({ port: 0, signal: ac.signal, env })
     assert.equal(state.pid, process.pid)
     assert.match(state.url, /^http:\/\/127\.0\.0\.1:\d+$/)
 
@@ -123,7 +105,7 @@ test("the modules' own work starts once the dashboard listens, told its address,
   }
   const hooks = createHooks([{ module: { name: 'fake-module', hooks: { 'app.lifecycle': lifecycle } } }])
   try {
-    const { done, state } = await startDaemon(cwd, { port: 0, signal: ac.signal, env, hooks })
+    const { done, state } = await startDaemon({ port: 0, signal: ac.signal, env, hooks })
     url = state.url
     // Started once the dashboard listens: never a reason the address came late.
     for (let i = 0; i < 250 && started.length === 0; i++) await sleep(20)
@@ -155,7 +137,7 @@ test("a SIGTERM, a service's stop, stops the modules, the runs pausing, the dash
     }
     const hooks = createHooks([{ module: { name: 'fake-module', hooks: { 'app.lifecycle': lifecycle } } }])
     try {
-      const { done, state } = await startDaemon(cwd, { port: 0, env, hooks })
+      const { done, state } = await startDaemon({ port: 0, env, hooks })
       url = state.url
       // The daemon hears its signals once its modules started.
       await started
@@ -174,31 +156,11 @@ test('runDaemon comes up in a folder that is no project, and leaves nothing in i
   const env = await configEnv(cwd)
   const ac = new AbortController()
   try {
-    const { done, state } = await startDaemon(cwd, { port: 0, signal: ac.signal, env })
+    const { done, state } = await startDaemon({ port: 0, signal: ac.signal, env })
     assert.equal((await fetch(state.url)).status, 200)
     ac.abort()
     await done
     assert.deepEqual(await readdir(cwd), ['cfg'], 'no .openagent of its own')
-  } finally {
-    ac.abort()
-    await rm(cwd, { recursive: true, force: true })
-  }
-})
-
-test("a Start goes to the sessions the daemon was given, with the prompt and the picks, and answers the id they answered (#2394)", async () => {
-  const cwd = await realpath(await tmpWorkspace())
-  const env = await configEnv(cwd)
-  const sessions = fakeSessions()
-  const ac = new AbortController()
-  try {
-    const { done, state } = await startDaemon(cwd, { port: 0, signal: ac.signal, env, sessions })
-    assert.deepEqual(await sendStart(state.url, cwd, '/work-queue now', { options: { 'agent-driver': { driver: 'codex' } } }), { ok: true, agentId: 'run-1' })
-    assert.deepEqual(sessions.requests.map(request => [request.project?.dir, request.prompt, request.options['agent-driver']]), [[cwd, '/work-queue now', { driver: 'codex' }]])
-    assert.deepEqual(await sendStart(state.url, cwd, '   '), { ok: false, error: 'a prompt, an image or a file is required' })
-    assert.deepEqual(await callRpc(state.url, 'sendStart', ['no-such-project', 'x']), { ok: false, error: 'unknown project: no-such-project' })
-    assert.equal(sessions.requests.length, 1)
-    ac.abort()
-    await done
   } finally {
     ac.abort()
     await rm(cwd, { recursive: true, force: true })
@@ -215,7 +177,7 @@ test('a stop ends at its deadline however long a step takes, a module\'s own sto
   const hooks = createHooks([{ module: { name: 'fake-module', hooks: { 'app.lifecycle': { stopping: () => sleep(3_000) } } } }])
   const ac = new AbortController()
   try {
-    const { done, state } = await startDaemon(cwd, { port: 0, signal: ac.signal, env, hooks, shutdownDeadlineMs: 1_000 })
+    const { done, state } = await startDaemon({ port: 0, signal: ac.signal, env, hooks, shutdownDeadlineMs: 1_000 })
     const stopping = Date.now()
     ac.abort()
     await done
@@ -240,7 +202,7 @@ test('the dashboard adds no folder by itself, not even its own start folder, so 
   const env = await configEnv(cwd)
   const ac = new AbortController()
   try {
-    const { done } = await startDaemon(cwd, { port: 0, signal: ac.signal, env })
+    const { done } = await startDaemon({ port: 0, signal: ac.signal, env })
     assert.deepEqual(await listProjects(), [])
     ac.abort()
     await done
@@ -270,7 +232,7 @@ test('the repository the caller starts in is added once the dashboard listens, b
     // Aborted as soon as it listens: the add comes before the daemon waits, so it has run once it is done.
     for (const project of [folder, join(folder, 'src'), outside]) {
       const ac = new AbortController()
-      const { done } = await startDaemon(cfg, { port: 0, signal: ac.signal, env, hooks, project, onProject: started => told.push(started) })
+      const { done } = await startDaemon({ port: 0, signal: ac.signal, env, hooks, project, onProject: started => told.push(started) })
       ac.abort()
       await done
     }

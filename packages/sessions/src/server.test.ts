@@ -24,6 +24,17 @@ test('the server part reads with reads and changes with acts; the accounts chang
     leftRunning: 'read',
     stopLeftRunning: 'act',
     lowDisk: 'read',
+    start: 'act',
+    startCheck: 'read',
+    worksIn: 'read',
+    profileDefaults: 'read',
+    remote: 'read',
+    message: 'act',
+    withdraw: 'act',
+    sendNow: 'act',
+    stop: 'act',
+    stopTask: 'act',
+    remove: 'act',
   })
 })
 

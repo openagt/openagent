@@ -10,7 +10,7 @@ import { runCli } from '@openagt/ui/cli'
 runCli(process.argv.slice(2), {
   distribution: fileURLToPath(new URL('./distribution.js', import.meta.url)),
   launch: fileURLToPath(import.meta.url),
-  sessions: async () => (await import('@openagt/sessions')).localHost(),
+  sessions: async () => (await import('@openagt/sessions')).sessionsHere(),
   uninstall: async argv => (await import('@openagt/install')).runCommand('uninstall', argv),
 })
   .then(code => process.exit(code))

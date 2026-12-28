@@ -1,5 +1,7 @@
 import { DEFAULT_PROFILE, type ProfileOptions, type RunOptions } from '@openagt/hooks'
-import { onSessionDefaults, usePolled, type PublishPick } from '@openagt/ui/module'
+import { usePolled } from '@openagt/ui/module'
+import type { PublishPick } from '../../../src/publish-levels.js'
+import { sessionsServer } from '../../parts/server.js'
 
 /** How often they are read again, besides at once when the page's tab is shown again: they are edited in another. */
 const DEFAULTS_MS = 30_000
@@ -12,9 +14,9 @@ export interface SessionDefaults {
   publish?: PublishPick
 }
 
-/** What a session on `profile` starts with, Default where none is named (`onSessionDefaults`); undefined until it is read. */
+/** What a session on `profile` starts with, Default where none is named (`profileDefaults`); undefined until it is read. */
 export function useSessionDefaults(profile: string = DEFAULT_PROFILE): SessionDefaults | undefined {
-  const { value } = usePolled<ProfileOptions | undefined>(() => onSessionDefaults(profile), undefined, DEFAULTS_MS, [profile], { remember: `session-defaults:${profile}` })
+  const { value } = usePolled<ProfileOptions | undefined>(() => sessionsServer.profileDefaults({ profile }), undefined, DEFAULTS_MS, [profile], { remember: `session-defaults:${profile}` })
   if (value === undefined) return undefined
   const { publish, ...options } = value
   return { options, ...(publish !== undefined ? { publish } : {}) }

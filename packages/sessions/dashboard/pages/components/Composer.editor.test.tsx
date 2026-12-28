@@ -12,7 +12,7 @@ vi.mock('../../../../ui/dashboard/lib/preferences.js', () => ({
   useActiveProjectId: () => 'p1',
 }))
 vi.mock('../../../../ui/dashboard/lib/editors.js', () => ({ useDetectedEditors: () => [] }))
-vi.mock('../../../../ui/dashboard/rpc/projects.js', () => ({ onProjects: () => Promise.resolve([]), onCommands: vi.fn(async () => ({ commands: [] })) }))
+vi.mock('../../../../ui/dashboard/rpc/projects.js', () => ({ onProjects: () => Promise.resolve([]) }))
 
 const { Composer } = await import('./Composer.js')
 const { keepDraft, keptDraft } = await import('../../../../ui/dashboard/lib/draft-handoff.js')

@@ -18,15 +18,14 @@ vi.mock('../../ui/dashboard/lib/preferences.js', async original => ({ ...(await 
 // The coding agents as each says itself: its name and its mark; and whether this computer names its runs.
 const LOGO = '<svg viewBox="0 0 1 1"><path d="M0 0h1v1z"/></svg>'
 const namesRuns = vi.hoisted(() => ({ current: true }))
-vi.mock('../../sessions/dashboard/parts/server.js', () => ({ sessionsServer: {
+const removeSession = vi.hoisted(() => vi.fn(async () => ({ ok: true as const })))
+vi.mock('../../sessions/dashboard/parts/server.js', () => ({ projectSessions: { remove: removeSession }, sessionsServer: {
   agents: async () => [
     { id: 'claude-code', label: 'Claude Code', logo: LOGO, models: { models: [{ id: 'opus', name: 'Opus 5.5' }] } },
     { id: 'codex', label: 'Codex', logo: LOGO, models: { models: [] } },
   ],
   naming: async () => namesRuns.current,
 } }))
-const sendDeleteAgent = vi.hoisted(() => vi.fn(async () => ({ ok: true as const })))
-vi.mock('../../ui/dashboard/rpc/control.js', async original => ({ ...(await original<object>()), sendDeleteAgent }))
 
 const { ModuleHostContext, ScrollArea, forgetRemembered } = await import('@openagt/ui/module')
 const { ProjectLabelsContext, SessionsContext, WaitingContext, fakeHost, hoverTooltip, openMenu } = await import('@openagt/ui/module/testing')
@@ -799,7 +798,7 @@ describe("a session's menu on its row, and its pin (#2997)", () => {
     expect(onDeleted).not.toHaveBeenCalled()
     fireEvent.click(await screen.findByRole('button', { name: 'Delete' }))
     await waitFor(() => expect(onDeleted).toHaveBeenCalledWith('p1', 'b'))
-    expect(sendDeleteAgent).toHaveBeenCalledWith('p1', 'b')
+    expect(removeSession).toHaveBeenCalledWith('p1', { agentId: 'b' })
   })
 
   test("deleting one that worked in the project's folder says its changes stay there, not that a branch does (#2963)", async () => {

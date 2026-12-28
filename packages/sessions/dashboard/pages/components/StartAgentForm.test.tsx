@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render as renderPage, renderHook, screen, waitFor, within } from '@testing-library/react'
 import type { ReactElement } from 'react'
-import { takesBranch } from '../../../../ui/src/client.js'
+import { takesBranch } from '../../../src/publish-levels.js'
 import { forgetRemembered } from '../../../../ui/dashboard/lib/use-async.js'
 import { MARKDOWN_RENDER } from '../../../../ui/dashboard/test-utils.js'
 import { ModulesContext, mountedOf, type MountedAction, type MountedOption } from '../../../../ui/dashboard/lib/use-modules.js'
@@ -10,18 +10,18 @@ import { useLauncherPicks } from '../lib/launcher-picks.js'
 
 // Everything the form reads goes through a lib module, so the mocks stop at the `rpc/` stubs: an
 // unmocked one reaches for `/_rpc/<name>`, and there is no daemon behind jsdom to answer.
-const onCommands = vi.hoisted(() => vi.fn())
-const onStartCheck = vi.hoisted(() => vi.fn())
+const onRemote = vi.hoisted(() => vi.fn())
+const startCheck = vi.hoisted(() => vi.fn())
 
 const onProjects = vi.hoisted(() => vi.fn(async () => [] as unknown[]))
 // Where the session would work: on a branch of its own unless a test says.
 // Where a session would work: nothing to say unless a test gives it, as on a machine shared by a team; the project's folder is not offered then.
-const onWorksIn = vi.hoisted(() => vi.fn(async (..._args: unknown[]): Promise<unknown> => null))
-vi.mock('../../../../ui/dashboard/rpc/projects.js', () => ({ onCommands, onStartCheck, onProjects, onWorksIn }))
+const worksIn = vi.hoisted(() => vi.fn(async (_project: string, _asked: { options?: object; publish?: string }): Promise<unknown> => null))
+vi.mock('../../../../ui/dashboard/rpc/projects.js', () => ({ onProjects }))
 
 /** What each profile starts a session with, Default's nothing unless a test says. */
 const defaults = vi.hoisted(() => ({ current: {} as Record<string, object> }))
-vi.mock('../../../../ui/dashboard/rpc/defaults.js', () => ({ onSessionDefaults: async (profile: string) => defaults.current[profile] ?? {} }))
+vi.mock('../../parts/server.js', () => ({ sessionsServer: { profileDefaults: async ({ profile }: { profile: string }) => defaults.current[profile] ?? {} }, projectSessions: { remote: onRemote, startCheck, worksIn } }))
 
 // Mutable, so a test can take the Overview's setup card off; reset after each.
 const prefs = vi.hoisted(() => ({ current: {} as Record<string, unknown> }))
@@ -102,7 +102,7 @@ const { StartAgentForm } = await import('./StartAgentForm.js')
 
 // No check hook unless a test gives one: nothing to say.
 beforeEach(() => {
-  onStartCheck.mockResolvedValue(null)
+  startCheck.mockResolvedValue(null)
 
 })
 
@@ -114,8 +114,8 @@ afterEach(() => {
   composerClear.mockReset()
 
   startSays.error = null
-  onCommands.mockReset()
-  onStartCheck.mockReset()
+  onRemote.mockReset()
+  startCheck.mockReset()
 
   openSettings.mockReset()
 
@@ -128,11 +128,10 @@ afterEach(() => {
   cleanup()
 
   onAttention.mockResolvedValue({ items: [], whole: true })
-  onWorksIn.mockReset()
-  onWorksIn.mockResolvedValue(null)
+  worksIn.mockReset()
+  worksIn.mockResolvedValue(null)
 })
 
-const COMMANDS = [{ name: 'work-queue', description: 'Work the agent queue' }]
 const noop = () => {}
 
 /** The menu's "When it finishes" row (the Auto level). */
@@ -148,7 +147,7 @@ const gearSaid = (): string => screen.getByTestId('said').textContent ?? ''
 /** The levels the "When it finishes" row offers. */
 const publishOptions = () => within(autoMenu()).getAllByRole('radio').map(radio => radio.textContent)
 /** A project with a remote on GitHub. */
-const WITH_BRANCHES = { commands: [], gitHost: true, remote: true, address: 'github.com/acme/shop' }
+const ON_GITHUB = { remote: true, address: 'github.com/acme/shop' }
 
 /** A level of the "When it finishes" menu (`composer.auto`), as its module brings it. */
 const level = (module: 'git-branches' | 'github', order: number, id: string, label: string, description: string, offered?: (project: { remote?: string } | undefined) => boolean): MountedOption<'composer.auto'> => ({
@@ -180,16 +179,8 @@ const render = (page: ReactElement) => renderPage(page, { wrapper: ({ children }
 const props = { projectId: 'p1', files: [], context: new Set<string>(), addContext: noop, removeContext: noop, toggleContext: noop, onPickProject: noop }
 
 describe('StartAgentForm (#1774)', () => {
-  test('the project\'s commands are no buttons: they are in the box\'s `/` list, and nothing starts', async () => {
-    onCommands.mockResolvedValue({ commands: COMMANDS, gitHost: true })
-    render(<StartAgentForm {...props} />)
-    await waitFor(() => expect(onCommands).toHaveBeenCalled())
-    expect(screen.queryByRole('button', { name: '/work-queue' })).toBeNull()
-    expect(start).not.toHaveBeenCalled()
-  })
-
   test("Start hands what the modules' controls picked to the run, and selects the run it answers", async () => {
-    onCommands.mockResolvedValue({ commands: [], gitHost: true })
+    onRemote.mockResolvedValue({ remote: true })
     start.mockResolvedValue({ agentId: 'r1' })
     const onAgentStarted = vi.fn()
     render(<StartAgentForm {...props} onAgentStarted={onAgentStarted} />)
@@ -200,7 +191,7 @@ describe('StartAgentForm (#1774)', () => {
   })
 
   test('the images go with the Start and to the run\'s page, and the draft lets them go with the words once the run is started', async () => {
-    onCommands.mockResolvedValue({ commands: [], gitHost: true })
+    onRemote.mockResolvedValue({ remote: true })
     start.mockResolvedValue({ agentId: 'r1' })
     keepDraftAttachments('launcher:p1', [SHOT])
     const onAgentStarted = vi.fn()
@@ -212,7 +203,7 @@ describe('StartAgentForm (#1774)', () => {
   })
 
   test('a start carries the words: the box keeps them for the move\'s picture, its update drops the draft, and the box is emptied once the move is over, also where the page stayed', async () => {
-    onCommands.mockResolvedValue({ commands: [], gitHost: true })
+    onRemote.mockResolvedValue({ remote: true })
     start.mockResolvedValue({ agentId: 'r1' })
     keepDraft('launcher:p1', 'do the thing')
     let update: (() => void) | undefined
@@ -244,7 +235,7 @@ describe('StartAgentForm (#1774)', () => {
   })
 
   test('while the start is asked for, the form says nothing of it, no dots and no words: the log\'s own last row says it', async () => {
-    onCommands.mockResolvedValue({ commands: [], gitHost: true })
+    onRemote.mockResolvedValue({ remote: true })
     let answer!: (result: { agentId: string }) => void
     start.mockReturnValue(new Promise(resolve => (answer = resolve)))
     const { container } = render(<StartAgentForm {...props} />)
@@ -259,7 +250,7 @@ describe('StartAgentForm (#1774)', () => {
   })
 
   test('on the Overview the notes hang under the box\'s row: the page\'s own line is right above the box, and a note there would be drawn across it', async () => {
-    onCommands.mockResolvedValue({ commands: [], gitHost: true })
+    onRemote.mockResolvedValue({ remote: true })
     const { unmount } = render(<StartAgentForm {...props} onOverview />)
     await waitFor(() => expect(composerProps.current.notesUnder).toBe(true))
     unmount()
@@ -268,7 +259,7 @@ describe('StartAgentForm (#1774)', () => {
   })
 
   test('on the Overview, a step its "Set up OpenAgent" card shows is said there alone: the item about the run that says it again is left out under the box; with the card hidden, it is said', async () => {
-    onCommands.mockResolvedValue({ commands: [], gitHost: true })
+    onRemote.mockResolvedValue({ remote: true })
     const step = { module: 'github', kind: 'setup', scope: 'computer', id: 'no-account', words: 'Connect GitHub', fix: { label: 'Add a GitHub account', action: 'add-account' } }
     const again = { module: 'github', kind: 'setup', scope: 'run', id: 'run-account', words: 'Connect GitHub', detail: 'An account of its own.', fix: { label: 'Connect GitHub', action: 'add-account' }, step: 'no-account' }
     const other = { module: 'sessions', kind: 'setup', scope: 'run', id: 'agent:codex', words: 'Codex is not logged in.' }
@@ -285,7 +276,7 @@ describe('StartAgentForm (#1774)', () => {
   })
 
   test('a loaded prompt is said above the box, over the page, so the box does not move', async () => {
-    onCommands.mockResolvedValue({ commands: [], gitHost: true })
+    onRemote.mockResolvedValue({ remote: true })
     render(<StartAgentForm {...props} />)
     act(() => (composerProps.current.onLoaded as (label: string, replaced: boolean) => void)('footer', false))
     expect(screen.getByRole('status').textContent).toBe('footer loaded — review or edit, then Start')
@@ -293,7 +284,7 @@ describe('StartAgentForm (#1774)', () => {
   })
 
   test('a refused start gives the prompt the focus, however Start was pressed: typing goes on in it', async () => {
-    onCommands.mockResolvedValue({ commands: [], gitHost: true })
+    onRemote.mockResolvedValue({ remote: true })
     start.mockResolvedValue(undefined)
     render(<StartAgentForm {...props} />)
     fireEvent.click(screen.getByText('submit-typed'))
@@ -301,7 +292,7 @@ describe('StartAgentForm (#1774)', () => {
   })
 
   test('the prompt takes the caret when the launcher opens, except on a phone, where the keyboard would rise over the page', () => {
-    onCommands.mockResolvedValue({ commands: [], gitHost: true })
+    onRemote.mockResolvedValue({ remote: true })
     render(<StartAgentForm {...props} />)
     expect(composerProps.current.autoFocus).toBe(true)
     cleanup()
@@ -312,7 +303,7 @@ describe('StartAgentForm (#1774)', () => {
   })
 
   test('why no run started is a box above the message box: what is wrong as its title, in the page\'s own text size, then what follows smaller; nothing of the page shows through it', async () => {
-    onCommands.mockResolvedValue({ commands: [], gitHost: true })
+    onRemote.mockResolvedValue({ remote: true })
     startSays.error = 'The run could not start: its worktree could not be made. Git says: fatal: invalid reference: my/work.'
     render(<StartAgentForm {...props} />)
     const alert = await screen.findByRole('alert')
@@ -328,7 +319,7 @@ describe('StartAgentForm (#1774)', () => {
   })
 
   test("the form's line of the box's menu: \"When it finishes\"; the files picked are chips in the box", async () => {
-    onCommands.mockResolvedValue(WITH_BRANCHES)
+    onRemote.mockResolvedValue(ON_GITHUB)
     render(<StartAgentForm {...props} context={new Set(['src/app.ts'])} />)
     await waitFor(autoMenu)
     expect(autoPick()).toBe('Commit')
@@ -336,7 +327,7 @@ describe('StartAgentForm (#1774)', () => {
   })
 
   test("the menu button's hover says the form's own pick with the menu shut, the level; the modules' lines say theirs", async () => {
-    onCommands.mockResolvedValue(WITH_BRANCHES)
+    onRemote.mockResolvedValue(ON_GITHUB)
     defaults.current = { default: { publish: 'merge' } }
     render(<StartAgentForm {...props} projectName="gemstack" />)
     await waitFor(() => expect(gearSaid()).toBe('Merge on green'))
@@ -348,7 +339,7 @@ describe('StartAgentForm (#1774)', () => {
   })
 
   test('a session with no project: the menu has "When it finishes", which goes with the Start', async () => {
-    onCommands.mockResolvedValue(null)
+    onRemote.mockResolvedValue(null)
     start.mockResolvedValue({ agentId: 'r1' })
     render(<StartAgentForm {...props} projectId="session" />)
     await waitFor(() => expect(gearSaid()).toBe('Commit'))
@@ -362,7 +353,7 @@ describe('StartAgentForm (#1774)', () => {
   })
 
   test('the publish options: the line reads what the profile says, else Commit, and the Start carries no pick, left to the daemon; a pick is shown and carried, Off too, for this session alone: the next one starts on the profile\'s again (#3072)', async () => {
-    onCommands.mockResolvedValue(WITH_BRANCHES)
+    onRemote.mockResolvedValue(ON_GITHUB)
     start.mockResolvedValue({ agentId: 'r1' })
     render(<StartAgentForm {...props} />)
     expect(autoPick()).toBe('Commit')
@@ -390,15 +381,15 @@ describe('StartAgentForm (#1774)', () => {
   })
 
   test("where the project's folder is offered it is the first pick, in Off's place, and the one a session starts at with no pick and none in its profile; the check is asked for a session that works there; a level from Commit on takes a branch of its own; a pick goes with the Start (#3072)", async () => {
-    onCommands.mockResolvedValue(WITH_BRANCHES)
-    onWorksIn.mockImplementation(async (_project, _options, publish) => ({ place: takesBranch(publish as never) ? 'branch' : 'folder' }))
+    onRemote.mockResolvedValue(ON_GITHUB)
+    worksIn.mockImplementation(async (_project, { publish }) => ({ place: takesBranch(publish as never) ? 'branch' : 'folder' }))
     start.mockResolvedValue({ agentId: 'r1' })
     render(<StartAgentForm {...props} />)
     await waitFor(() => expect(autoPick()).toBe('Project’s folder'))
     expect(publishOptions()).toEqual(['Project’s folder', 'Commit', 'Publish branch', 'Open PR', 'Merge on green'])
     expect(gearSaid()).toBe('Project’s folder')
-    await waitFor(() => expect(onStartCheck).toHaveBeenLastCalledWith('p1', { 'git-branches': { worksIn: 'folder' } }))
-    expect(onStartCheck).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(startCheck).toHaveBeenLastCalledWith('p1', { options: { 'git-branches': { worksIn: 'folder' } } }))
+    expect(startCheck).toHaveBeenCalledTimes(1)
     await waitFor(() => expect((composerProps.current.controlBox as { worksIn?: string }).worksIn).toBe('folder'))
     fireEvent.click(screen.getByText('submit-typed'))
     await waitFor(() => expect(start).toHaveBeenCalledWith('p1', 'do the thing', {}))
@@ -426,9 +417,9 @@ describe('StartAgentForm (#1774)', () => {
   })
 
   test("where something picked takes a branch of its own, the project's folder is not offered and the row says why; Off is back in its place", async () => {
-    onCommands.mockResolvedValue(WITH_BRANCHES)
+    onRemote.mockResolvedValue(ON_GITHUB)
     const why = 'Leaving out some of the project’s skills takes a branch of its own.'
-    onWorksIn.mockResolvedValue({ place: 'branch', why })
+    worksIn.mockResolvedValue({ place: 'branch', why })
     render(<StartAgentForm {...props} />)
     await waitFor(() => expect(autoMenu().textContent).toContain(why))
     expect(publishOptions()).toEqual(['Off', 'Commit', 'Publish branch', 'Open PR', 'Merge on green'])
@@ -436,8 +427,8 @@ describe('StartAgentForm (#1774)', () => {
   })
 
   test('another session at work in the project’s folder is said above the box, with Commit, on a branch of its own, one press away for this session', async () => {
-    onCommands.mockResolvedValue(WITH_BRANCHES)
-    onWorksIn.mockResolvedValue({ place: 'folder', others: 1 })
+    onRemote.mockResolvedValue(ON_GITHUB)
+    worksIn.mockResolvedValue({ place: 'folder', others: 1 })
     start.mockResolvedValue({ agentId: 'r1' })
     render(<StartAgentForm {...props} />)
     expect(await screen.findByText('Another session is working in the project’s folder.')).toBeTruthy()
@@ -447,7 +438,7 @@ describe('StartAgentForm (#1774)', () => {
   })
 
   test("the controls are handed what the session's profile starts it with, another profile's once it is picked; nothing before it is read (#3072)", async () => {
-    onCommands.mockResolvedValue(WITH_BRANCHES)
+    onRemote.mockResolvedValue(ON_GITHUB)
     defaults.current = { default: { ...ON_CODEX, publish: 'pr' }, reviewer: { plugins: { without: ['logs'] } } }
     render(<StartAgentForm {...props} />)
     const handed = () => (composerProps.current.controlBox as { defaults?: object }).defaults
@@ -461,7 +452,7 @@ describe('StartAgentForm (#1774)', () => {
   })
 
   test("what was picked goes along to another project's launcher, and is let go once its session is started (#3072)", async () => {
-    onCommands.mockResolvedValue(WITH_BRANCHES)
+    onRemote.mockResolvedValue(ON_GITHUB)
     start.mockResolvedValue({ agentId: 'r1' })
     const { unmount } = render(<StartAgentForm {...props} />)
     pickOptions(ON_CODEX)
@@ -474,7 +465,7 @@ describe('StartAgentForm (#1774)', () => {
   })
 
   test('a refused start keeps what was picked, for the next try', async () => {
-    onCommands.mockResolvedValue(WITH_BRANCHES)
+    onRemote.mockResolvedValue(ON_GITHUB)
     start.mockResolvedValue(undefined)
     render(<StartAgentForm {...props} />)
     pickOptions(ON_CODEX)
@@ -484,7 +475,7 @@ describe('StartAgentForm (#1774)', () => {
   })
 
   test('a project not on GitHub is offered Off, Commit and Publish branch only, and a pull request the profile asks for reads as the branch, which is where the daemon holds it', async () => {
-    onCommands.mockResolvedValue({ commands: [], gitHost: false })
+    onRemote.mockResolvedValue({ remote: true })
     defaults.current = { default: { publish: 'merge' } }
     start.mockResolvedValue({ agentId: 'r1' })
     render(<StartAgentForm {...props} />)
@@ -495,7 +486,7 @@ describe('StartAgentForm (#1774)', () => {
   })
 
   test('a project with no remote is offered Off and Commit; its line reads Commit until the person picks, and with a profile that publishes too', async () => {
-    onCommands.mockResolvedValue({ commands: [], gitHost: false, remote: false })
+    onRemote.mockResolvedValue({ remote: false })
     render(<StartAgentForm {...props} />)
     await waitFor(() => expect(autoPick()).toBe('Commit'))
     await waitFor(() => expect(publishOptions()).toEqual(['Off', 'Commit']))
@@ -509,7 +500,7 @@ describe('StartAgentForm (#1774)', () => {
   })
 
   test('what this page says goes with the Start, for the run\'s page until its record says it: the level, the controls\' picks', async () => {
-    onCommands.mockResolvedValue(WITH_BRANCHES)
+    onRemote.mockResolvedValue(ON_GITHUB)
     defaults.current = { default: { publish: 'pr' } }
     start.mockResolvedValue({ agentId: 'r1' })
     const onAgentStarted = vi.fn()
@@ -522,7 +513,7 @@ describe('StartAgentForm (#1774)', () => {
   })
 
   test("no pick made: neither is sent, so the run's own default holds", async () => {
-    onCommands.mockResolvedValue({ commands: [], gitHost: true })
+    onRemote.mockResolvedValue({ remote: true })
     start.mockResolvedValue({ agentId: 'r1' })
     render(<StartAgentForm {...props} />)
     fireEvent.click(screen.getByText('submit-typed'))
@@ -530,24 +521,24 @@ describe('StartAgentForm (#1774)', () => {
   })
 
   test('before the project is read, and once it is, nothing is said and the submit is on', async () => {
-    onCommands.mockResolvedValue({ commands: [], gitHost: true })
+    onRemote.mockResolvedValue({ remote: true })
     render(<StartAgentForm {...props} />)
     expect(screen.queryByRole('alert')).toBeNull()
-    await waitFor(() => expect(onCommands).toHaveBeenCalledWith('p1'))
+    await waitFor(() => expect(onRemote).toHaveBeenCalledWith('p1', {}))
     expect(screen.queryByRole('alert')).toBeNull()
     expect((screen.getByText('submit-typed') as HTMLButtonElement).disabled).toBe(false)
   })
 
   test("what would stop the run is said before the Start, for the controls' picks; a warning is said too, and neither turns Start off", async () => {
-    onCommands.mockResolvedValue({ commands: [], gitHost: true })
-    onStartCheck.mockResolvedValue({ problems: ['`codex` is not logged in. Run `codex login`, then start again.'], warnings: ['`gh` is not logged in.'] })
+    onRemote.mockResolvedValue({ remote: true })
+    startCheck.mockResolvedValue({ problems: ['`codex` is not logged in. Run `codex login`, then start again.'], warnings: ['`gh` is not logged in.'] })
     render(
       <ModulesContext.Provider value={mountedOf({ renders: [MARKDOWN_RENDER] })}>
         <StartAgentForm {...props} />
       </ModulesContext.Provider>,
     )
     pickOptions(ON_CODEX)
-    await waitFor(() => expect(onStartCheck).toHaveBeenCalledWith('p1', ON_CODEX))
+    await waitFor(() => expect(startCheck).toHaveBeenCalledWith('p1', { options: ON_CODEX }))
     await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(2))
     const [problem, warning] = screen.getAllByRole('alert')
     // Its sentences are lines of markdown, as the chat draws a line: what they put in backticks is code, not the backticks themselves.
@@ -562,14 +553,14 @@ describe('StartAgentForm (#1774)', () => {
   })
 
   test("a problem a module's item about the run says is said once, by the item with its press; with no such item, by the check's line", async () => {
-    onCommands.mockResolvedValue({ commands: [], gitHost: true })
+    onRemote.mockResolvedValue({ remote: true })
     const line = '`claude` is not logged in. Run `claude auth login`, then start again.'
-    onStartCheck.mockResolvedValue({ problems: [line], warnings: [], fix: { kind: 'log-in', command: 'claude auth login', problem: line } })
+    startCheck.mockResolvedValue({ problems: [line], warnings: [], fix: { kind: 'log-in', command: 'claude auth login', problem: line } })
     const item = { module: '@openagt/sessions', kind: 'setup', scope: 'run', id: 'agent:claude-code', words: 'Claude Code is not logged in', fix: { label: 'Add account', href: '/accounts' } }
     onAttention.mockResolvedValue({ items: [item], whole: true })
     render(<StartAgentForm {...props} />)
     const press = await screen.findByRole('link', { name: 'Add account' })
-    await waitFor(() => expect(onStartCheck).toHaveBeenCalled())
+    await waitFor(() => expect(startCheck).toHaveBeenCalled())
     await act(() => new Promise(resolve => setTimeout(resolve, 50)))
     // The item, a step with its press; the check's line, which it says, not at all.
     expect(screen.getByRole('region', { name: '1 step to start a session' }).contains(press)).toBe(true)
@@ -583,9 +574,9 @@ describe('StartAgentForm (#1774)', () => {
   })
 
   test("a check's line a module's item says again, by `problem`, is left out: a new user reads \"Connect GitHub\" with its press, not a line with nothing to press; once the press ran, the items are asked again at once", async () => {
-    onCommands.mockResolvedValue({ commands: [], gitHost: true })
+    onRemote.mockResolvedValue({ remote: true })
     const line = "OpenAgent has no GitHub account: add one in OpenAgent's Settings › Accounts"
-    onStartCheck.mockResolvedValue({ problems: [line], warnings: [] })
+    startCheck.mockResolvedValue({ problems: [line], warnings: [] })
     const run = vi.fn(async () => ({ ok: true as const, said: '@octo-agent is added.' }))
     const connect: MountedAction<'attention.fix'> = { place: 'attention.fix', id: 'add-account', label: 'Add a GitHub account', run, package: '@openagt/github', module: 'github', projects: [] }
     const item = { module: 'github', kind: 'setup', scope: 'run', id: 'run-account', words: 'Connect GitHub', fix: { label: 'Connect GitHub', action: 'add-account' }, problem: line }
@@ -596,7 +587,7 @@ describe('StartAgentForm (#1774)', () => {
       </ModulesContext.Provider>,
     )
     const press = await screen.findByRole('button', { name: 'Connect GitHub' })
-    await waitFor(() => expect(onStartCheck).toHaveBeenCalled())
+    await waitFor(() => expect(startCheck).toHaveBeenCalled())
     // Said as a step to take, numbered in a card with its press, not as an error.
     expect(screen.queryByRole('alert')).toBeNull()
     expect(screen.getByRole('region', { name: '1 step to start a session' }).textContent).toBe('1 step to start a session' + '1' + 'Connect GitHub' + 'Connect GitHub')
@@ -608,7 +599,7 @@ describe('StartAgentForm (#1774)', () => {
   })
 
   test("where the session works is the projects module's control, before the row's own: the launcher's box lets it move the launcher to another project, or to none, the typed prompt taken along", () => {
-    onCommands.mockResolvedValue({ commands: [], gitHost: true })
+    onRemote.mockResolvedValue({ remote: true })
     const onPickProject = vi.fn()
     render(<StartAgentForm {...props} projectName="gemstack" onPickProject={onPickProject} />)
     // No project word of the shell's, nor a branch: the row above the box is the modules' controls alone.
@@ -627,7 +618,7 @@ describe('StartAgentForm (#1774)', () => {
   })
 
   test('typing after a failed start drops the red line', () => {
-    onCommands.mockResolvedValue({ commands: [], gitHost: true })
+    onRemote.mockResolvedValue({ remote: true })
     startReset.mockClear()
     startSays.error = 'Could not start: the prompt is empty.'
     render(<StartAgentForm {...props} />)
@@ -637,9 +628,9 @@ describe('StartAgentForm (#1774)', () => {
   })
 
   test("a pick changed after a failed start drops the red line: a start on its own branch refused for want of an account, then the project's folder picked", async () => {
-    onCommands.mockResolvedValue(WITH_BRANCHES)
+    onRemote.mockResolvedValue(ON_GITHUB)
     startReset.mockClear()
-    onWorksIn.mockImplementation(async (_project, _options, publish) => ({ place: takesBranch(publish as never) ? 'branch' : 'folder' }))
+    worksIn.mockImplementation(async (_project, { publish }) => ({ place: takesBranch(publish as never) ? 'branch' : 'folder' }))
     defaults.current = { default: { publish: 'pr' } }
     const { rerender } = render(<StartAgentForm {...props} />)
     await waitFor(() => expect((composerProps.current.controlBox as { worksIn?: string }).worksIn).toBe('branch'))
@@ -654,7 +645,7 @@ describe('StartAgentForm (#1774)', () => {
   })
 
   test("the picked files ride the prompt as one line at its end, after the command's own words", async () => {
-    onCommands.mockResolvedValue({ commands: [], gitHost: true })
+    onRemote.mockResolvedValue({ remote: true })
     start.mockResolvedValue({ agentId: 'r1' })
     render(<StartAgentForm {...props} context={new Set(['src/app.ts'])} />)
     fireEvent.click(screen.getByText('submit-typed'))

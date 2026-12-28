@@ -1,13 +1,6 @@
-import { contextProjectState, contextProjects, contextRuns, contextSessions, contextStartedIn, resolveProjectPath } from './context.js'
-import { distributionSettings, projectRefAt } from '../distribution-hooks.js'
-import { errorMessage } from '../error-message.js'
-import { repositoryAddress, worksInFolder, type RunOptions } from '@openagt/hooks'
-import { isPublishPick, type PublishPick } from '../publish-levels.js'
-import { worksInOf, type WorkPlace } from '../works-in.js'
-import type { StartReadiness } from '../start-readiness.js'
-import { isRunOptions } from '../daemon-runtime.js'
-import { SESSIONS_ID } from '../project-address.js'
-import { hasRemote } from '../has-remote.js'
+import { contextPreferences, contextProjectState, contextProjects, contextRuns, contextStartedIn, resolveAgentPath, resolveProjectPath } from './context.js'
+import { openInApp, type OpenResult, type OpenTarget } from '../dashboard/open-in-app.js'
+import type { Preferences } from '../registry.js'
 import { openagentVersion } from '../version.js'
 import { lastActivityOf, type ProjectSummary } from '../dashboard/projects.js'
 import type { StartedInResult } from '../dashboard/types.js'
@@ -47,54 +40,19 @@ export async function sendStartedAgain(folder: string | null): Promise<{ version
   return project ? { version, project } : { version }
 }
 
-/** What the launcher offers for a project: how far its runs can go. */
-export interface ProjectLauncher {
-  /** Whether the project's repository has an `origin` remote; without one nothing can be published, so the publish menu stops at the commit. */
-  remote: boolean
-  /** The address the project's repository was cloned from (`git.example.com/acme/shop`): its host is the git host a session pushes to, as the account it picks there. */
-  address?: string
-}
-
-/** What the launcher offers for a project: whether it has a remote, and its address. `null` when the project is unknown here. */
-export async function onCommands(projectId: string): Promise<ProjectLauncher | null> {
-  const cwd = await resolveProjectPath(projectId)
-  if (!cwd) return null
-  const [remote, address] = await Promise.all([hasRemote(cwd), repositoryAddress(cwd)])
-  return { remote, ...(address ? { address } : {}) }
-}
-
 /**
- * Where a session these picks start would work, as the Start decides it (`works-in.ts`): `null` where
- * there is nothing to say of it, a session with no project, or on a machine shared by a team.
+ * Open a project in the OS file manager or an editor (#490). Localhost-only: the daemon
+ * spawns a local command against the project's own registered path. A project with no folder
+ * here returns an error rather than spawning anything.
+ *
+ * With a `agentId` it opens that session's own checkout instead (#798) — the whole point of
+ * opening it is to look at what the agent is doing, which is not in the project's tree.
  */
-export async function onWorksIn(projectId: string, options?: RunOptions, publish?: PublishPick): Promise<WorkPlace | null> {
-  const path = projectId === SESSIONS_ID ? undefined : await resolveProjectPath(projectId)
-  if (!path) return null
-  const [worksIn, runs] = await Promise.all([
-    worksInOf(isRunOptions(options) ? options : {}, isPublishPick(publish) ? publish : undefined, await distributionSettings()),
-    contextRuns({ id: projectId, name: projectId, path }).catch(() => []),
-  ])
-  const others = runs.filter(run => run.status === 'running' && worksInFolder(run.options)).length
-  return worksIn ? { ...worksIn, ...(others > 0 ? { others } : {}) } : null
-}
-
-/**
- * What would stop a run in this project before it spends a checkout, said in the launcher before
- * the Start, given the launcher's picks for it (`Sessions.check`). A missing CLI or a logged-out one is a problem the
- * run itself would refuse on; a warning is said and blocks nothing. A check that fails is said as a
- * warning: it is a broken check, not a reason to stop. `null` for an unknown project:
- * nothing to say.
- */
-export async function onStartCheck(projectId: string, options?: RunOptions): Promise<StartReadiness | null> {
-  const cwd = await resolveProjectPath(projectId)
-  if (!cwd) return null
-  const project = projectId === SESSIONS_ID ? undefined : await projectRefAt(projectId, cwd)
-  try {
-    // Asked as the launcher opens and at each change of its picks: a Start is near, on these picks, and what that run will want first may be readied.
-    const picked = isRunOptions(options) ? options : {}
-    const checked = await contextSessions().check(project ? { project, options: picked } : { options: picked })
-    return { problems: checked.problems, warnings: checked.warnings, ...(checked.fix ? { fix: checked.fix } : {}) }
-  } catch (err) {
-    return { problems: [], warnings: [errorMessage(err)] }
-  }
+export async function sendOpenInApp(projectId: string, target: OpenTarget, agentId?: string): Promise<OpenResult> {
+  const cwd = agentId ? await resolveAgentPath(projectId, agentId) : await resolveProjectPath(projectId)
+  if (!cwd) return { ok: false, error: 'this project has no local path on this server' }
+  // #727: honour the stored editor preference; absent falls back to $OPENAGENT_EDITOR, then `code`.
+  const editor =
+    target === 'editor' ? (await contextPreferences().read().catch((): Preferences => ({}))).editor : undefined
+  return openInApp(cwd, target, undefined, editor)
 }

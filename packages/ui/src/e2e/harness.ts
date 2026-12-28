@@ -14,15 +14,14 @@ import { projectId } from '../project-id.js'
 import { registryPreferencesStore } from '../registry.js'
 import type { AgentMeta, AgentStatus } from '../store/index.js'
 import { findRun } from '@openagt/sessions'
+import type { Done, SessionStart, SessionStarted } from '@openagt/sessions/server'
 import { worktreePath } from '@openagt/git-branches'
 import { FIXTURE_PLUGINS, makeFixtureRepo } from './fixture.js'
 import { scriptedSessions, STARTS_FILE_ENV, type HostCall } from './fake-runs.js'
 import { streamAgentEvents } from '../dashboard-rpc/events.js'
 import { callModule } from '../dashboard-rpc/module-calls.js'
 import { sendSwitchPlugin } from '../dashboard-rpc/plugins.js'
-import { sendStart, sendStop } from '../dashboard-rpc/control.js'
 import { onRun, onRunCheckout } from '../dashboard-rpc/reads.js'
-import type { StartAgentOptions } from '../dashboard/types.js'
 
 export { git } from './fixture.js'
 
@@ -62,6 +61,11 @@ export interface StoryWorld {
    * is what keeps each story's calls addressing its own world rather than the last one's.
    */
   rpc<A extends unknown[], R>(fn: (...args: A) => R): (...args: A) => R
+  /**
+   * Call function `name` of sessions' own server part, as the pages of sessions do: `start`,
+   * `message`, `stop`, `remove`. What it answers, or why the call was refused.
+   */
+  sessions<T = Done>(projectId: string, name: string, input?: object): Promise<T | { ok: false; error: string }>
   /** What every start and resume of this world was handed, oldest first. */
   hostCalls(): Promise<HostCall[]>
   /**
@@ -69,8 +73,8 @@ export interface StoryWorld {
    * projects module (`addProject`) the dashboard's Add-project dialog calls.
    */
   addProject(files?: Record<string, string>): Promise<StoryProject>
-  /** Start an agent through the same `sendStart` RPC the launcher calls, on a branch of its own unless `options` says it works in the project's folder; returns the agent id. */
-  startAgent(project: StoryProject, prompt: string, options?: StartAgentOptions): Promise<string>
+  /** Start an agent through the same function the launcher calls (sessions' `start`), on a branch of its own unless `picks` say it works in the project's folder; returns the agent id. */
+  startAgent(project: StoryProject, prompt: string, picks?: Omit<SessionStart, 'prompt'>): Promise<string>
   /** Poll `onRun` until the agent reports one of `until`, failing after `timeoutMs`. */
   waitAgent(project: StoryProject, agentId: string, until: AgentStatus | AgentStatus[], timeoutMs?: number): Promise<AgentMeta>
   /**
@@ -124,11 +128,10 @@ export async function makeWorld(): Promise<StoryWorld> {
   process.env[DISTRIBUTION_ENV] = fileURLToPath(new URL('./distribution.js', import.meta.url))
 
   const sessions = scriptedSessions()
-  const runtime = createProjectRuntime({ cwd: home, env: process.env, sessions })
+  const runtime = createProjectRuntime({ env: process.env, sessions })
 
   const context = {
     sessions,
-    startAgent: runtime.onStart,
     startedIn: runtime.onStartedIn,
     preferences: registryPreferencesStore(),
     openAgentUpdate: null,
@@ -151,6 +154,11 @@ export async function makeWorld(): Promise<StoryWorld> {
     home,
     runtime,
     rpc,
+
+    async sessions<T>(project: string, name: string, input: object = {}) {
+      const called = await rpc(callModule)(project, '@openagt/sessions', name, input)
+      return called.ok ? (called.output as T) : called
+    },
 
     async hostCalls() {
       const raw = await readFile(startsFile, 'utf8').catch(() => '')
@@ -175,10 +183,10 @@ export async function makeWorld(): Promise<StoryWorld> {
       return { id, cwd }
     },
 
-    async startAgent(project, prompt, options = {}) {
-      const branches = { worksIn: 'branch' as const, ...options.options?.['git-branches'] }
-      const result = await rpc(sendStart)(project.id, prompt, { ...options, options: { ...options.options, 'git-branches': branches } })
-      if (!result.ok) throw new Error(`sendStart refused: ${result.error}`)
+    async startAgent(project, prompt, picks = {}) {
+      const branches = { worksIn: 'branch' as const, ...picks.options?.['git-branches'] }
+      const result = await world.sessions<SessionStarted>(project.id, 'start', { ...picks, prompt, options: { ...picks.options, 'git-branches': branches } })
+      if (!result.ok) throw new Error(`start refused: ${result.error}`)
       started.push({ project, agentId: result.agentId })
       return result.agentId
     },
@@ -234,7 +242,7 @@ export async function makeWorld(): Promise<StoryWorld> {
       for (const { project, agentId } of started) {
         const working = async () => (await rpc(onRun)(project.id, agentId))?.status === 'running'
         if (!(await working())) continue
-        await rpc(sendStop)(project.id, agentId)
+        await world.sessions(project.id, 'stop', { agentId })
         await waitFor(
           async () => ((await working()) ? undefined : true),
           `run ${agentId} to end`,

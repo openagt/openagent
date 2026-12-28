@@ -1,14 +1,12 @@
 import { PROFILES, profileOptions, type RunOptions, type Settings, type WorksIn } from '@openagt/hooks'
+import type { RpcHost } from '@openagt/hooks/rpc'
 import { takesBranch, type PublishPick } from './publish-levels.js'
-import { currentCaller } from './team/caller.js'
 
 /** Where the run a launcher's picks start would work. */
 export interface WorkPlace {
   place: WorksIn
   /** Why the run gets a branch of its own whatever is picked, in words for the person: the project's folder is not offered then. */
   why?: string
-  /** How many other sessions are at work in the project's folder now; absent for none. */
-  others?: number
 }
 
 /**
@@ -22,8 +20,8 @@ export interface WorkPlace {
  * Nothing to say, and a branch, for a session several people's machine runs (Team mode): the
  * project's folder there is nobody's own.
  */
-export async function worksInOf(options: RunOptions, publish: PublishPick | undefined, settings: Pick<Settings, 'get'>): Promise<WorkPlace | undefined> {
-  if (currentCaller() !== undefined) return undefined
+export async function worksInOf(options: RunOptions, publish: PublishPick | undefined, { settings, caller }: Pick<RpcHost, 'settings' | 'caller'>): Promise<WorkPlace | undefined> {
+  if (caller !== undefined) return undefined
   const branches = options['git-branches'] ?? {}
   if (branches.base !== undefined || branches.branch !== undefined) return { place: 'branch', why: 'Starting from a branch you picked takes a branch of its own.' }
   if (await leavesSkillsOut(options, settings)) return { place: 'branch', why: 'Leaving out some of the project’s skills takes a branch of its own.' }
