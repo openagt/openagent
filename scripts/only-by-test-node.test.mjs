@@ -34,7 +34,8 @@ test('a test file started without the runner stops before any of its code runs, 
     const run = (...args) => spawnSync(process.execPath, args, { cwd: pkg, encoding: 'utf8', env })
     // A config home of the person's own (`XDG_CONFIG_HOME`) is as real as ~/.openagent.
     env.XDG_CONFIG_HOME = join(pkg, 'config')
-    for (const args of [[file], ['--test', file], ['--test', '--test-isolation=none', file]]) {
+    // The flag's first name: Node 22 knows no other, and later versions still take it.
+    for (const args of [[file], ['--test', file], ['--test', '--experimental-test-isolation=none', file]]) {
       const { status, stdout, stderr } = run(...args)
       assert.notEqual(status, 0, args.join(' '))
       assert.match(stdout + stderr, /scripts\/test-node\.mjs/)
