@@ -22,8 +22,6 @@ import {
   SelectTrigger,
   SelectValue,
   Slot,
-  StartAgentButton,
-  StartAgentPress,
   StateCell,
   inPlace,
   pathsIn,
@@ -41,6 +39,7 @@ import {
   type UiPageProps,
   type UiProject,
 } from '@openagt/ui/module'
+import { StartAgentButton, StartAgentPress } from '../StartAgentButton.js'
 import { SCHEDULED_COMMANDS_PAGE } from '@openagt/hooks'
 import type { PlacedEntry } from '../../src/queue/queue.js'
 import { DEFAULT_PRIORITY, PRIORITIES, addTextArgs, paceWords, doneArgs, entryTarget, fanOutLabel, fanOutPress, entryHeadline, isWorkingOn, priorityMeaning, unclaimedEntries, workOnEntryPrompt } from '../../src/queue/module.js'
@@ -226,7 +225,6 @@ function BatchStart({ read, primary, fill = false, names, starts }: { read: Proj
       starting={starts.fanningOut(project.id)}
       onStart={() => void starts.fanOutProject(project.id, free)}
       onConfigure={() => host.configureRun(project.id, workOnEntryPrompt(free[0]!))}
-      prompt={workOnEntryPrompt(free[0]!)}
       configureDescription="Opens the launcher with the top entry's prompt: one agent, not the batch."
       fill={fill}
       // On a phone each half reaches a finger's 44, 6 past its top and bottom, as the stepper's steps do.

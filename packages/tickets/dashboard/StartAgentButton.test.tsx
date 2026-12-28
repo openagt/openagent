@@ -1,12 +1,10 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { Play } from 'lucide-react'
-import { configureFirst, hoverTooltip, openMenu } from '../test-utils.js'
+import { OpenAgentDown, hoverTooltip, openMenu } from '@openagt/ui/module/testing'
+import { StartAgentButton } from './StartAgentButton.js'
+import { configureFirst } from './test-host.js'
 
-const { StartAgentButton } = await import('./StartAgentButton.js')
-const { takePendingDraft } = await import('../lib/draft-handoff.js')
-
-const PROMPT = 'Work on tickets/2026-07-20_do-the-thing.md. Do not start any other ticket.'
 const MENU = 'Other ways to run this'
 
 const onStart = vi.fn()
@@ -20,7 +18,6 @@ const renderButton = (props: Partial<Parameters<typeof StartAgentButton>[0]> = {
       label="Run now"
       menuAriaLabel={MENU}
       tooltip="Starts one agent."
-      prompt={PROMPT}
       configureDescription="Opens the launcher with this prompt, so you can set the model and where it runs."
       onStart={onStart}
       onConfigure={onConfigure}
@@ -31,7 +28,6 @@ const renderButton = (props: Partial<Parameters<typeof StartAgentButton>[0]> = {
 beforeEach(() => {
   onStart.mockReset()
   onConfigure.mockReset()
-  takePendingDraft() // a draft left by the previous test would look like this one's
 })
 afterEach(cleanup)
 
@@ -51,23 +47,18 @@ describe('StartAgentButton (#1507)', () => {
     expect(onStart).not.toHaveBeenCalled()
   })
 
-  test('the primary half starts it, and hands the launcher nothing', () => {
+  test('the primary half starts it, and opens no launcher', () => {
     renderButton()
     fireEvent.click(screen.getByRole('button', { name: 'Run now' }))
     expect(onStart).toHaveBeenCalledTimes(1)
     expect(onConfigure).not.toHaveBeenCalled()
-    // Nothing stashed: the click that runs it now has no launcher trip to prepare for.
-    expect(takePendingDraft()).toBeNull()
   })
 
-  test('Configure first, then run opens the launcher with the prompt instead of starting anything', async () => {
+  test('Configure first, then run opens the launcher instead of starting anything', async () => {
     renderButton()
     await configureFirst(MENU)
     expect(onConfigure).toHaveBeenCalledTimes(1)
     expect(onStart).not.toHaveBeenCalled()
-    // Carried through the draft stash the modules' "Configure first" uses (#1139), so the
-    // launcher rehydrates with this prompt verbatim rather than an empty composer.
-    expect(takePendingDraft()).toBe(PROMPT)
   })
 
   test('a start in flight shuts the primary half and leaves the chevron open', async () => {
@@ -82,20 +73,18 @@ describe('StartAgentButton (#1507)', () => {
   })
 
   test('while OpenAgent is not answering, the primary half is off and starts nothing, and the chevron still opens the launcher', async () => {
-    const { DaemonDown } = await import('../lib/use-daemon-health.js')
     render(
-      <DaemonDown.Provider value>
+      <OpenAgentDown>
         <StartAgentButton
           icon={<Play className="h-3 w-3" aria-hidden />}
           label="Run now"
           menuAriaLabel={MENU}
           tooltip="Starts one agent."
-          prompt={PROMPT}
           configureDescription="…"
           onStart={onStart}
           onConfigure={onConfigure}
         />
-      </DaemonDown.Provider>,
+      </OpenAgentDown>,
     )
     const press = screen.getByRole('button', { name: 'Run now' }) as HTMLButtonElement
     expect(press.disabled).toBe(true)
@@ -121,7 +110,6 @@ describe('StartAgentButton (#1507)', () => {
         label="Run now"
         menuAriaLabel={MENU}
         tooltip="Starts one agent."
-        prompt={PROMPT}
         configureDescription="…"
         onStart={onStart}
         onConfigure={onConfigure}

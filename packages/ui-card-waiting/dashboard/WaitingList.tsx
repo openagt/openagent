@@ -1,16 +1,6 @@
-import { useContext, useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { ArrowRight } from 'lucide-react'
-import type { Waiting } from '../../src/index.js'
-import { waitingKey } from '../../src/client.js'
-import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip.js'
-import { useProjectLabel } from '../lib/project-labels.js'
-import { cn } from '../lib/utils.js'
-import { PR_MARKS } from '../lib/pr-marks.js'
-import { RunMark } from './RunMark.js'
-import { needState } from '../lib/run-words.js'
-import { inPlace } from '../lib/in-place.js'
-import { formatRelative } from '../lib/format-date.js'
-import { HostServicesContext, INERT_HOST_SERVICES } from '../lib/host-services.js'
+import { PR_MARKS, RunMark, Tooltip, TooltipContent, TooltipTrigger, cn, formatRelative, inPlace, needState, useModuleHost, useProjectLabel, waitingKey, type WaitingItem } from '@openagt/ui/module'
 
 /** How many rows show before the list offers the rest. */
 const SHOWN_AT_FIRST = 5
@@ -19,54 +9,45 @@ const SHOWN_AT_FIRST = 5
 const PR_OPEN = PR_MARKS.open
 
 /** Where a click on the row takes the person, said on its hover: the session it is about, else the page that fixes it. */
-function hoverOf(item: Waiting): string {
-  if (item.run !== undefined) return 'Open the session'
-  return item.fix !== undefined && 'href' in item.fix ? item.fix.label : 'Open the project'
+function hoverOf(item: WaitingItem): string {
+  return item.run === undefined && item.fix !== undefined && 'href' in item.fix ? item.fix.label : 'Open the session'
 }
 
 /** The page a row's item opens when it is about no run: a page on the web that fixes it. */
-function pageOf(item: Waiting): string | undefined {
+function pageOf(item: WaitingItem): string | undefined {
   return item.fix !== undefined && 'href' in item.fix ? item.fix.href : undefined
 }
 
-/** One row of what waits on the person, as every list of them says it and opens it. */
+/** One row of what waits on the person. */
 interface WaitingRow {
   key: string
-  item: Waiting
+  item: WaitingItem
   /** Where a click takes the person, said under the pointer. */
   hint: string
   /** How long ago, "2d ago"; empty when not known. */
   since: string
-  /** The address a click opens: the session, else the page that fixes it. */
+  /** The address a click opens: the session, else the page that fixes it; none for a row that has nowhere to go. */
   href: string | undefined
-  /** A plain click: the session, else the page, else the project; nothing for a row that has nowhere to go. */
-  open: (() => void) | undefined
 }
 
 /**
- * What waits on the person, row by row, as every "Waiting on human"
- * list says it: the first few, the press that shows the rest, and whether the rows are of
- * several projects, which only then name theirs. Every row about a run opens it; a request
- * opened anywhere else, by hand or by a session this dashboard never ran, opens on the git host.
+ * What waits on the person, row by row: the first few, the press that shows the rest, and whether
+ * the rows are of several projects, which only then name theirs. Every row about a run opens it; a
+ * request opened anywhere else, by hand or by a session this dashboard never ran, opens on the git host.
  */
-function useWaitingRows(items: readonly Waiting[], onOpenAgent: (projectId: string, agentId: string) => void, onOpenProject?: (projectId: string) => void) {
-  const services = useContext(HostServicesContext) ?? INERT_HOST_SERVICES
+function useWaitingRows(items: readonly WaitingItem[]) {
+  const host = useModuleHost()
   const [all, setAll] = useState(false)
   // A line that would offer one more row costs as much room as that row: the list shows whole then.
   const hidden = holdsBack(items) ? items.length - SHOWN_AT_FIRST : 0
   const shown = all || hidden === 0 ? items : items.slice(0, SHOWN_AT_FIRST)
-  const rows: WaitingRow[] = shown.map(item => {
-    const run = item.run
-    const page = pageOf(item)
-    return {
-      key: waitingKey(item),
-      item,
-      hint: hoverOf(item),
-      since: formatRelative(item.since, ''),
-      href: run !== undefined ? services.agentHref(item.projectId, run) : page,
-      open: run !== undefined ? () => onOpenAgent(item.projectId, run) : page !== undefined ? () => window.open(page, '_blank', 'noreferrer') : onOpenProject && (() => onOpenProject(item.projectId)),
-    }
-  })
+  const rows: WaitingRow[] = shown.map(item => ({
+    key: waitingKey(item),
+    item,
+    hint: hoverOf(item),
+    since: formatRelative(item.since, ''),
+    href: item.run !== undefined ? host.agentHref(item.projectId, item.run) : pageOf(item),
+  }))
   return {
     rows,
     /** The press under the rows, while some are held back or all are shown: its words and what it does. */
@@ -77,7 +58,7 @@ function useWaitingRows(items: readonly Waiting[], onOpenAgent: (projectId: stri
 }
 
 /** Whether the list holds rows back, so its heading says how many there are in all. */
-export function holdsBack(items: readonly Waiting[]): boolean {
+export function holdsBack(items: readonly WaitingItem[]): boolean {
   return items.length - SHOWN_AT_FIRST > 1
 }
 
@@ -90,23 +71,12 @@ export function holdsBack(items: readonly Waiting[]): boolean {
  * width, so every name starts at one place, and the time is set right. The project is named only
  * when the rows are of several: on one project's page every row would say the same word. The first
  * few show, and a line offers the rest, so a long queue does not push everything under it off the
- * page. `empty`: the sentence where the rows would be when nothing waits; without one there is nothing.
+ * page.
  */
-export function WaitingList({
-  items,
-  onOpenAgent,
-  onOpenProject,
-  empty,
-}: {
-  items: readonly Waiting[]
-  onOpenAgent: (projectId: string, agentId: string) => void
-  /** For a row that names no run and no page: its project, rather than nothing. */
-  onOpenProject?: ((projectId: string) => void) | undefined
-  empty?: ReactNode
-}) {
-  const { rows, more, projects } = useWaitingRows(items, onOpenAgent, onOpenProject)
+export function WaitingList({ items }: { items: readonly WaitingItem[] }) {
+  const { rows, more, projects } = useWaitingRows(items)
+  const host = useModuleHost()
   const label = useProjectLabel()
-  if (rows.length === 0) return empty === undefined ? null : <p className="text-sm text-muted-foreground">{empty}</p>
   // Wider than a phone, the rows share one grid: what is needed is its first column, as wide as the
   // widest row's words, a teammate's name in them included ("Rom · Needs merge", #2534), so every
   // name still starts at one place and no words run under it: 7rem at least, and at most 40% of a
@@ -117,7 +87,8 @@ export function WaitingList({
     // Pulled out by the rows' own inset, so their marks start where the heading does.
     <div className="-mx-2">
       <ul className="md:grid md:grid-cols-[fit-content(40%)_minmax(0,1fr)]">
-        {rows.map(({ key, item, hint, since, href, open }) => {
+        {rows.map(({ key, item, hint, since, href }) => {
+          const { projectId, run } = item
           const row = (
             <>
               {/* The sidebar's waiting hexagon, in the colour of what is needed; the words quiet, as the sidebar's (his ask, 2026-11-26). */}
@@ -146,7 +117,7 @@ export function WaitingList({
             </>
           )
           // A row with nowhere to go is no press: it only says what waits.
-          if (open === undefined) {
+          if (href === undefined) {
             return (
               <li key={key} className="md:col-span-full md:grid md:grid-cols-subgrid">
                 <div className={cn(rowClass, 'hover:bg-transparent')}>{row}</div>
@@ -157,13 +128,7 @@ export function WaitingList({
             <li key={key} className="md:col-span-full md:grid md:grid-cols-subgrid">
               <Tooltip>
                 <TooltipTrigger
-                  render={
-                    href !== undefined ? (
-                      <a href={href} {...(item.run !== undefined ? { onClick: inPlace(open) } : { target: '_blank', rel: 'noreferrer' })} className={rowClass} />
-                    ) : (
-                      <button type="button" onClick={open} className={rowClass} />
-                    )
-                  }
+                  render={<a href={href} {...(run !== undefined ? { onClick: inPlace(() => host.openAgent(projectId, run)) } : { target: '_blank', rel: 'noreferrer' })} className={rowClass} />}
                 >
                   {row}
                 </TooltipTrigger>

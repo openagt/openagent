@@ -1,5 +1,5 @@
 import { RefreshCw } from 'lucide-react'
-import { StartAgentButton } from '@openagt/ui/module'
+import { StartAgentButton } from './StartAgentButton.js'
 import { UPDATE_TICKETS_PROMPT } from '../src/module.js'
 
 /**
@@ -48,7 +48,6 @@ export function UpdateTicketsButton({
       starting={busy}
       onStart={onStart}
       onConfigure={onConfigure}
-      prompt={UPDATE_TICKETS_PROMPT}
       configureDescription="Opens the launcher with the update prompt, so you can set the model and where it runs."
     />
   )

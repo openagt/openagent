@@ -1,21 +1,9 @@
-import { useContext, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { ChevronDown, Loader2 } from 'lucide-react'
-import { stashPendingDraft } from '../lib/draft-handoff.js'
-import { DaemonDown } from '../lib/use-daemon-health.js'
-import { cn } from '../lib/utils.js'
-import { Button, buttonVariants } from './ui/button.js'
-import { ButtonGroup, ButtonGroupSeparator } from './ui/button-group.js'
-import { OptionLabel } from './ui/option-label.js'
-import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip.js'
-import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
-  DropdownMenuItem,
-} from './ui/dropdown-menu.js'
+import { Button, ButtonGroup, ButtonGroupSeparator, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, OptionLabel, Tooltip, TooltipContent, TooltipTrigger, buttonVariants, cn, useOpenAgentDown } from '@openagt/ui/module'
 
-// Every button in the dashboard that starts an agent (#1507): the click itself, and beside it the
-// chevron that opens the launcher with the same prompt instead of spending an agent on it.
+// Every button of the tickets' and the queue's that starts an agent (#1507): the click itself, and
+// beside it the chevron that opens the launcher with the same prompt instead of spending an agent on it.
 //
 // A start button spends a session on settings that are nowhere near it — which CLI, which model,
 // where it runs — because those live in the launcher and the Global options. The only way to
@@ -77,7 +65,7 @@ export function StartAgentPress({
   className?: string | undefined
 }) {
   // OpenAgent is not answering: a start cannot reach it.
-  const down = useContext(DaemonDown)
+  const down = useOpenAgentDown()
   return (
     <Tooltip>
       <TooltipTrigger
@@ -118,7 +106,6 @@ export function StartAgentButton({
   menuAriaLabel,
   tooltip,
   tooltipClassName,
-  prompt,
   configureDescription,
   onStart,
   onConfigure,
@@ -145,18 +132,10 @@ export function StartAgentButton({
   /** What the primary half promises on hover: what it does, and what it is about to spend. */
   tooltip: ReactNode
   tooltipClassName?: string | undefined
-  /**
-   * The prompt "Configure first, then run" hands the launcher. For a click that starts several
-   * agents, the one the launcher can actually send — `configureDescription` then says so.
-   */
-  prompt: string
-  /** The menu entry's second line: what this particular launcher trip is for. */
+  /** The menu entry's second line: what this particular launcher trip is for; for a click that starts several agents, that it sends one. */
   configureDescription: string
   onStart: () => void
-  /**
-   * Open the launcher the prompt was stashed for — the project's own, since a draft is only
-   * rehydrated by the launcher of the project the reader lands on.
-   */
+  /** "Configure first, then run": open the project's launcher with the prompt in it (`ModuleHost.configureRun`). */
   onConfigure: () => void
   /**
    * The menu's other choices, above "Configure first, then run": what else the surface offers on
@@ -179,17 +158,6 @@ export function StartAgentButton({
   /** The group takes its row's width, and the press what `leading` and the chevron leave (a phone's head). */
   fill?: boolean | undefined
 }) {
-  /**
-   * The carry is the draft stash a hot ticket already uses (#1066/#1139) rather than a second
-   * mechanism: the launcher takes it once as it mounts, so nothing re-seeds on a reload. Owned
-   * here rather than by each caller, because a caller that navigates without stashing lands the
-   * reader on an empty composer — which is the dead end this button exists to close.
-   */
-  const configure = () => {
-    stashPendingDraft(prompt)
-    onConfigure()
-  }
-
   // The menu hangs from the pair, not from its arrow, and stays in the page's column: its right edge on the pair's
   // where the pair ends a row, its left edge on the pair's where the pair starts a line, never over the sidebar.
   const [pair, setPair] = useState<HTMLDivElement | null>(null)
@@ -240,7 +208,7 @@ export function StartAgentButton({
               <OptionLabel label={item.label} description={item.description} />
             </DropdownMenuItem>
           ))}
-          <DropdownMenuItem onClick={configure} className="items-start">
+          <DropdownMenuItem onClick={onConfigure} className="items-start">
             <OptionLabel label="Configure first, then run" description={configureDescription} />
           </DropdownMenuItem>
         </DropdownMenuContent>

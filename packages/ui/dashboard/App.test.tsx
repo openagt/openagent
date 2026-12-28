@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createElement, useContext, useEffect } from 'react'
 import { openMenu, phoneScreen } from './test-utils.js'
-import { WaitingList, defineUiModule, useModuleHost, useOpenAgentDown, usePinnedRuns, usePolled, useSessionsAt, useWaiting, agentLabel, type UiBannerProps, type UiCardProps, type UiPageProps, type UiView } from './module/index.js'
+import { defineUiModule, useModuleHost, useOpenAgentDown, usePinnedRuns, usePolled, useSessionsAt, useWaiting, agentLabel, type UiBannerProps, type UiCardProps, type UiPageProps, type UiView } from './module/index.js'
 import { forgetRemembered } from './lib/use-async.js'
 import { inPlace } from './lib/in-place.js'
 import { HostServicesContext } from './lib/host-services.js'
@@ -121,10 +121,10 @@ function moduleModule(key: string, ...views: UiView[]): string {
   return `data:text/javascript,export default globalThis[${JSON.stringify(key)}]`
 }
 
-/** A module's card of what needs the person, as ui-card-waiting's: the shell's one read of it, in the shell's rows. */
+/** A module's card of what needs the person, as ui-card-waiting's (tested there): the shell's one read of it, a link a row. */
 function WaitingCard() {
-  const { items } = useWaiting()
-  return createElement(WaitingList, { items, onOpenAgent: useModuleHost().openAgent })
+  const host = useModuleHost()
+  return useWaiting().items.map(({ projectId, run, title }) => createElement('a', { key: run, href: host.agentHref(projectId, run!), onClick: inPlace<HTMLAnchorElement>(() => host.openAgent(projectId, run!)) }, title))
 }
 
 /** A session as the stand-in for the logs module lists it. */

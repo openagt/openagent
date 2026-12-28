@@ -1,8 +1,4 @@
-import { cn } from '../lib/utils.js'
-import { agentOf, modelName, useAgents } from '../lib/agents.js'
-import { effortLabel } from '../lib/effort.js'
-import type { AgentSaid } from '../lib/agents.js'
-import { PackageLogo } from './Logins.js'
+import { PackageLogo, cn, effortLabel, type AgentSaid } from '@openagt/ui/module'
 
 /**
  * What ran a session, as the sidebar Log's session card says it at the right of its foot: the
@@ -19,11 +15,4 @@ export function RanOn({ ran, model, effort, className }: { ran: AgentSaid; model
       {words[1] && <span className="text-muted-foreground">· {words[1]}</span>}
     </span>
   )
-}
-
-/** {@link RanOn} for a run as a module has it: its coding agent by id, its model by id, its effort. Nothing for an agent the distribution does not have. */
-export function AgentRanOn({ driver, model, effort, className }: { driver?: string | undefined; model?: string | undefined; effort?: string | undefined; className?: string | undefined }) {
-  const ran = agentOf(useAgents(), driver)
-  if (!ran) return null
-  return <RanOn ran={ran} model={model !== undefined ? modelName(ran, model) : undefined} effort={effort} className={className} />
 }

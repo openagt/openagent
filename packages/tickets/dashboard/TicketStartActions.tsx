@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Check, ClipboardPlus, ListPlus, Play } from 'lucide-react'
-import { Button, StartAgentButton, Tooltip, TooltipContent, TooltipTrigger, cn, useLinkActions, type StartMenuItem } from '@openagt/ui/module'
+import { Button, Tooltip, TooltipContent, TooltipTrigger, cn, useLinkActions } from '@openagt/ui/module'
+import { StartAgentButton, type StartMenuItem } from './StartAgentButton.js'
 import { planLink, planTicketPrompt, ticketLink, ticketRunName, workOnTicketPrompt } from '../src/module.js'
 
 /**
@@ -99,7 +100,6 @@ export function TicketStartActions({
         tooltip={step.tooltip}
         busy={busy}
         starting={starting === step.prompt}
-        prompt={step.prompt}
         configureDescription={step.configure}
         onStart={() => onStart(step.prompt, step.failure, step.title)}
         onConfigure={() => onConfigure(step.prompt)}

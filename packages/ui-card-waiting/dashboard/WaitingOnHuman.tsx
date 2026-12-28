@@ -1,5 +1,6 @@
 import { Coffee } from 'lucide-react'
-import { Card, EmptyNote, FadeWhileStale, PanelGroup, PartDescription, SentenceShape, Slot, WaitingList, holdsBack, useModuleHost, useWaiting, type UiCardProps } from '@openagt/ui/module'
+import { Card, EmptyNote, FadeWhileStale, PanelGroup, PartDescription, SentenceShape, Slot, useWaiting, type UiCardProps } from '@openagt/ui/module'
+import { WaitingList, holdsBack } from './WaitingList.js'
 
 /**
  * What needs the person (#632/#1139): the things only a person can clear, as the shell read them
@@ -13,7 +14,6 @@ import { Card, EmptyNote, FadeWhileStale, PanelGroup, PartDescription, SentenceS
  * visit's, the card is faded.
  */
 export function WaitingOnHuman(_: UiCardProps) {
-  const host = useModuleHost()
   // Not cut down to the projects the card is given: a session with no project is of none of them,
   // and its question was left out of the card while the page's count had it.
   const { items: shown, state } = useWaiting()
@@ -30,7 +30,7 @@ export function WaitingOnHuman(_: UiCardProps) {
             ) : (
               // The rows in a card as the other parts' are, on its inset: the list pulls itself out by its rows' own.
               <Card className="px-4 py-2">
-                <WaitingList items={shown} onOpenAgent={host.openAgent} />
+                <WaitingList items={shown} />
               </Card>
             )
           }

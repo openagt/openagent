@@ -255,7 +255,7 @@ export { GaugeFace, quotaLeft, quotaTone } from '../components/ui/gauge.js'
 export { capitalized, cn } from '../lib/utils.js'
 export { PR_MARKS, partPrs, prStateOf, runPrs, type PrState, type RunPr } from '../lib/pr-marks.js'
 export { inPlace, isPlainClick } from '../lib/in-place.js'
-export { runWord, runSaid, runTone, runLineTone, runCell, runState, stateGroupOf, STATE_GROUPS } from '../lib/run-words.js'
+export { needState, runWord, runSaid, runTone, runLineTone, runCell, runState, stateGroupOf, STATE_GROUPS } from '../lib/run-words.js'
 export { RunMark } from '../components/RunMark.js'
 export { StopTask } from '../components/StopTask.js'
 export { usePolled, useLoaded, useAskOn, forgetRemembered, type ReadState } from '../lib/use-async.js'
@@ -357,12 +357,10 @@ export { Markdown, InlineMarkdown, ModuleBlock } from '../components/Markdown.js
 export { FileLinks, ImageFiles, IssueLinks } from '../lib/markdown-links.js'
 // An image large, over the page, with its name: what a click on an image in a text opens; and an image file as a pane shows it.
 export { FilePicture, ImageViewer } from '../components/ImageTiles.js'
-export { StartAgentButton, StartAgentPress, type StartMenuItem } from '../components/StartAgentButton.js'
 export { ButtonGroup, ButtonGroupSeparator } from '../components/ui/button-group.js'
 export { LinkActions, useLinkActions, type LinkActionOffer, type ProjectLinks, type LinkTargets } from '../components/LinkActions.js'
 export { ClockedPersonMark, PersonMark, SchedulerMark, personName } from '../components/PersonMark.js'
 export { waitingKey } from '../../src/client.js'
-export { WaitingList, holdsBack } from '../components/WaitingList.js'
 export { useWaiting, type WaitingRead } from '../lib/use-waiting.js'
 // Where the person is among the sessions, and what a row of one is drawn with (the logs module's: the sidebar's Log and the Logs page).
 export { useSessionsAt, type SessionsAt } from '../lib/sessions.js'
@@ -383,7 +381,6 @@ export { SAVED_MS, SavedMark, SavedSwitch, useSaved, type SaveOutcome } from '..
 export { Avatar } from '../components/PersonMenu.js'
 export { usePerson, personChanged } from '../lib/use-person.js'
 export { CommandLine, FixAction, Linked, PackageLogo, type FixVariant } from '../components/Logins.js'
-export { AgentRanOn, RanOn } from '../components/RanOn.js'
 // A web address in a sentence, as GitHub links one: the punctuation that ends the sentence stays out of it.
 export { addressIn, splitAtAddresses } from '../lib/web-address.js'
 // A "Send as" select of OpenAgent's accounts at a host (`RpcHost.accounts`).
@@ -398,7 +395,7 @@ export { AlertDialog } from '@base-ui/react/alert-dialog'
 export { FixPress, useAttentionFixes } from '../components/Attention.js'
 // A line across the window's top, as an `app.banner` draws it.
 export { TopStrip } from '../components/TopStrip.js'
-export { agentOf, modelName, useAgents, useCodingAgents, useNamesRuns, type CodingAgent } from '../lib/agents.js'
+export { agentOf, modelName, useAgents, useCodingAgents, useNamesRuns, type AgentSaid, type CodingAgent } from '../lib/agents.js'
 export { effortLabel } from '../lib/effort.js'
 export { FocusHome } from '../lib/focus-home.js'
 export { formatRelative, formatSince, formatDateTime, formatDuration, formatDurationLong, formatAge, formatDay, formatResetDay, formatResetMoment, formatResetTooltip } from '../lib/format-date.js'

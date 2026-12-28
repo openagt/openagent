@@ -1,10 +1,8 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { continuationPrompt, type AgentCalls } from '@openagt/agent-driver/browser'
 import { mountedOf, type Mounted, type MountedModules, type MountedOption } from './lib/use-modules.js'
 import type { UiMarkdownProps, UiQuestionProps, UiRender } from './module/index.js'
 
 // The box's menu and its rows, a tooltip's hover and a menu's opening: the SDK's own test helpers, which a module's tests use too.
-import { openMenu } from './module/testing.js'
 export { hoverTooltip, openMenu, GearMenu, gear, loadingLines, setupLine, linePress, openSetupLine } from './module/testing.js'
 
 /**
@@ -65,16 +63,6 @@ export function fileStore(keep: MountedOption<'composer.attachments'>['keep'] = 
     keep,
     src: name => `/_files/${name}`,
   }
-}
-
-/**
- * Take a start button's "Configure first, then run" (#1507): open the chevron named
- * `menuAriaLabel`, then click the entry. Shared, because every surface that starts an agent
- * carries this same second half.
- */
-export async function configureFirst(menuAriaLabel: string | RegExp): Promise<void> {
-  await openMenu(await screen.findByRole('button', { name: menuAriaLabel }))
-  fireEvent.click(await screen.findByText('Configure first, then run'))
 }
 
 /**
