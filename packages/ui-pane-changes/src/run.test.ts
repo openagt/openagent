@@ -1,3 +1,4 @@
+import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { execFileSync } from 'node:child_process'
 import { mkdtemp, rm, writeFile, unlink } from 'node:fs/promises'

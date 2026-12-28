@@ -1,3 +1,4 @@
+import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { FOUND_MAX, TRY_TIMEOUT_MS } from './names.js'

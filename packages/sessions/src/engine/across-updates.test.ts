@@ -1,3 +1,4 @@
+import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'

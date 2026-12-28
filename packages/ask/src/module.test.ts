@@ -1,3 +1,4 @@
+import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { type AttentionItem, type RunQuestion, type WaitingRun } from '@openagt/hooks'

@@ -1,3 +1,4 @@
+import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { unlistedOf, claimState, heldBack, holderAgent, hotLane, isHighPriority, linkPriority, namesOf, planAgentFor, planBody, planLink, planPath, planTicketPrompt, routeOf, RUN_NAME_MAX, ticketLink, ticketRunName, workAgentFor, workOnTicketPrompt } from './module.js'

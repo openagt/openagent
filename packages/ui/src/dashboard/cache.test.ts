@@ -1,3 +1,4 @@
+import '../../../../scripts/only-by-test-node.mjs'
 import { test, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { cachedRead, clearCache, invalidate } from './cache.js'

@@ -1,3 +1,4 @@
+import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { isLoopbackHost, hostnameFromHostHeader } from './loopback-host.js'

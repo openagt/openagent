@@ -1,3 +1,4 @@
+import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { OUTPUT_MAX, callArgument, cutOutput, hunkLines, lineCount, patchSize } from './session-support.js'

@@ -1,3 +1,4 @@
+import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { hostname } from 'node:os'
 import { mock, test } from 'node:test'

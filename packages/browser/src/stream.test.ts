@@ -1,3 +1,4 @@
+import '../../../scripts/only-by-test-node.mjs'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { FRAME, jpegSize, MAX_PART, MAX_SELECTION, MAX_SMALL, MAX_STATE, MAX_URL, readActed, readCursor, readSelection, readState, STATE, streamPart, streamReader } from './stream.js'

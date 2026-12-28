@@ -1,3 +1,4 @@
+import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { dueFrom, localStamp, paceInForce, paceText, parseInterval, parseTimeOfDay, sinceNow, takesTimeOfDay, type Pace, type PacePick } from './pace.js'

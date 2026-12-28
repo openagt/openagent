@@ -1,3 +1,4 @@
+import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { afterEach, beforeEach, test } from 'node:test'
 import { mkdtemp, rm } from 'node:fs/promises'

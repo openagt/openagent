@@ -10,3 +10,6 @@ import { join } from 'node:path'
 
 const home = process.env.XDG_CONFIG_HOME
 if (home) process.env.XDG_CONFIG_HOME = mkdtempSync(join(home, 'file-'))
+// Says to `only-by-test-node.mjs`, which every test file imports, that this process has its throwaway
+// home. In the process, not in its environment: what a test starts would inherit that.
+if (home) globalThis[Symbol.for('openagent.test-home')] = true

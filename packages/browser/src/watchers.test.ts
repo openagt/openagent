@@ -1,3 +1,4 @@
+import '../../../scripts/only-by-test-node.mjs'
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import type { ServerResponse } from 'node:http'

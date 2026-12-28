@@ -1,3 +1,4 @@
+import '../../../../scripts/only-by-test-node.mjs'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { killTree } from './child-registry.js'

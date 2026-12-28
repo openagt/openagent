@@ -1,3 +1,4 @@
+import '../../../../scripts/only-by-test-node.mjs'
 import { test, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { FRESH_WAIT_MS, KEPT_MOST_MS, forgetKept, keptRead, somethingChanged } from './kept-reads.js'

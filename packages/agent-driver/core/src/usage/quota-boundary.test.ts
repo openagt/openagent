@@ -1,3 +1,4 @@
+import '../../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { boundaryFromResetsAt, parseResetsAt, QUOTA_WEEK_MS } from './quota-boundary.js'
