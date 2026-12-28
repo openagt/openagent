@@ -1,6 +1,5 @@
 {
   "name": "@openagt/ui-pane-changes",
-  "version": "0.0.7",
   "description": "The Changes module for the OpenAgent dashboard: the files a run changed, or the ones changed in a project's folder, each with its diff, and a run's commits.",
   "license": "MIT",
   "repository": {

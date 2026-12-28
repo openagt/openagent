@@ -1,6 +1,5 @@
 {
   "name": "@openagt/discover",
-  "version": "0.0.1",
   "description": "What OpenAgent can do that is easy to miss: a card on the Overview with a few tips, and a page with them all, each with the press that goes to its place.",
   "license": "MIT",
   "repository": {

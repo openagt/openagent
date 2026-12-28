@@ -1,6 +1,5 @@
 {
   "name": "@openagt/notifications-command",
-  "version": "0.0.1",
   "description": "A command of yours, run on this computer when a run needs you: when it ends waiting on a question, and when it opens a pull request. It gets one line for you, to post where you like, and is typed in one Settings entry, Notification command.",
   "license": "MIT",
   "repository": {
