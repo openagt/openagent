@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import type { KeyboardEvent, ReactElement } from 'react'
-import { continuationPrompt, skipPrompt } from '@openagt/hooks'
+import { continuationPrompt } from '@openagt/hooks'
+import type { UiQuestion, UiQuestionProps } from '@openagt/ui/module'
 import { fakeHost, OpenAgentDown, renderWithHost, type FakeHost } from '@openagt/ui/module/testing'
 import { QuestionCard } from './QuestionCard.js'
 
@@ -34,16 +35,15 @@ const panel = (over: Partial<Parameters<typeof QuestionCard>[0]> = {}) => <Quest
 const option = (name: RegExp) => screen.getByRole('radio', { name })
 
 describe('QuestionCard', () => {
-  test('it shows the title, a row per option with its description, an "Other" row, Skip and Submit; no number is drawn', () => {
+  test('it shows the title, a row per option with its description, an "Other" row and Submit alone; no number is drawn', () => {
     render(panel())
     expect(screen.getByRole('region', { name: 'Which database?' })).toBeTruthy()
-    expect(option(/Postgres/).textContent).toBe('PostgresRecommendedWhat production runs')
-    expect(option(/SQLite/).textContent).toBe('SQLite')
-    expect(option(/Other/).textContent).toBe('Other')
+    const rows = within(screen.getByRole('radiogroup', { name: 'Which database?' })).getAllByRole('listitem')
+    expect(rows.map(row => row.textContent)).toEqual(['PostgresRecommendedWhat production runs', 'SQLite', 'Other'])
+    expect(option(/Postgres/).getAttribute('aria-describedby')).toBe(screen.getByText('What production runs').id)
     // Its field opens only once "Other" is picked.
     expect(screen.queryByLabelText('Your own answer')).toBeNull()
-    expect(screen.getByRole('button', { name: 'Skip' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Submit' })).toBeTruthy()
+    expect(screen.getAllByRole('button').map(b => b.textContent)).toEqual(['Submit'])
   })
 
 
@@ -55,38 +55,32 @@ describe('QuestionCard', () => {
     expect(keys.className.split(' ')).not.toContain('flex')
   })
 
-  test('the questions asked with it are asked in the same card, one at a time with a pager, and every answer is sent at once on Submit', async () => {
+  /** A question asked with two others, the last taking several answers. */
+  const call = {
+    ...choice,
+    next: [
+      { title: 'Who signs up?', options: [{ id: 'all', label: 'Anyone' }, { id: 'invited', label: 'Invited only' }] },
+      { title: 'Which checks?', multi: true, options: [{ id: 'lint', label: 'Lint' }, { id: 'tests', label: 'Tests' }] },
+    ],
+  }
+  const button = (name: string) => screen.getByRole('button', { name }) as HTMLButtonElement
+
+  test('the questions asked with it are all in the same card, one under the other, and every answer is sent at once on Submit (#3223)', async () => {
     const said = 'You paused to ask 3 questions.'
     answers({ ok: true, said })
     const onSaid = vi.fn()
-    const checks = { title: 'Which checks?', multi: true, options: [{ id: 'lint', label: 'Lint' }, { id: 'tests', label: 'Tests' }] }
-    render(panel({ question: { ...choice, next: [{ title: 'Who signs up?', options: [{ id: 'all', label: 'Anyone' }, { id: 'invited', label: 'Invited only' }] }, checks] }, onSaid }))
-    const button = (name: string) => screen.getByRole('button', { name }) as HTMLButtonElement
-    const pager = () => screen.getByRole('navigation', { name: 'Questions' }).textContent
-    expect(pager()).toBe('1 of 3')
-    expect(button('Previous question').disabled).toBe(true)
-    expect(button('Next question').disabled).toBe(false)
+    render(panel({ question: call, onSaid }))
+    expect(screen.getAllByRole('heading').map(h => h.textContent)).toEqual(['1.Which database?', '2.Who signs up?', '3.Which checks?'])
+    // Only a recommended option is picked for the person.
+    expect(option(/Postgres/).getAttribute('aria-checked')).toBe('true')
+    expect(option(/Anyone/).getAttribute('aria-checked')).toBe('false')
+    expect(screen.getByText('Not answered: 2, 3')).toBeTruthy()
     fireEvent.click(option(/SQLite/))
-    fireEvent.click(button('Next'))
-    // On to the second: nothing is sent, and it opens on its own first option.
-    expect(screen.getByRole('region', { name: 'Who signs up?' })).toBeTruthy()
-    expect(pager()).toBe('2 of 3')
-    expect(option(/Anyone/).getAttribute('aria-checked')).toBe('true')
     fireEvent.click(option(/Invited only/))
-    // Back keeps what was picked, and so does forward again.
-    fireEvent.click(button('Previous question'))
     expect(option(/SQLite/).getAttribute('aria-checked')).toBe('true')
-    fireEvent.click(button('Next question'))
-    expect(option(/Invited only/).getAttribute('aria-checked')).toBe('true')
-    fireEvent.click(button('Next question'))
-    // The last: forward is off, Next is Submit, and with nothing ticked it sends nothing.
-    expect(screen.getByRole('region', { name: 'Which checks?' })).toBeTruthy()
-    expect(button('Next question').disabled).toBe(true)
-    expect(screen.queryByRole('button', { name: 'Next' })).toBeNull()
-    expect(screen.getByRole('checkbox', { name: /Lint/ }).getAttribute('aria-checked')).toBe('false')
-    expect(button('Submit').disabled).toBe(true)
-    fireEvent.click(screen.getByRole('checkbox', { name: /Lint/ }))
-    fireEvent.click(screen.getByRole('checkbox', { name: /Tests/ }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Lint' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Tests' }))
+    expect(screen.queryByText(/Not answered/)).toBeNull()
     expect(host.call).not.toHaveBeenCalled()
     fireEvent.click(button('Submit'))
     await waitFor(() => expect(host.call).toHaveBeenCalledWith(...sent({ picked: 'lite', next: [{ picked: 'invited' }, { picked: ['lint', 'tests'] }] })))
@@ -95,20 +89,50 @@ describe('QuestionCard', () => {
     expect(screen.queryByRole('region')).toBeNull()
   })
 
-  test('of several questions, Skip passes the one shown by, and on the last sends every answer', async () => {
-    answers({ ok: true, said: 'You paused to ask 2 questions.' })
-    render(panel({ question: { ...choice, next: [{ title: 'Who signs up?', options: [{ id: 'all', label: 'Anyone' }] }] } }))
-    fireEvent.click(screen.getByRole('button', { name: 'Skip' }))
-    expect(screen.getByRole('region', { name: 'Who signs up?' })).toBeTruthy()
-    expect(host.call).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: 'Skip' }))
-    await waitFor(() => expect(host.call).toHaveBeenCalledWith(...sent({ skip: true, next: [{ skip: true }] })))
+  test('a question left alone is sent as unanswered, never as an option the person did not pick (#3223)', async () => {
+    answers({ ok: true, said: 'You paused to ask 3 questions.' })
+    render(panel({ question: call }))
+    fireEvent.click(option(/Invited only/))
+    fireEvent.click(button('Submit'))
+    await waitFor(() => expect(host.call).toHaveBeenCalledWith(...sent({ picked: 'pg', next: [{ picked: 'invited' }, {}] })))
   })
 
-  test('a single question has no pager', () => {
+  test('with no question answered there is nothing to submit, nor while an "Other" has no words', () => {
+    render(panel({ question: { ...call, recommended: undefined as never } }))
+    expect(screen.getByText('Not answered: 1, 2, 3')).toBeTruthy()
+    expect(button('Submit').disabled).toBe(true)
+    fireEvent.click(option(/SQLite/))
+    expect(button('Submit').disabled).toBe(false)
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Other' }))
+    expect(screen.getByText('Type your answer to question 3')).toBeTruthy()
+    expect(button('Submit').disabled).toBe(true)
+  })
+
+  test('of several questions, the number keys pick in the one the focus was in last, and Enter in its "Other" goes on to the next', () => {
+    render(panel({ question: call, active: true }))
+    fireEvent.keyDown(window, { key: '2' })
+    expect(option(/SQLite/).getAttribute('aria-checked')).toBe('true')
+    act(() => option(/Anyone/).focus())
+    fireEvent.keyDown(option(/Anyone/), { key: '2' })
+    expect(option(/Invited only/).getAttribute('aria-checked')).toBe('true')
+    expect(option(/SQLite/).getAttribute('aria-checked')).toBe('true')
+    fireEvent.keyDown(window, { key: '3' })
+    const other = screen.getByLabelText('Your own answer')
+    fireEvent.change(other, { target: { value: 'Members' } })
+    fireEvent.keyDown(other, { key: 'Enter' })
+    expect(document.activeElement).toBe(screen.getByRole('checkbox', { name: 'Lint' }))
+    expect(host.call).not.toHaveBeenCalled()
+  })
+
+  test('a single question has no number', () => {
     render(panel())
-    expect(screen.queryByRole('navigation')).toBeNull()
-    expect(screen.getByRole('button', { name: 'Submit' })).toBeTruthy()
+    expect(screen.getByRole('heading').textContent).toBe('Which database?')
+  })
+
+  test("a press on a choice's words picks it, as one on its mark does", () => {
+    render(panel({ question: { ...choice, recommended: 'lite' } }))
+    fireEvent.click(screen.getByText('What production runs'))
+    expect(option(/Postgres/).getAttribute('aria-checked')).toBe('true')
   })
 
   test('the recommended option starts picked; picking a row sends nothing until Submit', async () => {
@@ -137,9 +161,10 @@ describe('QuestionCard', () => {
     expect(option(/Postgres/).getAttribute('aria-checked')).toBe('false')
   })
 
-  test('with no recommended option the first one starts picked', () => {
+  test('with no recommended option nothing starts picked, and Submit waits for a pick', () => {
     render(panel({ question: { ...choice, recommended: undefined as never } }))
-    expect(option(/Postgres/).getAttribute('aria-checked')).toBe('true')
+    expect(screen.getAllByRole('radio').map(radio => radio.getAttribute('aria-checked'))).toEqual(['false', 'false', 'false'])
+    expect(button('Submit').disabled).toBe(true)
   })
 
   test('while the answer goes its controls are off; once it is taken the panel goes and the chat is told the answer', async () => {
@@ -150,7 +175,7 @@ describe('QuestionCard', () => {
     fireEvent.click(option(/SQLite/))
     fireEvent.click(screen.getByRole('button', { name: 'Submit' }))
     await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Sending your answer…'))
-    for (const name of ['Submit', 'Skip']) expect((screen.getByRole('button', { name }) as HTMLButtonElement).disabled).toBe(true)
+    for (const name of ['Submit']) expect((screen.getByRole('button', { name }) as HTMLButtonElement).disabled).toBe(true)
     for (const name of [/Postgres/, /Other/]) expect((option(name) as HTMLButtonElement).disabled).toBe(true)
     // Its keys go with it: Ctrl+Enter pressed the moment it is gone, before anything else runs, does not send it again.
     const watch = new MutationObserver(() => {
@@ -205,11 +230,10 @@ describe('QuestionCard', () => {
     expect((screen.getByRole('button', { name: 'Submit' }) as HTMLButtonElement).disabled).toBe(false)
   })
 
-  test('while OpenAgent is not answering, no answer is sent, by Submit, Skip or the keys, and the pick stays', async () => {
+  test('while OpenAgent is not answering, no answer is sent, by Submit or the keys, and the pick stays', async () => {
     render(<OpenAgentDown>{panel({ active: true })}</OpenAgentDown>)
     fireEvent.click(option(/SQLite/))
     expect((screen.getByRole('button', { name: 'Submit' }) as HTMLButtonElement).disabled).toBe(true)
-    expect((screen.getByRole('button', { name: 'Skip' }) as HTMLButtonElement).disabled).toBe(true)
     fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true })
     expect(host.call).not.toHaveBeenCalled()
     expect(option(/SQLite/).getAttribute('aria-checked')).toBe('true')
@@ -262,7 +286,7 @@ describe('QuestionCard', () => {
     expect(host.call).not.toHaveBeenCalled()
   })
 
-  test('Submit\'s Ctrl+Enter is dimmed while the message box has that key, and keeps its place, so Submit and Skip stand still', () => {
+  test('Submit\'s Ctrl+Enter is dimmed while the message box has that key, and keeps its place, so Submit stands still', () => {
     render(
       <>
         <textarea aria-label="message box" />
@@ -306,7 +330,7 @@ describe('QuestionCard', () => {
       return stops[stops.indexOf(from as HTMLElement) + 1]
     }
     const { unmount } = render(panel())
-    expect(afterTab(option(/Postgres/))).toBe(screen.getByRole('button', { name: 'Skip' }))
+    expect(afterTab(option(/Postgres/))).toBe(screen.getByRole('button', { name: 'Submit' }))
     unmount()
     render(panel({ question: several }))
     expect(afterTab(screen.getByRole('checkbox', { name: 'Lint' }))).toBe(screen.getByRole('checkbox', { name: 'Tests' }))
@@ -336,19 +360,6 @@ describe('QuestionCard', () => {
     fireEvent.change(other, { target: { value: 'MySQL' } })
     fireEvent.keyDown(other, { key: 'Enter' })
     await waitFor(() => expect(host.call).toHaveBeenCalledWith(...sent({ words: 'MySQL' })))
-  })
-
-  test('Skip says so to the agent, in the shape the chat draws as the question skipped, and a refused one is not shown as said', async () => {
-    answers({ ok: false, error: 'unknown session' })
-    const onSaid = vi.fn()
-    render(panel({ onSaid }))
-    fireEvent.click(screen.getByRole('button', { name: 'Skip' }))
-    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('unknown session'))
-    expect(host.call).toHaveBeenCalledWith(...sent({ skip: true }))
-    expect(onSaid).not.toHaveBeenCalled()
-    answers({ ok: true, said: skipPrompt('Which database?') })
-    fireEvent.click(screen.getByRole('button', { name: 'Skip' }))
-    await waitFor(() => expect(onSaid).toHaveBeenCalledWith(skipPrompt('Which database?')))
   })
 
   test('a call the dashboard could not make says why, and the question stays answerable', async () => {
@@ -381,6 +392,43 @@ describe('QuestionCard', () => {
     await waitFor(() => expect(host.call).toHaveBeenCalledWith(...sent({ picked: ['lint'], words: 'and the type check' }, 'q2')))
   })
 
+  describe('answered, the card stays as it was, to read only (#3223)', () => {
+    const answered = (said: UiQuestionProps['answered'], question: UiQuestion = call) => render(panel({ question, answered: said, active: true }))
+    const picked = () => [...screen.getAllByRole('radio'), ...screen.queryAllByRole('checkbox')].filter(mark => mark.getAttribute('aria-checked') === 'true').map(mark => document.getElementById(mark.getAttribute('aria-labelledby')!)!.textContent)
+
+    test('what was picked is marked, and nothing can be pressed', () => {
+      answered(['SQLite', 'Invited only', 'Lint, Tests, and the docs'])
+      expect(picked()).toEqual(['SQLite', 'Invited only', 'Lint', 'Tests', 'Other'])
+      expect(screen.getByText('and the docs')).toBeTruthy()
+      expect([...screen.getAllByRole('radio'), ...screen.getAllByRole('checkbox')].every(mark => (mark as HTMLButtonElement).disabled)).toBe(true)
+      expect(screen.queryByRole('button')).toBeNull()
+      expect(screen.queryByRole('textbox')).toBeNull()
+      fireEvent.click(screen.getByText('Postgres'))
+      fireEvent.keyDown(window, { key: '1' })
+      fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true })
+      expect(picked()).toContain('SQLite')
+      expect(host.call).not.toHaveBeenCalled()
+      // It waits for nobody: no region a person is sent to.
+      expect(screen.queryByRole('region')).toBeNull()
+    })
+
+    test('a question left unanswered has nothing marked, not even what is recommended', () => {
+      answered([undefined, 'Anyone', undefined])
+      expect(picked()).toEqual(['Anyone'])
+    })
+
+    test('answered in the person\'s own words, "Other" is marked over them', () => {
+      answered(['MySQL, we already pay for it'], choice)
+      expect(picked()).toEqual(['Other'])
+      expect(screen.getByText('MySQL, we already pay for it')).toBeTruthy()
+    })
+
+    test('a message sent instead: nothing is marked', () => {
+      answered('message')
+      expect(picked()).toEqual([])
+    })
+  })
+
   describe("with `send`, the pick goes through it and the module's own call is not made", () => {
     const usualCallsNotMade = () => expect(host.call).not.toHaveBeenCalled()
 
@@ -405,11 +453,10 @@ describe('QuestionCard', () => {
       usualCallsNotMade()
     })
 
-    test('only the options are offered: no "Other" row and no Skip, which are there without `send`', () => {
+    test('only the options are offered: no "Other" row, which is there without `send`', () => {
       const { unmount } = render(panel({ send: vi.fn(), active: true }))
       expect(screen.getAllByRole('listitem')).toHaveLength(2)
       expect(screen.queryByRole('radio', { name: /Other/ })).toBeNull()
-      expect(screen.queryByRole('button', { name: 'Skip' })).toBeNull()
       expect(screen.getByRole('button', { name: 'Submit' })).toBeTruthy()
       // The key that would reach "Other" is no key of this panel.
       expect(fireEvent.keyDown(window, { key: '3' })).toBe(true)
@@ -417,7 +464,6 @@ describe('QuestionCard', () => {
       render(panel())
       expect(screen.getAllByRole('listitem')).toHaveLength(3)
       expect(option(/Other/)).toBeTruthy()
-      expect(screen.getByRole('button', { name: 'Skip' })).toBeTruthy()
     })
 
     test('the key that submits is on the button, not written out under the options', () => {

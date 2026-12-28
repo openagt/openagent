@@ -1,15 +1,16 @@
 import { answersPrompt, type Question, type QuestionAnswered } from '@openagt/hooks'
 import { act, type RpcHost } from '@openagt/hooks/rpc'
 import type { InboxLine } from '@openagt/hooks'
+import { saidOf } from './said.js'
 
 // ask's server part (`@openagt/hooks/rpc`): the answer the question's card sends, in the project of
 // the run that asks. The answer is said to the run through its host, which hands it to the run
 // while it works and resumes it with it once it has ended: the picked options' labels, read off
 // the question as the run holds it, so only what the agent offered is picked; the person's own
-// words, said the same way; or that they skip it.
+// words, said the same way; or, of several questions, that one is left unanswered.
 
-/** What the person answered: the options picked, with their own words or without; or that they skip it. */
-export type Answer = { picked?: string | string[]; words?: string } | { skip: true }
+/** What the person answered: the options picked, with their own words or without. Neither: they left the question unanswered. */
+export type Answer = { picked?: string | string[]; words?: string }
 
 /** What the person answered a question and, in `next`, each question the agent asked with it ({@link Question.next}), in order. */
 export type Answers = Answer & { next?: Answer[] }
@@ -17,7 +18,7 @@ export type Answers = Answer & { next?: Answer[] }
 /** What answering came to: what the agent was told, or in words why nothing was. */
 export type Answered = { ok: true; said: string } | { ok: false; error: string }
 
-/** The answer each question still open was given, by the project and the run, then the question's id: none for a skip. */
+/** The answer each question still open was given, by the project and the run, then the question's id: none for one left unanswered. */
 const given = new Map<string, Map<string, string | undefined>>()
 
 /** The answer being made to each run, by the project and the run: the next one waits for it. */
@@ -37,16 +38,16 @@ function inTurn<T>(key: string, fn: () => Promise<T>): Promise<T> {
 /** What one answer says to its question, read off the question as the run holds it; or in words why it says nothing. */
 function answerOf(question: Question, given: unknown): QuestionAnswered | { error: string } {
   const input = (typeof given === 'object' && given !== null ? given : {}) as Record<string, unknown>
-  if (input['skip'] === true) return { question: question.title }
+  if (input['picked'] === undefined && input['words'] === undefined) return { question: question.title }
   const { picked = [], words } = input
   const picks = [picked].flat()
   if (!picks.every(pick => typeof pick === 'string')) return { error: "every pick must be one of the question's options" }
-  const labels = question.options.filter(option => picks.includes(option.id)).map(option => option.label)
-  if (labels.length !== picks.length) return { error: "every pick must be one of the question's options" }
+  const known = question.options.filter(option => picks.includes(option.id)).length
+  if (known !== picks.length) return { error: "every pick must be one of the question's options" }
   const own = text(words)
   if (words !== undefined && !own) return { error: 'your own answer is empty' }
-  if (!question.multi && labels.length + (own ? 1 : 0) !== 1) return { error: 'pick exactly one option' }
-  return { question: question.title, answer: [...labels, ...(own ? [own] : [])].join(', ') || '(none)' }
+  if (!question.multi && known + (own ? 1 : 0) !== 1) return { error: 'pick exactly one option' }
+  return { question: question.title, answer: saidOf(question, { picked: picks, ...(own ? { words: own } : {}) }) }
 }
 
 /** A string of the input, trimmed; none for anything else. */
@@ -71,7 +72,7 @@ export const answer = act(async (host: RpcHost, input: { agentId: string; questi
     if (!question) return { ok: false, error: 'that question is no longer open' }
     if (held?.has(id)) {
       const before = held.get(id)
-      return { ok: false, error: before === undefined ? 'Already skipped' : `Already answered: ${before}` }
+      return { ok: false, error: before === undefined ? 'Already answered' : `Already answered: ${before}` }
     }
     // The questions the agent asked with it are answered with it, in their order: the agent is told every answer at once.
     const rest = 'next' in input && Array.isArray(input.next) ? input.next : []
@@ -83,9 +84,10 @@ export const answer = act(async (host: RpcHost, input: { agentId: string; questi
       if ('error' in one) return { ok: false, error: one.error }
       answers.push(one)
     }
+    if (answers.every(each => each.answer === undefined)) return { ok: false, error: answers.length === 1 ? 'pick exactly one option' : 'answer at least one question' }
     const said = answersPrompt(answers)
     const [first] = answers as [QuestionAnswered]
-    // One answer goes as the question and its answer; a skip, or several, as the words they make.
+    // One answer goes as the question and its answer; several go as the words they make.
     const line: InboxLine = answers.length === 1 && first.answer !== undefined ? { kind: 'answer', question: first.question, answer: first.answer } : { kind: 'message', text: said }
     const answered = first.answer
     try {

@@ -55,14 +55,6 @@ test("the person's own words answer as a label does, beside the options a multi-
   ])
 })
 
-test('a skip tells the agent to go on without an answer', async () => {
-  const { host, said } = project('/p/skip', [ONE])
-  const skipped = 'You paused to ask: "Which side?". The user skipped it. Continue without an answer.'
-  assert.deepEqual(await answer(host, { agentId: 'run-1', question: 'q1', skip: true }), { ok: true, said: skipped })
-  assert.deepEqual(said, [{ kind: 'message', text: skipped }])
-  assert.deepEqual(await answer(host, { agentId: 'run-1', question: 'q1', picked: 'l' }), { ok: false, error: 'Already skipped' })
-})
-
 test('a question takes one answer until the run goes on from it, two at once included; asked again, it takes one more', async () => {
   const open = [ONE]
   const { host, said } = project('/p/once', open)
@@ -83,13 +75,14 @@ test("a line the run's host does not take is no answer: its words are the refusa
   assert.equal((await answer(taken.host, { agentId: 'run-1', question: 'q1', picked: 'l' })).ok, true)
 })
 
-test('the questions asked with one are answered with it, and the agent is told every answer at once', async () => {
+test('the questions asked with one are answered with it, and the agent is told every answer at once, and which has none', async () => {
   const CALL: RunQuestion = { ...ONE, id: 'q3', next: [{ title: 'Who signs up?', options: [{ id: 'a', label: 'Anyone' }] }, SEVERAL] }
   const { host, said } = project('/p/call', [CALL])
   assert.deepEqual(await answer(host, { agentId: 'run-1', question: 'q3', picked: 'l' }), { ok: false, error: 'answer all 3 questions' })
   assert.deepEqual(await answer(host, { agentId: 'run-1', question: 'q3', picked: 'l', next: [{ picked: 'a' }, { picked: 'zzz' }] }), { ok: false, error: "every pick must be one of the question's options" })
-  const told = 'You paused to ask 3 questions.\n"Which side?": the user chose: Left.\n"Who signs up?": the user skipped it.\n"Which checks?": the user chose: Lint, Types.\nContinue with those answers.'
-  assert.deepEqual(await answer(host, { agentId: 'run-1', question: 'q3', picked: 'l', next: [{ skip: true }, { picked: ['lint', 'types'] }] }), { ok: true, said: told })
+  assert.deepEqual(await answer(host, { agentId: 'run-1', question: 'q3', next: [{}, {}] }), { ok: false, error: 'answer at least one question' })
+  const told = 'You paused to ask 3 questions.\n"Which side?": the user chose: Left.\n"Who signs up?": the user did not answer it.\n"Which checks?": the user chose: Lint, Types.\nContinue with those answers.'
+  assert.deepEqual(await answer(host, { agentId: 'run-1', question: 'q3', picked: 'l', next: [{}, { picked: ['lint', 'types'] }] }), { ok: true, said: told })
   assert.deepEqual(said, [{ kind: 'message', text: told }])
 })
 

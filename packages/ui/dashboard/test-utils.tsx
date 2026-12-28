@@ -119,7 +119,8 @@ export const MARKDOWN_RENDER: Mounted<UiRender> = {
  * A stand-in for what the module that asks draws (ask's `ui.render`), mounted for `projects`: its
  * card (kind `question`), the question's title as a region and a press per option, which picks it
  * through the `send` the card is given, when it is given one, and else tells the chat what its
- * answer said (`onSaid`), as the module's card does once its answer is taken; and its question block, which the
+ * answer said (`onSaid`), as the module's card does once its answer is taken; once answered, the card's titles
+ * and answers; and its question block, which the
  * chat leaves out of the message whose question the card asks. What the card was given is kept,
  * the last last, so a test reads it: the module's own card is tested with the module.
  */
@@ -127,6 +128,20 @@ export function questionCard(projects: string[] = ['p1'], more: { sessions?: tru
   const given: UiQuestionProps[] = []
   function Render(props: UiQuestionProps) {
     given.push(props)
+    // Answered, as the module's card is then: what was asked, and what the agent was told of it.
+    if (props.answered) {
+      const { answered } = props
+      return (
+        <section role="group" aria-label={props.question.title}>
+          {[props.question, ...(props.question.next ?? [])].map((asked, at) => (
+            <p key={at}>
+              {asked.title}
+              {answered === 'message' ? '' : (answered[at] ?? 'Not answered')}
+            </p>
+          ))}
+        </section>
+      )
+    }
     return (
       <section role="region" aria-label={props.question.title} data-active={props.active === true}>
         {props.question.options.map(option => (

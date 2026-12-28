@@ -123,7 +123,7 @@ export {
   LOCAL_HOST,
 } from './run.js'
 export type { RunEvent, RunFeedEvent, RunReplayed, RunPartial, ChoiceOption, ChoiceRequest, ChoiceBy, QuestionAnswered } from './run-event.js'
-export { STOPPED_ACT, answeredQuestion, answersPrompt, continuationPrompt, limitGoOn, limitWindowWords, restartedPrompt, restartOf, ROOM_AGAIN_PROMPT, skipPrompt, switchedAccountPrompt, switchedNotice, switchedOf, type AccountSwitch } from './run-event.js'
+export { STOPPED_ACT, answeredQuestion, answersPrompt, continuationPrompt, limitGoOn, limitWindowWords, restartedPrompt, restartOf, ROOM_AGAIN_PROMPT, switchedAccountPrompt, switchedNotice, switchedOf, type AccountSwitch } from './run-event.js'
 export { AGENT_ID_ENV, runName } from './run-name.js'
 export { dataScopeAt } from './data-scope.js'
 export { SETTING_SCOPES, SETTINGS_FILE, defineSetting, settingsIn, settingsAs, enabledSetting, ownEnabledSetting, type Setting, type SettingScope, type Settings } from './settings.js'
