@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { usePolled, type ModuleHost } from '@openagt/ui/module'
+import { quotaLeft, usePolled, type ModuleHost } from '@openagt/ui/module'
 import type { UsageWindow } from '@openagt/hooks'
 import { server } from './reads.js'
 import { useReadingAgain } from './reading-again.js'
@@ -172,17 +172,17 @@ export function longest(account: AccountRow): AccountWindow | undefined {
   return account.windows[account.windows.length - 1]
 }
 
-/** How full an account is, by its longest window: in words ("16%", or "limited" while a limit keeps it out, "refused" while its agent's refusal does), and as a share, 0-100, for a ring; neither before anything said it. */
+/** How much of an account is left, by its longest window: in words ("84% left", or "limited" while a limit keeps it out, "refused" while its agent's refusal does), and how much is used, 0-100, for a ring; neither before anything said it. */
 export interface AccountUse {
-  percent: string | undefined
+  left: string | undefined
   share: number | undefined
 }
 
-/** How full `account` is, as the menu and the box's menu button say it. */
+/** How much of `account` is left, as the menu and the box's menu button say it. */
 export function accountUse(account: AccountRow): AccountUse {
   const window = longest(account)
-  if (account.state === 'limited') return { percent: account.refused !== undefined ? 'refused' : 'limited', share: 100 }
-  return window !== undefined ? { percent: `${Math.round(window.percent)}%`, share: window.percent } : { percent: undefined, share: undefined }
+  if (account.state === 'limited') return { left: account.refused !== undefined ? 'refused' : 'limited', share: 100 }
+  return window !== undefined ? { left: `${quotaLeft(window.percent)}% left`, share: window.percent } : { left: undefined, share: undefined }
 }
 
 /**
@@ -195,7 +195,7 @@ export function takenAccount(view: AccountsView): AccountRow | undefined {
   return accounts.find(account => account.state === 'in-use') ?? accounts[0]
 }
 
-/** The account a run takes first, as the launcher's line says it: its name, and how full it is. */
+/** The account a run takes first, as the launcher's line says it: its name, and how much of it is left. */
 export function firstAccount(view: AccountsView | undefined): ({ name: string } & AccountUse) | undefined {
   const first = view && takenAccount(view)
   return first && { name: first.name, ...accountUse(first) }

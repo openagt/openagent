@@ -39,7 +39,7 @@ test("on, a run goes on the first account under the computer's one line, whoever
   await hooks.settings.set(LINE, -10)
   const none = await room(hooks, accounts)
   assert.ok('reason' in none)
-  assert.match(none.reason, /^every Claude account is past the line \(This computer: .* the 33% line \(-10 on the week's 43%\); Rom: .*\)$/)
+  assert.match(none.reason, /^every Claude account is past the line \(This computer: .* automations stop at 67% left \(-10 points on the week's pace\); Rom: .*\)$/)
   await hooks.settings.set(LINE, 30)
   assert.deepEqual(await room(hooks, accounts), { account: 'This computer' })
 })

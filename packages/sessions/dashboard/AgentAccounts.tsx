@@ -20,21 +20,21 @@ export function timeUntil(until: number, now: number): string {
 }
 
 /**
- * A full window, as a limit is said: when it resets, the one that frees last where several are
- * full (#2535). The longest window, the one a bar or a ring shows, is "full, resets in 3 days"; a
- * shorter one says its name: "5 h full, resets in 2 h". Shortest first, as an account's are.
+ * A used up window, as a limit is said: when it resets, the one that frees last where several are
+ * full (#2535). The longest window, the one a bar or a ring shows, is "used up, resets in 3 days"; a
+ * shorter one says its name: "5 h used up, resets in 2 h". Shortest first, as an account's are.
  */
 export function fullWords(windows: readonly AccountWindow[], now: number): string | undefined {
   const full = windows.filter(window => window.percent >= 100 && window.resetsAt !== undefined && window.resetsAt > now)
   const last = full.reduce<(typeof full)[number] | undefined>((latest, window) => (latest === undefined || window.resetsAt! > latest.resetsAt! ? window : latest), undefined)
   if (last === undefined) return undefined
-  return `${last === windows[windows.length - 1] ? 'full' : `${last.label} full`}, resets in ${timeUntil(last.resetsAt!, now)}`
+  return `${last === windows[windows.length - 1] ? 'used up' : `${last.label} used up`}, resets in ${timeUntil(last.resetsAt!, now)}`
 }
 
 /**
  * The Account row: the coding agent's accounts in the row, one press each, as the
  * Coding agent, Model and Effort rows are (#2797: no dropdown inside the box's menu), each with how
- * full it is, the one the session starts on lit (the first with room, as the launcher's line names
+ * much of it is left, the one the session starts on lit (the first with room, as the launcher's line names
  * it). After them a press that asks the agent again, now, whether an account said limited still is
  * (a limit can go before its time: a bigger plan), turning while it asks, and, in the
  * launcher, one that adds an account in Settings › Accounts. In a started session, the account it
@@ -81,14 +81,14 @@ export function AgentAccountsRow({
           disabled={busy}
           className="min-w-0"
           options={runAccounts(view).map(account => {
-            const { percent } = accountUse(account)
+            const { left } = accountUse(account)
             return {
               value: account.id,
-              // A long name gives way, never how full the account is.
+              // A long name gives way, never how much of the account is left.
               label: (
                 <span className="flex min-w-0 items-center gap-1">
                   <span className="max-w-32 truncate">{account.name}</span>
-                  {percent !== undefined && <span className="shrink-0 font-normal text-muted-foreground">{` ${percent}`}</span>}
+                  {left !== undefined && <span className="shrink-0 font-normal text-muted-foreground">{` ${left}`}</span>}
                 </span>
               ),
             }
