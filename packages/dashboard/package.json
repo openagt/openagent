@@ -39,7 +39,8 @@
     "build": "tsc -p tsconfig.build.json",
     "prepack": "node -e \"if(!process.env.npm_config_user_agent?.startsWith('pnpm/')){console.error('Pack and publish with pnpm: it replaces workspace:* with the real version, npm does not');process.exit(1)}\"",
     "typecheck": "tsc --noEmit",
-    "test": "tsc -p tsconfig.test.json && node ../../scripts/test-node.mjs",
+    "test": "tsc -p tsconfig.test.json && node ../../scripts/test-node.mjs --test-timeout=120000",
+    "demo": "tsc -p tsconfig.test.json && node dist-test/e2e/demo-bin.js",
     "clean": "rm -rf dist dist-test"
   },
   "dependencies": {
@@ -75,7 +76,13 @@
     "@openagt/user-info": "workspace:*"
   },
   "devDependencies": {
+    "@openagt/agent-driver": "workspace:*",
+    "@openagt/agent-driver-claude-code": "workspace:*",
+    "@openagt/agent-driver-codex": "workspace:*",
+    "@openagt/local-data": "workspace:*",
+    "@openagt/util-chrome": "workspace:*",
     "@types/node": "^20.0.0",
+    "playwright-core": "1.64.1",
     "typescript": "^7.0.2"
   },
   "publishConfig": {

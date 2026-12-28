@@ -2,9 +2,6 @@ import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { makeWorld } from './harness.js'
-import { runModuleCommand } from '../dashboard-rpc/modules.js'
-import { onAttention } from '../dashboard-rpc/attention.js'
-import { callModule } from '../dashboard-rpc/module-calls.js'
 
 // The roadmap stories (README.md): tickets are proposals, the agent queue holds confirmed work —
 // the propose -> decide half of the loop the Tickets page and the AI Queue card drive. Both are one
@@ -48,7 +45,7 @@ test('browse the ticket backlog: the module reads the list and one ticket throug
 
     // The Tickets page is the tickets package's module: it lists through the package's own
     // command.
-    const listed = await rpc(runModuleCommand)(project.id, TICKETS_PACKAGE, ['list'], 'tickets')
+    const listed = await rpc.runModuleCommand(project.id, TICKETS_PACKAGE, ['list'], 'tickets')
     assert.equal(listed.ok, true, `the list failed: ${listed.ok ? '' : listed.error}`)
     const tickets = listed.output as TicketRow[]
     assert.equal(tickets.length, 2)
@@ -58,15 +55,15 @@ test('browse the ticket backlog: the module reads the list and one ticket throug
     assert.equal(login?.summary, 'Add a login page with session cookies.')
 
     // The ticket's own page carries the full text; a sibling/path name is refused by the command.
-    const shown = await rpc(runModuleCommand)(project.id, TICKETS_PACKAGE, ['show', TICKET_FILE], 'tickets')
+    const shown = await rpc.runModuleCommand(project.id, TICKETS_PACKAGE, ['show', TICKET_FILE], 'tickets')
     assert.equal(shown.ok, true)
     const detail = shown.output as { ok: boolean; ticket: { content: string } }
     assert.ok(detail.ticket.content.includes('session cookies'))
-    const escaped = await rpc(runModuleCommand)(project.id, TICKETS_PACKAGE, ['show', '../escape.md'], 'tickets')
+    const escaped = await rpc.runModuleCommand(project.id, TICKETS_PACKAGE, ['show', '../escape.md'], 'tickets')
     assert.equal(escaped.ok, false, 'a path that is no ticket filename is refused')
 
     // The project has tickets: the tickets do not ask to be populated among the first steps.
-    const { items } = await rpc(onAttention)(null)
+    const { items } = await rpc.onAttention(null)
     assert.deepEqual(items.filter(item => item.module === 'tickets'), [])
   } finally {
     await world.close()
@@ -84,7 +81,7 @@ test("a claim released by hand from the module is the tickets command's own act,
     })
 
     const holderOf = async (): Promise<string | undefined> => {
-      const shown = await rpc(runModuleCommand)(project.id, TICKETS_PACKAGE, ['show', TICKET_FILE], 'tickets')
+      const shown = await rpc.runModuleCommand(project.id, TICKETS_PACKAGE, ['show', TICKET_FILE], 'tickets')
       assert.equal(shown.ok, true, `the show failed: ${shown.ok ? '' : shown.error}`)
       return (shown.output as { holder?: string }).holder
     }
@@ -92,12 +89,12 @@ test("a claim released by hand from the module is the tickets command's own act,
 
     // The release, as the module runs it: the package's command with `--force` (a person's act on
     // a claim nobody answers to).
-    const released = await rpc(runModuleCommand)(project.id, TICKETS_PACKAGE, ['release', TICKET_FILE, '--force'], 'tickets')
+    const released = await rpc.runModuleCommand(project.id, TICKETS_PACKAGE, ['release', TICKET_FILE, '--force'], 'tickets')
     assert.equal(released.ok, true, `the release failed: ${released.ok ? '' : released.error}`)
     assert.deepEqual(released.output, { ok: true, file: `tickets/${TICKET_FILE}` })
     assert.equal(await holderOf(), undefined, 'the lock is gone at once')
     // Released, the ticket still lists, unclaimed.
-    const listed = await rpc(runModuleCommand)(project.id, TICKETS_PACKAGE, ['list'], 'tickets')
+    const listed = await rpc.runModuleCommand(project.id, TICKETS_PACKAGE, ['list'], 'tickets')
     assert.equal(listed.ok, true)
     const row = (listed.output as { file: string; lockedBy?: string }[]).find(t => t.file === TICKET_FILE)
     assert.deepEqual({ listed: row !== undefined, holder: row?.lockedBy }, { listed: true, holder: undefined })
@@ -120,14 +117,14 @@ test('the queue is read through the tickets module, and its "Add to queue" is se
 
     // The module's server part reads it, as the Queue page and card do.
     const entries = async () => {
-      const read = await rpc(callModule)(project.id, TICKETS_PACKAGE, 'queueEntries', {})
+      const read = await rpc.callModule(project.id, TICKETS_PACKAGE, 'queueEntries', {})
       return read.ok ? (read.output as { entry: string }[]).map(one => one.entry) : read.error
     }
     assert.deepEqual(await entries(), [`[Login page](tickets/${TICKET_FILE})`], 'the entry, as the command prints it')
 
     // The "Add to queue" action, as the dashboard runs it: the package's `queue` command. The
     // boards show the entry at once, in its own lower section.
-    const added = await rpc(runModuleCommand)(project.id, TICKETS_PACKAGE, ['add', '[Dark mode](tickets/2026-08-02_dark-mode.md)', '--priority', '3'], 'queue')
+    const added = await rpc.runModuleCommand(project.id, TICKETS_PACKAGE, ['add', '[Dark mode](tickets/2026-08-02_dark-mode.md)', '--priority', '3'], 'queue')
     assert.equal(added.ok, true, `the add failed: ${added.ok ? '' : added.error}`)
     assert.deepEqual(await entries(), [`[Login page](tickets/${TICKET_FILE})`, '[Dark mode](tickets/2026-08-02_dark-mode.md)'])
   } finally {

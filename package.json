@@ -11,7 +11,7 @@
     "preview": "pnpm build && node packages/dashboard/dist/bin.js",
     "dev": "pnpm build && pnpm -C packages/ui dev",
     "// The real dashboard on a throwaway home, with scripted offline runs: walk every flow, for free": "",
-    "demo": "pnpm build && pnpm -C packages/ui demo",
+    "demo": "pnpm build && pnpm -C packages/dashboard demo",
     "typecheck": "pnpm -r run typecheck",
     "clean": "pnpm -r run clean",
     "// Every package's tests, also after one fails: one run says everything that is wrong": "",

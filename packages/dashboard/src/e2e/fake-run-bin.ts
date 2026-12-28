@@ -52,8 +52,7 @@ import { BACKGROUND_WAITS, Told, acquireRunLock, releaseRunLock, workedIn, liste
 import { FakeDriver, loadedEvents, isPidAlive, appendInbox, attachments, readInbox, logDiaryFile, parseRunCard, startEvent, type AnyDiaryLine, type PromptExtras, type RunCard, type DriverEvent, type LogEndStatus, type Question, type SessionLog, continuationPrompt, FOR_RESTART } from '@openagt/agent-driver'
 import { AGENT_ID_ENV, OPENAGENT_DIR, sessionsHome } from '@openagt/hooks'
 import { parseQuestion, QUESTION_TAG } from '@openagt/ask/question'
-import { nodeGitRunner } from '../git.js'
-import { agentBranchName, attachCheckout, createCheckout, isInFolder, leaveFolder, openInFolder, openScratch, reclaimWorktree, worktreeBranch, worktreePath } from '@openagt/git-branches'
+import { agentBranchName, attachCheckout, createCheckout, isInFolder, leaveFolder, nodeGitRunner, openInFolder, openScratch, reclaimWorktree, worktreeBranch, worktreePath } from '@openagt/git-branches'
 import { CART_DESIGN, designJsonOf } from './demo-designs.js'
 
 /** The conversation the scripted agent says each turn goes to, as FakeDriver names it. */

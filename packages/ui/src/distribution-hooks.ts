@@ -6,8 +6,8 @@ import { contextSessions } from './dashboard-rpc/context.js'
 
 /**
  * The modules the dashboard runs (#2394): those of the distribution handed down to its process
- * (`@openagt/dashboard`'s, or a demo's fakes, `e2e/distribution.ts`), each package resolved from
- * the distribution's own install. `ui` has none of its own.
+ * (`@openagt/dashboard`'s, or its demo's), each package resolved from the distribution's own
+ * install. `ui` has none of its own.
  */
 export async function loadHooks(env: NodeJS.ProcessEnv = process.env): Promise<Hooks> {
   const modules = await loadHandedDown(env)

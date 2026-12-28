@@ -5,9 +5,7 @@ import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { findBroughtModule, findProjectModule, moduleFile, readProjectModules, runModuleCommand } from './project-modules.js'
-import { handDownTestDistribution, withDistribution } from './test-distribution.js'
-
-handDownTestDistribution()
+import { withDistribution } from './test-distribution.js'
 
 async function tempDir(prefix: string): Promise<string> {
   return realpath(await mkdtemp(join(tmpdir(), prefix)))
@@ -59,16 +57,25 @@ test("a distribution's modules are the packages it lists that export ./dashboard
 })
 
 test("a module may bring a server part; every project has the distribution's modules, and one of their names among its own dependencies is not read", async () => {
-  const root = await tempDir('openagent-modules-server-')
+  const dir = await tempDir('openagent-modules-server-')
+  const root = join(dir, 'a-project')
   try {
-    await pkg(root, { dependencies: { '@openagt/ui-pane-files': '1' } })
-    await pkg(join(root, 'node_modules', '@openagt/ui-pane-files'), { name: '@openagt/ui-pane-files', version: '9.9.9', exports: { './dashboard': './d.js' } }, { 'd.js': 'export default {}' })
-    const files = (await readProjectModules(root)).filter(module => module.package === '@openagt/ui-pane-files')
-    assert.equal(files.length, 1)
-    assert.notEqual(files[0]!.version, '9.9.9', 'the distribution’s copy, not the one the project lists')
-    assert.ok(files[0]!.server, 'with its server part, which the project’s copy has none of')
+    await pkg(join(dir, 'node_modules', 'files'), { name: 'files', version: '1.0.0', exports: { './dashboard': './d.js', './server': './server.js' } }, { 'd.js': 'export default {}', 'server.js': '' })
+    await pkg(join(dir, 'node_modules', 'accounts'), { name: 'accounts', exports: { './dashboard': './d.js', './server': './server.js' } }, { 'd.js': 'export default {}', 'server.js': '' })
+    await pkg(root, { dependencies: { files: '1' } })
+    await pkg(join(root, 'node_modules', 'files'), { name: 'files', version: '9.9.9', exports: { './dashboard': './d.js' } }, { 'd.js': 'export default {}' })
+    await withDistribution(dir, ['files', { package: 'accounts', for: 'computer' }], async () => {
+      const [files, ...more] = await readProjectModules(root)
+      assert.deepEqual(more, [])
+      assert.equal(files?.version, '1.0.0', 'the distribution’s copy, not the one the project lists')
+      assert.equal(files.server, join(dir, 'node_modules', 'files', 'server.js'), 'with its server part, which the project’s copy has none of')
+      // The distribution's own copy, for a computer where no project has it, is only of the packages a project can have.
+      assert.equal((await findBroughtModule('files'))?.server, files.server)
+      assert.equal(await findBroughtModule('accounts'), undefined)
+      assert.equal(await findBroughtModule('left-pad'), undefined)
+    })
   } finally {
-    await rm(root, { recursive: true, force: true })
+    await rm(dir, { recursive: true, force: true })
   }
 })
 
@@ -125,11 +132,4 @@ console.log(JSON.stringify({ args, cwd: process.cwd() }))`),
   } finally {
     await rm(root, { recursive: true, force: true })
   }
-})
-
-test("the Tickets', Automations' and Logs' packages read through their server parts", async () => {
-  for (const name of ['@openagt/tickets', '@openagt/scheduled-agents', '@openagt/logs']) assert.match((await findBroughtModule(name))?.server ?? '', /server\.js$/, name)
-  // The distribution's own copy is only of the packages a project can have.
-  assert.equal(await findBroughtModule('@openagt/sessions'), undefined)
-  assert.equal(await findBroughtModule('left-pad'), undefined)
 })

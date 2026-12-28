@@ -3,10 +3,8 @@ import { strict as assert } from 'node:assert'
 import { beforeEach, test } from 'node:test'
 import { createHooks, defineModule, type AttentionItem, type Hooks, type RunQuestion, type RunSummary, type WaitingRun } from '@openagt/hooks'
 import { memoryStore } from '@openagt/hooks/testing'
-import ask from '@openagt/ask/module'
 import { buildWaiting, waitingKey, type Waiting, type WaitingDeps } from './waiting.js'
 import { forgetPullRequestStates } from './pr-states.js'
-import { githubModule, type OpenPr } from '@openagt/github/module'
 import type { ProjectSummary } from './projects.js'
 import type { AgentMeta } from '../store/index.js'
 
@@ -18,14 +16,65 @@ beforeEach(forgetPullRequestStates)
 /** A distribution with no module that says anything waits: only the shell's own sources. */
 const noModules = async (): Promise<Hooks> => createHooks([])
 
-/** A distribution where ask is on, as it starts: a run waiting on its question is ask's to say. */
+/** Stands in for the plugin that asks: a run waiting on a question is its to say, by the one it asks now. */
+const ask = defineModule({
+  name: 'ask',
+  plugin: { scope: 'project' },
+  hooks: {
+    'app.attention': async ({ waiting }) =>
+      ((await waiting?.()) ?? []).flatMap((run): AttentionItem[] => {
+        const question = run.questions.at(-1)
+        return question ? [{ kind: 'waiting', scope: 'run', run: run.id, id: `${run.id}:${question.id}`, words: 'Needs answer', title: run.name ?? run.id, detail: question.title, mark: 'question', ...(run.endedAt !== undefined ? { since: run.endedAt } : {}) }] : []
+      }),
+  },
+})
+
+/** An open pull request, as the stand-in for the git host's module lists it. */
+interface OpenPr {
+  number: number
+  title: string
+  url: string
+  createdAt?: string
+  headRefName?: string
+}
+
+/**
+ * Stands in for the git host's module: each open request of the project waits on the person, as the
+ * run's on its branch when there is one. Which ones really do is that module's own to test.
+ */
+const github = (prs: (cwd: string) => Promise<OpenPr[]>) =>
+  defineModule({
+    name: 'github',
+    hooks: {
+      'app.attention': async ({ project }, app) => {
+        if (!project) return []
+        const [open, runs] = await Promise.all([prs(project.dir), app.runs(project).catch(() => [])])
+        return open.map((pr): AttentionItem => {
+          const run = runs.find(one => pr.headRefName !== undefined && one.branch === pr.headRefName)
+          return {
+            kind: 'waiting',
+            ...(run ? { scope: 'run', run: run.id } : { scope: 'project' }),
+            id: pr.url,
+            words: 'Needs merge',
+            title: pr.title,
+            detail: `#${pr.number}`,
+            mark: 'pull-request',
+            ...(pr.createdAt !== undefined ? { since: pr.createdAt } : {}),
+            fix: { label: `Open PR #${pr.number}`, href: pr.url },
+          }
+        })
+      },
+    },
+  })
+
+/** A distribution where ask is on, as it starts. */
 const withAsk = async (): Promise<Hooks> => createHooks([{ module: ask, on: true }], { store: memoryStore(), onError: () => {} })
 
 /**
  * A project's runs as a test has them, by the project's folder: the ones at work in a checkout
  * (`liveAgents`) and the recorded ones (`agents`), the first winning for a run that is both, as
  * the sessions say a run that works again. A run's questions by the project's folder too. With `prs`, the
- * projects' open pull requests by their folder, github's on, its projects all on GitHub.
+ * projects' open pull requests by their folder, {@link github} on.
  */
 type TestDeps = Omit<WaitingDeps, 'agents' | 'questions'> & {
   liveAgents?: (cwd: string) => Promise<AgentMeta[]>
@@ -62,17 +111,16 @@ function summaryOf(meta: AgentMeta): RunSummary {
 }
 
 /**
- * The modules of `base`, with github's on, its projects all on GitHub, their open pull requests
- * `prs`'s, each opened by OpenAgent's account `me` unless it says another: what waits on a pull
- * request is its to say. The project's runs, as the app lists them to a module (`AppContext.runs`), are
- * the test's, by the project's folder.
+ * The modules of `base`, with {@link github} on, the projects' open pull requests `prs`'s. The
+ * project's runs, as the app lists them to a module (`AppContext.runs`), are the test's, by the
+ * project's folder.
  */
 const withGithub = (prs: (cwd: string) => Promise<OpenPr[]>, base: () => Promise<Hooks> = noModules, runs: (dir: string | undefined) => Promise<AgentMeta[]> = async () => []) => async (): Promise<Hooks> =>
   createHooks(
     [
       // A plugin of `base` stays on; github is a core module, on with no row.
       ...(await base()).modules.map(module => (module.plugin ? { module, on: true } : { module })),
-      { module: githubModule({ onGithub: async () => true, openRequests: async cwd => (await prs(cwd)).map(pr => ({ author: 'me', ...pr })), agentLogins: async () => ['me'], requestStates: async () => undefined, accounts: async () => ({ installed: true, accounts: [] }) }) },
+      { module: github(prs) },
     ],
     { onError: () => {}, runs: async project => (await runs(project?.dir)).map(summaryOf) },
   )
@@ -95,19 +143,17 @@ const runningAgentMeta = (over: Partial<AgentMeta> = {}): AgentMeta => ({
   ...over,
 })
 
-test('build rolls up open non-draft PRs across projects, newest first', async () => {
+test('build rolls up open PRs across projects, newest first', async () => {
   const prsByPath: Record<string, OpenPr[]> = {
     '/a': [
-      { number: 7, title: 'add cart', url: 'u7', isDraft: false, createdAt: '2026-07-10T00:00:00Z' },
-      { number: 8, title: 'wip spike', url: 'u8', isDraft: true, createdAt: '2026-07-12T00:00:00Z' }, // draft -> excluded
+      { number: 7, title: 'add cart', url: 'u7', createdAt: '2026-07-10T00:00:00Z' },
     ],
-    '/b': [{ number: 3, title: 'fix login', url: 'u3', isDraft: false, createdAt: '2026-07-15T00:00:00Z' }],
+    '/b': [{ number: 3, title: 'fix login', url: 'u3', createdAt: '2026-07-15T00:00:00Z' }],
     '/c': [], // no open PRs -> contributes nothing
   }
   const prs = async (cwd: string): Promise<OpenPr[]> => prsByPath[cwd] ?? []
   const { items } = await build([project('a', '/a'), project('b', '/b'), project('c', '/c')], { prs, liveAgents: noAgents })
 
-  // Newest PR first; the draft is gone.
   assert.deepEqual(
     items.map(i => ({ project: i.projectId, detail: i.detail, title: i.title })),
     [
@@ -119,21 +165,10 @@ test('build rolls up open non-draft PRs across projects, newest first', async ()
   assert.deepEqual(items[0], { kind: 'waiting', module: 'github', scope: 'project', id: 'u3', words: 'Needs merge', title: 'fix login', detail: '#3', mark: 'pull-request', since: '2026-07-15T00:00:00Z', fix: { label: 'Open PR #3', href: 'u3' }, projectId: 'b', projectName: 'b' })
 })
 
-test("an open request no run of the person's opened and none of their logins did is not waiting on them, nor counted: it is someone else's to merge", async () => {
-  const prs = async (): Promise<OpenPr[]> => [
-    { number: 3813, title: 'fix: hydration', url: 'u3813', isDraft: false, author: 'nitedani-agent' },
-    { number: 3257, title: 'docs: typo', url: 'u3257', isDraft: false, author: 'a-contributor' },
-    { number: 12, title: 'mine', url: 'u12', isDraft: false },
-  ]
-  const { items, whole } = await build([project('vike', '/vike')], { prs, liveAgents: noAgents })
-  assert.deepEqual(items.map(i => i.detail), ['#12'])
-  assert.deepEqual(whole, ['vike'])
-})
-
 test('build skips a project whose PR lookup throws, and does not call it read (#1623)', async () => {
   const prs = async (cwd: string): Promise<OpenPr[]> => {
     if (cwd === '/boom') throw new Error('gh exploded')
-    return [{ number: 1, title: 'ok', url: 'u1', isDraft: false }]
+    return [{ number: 1, title: 'ok', url: 'u1' }]
   }
   const { items, whole } = await build([project('boom', '/boom'), project('ok', '/ok')], { prs, liveAgents: noAgents })
   assert.deepEqual(items.map(i => i.projectId), ['ok'])
@@ -152,7 +187,7 @@ test('build does not call a project read when its live-agent read throws (#1623)
   const liveAgents = async (): Promise<AgentMeta[]> => {
     throw new Error('store unreadable')
   }
-  const prs = async (): Promise<OpenPr[]> => [{ number: 7, title: 'open', url: 'u7', isDraft: false }]
+  const prs = async (): Promise<OpenPr[]> => [{ number: 7, title: 'open', url: 'u7' }]
   const { items, whole } = await build([project('a', '/a')], { prs, liveAgents })
   // The PRs it did read are still shown — forgiving as ever — but the project is not a baseline.
   assert.deepEqual(items.map(i => i.detail), ['#7'])
@@ -165,7 +200,7 @@ test('build returns [] when nothing is open anywhere', async () => {
 })
 
 test('build dedupes a PR shared by two registered projects (same repo), keeping one', async () => {
-  const shared: OpenPr = { number: 285, title: 'release', url: 'https://gh/pr/285', isDraft: false, createdAt: '2026-07-05T00:00:00Z' }
+  const shared: OpenPr = { number: 285, title: 'release', url: 'https://gh/pr/285', createdAt: '2026-07-05T00:00:00Z' }
   const prs = async (): Promise<OpenPr[]> => [shared] // both projects resolve to the same repo
   const { items } = await build([project('root', '/repo'), project('sub', '/repo/packages/x')], { prs, liveAgents: noAgents })
   assert.deepEqual(items.map(i => i.detail), ['#285'])
@@ -295,7 +330,7 @@ test('build adds no awaiting item for a run that is not waiting, or that waits o
 
 test('build surfaces PRs and awaiting runs together, newest first', async () => {
   const prs = async (cwd: string): Promise<OpenPr[]> =>
-    cwd === '/a' ? [{ number: 5, title: 'pr', url: 'u5', isDraft: false, createdAt: '2026-07-10T00:00:00Z' }] : []
+    cwd === '/a' ? [{ number: 5, title: 'pr', url: 'u5', createdAt: '2026-07-10T00:00:00Z' }] : []
   const liveAgents = async (cwd: string): Promise<AgentMeta[]> =>
     cwd === '/b' ? [live(runningAgentMeta({ status: 'waiting', updatedAt: '2026-07-16T00:00:00Z' }))] : []
   const { items } = await build([project('a', '/a'), project('b', '/b')], { prs, liveAgents, questions: async () => waitingOn('g', 'q?'), hooks: withAsk })
@@ -326,20 +361,9 @@ const doneMeta = (over: Partial<AgentMeta> = {}): AgentMeta => ({
 
 test('a run waiting on its question waits on that first, though its request is open', async () => {
   const liveAgents = async (): Promise<AgentMeta[]> => [live(runningAgentMeta({ status: 'waiting', branch: 'agent-add-cart' }))]
-  const prs = async (): Promise<OpenPr[]> => [{ number: 4, title: 'Add the cart', url: 'u4', isDraft: false, headRefName: 'agent-add-cart' }]
+  const prs = async (): Promise<OpenPr[]> => [{ number: 4, title: 'Add the cart', url: 'u4', headRefName: 'agent-add-cart' }]
   const { items } = await build([project('a', '/a')], { prs, liveAgents, questions: async () => waitingOn('gate-1', 'q?'), hooks: withAsk })
   assert.deepEqual(items.map(i => [i.run, i.words]), [['r1', 'Needs answer']])
-})
-
-test('an open request a run opened opens that run: by the request its record names, else by its branch; one opened anywhere else names no run', async () => {
-  const prs = async (): Promise<OpenPr[]> => [
-    { number: 6, title: 'recorded', url: 'u6', isDraft: false, headRefName: 'agent-other-name' },
-    { number: 7, title: 'by branch', url: 'u7', isDraft: false, headRefName: 'agent-seven' },
-    { number: 8, title: 'elsewhere', url: 'u8', isDraft: false, headRefName: 'claude/elegant-maxwell' },
-  ]
-  const agents = [doneMeta({ id: 'r6', branch: 'agent-six', pr: { number: 6, url: 'u6' } }), doneMeta({ id: 'r7', branch: 'agent-seven' })]
-  const { items } = await build([project('a', '/a')], { prs, liveAgents: noAgents, agents: async () => agents })
-  assert.deepEqual(items.map(i => [i.detail, i.scope, i.run]), [['#6', 'run', 'r6'], ['#7', 'run', 'r7'], ['#8', 'project', undefined]])
 })
 
 test('the projects are read at once, not one after the other', async () => {
@@ -357,41 +381,6 @@ test('the projects are read at once, not one after the other', async () => {
   assert.equal(started, 2)
 })
 
-test("a session's own draft PR still reaches the queue; a hand-made draft does not (#1102)", async () => {
-  // Auto-handoff opens a draft precisely so it does not ping reviewers. If the queue then dropped
-  // it too, nothing would tell anyone the work exists, which is #860 all over again.
-  const prs = async (): Promise<OpenPr[]> => [
-    { number: 9, title: 'session work', url: 'u9', isDraft: true, headRefName: 'agent-x', createdAt: '2026-07-16T00:00:00Z' },
-    { number: 10, title: 'my own wip', url: 'u10', isDraft: true, headRefName: 'feat/mine', createdAt: '2026-07-17T00:00:00Z' },
-  ]
-  // A draft is a run's when its head is the branch a run's record, or a run's checkout, names (#1774).
-  const recorded: AgentMeta = { id: 'x', status: 'done', startedAt: '2026-07-16T00:00:00Z', promptedAt: '2026-07-16T00:00:00Z', updatedAt: '2026-07-16T01:00:00Z', branch: 'agent-x' }
-  const { items } = await build([project('a', '/a')], { prs, liveAgents: noAgents, agents: async () => [recorded] })
-  assert.deepEqual(items.map(i => i.detail), ['#9'])
-  const { items: live } = await build([project('a', '/a')], { prs, liveAgents: async () => [{ ...recorded, status: 'running' }], agents: async () => [] })
-  assert.deepEqual(live, [], "a running agent's draft waits on nobody until the agent stops")
-  const { items: nobody } = await build([project('a', '/a')], { prs, liveAgents: noAgents, agents: async () => [] })
-  assert.deepEqual(nobody, [], 'a draft on a branch no run names is hand-made')
-})
-
-test('a draft with no branch recorded is still treated as hand-made (#1102)', async () => {
-  // `headRefName` is new: an older gh, or a lookup that did not ask for it, must not turn every
-  // draft in the repo into a "needs you".
-  const prs = async (): Promise<OpenPr[]> => [{ number: 11, title: 'wip', url: 'u11', isDraft: true }]
-  const { items } = await build([project('a', '/a')], { prs, liveAgents: noAgents, agents: async () => [] })
-  assert.deepEqual(items, [])
-})
-
-test('every row goes by the name the sidebar shows: a request a run opened by that run\'s, one opened elsewhere by its own title', async () => {
-  const prs = async (): Promise<OpenPr[]> => [
-    { number: 6, title: 'Add the cart page', url: 'u6', isDraft: false },
-    { number: 8, title: 'Bump deps', url: 'u8', isDraft: false },
-  ]
-  const agents = [doneMeta({ id: 'r6', title: 'Cart page', pr: { number: 6, url: 'u6' } })]
-  const { items } = await build([project('a', '/a')], { prs, liveAgents: noAgents, agents: async () => agents })
-  assert.deepEqual(items.map(i => [i.detail, i.title]), [['#6', 'Cart page'], ['#8', 'Bump deps']])
-})
-
 // What the modules say waits on the person (`app.attention`), beside what the shell finds itself (#2394).
 
 /** A distribution of one module whose `app.attention` answers `say` for a project. */
@@ -405,7 +394,7 @@ test("a module's waiting items join the shell's, each in its project; what is to
     { kind: 'waiting', scope: 'project', id: 'triage', words: 'Needs triage', title: `New tickets in ${project}`, since: '2026-07-20T00:00:00Z' },
     { kind: 'setup', scope: 'computer', words: 'Chrome is missing' },
   ])
-  const prs = async (): Promise<OpenPr[]> => [{ number: 5, title: 'pr', url: 'u5', isDraft: false, createdAt: '2026-07-10T00:00:00Z' }]
+  const prs = async (): Promise<OpenPr[]> => [{ number: 5, title: 'pr', url: 'u5', createdAt: '2026-07-10T00:00:00Z' }]
   const { items, whole } = await build([project('a', '/a')], { prs, liveAgents: noAgents, hooks })
   assert.deepEqual(
     items.map(i => [i.module, i.words, i.title, i.projectId]),
@@ -421,7 +410,7 @@ test('a module that cannot say what waits leaves its project not read whole, and
   const hooks = saying(() => {
     throw new Error('no tickets today')
   })
-  const prs = async (): Promise<OpenPr[]> => [{ number: 5, title: 'pr', url: 'u5', isDraft: false }]
+  const prs = async (): Promise<OpenPr[]> => [{ number: 5, title: 'pr', url: 'u5' }]
   const { items, whole } = await build([project('a', '/a')], { prs, liveAgents: noAgents, hooks })
   assert.deepEqual(items.map(i => i.detail), ['#5'])
   assert.deepEqual(whole, [], 'so the notifier does not take its silence for a baseline')
@@ -448,7 +437,7 @@ test('a run still working waits on nobody: what a module says of it (a push, a p
   // A module that says the run's commits wait for a push, whatever the run is doing.
   const unpushed = defineModule({ name: 'unpushed', hooks: { 'app.attention': async () => [{ kind: 'waiting', scope: 'run', run: 'r1', id: 'unpushed:r1', words: 'Needs push', detail: '1 commit', mark: 'branch' }] } })
   const hooks = async (): Promise<Hooks> => createHooks([{ module: unpushed }], { onError: () => {} })
-  const prs = async (): Promise<OpenPr[]> => [{ number: 4, title: 'Seats', url: 'u4', isDraft: false, headRefName: 'agent-seats' }]
+  const prs = async (): Promise<OpenPr[]> => [{ number: 4, title: 'Seats', url: 'u4', headRefName: 'agent-seats' }]
   const working = runningAgentMeta({ branch: 'agent-seats' })
   const read = (run: AgentMeta) => build([project('a', '/a')], { prs, hooks, liveAgents: async () => [run] })
   assert.deepEqual((await read(working)).items, [])
@@ -472,9 +461,9 @@ test('a session with no project still working waits on nobody either', async () 
 
 test("on a computer shared by a team, a row of a session someone else started says whose it is; one's own, and every row on a machine of one person, as it was", async () => {
   const prs = async (): Promise<OpenPr[]> => [
-    { number: 1, title: "Rom's", url: 'u1', isDraft: false, headRefName: 'agent-rom' },
-    { number: 2, title: 'mine', url: 'u2', isDraft: false, headRefName: 'agent-mine' },
-    { number: 3, title: 'before Team mode', url: 'u3', isDraft: false, headRefName: 'agent-old' },
+    { number: 1, title: "Rom's", url: 'u1', headRefName: 'agent-rom' },
+    { number: 2, title: 'mine', url: 'u2', headRefName: 'agent-mine' },
+    { number: 3, title: 'before Team mode', url: 'u3', headRefName: 'agent-old' },
   ]
   const team = (login: string, name?: string) => ({ login, ...(name !== undefined ? { name } : {}), owner: login === 'suleimansh', owners: ['suleimansh'] })
   const agents = async () => [

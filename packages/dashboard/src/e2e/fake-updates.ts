@@ -2,7 +2,7 @@ import { mkdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { changeUrl, commitUrl, type UpdateChange, type UpdateFrom, type UpdateSource } from '../update/source.js'
+import type { UpdateChange, UpdateFrom, UpdateSource } from '@openagt/ui/cli'
 
 /**
  * The demo's updates of OpenAgent (`demo.ts`), offline and the same each time: a git checkout that
@@ -16,6 +16,12 @@ import { changeUrl, commitUrl, type UpdateChange, type UpdateFrom, type UpdateSo
 export const DEMO_UPDATES_ENV = 'DEMO_UPDATES'
 
 const REPO = 'https://github.com/openagt/openagent'
+
+/** A commit's page. */
+const commitUrl = (hash: string): string => `${REPO}/commit/${hash}`
+
+/** The page of the pull request a title of {@link TITLES} names last. */
+const pullUrl = (title: string): string => `${REPO}/pull/${/\(#(\d+)\)$/.exec(title)![1]}`
 
 /** npm's list of the package's releases. */
 const VERSIONS_PAGE = 'https://www.npmjs.com/package/@openagt/dashboard?activeTab=versions'
@@ -48,10 +54,10 @@ export function demoUpdates(from: UpdateFrom, out: boolean): UpdateSource {
   const started = Date.now()
   const changes: UpdateChange[] = TITLES.map((title, at) => ({
     id: from === 'checkout' ? HASHES[at]! : VERSIONS[at]!,
-    ...(from === 'checkout' ? { name: at === 0 ? 'main' : `main~${at}`, commitUrl: commitUrl(REPO, HASHES[at]!) } : {}),
+    ...(from === 'checkout' ? { name: at === 0 ? 'main' : `main~${at}`, commitUrl: commitUrl(HASHES[at]!) } : {}),
     title,
     at: new Date(started - AGES[at]! * 60_000).toISOString(),
-    url: changeUrl(REPO, HASHES[at]!, title),
+    url: pullUrl(title),
   }))
   // Main moved three commits past what runs; npm has one release past it.
   const coming = !out ? 0 : from === 'checkout' ? 3 : 1
@@ -83,6 +89,6 @@ export function demoUpdates(from: UpdateFrom, out: boolean): UpdateSource {
     changes: async (older, newer, max) => (ids.includes(older) && ids.includes(newer) ? between(older, newer).slice(0, max) : []),
     recent: async (to, max) => (ids.includes(to) ? changes.slice(ids.indexOf(to), ids.indexOf(to) + max) : []),
     all: async (older, newer) => (from === 'npm' ? VERSIONS_PAGE : older !== undefined && newer !== undefined ? `${REPO}/compare/${older}...${newer}` : `${REPO}/commits/main`),
-    page: async id => (from === 'npm' ? VERSIONS_PAGE : commitUrl(REPO, id)),
+    page: async id => (from === 'npm' ? VERSIONS_PAGE : commitUrl(id)),
   }
 }

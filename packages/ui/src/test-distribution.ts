@@ -1,79 +1,66 @@
-import { mkdir, stat, symlink, writeFile } from 'node:fs/promises'
+import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { DISTRIBUTION_ENV, packageDirOf } from '@openagt/hooks'
+import { DISTRIBUTION_ENV, type PluginInfo } from '@openagt/hooks'
 import type { DashboardDistribution, DashboardPackage } from './distribution-packages.js'
 
 /**
- * The packages `@openagt/dashboard`'s distribution lists, but sessions, whose module a demo
- * gives scripted coding agents, and safe, which is built on the install, itself built on this
- * package: what this package's demo and tests run, resolved from this
- * package's install (its devDependencies), with whose each is, and which plugin starts on, as the
- * dashboard says it.
+ * The distribution of a test that needs one handed down and none of its packages: the dashboard's
+ * settings, the list of projects among them, are read and saved through it. The packages OpenAgent
+ * ships are run by the tests of the distribution that lists them (`@openagt/dashboard`), which is
+ * built on this package.
  */
-export const DASHBOARD_PACKAGES: DashboardDistribution = [
-  { package: '@openagt/projects', for: 'computer' },
-  { package: '@openagt/git-branches' },
-  { package: '@openagt/github' },
-  { package: '@openagt/skills' },
-  { package: '@openagt/ui-pane-changes' },
-  { package: '@openagt/ui-pane-files' },
-  { package: '@openagt/saved-prompts' },
-  { package: '@openagt/ui-renderer-markdown', for: 'computer' },
-  { package: '@openagt/ui-card-waiting', for: 'computer' },
-  { package: '@openagt/user-info', for: 'computer' },
-  { package: '@openagt/profiles', for: 'computer' },
+const NO_PACKAGES: DashboardDistribution = []
 
-  { package: '@openagt/notifications-command', for: 'computer' },
-  { package: '@openagt/notifications-browser', for: 'computer', on: true },
-  { package: '@openagt/discover', for: 'computer', on: true },
-  { package: '@openagt/report-bug', for: 'computer' },
-  { package: '@openagt/ui-renderer-mermaid', for: 'computer' },
-  { package: '@openagt/usage-limit', for: 'computer' },
-  { package: '@openagt/ask', on: true },
-  { package: '@openagt/logs', on: true },
-  { package: '@openagt/tickets' },
-  { package: '@openagt/designs' },
-  { package: '@openagt/browser' },
-  { package: '@openagt/scheduled-agents' },
-  { package: '@openagt/discord' },
-  { package: '@openagt/github-auto-reply' },
-]
-
-/** The tests' distribution: `@openagt/dashboard`'s packages, sessions among them. */
-const TEST_DISTRIBUTION: DashboardDistribution = [...DASHBOARD_PACKAGES, { package: '@openagt/sessions', for: 'computer' }]
-
-export default TEST_DISTRIBUTION
-
-const FILE = fileURLToPath(import.meta.url)
+export default NO_PACKAGES
 
 /** How many distributions this process's tests handed down: each is a file of its own, since a distribution is read once per file. */
 let handedDown = 0
 
-/** Hand the tests' distribution down to this process, as a distribution's `openagent` does: for a test that reads the packages the dashboard brings. */
+/** Hand a distribution with no packages down to this process, as a distribution's `openagent` does its own. */
 export function handDownTestDistribution(env: NodeJS.ProcessEnv = process.env): void {
-  env[DISTRIBUTION_ENV] = FILE
+  env[DISTRIBUTION_ENV] = fileURLToPath(import.meta.url)
 }
 
-/** The tests' distribution's packages, less the ones named: for a test whose own package stands in for one of them. */
-export function testPackagesBut(...left: readonly string[]): DashboardPackage[] {
-  return TEST_DISTRIBUTION.flatMap(item => (!('module' in item) && !left.includes(item.package) ? [item] : []))
+/** A package of a test's own: its package.json, less its name, and its files by their paths in it. */
+export interface TestPackage {
+  manifest: Record<string, unknown>
+  files?: Record<string, string>
+}
+
+/**
+ * A package with a page (`dashboard.js`), and a command of each of `bins`, answering its own name; with
+ * `plugin`, it is a plugin's, named as the package: there only where the plugin is on.
+ */
+export function pagePackage(name: string, { plugin, bins = [] }: { plugin?: PluginInfo; bins?: readonly string[] } = {}): TestPackage {
+  return {
+    manifest: { version: '1.0.0', exports: { './dashboard': './dist/dashboard.js', ...(plugin ? { './module': './dist/module.js' } : {}) }, type: 'module', bin: Object.fromEntries(bins.map(bin => [bin, `bin/${bin}`])) },
+    files: {
+      'dist/dashboard.js': 'export default {}\n',
+      ...(plugin ? { 'dist/module.js': `export default ${JSON.stringify({ name, plugin, hooks: {} })}\n` } : {}),
+      ...Object.fromEntries(bins.map(bin => [`bin/${bin}`, `console.log(JSON.stringify(${JSON.stringify(bin)}))\n`])),
+    },
+  }
+}
+
+/** Install a test's own packages, each by its name, under `dir`'s `node_modules`. */
+export async function installPackages(dir: string, packages: Record<string, TestPackage>): Promise<void> {
+  for (const [name, { manifest, files = {} }] of Object.entries(packages)) {
+    const at = join(dir, 'node_modules', name)
+    for (const [path, text] of Object.entries({ 'package.json': JSON.stringify({ name, ...manifest }), ...files })) {
+      await mkdir(dirname(join(at, path)), { recursive: true })
+      await writeFile(join(at, path), text)
+    }
+  }
 }
 
 /**
  * Hand down a distribution of a test's own packages, installed under `dir`'s `node_modules`: each
- * by its name, every project's, unless given as an entry. A package that is not installed there is
- * the tests' distribution's, linked in. Answers what hands down again the distribution handed down
- * before.
+ * by its name, every project's, unless given as an entry. Answers what hands down again the
+ * distribution handed down before.
  */
 export async function handDownDistribution(dir: string, packages: readonly (string | DashboardPackage)[]): Promise<() => void> {
   const entries = packages.map(entry => (typeof entry === 'string' ? { package: entry } : entry))
-  for (const { package: name } of entries) {
-    const at = join(dir, 'node_modules', name)
-    if (await stat(at).then(() => true, () => false)) continue
-    await mkdir(dirname(at), { recursive: true })
-    await symlink(await packageDirOf(FILE, name), at)
-  }
   const file = join(dir, `distribution-${++handedDown}.mjs`)
   await writeFile(file, `export default ${JSON.stringify(entries)}\n`)
   const before = process.env[DISTRIBUTION_ENV]

@@ -1,7 +1,7 @@
 import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { beforeEach, test } from 'node:test'
-import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { projectId } from '../project-id.js'
@@ -13,26 +13,13 @@ import { callModule } from './module-calls.js'
 
 import { provideTestContext } from './test-context.js'
 import { forgetKept } from '../dashboard/kept-reads.js'
-import { testPackagesBut, withDistribution } from '../test-distribution.js'
+import { installPackages, pagePackage, withDistribution, type TestPackage } from '../test-distribution.js'
 import { distributionHooks, projectRefAt } from '../distribution-hooks.js'
 
 // The host's capabilities, wired as the daemon wires them (D3); a test that needs other ones wires its own.
 provideTestContext()
 // On a busy computer a slow read is answered by the last one: the test's before.
 beforeEach(() => forgetKept())
-
-/** Packages installed under `dir`'s `node_modules`, each `{ exports, bin }` plus files: what a test's distribution lists ({@link withDistribution}). */
-async function install(dir: string, packages: Record<string, { manifest: Record<string, unknown>; files?: Record<string, string> }>): Promise<void> {
-  for (const [name, { manifest, files = {} }] of Object.entries(packages)) {
-    const pkgDir = join(dir, 'node_modules', name)
-    await mkdir(pkgDir, { recursive: true })
-    await writeFile(join(pkgDir, 'package.json'), JSON.stringify({ name, ...manifest }))
-    for (const [rel, body] of Object.entries(files)) {
-      await mkdir(join(pkgDir, rel, '..'), { recursive: true })
-      await writeFile(join(pkgDir, rel), body)
-    }
-  }
-}
 
 /** A project folder. */
 async function project(dir: string): Promise<void> {
@@ -44,19 +31,19 @@ async function switchOn(dir: string, name: string): Promise<void> {
   await (await distributionHooks()).setEnabled(name, true, await projectRefAt(projectId(dir), dir))
 }
 
-/** The computer's packages of the tests' distribution, as it lists them. */
-const COMPUTER = testPackagesBut().filter(pkg => pkg.for === 'computer')
-
-const module = (bin: string) => ({
-  manifest: { exports: { './dashboard': './w.js' }, bin: { [bin]: `bin/${bin}` } },
-  files: { 'w.js': 'export default {}', [`bin/${bin}`]: `console.log(JSON.stringify(${JSON.stringify(bin)}))` },
-})
-
-/** A module whose package is a plugin's, kept per project: a project has it once the plugin is on there. */
-const plugin = (bin: string) => ({
-  manifest: { exports: { './dashboard': './w.js', './module': './module.mjs' }, bin: { [bin]: `bin/${bin}` } },
-  files: { ...module(bin).files, 'module.mjs': `export default { name: ${JSON.stringify(bin)}, plugin: { scope: 'project' }, hooks: {} }` },
-})
+/**
+ * A package of this computer's with a server part, `usage` a read and `recheck` an act, and two
+ * commands: `keep` answers what it is handed on standard input, `list` its arguments.
+ */
+const ACCOUNTS: TestPackage = {
+  manifest: { type: 'module', exports: { './dashboard': './dist/dashboard.js', './server': './server.js' }, bin: { keep: 'bin/keep', list: 'bin/list' } },
+  files: {
+    'dist/dashboard.js': 'export default {}\n',
+    'server.js': `import { act, read } from ${JSON.stringify(import.meta.resolve('@openagt/hooks/rpc'))}\nexport const usage = read(async () => 1)\nexport const recheck = act(async () => 2)\n`,
+    'bin/keep': "import { text } from 'node:stream/consumers'\nconsole.log(JSON.stringify(await text(process.stdin)))\n",
+    'bin/list': 'console.log(JSON.stringify(process.argv.slice(2)))\n',
+  },
+}
 
 /** The modules listed, each URL without its file's version, once every one is seen to carry one, and without the reads of its server part, which {@link readsListed} says. */
 async function listed(): Promise<Omit<Awaited<ReturnType<typeof onModules>>[number], 'reads'>[]> {
@@ -76,7 +63,13 @@ test('the dashboard\'s modules are every registered project\'s, one per package,
   process.env.XDG_CONFIG_HOME = join(dir, 'cfg')
   try {
     await mkdir(process.env.XDG_CONFIG_HOME, { recursive: true })
-    await install(dir, { logs: module('logs'), queue: plugin('queue'), plain: { manifest: { bin: { plain: 'bin/plain' } }, files: { 'bin/plain': 'console.log("1")' } } })
+    await installPackages(dir, {
+      accounts: ACCOUNTS,
+      tips: pagePackage('tips', { plugin: { scope: 'person' } }),
+      logs: pagePackage('logs', { bins: ['logs'] }),
+      queue: pagePackage('queue', { plugin: { scope: 'project' }, bins: ['queue'] }),
+      plain: { manifest: { bin: { plain: 'bin/plain' } }, files: { 'bin/plain': 'console.log("1")' } },
+    })
     const a = join(dir, 'a')
     const b = join(dir, 'b')
     await project(a)
@@ -84,22 +77,14 @@ test('the dashboard\'s modules are every registered project\'s, one per package,
     await listTestProject(a, '2026-09-19T00:00:00.000Z')
     await listTestProject(b, '2026-09-19T00:00:01.000Z')
 
-    await withDistribution(dir, [...COMPUTER, '@openagt/ui-pane-changes', '@openagt/ui-pane-files', 'logs', 'plain', 'queue'], async () => {
+    await withDistribution(dir, ['logs', { package: 'tips', for: 'computer', on: true }, 'plain', 'queue', { package: 'accounts', for: 'computer' }], async () => {
       await switchOn(b, 'queue')
-      // The computer's modules (the tips, the notifications, the accounts, the agent profiles, "Waiting on human", how markdown looks, Profile) come first, and are no project's. Then the ones every project has, from the first, which the sessions with no project have too; then queue, which only the project it is on in has.
+      // The computer's modules come first, and are no project's. Then the ones every project has, from the first, which the sessions with no project have too; then queue, which only the project it is on in has.
       assert.deepEqual(await listed(), [
-        { package: '@openagt/discover', url: '/_computer-modules/%40openagt%2Fdiscover/dashboard.js', projects: [], computer: true },
-        { package: '@openagt/notifications-browser', url: '/_computer-modules/%40openagt%2Fnotifications-browser/dashboard.js', projects: [], computer: true },
-        { package: '@openagt/profiles', url: '/_computer-modules/%40openagt%2Fprofiles/dashboard.js', projects: [], computer: true },
-        { package: '@openagt/projects', url: '/_computer-modules/%40openagt%2Fprojects/dashboard.js', projects: [], computer: true },
-        { package: '@openagt/sessions', url: '/_computer-modules/%40openagt%2Fsessions/dashboard.js', projects: [], computer: true },
-        { package: '@openagt/ui-card-waiting', url: '/_computer-modules/%40openagt%2Fui-card-waiting/dashboard.js', projects: [], computer: true },
-        { package: '@openagt/ui-renderer-markdown', url: '/_computer-modules/%40openagt%2Fui-renderer-markdown/dashboard.js', projects: [], computer: true },
-        { package: '@openagt/user-info', url: '/_computer-modules/%40openagt%2Fuser-info/dashboard.js', projects: [], computer: true },
-        { package: '@openagt/ui-pane-changes', url: `/_modules/${projectId(a)}/%40openagt%2Fui-pane-changes/dashboard.js`, projects: [projectId(a), projectId(b)], sessions: true },
-        { package: '@openagt/ui-pane-files', url: `/_modules/${projectId(a)}/%40openagt%2Fui-pane-files/dashboard.js`, projects: [projectId(a), projectId(b)], sessions: true },
-        { package: 'logs', url: `/_modules/${projectId(a)}/logs/w.js`, projects: [projectId(a), projectId(b)], sessions: true },
-        { package: 'queue', url: `/_modules/${projectId(b)}/queue/w.js`, projects: [projectId(b)] },
+        { package: 'accounts', url: '/_computer-modules/accounts/dashboard.js', projects: [], computer: true },
+        { package: 'tips', url: '/_computer-modules/tips/dashboard.js', projects: [], computer: true },
+        { package: 'logs', url: `/_modules/${projectId(a)}/logs/dashboard.js`, projects: [projectId(a), projectId(b)], sessions: true },
+        { package: 'queue', url: `/_modules/${projectId(b)}/queue/dashboard.js`, projects: [projectId(b)] },
       ])
 
       assert.deepEqual(await runModuleCommand(projectId(b), 'queue', []), { ok: true, output: 'queue' })
@@ -121,41 +106,25 @@ test("with no project added, the computer's modules are there and run their own 
   process.env.XDG_CONFIG_HOME = join(dir, 'cfg')
   try {
     await mkdir(process.env.XDG_CONFIG_HOME, { recursive: true })
-    await install(dir, { queue: module('queue') })
-    await withDistribution(dir, [...COMPUTER, '@openagt/ui-pane-files', 'queue'], async () => {
+    await installPackages(dir, { accounts: ACCOUNTS, files: pagePackage('files', { bins: ['files'] }) })
+    await withDistribution(dir, [{ package: 'accounts', for: 'computer' }, 'files'], async () => {
       assert.deepEqual(await listed(), [
-        { package: '@openagt/discover', url: '/_computer-modules/%40openagt%2Fdiscover/dashboard.js', projects: [], computer: true },
-        { package: '@openagt/notifications-browser', url: '/_computer-modules/%40openagt%2Fnotifications-browser/dashboard.js', projects: [], computer: true },
-        { package: '@openagt/profiles', url: '/_computer-modules/%40openagt%2Fprofiles/dashboard.js', projects: [], computer: true },
-        { package: '@openagt/projects', url: '/_computer-modules/%40openagt%2Fprojects/dashboard.js', projects: [], computer: true },
-        { package: '@openagt/sessions', url: '/_computer-modules/%40openagt%2Fsessions/dashboard.js', projects: [], computer: true },
-        { package: '@openagt/ui-card-waiting', url: '/_computer-modules/%40openagt%2Fui-card-waiting/dashboard.js', projects: [], computer: true },
-        { package: '@openagt/ui-renderer-markdown', url: '/_computer-modules/%40openagt%2Fui-renderer-markdown/dashboard.js', projects: [], computer: true },
-        { package: '@openagt/user-info', url: '/_computer-modules/%40openagt%2Fuser-info/dashboard.js', projects: [], computer: true },
-        { package: '@openagt/ui-pane-files', url: '/_brought-modules/%40openagt%2Fui-pane-files/dashboard.js', projects: [], sessions: true },
-        { package: 'queue', url: '/_brought-modules/queue/w.js', projects: [], sessions: true },
+        { package: 'accounts', url: '/_computer-modules/accounts/dashboard.js', projects: [], computer: true },
+        { package: 'files', url: '/_brought-modules/files/dashboard.js', projects: [], sessions: true },
       ])
-      // Which of a module's server functions only read: a page asks each once at a time. One with no server part has none.
-      const reads = await readsListed()
-      assert.ok(reads['@openagt/sessions']?.includes('usage'))
-      assert.ok(!reads['@openagt/sessions']?.includes('recheck'), 'an act is no read')
-      assert.ok(reads['@openagt/projects']?.includes('repos'))
-      assert.deepEqual(reads['queue'], [])
-      // sessions' own command, answering what it keeps for this computer: no sign-in under way,
-      // and, on Linux with no display, no browser to sign in with.
-      const where = process.platform === 'linux' && !process.env['DISPLAY'] && !process.env['WAYLAND_DISPLAY'] ? { noBrowser: true } : {}
-      assert.deepEqual(await runComputerCommand('@openagt/sessions', ['adding'], 'account-rotation'), { ok: true, output: { claude: where, codex: where } })
-      assert.deepEqual(await runComputerCommand('@openagt/sessions', ['adding'], 'servers'), { ok: false, error: '@openagt/sessions has no command servers' })
-      // A command that reads standard input is handed it, and answers: here a code, with no sign-in waiting for one.
-      assert.deepEqual(await runComputerCommand('@openagt/sessions', ['add-code', 'claude'], 'account-rotation', 'KQ7M-4XPD'), { ok: false, error: 'No login waits for a code: start it again.' })
-      assert.deepEqual(await runComputerCommand('@openagt/ui-pane-files', []), { ok: false, error: "@openagt/ui-pane-files is not this computer's" })
-      assert.deepEqual(await runComputerCommand('queue', []), { ok: false, error: "queue is not this computer's" })
+      // Which of a module's server functions only read: a page asks each once at a time. An act is no read, and one with no server part has none.
+      assert.deepEqual(await readsListed(), { accounts: ['usage'], files: [] })
+      assert.deepEqual(await runComputerCommand('accounts', ['a', 'b'], 'list'), { ok: true, output: ['a', 'b'] })
+      assert.deepEqual(await runComputerCommand('accounts', [], 'servers'), { ok: false, error: 'accounts has no command servers' })
+      // A command that reads standard input is handed it.
+      assert.deepEqual(await runComputerCommand('accounts', [], 'keep', 'KQ7M-4XPD'), { ok: true, output: 'KQ7M-4XPD' })
+      assert.deepEqual(await runComputerCommand('files', []), { ok: false, error: "files is not this computer's" })
 
       const a = join(dir, 'a')
       await project(a)
       await listTestProject(a, '2026-09-19T00:00:00.000Z')
-      assert.deepEqual(await runComputerCommand('queue', []), { ok: false, error: "queue is not this computer's" })
-      assert.deepEqual(await runModuleCommand(projectId(a), '@openagt/sessions', ['adding']), { ok: false, error: '@openagt/sessions brings no module to this project' })
+      assert.deepEqual(await runComputerCommand('files', []), { ok: false, error: "files is not this computer's" })
+      assert.deepEqual(await runModuleCommand(projectId(a), 'accounts', [], 'list'), { ok: false, error: 'accounts brings no module to this project' })
     })
   } finally {
     if (previous === undefined) delete process.env.XDG_CONFIG_HOME
@@ -170,28 +139,23 @@ test("a module calls its own server part's functions, in its own project, which 
   process.env.XDG_CONFIG_HOME = join(dir, 'cfg')
   try {
     await mkdir(process.env.XDG_CONFIG_HOME, { recursive: true })
-    await install(dir, {
+    await installPackages(dir, {
       reader: {
         manifest: { exports: { './dashboard': './w.js', './server': './s.mjs' } },
         files: { 'w.js': 'export default {}', 's.mjs': `import { read } from ${JSON.stringify(import.meta.resolve('@openagt/hooks/rpc'))}\nexport const where = read(async (host, input) => ({ root: host.root, project: await host.project(), input }))\n` },
       },
-      logs: module('logs'),
+      logs: pagePackage('logs'),
     })
     const a = join(dir, 'a')
     await project(a)
     await listTestProject(a, '2026-09-19T00:00:00.000Z')
 
-    await withDistribution(dir, ['reader', 'logs', '@openagt/ui-pane-files'], async () => {
+    await withDistribution(dir, ['reader', 'logs'], async () => {
       assert.deepEqual(await callModule(projectId(a), 'reader', 'where', { path: 'x' }), { ok: true, output: { root: a, project: { id: projectId(a), name: 'a', dir: a }, input: { path: 'x' } } })
       assert.deepEqual(await callModule(SESSIONS_ID, 'reader', 'where', {}), { ok: true, output: { root: sessionsHome(), project: undefined, input: {} } })
       assert.deepEqual(await callModule(projectId(a), 'logs', 'where', {}), { ok: false, error: 'logs has no server part' })
       assert.deepEqual(await callModule(projectId(a), 'nothing', 'where', {}), { ok: false, error: 'nothing is no module of this project' })
       assert.deepEqual(await callModule('nowhere-1', 'reader', 'where', {}), { ok: false, error: 'unknown project' })
-      // The Files module reads the project's own files: none that git sees, in a folder that is no repository.
-      await writeFile(join(a, 'hello.txt'), 'hi')
-      const files = await callModule(projectId(a), '@openagt/ui-pane-files', 'project', {})
-      assert.equal(files.ok, true)
-      assert.ok(files.ok && Array.isArray(files.output))
     })
   } finally {
     if (previous === undefined) delete process.env.XDG_CONFIG_HOME

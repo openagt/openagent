@@ -277,9 +277,27 @@ importers:
         specifier: workspace:*
         version: link:../user-info
     devDependencies:
+      '@openagt/agent-driver':
+        specifier: workspace:*
+        version: link:../agent-driver/core
+      '@openagt/agent-driver-claude-code':
+        specifier: workspace:*
+        version: link:../agent-driver/claude-code
+      '@openagt/agent-driver-codex':
+        specifier: workspace:*
+        version: link:../agent-driver/codex
+      '@openagt/local-data':
+        specifier: workspace:*
+        version: link:../local-data
+      '@openagt/util-chrome':
+        specifier: workspace:*
+        version: link:../util-chrome
       '@types/node':
         specifier: ^20.0.0
         version: 20.19.43
+      playwright-core:
+        specifier: 1.64.1
+        version: 1.64.1
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
@@ -1529,96 +1547,6 @@ importers:
       '@fontsource/ibm-plex-mono':
         specifier: ^5.3.0
         version: 5.3.0
-      '@openagt/agent-driver-claude-code':
-        specifier: workspace:*
-        version: link:../agent-driver/claude-code
-      '@openagt/agent-driver-codex':
-        specifier: workspace:*
-        version: link:../agent-driver/codex
-      '@openagt/ask':
-        specifier: workspace:*
-        version: link:../ask
-      '@openagt/browser':
-        specifier: workspace:*
-        version: link:../browser
-      '@openagt/designs':
-        specifier: workspace:*
-        version: link:../designs
-      '@openagt/discord':
-        specifier: workspace:*
-        version: link:../discord
-      '@openagt/discover':
-        specifier: workspace:*
-        version: link:../discover
-      '@openagt/git-branches':
-        specifier: workspace:*
-        version: link:../git-branches
-      '@openagt/github':
-        specifier: workspace:*
-        version: link:../github
-      '@openagt/github-auto-reply':
-        specifier: workspace:*
-        version: link:../github-auto-reply
-      '@openagt/local-data':
-        specifier: workspace:*
-        version: link:../local-data
-      '@openagt/logs':
-        specifier: workspace:*
-        version: link:../logs
-      '@openagt/notifications-browser':
-        specifier: workspace:*
-        version: link:../notifications-browser
-      '@openagt/notifications-command':
-        specifier: workspace:*
-        version: link:../notifications-command
-      '@openagt/profiles':
-        specifier: workspace:*
-        version: link:../profiles
-      '@openagt/projects':
-        specifier: workspace:*
-        version: link:../projects
-      '@openagt/report-bug':
-        specifier: workspace:*
-        version: link:../report-bug
-      '@openagt/saved-prompts':
-        specifier: workspace:*
-        version: link:../saved-prompts
-      '@openagt/scheduled-agents':
-        specifier: workspace:*
-        version: link:../scheduled-agents
-      '@openagt/sessions':
-        specifier: workspace:*
-        version: link:../sessions
-      '@openagt/skills':
-        specifier: workspace:*
-        version: link:../skills
-      '@openagt/tickets':
-        specifier: workspace:*
-        version: link:../tickets
-      '@openagt/ui-card-waiting':
-        specifier: workspace:*
-        version: link:../ui-card-waiting
-      '@openagt/ui-pane-changes':
-        specifier: workspace:*
-        version: link:../ui-pane-changes
-      '@openagt/ui-pane-files':
-        specifier: workspace:*
-        version: link:../ui-pane-files
-      '@openagt/ui-renderer-markdown':
-        specifier: workspace:*
-        version: link:../ui-renderer-markdown
-      '@openagt/ui-renderer-mermaid':
-        specifier: workspace:*
-        version: link:../ui-renderer-mermaid
-      '@openagt/usage-limit':
-        specifier: workspace:*
-        version: link:../usage-limit
-      '@openagt/user-info':
-        specifier: workspace:*
-        version: link:../user-info
-      '@openagt/util-chrome':
-        specifier: workspace:*
-        version: link:../util-chrome
       '@tailwindcss/oxide':
         specifier: ^4.0.0
         version: 4.3.2
@@ -1652,9 +1580,6 @@ importers:
       material-icon-theme:
         specifier: 5.39.0
         version: 5.39.0
-      playwright-core:
-        specifier: 1.64.1
-        version: 1.64.1
       tsx:
         specifier: ^4.22.4
         version: 4.22.4

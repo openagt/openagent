@@ -3,14 +3,13 @@ import type { TLSSocket } from 'node:tls'
 import { hostnameFromHostHeader, isLoopbackHost } from '../loopback-host.js'
 import { certificateNames } from '@openagt/hooks/secure-address'
 import { setDashboardContext, type DashboardContext } from '../dashboard-rpc/context.js'
-import { RPC_HANDLERS } from '../dashboard-rpc/index.js'
+import { RPC_HANDLERS, callRpc } from '../dashboard-rpc/index.js'
 import { followRunsChanged } from '../dashboard-rpc/runs-changed.js'
 import { callModule } from '../dashboard-rpc/module-calls.js'
 import { errorMessage } from '../error-message.js'
 import { BATCH_MOST, RPC_BATCH, batchLine } from '../rpc-batch.js'
 import { sendBody, takesGzip } from './compress.js'
 import { constants as zlib, createGzip } from 'node:zlib'
-import { somethingChanged } from './kept-reads.js'
 
 /**
  * CSRF guard for the state-changing RPCs. A browser attaches an `Origin`
@@ -145,20 +144,14 @@ function isCall(name: string): boolean {
 /** What the call `name` answers with `args`, as the status and body of a request of its own: its return value, or why there is none. */
 async function answer(name: string, args: unknown[]): Promise<{ status: number; body: { ret?: unknown; error?: string } }> {
   const moduleCall = moduleCallOf(name)
-  const handler = moduleCall ? undefined : RPC_HANDLERS[name]
-  if (!moduleCall && !handler) return { status: 404, body: { error: `no such RPC: ${name}` } }
-  // One of the dashboard's that changes something (a module's says so of itself, `module-host.ts`): no answer read before it stands in for a fresh one, while it works nor after.
-  const changes = !moduleCall && !/^on[A-Z]/.test(name)
-  if (changes) somethingChanged()
+  if (!moduleCall && !RPC_HANDLERS[name]) return { status: 404, body: { error: `no such RPC: ${name}` } }
   try {
     // A module's function, with the module and the function the path says, in the project sent first.
-    const ret = moduleCall ? await callModule(args[0] as string | null, moduleCall.pkg, moduleCall.name, args[1]) : await handler!(...(args as never[]))
+    const ret = moduleCall ? await callModule(args[0] as string | null, moduleCall.pkg, moduleCall.name, args[1]) : await callRpc(name, args)
     return { status: 200, body: { ret } }
   } catch (err) {
     // An RPC that throws is a failed call, not a dead daemon: answered, and the daemon stays up.
     return { status: 500, body: { error: errorMessage(err) } }
-  } finally {
-    if (changes) somethingChanged()
   }
 }
 

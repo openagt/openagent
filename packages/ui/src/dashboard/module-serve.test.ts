@@ -8,9 +8,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { broughtModuleUrl, serveModuleFile, computerModuleUrl, moduleUrl, versionedModuleUrl, BROUGHT_MODULES_PREFIX, COMPUTER_MODULES_PREFIX, MODULES_PREFIX } from './module-serve.js'
 import type { ProjectsProvider } from './projects.js'
-import { handDownDistribution, handDownTestDistribution } from '../test-distribution.js'
-
-handDownTestDistribution()
+import { handDownDistribution, installPackages, pagePackage } from '../test-distribution.js'
 
 test('module files are served per project and package, and nothing outside the module\'s own directory', async () => {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'openagent-module-serve-')))
@@ -102,48 +100,53 @@ test('a module file goes gzipped with its own tag, and a browser that holds it i
   }
 })
 
-test('the computer\'s module files are served by their package alone, with no project, and no other package\'s are', async () => {
+/** A server of the module files of a distribution with a package of this computer's, `@acme/accounts`, and one of every project's, `@acme/tasks`. */
+async function serving(run: (base: string) => Promise<void>): Promise<void> {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'openagent-module-serve-')))
+  const accounts = pagePackage('@acme/accounts')
+  await installPackages(root, { '@acme/accounts': { ...accounts, files: { ...accounts.files, 'dist/classes.txt': 'flex\n', 'index.js': 'secret' } }, '@acme/tasks': pagePackage('@acme/tasks') })
+  const handBack = await handDownDistribution(root, [{ package: '@acme/accounts', for: 'computer' }, '@acme/tasks'])
   const server = createServer((req, res) => void serveModuleFile(req, res, new URL(req.url ?? '/', 'http://x').pathname))
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
-  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
   try {
-    const url = computerModuleUrl({ package: '@openagt/sessions', entry: 'dashboard.js' })
-    assert.equal(url, `${COMPUTER_MODULES_PREFIX}/%40openagt%2Fsessions/dashboard.js`)
+    await run(`http://127.0.0.1:${(server.address() as AddressInfo).port}`)
+  } finally {
+    handBack()
+    await new Promise(resolve => server.close(resolve))
+    await rm(root, { recursive: true, force: true })
+  }
+}
+
+test('the computer\'s module files are served by their package alone, with no project, and no other package\'s are', () =>
+  serving(async base => {
+    const url = computerModuleUrl({ package: '@acme/accounts', entry: 'dashboard.js' })
+    assert.equal(url, `${COMPUTER_MODULES_PREFIX}/%40acme%2Faccounts/dashboard.js`)
     const response = await fetch(base + url)
     assert.equal(response.status, 200)
     assert.match(response.headers.get('content-type') ?? '', /javascript/)
     assert.equal(response.headers.get('cache-control'), 'no-cache')
-    assert.equal((await fetch(`${base}${COMPUTER_MODULES_PREFIX}/%40openagt%2Fsessions/classes.txt`)).status, 200)
+    assert.equal((await fetch(`${base}${COMPUTER_MODULES_PREFIX}/%40acme%2Faccounts/classes.txt`)).status, 200)
 
     for (const path of [
-      `${COMPUTER_MODULES_PREFIX}/%40openagt%2Fui-pane-files/dashboard.js`, // every project's, not the computer's
-      `${COMPUTER_MODULES_PREFIX}/%40openagt%2Fsessions/..%2F..%2Fpackage.json`, // out of the module's directory
-      `${COMPUTER_MODULES_PREFIX}/%40openagt%2Fsessions/..%2Findex.js`, // the package's own code, not its browser part
-      `${COMPUTER_MODULES_PREFIX}/%40openagt%2Fsessions`, // no file
+      `${COMPUTER_MODULES_PREFIX}/%40acme%2Ftasks/dashboard.js`, // every project's, not the computer's
+      `${COMPUTER_MODULES_PREFIX}/%40acme%2Faccounts/..%2Fpackage.json`, // out of the module's directory
+      `${COMPUTER_MODULES_PREFIX}/%40acme%2Faccounts/..%2Findex.js`, // the package's own code, not its browser part
+      `${COMPUTER_MODULES_PREFIX}/%40acme%2Faccounts`, // no file
       `${COMPUTER_MODULES_PREFIX}/%zz/dashboard.js`, // a malformed escape
     ])
       assert.equal((await fetch(base + path)).status, 404, path)
     assert.equal((await fetch(base + url, { method: 'POST' })).status, 405)
-  } finally {
-    await new Promise(resolve => server.close(resolve))
-  }
-})
+  }))
 
-test("the files of a module OpenAgent brings to projects are served from its own copy, by package alone, and no other package's are", async () => {
-  const server = createServer((req, res) => void serveModuleFile(req, res, new URL(req.url ?? '/', 'http://x').pathname))
-  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
-  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
-  try {
-    const url = broughtModuleUrl({ package: '@openagt/tickets', entry: 'dashboard.js' })
-    assert.equal(url, `${BROUGHT_MODULES_PREFIX}/%40openagt%2Ftickets/dashboard.js`)
+test("the files of a module OpenAgent brings to projects are served from its own copy, by package alone, and no other package's are", () =>
+  serving(async base => {
+    const url = broughtModuleUrl({ package: '@acme/tasks', entry: 'dashboard.js' })
+    assert.equal(url, `${BROUGHT_MODULES_PREFIX}/%40acme%2Ftasks/dashboard.js`)
     assert.equal((await fetch(base + url)).status, 200)
     for (const path of [
-      `${BROUGHT_MODULES_PREFIX}/%40openagt%2Fsessions/dashboard.js`, // the computer's, not a project's
+      `${BROUGHT_MODULES_PREFIX}/%40acme%2Faccounts/dashboard.js`, // the computer's, not a project's
       `${BROUGHT_MODULES_PREFIX}/left-pad/index.js`, // not OpenAgent's
-      `${BROUGHT_MODULES_PREFIX}/%40openagt%2Ftickets/..%2F..%2Fpackage.json`, // out of the module's directory
+      `${BROUGHT_MODULES_PREFIX}/%40acme%2Ftasks/..%2Fpackage.json`, // out of the module's directory
     ])
       assert.equal((await fetch(base + path)).status, 404, path)
-  } finally {
-    await new Promise(resolve => server.close(resolve))
-  }
-})
+  }))

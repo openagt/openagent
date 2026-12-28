@@ -24,12 +24,15 @@ jobs:
             run: pnpm -C packages/ui test:dashboard
           - name: dashboard node tests
             run: pnpm -C packages/ui test:node
+          # The packages OpenAgent ships, run together: the demo's stories, in a browser too.
+          - name: demo tests
+            run: pnpm -C packages/dashboard test
           # --no-bail: a red package does not stop the next one either.
           - name: agent packages tests
             run: pnpm -r --workspace-concurrency=1 --no-bail --filter @openagt/agent-driver --filter @openagt/scheduled-agents run test
           # Every other package, named by what it is not: a new package's tests run here.
           - name: other packages tests
-            run: pnpm -r --workspace-concurrency=1 --no-bail --filter '!@openagt/ui' --filter '!@openagt/agent-driver' --filter '!@openagt/scheduled-agents' run test
+            run: pnpm -r --workspace-concurrency=1 --no-bail --filter '!@openagt/ui' --filter '!@openagt/dashboard' --filter '!@openagt/agent-driver' --filter '!@openagt/scheduled-agents' run test
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

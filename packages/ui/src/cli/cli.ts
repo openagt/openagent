@@ -15,6 +15,8 @@ import type { Sessions } from '../sessions.js'
 
 export type { DashboardDistribution, DashboardPackage } from '../distribution-packages.js'
 export type { Sessions } from '../sessions.js'
+export { openInBrowser } from './browser.js'
+export type { UpdateChange, UpdateFrom, UpdateSource } from '../update/source.js'
 
 /** Where the CLI writes. Injectable so tests capture output. */
 export interface CliIO {
