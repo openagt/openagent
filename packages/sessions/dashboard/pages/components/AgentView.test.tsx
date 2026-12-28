@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import type { RunEvent } from '@openagt/hooks'
+import type { RunEvent } from '../../../src/log/run-event.js'
 import { continuationPrompt } from '@openagt/agent-driver/browser'
 import { ModulesContext, mountedOf, type MountedView } from '../../../../ui/dashboard/lib/use-modules.js'
 import { questionCard } from '../../../../ui/dashboard/test-utils.js'

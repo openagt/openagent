@@ -1,4 +1,4 @@
-import type { RunEvent } from '@openagt/hooks'
+import type { RunEvent } from '../../../src/log/run-event.js'
 import type { UiPrompt } from '@openagt/hooks/ui'
 import { ListTodo } from 'lucide-react'
 import { expect, test } from 'vitest'

@@ -1,4 +1,5 @@
-import { PROFILES, profileOptions, type AgentPicks, type Profile, type ProfileAgentOptions, type Settings } from '@openagt/hooks'
+import { PROFILES, type AgentPicks, type Profile, type ProfileAgentOptions, type Settings } from '@openagt/hooks'
+import { profileOptions } from './profile-options.js'
 import type { RunAgent } from '@openagt/agent-driver'
 
 // What the person's profiles say of their coding agents, as this package and a scheduler read it.

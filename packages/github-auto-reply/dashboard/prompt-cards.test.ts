@@ -1,4 +1,4 @@
-import type { RunEvent } from '@openagt/hooks'
+import type { RunEvent } from '@openagt/sessions'
 import type { UiPromptCard } from '@openagt/hooks/ui'
 import { expect, test } from 'vitest'
 import { GitHubMark } from './GitHubMark.js'

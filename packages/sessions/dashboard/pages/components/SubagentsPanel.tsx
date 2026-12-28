@@ -2,7 +2,7 @@ import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type
 import { ChevronRight, X } from 'lucide-react'
 import { Linked, Button, capitalized, cn, Facts, FocusHome, formatElapsed, navRowClass, panesPage, PaneTitle, Tooltip, TooltipContent, TooltipTrigger, useIsMobile } from '@openagt/ui/module'
 import { anyModelName, RunMark, runTone, runWord, useAgents } from '@openagt/sessions/parts'
-import type { RunEvent } from '@openagt/hooks'
+import type { RunEvent } from '../../../src/log/run-event.js'
 import { revealSubagent, useRevealedSubagent } from '../lib/reveal.js'
 import { arrange, subagentRows, subagentTranscript, type SubagentRow } from '../lib/subagents.js'
 import { useCut } from '../lib/use-cut.js'

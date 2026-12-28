@@ -1,7 +1,7 @@
 // Its part of a run, which sessions calls.
 export { workAsAccount, pushToFork, readRequest, type GithubRunDeps, type WorkingAs } from './in-run.js'
-export { nameHumans } from './co-authors.js'
-export { tellHeader } from './session-link.js'
+export { humansLine } from './co-authors.js'
+export { HEADER_LINE } from './session-link.js'
 export { nodeGhRunner, installCommand, type GhRunner } from './gh.js'
 export { listRequests, parseRequests, requestsArgs, sinceFilter, openRequestOf, REQUESTS_LIMIT, type Request, type RequestsQuery } from './requests.js'
 export { openRequest, currentBranch, requestNumber, type OpenOptions, type OpenOutcome } from './open.js'

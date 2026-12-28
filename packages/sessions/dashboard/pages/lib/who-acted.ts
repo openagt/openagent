@@ -1,4 +1,4 @@
-import type { RunEvent } from '@openagt/hooks'
+import type { RunEvent } from '../../../src/log/run-event.js'
 import { STOPPED_ACT } from '../../../src/stopped.js'
 import type { By } from '@openagt/agent-driver/browser'
 import { isPrompt } from '../../../src/log/log-window.js'

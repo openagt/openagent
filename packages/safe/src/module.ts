@@ -1,5 +1,6 @@
 import { rm } from 'node:fs/promises'
-import { defineModule, type AttentionItem, type RunContext } from '@openagt/hooks'
+import { defineModule, type AttentionItem } from '@openagt/hooks'
+import type { RunContext } from '@openagt/sessions/plugin'
 import type { SessionPlugin } from '@openagt/sessions/plugin'
 import { VM_ADDRESS } from './address.js'
 import { readSafety, safetyPath, type Safety } from './safety.js'

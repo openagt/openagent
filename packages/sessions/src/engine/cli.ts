@@ -2,10 +2,11 @@ import { resolve } from 'node:path'
 import { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV } from './names.js'
 import { Refused, UsageError, inRepo, runCommandLine, helpRows, helpText, type Command } from '@openagt/hooks/command'
 import { errorMessage, nodeGitRunner, projectRoot, sessionRepos } from '@openagt/git-branches'
-import { CALLER_ENV, DEFAULT_CONTEXT_CAP, LEAST_CONTEXT_CAP, callerFromEnv, sessionsHomeOf, type GitRunner } from '@openagt/hooks'
+import { CALLER_ENV, LEAST_CONTEXT_CAP, callerFromEnv, sessionsHomeOf, type GitRunner } from '@openagt/hooks'
+import { DEFAULT_CONTEXT_CAP } from '../context-cap.js'
 import { UnknownAgent, agentNames, codingAgents } from '../agents.js'
 import { GIT_ACCOUNT_ENV, detachResume, detachRun, profileLoginFor, readyToRun, resumeProject, runProject, type SpawnedResume } from './runner.js'
-import type { RunOutcome, RunRequest } from './run.js'
+import type { RunRequest, RunResult } from './run.js'
 import { anyPick, handedDownSettings, profileNamed, runProfile, sessionPicksNamed } from './profile.js'
 import { hasImage, hasFile } from '@openagt/agent-driver'
 import { NO_PUBLISH } from './records.js'
@@ -206,7 +207,7 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
 }
 
 /** A run's outcome as `run` answers it: ok when the run ended done, or waiting on a question. */
-function answered(outcome: RunOutcome): { ok: boolean } & RunOutcome {
+function answered(outcome: RunResult): { ok: boolean } & RunResult {
   return { ok: outcome.status === 'done' || outcome.status === 'waiting', ...outcome }
 }
 

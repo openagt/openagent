@@ -1,5 +1,6 @@
 import { homedir } from 'node:os'
-import { defineModule, type ModuleDefinition, type RunContext } from '@openagt/hooks'
+import { defineModule, type ModuleDefinition } from '@openagt/hooks'
+import type { RunContext } from '@openagt/sessions/plugin'
 import type { SessionPlugin } from '@openagt/sessions/plugin'
 import { NOTIFY_COMMAND } from './command.js'
 import { newsOf, runCommandFor } from './notify.js'

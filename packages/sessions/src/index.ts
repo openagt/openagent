@@ -26,6 +26,7 @@ export { runIdsOf, runEntries, findEntry, readCard, readRunDiary, type RecordsRe
 export { listRuns, listCopiedRuns, findCopiedRun, copyHome, keptRuns, findRun, runFiles, readDiary, writeRun, patchRun, deleteRun, runsPath, recordFunnel, resolveRecordDeps, type RecordDeps, type RecordFiles, type RecordFunnel } from './record-store.js'
 export { standing, workingCard, wholeDiary, runEvents, workedIn } from './reads/run-reads.js'
 export { eventsOf } from './reads/run-events.js'
+export type { RunEvent } from './log/run-event.js'
 // The coding agents of the distribution (#2394): the one a session is on, and the accounts each has.
 export { codingAgent, codingAgents, agentNames, UnknownAgent } from './agents.js'
 export { defaultsFor } from './profile-agent.js'

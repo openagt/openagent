@@ -8,7 +8,7 @@ import { delimiter, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { CLI_BIN_DIR, nodeGitRunner, createCheckout, HARNESS_SKILL_DIRS, openInFolder } from '@openagt/git-branches'
 import type { ProjectRef } from '@openagt/hooks'
-import { fakeRun } from '@openagt/hooks/testing'
+import { memorySettings } from '@openagt/hooks/testing'
 import { INSTALLED_SKILLS, PROJECT_SWITCHES } from './installed.js'
 import { linkSkills } from './in-run.js'
 
@@ -42,12 +42,11 @@ test("a run's skills are linked into its checkout for every coding agent, with t
     const { path: checkout } = await createCheckout(repo, { agentId: 'a1' })
     const project: ProjectRef = { id: 'shop', name: 'shop', dir: repo }
     const skills = [{ name: 'queue', dir: pathToFileURL(`${queue}/`), command: 'queue' }, { name: 'tickets', dir: tickets, command: 'tickets' }]
-    const ctx = fakeRun({ project, workspace: checkout, options: { skills: { project: ['tickets'] } } })
-    await linkSkills(ctx, skills)
+    const commands = await linkSkills({ id: 'a1', project, workspace: checkout, options: { project: ['tickets'] }, settings: memorySettings() }, skills)
 
     for (const dir of HARNESS_SKILL_DIRS) assert.match(await readFile(join(checkout, dir, 'queue', 'SKILL.md'), 'utf8'), /^name: queue$/m, `${dir} has the module's skill`)
     // With its command on the agent's PATH, from its package's folder, the branches skill's too; nothing of it in the checkout.
-    const path = ctx.env['PATH']!.split(delimiter)
+    const path = commands.split(delimiter)
     assert.deepEqual(path.slice(0, 3), [CLI_BIN_DIR.replace(/[\\/]$/, ''), join(queue, 'bin'), join(tickets, 'bin')])
     assert.equal(await lstat(join(checkout, 'node_modules')).then(() => true, () => false), false, 'nothing in the checkout a package manager rewrites')
     assert.match(await readFile(join(checkout, '.agents', 'skills', 'tickets', 'SKILL.md'), 'utf8'), /The project's own/, "a project's own skill of the name stays")
@@ -72,12 +71,11 @@ test("a run's commands still run after the project installs its packages: they a
     await chmod(join(tickets, 'bin', 'tickets'), 0o755)
     const { path: checkout } = await createCheckout(repo, { agentId: 'a1' })
     const skills = [{ name: 'tickets', dir: tickets, command: 'tickets' }]
-    const ctx = fakeRun({ project: { id: 'shop', name: 'shop', dir: repo }, workspace: checkout })
-    await linkSkills(ctx, skills)
+    const path = await linkSkills({ id: 'a1', project: { id: 'shop', name: 'shop', dir: repo }, workspace: checkout, settings: memorySettings() }, skills)
     // What `pnpm install` (or npm, yarn, bun) does to the folder: written anew, nothing of ours kept.
     await rm(join(checkout, 'node_modules'), { recursive: true, force: true })
     await mkdir(join(checkout, 'node_modules', '.bin'), { recursive: true })
-    const env = { ...process.env, ...ctx.env }
+    const env = { ...process.env, PATH: path }
     const ran = await run('sh', ['-c', 'tickets && command -v branches'], { cwd: checkout, env })
     assert.equal(ran.stdout, `the tickets of ${checkout}\n${join(CLI_BIN_DIR, 'branches')}\n`)
   } finally {
@@ -102,7 +100,7 @@ test("the skills of the run's copies of other repositories are linked beside the
     // A folder with no SKILL.md is no skill.
     await mkdir(join(site, '.claude', 'skills', 'notes'), { recursive: true })
     const queue = await skillPackage(base, 'queue')
-    await linkSkills(fakeRun({ id, workspace: folder }), [{ name: 'queue', dir: pathToFileURL(`${queue}/`), command: 'queue' }])
+    await linkSkills({ id, workspace: folder, settings: memorySettings() }, [{ name: 'queue', dir: pathToFileURL(`${queue}/`), command: 'queue' }])
     for (const dir of HARNESS_SKILL_DIRS) {
       assert.match(await readFile(join(folder, dir, 'lint', 'SKILL.md'), 'utf8'), /the copy's lint/, `${dir} has the copy's skill`)
       assert.match(await readFile(join(folder, dir, 'queue', 'SKILL.md'), 'utf8'), /^name: queue$/m, `${dir}: the module's skill of the name wins`)
@@ -134,13 +132,14 @@ test("the skills installed on the computer are linked beside the modules' as the
     const queue = await skillPackage(base, 'queue')
     const { path: checkout } = await createCheckout(repo, { agentId: 'a1' })
     const skills = [{ name: 'queue', dir: queue, command: 'queue' }]
-    const ctx = fakeRun({ project: { id: 'shop', name: 'shop', dir: repo }, workspace: checkout, options: { skills: { installed: { notes: true, style: false } } } })
+    const project = { id: 'shop', name: 'shop', dir: repo }
+    const settings = memorySettings()
     const skill = (name: string, on: boolean) => ({ name, description: `The installed ${name}.`, on, at: '2026-12-18T12:00:00.000Z' })
     // `gone` is listed, its folder is not there: nothing is linked for it.
-    await ctx.settings.set(INSTALLED_SKILLS, [skill('style', true), skill('notes', false), skill('tone', false), skill('plain', true), skill('deploy', true), skill('queue', true), skill('gone', true)])
+    await settings.set(INSTALLED_SKILLS, [skill('style', true), skill('notes', false), skill('tone', false), skill('plain', true), skill('deploy', true), skill('queue', true), skill('gone', true)])
     // The project's own switches: over each one's default, under the run's picks.
-    await ctx.settings.set(PROJECT_SWITCHES, { tone: true, plain: false, notes: false }, ctx.project)
-    await linkSkills(ctx, skills, git, installed)
+    await settings.set(PROJECT_SWITCHES, { tone: true, plain: false, notes: false }, project)
+    await linkSkills({ id: 'a1', project, workspace: checkout, options: { installed: { notes: true, style: false } }, settings }, skills, git, installed)
     const text = (dir: string, name: string) => readFile(join(checkout, dir, name, 'SKILL.md'), 'utf8').catch(() => undefined)
     for (const dir of HARNESS_SKILL_DIRS) {
       assert.match((await text(dir, 'tone')) ?? '', /The installed tone/, `${dir}: off by default, on in the project`)
@@ -169,12 +168,11 @@ test("a run in the project's own folder has its skills in a folder of its own, t
     const [queue, tickets] = await Promise.all([skillPackage(base, 'queue'), skillPackage(base, 'tickets')])
     const own = await openInFolder(repo, 'a1')
     const skills = [{ name: 'queue', dir: pathToFileURL(`${queue}/`), command: 'queue' }, { name: 'tickets', dir: tickets, command: 'tickets' }]
-    const ctx = fakeRun({ id: 'a1', project: { id: 'shop', name: 'shop', dir: repo }, workspace: repo, options: { 'git-branches': { worksIn: 'folder' } } })
-    await linkSkills(ctx, skills)
+    const path = await linkSkills({ id: 'a1', project: { id: 'shop', name: 'shop', dir: repo }, workspace: repo, inFolder: true, settings: memorySettings() }, skills)
     const there = (...path: string[]) => lstat(join(...path)).then(() => true, () => false)
     for (const dir of HARNESS_SKILL_DIRS) for (const name of ['queue', 'branches']) assert.equal(await there(own, dir, name), true, `${dir}/${name}`)
     assert.deepEqual([await there(own, '.claude', 'skills', 'tickets'), await there(own, '.agents', 'skills', 'tickets')], [false, true])
-    assert.ok(ctx.env['PATH']!.split(delimiter).includes(join(queue, 'bin')))
+    assert.ok(path.split(delimiter).includes(join(queue, 'bin')))
     assert.deepEqual([await there(repo, '.agents'), await there(repo, '.claude', 'skills', 'queue'), (await git(['status', '--porcelain'], repo)).trim()], [false, false, ''])
   } finally {
     await rm(base, { recursive: true, force: true })

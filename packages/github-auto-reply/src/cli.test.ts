@@ -8,7 +8,7 @@ import { runCli, USAGE, type CliDeps } from './cli.js'
 import { OWED_ENV, owe, owedForPath, owedPath, readOwed, updateOwed } from './owed.js'
 import { leftArgs, listReplies, seenArgs, workingArgs } from './replies.js'
 import replies from './module.js'
-import type { RunContext } from '@openagt/hooks'
+import type { RunContext } from '@openagt/sessions/plugin'
 
 // The command the plugin's scheduler row checks GitHub with: JSON on stdout, a line for a person on
 // stderr, an exit code that says refusal or usage error. gh is scripted throughout.

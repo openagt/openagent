@@ -38,6 +38,10 @@
       "types": "./dist/plugin.d.ts",
       "default": "./dist/plugin.js"
     },
+    "./testing": {
+      "types": "./dist/testing.d.ts",
+      "default": "./dist/testing.js"
+    },
     "./server": "./dist/server.js",
     "./dashboard": "./dist/dashboard/dashboard.js",
     "./parts": "./dist/dashboard/parts.js",

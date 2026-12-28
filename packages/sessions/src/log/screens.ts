@@ -1,4 +1,4 @@
-import type { RunEvent } from '@openagt/hooks'
+import type { RunEvent } from './run-event.js'
 
 /**
  * Which of a run's `screen` lines are live and which are hidden. Live: the newest line at its

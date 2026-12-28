@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest'
-import { restartedPrompt, type RunEvent } from '@openagt/hooks'
+import { restartedPrompt } from '../../../src/log/go-on.js'
+import type { RunEvent } from '../../../src/log/run-event.js'
 import { sentMessages } from './sent-messages.js'
 
 const start = (prompt: string): RunEvent => ({ kind: 'driver', event: { type: 'start', prompt } })

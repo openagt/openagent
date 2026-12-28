@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import type { RunEvent } from '@openagt/hooks'
+import type { RunEvent } from './run-event.js'
 import { foldScreenRows, liveScreen } from './screens.js'
 
 const at = (n: number) => `http://127.0.0.1:${n}/?t=x`

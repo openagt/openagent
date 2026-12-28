@@ -1,4 +1,5 @@
-import { limitGoOn, type RunEvent } from '@openagt/hooks'
+import { limitGoOn } from './go-on.js'
+import type { RunEvent } from './run-event.js'
 import { byField, type By, type DriverEvent } from '@openagt/agent-driver/browser'
 
 // The part of a run's log its page holds. A run's log only grows, and a page that was sent all of

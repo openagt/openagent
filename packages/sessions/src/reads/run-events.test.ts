@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import type { RunEvent } from '@openagt/hooks'
+import type { RunEvent } from '../log/run-event.js'
 import { eventsOf, fromDiaryLine } from './run-events.js'
 
 test('a diary reads as events: the skill\'s four kinds mapped, every other line as it is (#1769)', () => {

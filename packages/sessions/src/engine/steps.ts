@@ -2,19 +2,17 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { findRun } from '../record-store.js'
 import { logDiaryFile, takeInbox, type AnyDiaryLine, type RunCard } from '@openagt/agent-driver'
-import { errorMessage, makeCheckout, projectsOf, readBranch, reclaim, sessionFolder, tellProjects } from '@openagt/git-branches'
-import { nameHumans, pushToFork, readRequest, tellHeader, workAsAccount } from '@openagt/github'
-import { sessionsHome, type ModuleDefinition, type RunContext, type RunOutcome } from '@openagt/hooks'
-import { findBeside, repositoryHere, tellCopies } from '@openagt/projects'
-import { linkSkills } from '@openagt/skills'
+import { errorMessage, projectsOf, sessionFolder } from '@openagt/git-branches'
+import { sessionsHome, type ModuleDefinition } from '@openagt/hooks'
 import type { RunSkill } from '@openagt/skills/plugin'
 import { checkoutOf } from './host.js'
 import type { EarlierLeg, Leg } from './leg.js'
+import { checkRepository, findProjectRepos, linkItsSkills, makePlace, readBranchBack, readRequestBack, reclaimCheckout, settlePushes, takeAccount, tellCopies, tellHeader, tellHumans, tellProjects } from './package-steps.js'
 import { hideLiveDir, inboxPath, liveDir, readLiveCard, readLiveDiary } from './live-card.js'
 import { agentAsked, forReaders, markerCard, recordBranchGone, recordRun, writeMarker } from './records.js'
 import { detailOf, effortOf, modelOf, sessionTurns } from './session.js'
 import type { Step, Steps } from './pipeline.js'
-import type { SessionPlugin } from '../plugin.js'
+import type { RunContext, RunOutcome, SessionPlugin } from '../plugin.js'
 
 /** A plugin's functions that run in a session. */
 type SessionPart = Exclude<keyof SessionPlugin['sessions'], 'agents'>
@@ -43,26 +41,26 @@ export function stepsOf(leg: Leg, on: readonly OnModule[], skills: readonly RunS
   return {
     work: [
       // First of all: everything of the run that reaches a remote goes as its account, from its checkout's fetch on.
-      { name: "work as the run's account", run: ctx => workAsAccount(ctx, github) },
+      { name: "work as the run's account", run: ctx => takeAccount(ctx, github) },
       { name: "work in the run's environment", run: ctx => workInEnvironment(ctx, leg) },
       ...plugins('start'),
-      { name: "make sure the project's repository is here", run: ctx => repositoryHere(ctx, git) },
-      { name: 'find the repos the project adds beside its own', run: ctx => findBeside(ctx) },
-      { name: 'make the checkout', run: ctx => makeCheckout(ctx, git) },
-      { name: "push to the account's fork where it cannot write to the project, from its checkout and its copies of repos", run: ctx => pushToFork(ctx, github) },
-      { name: 'link the skills', run: ctx => linkSkills(ctx, skills, git) },
+      { name: "make sure the project's repository is here", run: ctx => checkRepository(ctx, git) },
+      { name: 'find the repos the project adds beside its own', run: findProjectRepos },
+      { name: 'make the checkout', run: ctx => makePlace(ctx, git) },
+      { name: "push to the account's fork where it cannot write to the project, from its checkout and its copies of repos", run: ctx => settlePushes(ctx, github) },
+      { name: 'link the skills', run: ctx => linkItsSkills(ctx, skills, git) },
       { name: 'tell the agent where its repos are', run: tellCopies },
       { name: 'tell the agent its projects', run: tellProjects },
-      { name: 'tell the agent to name the humans in its commits', run: nameHumans },
+      { name: 'tell the agent to name the humans in its commits', run: tellHumans },
       { name: 'tell the agent to open what it posts with its header', run: tellHeader },
       ...plugins('beforeAgent'),
       { name: 'run the agent', run: ctx => runAgent(ctx, leg) },
     ],
     finish: [
-      { name: 'read the branch back', run: ctx => readBranch(ctx, git) },
-      { name: 'read the pull request back', run: ctx => readRequest(ctx, leg.agentStarted, github) },
+      { name: 'read the branch back', run: ctx => readBranchBack(ctx, git) },
+      { name: 'read the pull request back', run: ctx => readRequestBack(ctx, leg.agentStarted, github) },
       { name: 'save the record', run: ctx => saveRecord(ctx, leg) },
-      { name: 'reclaim the checkout', run: ctx => reclaim(ctx, git) },
+      { name: 'reclaim the checkout', run: ctx => reclaimCheckout(ctx, git) },
       { name: 'record the branch gone', run: ctx => recordGone(ctx, leg) },
       ...plugins('end'),
     ],

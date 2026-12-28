@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import type { RunEvent } from '@openagt/hooks'
+import type { RunEvent } from '@openagt/sessions'
 import { needsChrome, smoke } from './smoke.js'
 
 // A file that is no image, picked with the message box's +, in a real browser (smoke.ts): the page

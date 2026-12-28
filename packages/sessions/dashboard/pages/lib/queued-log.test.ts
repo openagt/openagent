@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import type { RunEvent } from '@openagt/hooks'
+import type { RunEvent } from '../../../src/log/run-event.js'
 import { queuedInLog } from './queued-log.js'
 
 const start = (prompt: string): RunEvent => ({ kind: 'driver', event: { type: 'start', prompt } })

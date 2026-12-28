@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { appendFile, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { RunEvent } from '@openagt/hooks'
+import type { RunEvent } from '../log/run-event.js'
 import { partialReader, tailEvents, tailAgentEvents, type TailTarget } from './events-tail.js'
 
 const line = (message: string): string => JSON.stringify({ kind: 'log', message } satisfies RunEvent) + '\n'

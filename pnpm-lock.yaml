@@ -42,9 +42,6 @@ importers:
         specifier: workspace:*
         version: link:../core
     devDependencies:
-      '@openagt/hooks':
-        specifier: workspace:*
-        version: link:../../hooks
       '@types/node':
         specifier: ^20.0.0
         version: 20.19.43

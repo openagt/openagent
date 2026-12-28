@@ -1,4 +1,4 @@
-import type { ChoiceOption, RunEvent } from '@openagt/hooks'
+import type { ChoiceOption, RunEvent } from '../log/run-event.js'
 import { byField, byOf, type AnyDiaryLine, type DriverEvent, type KeptImage } from '@openagt/agent-driver'
 
 /**

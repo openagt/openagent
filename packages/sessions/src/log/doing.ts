@@ -1,4 +1,4 @@
-import type { RunEvent } from '@openagt/hooks'
+import type { RunEvent } from './run-event.js'
 
 /** How long a line saying what a session is doing may be. */
 const DOING_MAX = 140

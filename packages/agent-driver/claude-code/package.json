@@ -31,7 +31,6 @@
     "@openagt/agent-driver": "workspace:*"
   },
   "devDependencies": {
-    "@openagt/hooks": "workspace:*",
     "@types/node": "^20.0.0",
     "typescript": "^7.0.2"
   },

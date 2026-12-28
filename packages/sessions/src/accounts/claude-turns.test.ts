@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import type { SpawnLike, SpawnedProcess, DriverEvent } from '@openagt/agent-driver'
 import { accountRotation, UsageLimitError } from './rotation.js'
 import { addAccount, markLimited, OWN_NAME, renameAccount, readAccounts, usableAccounts, removeAccount } from './accounts.js'
-import { switchedAccountPrompt } from '@openagt/hooks'
+import { switchedAccountPrompt } from '../log/go-on.js'
 import { CLAUDE_TOKEN_ENV, ClaudeCodeDriver, claudeAccountsDir, claudeLogins } from '@openagt/agent-driver-claude-code'
 
 // Claude Code's turns on the person's accounts: an added one's folder for Claude Code's own in the

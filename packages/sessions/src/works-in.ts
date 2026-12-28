@@ -1,4 +1,5 @@
-import { PROFILES, profileOptions, type RunOptions, type Settings, type WorksIn } from '@openagt/hooks'
+import { PROFILES, type RunOptions, type Settings, type WorksIn } from '@openagt/hooks'
+import { profileOptions } from './profile-options.js'
 import type { RpcHost } from '@openagt/hooks/rpc'
 import { takesBranch, type PublishPick } from './publish-levels.js'
 

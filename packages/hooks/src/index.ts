@@ -15,17 +15,7 @@ export { IMAGE_FILE_MAX_BYTES, imageDataUrl, imageFileType } from './image-file.
 export { gitFoldersOf, keptGit, refFiles, repositoryStamp, type GitFolders } from './git-kept.js'
 export { addressOfRemote, remoteHostOf, spellingOfRemote, typedRepository, type TypedRepository } from './repository-address.js'
 export {
-  PUBLISH_LEVELS,
-  CONTEXT_CAPS,
-  DEFAULT_CONTEXT_CAP,
-  capWords,
-  capsUnder,
-  holdsFullWindow,
   LEAST_CONTEXT_CAP,
-  agentOver,
-  profileAgentOver,
-  contextCapOf,
-  startingContext,
   contextPickOf,
   isSkillName,
   installedPicksOf,
@@ -53,21 +43,15 @@ export {
   type PullRequestDiff,
   type PullRequestCheck,
   type PullRequestCheckState,
-  type RunOutcome,
   type RunStatus,
-  type RunInput,
-  type RunContext,
-  type RunAsking,
   type RunQuestion,
   type RunSummary,
   type RunsWanted,
 } from './run.js'
-export type { RunEvent, ChoiceOption, ChoiceRequest, ChoiceBy } from './run-event.js'
-export { limitGoOn, limitWindowWords, restartedPrompt, restartOf, ROOM_AGAIN_PROMPT, switchedAccountPrompt, switchedNotice, switchedOf, type AccountSwitch } from './run-event.js'
 export { AGENT_ID_ENV, runName } from './run-name.js'
 export { dataScopeAt } from './data-scope.js'
 export { SETTING_SCOPES, SETTINGS_FILE, defineSetting, settingsIn, settingsAs, enabledSetting, ownEnabledSetting, type Setting, type SettingScope, type Settings } from './settings.js'
-export { PERSON_INFO, isPersonName, isPictureAddress, type PersonInfo, PROFILES, NAME_RUNS, DEFAULT_PROFILE, builtInDefault, isProfileId, isProfileName, profileIdOf, profileOf, profileOptions, profilesIn, isPublishChoice, type Profile, type ProfileOptions, SCHEDULED_COMMANDS, SCHEDULED_COMMANDS_PAGE, type ScheduledCommands, type ScheduledCommandPicks, type SwitchedOnBy, switchedOnByOf, type SchedulePace, isBranchName, START_FROM, type StartFrom, PROJECTS, type ProjectRecord, PROJECT_COLORS, type ProjectColor, PROJECT_LABEL_MAX, PROJECT_DESCRIPTION_MAX, PROJECT_LOGO_MAX, PROJECT_REPOS_MAX, projectLabelOf, projectDescriptionOf, isProjectColor, isProjectLogo, projectReposOf, projectColorOf, projectColorsOf, projectInitials } from './catalog.js'
+export { PERSON_INFO, isPersonName, isPictureAddress, type PersonInfo, PROFILES, DEFAULT_PROFILE, builtInDefault, isProfileId, isProfileName, profileIdOf, profileOf, profilesIn, isPublishChoice, type Profile, type ProfileOptions, SCHEDULED_COMMANDS, SCHEDULED_COMMANDS_PAGE, type ScheduledCommands, type ScheduledCommandPicks, type SwitchedOnBy, switchedOnByOf, type SchedulePace, isBranchName, START_FROM, type StartFrom, PROJECTS, type ProjectRecord, PROJECT_COLORS, type ProjectColor, PROJECT_LABEL_MAX, PROJECT_DESCRIPTION_MAX, PROJECT_LOGO_MAX, PROJECT_REPOS_MAX, projectLabelOf, projectDescriptionOf, isProjectColor, isProjectLogo, projectReposOf, projectColorOf, projectColorsOf, projectInitials } from './catalog.js'
 export { ROUTE_PATH, type AppContext, type AppLifecycle, type AppStopping, type ProjectsLifecycle, type ProjectRemoval, type ProjectCleanup, type CleanupReport, type GivenFolder, type AppRoute, type AppStart, type AttentionFix, type AttentionMark, type AttentionItem, type AttentionArgs, type WaitingRun, type AppAttention, type Attention, type AttentionRead } from './app.js'
 export { COMMAND_NAME, type AppUninstall, type CliCommand } from './cli.js'
 export { HOOK_NAMES, MODULE_NAME, defineModule, type NodeHooks, type HookName, type PluginInfo, type ModuleDefinition } from './module.js'

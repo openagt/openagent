@@ -15,7 +15,7 @@
 // module's own place: a comment on a design, in its thread) has what the agent said last behind
 // its line too: the message's own row shows the answer, and the chat does not say it twice.
 
-import type { RunEvent } from '@openagt/hooks'
+import type { RunEvent } from '../../../src/log/run-event.js'
 import { isPrompt } from '../../../src/log/log-window.js'
 
 /** What the chat knows of a row, for folding its turn. */

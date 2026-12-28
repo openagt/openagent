@@ -1,6 +1,7 @@
 import { accountsFor, accountsPath, freesIn, markLimited, noteWindows, pickAccount, preferredFirst, readAccounts, usableAccounts, withLogin } from './accounts.js'
 import { firstFree, stillLimited } from './recheck.js'
-import { switchedAccountPrompt, switchedNotice, type TeamCaller } from '@openagt/hooks'
+import type { TeamCaller } from '@openagt/hooks'
+import { switchedAccountPrompt, switchedNotice } from '../log/go-on.js'
 import type { AccountRotation, AccountTurn, AgentAccount, AgentLogins, DriverTurn, RotatedTurn } from '@openagt/agent-driver'
 
 // The rotation a driver is handed (`AccountRotation`): a turn runs on the first

@@ -1,4 +1,5 @@
-import { limitGoOn, restartOf, type RunEvent } from '@openagt/hooks'
+import { limitGoOn, restartOf } from '../../../src/log/go-on.js'
+import type { RunEvent } from '../../../src/log/run-event.js'
 import type { DriverEvent } from '@openagt/agent-driver/browser'
 import { formatResetMoment } from '@openagt/ui/module'
 

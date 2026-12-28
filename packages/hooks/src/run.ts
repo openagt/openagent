@@ -1,7 +1,5 @@
 import type { TeamCaller } from './team.js'
-import type { By, Question, ToldPart } from '@openagt/agent-driver'
-import type { ProjectRef } from './project.js'
-import type { Settings } from './settings.js'
+import type { Question } from '@openagt/agent-driver'
 
 /**
  * How much conversation a session holds (Dani's ask, 2026-12-03): a cap in tokens, under which its
@@ -9,76 +7,14 @@ import type { Settings } from './settings.js'
  */
 export type ContextPick = number | 'full'
 
-/** The cap a session holds when none is picked. */
-export const DEFAULT_CONTEXT_CAP = 500_000
-
 /** The least a cap may be: Claude Code takes no smaller window to compact at. */
 export const LEAST_CONTEXT_CAP = 100_000
-
-/** The caps a person picks among (#2598), the default with them: less is not worth a press. */
-export const CONTEXT_CAPS = [200_000, DEFAULT_CONTEXT_CAP, 1_000_000] as const
-
-/** A cap in words, as a person picks it: "200k", "1M", "1.5M". */
-export function capWords(tokens: number): string {
-  return tokens >= 1_000_000 ? `${Math.round(tokens / 100_000) / 10}M` : `${Math.round(tokens / 1_000)}k`
-}
-
-/**
- * The caps offered for a model whose window is `window` tokens (#2598): the ones under it, as a cap
- * at or above it is the model's full window (neither coding agent is told one then). All of them
- * where nobody said the window.
- */
-export function capsUnder(window: number | undefined): number[] {
-  return CONTEXT_CAPS.filter(cap => window === undefined || cap < window)
-}
-
-/** Whether a session given `pick` holds the model's full window: `full`, or a cap at or above the window. */
-export function holdsFullWindow(pick: ContextPick, window: number | undefined): boolean {
-  return pick === 'full' || (window !== undefined && pick >= window)
-}
 
 /** A context pick as a setting, a record or a command line keeps one, as far as it is one: `full`, or a whole number of tokens of at least {@link LEAST_CONTEXT_CAP}. */
 export function contextPickOf(value: unknown): ContextPick | undefined {
   if (value === 'full') return 'full'
   const tokens = typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value
   return typeof tokens === 'number' && Number.isSafeInteger(tokens) && tokens >= LEAST_CONTEXT_CAP ? tokens : undefined
-}
-
-/** The pick a run starts with and its record keeps: the one picked, else {@link DEFAULT_CONTEXT_CAP}. */
-export function startingContext(pick: ContextPick | undefined): ContextPick {
-  return pick ?? DEFAULT_CONTEXT_CAP
-}
-
-/**
- * The cap in tokens a run's recorded pick puts on its session: none for the model's full window.
- * A run records the pick it started with ({@link startingContext}), so a record with none is of a
- * run from before sessions were capped, which ran on the full window, and goes on with it.
- */
-export function contextCapOf(pick: ContextPick | undefined): number | undefined {
-  return typeof pick === 'number' ? pick : undefined
-}
-
-/** One coding agent's picks over the ones under them, field by field, but the effort of another model. */
-function picksOver<T extends AgentPicks>(own: T, under: AgentPicks): T & AgentPicks {
-  const { effort, ...rest } = under
-  return { ...rest, ...(effort !== undefined && own.model === undefined ? { effort } : {}), ...own }
-}
-
-/** A profile's coding agent options over Default's: each agent's picks over the same agent's, the rest field by field. */
-export function profileAgentOver(own: ProfileAgentOptions, under: ProfileAgentOptions): ProfileAgentOptions {
-  const agents = { ...under.agents }
-  for (const [driver, picks] of Object.entries(own.agents ?? {})) agents[driver] = picksOver(picks, agents[driver] ?? {})
-  return { ...under, ...own, ...(Object.keys(agents).length > 0 ? { agents } : {}) }
-}
-
-/**
- * A session's coding agent options over its profile's: on the agent the session names, else the
- * profile's, else `first`, with what the profile has that agent start on where the session does not say.
- */
-export function agentOver(own: AgentDriverOptions, profile: ProfileAgentOptions, first?: string): AgentDriverOptions {
-  const { agents, ...rest } = profile
-  const driver = own.driver ?? profile.driver ?? first
-  return { ...rest, ...picksOver(own, (driver !== undefined ? agents?.[driver] : undefined) ?? {}), ...(driver !== undefined ? { driver } : {}) }
 }
 
 /** How far a run takes its work when its agent finishes: a commit, its branch pushed, its pull request, or the request set to merge once its checks pass. */
@@ -109,7 +45,7 @@ export interface AgentDriverOptions {
   driver?: string
   model?: string
   effort?: string
-  /** How much conversation the session holds before its agent compacts it ({@link contextCapOf}): tokens, or the model's full window; {@link DEFAULT_CONTEXT_CAP} when absent. */
+  /** How much conversation the session holds before its agent compacts it: tokens, or the model's full window; sessions' own default when absent. */
   context?: ContextPick
   /** The account of the coding agent's the run starts on, by its name, the next one with room taking over at its limit; the first with room when absent, or when this computer has none by that name. */
   account?: string
@@ -349,81 +285,8 @@ export interface GithubFacts {
   copyPrs?: CopyPullRequest[]
 }
 
-/**
- * How a run ended, as its finishing steps read it: one that waits, waits on the question its last
- * turn asked; one paused, for an OpenAgent restart (#2452), goes on by itself once OpenAgent is back,
- * in the checkout it keeps.
- */
-export type RunOutcome = { status: 'done' | 'stopped' | 'paused' } | { status: 'waiting'; question: string } | { status: 'failed'; error: string }
-
 /** Where a run stands: working, or how it ended. */
-export type RunStatus = 'working' | RunOutcome['status']
-
-/** What a run resumes with: a message, or the answer to the question it stopped on. */
-export interface RunInput {
-  text?: string
-  answer?: string
-  /** Who said it: a person, or OpenAgent itself ({@link InboxLine}'s `by`). */
-  by?: By
-  /** With a message: how far the run takes its work from it on, when the person changed it: a level, or `nothing`. */
-  publish?: Publish | 'nothing'
-  /** With a message: the images it goes with, by the names this computer keeps them under ({@link DriverPromptOptions.images}). */
-  images?: string[]
-  /** With a message: the files it goes with, by the names this computer keeps them under ({@link DriverPromptOptions.files}). */
-  files?: string[]
-  /** With a message: the repos it gives the session, by their folders, each copied into the session's folder before the run goes on. */
-  repos?: string[]
-}
-
-/**
- * What a run's steps share, from the first to the last: what one step sets, the next reads (the
- * skills step links into the worktree the workspace step made).
- */
-export interface RunContext {
-  readonly id: string
-  /** The project the run is in; none for a session with no project. */
-  readonly project?: ProjectRef
-  /** What the person asked: the run's first prompt, also on a resume, which brings its own (`resume`). */
-  readonly prompt: string
-  /** What the run was started for, as whoever started it named it (`run --for`): a thread on the git host, by its address. */
-  readonly for?: string
-  readonly options: RunOptions
-  /** What a resume brings; none on the run's first start. */
-  readonly resume?: RunInput
-  /** The folder the agent works in, once the run's checkout is made. */
-  workspace?: string
-  /** What the steps before the agent starts tell it: handed over with the first prompt the run's process sends, after an empty line each. A step gives the text; sessions says the plugin it is of. */
-  readonly context: ToldPart[]
-  /**
-   * Variables the run works with, such as those of the account it works as at its git
-   * host. Its agent's environment gets them, and so does the run's own git (its checkout's
-   * fetch, its record's push).
-   */
-  readonly env: Record<string, string>
-  /** What each module found out about the run (github's pull request, git-branches' branch): kept on its record. */
-  readonly facts: RunFacts
-  /**
-   * How the run asks the person, set before the agent starts by the module that asks (ask): a turn
-   * that ends on a question then ends the run `waiting`, its question waiting for the answer that
-   * resumes it. Without it, a turn that asks just ends the run: the person replies with a message.
-   */
-  asking?: RunAsking
-  /** How the run ended: set by the agent's turns, read by the finishing steps. */
-  outcome?: RunOutcome
-  /** Aborted when the run is asked to stop. */
-  readonly signal: AbortSignal
-  readonly settings: Settings
-}
-
-/** How a run asks the person: what the module that asks set on its context (`RunContext.asking`). */
-export interface RunAsking {
-  /**
-   * The question a turn's last message ends on, written the module's way (ask's `await-choices`
-   * block); none for a message that asks nothing. A question the agent asked with a tool of its
-   * own is the turn's already.
-   */
-  questionIn(text: string): Question | undefined
-}
+export type RunStatus = 'working' | 'done' | 'stopped' | 'paused' | 'waiting' | 'failed'
 
 /** A question a run stopped on, as its record holds it: the agent's question, with the id an answer names it by. */
 export interface RunQuestion extends Question {
@@ -464,7 +327,7 @@ export interface RunSummary {
    * works, and on a run that ended.
    */
   backgroundSince?: string
-  /** The most tokens of conversation its session holds before its agent compacts it ({@link contextCapOf}); none for the model's full window. */
+  /** The most tokens of conversation its session holds before its agent compacts it; none for the model's full window. */
   contextCap?: number
   /** The coding agent, its model and effort, and its latest recorded account. */
   agent?: { id: string; model?: string; effort?: string; account?: string }

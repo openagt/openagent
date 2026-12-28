@@ -1,4 +1,4 @@
-import type { RunEvent } from '@openagt/hooks'
+import type { RunEvent } from '../../../src/log/run-event.js'
 import { attachmentsOf } from './attachments.js'
 
 /** A message queued for after the turn, as the run's log says it: what its page shows over the box. */

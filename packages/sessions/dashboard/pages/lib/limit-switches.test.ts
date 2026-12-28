@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest'
-import { switchedAccountPrompt, switchedNotice, type RunEvent } from '@openagt/hooks'
+import { switchedAccountPrompt, switchedNotice } from '../../../src/log/go-on.js'
+import type { RunEvent } from '../../../src/log/run-event.js'
 import { limitSwitches } from './limit-switches.js'
 
 const said = "You've hit your weekly limit · resets Dec 6, 4pm (Europe/Budapest)"
