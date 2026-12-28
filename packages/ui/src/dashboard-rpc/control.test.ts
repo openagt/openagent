@@ -12,7 +12,7 @@ import { sendMessage, sendStart, sendStop } from './control.js'
 import { asCaller } from '../team/caller.js'
 import type { StartAgentOptions } from '../dashboard/types.js'
 
-test('sendStart hands the trimmed prompt, the picks and the project to the daemon\'s start, and refuses an empty prompt (#1774)', async () => {
+test('sendStart hands the trimmed prompt, the picks and the project to the daemon\'s start, and refuses an empty prompt with no image or file (#1774)', async () => {
   const calls: unknown[] = []
   provideTestContext({
     startAgent: (prompt: string, options: StartAgentOptions, projectId?: string) => {
@@ -23,8 +23,12 @@ test('sendStart hands the trimmed prompt, the picks and the project to the daemo
   assert.deepEqual(await sendStart('p1', '  /work-queue now \n', { options: { 'agent-driver': { driver: 'codex', model: 'gpt-5' } } }), { ok: true, agentId: 'run-1' })
   assert.deepEqual(await sendStart('p1', 'Read the docs'), { ok: true, agentId: 'run-1' })
   assert.deepEqual(calls, [['/work-queue now', { options: { 'agent-driver': { driver: 'codex', model: 'gpt-5' } } }, 'p1'], ['Read the docs', {}, 'p1']])
-  assert.deepEqual(await sendStart('p1', '   '), { ok: false, error: 'a non-empty prompt is required' })
+  assert.deepEqual(await sendStart('p1', '   '), { ok: false, error: 'a prompt, an image or a file is required' })
   assert.equal(calls.length, 2)
+  // An image alone is enough (#3224).
+  const image = `${'a'.repeat(64)}.png`
+  assert.deepEqual(await sendStart('p1', ' ', { images: [image] }), { ok: true, agentId: 'run-1' })
+  assert.deepEqual(calls[2], ['', { images: [image] }, 'p1'])
 })
 
 test("a Stop and what a person says to a run go to the host the run is on: the first of its project's other hosts that has it, else this computer's (#2394)", async () => {
