@@ -51,6 +51,23 @@ test('a box opened with autoFocus leaves the keyboard to a control that took it 
   expect(document.activeElement).toBe(question)
 })
 
+test('a box drawn long after its page opened, its code still loading, leaves the keyboard where the person put it meanwhile', async () => {
+  const page = (loaded: boolean) => (
+    <>
+      <button type="button">Add a project</button>
+      {loaded && <PromptEditor onChange={vi.fn()} onSubmit={vi.fn()} projects={[]} autoFocus />}
+    </>
+  )
+  const { rerender } = render(page(false))
+  const add = document.querySelector('button')!
+  add.focus()
+  rerender(page(true))
+  await waitFor(() => expect(document.querySelector('[role="textbox"]')).toBeTruthy())
+  // Long past the moment the box would take the caret.
+  await act(() => new Promise(resolve => setTimeout(resolve, 100)))
+  expect(document.activeElement).toBe(add)
+})
+
 test('a text the box opens with takes the caret, unless it is told not to', async () => {
   const editor = (initialFocus: boolean) => <PromptEditor key={String(initialFocus)} onChange={vi.fn()} onSubmit={vi.fn()} projects={[]} initialText="a kept draft" initialFocus={initialFocus} />
   const { rerender } = render(editor(false))

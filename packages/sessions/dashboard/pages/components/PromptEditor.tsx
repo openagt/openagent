@@ -1,5 +1,5 @@
-import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef } from 'react'
-import { pressed, ScrollArea, useProjectLabel, type ProjectSummary } from '@openagt/ui/module'
+import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react'
+import { keysUntaken, pressed, ScrollArea, useProjectLabel, type ProjectSummary } from '@openagt/ui/module'
 import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import { Markdown } from 'tiptap-markdown'
@@ -140,15 +140,6 @@ export const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(fu
   { onChange, onSubmit, onLoaded, onMentionProject, onMentionFile, onMentionRemoved, projects, files = [], entries = [], onSavePrompt, disabled = false, placeholder = 'Describe what to do…', label = 'Prompt', initialText, initialFocus = true, replacedText, autoFocus = false, sent = [] },
   ref,
 ) {
-  // The box takes the keyboard as it opens (`autoFocus`, the text it opens with) only while nobody
-  // took it since the box was drawn. Its editor comes a moment later, and a control that took the
-  // keyboard meanwhile keeps it: the question a session's page opens on, which the keys answer.
-  const keysAtDraw = useRef<Element | null>(null)
-  useLayoutEffect(() => {
-    keysAtDraw.current = document.activeElement
-  }, [])
-  const keysUntaken = (): boolean => document.activeElement === null || document.activeElement === document.body || document.activeElement === keysAtDraw.current
-
   // Refs so the once-built suggestion closures always see the latest props/editor.
   const projectsRef = useRef(projects)
   const labelOf = useProjectLabel()
@@ -261,6 +252,8 @@ export const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(fu
     immediatelyRender: false,
     onCreate: ({ editor: created }) => {
       liveEditor.current = created
+      // Its editor, and the code of its page, come after the page: a control that took the keyboard
+      // meanwhile keeps it, such as the question a session's page opens on, which the keys answer.
       if (autoFocus && keysUntaken()) created.commands.focus('end')
     },
     extensions: [

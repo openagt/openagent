@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
-import { useRoute } from './use-route.js'
+import { keysUntaken, useRoute } from './use-route.js'
 import { heardBuild, reloadWith, resetBuildWatch } from './build-watch.js'
 import { projectAddresses } from '../../src/project-address.js'
 
@@ -20,6 +20,22 @@ describe('useRoute', () => {
   it('reads the route from the live URL', () => {
     at('/my-repo/1-run')
     expect(renderHook(() => useRoute(projects)).result.current.route).toEqual({ projectId: 'my-repo-a1', agentId: '1-run', scope: 'my-repo-a1' })
+  })
+
+  it('tells the keyboard left where the page was opened from, from one the person moved since', () => {
+    const [link, other] = [document.createElement('button'), document.createElement('button')]
+    document.body.append(link, other)
+    const { result } = renderHook(() => useRoute(projects))
+    expect(keysUntaken()).toBe(true)
+    link.focus()
+    expect(keysUntaken()).toBe(false)
+    act(() => result.current.go({ projectId: 'my-repo-a1', agentId: '1-run', scope: 'my-repo-a1' }))
+    expect(keysUntaken()).toBe(true)
+    other.focus()
+    expect(keysUntaken()).toBe(false)
+    link.remove()
+    other.remove()
+    expect(keysUntaken()).toBe(true)
   })
 
   it('navigates to a route, and the hook re-reads it', () => {

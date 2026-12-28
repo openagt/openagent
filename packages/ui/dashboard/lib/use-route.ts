@@ -51,10 +51,25 @@ export function back(isBehind: (address: string) => boolean, otherwise: () => vo
   else otherwise()
 }
 
+/** What had the keyboard as the page shown was opened: the link pressed, say; nothing for the first page, which no press opened. */
+let keysOpenedFrom: Element | null = null
+const keepKeysOpenedFrom = (): void => void (keysOpenedFrom = document.activeElement)
+
+/**
+ * Whether nobody took the keyboard since the page shown was opened: nothing has it, or what the page was opened from.
+ * What takes the keyboard as its page opens asks this first: it may come long after the page, its code still loading,
+ * and the keyboard is then where the person put it meanwhile.
+ */
+export function keysUntaken(): boolean {
+  const now = document.activeElement
+  return now === null || now === document.body || now === keysOpenedFrom
+}
+
 /** Back or Forward: the route is read again, and the page goes back to where it was scrolled on that entry. */
 function onPopState(): void {
   // The address is already the one Back or Forward reached: loaded anew, it is the new build's.
   if (isOutdated()) return reloadPage()
+  keepKeysOpenedFrom()
   notify()
   restoreScroll()
 }
@@ -142,6 +157,7 @@ export function useRoute(projects: ProjectAddresses): {
     keepScroll()
     push(url, options?.beside ?? false)
     if (otherPage) scrollToTop()
+    keepKeysOpenedFrom()
     // A page of an old build: the entry is written as any, and loaded anew, the new build's.
     if (isOutdated()) return reloadPage()
     notify()
@@ -151,7 +167,10 @@ export function useRoute(projects: ProjectAddresses): {
     const url = keepPageQuery(formatRoute(next, projects), query)
     if (url === current) return
     window.history.replaceState(window.history.state, '', url)
-    if (options?.move && isOutdated()) return reloadPage()
+    if (options?.move) {
+      if (isOutdated()) return reloadPage()
+      keepKeysOpenedFrom()
+    }
     notify()
   }
 
