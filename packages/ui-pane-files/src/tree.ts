@@ -2,7 +2,8 @@ import { existsSync } from 'node:fs'
 import { hostname } from 'node:os'
 import { changedNothing, gitBlob, nodeGitRunner, originDefaultBranch } from '@openagt/git-branches'
 import type { GitRunner } from '@openagt/hooks'
-import type { MergeLookup, RpcHost } from '@openagt/hooks/rpc'
+import { gitAccountsOf, type MergeLookup } from '@openagt/git-branches/plugin'
+import type { RpcHost } from '@openagt/hooks/rpc'
 import { listCommitFiles, listFiles } from './list.js'
 import { fileContent, readFileContent, safeRepoPath, type FileContent } from './read.js'
 
@@ -64,7 +65,7 @@ async function defaultBranch(ask: (args: string[]) => Promise<string>): Promise<
  * as, else the commit its record kept when it was landed, else, for a run that changed
  * nothing, the default branch, else gone.
  */
-export async function resolveAgentFiles(host: Pick<RpcHost, 'root' | 'runs' | 'mergeCommit'>, agentId: string, git: GitRunner = nodeGitRunner(), thisHost: string = hostname()): Promise<AgentFilesAt> {
+export async function resolveAgentFiles(host: Pick<RpcHost, 'root' | 'runs' | 'hooks'>, agentId: string, git: GitRunner = nodeGitRunner(), thisHost: string = hostname()): Promise<AgentFilesAt> {
   const root = host.root
   const ask = asker(git, root)
   const [run] = await host.runs({ ids: [agentId] }).catch(() => [])
@@ -84,7 +85,7 @@ export async function resolveAgentFiles(host: Pick<RpcHost, 'root' | 'runs' | 'm
     }
   }
   if (run.pr && branch !== undefined) {
-    const lookup = await host.mergeCommit(branch, run.pr.number).catch((): MergeLookup => ({ pending: false }))
+    const lookup = await gitAccountsOf(host.hooks).mergeCommit(root, branch, run.pr.number).catch((): MergeLookup => ({ pending: false }))
     if (lookup.pending) return { source: 'pending' }
     const ref = lookup.commit ? await commitOf(ask, lookup.commit) : undefined
     if (ref) return { source: 'merge', number: run.pr.number, ref }

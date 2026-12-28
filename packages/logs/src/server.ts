@@ -2,6 +2,7 @@ import { listSessions } from '@openagt/sessions'
 import { requestsOfSessions } from '@openagt/github'
 import { readTeam, teamPath } from '@openagt/hooks'
 import { read, type RpcHost } from '@openagt/hooks/rpc'
+import { gitAccountsOf, type HostPerson } from '@openagt/git-branches/plugin'
 import { teamMembers, type Member } from './members.js'
 import { findSessions, readSessions, type FoundSession, type SessionsAsked, type SessionsDeps, type SessionsRead } from './sessions.js'
 
@@ -17,7 +18,7 @@ function count(name: string, value: unknown): number {
   return value
 }
 
-/** The ids a page sent, of sessions or of projects. */
+/** The ids a page sent, of sessions or of projects, or the emails of people. */
 const idsOf = (value: unknown): string[] => (Array.isArray(value) ? value.filter(id => typeof id === 'string') : [])
 
 const depsOf = (host: RpcHost): SessionsDeps => ({ projects: host.projects, sessions: listSessions, requests: requestsOfSessions })
@@ -30,8 +31,18 @@ export const sessions = read(async (host: RpcHost, { everywhere, limit, kept }: 
 /** Every session of these projects, for the search. */
 export const found = read(async (host: RpcHost, { projects }: { projects: string[] }): Promise<FoundSession[]> => findSessions(idsOf(projects), depsOf(host)))
 
+/**
+ * The accounts behind these commit emails at the git host of `project`, each with its login and picture: an
+ * email the host knows nobody for is left out. The project is named, not the one the call is in: a list
+ * of every project's sessions has those of a project where the plugin is off too.
+ */
+export const people = read(async (host: RpcHost, { project, emails }: { project: string; emails: string[] }): Promise<HostPerson[]> => {
+  const of = (await host.projects()).find(({ id }) => id === project)
+  return of ? gitAccountsOf(host.hooks).people(of.dir, idsOf(emails)) : []
+})
+
 /** Everyone on the team, each with their sessions of the last `days` days in these projects; none while Team mode is off. */
 export const members = read(
   async (host: RpcHost, { projects, days }: { projects: string[]; days: number }): Promise<Member[] | null> =>
-    teamMembers(idsOf(projects), Date.now() - count('days', days) * DAY, { ...depsOf(host), team: () => readTeam(teamPath(process.env)), people: (dir, emails) => host.accounts.people(dir, emails) }, host.caller?.login),
+    teamMembers(idsOf(projects), Date.now() - count('days', days) * DAY, { ...depsOf(host), team: () => readTeam(teamPath(process.env)), people: gitAccountsOf(host.hooks).people }, host.caller?.login),
 )

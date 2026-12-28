@@ -3,13 +3,12 @@ import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { localStore, scopeKey, type Store } from '@openagt/local-data'
-import type { GitAccess, GitAccounts } from './account.js'
 import { ROUTE_PATH, type AppContext, type AppRoute, type AppStart, type AppStopping, type AttentionArgs, type AttentionRead, type CleanupReport, type GivenFolder, type ProjectRemoval, type ProjectsLifecycle } from './app.js'
 import { COMMAND_NAME } from './cli.js'
 import { HOOK_NAMES, MODULE_NAME, type HookName, type ModuleDefinition } from './module.js'
 import type { ProjectRef } from './project.js'
 import type { RunAgent } from './agent.js'
-import type { RunHost, RunOptions, RunSkill, SkillArgs } from './run.js'
+import type { RunHost, RunOptions } from './run.js'
 import { enabledSetting, ownEnabledSetting, SETTING_SCOPES, settingsIn, type Setting, type Settings } from './settings.js'
 
 /** A module, as a distribution lists it. */
@@ -24,7 +23,7 @@ export interface DistributionEntry {
 /** A handler that threw: the loader went on without what it would have given. */
 export interface HandlerError {
   module: string
-  /** Where it threw: `app.attention`, `run.skills`, `app.lifecycle.started`… */
+  /** Where it threw: `app.attention`, `app.lifecycle.started`… */
   hook: string
   error: unknown
 }
@@ -36,11 +35,6 @@ export interface HooksOptions {
   store?: Store
   /** Told of each handler that threw. Without it, the error goes to stderr. */
   onError?: (error: HandlerError) => void
-}
-
-/** A skill, with the module that gives it. */
-export interface GivenSkill extends RunSkill {
-  module: string
 }
 
 /**
@@ -78,20 +72,10 @@ export interface Hooks {
   setEnabled(name: string, on: boolean, project?: ProjectRef): Promise<void>
   /** Say that a function `module` gives a package threw, `hook` naming it (`github.pullRequestMerged`), as `onError` is told of a handler: the package that called it goes on without it. */
   report(module: string, hook: string, error: unknown): void
-  /**
-   * The skills the modules on for a run give it; with `every`, every module's, the plugins that
-   * are off too: what a clean-up takes back the rules hiding their links for. A second skill of a
-   * name already given is left out, and told to `onError`.
-   */
-  skills(args: SkillArgs, opts?: { every?: boolean }): Promise<GivenSkill[]>
   /** The coding agents, by their ids; a second one of an id is left out. */
   agents(): Promise<RunAgent[]>
   /** Where runs can run, in a project when one is named; a second host of an id is left out. */
   hosts(project?: ProjectRef): Promise<RunHost[]>
-  /** How git reaches `remote` as an account: the first module with an account for it says. */
-  gitAccess(remote: string): Promise<GitAccess | undefined>
-  /** OpenAgent's accounts at the git hosts, as every module's `account.access` answers for its hosts. */
-  readonly gitAccounts: GitAccounts
   /** The addresses the modules on answer for callers that are no page of the app's; a second route at a path is left out. */
   routes(): Promise<AppRoute[]>
   /**
@@ -116,6 +100,9 @@ export interface Hooks {
   /** What the module that keeps the list of projects tells the others through ({@link AppContext.lifecycle}). */
   readonly lifecycle: ProjectsLifecycle
 }
+
+/** What a package calls the functions the modules give it through ({@link Hooks.on}): the app hands it to a module's own functions and to its life. */
+export type PackageHooks = Pick<Hooks, 'modules' | 'on' | 'report'>
 
 /** Load a distribution's modules. Throws for a distribution that is wrong: a name that is not one, two modules of one name, a hook that is no hook. */
 export function createHooks(entries: readonly DistributionEntry[], opts: HooksOptions = {}): Hooks {
@@ -174,19 +161,6 @@ export function createHooks(entries: readonly DistributionEntry[], opts: HooksOp
   }
 
   let app: AppStart | undefined
-  const gitAccess = async (remote: string) => {
-    for (const module of await onModules(undefined, undefined, 'account.access')) {
-      const access = module.hooks['account.access']
-      if (!access?.git) continue
-      try {
-        const answer = await access.git(remote)
-        if (answer) return answer
-      } catch (error) {
-        report(module.name, 'account.access', error)
-      }
-    }
-    return undefined
-  }
   /** Whether the plugin `name` is on in `project`, else as every project or everyone has it. */
   const isOnWhere = async (name: string, project?: ProjectRef): Promise<boolean> => {
     const module = byName.get(name)
@@ -271,9 +245,8 @@ export function createHooks(entries: readonly DistributionEntry[], opts: HooksOp
       return live.get(module)?.signal ?? app?.signal ?? new AbortController().signal
     },
     ...(app !== undefined ? { url: app.url } : {}),
-    gitAccess,
+    hooks,
     lifecycle,
-    skills: (args, opts) => hooks.skills(args, opts),
     runs: async project => (await Promise.all((await hooks.hosts(project)).map(host => host.list(project)))).flat(),
   })
   const startOne = async (module: ModuleDefinition, start: AppStart): Promise<void> => {
@@ -328,19 +301,6 @@ export function createHooks(entries: readonly DistributionEntry[], opts: HooksOp
       if (on) await switchedOn(name, project)
     },
     report,
-    async skills(args, opts = {}) {
-      const given: { module: string; item: GivenSkill }[] = []
-      for (const module of opts.every ? modules : await onModules(args.project, args.options, 'run.skills')) {
-        const hook = module.hooks['run.skills']
-        if (!hook) continue
-        try {
-          for (const skill of await hook(args)) given.push({ module: module.name, item: { ...skill, module: module.name } })
-        } catch (error) {
-          report(module.name, 'run.skills', error)
-        }
-      }
-      return firstOfEach(given, skill => `a skill named ${skill.name}`, 'run.skills')
-    },
     async agents() {
       const given = (await onModules(undefined, undefined, 'run.agent')).flatMap(module => (module.hooks['run.agent'] ?? []).map(item => ({ module: module.name, item })))
       return firstOfEach(given, agent => `a coding agent ${agent.id}`, 'run.agent')
@@ -352,70 +312,6 @@ export function createHooks(entries: readonly DistributionEntry[], opts: HooksOp
     async routes() {
       const given = (await onModules(undefined, undefined, 'app.route')).flatMap(module => (module.hooks['app.route'] ?? []).map(item => ({ module: module.name, item })))
       return firstOfEach(given, route => `a route at ${route.path}`, 'app.route')
-    },
-    gitAccess,
-    gitAccounts: {
-      async hosts() {
-        const said = await Promise.all(
-          (await onModules(undefined, undefined, 'account.access')).map(async module => {
-            try {
-              return (await module.hooks['account.access']?.hosts?.()) ?? []
-            } catch (error) {
-              report(module.name, 'account.access', error)
-              return []
-            }
-          }),
-        )
-        return said.flat()
-      },
-      async mergeCommit(dir, branch, number) {
-        for (const module of await onModules(undefined, undefined, 'account.access')) {
-          try {
-            const answer = await module.hooks['account.access']?.mergeCommit?.(dir, branch, number)
-            if (answer) return answer
-          } catch (error) {
-            report(module.name, 'account.access', error)
-          }
-        }
-        return { pending: false }
-      },
-      async runAs(dir, login) {
-        let refused: { ok: false; error: string } | undefined
-        for (const module of await onModules(undefined, undefined, 'account.access')) {
-          try {
-            const answer = await module.hooks['account.access']?.runAs?.(dir, login)
-            if (answer?.ok || (answer && dir !== undefined)) return answer
-            refused ??= answer
-          } catch (error) {
-            report(module.name, 'account.access', error)
-          }
-        }
-        return refused
-      },
-      async people(dir, emails) {
-        for (const module of await onModules(undefined, undefined, 'account.access')) {
-          try {
-            const answer = await module.hooks['account.access']?.people?.(dir, emails)
-            if (answer) return answer
-          } catch (error) {
-            report(module.name, 'account.access', error)
-          }
-        }
-        return []
-      },
-      async push(dir, branch) {
-        for (const module of await onModules(undefined, undefined, 'account.access')) {
-          try {
-            const answer = await module.hooks['account.access']?.push?.(dir, branch)
-            if (answer) return answer
-          } catch (error) {
-            // A module that answers for the repository and failed: said, never left to a push to the wrong place.
-            report(module.name, 'account.access', error)
-            return { ok: false, error: error instanceof Error ? error.message : String(error) }
-          }
-        }
-        return undefined
-      },
     },
     async attention(args) {
       // Asked about this computer, with no project: a plugin kept per project is asked where every

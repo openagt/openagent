@@ -379,8 +379,6 @@ export interface RunContext {
   readonly resume?: RunInput
   /** The folder the agent works in, once the run's checkout is made. */
   workspace?: string
-  /** The skills the run's modules give it (`run.skills`), the plugins it goes without left out: linked where it works. */
-  readonly skills: readonly RunSkill[]
   /** What the steps before the agent starts tell it: handed over with the first prompt the run's process sends, after an empty line each. A step gives the text; sessions says the plugin it is of. */
   readonly context: ToldPart[]
   /**
@@ -419,28 +417,6 @@ export interface RunQuestion extends Question {
   /** Its id in the run: the time it was asked, so a run's second question is not its first. */
   id: string
 }
-
-/** A skill a module hands its runs: linked into the run's worktree for every coding agent. */
-export interface RunSkill {
-  /** Its name, as its `SKILL.md` front matter says it. */
-  name: string
-  /** Its folder: `SKILL.md` and the files beside it. */
-  dir: string | URL
-  /** The command it teaches, by its package's bin name: linked into the worktree with it. */
-  command?: string
-}
-
-/** What a module is asked its skills with. */
-export interface SkillArgs {
-  /** The project the run is in; none for a session with no project. */
-  project?: ProjectRef
-  /** The coding agent the run is on (`claude-code`): one with its own ask tool needs no skill that teaches asking. */
-  agent?: Pick<RunAgent, 'id' | 'ownQuestionTool'>
-  options?: RunOptions
-}
-
-/** A module's skills for a run: none where they do not apply (github's on a project that is not on GitHub). */
-export type RunSkills = (args: SkillArgs) => RunSkill[] | Promise<RunSkill[]>
 
 /** Starting a run, as a host is asked it. */
 export interface RunRequest {

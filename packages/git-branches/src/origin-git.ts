@@ -1,8 +1,9 @@
 import { nodeGitRunner } from './git.js'
-import { type GitRunner, originUrl, remoteHostOf, type GitAccess } from '@openagt/hooks'
+import { type GitRunner, originUrl, remoteHostOf } from '@openagt/hooks'
+import type { GitAccounts } from './plugin.js'
 
-/** How git reaches a remote as an account: the distribution's `account.access`, as a module's host or its attention is given it. */
-export type ReachRemote = (remote: string) => Promise<GitAccess | undefined>
+/** How git reaches a remote as an account: what the modules' accounts answer (`gitAccountsOf`). */
+export type ReachRemote = GitAccounts['git']
 
 /**
  * git for the talks of the repository at `dir` with its origin (a fetch, a push, a list of its

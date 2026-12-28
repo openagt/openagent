@@ -146,12 +146,13 @@ export interface SessionPerson {
  */
 export function useSessionPeople(sessions: readonly ListedSession[], remember: string): (session: ListedSession) => SessionPerson | undefined {
   const host = useModuleHost()
+  const projects = useProjects().map(project => project.id)
   const { person: me } = usePerson()
   const personOf = ({ agent }: ListedSession) => (agent.scheduled === undefined ? agent.person : undefined)
   const askedIn = ({ projectId, agent }: ListedSession) => (projectId === NO_PROJECT ? (agent.under ?? []).map(project => project.id) : [projectId])
   const accountIn = usePeople(
     sessions.flatMap(session => askedIn(session).map(projectId => ({ projectId, person: personOf(session) }))),
-    host.people,
+    (project, emails) => askAnywhere([NO_PROJECT, ...projects], place => rpcClient<Server>(host).people(place, { project, emails })),
     remember,
   )
   const asked = (session: ListedSession, person: string) => askedIn(session).reduce<ModuleHostPerson | undefined>((found, projectId) => found ?? accountIn(projectId, person), undefined)

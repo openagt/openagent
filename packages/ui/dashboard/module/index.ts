@@ -123,11 +123,6 @@ export interface ModuleHost {
   /** The address `openSettings` with the same arguments goes to (`/settings/skills`): a link's `href`, for a link that also opens in a new tab. */
   settingsHref(entry: string, item?: string): string
   /**
-   * The accounts behind a project's commit emails at its git host, each with its login and picture:
-   * an email the host knows nobody for, or a project with no git host, is left out. Kept a day.
-   */
-  people(projectId: string, emails: string[]): Promise<ModuleHostPerson[]>
-  /**
    * Start a run in one project with this prompt, on the person's Default profile (which tool, which
    * model, how far its work goes), and land on it, unless `land` is false: then the dashboard stays where
    * it is, for a module that starts several runs in a row. With a `title`, the run goes by that name

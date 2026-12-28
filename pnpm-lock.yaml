@@ -92,6 +92,9 @@ importers:
       '@openagt/sessions':
         specifier: workspace:*
         version: link:../sessions
+      '@openagt/skills':
+        specifier: workspace:*
+        version: link:../skills
     devDependencies:
       '@tailwindcss/vite':
         specifier: ^4.0.0
@@ -141,6 +144,9 @@ importers:
       '@openagt/hooks':
         specifier: workspace:*
         version: link:../hooks
+      '@openagt/skills':
+        specifier: workspace:*
+        version: link:../skills
       '@openagt/util-chrome':
         specifier: workspace:*
         version: link:../util-chrome
@@ -314,6 +320,9 @@ importers:
       '@openagt/projects':
         specifier: workspace:*
         version: link:../projects
+      '@openagt/skills':
+        specifier: workspace:*
+        version: link:../skills
       '@openagt/util-chrome':
         specifier: workspace:*
         version: link:../util-chrome
@@ -372,6 +381,9 @@ importers:
       '@openagt/hooks':
         specifier: workspace:*
         version: link:../hooks
+      '@openagt/skills':
+        specifier: workspace:*
+        version: link:../skills
     devDependencies:
       '@types/node':
         specifier: ^20.0.0
@@ -492,6 +504,9 @@ importers:
       '@openagt/projects':
         specifier: workspace:*
         version: link:../projects
+      '@openagt/skills':
+        specifier: workspace:*
+        version: link:../skills
     devDependencies:
       '@tailwindcss/vite':
         specifier: ^4.0.0
@@ -553,6 +568,9 @@ importers:
       '@openagt/sessions':
         specifier: workspace:*
         version: link:../sessions
+      '@openagt/skills':
+        specifier: workspace:*
+        version: link:../skills
     devDependencies:
       '@openagt/report-bug':
         specifier: workspace:*
@@ -661,6 +679,9 @@ importers:
       '@openagt/sessions':
         specifier: workspace:*
         version: link:../sessions
+      '@openagt/skills':
+        specifier: workspace:*
+        version: link:../skills
     devDependencies:
       '@tailwindcss/vite':
         specifier: ^4.0.0
@@ -955,6 +976,9 @@ importers:
 
   packages/report-bug:
     dependencies:
+      '@openagt/git-branches':
+        specifier: workspace:*
+        version: link:../git-branches
       '@openagt/hooks':
         specifier: workspace:*
         version: link:../hooks
@@ -1010,6 +1034,9 @@ importers:
 
   packages/safe:
     dependencies:
+      '@openagt/git-branches':
+        specifier: workspace:*
+        version: link:../git-branches
       '@openagt/hooks':
         specifier: workspace:*
         version: link:../hooks
@@ -1132,6 +1159,9 @@ importers:
       '@openagt/sessions':
         specifier: workspace:*
         version: link:../sessions
+      '@openagt/skills':
+        specifier: workspace:*
+        version: link:../skills
       yaml:
         specifier: ^2.5.0
         version: 2.9.0
@@ -1330,6 +1360,9 @@ importers:
       '@openagt/projects':
         specifier: workspace:*
         version: link:../projects
+      '@openagt/skills':
+        specifier: workspace:*
+        version: link:../skills
     devDependencies:
       '@openagt/ui-renderer-markdown':
         specifier: workspace:*

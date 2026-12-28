@@ -5,9 +5,10 @@ import { mkdtemp, readFile, realpath, rm, stat, writeFile } from 'node:fs/promis
 import { hostname, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { START_FROM } from '@openagt/hooks'
-import { computerRpcHost, rpcHost, runSummary } from '@openagt/hooks/testing'
-import type { PushedAs, RunStatus, RunSummary } from '@openagt/hooks'
+import { fakeHooks, rpcHost, runSummary } from '@openagt/hooks/testing'
+import type { RunStatus, RunSummary } from '@openagt/hooks'
 import { agentBranchName } from './branch-names.js'
+import type { GitBranchesPlugin, PushedAs } from './plugin.js'
 import { checkout, commit, committing, discard, handoff, merge, pickStart, push, removeCheckout, setAside, startBranches, startedFrom, startPlaces, worktree } from './server.js'
 import { addWorktree } from './worktree.js'
 
@@ -336,7 +337,7 @@ test("Publish branch goes where the module answering for origin's git host pushe
         rpcHost({
           root: dir,
           runs: async () => [runSummary({ branch: 'agent-x' })],
-          accounts: { ...computerRpcHost().accounts, push: async (at, branch) => (asked.push(`${at} ${branch}`), answer) },
+          hooks: fakeHooks<GitBranchesPlugin>({ 'git-branches': { accounts: { push: async (at, branch) => (asked.push(`${at} ${branch}`), answer) } } }),
         }),
         { agentId: 'r1' },
       )
