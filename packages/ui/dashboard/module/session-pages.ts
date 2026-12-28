@@ -1,0 +1,61 @@
+import type { ComponentType } from 'react'
+import type { ProjectSummary } from '../../src/index.js'
+import type { OnStarted, StartedRun } from '../lib/started-from.js'
+
+// The place `ui.sessions`: what the module with the pages of sessions (`@openagt/sessions`) gives the
+// dashboard to draw, and what the dashboard's shell gives each of them.
+
+/** What the module with the pages of sessions fills: the shell draws them, the first module of this computer's that has them. */
+export interface UiSessions {
+  /** A project's "New agent session" page, and one session's own page, each with what stands beside it. */
+  Pages: ComponentType<UiSessionPagesProps>
+  /** The Overview's box that starts a session. */
+  OverviewStart: ComponentType<UiOverviewStartProps>
+}
+
+export interface UiSessionPagesProps {
+  /** The project, or `SESSIONS_ID` for a session with none. */
+  projectId: string
+  /** The session shown; none on the "New agent session" page. */
+  agentId: string | null
+  project: ProjectSummary | undefined
+  /** The project's name as it is listed; none for a session with no project. */
+  projectName: string | null
+  projects: ProjectSummary[]
+  /** The run this browser tab started last. */
+  started: StartedRun
+  /** Bumped each time a new session is asked for: what was picked on the page for the last one goes. */
+  asked: number
+  onStarted: OnStarted
+  /** A message, or an answer to its question, continued the ended session `agentId`. */
+  onContinued: (projectId: string, agentId: string, intent: string) => void
+  onDeleted: (projectId: string, agentId: string) => void
+  onShown: (session: ShownSession) => void
+  /** Open the "New agent session" page of a project, or of none (`SESSIONS_ID`). */
+  onNew: (projectId: string) => void
+  /** Where `onNew` goes for this page's project: a link's address. */
+  newHref: string
+  /** A phone's back arrow in a session's top bar: to the page shown before. */
+  onBack: () => void
+}
+
+/** What a session's page tells the shell of the session it shows, for the tab's name and what stands around the page. */
+export interface ShownSession {
+  projectId: string
+  agentId: string
+  /** What the session is called, in its heading and in the tab; none while its name is on its way. */
+  label: string | undefined
+  /** A read has the session. */
+  listed: boolean
+  /** The session is not there: it was deleted, or never was on this computer. */
+  gone: boolean
+}
+
+export interface UiOverviewStartProps {
+  /** The picked project, or `SESSIONS_ID`: the session starts in none. */
+  projectId: string
+  projectName: string | null
+  onStarted: OnStarted
+  /** Another project, or no project (`SESSIONS_ID`), was picked for the session: the Overview shows that project's. */
+  onPickProject: (projectId: string) => void
+}

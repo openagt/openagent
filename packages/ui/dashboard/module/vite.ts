@@ -23,6 +23,8 @@ export function moduleBuild(configUrl: string): UserConfig {
   return defineBuild({
     root: at('.'),
     plugins: [classList(at('.'))],
+    // A library's build leaves this to whoever bundles it, and nobody does: a page has no `process`.
+    define: { 'process.env.NODE_ENV': JSON.stringify('production') },
     build: {
       outDir: at('../dist/dashboard'),
       emptyOutDir: true,

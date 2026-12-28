@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from 'vitest'
 import { renderHook } from '@testing-library/react'
-import { blockRender, blocksShownElsewhere, mountedOf, renderFor, steady, useListedPages, withoutBlocks, type MountedModules } from './use-modules.js'
+import { blockRender, blocksShownElsewhere, mountedOf, preloadModules, renderFor, steady, useListedPages, withoutBlocks, type MountedModules } from './use-modules.js'
 import { SESSIONS_ID } from '../../src/project-address.js'
 
 const modules = (loaded: boolean, pages: { id: string; label: string; projects: string[] }[] = []): MountedModules =>
@@ -23,6 +23,21 @@ describe('the pages the sidebar lists', () => {
     expect(result.current).toBeNull()
     rerender({ mounted: modules(true) })
     expect(result.current).toEqual([])
+  })
+})
+
+describe('the modules of the last visit, before the page is drawn', () => {
+  const links = () => [...document.head.querySelectorAll<HTMLLinkElement>('link[rel="modulepreload"]')].map(link => link.getAttribute('href'))
+  afterEach(() => document.head.replaceChildren())
+
+  test('each is fetched and compiled ahead; a browser that kept no list, or something else in its place, fetches none', () => {
+    preloadModules()
+    localStorage.setItem('openagent:read:modules', JSON.stringify({ at: Date.now(), value: null }))
+    preloadModules()
+    expect(links()).toEqual([])
+    localStorage.setItem('openagent:read:modules', JSON.stringify({ at: Date.now(), value: [{ package: '@openagt/logs', url: '/_computer-modules/logs/dashboard.js?v=1' }, { package: '@openagt/sessions', url: '/_computer-modules/sessions/dashboard.js?v=2' }] }))
+    preloadModules()
+    expect(links()).toEqual(['/_computer-modules/logs/dashboard.js?v=1', '/_computer-modules/sessions/dashboard.js?v=2'])
   })
 })
 

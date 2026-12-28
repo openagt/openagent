@@ -20,12 +20,27 @@ import { DaemonDown } from '../lib/use-daemon-health.js'
 import { joinLive, type LiveConnection, type LivePerson } from '../lib/live.js'
 import { panesPage, setPaneOpen } from '../lib/panes.js'
 import { SESSIONS_ID } from '../../src/project-address.js'
+import type { UiHooks, UiModuleDefinition as HookedModule } from '@openagt/hooks/ui'
+import type { UiSessions } from './session-pages.js'
 
 /** Yjs, the one copy the page runs: a module's live room (`ModuleHost.live`) is a document of it, and two copies of Yjs do not read each other's. */
 export * as Y from 'yjs'
 export type { LiveConnection, LivePerson, ModuleCallResult, ModuleCommandResult, ActivityItem, AgentStatus, ModuleAgent, ModuleAgentsWanted, ProjectionRead, WaitingItem }
 export type * from '@openagt/hooks/ui'
-export { defineUiModule, ACCOUNTS_SETTINGS, PLUGINS_SETTINGS, PROJECT_SETTINGS, TEAM_SETTINGS, UPDATES_SETTINGS } from '@openagt/hooks/ui'
+export { ACCOUNTS_SETTINGS, PLUGINS_SETTINGS, PROJECT_SETTINGS, TEAM_SETTINGS, UPDATES_SETTINGS } from '@openagt/hooks/ui'
+
+/** A module's UI part: the hooks of `@openagt/hooks/ui`, and the dashboard's own, which its one module fills. */
+export interface UiModuleDefinition extends HookedModule {
+  hooks: UiHooks & {
+    /** The pages of sessions: `@openagt/sessions` has them. */
+    'ui.sessions'?: UiSessions
+  }
+}
+
+/** Types a module's UI part: `export default defineUiModule({ name, hooks: { … } })`. */
+export function defineUiModule(definition: UiModuleDefinition): UiModuleDefinition {
+  return definition
+}
 
 /**
  * The project a module's server part is called in where its box has no project of its own: a
@@ -243,6 +258,8 @@ export function useOpenAgentDown(): boolean {
   return useContext(DaemonDown)
 }
 
+export * from './sessions.js'
+
 // The dashboard's own building blocks, so a module looks like the rest of the page.
 export { Button, ButtonLink, buttonVariants, type ButtonLinkProps, type ButtonProps } from '../components/ui/button.js'
 export { CopyButton } from '../components/ui/copy-button.js'
@@ -257,7 +274,6 @@ export { PR_MARKS, partPrs, prStateOf, runPrs, type PrState, type RunPr } from '
 export { inPlace, isPlainClick } from '../lib/in-place.js'
 export { needState, runWord, runSaid, runTone, runLineTone, runCell, runState, stateGroupOf, STATE_GROUPS } from '../lib/run-words.js'
 export { RunMark } from '../components/RunMark.js'
-export { StopTask } from '../components/StopTask.js'
 export { usePolled, useLoaded, useAskOn, forgetRemembered, type ReadState } from '../lib/use-async.js'
 /** For a read of runs: read again the moment the runs of a project (of every one, `undefined`) change, as the dashboard's own lists are. */
 export { runsAgain } from '../lib/runs-changed.js'
@@ -316,8 +332,6 @@ export { useBoxMenu, type BoxMenuState } from '../components/BoxMenu.js'
 // The "When it finishes" row, the shell's own among them: how far a session takes its work, for a profile's editor.
 export { AutoMenu, autoPickIn, useAutoLevels, type AutoLevel } from '../components/AutoMenu.js'
 export { Segmented, segmentClass } from '../components/ui/segmented.js'
-// How much conversation a session holds: the caps a Context row offers, as a session's Context meter offers them.
-export { CapItems, COMPACTS_NEXT, FULL_WINDOW, fullWindowWords, pickWords } from '../components/ContextCaps.js'
 // A project's mark: its logo, else its two letters on its colour.
 export { ProjectMark } from '../components/ProjectMark.js'
 // The places a module draws itself: a profile's editor draws every control of the message box, the project's row of a session's work its summaries, the usage card the usage bar's line.
@@ -402,8 +416,6 @@ export { formatRelative, formatSince, formatDateTime, formatDuration, formatDura
 export { useNarrow } from '../lib/use-narrow.js'
 export { useIsMobile, useIsNarrow, isMobileScreen } from '../lib/use-mobile.js'
 export { Waiting } from '../components/Waiting.js'
-// A question as the chat draws it: the card of the module that asks, where it is on, else in words.
-export { AskedQuestion } from '../components/AskedQuestion.js'
 export { useHighlighted, useHighlightedIn, languageOfFence, Pieces, ColouredLines, type Piece } from '../lib/highlight.js'
 export { useAction } from '../lib/use-action.js'
 // OpenAgent did not answer, as against a refusal: a read that meets it lets it through, so it keeps what it showed and asks again.

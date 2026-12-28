@@ -119,6 +119,22 @@ async function serveFileOf(req: IncomingMessage, res: ServerResponse, found: () 
   await sendBody(req, res, 200, headers, body, `${file} ${facts.mtimeMs} ${facts.size}`)
 }
 
+/** The page sheets compiled last, by what they are compiled from, the oldest first: a browser new to the dashboard waits for its sheet, and compiling one takes a quarter of a second. */
+const compiled = new Map<string, Promise<string>>()
+/** How many are kept: one for each set of modules open in some browser. */
+const COMPILED_KEPT = 4
+
+function pageSheet(vocabulary: string, parts: SheetPart[]): Promise<string> {
+  const from = createHash('sha256').update(JSON.stringify([vocabulary, parts])).digest('base64url')
+  const sheet = compiled.get(from) ?? compilePageSheet(vocabulary, parts)
+  compiled.delete(from)
+  compiled.set(from, sheet)
+  if (compiled.size > COMPILED_KEPT) compiled.delete(compiled.keys().next().value!)
+  // One that failed is compiled again when asked again.
+  sheet.catch(() => compiled.delete(from))
+  return sheet
+}
+
 /**
  * Serve the page sheet (#1774): the dashboard's class list (`classes.txt` in its bundle, with the
  * vocabulary it was built against) and every listed module's, beside its browser module, compiled
@@ -144,7 +160,7 @@ export async function servePageSheet(req: IncomingMessage, res: ServerResponse, 
   }
   let sheet: string
   try {
-    sheet = await compilePageSheet(vocabulary, parts)
+    sheet = await pageSheet(vocabulary, parts)
   } catch (error) {
     return void res.writeHead(500, { 'content-type': 'text/plain' }).end(error instanceof Error ? error.message : String(error))
   }

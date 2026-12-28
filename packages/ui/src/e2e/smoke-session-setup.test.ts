@@ -10,6 +10,8 @@ const { flow } = smoke()
 
 test('a click on the prompt box shuts Session setup and leaves the box taking what is typed', needsChrome, async () => {
   await flow('session-setup-to-prompt', async page => {
+    // Tall enough that the menu, its controls in, opens under the box: on a lower page it opens over it.
+    await page.setViewportSize({ width: 1280, height: 1200 })
     const setup = page.getByRole('dialog', { name: 'Session setup' })
     const prompt = page.getByLabel('Prompt')
     await page.getByRole('button', { name: /^Session setup/ }).click()

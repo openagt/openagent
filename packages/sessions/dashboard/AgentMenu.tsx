@@ -29,14 +29,12 @@ import {
   type UiComposerControlProps,
   type UiSaidEntry,
   ACCOUNTS_SETTINGS,
-  CapItems,
-  FULL_WINDOW,
-  fullWindowWords,
 } from '@openagt/ui/module'
 import { inForce } from '../src/in-force.js'
 import { AccountRing, AgentAccountsRow, standingWords } from './AgentAccounts.js'
 import { accountUse, firstAccount, runAccounts, startingOn, useAccounts, useAllAccounts, type AccountRow } from './accounts.js'
 import { agentOptions, listedId, modelEfforts, modelName, modelWindow, newestAndMore, sharedStart, type AgentOption, type ModelOption } from './models.js'
+import { CapItems, FULL_WINDOW, fullWindowWords } from './pages/components/ContextCaps.js'
 import { useAgentsOffered, useDefaults } from './reads.js'
 import type { AgentDefaults, AgentOffered } from '../src/server.js'
 

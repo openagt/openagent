@@ -88,12 +88,13 @@ describe('which key press is which shortcut', () => {
   })
 })
 
-// Every source file of the dashboard, read as text: what a handler takes is read off it.
-const SOURCES = import.meta.glob<string>(['../**/*.{ts,tsx}', '!../**/*.test.{ts,tsx}', '!../**/node_modules/**'], { query: '?raw', import: 'default', eager: true })
+// Every source file of the dashboard and of its pages of sessions, read as text: what a handler takes is read off it.
+const PAGES = '../../../sessions/dashboard/pages'
+const SOURCES = import.meta.glob<string>(['../**/*.{ts,tsx}', '../../../sessions/dashboard/pages/**/*.{ts,tsx}', '!../**/*.test.{ts,tsx}', '!../../../sessions/dashboard/pages/**/*.test.{ts,tsx}', '!../**/node_modules/**'], { query: '?raw', import: 'default', eager: true })
 
 describe('the table holds every key the dashboard takes', () => {
   test('the sources are read', () => {
-    expect(Object.keys(SOURCES)).toContain('../App.tsx')
+    expect(Object.keys(SOURCES)).toEqual(expect.arrayContaining(['../App.tsx', `${PAGES}/components/PromptEditor.tsx`]))
   })
 
   test('no handler reads ⌘ or Ctrl but through the table; a click’s own (in-place.ts) is no key', () => {

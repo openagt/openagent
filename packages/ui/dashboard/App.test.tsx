@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { createElement, useContext, useEffect } from 'react'
+import { createElement, useContext, useEffect, useLayoutEffect, type ReactNode } from 'react'
 import { openMenu, phoneScreen } from './test-utils.js'
-import { defineUiModule, useModuleHost, useOpenAgentDown, usePinnedRuns, usePolled, useSessionsAt, useWaiting, agentLabel, type UiBannerProps, type UiCardProps, type UiPageProps, type UiView } from './module/index.js'
+import { defineUiModule, useModuleHost, useOpenAgentDown, usePinnedRuns, usePolled, useSessionsAt, useWaiting, agentLabel, type UiBannerProps, type UiCardProps, type UiPageProps, type UiView, type UiModuleDefinition, type UiOverviewStartProps, type UiSessionPagesProps } from './module/index.js'
+import { projectsChanged } from './lib/shell-projects.js'
+import { useRun } from './lib/use-run.js'
 import { forgetRemembered } from './lib/use-async.js'
 import { inPlace } from './lib/in-place.js'
 import { HostServicesContext } from './lib/host-services.js'
@@ -63,37 +65,10 @@ vi.mock('./components/SettingsPage.js', async () => {
     useSettingsEntries: () => entries,
   }
 })
-// A project's launcher, stood in for: its press removes the project as the projects module's Remove project does, and another picks the project `app` in its box.
 // The rail's "Add a project" is a module's (the projects module's, tested there): here a press that says the project `app` was added.
 vi.mock('./components/SidebarProject.js', async importOriginal => ({
   ...(await importOriginal<typeof import('./components/SidebarProject.js')>()),
   SidebarProject: ({ onAdded }: { onAdded: (projectId: string) => void }) => createElement('button', { onClick: () => onAdded('app-abc') }, 'add app'),
-}))
-vi.mock('./components/ProjectHome.js', async importOriginal => {
-  const { projectsChanged } = await import('./lib/shell-projects.js')
-  return {
-    ProjectHomeShape: (await importOriginal<typeof import('./components/ProjectHome.js')>()).ProjectHomeShape,
-    ProjectHome: ({ projectId, projectName, onPickProject }: { projectId: string; projectName?: string; onPickProject?: (id: string) => void }) =>
-      createElement(
-        'p',
-        null,
-        `the launcher of ${projectName}`,
-        createElement('button', { onClick: () => projectsChanged({ removed: projectId }) }, 'remove the project'),
-        createElement('button', { onClick: () => onPickProject?.('app-abc') }, 'pick app on the launcher'),
-      ),
-  }
-})
-// The Overview's box, stood in for: it says the project it starts in, and has a press that picks the project `app`, one that picks none, and one that starts.
-vi.mock('./components/StartAgentForm.js', () => ({
-  StartAgentForm: ({ projectId, projectName, onPickProject, onAgentStarted }: { projectId: string; projectName?: string | null; onPickProject: (id: string) => void; onAgentStarted?: (intent: string, agentId: string) => void }) =>
-    createElement(
-      'p',
-      null,
-      `the box of ${projectName ?? projectId}`,
-      createElement('button', { onClick: () => onPickProject('app') }, 'pick app in the box'),
-      createElement('button', { onClick: () => onPickProject('session') }, 'pick no project in the box'),
-      createElement('button', { onClick: () => onAgentStarted?.('from the box', '9-box') }, 'start from the box'),
-    ),
 }))
 // The first items of the project's menu (the project's name at the head of the sidebar's column), stood in for: a press that removes the project, as the menu's Remove project does.
 vi.mock('./components/ProjectOpenItems.js', async () => {
@@ -103,13 +78,6 @@ vi.mock('./components/ProjectOpenItems.js', async () => {
   }
 })
 
-// A session's page, as itself unless a test stands in for it: the stand-in gets what the shell hands the page.
-const agentView = vi.hoisted(() => ({ standIn: null as null | ((props: Record<string, unknown>) => unknown) }))
-vi.mock('./components/AgentView.js', async importOriginal => {
-  const real = await importOriginal<typeof import('./components/AgentView.js')>()
-  return { ...real, AgentView: (props: Parameters<typeof real.AgentView>[0]) => (agentView.standIn ? agentView.standIn(props as Record<string, unknown>) : createElement(real.AgentView, props)) }
-})
-
 const { App } = await import('./App.js')
 const { Dialog } = await import('./components/ui/dialog.js')
 
@@ -117,7 +85,11 @@ const PROJECT = { id: 'app-abc', path: '/work/app', name: 'app', addedAt: '2026-
 
 /** A module's browser part the loader imports like a real one: a data URL whose default export is a definition that fills `views`. */
 function moduleModule(key: string, ...views: UiView[]): string {
-  ;(globalThis as Record<string, unknown>)[key] = defineUiModule({ name: key, hooks: { 'ui.view': views } })
+  return moduleOf(key, { 'ui.view': views })
+}
+
+function moduleOf(key: string, hooks: UiModuleDefinition['hooks']): string {
+  ;(globalThis as Record<string, unknown>)[key] = defineUiModule({ name: key, hooks })
   return `data:text/javascript,export default globalThis[${JSON.stringify(key)}]`
 }
 
@@ -126,6 +98,53 @@ function WaitingCard() {
   const host = useModuleHost()
   return useWaiting().items.map(({ projectId, run, title }) => createElement('a', { key: run, href: host.agentHref(projectId, run!), onClick: inPlace<HTMLAnchorElement>(() => host.openAgent(projectId, run!)) }, title))
 }
+
+/** What a session's page shows in a test, in place of its name: given what the shell hands the page. */
+let sessionPage: ((props: UiSessionPagesProps) => ReactNode) | null = null
+
+/**
+ * The pages of sessions, as sessions' (tested there). A project's launcher has a press that removes the project, as the
+ * projects module's Remove project does, and one that picks the project `app` in its box. A session's page reads the
+ * session, says what it is called and whether it is gone, and has a phone's back arrow.
+ */
+function SessionPages(props: UiSessionPagesProps) {
+  const { projectId, agentId, projectName, started, onShown, onNew, onBack } = props
+  const { run, state } = useRun(projectId, agentId)
+  const label = run ? agentLabel(run) : undefined
+  const gone = agentId !== null && run === null && state === 'fresh' && (agentId !== started.id || started.listed === true)
+  useLayoutEffect(() => {
+    if (agentId !== null) onShown({ projectId, agentId, label, listed: run !== null, gone })
+  }, [projectId, agentId, label, run !== null, gone])
+  if (agentId === null)
+    return (
+      <main>
+        the launcher of {projectName}
+        <button onClick={() => projectsChanged({ removed: projectId })}>remove the project</button>
+        <button onClick={() => onNew('app-abc')}>pick app on the launcher</button>
+      </main>
+    )
+  return (
+    <main>
+      <button onClick={onBack}>Back</button>
+      {sessionPage?.(props) ?? <p>{gone ? 'the session is gone' : `the session ${label ?? agentId}`}</p>}
+    </main>
+  )
+}
+
+/** The Overview's box: it says the project it starts in, and has a press that picks the project `app`, one that picks none, and one that starts. */
+function OverviewStart({ projectId, projectName, onPickProject, onStarted }: UiOverviewStartProps) {
+  return (
+    <p>
+      the box of {projectName ?? projectId}
+      <button onClick={() => onPickProject('app')}>pick app in the box</button>
+      <button onClick={() => onPickProject('session')}>pick no project in the box</button>
+      <button onClick={() => onStarted(projectId, 'from the box', '9-box')}>start from the box</button>
+    </p>
+  )
+}
+
+/** Their module, this computer's. */
+const SESSION_PAGES = { package: '@openagt/sessions', url: moduleOf('__sessionPages', { 'ui.sessions': { Pages: SessionPages, OverviewStart } }), projects: [], computer: true }
 
 /** A session as the stand-in for the logs module lists it. */
 interface Listed {
@@ -183,7 +202,7 @@ function haveRuns(...runs: { [projectId: string]: unknown[] }[]): void {
 }
 
 function answerShell(brought: unknown[]): void {
-  const modules = [...brought, SESSION_LIST]
+  const modules = [...brought, SESSION_LIST, SESSION_PAGES]
   answers.clear()
   answers.set('onProjects', () => [PROJECT])
   answers.set('onSessionDefaults', () => ({}))
@@ -202,7 +221,7 @@ function answerShell(brought: unknown[]): void {
 
 afterEach(() => {
   cleanup()
-  agentView.standIn = null
+  sessionPage = null
   window.history.replaceState(null, '', '/')
   calls.length = 0
 })
@@ -248,7 +267,7 @@ describe('a session deleted from its page', () => {
     haveRuns({ [PROJECT.id]: [{ id, status: 'done', startedAt: '2026-12-03T23:10:00.000Z', updatedAt: '2026-12-03T23:12:00.000Z', intent: 'add a footer' }] })
     // As git-branches says it for a few seconds after the run is gone: what it left, still waiting.
     answers.set('onWaiting', () => ({ items: [{ kind: 'waiting', projectId: PROJECT.id, projectName: 'app', module: 'git-branches', scope: 'run', run: id, words: 'Needs push', title: 'add a footer' }], whole: [PROJECT.id] }))
-    agentView.standIn = props => createElement('button', { onClick: props['onDeleted'] as () => void }, 'delete it')
+    sessionPage = ({ projectId, agentId, onDeleted }) => <button onClick={() => onDeleted(projectId, agentId!)}>delete it</button>
     window.history.replaceState(null, '', `/${PROJECT.name}/${id}`)
     render(<App />)
     expect(await screen.findByRole('link', { name: 'add a footer · Needs push' })).toBeTruthy()
@@ -266,7 +285,7 @@ describe('a pinned session deleted from its page', () => {
     answers.set('onDocs', () => [])
     haveRuns({ [PROJECT.id]: [{ id, status: 'done', startedAt: '2026-12-03T23:10:00.000Z', updatedAt: '2026-12-03T23:12:00.000Z', title: 'Add a footer' }] })
     answers.set('onPreferences', () => (pinned ? { pinnedRuns: [id] } : {}))
-    agentView.standIn = props => createElement('button', { onClick: () => ((pinned = false), (props['onDeleted'] as () => void)()) }, 'delete it')
+    sessionPage = ({ projectId, agentId, onDeleted }) => <button onClick={() => ((pinned = false), onDeleted(projectId, agentId!))}>delete it</button>
     window.history.replaceState(null, '', `/${PROJECT.name}/${id}`)
     render(<App />)
     window.dispatchEvent(new Event('focus'))
@@ -307,7 +326,7 @@ describe('a session a message or an answer goes on with, sent from its page', ()
       haveRuns({ [PROJECT.id]: [{ id, status: 'waiting', startedAt: '2026-12-13T10:00:00.000Z', updatedAt: '2026-12-13T10:02:00.000Z', intent: 'pick a name' }] })
       answers.set('onWaiting', () => asks)
       // The session's page, as it tells the shell once the question's card took the answer.
-      agentView.standIn = props => createElement('button', { onClick: () => (props['onContinued'] as (intent: string) => void)('Call it Wayword') }, 'answer it')
+      sessionPage = ({ projectId, agentId, onContinued }) => <button onClick={() => onContinued(projectId, agentId!, 'Call it Wayword')}>answer it</button>
       window.history.replaceState(null, '', `/${PROJECT.name}/${id}`)
       render(<App />)
       const row = () => screen.queryByRole('link', { name: 'pick a name · Needs answer' })
@@ -705,7 +724,7 @@ describe('a first visit, the projects not read yet', () => {
     expect(within(document.querySelector('main')!).queryByRole('status')).toBeNull()
   })
 
-  test("a session waits as the chat's column with the box's shape at its foot, and the session's box replaces it", async () => {
+  test("a session waits as the chat's column with the box's shape at its foot, and the session's page replaces it", async () => {
     const answer = holdProjects()
     const id = '2026-11-14T23-05-03-506Z'
     haveRuns({ [PROJECT.id]: [{ id, status: 'done', startedAt: '2026-11-14T23:05:03.506Z', updatedAt: '2026-11-14T23:06:00.000Z', intent: 'tidy up' }] })
@@ -715,7 +734,8 @@ describe('a first visit, the projects not read yet', () => {
     const foot = await screen.findByTestId('chat-bottom')
     expect(await within(foot).findByRole('status', {}, { timeout: 2000 })).toBeTruthy()
     answer()
-    await waitFor(() => expect(within(screen.getByTestId('chat-bottom')).getByRole('textbox')).toBeTruthy())
+    expect(await screen.findByText('the session tidy up')).toBeTruthy()
+    expect(screen.queryByTestId('chat-bottom')).toBeNull()
   })
 
   test("a page this browser listed waits as its frame while its code is out, its name where it will stand, and the page takes its place", async () => {
@@ -978,28 +998,7 @@ describe('module cards on the Overview (#1818)', () => {
     await waitFor(() => expect(window.location.pathname).toBe('/app/9-r'))
   })
 
-  test('a run just started shows its name, in the header too, once its host lists it named', async () => {
-    const { useModuleHost } = await import('./module/index.js')
-    function Starter({ projects }: UiCardProps) {
-      const host = useModuleHost()
-      return createElement('button', { onClick: () => void host.startRun(projects[0]!.id, 'fix the flaky login test') }, 'start')
-    }
-    answerOverview([{ package: '@acme/queue', url: moduleModule('__namedStarterCard', { place: 'overview.card', id: 'starter', label: 'starter', View: Starter }), projects: [PROJECT.id] }])
-    answers.set('sendStart', () => ({ ok: true, agentId: '9-n' }))
-    let listed: unknown[] = []
-    answers.set('onRun', () => listed[0] ?? null)
-    window.history.replaceState(null, '', '/')
-    render(<App />)
-    fireEvent.click(await screen.findByRole('button', { name: 'start' }))
-    await waitFor(() => expect(window.location.pathname).toBe('/app/9-n'))
-    // Before its host lists it, the header holds the name's place.
-    await waitFor(() => expect(screen.queryByTestId('title-placeholder')).toBeTruthy())
-    listed = [{ id: '9-n', status: 'running', startedAt: new Date().toISOString(), intent: 'fix the flaky login test', title: 'Fix flaky login test' }]
-    // The header's title, revealed letter by letter, from the row the host named.
-    await waitFor(() => expect(document.querySelector('[title="Fix flaky login test"]')).toBeTruthy(), { timeout: 5000 })
-    expect(screen.queryByTestId('title-placeholder')).toBeNull()
-  })
-  test('a run just started is starting until a list has had it; then a list without it says no such session, as after a delete and Back', async () => {
+  test('a run just started is starting until a list has had it; then a list without it says it is gone, as after a delete and Back', async () => {
     const { useModuleHost } = await import('./module/index.js')
     function Starter({ projects }: UiCardProps) {
       const host = useModuleHost()
@@ -1015,11 +1014,13 @@ describe('module cards on the Overview (#1818)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'start' }))
     await waitFor(() => expect(window.location.pathname).toBe('/app/9-d'))
     await waitFor(() => expect(calls.filter(call => call.name === 'onRun').length).toBeGreaterThan(1))
-    expect(screen.queryByText('No such session')).toBeNull()
+    expect(screen.queryByText('the session is gone')).toBeNull()
     listed = [run]
-    await waitFor(() => expect(document.querySelector('button[aria-label="tidy up, session actions"]')).toBeTruthy())
+    expect(await screen.findByText('the session tidy up', {}, { timeout: 5000 })).toBeTruthy()
+    await waitFor(() => expect(document.title).toContain('tidy up'))
     listed = []
-    expect(await screen.findByText('No such session', {}, { timeout: 5000 })).toBeTruthy()
+    expect(await screen.findByText('the session is gone', {}, { timeout: 5000 })).toBeTruthy()
+    await waitFor(() => expect(document.title).toContain('No such session'))
   })
 })
 
@@ -1273,7 +1274,7 @@ describe('the project select (#1513)', () => {
     await waitFor(() => expect(url()).toBe('/settings/project/site'))
   })
 
-  test("a project the browser kept from its last load is drawn at once; any other project's address waits for the projects' read, so no such project never replaces a launcher", async () => {
+  test("a project the browser kept from its last load is drawn before the projects are read; any other project's address waits for the projects' read, so no such project never replaces a launcher", async () => {
     const visit = async (address: string): Promise<(projects: unknown) => void> => {
       cleanup()
       forgetRemembered()
@@ -1287,8 +1288,9 @@ describe('the project select (#1513)', () => {
       await waitFor(() => expect(held.length).toBeGreaterThan(0))
       return projects => held.forEach(answer => answer(projects))
     }
+    // Its projects never answer: the page waits for its own code alone.
     await visit(`/${PROJECT.id}/new`)
-    expect(screen.getByText('the launcher of app')).toBeTruthy()
+    expect(await screen.findByText('the launcher of app')).toBeTruthy()
 
     const answerSite = await visit(`/${OTHER.id}/new`)
     expect([screen.queryByText(/the launcher of/), screen.queryByText('No such project')]).toEqual([null, null])
@@ -1610,24 +1612,15 @@ describe('the project select (#1513)', () => {
 })
 
 describe('a session continued from its box', () => {
-  // The session's page as its page drives it: it picks into the page's Context as `#` does, and says a message
-  // continued it as its box does, once the send is answered.
-  const continuations = new Map<string, (intent: string) => void>()
-  function SessionPage({ agentId, contextSet, onContinued }: { agentId: string; contextSet: { context: Set<string>; add: (path: string) => void }; onContinued: (intent: string) => void }) {
-    continuations.set(agentId, onContinued)
-    return createElement(
-      'div',
-      null,
-      createElement('p', null, `Session ${agentId}`),
-      createElement('p', null, `Context: ${[...contextSet.context].join(', ')}`),
-      createElement('button', { onClick: () => contextSet.add('README.md') }, 'pick README.md'),
-      createElement('button', { onClick: () => onContinued('go on') }, 'the continuation lands'),
-    )
-  }
+  // A session's page says a message continued it as its box does, once the send is answered.
+  const continuations = new Map<string, () => void>()
 
   function twoSessions(): void {
     continuations.clear()
-    agentView.standIn = props => createElement(SessionPage, props as unknown as Parameters<typeof SessionPage>[0])
+    sessionPage = ({ projectId, agentId, onContinued }) => {
+      continuations.set(agentId!, () => onContinued(projectId, agentId!, 'go on'))
+      return <p>Session {agentId}</p>
+    }
     answerShell([])
     answers.set('onDocs', () => [])
     answers.set('onProjectFiles', () => [])
@@ -1639,19 +1632,6 @@ describe('a session continued from its box', () => {
       ],
     })
   }
-
-  test("a file picked while an ended run's continuation went keeps its Context once it lands", async () => {
-    twoSessions()
-    window.history.replaceState(null, '', '/app/7-e')
-    render(<App />)
-    // The session is known: the shell's own fresh start for it is behind.
-    await waitFor(() => expect(calls.some(call => call.name === 'onRun' && call.args[0] === PROJECT.id)).toBe(true))
-    fireEvent.click(await screen.findByRole('button', { name: 'pick README.md' }))
-    expect(await screen.findByText('Context: README.md')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'the continuation lands' }))
-    expect(window.location.pathname).toBe('/app/7-e')
-    expect(screen.getByText('Context: README.md')).toBeTruthy()
-  })
 
   test('a continuation answered once another session is open leaves the page on the session its address names', async () => {
     twoSessions()
@@ -1665,7 +1645,7 @@ describe('a session continued from its box', () => {
       window.dispatchEvent(new PopStateEvent('popstate'))
     })
     expect(await screen.findByText('Session 8-n')).toBeTruthy()
-    act(() => landsLate('go on'))
+    act(landsLate)
     // The page, its box with it, stays on the session in its address: nothing typed there goes to the other one.
     expect(window.location.pathname).toBe('/app/8-n')
     expect(screen.getByText('Session 8-n')).toBeTruthy()

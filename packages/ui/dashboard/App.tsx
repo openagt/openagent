@@ -8,9 +8,9 @@ import { onProjects } from './rpc/projects.js'
 import { AgentHistory, type PageEntry, type Peek, type StartedSession } from './components/AgentHistory.js'
 import { SidebarProvider } from './components/ui/sidebar.js'
 import { setSidebarHidden, useSidebarHidden, useSidebarWidth } from './lib/sidebar-width.js'
-import { ProjectHomeShape } from './components/ProjectHome.js'
-import { SessionPages, type ShownSession } from './components/SessionPages.js'
-import { OverviewStart } from './components/OverviewStart.js'
+import { LauncherShape } from './components/LauncherFrame.js'
+import { ComposerShape } from './components/ComposerFrame.js'
+import type { ShownSession } from './module/index.js'
 import { PageMain, PhoneBarOf } from './components/PageMain.js'
 import { DashboardPage } from './components/DashboardPage.js'
 import { SettingsList, SettingsMain, type SettingsProps } from './components/SettingsPage.js'
@@ -71,7 +71,7 @@ function barPage({ id, label, icon }: ListedPage): PageEntry {
 
 // The dashboard shell (#405 phase 2): the sidebar | the main pane | the panes beside it. The main
 // pane is the page the address names: the Overview, a module's page, the Agents or Accounts
-// page, or a session's pages (SessionPages): a project's "New agent session" page and one session's own. Everything over the wire is
+// page, or the pages of sessions, a module's (`ui.sessions`): a project's "New agent session" page and one session's own. Everything over the wire is
 // `POST /_rpc/<name>`. A projection of the files each run's own tool writes: its card and its diary.
 //
 // The selection IS the URL (#784): `/` the Overview, `/{project}` that project's, `/{project}/new` its
@@ -204,7 +204,7 @@ export function App() {
   // A just-started run: the Sessions rail shows an optimistic "starting…" row with the typed prompt
   // at once, before the run's tool writes its card, and its page says what the start said.
   const [agentStart, setAgentStart] = useState<StartedRun>(NO_RUN_STARTED)
-  // The session on the page, as its page says it is (SessionPages): what it said of another session is not said of this one.
+  // The session on the page, as its page says it is: what it said of another session is not said of this one.
   const [saidSession, setSaidSession] = useState<ShownSession | null>(null)
   const session = saidSession !== null && saidSession.projectId === projectId && saidSession.agentId === agentId ? saidSession : undefined
   const sessionShown = (shown: ShownSession) => {
@@ -461,11 +461,13 @@ export function App() {
   const [run, ...pastRun] = route.pagePath ?? []
   const listedPage = listedPages?.find(page => page.id === pageSegment)
   const projectWord = pageSegment !== null && projectsState === 'unknown' && route.scope === undefined && !listedPage
-  const projectShape = !projectWord || run === undefined || pastRun.length > 0 ? null : run === NEW_SEGMENT ? <ProjectHomeShape /> : startedAtFromAgentId(run) !== undefined ? <ChatShape /> : null
+  const projectShape = !projectWord || run === undefined || pastRun.length > 0 ? null : run === NEW_SEGMENT ? <LauncherShape /> : startedAtFromAgentId(run) !== undefined ? <ChatShape /> : null
   // A session's pages, once which project the address names is known: that project, or the sessions' own id.
   const sessionPage = !settingsShown && pageSegment === null && !unknownProject && !projectPending ? projectId : null
+  // The module that has the pages of sessions, once its code is in.
+  const { sessions } = modules
   // Route the main pane: the Overview dashboard when no project is selected (#471), Settings, a
-  // module's page, or a line saying there is no such page. The pages of sessions are SessionPages.
+  // module's page, or a line saying there is no such page. The pages of sessions are a module's (`ui.sessions`).
   const renderMain = () => {
     if (settingsShown) return <SettingsMain {...settingsProps} />
     if (pageSegment) {
@@ -526,18 +528,33 @@ export function App() {
           projects={projects}
           scope={scope}
           start={
-            <OverviewStart
-              projectId={scope ?? SESSIONS_ID}
-              projectName={scope !== null ? (labels.get(scope) ?? null) : null}
-              onStarted={agentStarted}
-              onPickProject={id => selectScope(id === SESSIONS_ID ? null : id)}
-            />
+            sessions ? (
+              <ModuleSlot package={sessions.package} label="Prompt box">
+                <sessions.OverviewStart
+                  projectId={scope ?? SESSIONS_ID}
+                  projectName={scope !== null ? (labels.get(scope) ?? null) : null}
+                  onStarted={agentStarted}
+                  onPickProject={id => selectScope(id === SESSIONS_ID ? null : id)}
+                />
+              </ModuleSlot>
+            ) : modulesLoaded ? null : (
+              <ComposerShape />
+            )
           }
         />
       )
     }
-    // Which project the address names is not known yet: the page's shape, launcher or session.
-    return agentId === null ? <ProjectHomeShape /> : <ChatShape />
+    // Which project the address names is not known yet, or the code of the pages of sessions is not in: the page's shape, launcher or session.
+    if (projectPending || !modulesLoaded) return agentId === null ? <LauncherShape /> : <ChatShape />
+    return (
+      <NotFound
+        title="Sessions can’t be shown"
+        detail="The part of OpenAgent that shows sessions did not load. Reload the page to try again."
+        actionLabel="Go to the Overview"
+        href={hrefOf({ projectId: null, agentId: null })}
+        onAction={showDashboard}
+      />
+    )
   }
 
   const isMobile = useIsMobile()
@@ -696,23 +713,25 @@ export function App() {
         {/* A session's pages have panes beside them. A module's page takes the full width itself
             (#1774), the way the Overview does. */}
         <PhoneBarOf.Provider value={phoneBar}>
-          {sessionPage ? (
-            <SessionPages
-              projectId={sessionPage}
-              agentId={agentId}
-              project={project}
-              projectName={projectName}
-              projects={projects}
-              started={agentStart}
-              asked={newAsked}
-              onStarted={agentStarted}
-              onContinued={continued}
-              onDeleted={sessionDeleted}
-              onShown={sessionShown}
-              onNew={newAgentInProject}
-              newHref={hrefOf({ projectId: sessionPage, agentId: null })}
-              onBack={backFromSession}
-            />
+          {sessionPage && sessions ? (
+            <ModuleSlot package={sessions.package} label="Session page">
+              <sessions.Pages
+                projectId={sessionPage}
+                agentId={agentId}
+                project={project}
+                projectName={projectName}
+                projects={projects}
+                started={agentStart}
+                asked={newAsked}
+                onStarted={agentStarted}
+                onContinued={continued}
+                onDeleted={sessionDeleted}
+                onShown={sessionShown}
+                onNew={newAgentInProject}
+                newHref={hrefOf({ projectId: sessionPage, agentId: null })}
+                onBack={backFromSession}
+              />
+            </ModuleSlot>
           ) : (
             <PageMain>{renderMain()}</PageMain>
           )}
