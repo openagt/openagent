@@ -1,5 +1,6 @@
 import { homedir } from 'node:os'
 import { defineModule, type ModuleDefinition, type RunContext } from '@openagt/hooks'
+import { sessionStep } from '@openagt/sessions/plugin'
 import { NOTIFY_COMMAND } from './command.js'
 import { newsOf, runCommandFor } from './notify.js'
 
@@ -17,24 +18,23 @@ export function notificationsCommand(opts: { timeoutMs?: number } = {}): ModuleD
   return defineModule({
     name: 'notifications-command',
     plugin: { scope: 'computer', label: 'Notification command', about: 'Runs a command of yours when something waits on you.' },
-    hooks: {
-      'run.step': [
-        { at: 'start', name: 'note the pull request the run starts with', run: ctx => void atStart.set(ctx, ctx.facts.github?.pr?.url) },
-        {
-          at: 'end',
-          name: "run the person's command",
-          async run(ctx) {
-            const pr = ctx.facts.github?.pr
-            const before = atStart.get(ctx)
-            const news = newsOf({ outcome: ctx.outcome ?? { status: 'done' }, ...(pr ? { pr } : {}), ...(before !== undefined ? { prBefore: { url: before } } : {}) })
-            if (!news) return
-            const line = await ctx.settings.get(NOTIFY_COMMAND)
-            if (!line) return
-            await runCommandFor(line, ctx.project?.dir ?? homedir(), { id: ctx.id, project: ctx.project?.name ?? 'A session', prompt: ctx.prompt, news }, opts.timeoutMs)
-          },
+    hooks: {},
+    adds: [
+      sessionStep({ at: 'start', name: 'note the pull request the run starts with', run: ctx => void atStart.set(ctx, ctx.facts.github?.pr?.url) }),
+      sessionStep({
+        at: 'end',
+        name: "run the person's command",
+        async run(ctx) {
+          const pr = ctx.facts.github?.pr
+          const before = atStart.get(ctx)
+          const news = newsOf({ outcome: ctx.outcome ?? { status: 'done' }, ...(pr ? { pr } : {}), ...(before !== undefined ? { prBefore: { url: before } } : {}) })
+          if (!news) return
+          const line = await ctx.settings.get(NOTIFY_COMMAND)
+          if (!line) return
+          await runCommandFor(line, ctx.project?.dir ?? homedir(), { id: ctx.id, project: ctx.project?.name ?? 'A session', prompt: ctx.prompt, news }, opts.timeoutMs)
         },
-      ],
-    },
+      }),
+    ],
   })
 }
 

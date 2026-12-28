@@ -89,6 +89,9 @@ importers:
       '@openagt/hooks':
         specifier: workspace:*
         version: link:../hooks
+      '@openagt/sessions':
+        specifier: workspace:*
+        version: link:../sessions
     devDependencies:
       '@tailwindcss/vite':
         specifier: ^4.0.0
@@ -756,6 +759,9 @@ importers:
       '@openagt/hooks':
         specifier: workspace:*
         version: link:../hooks
+      '@openagt/sessions':
+        specifier: workspace:*
+        version: link:../sessions
     devDependencies:
       '@tailwindcss/vite':
         specifier: ^4.0.0
@@ -1010,6 +1016,9 @@ importers:
       '@openagt/install':
         specifier: workspace:*
         version: link:../install
+      '@openagt/sessions':
+        specifier: workspace:*
+        version: link:../sessions
     devDependencies:
       '@tailwindcss/vite':
         specifier: ^4.0.0

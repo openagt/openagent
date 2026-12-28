@@ -77,7 +77,7 @@ export const skillChoices = read(async (host: RpcHost, input: { every?: boolean 
   ])
   return {
     core: modules.filter(module => !module.plugin).flatMap(module => module.skills),
-    plugins: modules.filter(module => module.plugin && (module.skills.length > 0 || module.steps)).map(module => ({ name: module.name, label: module.label, skills: module.skills })),
+    plugins: modules.filter(module => module.plugin && (module.skills.length > 0 || module.inRuns)).map(module => ({ name: module.name, label: module.label, skills: module.skills })),
     project: own,
     installed: installed.map(({ name, on }) => ({ name, on })),
   }

@@ -420,23 +420,6 @@ export interface RunQuestion extends Question {
   id: string
 }
 
-/**
- * Where a module's step stands in a run:
- *
- * - `start`: the run works as its account, and nothing of it is made yet.
- * - `before-agent`: the agent starts next. The run's checkout is made and its skills are linked.
- * - `end`: the run is over, however it ended. Its record is saved, and its checkout reclaimed.
- */
-export type RunStepPlace = 'start' | 'before-agent' | 'end'
-
-/** What a module does in a run. Steps at the same place run in the distribution's order. */
-export interface RunStep {
-  at: RunStepPlace
-  /** What it does, in a few words, for the run's log and its errors: "make the worktree". */
-  name: string
-  run(ctx: RunContext): void | Promise<void>
-}
-
 /** A skill a module hands its runs: linked into the run's worktree for every coding agent. */
 export interface RunSkill {
   /** Its name, as its `SKILL.md` front matter says it. */

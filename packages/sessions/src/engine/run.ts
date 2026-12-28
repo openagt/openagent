@@ -6,6 +6,7 @@ import { type RunCard, type RunStatus, appendInbox, attachments, givenAccount, g
 import { runProcess, type Leg, type RunDeps } from './leg.js'
 import { runPipeline } from './pipeline.js'
 import { stepsOf } from './steps.js'
+import { sessionStep } from '../plugin.js'
 import { earlierPrs, isPublish, lasting, markOptions, markerCard, NO_PUBLISH, projectFolders, runnerMark, type Publish, type RunnerMark } from './records.js'
 import type { InstalledSkillsPick, ProjectSkillsPick } from './profile.js'
 import { waitingPath, withRunLock } from './run-lock.js'
@@ -18,7 +19,7 @@ import { parkForRestart, pausable } from './restart.js'
  * linked into it (the ones its modules give it, `run.skills`, asked before its first step), the
  * agent's session with the prompt once and the agent's own loop to the end (`session.ts`), then
  * where the work went read back, the record saved and the checkout reclaimed. The plugins on for
- * the run have steps of their own in it (`run.step`): ask's question, the person told at its end. A
+ * the run have steps of their own in it (`sessionStep`): ask's question, the person told at its end. A
  * step that prepares the run and fails ends it failed, recorded with what went wrong; the steps that
  * finish it run whatever its end. This process records the run and reclaims
  * the checkout when the agent stops; a run that dies is caught by the sweep, which a scheduler
@@ -499,8 +500,8 @@ async function runLeg(given: Omit<Leg, 'killed'>, start: LegStart): Promise<RunO
       signal: stop.signal,
       settings: hooks.settings,
     }
-    const modules = await hooks.steps({ ...(project ? { project } : {}), options })
-    const { outcome, errors } = await runPipeline(stepsOf(leg, modules), ctx)
+    const plugins = await hooks.added(sessionStep, { ...(project ? { project } : {}), options })
+    const { outcome, errors } = await runPipeline(stepsOf(leg, plugins), ctx)
     for (const { step, error } of errors) leg.here.log(`[agent-runner] ${step.module !== undefined ? `${step.module} ` : ''}could not ${step.name}: ${errorMessage(error)}`)
     // Paused: what its agent had not read waits for it, after the line that says OpenAgent restarted and what that cut off;
     // after the run's own prompt instead, when its agent never took it. Paused before its session began, the leg sent nothing it was given.

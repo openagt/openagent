@@ -9,6 +9,7 @@ import { type GitRunner, type AgentLogins, type DistributionEntry, type DriverMo
 import gitBranches from '@openagt/git-branches/module'
 import type { GithubRunDeps } from '@openagt/github'
 import type { RunDeps } from './leg.js'
+import { sessionStep } from '../plugin.js'
 import { githubModule } from '@openagt/github/module'
 import skills from '@openagt/skills/module'
 import projects from '@openagt/projects/module'
@@ -171,8 +172,8 @@ const PLUGINS: DistributionEntry[] = await (async () => {
         plugin: { scope: 'project' },
         hooks: {
           'run.skills': ({ agent }) => (agent?.ownQuestionTool ? [] : [{ name: 'ask', dir: ask }]),
-          'run.step': [{ at: 'before-agent', name: 'ask the person', run: ctx => void (ctx.asking = { questionIn: text => (text.includes(QUESTION.trim()) ? SHIP_IT : undefined) }) }],
         },
+        adds: [sessionStep({ at: 'before-agent', name: 'ask the person', run: ctx => void (ctx.asking = { questionIn: text => (text.includes(QUESTION.trim()) ? SHIP_IT : undefined) }) })],
       },
       on: true,
     },

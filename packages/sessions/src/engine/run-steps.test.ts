@@ -5,9 +5,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { FakeDriver } from '@openagt/agent-driver'
 import { findRun } from '../record-store.js'
-import type { Driver, GitRunner, ModuleStep } from '@openagt/hooks'
+import type { Driver, Given, GitRunner } from '@openagt/hooks'
 import type { Leg } from './leg.js'
 import { stepsOf } from './steps.js'
+import type { SessionStep, SessionStepPlace } from '../plugin.js'
 import { worktreePath } from '@openagt/git-branches'
 import { resumeRun, runCommand } from './run.js'
 import { BACKGROUND_WAITS, STOPPED_DETAIL } from './session.js'
@@ -21,9 +22,9 @@ import { NOW, committingDriver, fakeGithub, testRun } from './run-test-support.j
 /** An agent that must never start: the run ends before its turns. */
 const unstarted = (started: { yes: boolean }): Driver => ({ id: 'fake', start: async opts => ((started.yes = true), new FakeDriver({ turns: [{ text: 'Done.' }] }).start(opts)) })
 
-test("a run's steps, in their order: its account, its project's repository, its checkout and skills, where its repos are, how it asks the person, the agent's turns, then where the work went, the record and the reclaim; a module's stand where they say", () => {
-  const module = (at: ModuleStep['at']): ModuleStep => ({ at, name: at, module: 'a-module', run: () => {} })
-  const { work, finish } = stepsOf({ here: { standIns: {} } } as Leg, [module('end'), module('before-agent'), module('start')])
+test("a run's steps, in their order: its account, its project's repository, its checkout and skills, where its repos are, how it asks the person, the agent's turns, then where the work went, the record and the reclaim; a plugin's stand where they say", () => {
+  const plugin = (at: SessionStepPlace): Given<SessionStep> => ({ module: 'a-plugin', plugin: '@me/a-plugin', value: { at, name: at, run: () => {} } })
+  const { work, finish } = stepsOf({ here: { standIns: {} } } as Leg, [plugin('end'), plugin('before-agent'), plugin('start')])
   assert.deepEqual(work.map(step => step.name), [
     "work as the run's account",
     "work in the run's environment",
@@ -41,6 +42,7 @@ test("a run's steps, in their order: its account, its project's repository, its 
     'run the agent',
   ])
   assert.deepEqual(finish.map(step => step.name), ['read the branch back', 'read the pull request back', 'save the record', 'reclaim the checkout', 'record the branch gone', 'end'])
+  assert.deepEqual([finish.at(-1)?.module, finish.at(-1)?.plugin], ['a-plugin', '@me/a-plugin'], 'named with its plugin, for the log')
 })
 
 test("a run works as its account from its first step: its agent is handed the account's environment, this process works in it until the leg ends, and the record names the account", async () => {

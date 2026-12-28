@@ -41,11 +41,11 @@ async function repository(): Promise<{ root: string; done: () => Promise<void> }
 }
 
 const MODULES: ModuleOn[] = [
-  { name: 'github', label: 'Github', plugin: false, skills: ['github'], steps: true },
-  { name: 'git-branches', label: 'Git-branches', plugin: false, skills: [], steps: true },
-  { name: 'ask', label: 'Ask', plugin: true, skills: ['ask'], steps: false },
-  { name: 'notify', label: 'Notify', plugin: true, skills: [], steps: true },
-  { name: 'notifications-browser', label: 'Notifications-browser', plugin: true, skills: [], steps: false },
+  { name: 'github', label: 'Github', plugin: false, skills: ['github'], inRuns: true },
+  { name: 'git-branches', label: 'Git-branches', plugin: false, skills: [], inRuns: true },
+  { name: 'ask', label: 'Ask', plugin: true, skills: ['ask'], inRuns: false },
+  { name: 'notify', label: 'Notify', plugin: true, skills: [], inRuns: true },
+  { name: 'notifications-browser', label: 'Notifications-browser', plugin: true, skills: [], inRuns: false },
 ]
 
 test('the reads only read; installing, updating, removing and switching act', () => {

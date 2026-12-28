@@ -4,7 +4,7 @@ import { findRun } from '../record-store.js'
 import { logDiaryFile, takeInbox, type AnyDiaryLine, type RunCard } from '@openagt/agent-driver'
 import { errorMessage, makeCheckout, projectsOf, readBranch, reclaim, sessionFolder, tellProjects } from '@openagt/git-branches'
 import { nameHumans, pushToFork, readRequest, tellHeader, workAsAccount } from '@openagt/github'
-import { sessionsHome, type ModuleStep, type RunContext, type RunOutcome, type RunStepPlace } from '@openagt/hooks'
+import { sessionsHome, type Given, type RunContext, type RunOutcome } from '@openagt/hooks'
 import { findBeside, repositoryHere, tellCopies } from '@openagt/projects'
 import { linkSkills } from '@openagt/skills'
 import { checkoutOf } from './host.js'
@@ -13,17 +13,18 @@ import { hideLiveDir, inboxPath, liveDir, readLiveCard, readLiveDiary } from './
 import { agentAsked, forReaders, markerCard, recordBranchGone, recordRun, writeMarker } from './records.js'
 import { detailOf, effortOf, modelOf, sessionTurns } from './session.js'
 import { pausedFor } from './paused-for.js'
-import type { Steps } from './pipeline.js'
+import type { Step, Steps } from './pipeline.js'
+import type { SessionStep, SessionStepPlace } from '../plugin.js'
 
 /**
  * What the leg `leg` of a run goes through, in this order: the account it works as, its checkout with
  * its skills, what its agent is told, the agent's turns; then, whatever its end, where the work went
- * read back, the record saved and the checkout reclaimed. `modules` is what the modules on for the run
- * do in it (`run.step`), each at the place it names.
+ * read back, the record saved and the checkout reclaimed. `plugins` is what the plugins on for the run
+ * do in it (`sessionStep`), each at the place it names.
  */
-export function stepsOf(leg: Leg, modules: readonly ModuleStep[]): Steps {
+export function stepsOf(leg: Leg, plugins: readonly Given<SessionStep>[]): Steps {
   const { git, github } = leg.here.standIns
-  const at = (place: RunStepPlace): ModuleStep[] => modules.filter(step => step.at === place)
+  const at = (place: SessionStepPlace): Step[] => plugins.filter(({ value }) => value.at === place).map(({ value, ...from }) => ({ ...from, name: value.name, run: ctx => value.run(ctx) }))
   return {
     work: [
       // First of all: everything of the run that reaches a remote goes as its account, from its checkout's fetch on.

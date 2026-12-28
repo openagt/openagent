@@ -92,8 +92,8 @@ export interface ModuleOn {
   plugin: boolean
   /** The skills it gives the runs, by name. */
   skills: string[]
-  /** It has a step of the runs' pipeline. */
-  steps: boolean
+  /** It does something in the runs beside giving them skills (`Added.inRuns`). */
+  inRuns: boolean
 }
 
 /** Whether a function only reads, or changes something. */

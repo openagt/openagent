@@ -5,6 +5,7 @@ import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createHooks, type ProjectRef, type PullRequest, type RunOutcome } from '@openagt/hooks'
 import { fakeRun, memoryStore } from '@openagt/hooks/testing'
+import { sessionStep } from '@openagt/sessions/plugin'
 import { NOTIFY_COMMAND, notificationsCommand } from './module.js'
 
 // The plugin's two steps, as a run goes through them: the pull request noted as the run starts,
@@ -17,10 +18,10 @@ test('a plugin kept per computer, off until a person switches it on: its steps a
   assert.equal(module.plugin?.scope, 'computer')
   // Its Enabled row is read where the store keeps this computer's settings.
   const store = memoryStore()
-  assert.deepEqual(await createHooks([{ module }], { store }).steps({ options: {} }), [])
-  const on = await createHooks([{ module, on: true }], { store }).steps({ options: {} })
+  assert.deepEqual(await createHooks([{ module }], { store }).added(sessionStep), [])
+  const on = await createHooks([{ module, on: true }], { store }).added(sessionStep)
   assert.deepEqual(
-    on.map(step => [step.at, step.name]),
+    on.map(({ value }) => [value.at, value.name]),
     [
       ['start', 'note the pull request the run starts with'],
       ['end', "run the person's command"],
@@ -36,7 +37,7 @@ async function run(end: { outcome: RunOutcome; before?: PullRequest; after?: Pul
     const project: ProjectRef = { id: 'p1', name: 'shop', dir }
     const ctx = fakeRun({ prompt: '/work-queue', ...(end.project === false ? {} : { project }), facts: end.before ? { github: { pr: end.before } } : {} })
     await ctx.settings.set(NOTIFY_COMMAND, end.command ?? `printf '%s|%s|%s|%s' "$PWD" "$STATUS" "$PR_URL" "$MESSAGE" > '${out}'`)
-    const [start, notify] = notificationsCommand().hooks['run.step']!
+    const [start, notify] = sessionStep.of(notificationsCommand())
     await start!.run(ctx)
     ctx.facts.github = end.after ? { pr: end.after } : {}
     ctx.outcome = end.outcome

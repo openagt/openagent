@@ -1,6 +1,6 @@
 import { FOR_RESTART, type RunContext, type RunOutcome } from '@openagt/hooks'
 
-/** A step of a run: sessions' own, or a module's (`run.step`), named with it and its package when that is a plugin. */
+/** A step of a run: sessions' own, or a plugin's (`sessionStep`), named with its module and its package. */
 export interface Step {
   /** What it does, in a few words, for the run's log and its errors: "make the checkout". */
   readonly name: string
