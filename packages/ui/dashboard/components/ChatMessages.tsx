@@ -1,4 +1,5 @@
-import type { By, ChoiceRequest, GivenItem, KeptImage, QuestionAnswered } from '@openagt/hooks'
+import type { ChoiceRequest } from '@openagt/hooks'
+import type { By, GivenItem, KeptImage, QuestionAnswered } from '@openagt/agent-driver/browser'
 import { createContext, Fragment, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { CalendarClock, Check, CircleX, Copy, PencilLine, TriangleAlert } from 'lucide-react'
 import { byOpenAgent, whoWords } from '../../src/client.js'

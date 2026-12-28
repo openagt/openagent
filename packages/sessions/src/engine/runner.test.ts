@@ -1,12 +1,12 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { access, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { access, mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { FakeDriver, type FakeDriverSession, isPidAlive } from '@openagt/agent-driver'
+import { FakeDriver, type FakeDriverSession, isPidAlive, type RunAgent, type AccountRotation, type Driver, type DriverTurn } from '@openagt/agent-driver'
 import { accountsPath, addAccount } from '../accounts/accounts.js'
 import { findRun } from '../record-store.js'
-import { CALLER_ENV, callerFromEnv, teamPath, type TeamCaller, PROFILES, settingsIn, type RunContext, type RunAgent, type RunOptions, type AccountRotation, type Driver, type DriverTurn } from '@openagt/hooks'
+import { CALLER_ENV, callerFromEnv, teamPath, type TeamCaller, PROFILES, settingsIn, type RunContext, type RunOptions } from '@openagt/hooks'
 import { localStore } from '@openagt/local-data'
 import { markerCard, runnerMark, writeMarker } from './records.js'
 import { runCommand } from './run.js'
@@ -271,7 +271,7 @@ test("a run goes without the plugins its profile leaves out, where the session p
     await settings.set(PROFILES, [{ id: 'quiet', name: 'Quiet', options: quiet }])
     const seen: { without: readonly string[] | undefined; skills: string[]; note: string | undefined }[] = []
     const noteOf = (ctx: RunContext): string | undefined => (ctx.options as Record<string, { note?: string } | undefined>)['looking']?.note
-    const looking = { name: 'looking', hooks: {}, sessions: { beforeAgent: (ctx: RunContext) => void seen.push({ without: ctx.options.plugins?.without, skills: ctx.skills.map(skill => skill.name), note: noteOf(ctx) }) } }
+    const looking = { name: 'looking', hooks: {}, sessions: { beforeAgent: async (ctx: RunContext) => void seen.push({ without: ctx.options.plugins?.without, skills: await readdir(join(ctx.workspace!, '.claude', 'skills')), note: noteOf(ctx) }) } }
     const through = testRun({ also: [looking] })
     const codex = (): Driver => ({ id: 'codex', namingModel: 'gpt-5.6-luna', start: opts => new FakeDriver({ turns: [{ text: 'Read.' }], sessionId: 's-codex' }).start(opts) })
     // Started as `runProject` starts it, on the profile's options as the store keeps them.

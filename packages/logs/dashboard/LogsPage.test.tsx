@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { ModuleHostContext, forgetRemembered, type ReadState, type WaitingItem } from '@openagt/ui/module'
+import { ModuleHostContext, NO_PROJECT, forgetRemembered, type ReadState, type WaitingItem } from '@openagt/ui/module'
 import { SessionsContext, WaitingContext, fakeHost } from '@openagt/ui/module/testing'
 import type { ListedSession, SessionRow } from './sessions.js'
 
@@ -235,7 +235,7 @@ test("a run's branch keeps its ending where its column is too narrow: runs start
 })
 
 test("each run says whose it is: their picture where the project's git host knows them, else two letters; the scheduler's clock for one it started; a very old one has no mark, and its name stays in line", async () => {
-  vi.mocked(host.people).mockImplementation(async () => [{ email: 'ada@x.dev', login: 'ada', avatar: 'https://avatars.githubusercontent.com/u/1' }])
+  vi.mocked(host.call).mockImplementation(async (_projectId, name) => (name === 'people' ? { ok: true, output: [{ email: 'ada@x.dev', login: 'ada', avatar: 'https://avatars.githubusercontent.com/u/1' }] } : { ok: false, error: `nothing answers ${name}` }))
   render(inShell(ofAlpha(run('r1', 1000, { title: 'Hers', person: 'ada@x.dev' }), run('r2', 2000, { title: 'His', person: 'git@brillout.com' }), run('r3', 3000, { title: 'Very old' }), run('r4', 4000, { title: 'Sync', person: 'ada@x.dev', scheduled: 'triage' }))))
   await waitFor(() => expect(within(row('Hers')).getByRole('img', { name: 'ada@x.dev · ada' }).querySelector('img')?.getAttribute('src')).toBe('https://avatars.githubusercontent.com/u/1'))
   expect(within(row('His')).getByRole('img', { name: 'git@brillout.com' }).textContent).toBe('BR')
@@ -243,7 +243,7 @@ test("each run says whose it is: their picture where the project's git host know
   expect(within(row('Very old')).queryByRole('img')).toBeNull()
   expect(row('Very old').querySelector('span.size-5')).toBeTruthy()
   // Each person once, however many runs are theirs.
-  expect(vi.mocked(host.people).mock.calls.at(-1)).toEqual(['p1', ['ada@x.dev', 'git@brillout.com']])
+  expect(vi.mocked(host.call).mock.calls.filter(([, name]) => name === 'people').at(-1)).toEqual([NO_PROJECT, 'people', { project: 'p1', emails: ['ada@x.dev', 'git@brillout.com'] }])
 })
 
 test("a run an agent's account started shows its person with a small clock, and says both", () => {

@@ -2,10 +2,9 @@
 // memory, a host whose runs a test drives, a run's context for a step, the app a module's life is
 // told, and the host a server part's function is handed.
 import { changesOf, checkPath, isUnder, scopeKey, type Scope, type Store } from '@openagt/local-data'
-import type { InboxLine } from './agent.js'
-import { byField, type By } from './by.js'
-import type { GitAccounts } from './account.js'
+import { type InboxLine, byField, type By } from '@openagt/agent-driver'
 import type { AppContext } from './app.js'
+import { createHooks, type PackageHooks } from './loader.js'
 import type { RpcComputerHost, RpcHost } from './rpc.js'
 import type { RunFeedEvent } from './run-event.js'
 import type { RunAct, RunContext, RunHost, RunInput, RunRef, RunRequest, RunStatus, RunSummary } from './run.js'
@@ -193,7 +192,6 @@ export function fakeRun(given: Partial<RunContext> = {}): RunContext {
     prompt: '',
     options: {},
     context: [],
-    skills: [],
     env: {},
     facts: {},
     signal: new AbortController().signal,
@@ -202,26 +200,21 @@ export function fakeRun(given: Partial<RunContext> = {}): RunContext {
   }
 }
 
-/** OpenAgent's accounts for a test: none at any host. */
-const NO_ACCOUNTS: GitAccounts = {
-  hosts: async () => [],
-  mergeCommit: async () => ({ pending: false }),
-  runAs: async () => undefined,
-  people: async () => [],
-  push: async () => undefined,
+/** What a package calls its plugins through, for a test: `gives` is what the one module there gives packages, such as accounts at a git host (`fakeHooks<GitBranchesPlugin>({ 'git-branches': { accounts } })`). */
+export function fakeHooks<Gives = unknown>(gives?: NoInfer<Gives>): PackageHooks {
+  return createHooks([{ module: { name: 'test', hooks: {}, ...gives } }], { store: memoryStore() })
 }
 
 /**
  * The host a function of a module of the computer's is handed, for its server tests: settings in
- * memory, no project registered, no account at any git host nor for any remote, and a list of
+ * memory, no project registered, no module that gives anything (no account at a git host), and a list of
  * projects whose changes nobody is told of and that refuses no removal, unless `given` says otherwise.
  */
 export function computerRpcHost(given: Partial<RpcComputerHost> = {}): RpcComputerHost {
   return {
     settings: memorySettings(),
     projects: async () => [],
-    accounts: NO_ACCOUNTS,
-    gitAccess: async () => undefined,
+    hooks: fakeHooks(),
     lifecycle: { added: async () => {}, refusal: async () => undefined, removed: async () => ({ removed: [], kept: [], failed: [] }) },
     ...given,
   }
@@ -229,17 +222,17 @@ export function computerRpcHost(given: Partial<RpcComputerHost> = {}): RpcComput
 
 /**
  * The app a module's life is told (`app.lifecycle`), for its tests: no project, settings in
- * memory, never aborted, and the rest as {@link computerRpcHost}'s, with no skill given and no
- * run, unless `given` says otherwise.
+ * memory, never aborted, and the rest as {@link computerRpcHost}'s, with no run,
+ * unless `given` says otherwise.
  */
 export function fakeApp(given: Partial<AppContext> = {}): AppContext {
-  const { settings, gitAccess, lifecycle } = computerRpcHost()
-  return { projects: async () => [], settings, signal: new AbortController().signal, gitAccess, lifecycle, skills: async () => [], runs: async () => [], ...given }
+  const { settings, hooks, lifecycle } = computerRpcHost()
+  return { projects: async () => [], settings, signal: new AbortController().signal, hooks, lifecycle, runs: async () => [], ...given }
 }
 
 /**
  * The host a function of a project's module is handed, for the module's server tests: the project
- * `project` at `/work/project`, settings in memory, and no run, merge, question or account known,
+ * `project` at `/work/project`, settings in memory, and no run, question or account known,
  * every line said and every landing written down refused, and what a press did noted nowhere,
  * unless `given` says how it answers.
  */
@@ -250,7 +243,6 @@ export function rpcHost(given: Partial<RpcHost> = {}): RpcHost {
     root: '/work/project',
     project: async () => ({ id: 'project', name: 'project', dir: '/work/project' }),
     runs: async () => [],
-    mergeCommit: async () => ({ pending: false }),
     questions: async () => [],
     say: async () => {
       throw new Error('no run of this test takes a line')
@@ -260,7 +252,6 @@ export function rpcHost(given: Partial<RpcHost> = {}): RpcHost {
     },
     note: async () => {},
     pullRequestsRead: () => {},
-    modulesOn: async () => [],
     ...given,
   }
 }

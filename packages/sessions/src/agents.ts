@@ -1,4 +1,5 @@
-import { createHooks, DISTRIBUTION_ENV, loadHandedDown, type DistributionEntry, type RunAgent } from '@openagt/hooks'
+import { createHooks, DISTRIBUTION_ENV, loadHandedDown, type DistributionEntry } from '@openagt/hooks'
+import type { RunAgent } from '@openagt/agent-driver'
 
 /**
  * The coding agents a run can be on (#2394): those the modules of its distribution fill `run.agent`

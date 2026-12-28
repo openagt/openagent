@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react'
-import { continuationPrompt, type AgentCalls } from '@openagt/hooks'
+import { continuationPrompt, type AgentCalls } from '@openagt/agent-driver/browser'
 import { mountedOf, type Mounted, type MountedModules, type MountedOption } from './lib/use-modules.js'
 import type { UiMarkdownProps, UiQuestionProps, UiRender } from './module/index.js'
 

@@ -5,9 +5,9 @@
 // only the coding agent is scripted.
 import { spawn } from 'node:child_process'
 import { appendFileSync } from 'node:fs'
-import { appendInbox, promptLines, takeInbox } from '@openagt/agent-driver'
+import { appendInbox, promptLines, takeInbox, type DriverModel } from '@openagt/agent-driver'
 import { localHost, waitingPath, type LocalHostDeps, type SpawnedResume, type SpawnedRun } from '@openagt/sessions'
-import { AGENT_ID_ENV, sessionsHomeOf, type DriverModel, type ModuleDefinition, type RunHost } from '@openagt/hooks'
+import { AGENT_ID_ENV, sessionsHomeOf, type ModuleDefinition, type RunHost } from '@openagt/hooks'
 import { FAKE_RUN } from './fixture.js'
 
 /**

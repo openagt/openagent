@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { FOR_RESTART } from '@openagt/hooks'
+import { FOR_RESTART } from '@openagt/agent-driver'
 import { fakeRun } from '@openagt/hooks/testing'
 import { runPipeline, type Step } from './pipeline.js'
 

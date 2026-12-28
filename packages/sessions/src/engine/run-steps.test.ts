@@ -3,9 +3,9 @@ import { test } from 'node:test'
 import { mkdtemp, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { FakeDriver } from '@openagt/agent-driver'
+import { FakeDriver, type Driver } from '@openagt/agent-driver'
 import { findRun } from '../record-store.js'
-import type { Driver, GitRunner } from '@openagt/hooks'
+import type { GitRunner } from '@openagt/hooks'
 import type { Leg } from './leg.js'
 import { stepsOf } from './steps.js'
 import { worktreePath } from '@openagt/git-branches'
@@ -23,7 +23,7 @@ const unstarted = (started: { yes: boolean }): Driver => ({ id: 'fake', start: a
 
 test("a run's steps, in their order: its account, its project's repository, its checkout and skills, where its repos are, how it asks the person, the agent's turns, then where the work went, the record and the reclaim; a plugin's functions run where their names say", () => {
   const module = { name: 'a-plugin', plugin: { scope: 'computer', label: 'A plugin' }, hooks: {}, sessions: { end() {}, beforeAgent() {}, start() {} } } as const
-  const { work, finish } = stepsOf({ here: { standIns: {} } } as Leg, [{ module, package: '@me/a-plugin' }, { module: { name: 'does-nothing', hooks: {} } }])
+  const { work, finish } = stepsOf({ here: { standIns: {} } } as Leg, [{ module, package: '@me/a-plugin' }, { module: { name: 'does-nothing', hooks: {} } }], [])
   assert.deepEqual(work.map(step => step.name), [
     "work as the run's account",
     "work in the run's environment",

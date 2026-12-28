@@ -36,10 +36,6 @@
     "test": "tsc -p tsconfig.test.json && node ../../../scripts/test-node.mjs",
     "clean": "rm -rf dist dist-test"
   },
-  "dependencies": {
-    "@openagt/hooks": "workspace:*",
-    "yaml": "^2.5.0"
-  },
   "devDependencies": {
     "@types/node": "^20.0.0",
     "typescript": "^7.0.2"

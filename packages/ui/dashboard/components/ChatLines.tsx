@@ -1,4 +1,4 @@
-import type { By } from '@openagt/hooks'
+import type { By } from '@openagt/agent-driver/browser'
 import type { ReactNode } from 'react'
 import { ChevronRight, CircleStop } from 'lucide-react'
 import { actWords } from '../../src/client.js'

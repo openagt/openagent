@@ -5,7 +5,7 @@ import { distributionHooks, projectRefAt, runRefAt } from '../distribution-hooks
 import { SESSIONS_ID } from '../project-address.js'
 
 import type { ProjectRef, RunFacts, RunQuestion } from '@openagt/hooks'
-import type { LiveRoom, ModuleOn, RpcHost } from '@openagt/hooks/rpc'
+import type { LiveRoom, RpcHost } from '@openagt/hooks/rpc'
 import { readRunEvents, runsOf } from '../store/index.js'
 import { pendingChoices, runQuestion } from '../open-choices.js'
 import { noteOnRun, sayForModule } from '../dashboard/run-inbox.js'
@@ -58,44 +58,19 @@ async function projectModule(projectId: string, pkg: string): Promise<{ ok: true
     say: (agentId, line) => sayForModule(projectId, root, agentId, line),
     record: (agentId, facts) => recordFor(projectId, root, agentId, facts),
     note: (agentId, act) => noteOnRun(projectId, root, agentId, act),
-    modulesOn: async opts => modulesOn(await project(), opts?.every === true),
   })
   return { ok: true, server: module.server, host }
 }
 
-/** What every function is handed of this computer: its projects, and OpenAgent's accounts at the git hosts, as the modules' `account.access` answers for them. */
+/** What every function is handed of this computer: its projects. */
 const COMPUTER: ComputerHostDeps = {
   projects: async () => Promise.all((await contextProjects().list()).map(project => projectRefAt(project.id, project.path))),
-  accounts: {
-    hosts: async () => (await distributionHooks()).gitAccounts.hosts(),
-    mergeCommit: async (dir, branch, number) => (await distributionHooks()).gitAccounts.mergeCommit(dir, branch, number),
-    runAs: async (dir, login) => (await distributionHooks()).gitAccounts.runAs(dir, login),
-    people: async (dir, emails) => (await distributionHooks()).gitAccounts.people(dir, emails),
-    push: async (dir, branch) => (await distributionHooks()).gitAccounts.push(dir, branch),
-  },
 }
 
 /** The project `projectId` at `root`, as a hook is given it, read once for the call and only when asked: a session with no project is none. */
 function projectOnce(projectId: string, root: string): () => Promise<ProjectRef | undefined> {
   let project: Promise<ProjectRef | undefined> | undefined
   return () => (project ??= projectId === SESSIONS_ID ? Promise.resolve(undefined) : projectRefAt(projectId, root))
-}
-
-/**
- * The modules on in `project` (none: a session with no project), each with the skills it gives its
- * runs and whether it does something else in them; with `every`, every module of the distribution's.
- */
-async function modulesOn(project: ProjectRef | undefined, every: boolean): Promise<ModuleOn[]> {
-  const hooks = await distributionHooks()
-  const where = project ? { project } : {}
-  const [on, given] = await Promise.all([every ? hooks.modules : hooks.on(project), hooks.skills(where, { every })])
-  return on.map(module => ({
-    name: module.name,
-    label: module.plugin?.label ?? module.name,
-    plugin: module.plugin !== undefined,
-    skills: given.filter(skill => skill.module === module.name).map(skill => skill.name),
-    inRuns: 'sessions' in module,
-  }))
 }
 
 /**

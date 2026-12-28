@@ -24,9 +24,6 @@ export const INERT_HOST_SERVICES: HostServices = {
   backToPage() {},
   openSettings() {},
   settingsHref: settingsPath,
-  async people() {
-    return []
-  },
   async startRun() {
     return { ok: false, error: 'no dashboard to start a run from' }
   },

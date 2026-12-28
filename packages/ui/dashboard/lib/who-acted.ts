@@ -1,4 +1,5 @@
-import { STOPPED_ACT, type By, type RunEvent } from '@openagt/hooks'
+import { STOPPED_ACT, type RunEvent } from '@openagt/hooks'
+import type { By } from '@openagt/agent-driver/browser'
 import { isPrompt } from '../../src/client.js'
 
 // Who acted on a session, as its chat says it: a Stop's bubble names who pressed it, and when. A Stop

@@ -1,4 +1,5 @@
-import { NAME_RUNS, type AgentCalls, type DriverModel } from '@openagt/hooks'
+import { NAME_RUNS } from '@openagt/hooks'
+import type { AgentCalls, DriverModel } from '@openagt/agent-driver'
 import { distributionHooks, distributionSettings } from '../distribution-hooks.js'
 import { contextHost } from './context.js'
 

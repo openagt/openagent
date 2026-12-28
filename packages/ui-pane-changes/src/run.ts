@@ -3,7 +3,8 @@ import { hostname } from 'node:os'
 import { join } from 'node:path'
 import { changedNothing, nodeGitRunner, originDefaultBranch } from '@openagt/git-branches'
 import { sessionsHome, worksInFolder, type GitRunner } from '@openagt/hooks'
-import type { MergeLookup, RpcHost } from '@openagt/hooks/rpc'
+import { gitAccountsOf, type MergeLookup } from '@openagt/git-branches/plugin'
+import type { RpcHost } from '@openagt/hooks/rpc'
 import { readFileStatuses, type FileGitStatus } from './status.js'
 import { CONTEXT_LINES, safeRepoPath } from './confined.js'
 import { parseNumstat, readFileChanges, readFileDiff, type FileDiff } from './diff.js'
@@ -156,7 +157,7 @@ export async function resolveCopyWork(agentId: string, repo: string, git: GitRun
  * has their last commit, or, for a branch, its pull request merged at that very commit (a squash
  * leaves the branch outside the default branch; a commit made after the merge is not merged).
  */
-export async function resolveAgentWork(host: Pick<RpcHost, 'root' | 'runs' | 'mergeCommit'>, agentId: string, git: GitRunner = nodeGitRunner(), thisHost: string = hostname()): Promise<AgentWorkAt> {
+export async function resolveAgentWork(host: Pick<RpcHost, 'root' | 'runs' | 'hooks'>, agentId: string, git: GitRunner = nodeGitRunner(), thisHost: string = hostname()): Promise<AgentWorkAt> {
   const root = host.root
   const ask = asker(git, root)
   const [run] = await host.runs({ ids: [agentId] }).catch(() => [])
@@ -176,7 +177,7 @@ export async function resolveAgentWork(host: Pick<RpcHost, 'root' | 'runs' | 'me
   if (!run) return starting(ask, root, git, undefined)
   const branch = run.branch
 
-  const lookup: MergeLookup | undefined = run.pr && branch !== undefined ? await host.mergeCommit(branch, run.pr.number).catch((): MergeLookup => ({ pending: false })) : undefined
+  const lookup: MergeLookup | undefined = run.pr && branch !== undefined ? await gitAccountsOf(host.hooks).mergeCommit(root, branch, run.pr.number).catch((): MergeLookup => ({ pending: false })) : undefined
   let onBranch: AgentWorkAt | undefined
   if (branch !== undefined) {
     for (const ref of [`refs/heads/${branch}`, `refs/remotes/origin/${branch}`]) {

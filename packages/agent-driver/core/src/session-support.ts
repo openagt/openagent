@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
-import { joinParts, type DriverEvent, type DriverPromptOptions } from '@openagt/hooks'
+import { joinParts } from './told-part.js'
+import type { DriverEvent, DriverPromptOptions } from './agent.js'
 import { filesPart } from './files.js'
 
 // The pieces every driver session needs but that are not agent-specific: emitting events

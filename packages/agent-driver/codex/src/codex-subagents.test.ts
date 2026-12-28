@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { test } from 'node:test'
-import type { DriverEvent } from '@openagt/hooks'
+import type { DriverEvent } from '@openagt/agent-driver'
 import { CodexAppServerParser } from './codex-app-server.js'
 
 // Codex's sub agents (multi-agent v2's `spawn_agent`) as the app server says them, the shapes off a

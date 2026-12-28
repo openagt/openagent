@@ -3,10 +3,11 @@ import { test } from 'node:test'
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { AgentExitError, FakeDriver, type FakeDriverSession } from '@openagt/agent-driver'
+import { AgentExitError, FakeDriver, type FakeDriverSession, type Driver } from '@openagt/agent-driver'
 import { findRun } from '../record-store.js'
 import { worktreePath } from '@openagt/git-branches'
-import type { ModuleDefinition, Driver } from '@openagt/hooks'
+import type { ModuleDefinition } from '@openagt/hooks'
+import type { SkillsPlugin } from '@openagt/skills/plugin'
 import { readLiveCard } from './live-card.js'
 import { lockHolder } from './run-lock.js'
 import { runCommand } from './run.js'
@@ -168,10 +169,11 @@ test('a fresh run is named while its checkout is made, not after its agent has s
     // was asked for, which only a run that asks first gets to before its checkout is made. A run
     // that asked after its agent started would never get there, and the wait gives up.
     let namedFirst = false
-    const slow: ModuleDefinition = {
+    const slow: ModuleDefinition & SkillsPlugin = {
       name: 'slow-skills',
-      hooks: {
-        'run.skills': async () => {
+      hooks: {},
+      skills: {
+        runSkills: async () => {
           namedFirst = await Promise.race([naming.then(() => true), new Promise<boolean>(resolve => setTimeout(() => resolve(false), 5_000))])
           return []
         },

@@ -1,7 +1,7 @@
 import { pickedIds } from './events.js'
 import { actWords } from './by-words.js'
 import type { ChoiceOption, RunEvent } from '@openagt/hooks'
-import type { DriverEvent, DriverRateLimit } from '@openagt/hooks'
+import type { DriverEvent, DriverRateLimit } from '@openagt/agent-driver'
 
 // The terminal surface for the agent's event stream: render one {@link RunEvent} as one
 // human-readable line. This is the CLI's counterpart to the dashboard's read-model

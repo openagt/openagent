@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import type { AccountRotation } from '@openagt/hooks'
+import type { AccountRotation } from '@openagt/agent-driver'
 import { ClaudeCodeDriver, type ClaudeCodeDriverOptions } from './claude-code.js'
 import module, { claudeCodeAgent } from './module.js'
 

@@ -6,7 +6,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
 import { handleScreenRequest, kept, screenCallAddress, SCREEN_PREFIX, type ScreenOf } from './screen.js'
-import { eventsOf, type AnyDiaryLine } from '@openagt/agent-driver'
+import type { AnyDiaryLine } from '@openagt/agent-driver'
+import { eventsOf } from '@openagt/sessions'
 import { liveScreen } from '../screens.js'
 
 // A screen as a command of the agent's serves it (a browser's process), faked: `/stream` writes

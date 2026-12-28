@@ -1,5 +1,6 @@
 import { keepImage } from '@openagt/agent-driver'
 import { errorMessage, nodeGitRunner } from '@openagt/git-branches'
+import { gitAccountsOf, type HostPerson } from '@openagt/git-branches/plugin'
 import { act, live, read, type RpcHost } from '@openagt/hooks/rpc'
 import { dataScopeAt } from '@openagt/hooks'
 import { dataDir, writeData } from '@openagt/local-data'
@@ -36,6 +37,9 @@ const isAgentId = (value: unknown): value is string => typeof value === 'string'
 
 /** The project's data: its directory in the person's folder. */
 const dataOf = async (host: RpcHost): Promise<string> => dataDir(await dataScopeAt(host.root, nodeGitRunner()))
+
+/** The accounts behind these commit emails at the project's git host, each with its picture: an email the host knows nobody for is left out. */
+export const people = read(async (host, { emails }: { emails: string[] }): Promise<HostPerson[]> => (Array.isArray(emails) ? gitAccountsOf(host.hooks).people(host.root, emails.filter(email => typeof email === 'string')) : []))
 
 /** Every design of the project, the newest first. */
 export const list = read(async (host): Promise<DesignRead[]> => readDesigns(await dataOf(host)))

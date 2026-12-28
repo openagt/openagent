@@ -3,7 +3,7 @@ import { lstat, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/pr
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import type { DriverQuota } from '@openagt/hooks'
+import type { DriverQuota } from '@openagt/agent-driver'
 import type { MintOptions } from './claude-login.js'
 import { claudeAccountsDir } from './claude-accounts.js'
 import { claudeUsagePath, keepClaudeReading } from './claude-code-quota.js'

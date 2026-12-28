@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process'
-import type { DriverFix, DriverReadiness } from '@openagt/hooks'
+import type { DriverFix, DriverReadiness } from './agent.js'
 
 /**
  * Whether a coding agent's CLI can start a session at all, asked before a run spends a checkout

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Bot, ChevronDown, Gauge, Shrink, Sparkles, UserRound, Users } from 'lucide-react'
-import { DEFAULT_CONTEXT_CAP, agentOver, capWords, capsUnder, holdsFullWindow, profileAgentOver, type AgentDriverOptions, type AgentPicks, type ContextPick, type DriverEffort, type ProfileAgentOptions, type RunOptions } from '@openagt/hooks'
+import { DEFAULT_CONTEXT_CAP, agentOver, capWords, capsUnder, holdsFullWindow, profileAgentOver, type AgentDriverOptions, type AgentPicks, type ContextPick, type ProfileAgentOptions, type RunOptions } from '@openagt/hooks'
+import type { DriverEffort } from '@openagt/agent-driver/browser'
 import {
   MenuTick,
   DropdownMenu,

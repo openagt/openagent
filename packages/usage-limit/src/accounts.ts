@@ -1,5 +1,5 @@
 import { QUOTA_WEEK_MS, quotaBoundaryStatus, quotaHeadroom } from './quota-boundary.js'
-import type { DriverQuota, DriverQuotaWindow, DriverRateWindow, AgentAccount } from '@openagt/hooks'
+import type { DriverQuota, DriverQuotaWindow, DriverRateWindow, AgentAccount } from '@openagt/agent-driver'
 
 // Unattended work on the accounts of one agent: it starts when any account is under the line,
 // and on that one. How an account's windows are read is the agent's: Claude's own login live,

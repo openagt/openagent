@@ -4,11 +4,11 @@ import { spawn } from 'node:child_process'
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { logCardFile, appendInbox, takeInbox } from '@openagt/agent-driver'
+import { logCardFile, appendInbox, takeInbox, type InboxLine, type DriverReadiness } from '@openagt/agent-driver'
 import { patchRun, readDiary } from '../record-store.js'
 import { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV } from './names.js'
 import { publishedBase, sessionFolder, worktreePath } from '@openagt/git-branches'
-import { sessionsHome, LOCAL_HOST, NAME_RUNS, PROFILES, type ProjectRef, type RunHost, type RunReadiness, type RunSummary, type InboxLine } from '@openagt/hooks'
+import { sessionsHome, LOCAL_HOST, NAME_RUNS, PROFILES, type ProjectRef, type RunHost, type RunSummary } from '@openagt/hooks'
 import { localHost, handWhileWorking, type LocalHostDeps } from './host.js'
 import { inboxPath, liveDir } from './live-card.js'
 import { waitingPath } from './run-lock.js'
@@ -23,7 +23,7 @@ import { memorySettings } from '@openagt/hooks/testing'
 // person says to a run reaching it or resuming it, a Stop's signal, the runs it lists, and where a
 // run's work is.
 
-const NOTHING_WRONG: RunReadiness = { problems: [], warnings: [] }
+const NOTHING_WRONG: DriverReadiness = { problems: [], warnings: [] }
 const HERE = 'this-box'
 
 function host(deps: LocalHostDeps = {}): { host: RunHost; runs: SpawnedRun[]; resumes: SpawnedResume[] } {

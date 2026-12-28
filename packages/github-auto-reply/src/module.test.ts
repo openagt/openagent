@@ -15,6 +15,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createHooks, type AppContext, type ProjectRef, type RunContext } from '@openagt/hooks'
 import { memoryStore } from '@openagt/hooks/testing'
+import { skillsOf } from '@openagt/skills/plugin'
 
 /** This OpenAgent's people, whom an `@` names. */
 const people = async () => ['suleimansh']
@@ -27,7 +28,7 @@ test('its check runs the command OpenAgent ships, by name, never npx: the packag
   assert.equal(when, 'github-auto-reply replies --since "$SWITCHED_ON"')
   const manifest = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8')) as { bin: Record<string, string> }
   assert.ok(manifest.bin['github-auto-reply'], 'the command is this package\'s')
-  const given = await replies.hooks['run.skills']!({ options: {} })
+  const given = await replies.skills.runSkills!({ options: {} })
   // One row answers both calls and new issues (#3024): no answer-issue row of its own.
   assert.deepEqual(given.map(one => ({ name: one.name, command: one.command, dir: fileURLToPath(one.dir) })), [{ name: 'reply', command: 'github-auto-reply', dir: fileURLToPath(new URL('../', import.meta.url)) }])
   assert.deepEqual(replies.plugin?.needs, ['scheduled-agents'])
@@ -200,7 +201,7 @@ test("#2770: a run woken by the reply row of another project, in its own project
   // The resume of release-me's reply row names the plugin its skill is: the leg goes with it.
   assert.equal(readRunLine(resumeArgs({ id, text: '/reply', row: 'reply', plugin: replies.name }).slice(1)).values.plugin, 'github-auto-reply')
   const options = withPlugin({}, replies.name)
-  assert.deepEqual((await hooks.skills({ project: app, options })).map(skill => [skill.name, skill.command]), [['reply', 'github-auto-reply']], 'its command on the PATH')
+  assert.deepEqual((await skillsOf(hooks, { project: app, options })).map(skill => [skill.name, skill.command]), [['reply', 'github-auto-reply']], 'its command on the PATH')
   const leg = { id, project: app, options, env: {}, context: [], resume: { text: '/reply' } } as unknown as RunContext
   for (const module of await hooks.on<SessionPlugin>(app, options)) await module.sessions?.beforeAgent?.(leg)
   assert.equal(leg.env[OWED_ENV], owedPath(app.dir, id), "its owed list, in its own project's, where the check writes it")

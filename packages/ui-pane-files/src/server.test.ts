@@ -22,7 +22,6 @@ const host = (runs: Record<string, Partial<RunSummary>> = {}): RpcHost =>
   settings: SETTINGS,
   root,
   runs: async wanted => (wanted?.ids ?? []).flatMap(id => (runs[id] ? [runSummary({ id, ...runs[id] })] : [])),
-  mergeCommit: async () => ({ pending: false }),
 })
 /** A call of function `name`, with an input as a page may send it: anything. */
 const read = (name: 'project' | 'tree' | 'content' | 'copies', input: Record<string, unknown>, runs?: Record<string, Partial<RunSummary>>) => server[name](host(runs), input as never)

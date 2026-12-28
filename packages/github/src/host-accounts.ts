@@ -1,5 +1,6 @@
 import { homedir } from 'node:os'
-import { callerNow, type HostAccounts } from '@openagt/hooks'
+import type { HostAccounts } from '@openagt/git-branches/plugin'
+import { callerNow } from '@openagt/hooks'
 import { HOST } from './accounts.js'
 import { readAccounts, runCli, type CliDeps, type GithubAccounts } from './cli.js'
 import { accountsFor } from './team.js'

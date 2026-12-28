@@ -43,7 +43,13 @@ const { SidebarLog } = await import('./SidebarLog.js')
 
 /** The git host's accounts behind the people of the rows. */
 const onPeople = vi.fn(async (_projectId: string, _emails: string[]) => [] as { email: string; login: string; avatar?: string }[])
-const host = fakeHost('@openagt/logs', { people: onPeople })
+const host = fakeHost('@openagt/logs', {
+  call: async (_place, name, input) => {
+    if (name !== 'people') return { ok: false, error: `nothing answers ${name}` }
+    const { project, emails } = input as { project: string; emails: string[] }
+    return { ok: true, output: await onPeople(project, emails) }
+  },
+})
 
 afterEach(() => {
   cleanup()
