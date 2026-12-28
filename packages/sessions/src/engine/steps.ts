@@ -13,7 +13,6 @@ import type { EarlierLeg, Leg } from './leg.js'
 import { hideLiveDir, inboxPath, liveDir, readLiveCard, readLiveDiary } from './live-card.js'
 import { agentAsked, forReaders, markerCard, recordBranchGone, recordRun, writeMarker } from './records.js'
 import { detailOf, effortOf, modelOf, sessionTurns } from './session.js'
-import { pausedFor } from './paused-for.js'
 import type { Step, Steps } from './pipeline.js'
 import type { SessionPlugin } from '../plugin.js'
 
@@ -228,7 +227,7 @@ async function saveRecord(ctx: RunContext, leg: Leg): Promise<void> {
   const card = kept ?? { ...leg.card, status: end.status, endedAt: here.clock(), ...where, ...(keeps ? { caller: { ...leg.card.caller, ...callerFacts } } : {}) }
   const detail = detailOf(end)
   // A pause is OpenAgent's: the ended line says why it paused the run, as the session's own does.
-  const by = end.status === 'paused' ? await pausedFor(leg.repo, leg.id) : undefined
+  const by = end.status === 'paused' ? ({ openagent: 'restart' } as const) : undefined
   diary ??= [...(leg.earlier?.diary ?? []), { kind: 'ended', status: end.status, ...(detail !== undefined ? { detail } : {}), ...(by !== undefined ? { by } : {}), at: card.endedAt ?? here.clock() }]
   await leg.marking
   const recorded = await recordRun(leg.repo, card, diary, here.logs)

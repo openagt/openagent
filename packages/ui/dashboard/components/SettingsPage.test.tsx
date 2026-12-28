@@ -306,7 +306,7 @@ describe('the Settings list', () => {
     expect(marks(row('Updates: 9f2e1a4 (main), 1 update out'))).toEqual(['1', false, false])
     rerender(list({ ...none, updating: true }))
     expect(marks(row('Updates: Updating OpenAgent'))).toEqual([undefined, false, true])
-    expect(row('Updates: Updating OpenAgent').querySelector('[title]')?.getAttribute('title')).toBe('Updating OpenAgent: the sessions are paused and go on by themselves')
+    expect(row('Updates: Updating OpenAgent').querySelector('[title]')?.getAttribute('title')).toBe('Updating OpenAgent: the sessions at work go on meanwhile')
     // Updated and not seen yet is the gear's dot alone: the row says what runs, and that it is the newest.
     rerender(list({ ...none, version: 'main', upToDate: true, updated: { from: 'aaaa1111aaaa', to: 'bbbb2222bbbb' } }))
     expect(marks(row('Updates: main, up to date'))).toEqual([undefined, true, false])

@@ -189,7 +189,7 @@ test('an install from npm: the card says to update to the release out, the versi
   for (const name of ['0.69.7', '0.69.6']) expect(within(status).getByRole('link', { name }).getAttribute('href')).toBe(releases)
   expect(screen.getByText('npm releases')).toBeTruthy()
   expect(screen.getByText('Installed from npm on this computer')).toBeTruthy()
-  expect(screen.getByText('Installs each new release once it is out, then starts again into it. Waits while a session works, 30 minutes at most.')).toBeTruthy()
+  expect(screen.getByText('Installs each new release once it is out, then starts again into it.')).toBeTruthy()
 })
 
 test('an install from npm up to date: the card says the version that runs and when it was released', async () => {
@@ -256,7 +256,7 @@ test('the owner switches updating automatically, off until then', async () => {
   update.setUpdateAutomatically.mockResolvedValue(undefined)
   inTeam({ on: false })
   const toggle = await screen.findByRole('switch', { name: 'Update automatically' })
-  expect(screen.getByText('Builds each new commit of main once it lands, then starts again into it. Waits while a session works, 30 minutes at most.')).toBeTruthy()
+  expect(screen.getByText('Builds each new commit of main once it lands, then starts again into it.')).toBeTruthy()
   expect(toggle.getAttribute('aria-checked')).toBe('false')
   fireEvent.click(toggle)
   expect(update.setUpdateAutomatically).toHaveBeenCalledWith(true)
@@ -293,21 +293,15 @@ describe('when OpenAgent next updates automatically (#3216)', () => {
   const inMinutes = (minutes: number): string => new Date(Date.now() + minutes * 60_000 + 30_000).toISOString()
   const read = (state: object, next: object = { at: inMinutes(3) }): void => void update.onOpenAgentUpdate.mockResolvedValue({ from: 'checkout', running: COMMIT, state, next })
 
-  test('an update out: in how long, the moment itself in the tooltip; one that waits for a session, once none works and when at the latest', async () => {
+  test('an update out: in how long, the moment itself in the tooltip', async () => {
     update.onUpdateAutomatically.mockResolvedValue(true)
     const at = inMinutes(3)
     read(available, { at })
     inTeam({ on: false })
     const status = await card('Update to fedcba9 (main)')
-    await says(status, 'Updates automatically in 3m, later if a session works')
+    await says(status, 'Updates automatically in 3m')
     expect(within(status).getByText('in 3m').getAttribute('datetime')).toBe(at)
     expect(within(status).getByText('in 3m').title).toBe(new Date(at).toLocaleString())
-    cleanup()
-    forgetRemembered()
-
-    read(available, { at: inMinutes(23), waits: true })
-    inTeam({ on: false })
-    await says(await card('Update to fedcba9 (main)'), 'Updates automatically once no session works, in 23m at the latest')
   })
 
   test('up to date, or after a failure: when it next checks; a teammate reads it too', async () => {
@@ -390,7 +384,7 @@ describe('the branch a checkout follows (#2855)', () => {
     expect(screen.getByText((_, element) => element?.tagName === 'SPAN' && element.textContent === 'GitHub branch agent-secure-mode')).toBeTruthy()
     expect(screen.queryByRole('textbox', { name: 'Branch' })).toBeNull()
     expect(screen.getByText(/A branch may change what OpenAgent keeps/)).toBeTruthy()
-    expect(screen.getByText('Builds each new commit of agent-secure-mode once it lands, then starts again into it. Waits while a session works, 30 minutes at most.')).toBeTruthy()
+    expect(screen.getByText('Builds each new commit of agent-secure-mode once it lands, then starts again into it.')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Follow main' }))
     expect(update.followUpdateBranch).toHaveBeenLastCalledWith('main')
     expect(await screen.findByText('GitHub main')).toBeTruthy()
@@ -454,7 +448,7 @@ describe('whether this page runs the build OpenAgent serves (#2637)', () => {
     update.onOpenAgentUpdate.mockResolvedValue({ from: 'checkout', running: COMMIT, state: { step: 'restarting', to: NEXT } })
     inTeam({ on: false })
     await card('Updating to fedcba9 (main)')
-    expect(screen.getByText('Starting again: the sessions pause, and go on by themselves')).toBeTruthy()
+    expect(screen.getByText('Starting again: the sessions at work go on meanwhile')).toBeTruthy()
     expect(reload).not.toHaveBeenCalled()
     act(() => heardBuild('bbbb2222'))
     expect(reload).toHaveBeenCalledOnce()

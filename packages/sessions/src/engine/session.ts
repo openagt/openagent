@@ -13,7 +13,6 @@ import { publishChange, type Publish } from './records.js'
 import { namesNoWork, itemsToName, nameRun, type NamedFrom } from './title.js'
 import { Told } from './told.js'
 import { fromLine } from './who.js'
-import { pausedFor } from './paused-for.js'
 
 /**
  * The agent's session: its turns from the first prompt this process sends to the end of the last
@@ -338,8 +337,8 @@ export async function sessionTurns(leg: Leg, { workspace, own }: { workspace: st
       if (!live) break
       // The ended line leaves out a reason the diary already holds: the agent's error line, written
       // just before its process exited, says it, so the ended line says only that the agent exited.
-      // A pause is OpenAgent's: its log says why it paused the run.
-      await live.end(end.status, end.status === 'failed' && failure instanceof AgentExitError ? failure.exit : detailOf(end), end.status === 'paused' ? await pausedFor(leg.repo, leg.id) : undefined)
+      // A pause is OpenAgent's: the run's log says so.
+      await live.end(end.status, end.status === 'failed' && failure instanceof AgentExitError ? failure.exit : detailOf(end), end.status === 'paused' ? { openagent: 'restart' } : undefined)
       await live.settled()
 
       // The card says ended now, so a line written from here on goes to the project's resume

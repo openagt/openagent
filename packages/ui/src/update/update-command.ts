@@ -59,7 +59,7 @@ function said(state: UpdateStep, followed: Followed, opts: Pick<UpdateCommandOpt
       opts.out(!checkout ? '◆ Up to date: OpenAgent runs the latest release.' : branch === 'main' ? "◆ Up to date: OpenAgent runs GitHub's main." : `◆ Up to date: OpenAgent runs the branch ${branch} of GitHub.`)
       return 0
     case 'restarting':
-      opts.out(`◆ ${ready} ${short(state.to)}. OpenAgent starts again into it: the sessions working now pause, and go on by themselves once it is back.`)
+      opts.out(`◆ ${ready} ${short(state.to)}. OpenAgent starts again into it: the sessions working now go on meanwhile.`)
       return 0
     case 'built':
       opts.out(`◆ ${ready} ${short(state.to)}. ${running ? 'This dashboard was not started by its launcher: start it again to run it.' : 'The next start of OpenAgent runs it.'}`)

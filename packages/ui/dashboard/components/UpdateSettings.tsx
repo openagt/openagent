@@ -143,8 +143,8 @@ export function UpdateSettings() {
           description={
             ownersOnly ??
             (checkout
-              ? `Builds each new commit of ${branch} once it lands, then starts again into it. Waits while a session works, 30 minutes at most.`
-              : 'Installs each new release once it is out, then starts again into it. Waits while a session works, 30 minutes at most.')
+              ? `Builds each new commit of ${branch} once it lands, then starts again into it.`
+              : 'Installs each new release once it is out, then starts again into it.')
           }
           checked={auto}
           disabled={!owner || busy}
@@ -304,7 +304,7 @@ function statusOf(update: OpenAgentUpdate, list: UpdateList | null | undefined, 
     case 'building':
       return { ...busy, title: <>Updating to {target(state.to)}</>, line: `${checkout ? 'Building' : 'Installing'}… ${formatElapsed(now - Date.parse(state.since))}` }
     case 'restarting':
-      return { ...busy, title: <>Updating to {target(state.to)}</>, line: 'Starting again: the sessions pause, and go on by themselves' }
+      return { ...busy, title: <>Updating to {target(state.to)}</>, line: 'Starting again: the sessions at work go on meanwhile' }
     case 'built':
       return { icon: CheckCircle2, tone: 'text-info', title: <>{target(state.to)} is ready</>, line: 'This OpenAgent was not started by its launcher: its next start runs it', press: 'check' }
     case 'failed':
@@ -335,14 +335,7 @@ function NextAutomatic({ update: { state, next }, now }: { update: OpenAgentUpda
       {ms > 0 ? `in ${formatDuration(ms)}` : 'now'}
     </time>
   )
-  const when = next.waits ? <>once no session works, {time} at the latest</> : time
-  if (state.step !== 'available') return <>Updates automatically: next check {when}</>
-  return (
-    <>
-      Updates automatically {when}
-      {!next.waits && ', later if a session works'}
-    </>
-  )
+  return state.step === 'available' ? <>Updates automatically {time}</> : <>Updates automatically: next check {time}</>
 }
 
 /** Where the update stands, on a card: its icon, its words, a grey line, and the one press that fits, Check again over how long ago it looked ("Checked 20s ago") and saying "Checking…" while the page looks; a failure with the end of its log. `ownersOnly`, the words set when the viewer is a teammate: Update now and Try again are held back for Check again, and the card says who updates. `auto`, OpenAgent updates automatically: the card says when it next does. */

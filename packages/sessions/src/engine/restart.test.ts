@@ -10,7 +10,6 @@ import { findRun, readDiary } from '../record-store.js'
 import { inboxPath } from './live-card.js'
 import { recordRun, runnerMark } from './records.js'
 import { listenForPause, pausable, PAUSE_SIGNAL, resumePaused } from './restart.js'
-import { updatedPath } from './paused-for.js'
 import { waitingPath } from './run-lock.js'
 import { resumeRun, runCommand } from './run.js'
 import { PAUSED_DETAIL } from './session.js'
@@ -95,20 +94,18 @@ test('a pause stops the turn where it is: the run recorded paused, not stopped, 
   }
 })
 
-test("a run an update paused before its agent's first turn goes on with its own prompt, from whoever gave it: no line says OpenAgent restarted, and its log says the update paused it", async () => {
+test("a run paused before its agent's first turn goes on with its own prompt, from whoever gave it: no line says OpenAgent restarted, and its log says OpenAgent paused it to start again", async () => {
   // Session 2026-12-10T16-01-02-132Z: `/update-tickets`, paused before its first turn, went on with the restart line
   // joined to its command, sent as OpenAgent's, and its paused end named no one, so the chat showed the stop.
   const repo = await testRepo()
   try {
     const id = '2026-12-10T16-01-02-132Z'
-    await mkdir(dirname(updatedPath(repo, id)), { recursive: true })
-    await writeFile(updatedPath(repo, id), '')
     // The pause comes as the run begins: its leg is paused before any of its steps.
     process.kill(process.pid, PAUSE_SIGNAL)
     await new Promise(resolve => setTimeout(resolve, 100))
     const first = await runCommand(repo, { id, prompt: '/update-tickets', row: 'update-tickets', model: 'opus', driver: new FakeDriver({ turns: [] }), now: () => NOW, ...testRun() })
     assert.equal(first.status, 'paused')
-    assert.deepEqual(await readUntimedDiary(repo, id), [{ kind: 'ended', status: 'paused', detail: PAUSED_DETAIL, by: { openagent: 'update' } }], 'its agent never had a turn, and the update paused it')
+    assert.deepEqual(await readUntimedDiary(repo, id), [{ kind: 'ended', status: 'paused', detail: PAUSED_DETAIL, by: { openagent: 'restart' } }], 'its agent never had a turn, and OpenAgent paused it')
     const scheduler = { openagent: 'scheduler', row: 'update-tickets' }
     const parked = await takeInbox(waitingPath(repo, id))
     assert.deepEqual(parked, [{ kind: 'message', text: '/update-tickets', by: scheduler }], 'its own prompt waits, alone')
@@ -208,7 +205,7 @@ function naming(name: (opts: DriverStartOptions, prompt: string) => Promise<stri
   }
 }
 
-test('a bare command an update paused in its first turn is named from the report of the leg that goes on with the work, once', async () => {
+test('a bare command paused in its first turn is named from the report of the leg that goes on with the work, once', async () => {
   // Session 2026-12-08T15-31-51-230Z: `/work-queue` paused a minute in, went on after the update, built the
   // fix and opened its pull request, and was still called "/work-queue": only its first leg named from a report.
   const repo = await testRepo()

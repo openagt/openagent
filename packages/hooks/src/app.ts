@@ -1,5 +1,4 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import type { UpdatedCommits } from '@openagt/agent-driver'
 import type { PackageHooks } from './loader.js'
 import type { ProjectRef } from './project.js'
 import type { PullRequestRead, RunOptions, RunQuestion, RunSummary } from './run.js'
@@ -72,11 +71,10 @@ export interface AppStart {
   url: string
 }
 
-/** How the app stops: for good, or to start again (#2452). */
+/** How the app stops. */
 export interface AppStopping {
-  restart: boolean
-  /** It starts again because it was updated, from and to these commits, as far as it knows them: a restart said to the runs it pauses as an update. */
-  updated?: UpdatedCommits
+  /** What works pauses where it can go on, and goes on once the app is back (#2452): its service stops, maybe with the computer. */
+  pause: boolean
 }
 
 /** The app's life, for a module that does work of its own: its timers, its own process. */
@@ -89,8 +87,8 @@ export interface AppLifecycle {
   started?(app: AppContext): void | Promise<void>
   /**
    * The app is stopping, or the plugin was switched off: called for the modules that were started,
-   * the last started first. With `restart`, the app stops to start again (an update, its service's
-   * stop): what works pauses where it can go on, and goes on once the app is back (#2452).
+   * the last started first. Without `pause`, what works outside the app's process goes on
+   * without it, also while the app starts again into an update (#3244).
    */
   stopping?(how?: AppStopping): void | Promise<void>
   /**

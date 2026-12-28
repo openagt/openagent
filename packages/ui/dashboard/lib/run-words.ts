@@ -36,8 +36,8 @@ const RUN_STATES: Record<string, RunState> = {
   // Done, and a pull request of it merged: the same word, its mark filled.
   landed: { word: 'done', said: 'done', cell: 'landed', tone: QUIET, line: QUIET },
   stopped: { word: 'stopped', said: 'stopped', cell: 'stopped', tone: QUIET, line: QUIET },
-  // Paused while OpenAgent restarts (an update): it goes on by itself once OpenAgent is back.
-  paused: { word: 'paused for update', said: 'paused while OpenAgent restarts', cell: 'queued', tone: QUIET, line: QUIET },
+  // Paused while OpenAgent restarts (its service's stop): it goes on by itself once OpenAgent is back.
+  paused: { word: 'paused for restart', said: 'paused while OpenAgent restarts', cell: 'queued', tone: QUIET, line: QUIET },
   failed: { word: 'failed', said: 'failed', cell: 'failed', tone: 'text-danger', line: 'text-danger' },
 }
 
@@ -99,7 +99,7 @@ export const STATE_GROUPS = ['Waiting', 'Working', 'Done'] as const
 /**
  * The group of {@link STATE_GROUPS} a run stands in, given what waits on the person for it: one that
  * waits by the rule of its mark ({@link runState}) is waiting, also when its agent is done or still
- * at work; one that failed or was stopped is done too; one paused for an update goes on by itself.
+ * at work; one that failed or was stopped is done too; one paused for a restart goes on by itself.
  */
 export function stateGroupOf(run: { status: string }, need?: Need | undefined): (typeof STATE_GROUPS)[number] {
   if (['waiting', 'unlanded'].includes(runState(run, need).state)) return 'Waiting'

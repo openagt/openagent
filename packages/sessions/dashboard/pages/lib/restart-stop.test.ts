@@ -2,6 +2,9 @@ import { describe, expect, test } from 'vitest'
 import { restartedPrompt, type RunEvent } from '@openagt/hooks'
 import { restartEnded, restartSaid, restartStops, restartTitle, wentOnFrom, type RestartStop } from './restart-stop.js'
 
+/** What a session paused by an update was told, in the logs of when updates paused them (until #3244). */
+const updatedPrompt = (cutOff: string[]): string => restartedPrompt(cutOff).replace('OpenAgent restarted', 'OpenAgent restarted (it was updated)')
+
 const prompt = (text: string, at?: string): RunEvent => ({ kind: 'driver', event: { type: 'start', prompt: text }, ...(at !== undefined ? { at } : {}) })
 const FROM = 'b429fa098393e8369e5735ae3f767d8c0a063027'
 const TO = 'f8c9db516590c68ca548d5fc22b003349a238f92'
@@ -33,7 +36,7 @@ describe("OpenAgent's stop to start again, as the chat's card says it", () => {
     expect(before.stops.size).toBe(0)
     expect([...before.said]).toEqual([paused])
 
-    const back = prompt(restartedPrompt(['pnpm test'], true), '2026-12-09T15:34:54.000Z')
+    const back = prompt(updatedPrompt(['pnpm test']), '2026-12-09T15:34:54.000Z')
     const after = restartStops([prompt('fix the parser'), paused, back])
     expect(after.stops.size).toBe(0)
     expect([...after.said]).toEqual([paused, back])
@@ -76,7 +79,7 @@ describe("OpenAgent's stop to start again, as the chat's card says it", () => {
   })
 
   test("the prompt OpenAgent went on with is the one whose turn continues the stopped one's", () => {
-    expect(wentOnFrom(prompt(restartedPrompt([], true)))).toBe(true)
+    expect(wentOnFrom(prompt(updatedPrompt([])))).toBe(true)
     expect(wentOnFrom(prompt('fix the parser'))).toBe(false)
     expect(wentOnFrom(undefined)).toBe(false)
   })

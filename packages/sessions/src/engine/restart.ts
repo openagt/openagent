@@ -1,16 +1,15 @@
-import { rm, writeFile } from 'node:fs/promises'
 import { hostname } from 'node:os'
 import { restartedPrompt } from '@openagt/hooks'
-import { appendInbox, promptLines, takeInbox, type AnyDiaryLine, isPidAlive, FOR_RESTART, type InboxLine, type PromptLine, type UpdatedCommits } from '@openagt/agent-driver'
+import { appendInbox, promptLines, takeInbox, type AnyDiaryLine, isPidAlive, FOR_RESTART, type InboxLine, type PromptLine } from '@openagt/agent-driver'
 import { listRuns } from '../record-store.js'
 import { lockHolder, runsAlive, waitingPath } from './run-lock.js'
-import { pausedFor, updatedPath } from './paused-for.js'
 import { runnerMark } from './records.js'
 import { detachResume } from './runner.js'
 
 /**
- * The runs of this computer across an OpenAgent restart (#2452): an update, or the service's stop.
- * As the app stops to start again, each working run is told to pause (a signal of its own to the
+ * The runs of this computer across a stop of OpenAgent's service (#2452), which comes too as the
+ * computer goes down. An update pauses none: its runs go on, and the new OpenAgent finds them by
+ * their files (#3244, `across-updates.test.ts`). As the app stops, each working run is told to pause (a signal of its own to the
  * run's process): its agent's turn is interrupted where it is, as a Stop does, and its process ends
  * with the agent's, also when the agent only waits on work in the background; the run is recorded
  * `paused`, and keeps its checkout. What was said to it that the agent had not read waits for it,
@@ -57,8 +56,7 @@ export function pausable(stop: AbortController): () => void {
 }
 
 /**
- * A paused run's waiting file: the line that OpenAgent restarted first, saying whether an update
- * was why and naming `cutOff`, what its agent was still running then ({@link restartedPrompt});
+ * A paused run's waiting file: the line that OpenAgent restarted first, naming `cutOff`, what its agent was still running then ({@link restartedPrompt});
  * then `lines`, the messages and answers that reached the run and its agent never read, then
  * whatever waited already. `untaken`: the run's own prompt, when its agent never took it. It waits
  * first, from whoever gave it, in place of the restart's line: no turn of the agent's was cut
@@ -67,10 +65,8 @@ export function pausable(stop: AbortController): () => void {
 export async function parkForRestart(repo: string, id: string, lines: readonly InboxLine[], cutOff: readonly string[] = [], untaken?: PromptLine): Promise<void> {
   const waiting = waitingPath(repo, id)
   const before = await takeInbox(waiting)
-  const by = await pausedFor(repo, id)
-  await rm(updatedPath(repo, id), { force: true })
-  // OpenAgent's own line: the run's log says it goes on by OpenAgent, for whatever paused it, and an update's commits.
-  const first: PromptLine = untaken ?? { kind: 'message', text: restartedPrompt(cutOff, by.openagent === 'update'), by }
+  // OpenAgent's own line: the run's log says it goes on by OpenAgent.
+  const first: PromptLine = untaken ?? { kind: 'message', text: restartedPrompt(cutOff), by: { openagent: 'restart' } }
   for (const line of [first, ...promptLines(lines), ...before]) await appendInbox(waiting, line)
 }
 
@@ -91,8 +87,6 @@ export function cutOffIn(diary: readonly AnyDiaryLine[]): string[] {
 }
 
 export interface PauseDeps {
-  /** An update is why the app restarts, from and to these commits: the runs say so as they go on. */
-  updated?: UpdatedCommits
   isAlive?: (pid: number) => boolean
   kill?: (pid: number, signal: NodeJS.Signals) => void
   waitMs?: number
@@ -102,8 +96,7 @@ export interface PauseDeps {
 
 /**
  * Pause every run at work in `dirs` (the projects' folders and the sessions home) and wait, up to
- * {@link PAUSE_WAIT_MS}, for their processes to end: the processes told, by pid, each told first
- * whether an update is why. One still at work past the wait is left as it is.
+ * {@link PAUSE_WAIT_MS}, for their processes to end: the processes told, by pid, by a signal. One still at work past the wait is left as it is.
  */
 export async function pauseRuns(dirs: readonly string[], deps: PauseDeps = {}): Promise<number[]> {
   const isAlive = deps.isAlive ?? isPidAlive
@@ -114,8 +107,6 @@ export async function pauseRuns(dirs: readonly string[], deps: PauseDeps = {}): 
       const pid = await lockHolder(dir, id, isAlive)
       if (pid === undefined || pid === process.pid) continue
       try {
-        // Said or not, the run pauses: a reason that cannot be written leaves it a restart alone.
-        await (deps.updated ? writeFile(updatedPath(dir, id), JSON.stringify(deps.updated)) : rm(updatedPath(dir, id), { force: true })).catch(() => undefined)
         kill(pid, PAUSE_SIGNAL)
         told.push(pid)
       } catch {
