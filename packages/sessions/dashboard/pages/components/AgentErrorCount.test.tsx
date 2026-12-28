@@ -1,4 +1,4 @@
-import type { RunEvent } from '@openagt/hooks'
+import type { RunEvent } from '../../../src/log/run-event.js'
 import { afterEach, describe, expect, test } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
 import { AgentErrorCount } from './AgentErrorCount.js'

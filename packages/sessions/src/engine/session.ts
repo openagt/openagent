@@ -3,10 +3,11 @@ import { givenAccount, givenAgent, givenContext, givenRepos, pickedFrom, type Ag
 import { waitingPath } from './run-lock.js'
 import { watch } from 'node:fs'
 import { join } from 'node:path'
-import { capWords, contextCapOf, sessionsHome, type ContextPick } from '@openagt/hooks'
+import { sessionsHome, type ContextPick } from '@openagt/hooks'
+import { capWords, contextCapOf } from '../context-cap.js'
 import { addSessionRepos, agentBranchName, errorMessage, foundCopies, sessionFolder, type SessionRepo } from '@openagt/git-branches'
 import { copiesLine } from '@openagt/projects'
-import type { RunAsking, RunOutcome } from '@openagt/hooks'
+import type { RunAsking, RunOutcome } from '../plugin.js'
 import type { Leg } from './leg.js'
 import { inboxPath } from './live-card.js'
 import { publishChange, type Publish } from './records.js'
@@ -643,7 +644,7 @@ function runRepos(leg: Leg, session: DriverSession | undefined, copies: Copies |
           const have = leg.mark.repos ?? []
           const given = await addSessionRepos(home, leg.id, have, folders, leg.here.git)
           if (given.repos.length > have.length) await keep(given.repos)
-          return given.made.length > 0 ? copiesLine(given.path, agentBranchName(leg.id), given.made) : undefined
+          return given.made.length > 0 ? copiesLine({ folder: given.path, branch: agentBranchName(leg.id), made: given.made }) : undefined
         } catch (err) {
           return `Context: ${folders.join(', ')} could not be copied into this session: ${errorMessage(err)}`
         }

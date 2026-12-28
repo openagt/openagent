@@ -1,4 +1,4 @@
-import type { RunEvent } from '@openagt/hooks'
+import type { RunEvent } from '../../../src/log/run-event.js'
 
 // A run's subagents are the ones its coding agent started inside its session, with a tool of its
 // own, known only from the run's log, by its `subagent` events. The chat's rows and the pane read them.

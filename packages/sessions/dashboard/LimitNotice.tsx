@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Hourglass } from 'lucide-react'
-import { limitWindowWords } from '@openagt/hooks'
+import { limitWindowWords } from '../src/log/go-on.js'
 import { Linked, Button, formatResetMoment, rpcClient, usePolled, useModuleHost, type UiChatPartProps } from '@openagt/ui/module'
 
 // The strip above the chat of a session its coding agent's usage limit stopped: which limit, when

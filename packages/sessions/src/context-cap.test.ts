@@ -1,7 +1,7 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { capWords, capsUnder, CONTEXT_CAPS, holdsFullWindow } from './run.js'
+import { capWords, capsUnder, CONTEXT_CAPS, holdsFullWindow } from './context-cap.js'
 
 test('a cap in words, as a person picks it', () => {
   assert.deepEqual([200_000, 500_000, 1_000_000, 1_500_000, 250_000].map(capWords), ['200k', '500k', '1M', '1.5M', '250k'])

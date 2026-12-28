@@ -1,4 +1,4 @@
-import type { RunEvent } from '@openagt/hooks'
+import type { RunEvent } from '../../../src/log/run-event.js'
 import { answeredQuestion } from '@openagt/agent-driver/browser'
 import type { LogWindow } from '../../../src/log/log-window.js'
 import { isOpenAgentsPrompt } from './row-words.js'

@@ -36,7 +36,7 @@ export { reclaimWorktree, discardWorktree, type ReclaimOptions, type ReclaimOutc
 export { projectRoot } from './worktree.js'
 export { nameBranch, isSessionName, type NameBranchOutcome, type NameBranchRefusal } from './name.js'
 export { isInFolder, dropInFolder, workingInFolder, openInFolder, leaveFolder, changedInFolder } from './in-folder.js'
-export { makeCheckout, tellProjects, readBranch, reclaim } from './in-run.js'
+export { makeCheckout, copyRepos, projectsToAdd, readBranch, reclaim } from './in-run.js'
 export { createCheckout, attachCheckout, relinkCheckout, type CheckoutSkills } from './checkout.js'
 export { localBranches, markRunBranch, runBranches } from './run-branch.js'
 export { liftSkillRules } from './cleanup.js'

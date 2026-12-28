@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { RunEvent } from '@openagt/hooks'
+import type { RunEvent } from '../../../src/log/run-event.js'
 import { rememberedUnder, rememberUnder } from '@openagt/ui/module'
 import { NO_WINDOW, reachingBack, type LogWindow } from '../../../src/log/log-window.js'
 import { projectSessions } from '../../parts/server.js'

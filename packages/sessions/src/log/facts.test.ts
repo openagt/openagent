@@ -2,7 +2,7 @@ import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { sessionInfo, agentErrors } from './facts.js'
-import type { RunEvent } from '@openagt/hooks'
+import type { RunEvent } from './run-event.js'
 
 test('sessionInfo merges the opening session with the latest session-update link (#431)', () => {
   const events: RunEvent[] = [

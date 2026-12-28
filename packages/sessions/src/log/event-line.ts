@@ -1,6 +1,6 @@
 import { pickedIds } from './open-choices.js'
 import { actWords } from './by-words.js'
-import type { ChoiceOption, RunEvent } from '@openagt/hooks'
+import type { ChoiceOption, RunEvent } from './run-event.js'
 import type { DriverEvent, DriverRateLimit } from '@openagt/agent-driver'
 
 // A session's event as one line of text, for the rows of its log that have no drawing of their own.

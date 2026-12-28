@@ -1,5 +1,6 @@
 import { stat } from 'node:fs/promises'
-import type { RunEvent, RunSummary } from '@openagt/hooks'
+import type { RunSummary } from '@openagt/hooks'
+import type { RunEvent } from './run-event.js'
 import type { RpcHost } from '@openagt/hooks/rpc'
 import type { LocalSessions, RunRef } from '../engine/host.js'
 import { refOf } from '../ref-of.js'

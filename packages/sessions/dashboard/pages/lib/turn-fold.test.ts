@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import type { RunEvent } from '@openagt/hooks'
+import type { RunEvent } from '../../../src/log/run-event.js'
 import { stoppedWork, turnFolds, turnParts, turnWork, type FoldRow } from './turn-fold.js'
 
 // Rows by a letter: P a prompt, s a run of steps, r a reply, k a reply the fold keeps, a a reply that says again what was answered elsewhere, x a failure, m a message sent mid-turn; '@2' after it: in the turn's part 2.

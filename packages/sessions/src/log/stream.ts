@@ -1,4 +1,4 @@
-import type { RunEvent } from '@openagt/hooks'
+import type { RunEvent } from './run-event.js'
 import { windowOf, withoutLongTexts, type LogWindowStart } from './log-window.js'
 
 // What a session's stream carries, and the two ways it is read: its events so far, and the part of

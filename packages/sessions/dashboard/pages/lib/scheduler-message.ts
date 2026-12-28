@@ -1,4 +1,4 @@
-import type { RunEvent } from '@openagt/hooks'
+import type { RunEvent } from '../../../src/log/run-event.js'
 import type { OptionPlaces, UiPrompt, UiPromptCards } from '@openagt/hooks/ui'
 import { ListTodo } from 'lucide-react'
 import { fromScheduler } from './who-acted.js'

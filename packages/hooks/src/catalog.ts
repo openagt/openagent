@@ -1,5 +1,5 @@
 import { MODULE_NAME } from './module.js'
-import { PUBLISH_LEVELS, contextPickOf, installedPicksOf, profileAgentOver, type AgentPicks, type GitBranchesOptions, type ProfileAgentOptions, type Publish, type RunOptions } from './run.js'
+import { PUBLISH_LEVELS, contextPickOf, installedPicksOf, type AgentPicks, type GitBranchesOptions, type ProfileAgentOptions, type Publish, type RunOptions } from './run.js'
 import { addressOfRemote } from './repository-address.js'
 import { defineSetting } from './settings.js'
 
@@ -63,7 +63,7 @@ export type ProfileOptions = Omit<RunOptions, 'host' | 'publish' | 'profiles' | 
  * An agent profile, a profile for short (#2394): a name and a saved set of run options, made once
  * and used in any project or none. A run on it gets its options under the ones picked for that run
  * alone. Default is the one a run is on when none is picked, so its options are what every session
- * starts with (#3072), and what another profile leaves unset ({@link profileOptions}). It is built
+ * starts with (#3072), and what another profile leaves unset. It is built
  * in until it is changed, never removed or renamed.
  */
 export interface Profile {
@@ -121,23 +121,6 @@ export function profilesIn(saved: readonly Profile[]): Profile[] {
 export function profileOf(saved: readonly Profile[], id: string | undefined): Profile {
   const all = profilesIn(saved)
   return (id !== undefined ? all.find(profile => profile.id === id) : undefined) ?? all[0]!
-}
-
-/**
- * What a session on the profile `id` starts with, among `saved`: the profile's options, and
- * Default's for what it leaves unset, field by field within a module's slice, and
- * within what each coding agent starts on ({@link profileAgentOver}).
- */
-export function profileOptions(saved: readonly Profile[], id: string | undefined): ProfileOptions {
-  const base = profileOf(saved, undefined).options
-  const own = profileOf(saved, id).options
-  if (own === base) return base
-  const merged: Record<string, unknown> = { ...base, ...own }
-  for (const [module, slice] of Object.entries(base)) {
-    const over: unknown = (own as Record<string, unknown>)[module]
-    if (isMap(slice) && isMap(over)) merged[module] = module === 'agent-driver' ? profileAgentOver(over, slice) : { ...slice, ...over }
-  }
-  return merged as ProfileOptions
 }
 
 /**
@@ -216,18 +199,6 @@ function reposFrom(value: unknown): NonNullable<GitBranchesOptions['repos']> | u
   const repos = value.flatMap(repo => (isMap(repo) && typeof repo['name'] === 'string' && repo['name'] && typeof repo['from'] === 'string' && repo['from'] ? [{ name: repo['name'], from: repo['from'], ...(typeof repo['base'] === 'string' && repo['base'] ? { base: repo['base'] } : {}) }] : []))
   return repos.length > 0 || value.length === 0 ? repos : undefined
 }
-
-/**
- * sessions': each run started on this computer is named by a small model, in a few words; off,
- * a run is listed by what it was asked. A Start that brings a name of its own is named that.
- */
-export const NAME_RUNS = defineSetting<boolean>({
-  key: 'agent-driver.name-runs',
-  scope: 'computer',
-  perPerson: true,
-  default: true,
-  parse: value => (typeof value === 'boolean' ? value : undefined),
-})
 
 /**
  * How often at most a scheduled command starts on a computer, where a person set it there:

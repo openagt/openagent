@@ -1,5 +1,5 @@
 import { hostname } from 'node:os'
-import { restartedPrompt } from '@openagt/hooks'
+import { restartedPrompt } from '../log/go-on.js'
 import { appendInbox, promptLines, takeInbox, type AnyDiaryLine, isPidAlive, FOR_RESTART, type InboxLine, type PromptLine } from '@openagt/agent-driver'
 import { listRuns } from '../record-store.js'
 import { lockHolder, runsAlive, waitingPath } from './run-lock.js'

@@ -3,7 +3,7 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { COMPUTER, PERSON } from '@openagt/local-data'
 import { SETTINGS_FILE, settingsIn } from './index.js'
-import { DEFAULT_PROFILE, NAME_RUNS, PERSON_INFO, PROFILES, PROJECTS, PROJECT_COLORS, PROJECT_REPOS_MAX, SCHEDULED_COMMANDS, START_FROM, isPersonName, isProfileName, profileIdOf, profileOf, profileOptions, profilesIn, projectColorsOf, projectColorOf } from './catalog.js'
+import { DEFAULT_PROFILE, PERSON_INFO, PROFILES, PROJECTS, PROJECT_COLORS, PROJECT_REPOS_MAX, SCHEDULED_COMMANDS, START_FROM, isPersonName, isProfileName, profileIdOf, profileOf, profilesIn, projectColorsOf, projectColorOf } from './catalog.js'
 import { memoryStore } from './testing.js'
 
 test("the person's name and picture: saved with the person, each part read strictly, and none set is the computer's", async () => {
@@ -53,20 +53,6 @@ test('the profiles: saved with the person, Default first and built in until chan
   assert.deepEqual([isProfileName('Reviewer'), isProfileName('!!!'), isProfileName('x'.repeat(41))], [true, false, false])
 })
 
-test("what a session starts with: its profile's options over Default's, field by field; each coding agent has its own model, effort and account", () => {
-  const saved = [
-    { id: DEFAULT_PROFILE, name: 'Default', options: { publish: 'pr' as const, github: { account: 'ada' }, 'agent-driver': { driver: 'claude-code', context: 'full' as const, agents: { 'claude-code': { model: 'opus', effort: 'high', account: 'Work' }, codex: { model: 'gpt-5' } } }, skills: { project: 'none' as const, installed: { style: true } } } },
-    { id: 'codex', name: 'Codex', options: { 'agent-driver': { driver: 'codex' }, skills: { project: 'all' as const } } },
-    { id: 'quick', name: 'Quick', options: { publish: 'nothing' as const, 'agent-driver': { agents: { 'claude-code': { model: 'haiku' } } } } },
-  ]
-  assert.deepEqual(profileOptions(saved, undefined), saved[0]!.options)
-  assert.deepEqual(profileOptions(saved, 'gone'), saved[0]!.options, 'a profile not there is Default')
-  assert.deepEqual(profileOptions(saved, 'codex'), { publish: 'pr', github: { account: 'ada' }, 'agent-driver': { driver: 'codex', context: 'full', agents: { 'claude-code': { model: 'opus', effort: 'high', account: 'Work' }, codex: { model: 'gpt-5' } } }, skills: { project: 'all', installed: { style: true } } })
-  assert.deepEqual(profileOptions(saved, 'quick')['agent-driver'], { driver: 'claude-code', context: 'full', agents: { 'claude-code': { model: 'haiku', account: 'Work' }, codex: { model: 'gpt-5' } } }, 'the agent keeps its account, and not the effort of another model')
-  assert.equal(profileOptions(saved, 'quick').publish, 'nothing')
-  assert.deepEqual(profileOptions([], undefined), {})
-})
-
 test("the scheduled commands a computer runs: kept on the computer, by project then command, each with its switch, who switched it on and its pace read strictly; one with neither is none", async () => {
   const store = memoryStore()
   const settings = settingsIn(store)
@@ -99,11 +85,10 @@ test('where every next run of a project starts, by its id: the local branch or a
 })
 
 test('on a machine shared by a team, what one’s own sessions start with is each person’s; the machine’s setup is shared', () => {
-  const perPerson = [PROFILES, START_FROM, NAME_RUNS].map(setting => [setting.key, setting.perPerson])
+  const perPerson = [PROFILES, START_FROM].map(setting => [setting.key, setting.perPerson])
   assert.deepEqual(perPerson, [
     ['profiles.saved', true],
     ['git-branches.startFrom', true],
-    ['agent-driver.name-runs', true],
   ])
   for (const shared of [PROJECTS, SCHEDULED_COMMANDS, PERSON_INFO]) assert.equal(shared.perPerson, undefined, shared.key)
 })

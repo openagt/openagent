@@ -1,5 +1,6 @@
 import { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV, isSkillName } from './names.js'
-import { DEFAULT_PROFILE, DISTRIBUTION_ENV, MODULE_NAME, PROFILES, createHooks, isProfileId, loadHandedDown, profileOf, profileOptions, type Profile, type Settings, type SkillsOptions } from '@openagt/hooks'
+import { DEFAULT_PROFILE, DISTRIBUTION_ENV, MODULE_NAME, PROFILES, createHooks, isProfileId, loadHandedDown, profileOf, type Profile, type Settings, type SkillsOptions } from '@openagt/hooks'
+import { profileOptions } from '../profile-options.js'
 
 /**
  * The profile a run is on (#2394): a name and a saved set of run options, kept with the person (the

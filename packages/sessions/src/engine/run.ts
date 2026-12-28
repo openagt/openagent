@@ -1,6 +1,7 @@
 import { errorMessage, moreRepos, type SessionProject, type SessionRepo } from '@openagt/git-branches'
 import { projectId } from '@openagt/projects'
-import { startingContext, projectNameOf, repositoryAddress, sessionsHome, sessionsHomeOf, type ContextPick, type GitRunner, createHooks, type DistributionEntry, type ProjectRef, type RunContext, type RunFacts, type RunInput, type RunOptions as ModuleOptions, type TeamCaller, personOf } from '@openagt/hooks'
+import { projectNameOf, repositoryAddress, sessionsHome, sessionsHomeOf, type ContextPick, type GitRunner, createHooks, type DistributionEntry, type ProjectRef, type RunFacts, type RunOptions as ModuleOptions, type TeamCaller, personOf } from '@openagt/hooks'
+import { startingContext } from '../context-cap.js'
 import { skillsOf } from '@openagt/skills/plugin'
 import { findRun, readDiary } from '../record-store.js'
 import { type RunCard, type RunStatus, appendInbox, attachments, attachmentsOf, promptLines, takeInbox, continuationPrompt, type PromptLine, byField, type By } from '@openagt/agent-driver'
@@ -8,7 +9,7 @@ import { givenAccount, givenAgent, givenContext, givenRepos, type AgentPick } fr
 import { runProcess, type Leg, type RunDeps } from './leg.js'
 import { runPipeline } from './pipeline.js'
 import { stepsOf } from './steps.js'
-import type { SessionPlugin } from '../plugin.js'
+import type { RunContext, RunInput, SessionPlugin } from '../plugin.js'
 import { earlierPrs, isPublish, lasting, markOptions, markerCard, NO_PUBLISH, projectFolders, runnerMark, type Publish, type RunnerMark } from './records.js'
 import type { InstalledSkillsPick, ProjectSkillsPick } from './profile.js'
 import { waitingPath, withRunLock } from './run-lock.js'
@@ -145,7 +146,8 @@ export interface RunOptions extends RunRequest, RunDeps, OnProfile {
   startedFor?: TeamCaller
 }
 
-export interface RunOutcome {
+/** How a run went, as its command answers it. */
+export interface RunResult {
   id: string
   status: Exclude<RunStatus, 'running'>
   branch?: string
@@ -166,7 +168,7 @@ export function namedAtStart(opts: { prompt: string; marked?: boolean }): boolea
   return process.env.OPENAGENT_NAME_RUN !== '0' && !opts.marked && !namesNoWork(opts.prompt)
 }
 
-export async function runCommand(repo: string, opts: RunOptions): Promise<RunOutcome> {
+export async function runCommand(repo: string, opts: RunOptions): Promise<RunResult> {
   const here = runProcess(opts)
   const startedAt = opts.startedAt ?? here.clock()
   const id = opts.id ?? runIdFrom(startedAt)
@@ -302,7 +304,7 @@ function publishOf(line: PromptLine): Pick<ResumeOptions, 'publish'> {
  * with that, is no longer recorded as landed once it is on a branch made again: what it does from
  * here is not.
  */
-export async function resumeRun(repo: string, opts: ResumeOptions): Promise<RunOutcome> {
+export async function resumeRun(repo: string, opts: ResumeOptions): Promise<RunResult> {
   const here = runProcess(opts)
   // Another process of this run, the one that ended it and still records and reclaims, or a
   // resume started just before this one, goes first: this one waits, then reads the run as that
@@ -323,7 +325,7 @@ export async function resumeRun(repo: string, opts: ResumeOptions): Promise<RunO
     let queued: PromptLine[] = []
     if (opts.inbox) {
       const waiting = await waitingLines(repo, opts.id, card.status === 'waiting')
-      if (waiting === undefined) return { id: opts.id, status: card.status as RunOutcome['status'], checkout: { reclaimed: false, reason: 'nothing waited for it' } }
+      if (waiting === undefined) return { id: opts.id, status: card.status as RunResult['status'], checkout: { reclaimed: false, reason: 'nothing waited for it' } }
       const [first, ...rest] = waiting
       queued = rest
       opts = { ...opts, ...(first.kind === 'answer' ? { answer: first.answer } : { text: first.text, ...attachmentsOf(first), ...(givenRepos(first).length > 0 ? { repos: givenRepos(first) } : {}) }), ...contextOf(first), ...agentOf(first), ...accountOf(first), ...publishOf(first), ...byField(first.by) }
@@ -471,7 +473,7 @@ interface LegStart {
  * records and reclaims never kills it halfway through a write. A finishing step that fails is said
  * on the log, and the others go on.
  */
-async function runLeg(given: Omit<Leg, 'killed'>, start: LegStart): Promise<RunOutcome> {
+async function runLeg(given: Omit<Leg, 'killed'>, start: LegStart): Promise<RunResult> {
   const stop = new AbortController()
   const kill = new AbortController()
   const leg: Leg = { ...given, killed: kill.signal }

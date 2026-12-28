@@ -1,4 +1,4 @@
-import type { RunEvent } from '@openagt/hooks'
+import type { RunEvent } from '../../../src/log/run-event.js'
 import { describe, expect, test } from 'vitest'
 import { messageText, replyFooters } from './session-log.js'
 

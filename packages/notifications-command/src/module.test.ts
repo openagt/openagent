@@ -4,8 +4,10 @@ import { test } from 'node:test'
 import { mkdtemp, readFile, realpath, rm } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createHooks, type ProjectRef, type PullRequest, type RunOutcome } from '@openagt/hooks'
-import { fakeRun, memoryStore } from '@openagt/hooks/testing'
+import { createHooks, type ProjectRef, type PullRequest } from '@openagt/hooks'
+import type { RunOutcome } from '@openagt/sessions/plugin'
+import { memoryStore } from '@openagt/hooks/testing'
+import { fakeRun } from '@openagt/sessions/testing'
 import { NOTIFY_COMMAND, notificationsCommand } from './module.js'
 
 // The plugin's two steps, as a run goes through them: the pull request noted as the run starts,

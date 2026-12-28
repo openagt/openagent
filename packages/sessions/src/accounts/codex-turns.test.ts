@@ -9,7 +9,7 @@ import { PassThrough, Readable } from 'node:stream'
 import type { SpawnLike, SpawnedProcess, DriverEvent } from '@openagt/agent-driver'
 import { accountRotation, UsageLimitError } from './rotation.js'
 import { accountsPath, addAccount, OWN_NAME, renameAccount, readAccounts } from './accounts.js'
-import { switchedAccountPrompt } from '@openagt/hooks'
+import { switchedAccountPrompt } from '../log/go-on.js'
 import { CodexDriver, codexAccountsDir, codexLogins } from '@openagt/agent-driver-codex'
 
 // Codex's turns on the person's accounts: an added one from a home of its own that links to the

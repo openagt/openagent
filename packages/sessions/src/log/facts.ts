@@ -1,4 +1,4 @@
-import type { RunEvent } from '@openagt/hooks'
+import type { RunEvent } from './run-event.js'
 
 // What a session's log says of it beside its rows (#431): the errors it hit, and its agent session.
 // Read off the events alone, so a session that works and one that ended say the same.

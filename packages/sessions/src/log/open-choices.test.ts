@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { pendingChoices } from './open-choices.js'
 import { eventsOf } from '../reads/run-events.js'
 import type { AnyDiaryLine } from '@openagt/agent-driver'
-import type { RunEvent } from '@openagt/hooks'
+import type { RunEvent } from './run-event.js'
 
 const ASK: RunEvent = { kind: 'choice', id: 'question', title: 'Which way?', options: [{ id: 'a', label: 'Left' }, { id: 'b', label: 'Right' }], recommended: 'a' }
 const SAID: RunEvent = { kind: 'driver', event: { type: 'text', text: 'going on' } }

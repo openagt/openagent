@@ -6,17 +6,17 @@ import { mkdir, mkdtemp, realpath, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { nodeGitRunner } from './git.js'
-import { PROJECTS, type GitBranchesFacts, type ProjectRef, type RunContext, type RunSummary } from '@openagt/hooks'
-import { fakeApp, fakeRun } from '@openagt/hooks/testing'
+import { PROJECTS, type ProjectRef, type RunSummary } from '@openagt/hooks'
+import { fakeApp, memorySettings } from '@openagt/hooks/testing'
 import { gitBranchesModule } from './module.js'
-import { makeCheckout, readBranch, reclaim, tellProjects } from './in-run.js'
-import { dropLeftScratches } from './scratch.js'
+import { copyRepos, makeCheckout, projectsToAdd, readBranch, reclaim } from './in-run.js'
+import { dropLeftScratches, openScratch } from './scratch.js'
 import { addSessionRepos, SESSION_FOLDER_STAYS } from './session-folder.js'
 import { addProject, PROJECTS_ENV, projectsLine, projectsOf, SESSION_ENV } from './add.js'
 import { worktreePath } from './worktree.js'
 
-// git-branches' part of a run, on a real repository, each step reading and writing the run's context
-// as sessions hands it from one to the next; and what its module says needs the person.
+// git-branches' part of a run, on a real repository: what one step answers, the next is given, as
+// sessions does; and what its module says needs the person.
 
 const git = nodeGitRunner()
 
@@ -31,29 +31,24 @@ async function project(): Promise<ProjectRef> {
 
 const exists = (path: string): Promise<boolean> => stat(path).then(() => true, () => false)
 
-/** The run's git-branches facts as they are now: read through a call, so an assert on them earlier narrows nothing. */
-const factsOf = (ctx: RunContext): GitBranchesFacts | undefined => ctx.facts['git-branches']
+const settings = memorySettings()
 
 test('a fresh run: a checkout on a branch of its own, the commit it was made at, the branch the agent renamed, and the checkout kept with what git ignores for its next message, though it committed nothing', async () => {
   const p = await project()
   try {
-    const ctx: RunContext = fakeRun({ id: 'run1', project: p })
-    await makeCheckout(ctx, git)
-    assert.equal(ctx.workspace, worktreePath(p.dir, 'run1'))
+    const { workspace, facts } = await makeCheckout({ id: 'run1', project: p, settings }, git)
+    assert.equal(workspace, worktreePath(p.dir, 'run1'))
     const main = (await git(['rev-parse', 'main'], p.dir)).trim()
-    assert.deepEqual(ctx.facts['git-branches'], { branch: 'agent-run1', baseCommit: main })
+    assert.deepEqual(facts, { branch: 'agent-run1', baseCommit: main })
 
-    await git(['branch', '-m', 'agent-fix-it'], ctx.workspace!)
-    await readBranch(ctx, git)
-    assert.equal(factsOf(ctx)?.branch, 'agent-fix-it')
+    await git(['branch', '-m', 'agent-fix-it'], workspace)
+    assert.equal(await readBranch(workspace, 'agent-run1', git), 'agent-fix-it')
 
     // What it installed and built: files git ignores, which would go with the checkout.
     await writeFile(join(p.dir, '.git', 'info', 'exclude'), 'node_modules/\n')
-    await mkdir(join(ctx.workspace!, 'node_modules'))
-    await writeFile(join(ctx.workspace!, 'node_modules', 'dep.js'), '')
-    ctx.outcome = { status: 'done' }
-    await reclaim(ctx, git)
-    assert.deepEqual(factsOf(ctx)?.reclaimed, { reclaimed: false, reason: 'next-message' })
+    await mkdir(join(workspace, 'node_modules'))
+    await writeFile(join(workspace, 'node_modules', 'dep.js'), '')
+    assert.deepEqual(await reclaim({ id: 'run1', project: p, workspace, baseCommit: main }, git), { reclaimed: false, reason: 'next-message' })
     assert.equal(await exists(join(worktreePath(p.dir, 'run1'), 'node_modules', 'dep.js')), true, 'the next message goes on with what it installed')
     assert.equal((await git(['branch', '--format=%(refname:short)', '--list', 'agent-fix-it'], p.dir)).trim(), 'agent-fix-it', 'its branch stays with it')
   } finally {
@@ -65,12 +60,9 @@ test('a run given a branch works on it and writes down no start of its own; one 
   const p = await project()
   try {
     await git(['branch', 'their-work'], p.dir)
-    const ctx = fakeRun({ id: 'run2', project: p, options: { 'git-branches': { branch: 'their-work' } } })
-    await makeCheckout(ctx, git)
-    assert.deepEqual(ctx.facts['git-branches'], { branch: 'their-work' })
-    ctx.outcome = { status: 'waiting', question: 'Ship it?' }
-    await reclaim(ctx, git)
-    assert.deepEqual(factsOf(ctx)?.reclaimed, { reclaimed: false, reason: 'waiting' })
+    const { workspace, facts } = await makeCheckout({ id: 'run2', project: p, options: { branch: 'their-work' }, settings }, git)
+    assert.deepEqual(facts, { branch: 'their-work' })
+    assert.deepEqual(await reclaim({ id: 'run2', project: p, workspace, goesOn: 'waiting' }, git), { reclaimed: false, reason: 'waiting' })
     assert.equal(await exists(worktreePath(p.dir, 'run2')), true)
   } finally {
     await rm(p.dir, { recursive: true, force: true })
@@ -80,20 +72,14 @@ test('a run given a branch works on it and writes down no start of its own; one 
 test('a continued run goes on in the checkout it kept, from the facts its record kept; one whose branch is gone everywhere gets it made again', async () => {
   const p = await project()
   try {
-    const first = fakeRun({ id: 'run3', project: p })
-    await makeCheckout(first, git)
-    const kept = first.facts['git-branches']!
+    const { workspace } = await makeCheckout({ id: 'run3', project: p, settings }, git)
+    const resume = { id: 'run3', project: p, resumed: { branch: 'agent-run3' }, settings }
+    assert.deepEqual(await makeCheckout(resume, git), { workspace, facts: { branch: 'agent-run3' } }, 'the kept checkout, whose start its record has')
 
-    const again = fakeRun({ id: 'run3', project: p, resume: { text: 'more' }, facts: { 'git-branches': { ...kept } } })
-    await makeCheckout(again, git)
-    assert.equal(again.workspace, first.workspace)
-    assert.deepEqual(again.facts['git-branches'], kept, 'the kept checkout, as the record has it')
-
-    await git(['worktree', 'remove', '--force', first.workspace!], p.dir)
+    await git(['worktree', 'remove', '--force', workspace], p.dir)
     await git(['branch', '-D', 'agent-run3'], p.dir)
-    const remade = fakeRun({ id: 'run3', project: p, resume: { text: 'more' }, facts: { 'git-branches': { branch: 'agent-run3', baseCommit: 'f'.repeat(40) } } })
-    await makeCheckout(remade, git)
-    assert.deepEqual(remade.facts['git-branches'], { branch: 'agent-run3', baseCommit: (await git(['rev-parse', 'main'], p.dir)).trim(), again: true })
+    const main = (await git(['rev-parse', 'main'], p.dir)).trim()
+    assert.deepEqual((await makeCheckout(resume, git)).facts, { branch: 'agent-run3', baseCommit: main, again: true })
   } finally {
     await rm(p.dir, { recursive: true, force: true })
   }
@@ -104,19 +90,10 @@ test('a run with no project works in a folder of its own, which stays; a run who
   const before = process.env.XDG_CONFIG_HOME
   process.env.XDG_CONFIG_HOME = home
   try {
-    const ctx = fakeRun({ id: 'run4' })
-    await makeCheckout(ctx, git)
-    assert.equal(ctx.workspace, join(home, 'openagent-sessions', 'run4'))
-    assert.equal(ctx.env['TMPDIR'], join(home, 'openagent-sessions', 'run4', 'tmp'), 'its scratch folder is in its folder')
-    await readBranch(ctx, git)
-    assert.equal(ctx.facts['git-branches'], undefined, 'a folder with no branch')
-    ctx.outcome = { status: 'done' }
-    await reclaim(ctx, git)
-    assert.deepEqual(factsOf(ctx)?.reclaimed, { reclaimed: false, reason: SESSION_FOLDER_STAYS })
-
-    const failed = fakeRun({ id: 'run5', outcome: { status: 'failed', error: 'make the checkout: no' } })
-    await reclaim(failed, git)
-    assert.deepEqual(factsOf(failed)?.reclaimed, { reclaimed: false, reason: 'no checkout' })
+    const workspace = join(home, 'openagent-sessions', 'run4')
+    assert.deepEqual(await makeCheckout({ id: 'run4', settings }, git), { workspace }, 'a folder with no branch')
+    assert.deepEqual(await reclaim({ id: 'run4', workspace }, git), { reclaimed: false, reason: SESSION_FOLDER_STAYS })
+    assert.deepEqual(await reclaim({ id: 'run5' }, git), { reclaimed: false, reason: 'no checkout' })
   } finally {
     if (before === undefined) delete process.env.XDG_CONFIG_HOME
     else process.env.XDG_CONFIG_HOME = before
@@ -133,32 +110,27 @@ test("a run's commands get its session's scratch folder as their TMPDIR: an empt
   try {
     const folder = join(home, 'openagent-sessions', 'run6')
     const scratch = join(folder, 'tmp')
-    const ctx: RunContext = fakeRun({ id: 'run6', project: p })
-    await makeCheckout(ctx, git)
-    assert.equal(ctx.env['TMPDIR'], scratch, 'beside its checkout, in its session folder')
+    const { workspace, facts } = await makeCheckout({ id: 'run6', project: p, settings }, git)
+    assert.equal(await openScratch(join(home, 'openagent-sessions'), 'run6'), scratch, 'beside its checkout, in its session folder')
     assert.equal(await exists(scratch), true)
-    ctx.outcome = { status: 'done' }
-    await reclaim(ctx, git)
-    assert.deepEqual(factsOf(ctx)?.reclaimed, { reclaimed: false, reason: 'next-message' })
+    const ended = { id: 'run6', project: p, workspace, baseCommit: facts?.baseCommit }
+    assert.deepEqual(await reclaim(ended, git), { reclaimed: false, reason: 'next-message' })
     assert.equal(await exists(folder), false, 'an empty scratch folder goes, and the session folder it alone was in')
 
     // Its next leg has it again; a file in it stays while the checkout does.
-    const again: RunContext = fakeRun({ id: 'run6', project: p, resume: { text: 'more' }, facts: ctx.facts })
-    await makeCheckout(again, git)
+    await openScratch(join(home, 'openagent-sessions'), 'run6')
     await writeFile(join(scratch, 'shot.png'), 'png')
-    again.outcome = { status: 'done' }
-    await reclaim(again, git)
+    await reclaim(ended, git)
     assert.equal(await exists(join(scratch, 'shot.png')), true)
 
     // Its work merged: the checkout goes. A server it left running serves its scratch folder, which stays till the server stops.
-    await writeFile(join(again.workspace!, 'work.txt'), 'x\n')
-    await git(['add', '-A'], again.workspace!)
-    await git(['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'work'], again.workspace!)
+    await writeFile(join(workspace, 'work.txt'), 'x\n')
+    await git(['add', '-A'], workspace)
+    await git(['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'work'], workspace)
     await git(['merge', '-q', '--ff-only', 'agent-run6'], p.dir)
     server = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { cwd: scratch, env: { ...process.env, AGENT_ID: 'run6' }, stdio: 'ignore' })
     await new Promise<void>((done, failed) => server!.once('spawn', done).once('error', failed))
-    await reclaim(again, git)
-    assert.equal(factsOf(again)?.reclaimed?.reclaimed, true)
+    assert.equal((await reclaim(ended, git)).reclaimed, true)
     assert.equal(await exists(join(scratch, 'shot.png')), true, 'served still: kept')
     const stopped = new Promise(done => server!.once('exit', done))
     server.kill()
@@ -185,35 +157,31 @@ test('a run in a project with repos: its checkout of the project, a copy of each
     await git(['init', '-q', '--bare', join(home, 'other-origin.git')], home)
     await git(['remote', 'add', 'origin', join(home, 'other-origin.git')], other.dir)
     const repos = [{ name: 'other', from: other.dir }]
-    const ctx: RunContext = fakeRun({ id: 'run1', project: p, options: { 'git-branches': { repos } } })
-    await makeCheckout(ctx, git)
-    assert.equal(ctx.workspace, worktreePath(p.dir, 'run1'), 'the run works in its checkout of the project')
+    const { workspace } = await makeCheckout({ id: 'run1', project: p, options: { repos }, settings }, git)
+    assert.equal(workspace, worktreePath(p.dir, 'run1'), 'the run works in its checkout of the project')
+    const made = await copyRepos('run1', { repos }, git)
     const folder = join(home, 'openagent-sessions', 'run1')
     assert.equal((await git(['branch', '--show-current'], join(folder, 'other'))).trim(), 'agent-run1', 'the copy is on a branch of its own')
     assert.equal((await git(['branch', '--show-current'], other.dir)).trim(), 'main', "the repo's own folder is left on its branch")
-    assert.deepEqual(ctx.facts['git-branches']?.copies, { folder, branch: 'agent-run1', made: repos })
+    assert.deepEqual(made, { copies: { folder, branch: 'agent-run1', made: repos } })
 
     // A resumed run has its copy already: nothing is made.
-    const resumed: RunContext = fakeRun({ id: 'run1', project: p, options: { 'git-branches': { repos } }, resume: { text: 'go on' }, facts: ctx.facts })
-    await makeCheckout(resumed, git)
-    assert.deepEqual(resumed.facts['git-branches']?.copies?.made, [])
+    assert.deepEqual((await copyRepos('run1', { repos }, git))?.copies?.made, [])
 
     // The run ends with work in its copy: the copy stays. One it never touched goes, and the empty folder with it.
     await writeFile(join(folder, 'other', 'work.txt'), 'x\n')
     await git(['add', '-A'], join(folder, 'other'))
     await git(['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'work'], join(folder, 'other'))
-    resumed.outcome = { status: 'done' }
-    await reclaim(resumed, git)
+    await reclaim({ id: 'run1', project: p, workspace }, git)
     assert.equal(await exists(join(folder, 'other')), true, 'a copy with a commit of its own stays')
     // Pushed, its work is still its own: the copy stays, where a resumed run goes on and the work bar reads it.
     await git(['push', '-q', 'origin', 'agent-run1'], join(folder, 'other'))
-    await reclaim(resumed, git)
+    await reclaim({ id: 'run1', project: p, workspace }, git)
     assert.equal(await exists(join(folder, 'other')), true, 'a copy whose commit was pushed stays')
-    const untouched: RunContext = fakeRun({ id: 'run2', project: p, options: { 'git-branches': { repos } } })
-    await makeCheckout(untouched, git)
+    const untouched = { id: 'run2', project: p, workspace: (await makeCheckout({ id: 'run2', project: p, options: { repos }, settings }, git)).workspace }
+    await copyRepos('run2', { repos }, git)
     const second = join(home, 'openagent-sessions', 'run2')
     await writeFile(join(second, 'other', 'scratch.txt'), 'x\n')
-    untouched.outcome = { status: 'done' }
     await reclaim(untouched, git)
     assert.equal(await exists(join(second, 'other')), true, 'a copy with a file not committed stays')
     await rm(join(second, 'other', 'scratch.txt'))
@@ -238,17 +206,15 @@ test("the repos a project adds beside its own (projects' facts) are copied besid
   try {
     const name = (dir: string) => dir.split('/').pop()!
     const repos = [{ name: name(picked.dir), from: picked.dir }]
-    const ctx: RunContext = fakeRun({ id: 'run1', project: p, options: { 'git-branches': { repos } }, facts: { projects: { beside: [beside.dir, picked.dir] } } })
-    await makeCheckout(ctx, git)
+    const made = await copyRepos('run1', { repos, beside: [beside.dir, picked.dir] }, git)
     const folder = join(home, 'openagent-sessions', 'run1')
-    assert.deepEqual(ctx.facts['git-branches']?.copies, { folder, branch: 'agent-run1', made: [...repos, { name: name(beside.dir), from: beside.dir }] })
-    assert.deepEqual(ctx.facts['git-branches']?.repos, [...repos, { name: name(beside.dir), from: beside.dir }], 'what the record keeps')
+    assert.deepEqual(made?.copies, { folder, branch: 'agent-run1', made: [...repos, { name: name(beside.dir), from: beside.dir }] })
+    assert.deepEqual(made?.repos, [...repos, { name: name(beside.dir), from: beside.dir }], 'what the record keeps')
     assert.equal((await git(['branch', '--show-current'], join(folder, name(beside.dir)))).trim(), 'agent-run1')
 
     // With none picked, the project's alone.
-    const alone: RunContext = fakeRun({ id: 'run2', project: p, facts: { projects: { beside: [beside.dir] } } })
-    await makeCheckout(alone, git)
-    assert.deepEqual(alone.facts['git-branches']?.copies?.made, [{ name: name(beside.dir), from: beside.dir }])
+    assert.deepEqual((await copyRepos('run2', { beside: [beside.dir] }, git))?.copies?.made, [{ name: name(beside.dir), from: beside.dir }])
+    assert.equal(await copyRepos('run3', {}, git), undefined, 'none of either: nothing')
   } finally {
     if (before === undefined) delete process.env.XDG_CONFIG_HOME
     else process.env.XDG_CONFIG_HOME = before
@@ -265,9 +231,8 @@ test('the repos a run is given are checked before anything is made: a name that 
   try {
     await mkdir(join(other.dir, 'src'))
     const refused = async (repos: { name: string; from: string }[], reason: RegExp) => {
-      const ctx = fakeRun({ id: 'run9', options: { 'git-branches': { repos } } })
-      await assert.rejects(async () => makeCheckout(ctx, git), reason)
-      assert.equal(ctx.workspace, undefined, 'no folder was made')
+      await assert.rejects(makeCheckout({ id: 'run9', options: { repos }, settings }, git), reason)
+      assert.equal(await exists(join(home, 'openagent-sessions', 'run9')), false, 'no folder was made')
     }
     await refused([{ name: '../escape', from: other.dir }], /not a name for a copy of a repo: \.\.\/escape/)
     await refused([{ name: 'a', from: other.dir }, { name: 'a', from: p.dir }], /not a name for a copy of a repo: a/)
@@ -343,33 +308,20 @@ test("a session with no project whose copy of a project holds a commit never pus
 
 test("a session handed the person's projects has them in its agent's environment, with its id, for its `add` command; one handed none has neither", async () => {
   const projectsGiven = [{ name: 'shop', dir: '/w/shop' }, { name: 'blog', dir: '/w/blog' }]
-  const handed: RunContext = fakeRun({ id: 'run9', options: { 'git-branches': { projects: projectsGiven } } })
-  await tellProjects(handed)
+  const handed = await projectsToAdd('run9', { inProject: false, options: { projects: projectsGiven }, resumed: false, settings })
   assert.deepEqual(handed.env, { [PROJECTS_ENV]: JSON.stringify(projectsGiven), [SESSION_ENV]: 'run9' })
-  const none: RunContext = fakeRun({ id: 'run10' })
-  await tellProjects(none)
-  assert.deepEqual([none.env, none.context], [{}, []])
+  assert.deepEqual(await projectsToAdd('run10', { inProject: false, resumed: false, settings }), { env: {} })
 })
 
 test("a fresh session with no project is told the names of the projects it may bring in, the rule to ask when it cannot tell, how to add one, and that a repository that is none of them is cloned, not refused; a project it has a copy of is not offered; a resume and a run in a project are told nothing", async () => {
-  const given = { 'git-branches': { projects: [{ name: 'shop', dir: '/w/shop' }, { name: 'blog', dir: '/w/blog' }], repos: [{ name: 'blog', from: '/w/blog' }] } }
-  const folder = await realpath(await mkdtemp(join(tmpdir(), 'git-branches-folder-')))
-  const fresh: RunContext = fakeRun({ id: 'run11', options: given, workspace: folder })
-  await tellProjects(fresh)
-  assert.deepEqual(fresh.context, [{ text: projectsLine(['shop']) }])
-  // Nothing is linked in its folder: its agent has the `branches` command on its PATH (the skills module's step).
-  assert.equal(await exists(join(folder, 'node_modules')), false)
-  await rm(folder, { recursive: true, force: true })
+  const options = { projects: [{ name: 'shop', dir: '/w/shop' }, { name: 'blog', dir: '/w/blog' }], repos: [{ name: 'blog', from: '/w/blog' }] }
+  assert.equal((await projectsToAdd('run11', { inProject: false, options, resumed: false, settings })).tell, projectsLine(['shop']))
   assert.equal(
     projectsLine(['shop', 'blog']),
     "Projects you can bring in: shop, blog. If the work needs one of them and you cannot tell which, ask the person, with the projects as the choices. To work on one, run `branches add \"<name>\"`: it copies the project into this session's folder and prints where. They are not the only repositories you may work on: one that is none of them, clone into this session's folder and work there.",
   )
-  const resumed: RunContext = fakeRun({ id: 'run11', options: given, resume: { text: 'go on' } })
-  await tellProjects(resumed)
-  assert.deepEqual(resumed.context, [])
-  const inProject: RunContext = fakeRun({ id: 'run12', project: { id: 'p', name: 'p', dir: '/w/p' }, options: given })
-  await tellProjects(inProject)
-  assert.deepEqual(inProject.context, [])
+  assert.equal((await projectsToAdd('run11', { inProject: false, options, resumed: true, settings })).tell, undefined)
+  assert.equal((await projectsToAdd('run12', { inProject: true, options, resumed: false, settings })).tell, undefined)
 })
 
 test('with "Any projects", two projects of one name are offered as the dashboard names them, by their owner, each name leading to its own folder; the bare name leads to neither (#3080)', async () => {
@@ -387,12 +339,12 @@ test('with "Any projects", two projects of one name are offered as the dashboard
     }
     // One the person named, and one whose folder is gone, which is not offered.
     await mkdir(join(dir, 'shop'))
-    const ctx = fakeRun({ id: 'run13' })
-    await ctx.settings.set(PROJECTS, [...listed, { id: 'shop', path: join(dir, 'shop'), addedAt: '2026-01-01T00:00:00.000Z', label: 'The shop' }, { id: 'gone', path: join(dir, 'gone'), addedAt: '2026-01-01T00:00:00.000Z' }])
-    await tellProjects(ctx)
-    assert.deepEqual(ctx.context, [{ text: projectsLine(['brillout/skills', 'openagt/skills', 'The shop']) }])
+    const settings = memorySettings()
+    await settings.set(PROJECTS, [...listed, { id: 'shop', path: join(dir, 'shop'), addedAt: '2026-01-01T00:00:00.000Z', label: 'The shop' }, { id: 'gone', path: join(dir, 'gone'), addedAt: '2026-01-01T00:00:00.000Z' }])
+    const { env, tell } = await projectsToAdd('run13', { inProject: false, resumed: false, settings })
+    assert.equal(tell, projectsLine(['brillout/skills', 'openagt/skills', 'The shop']))
 
-    const handed = projectsOf(ctx.env)
+    const handed = projectsOf(env)
     assert.deepEqual(await addProject(join(dir, 'home'), 'run13', handed, 'skills'), { ok: false, reason: 'unknown-project', project: 'skills', projects: ['brillout/skills', 'openagt/skills', 'The shop'] })
     assert.equal(handed.find(project => project.name === 'openagt/skills')?.dir, join(dir, 'openagt-skills'))
   } finally {

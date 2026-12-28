@@ -1,4 +1,4 @@
-import type { RunContext, RunOutcome } from '@openagt/hooks'
+import type { RunContext, RunOutcome } from '../plugin.js'
 import { FOR_RESTART } from '@openagt/agent-driver'
 
 /** A step of a run: sessions' own, or a plugin's (`SessionPlugin`), with its package. */

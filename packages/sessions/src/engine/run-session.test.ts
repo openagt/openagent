@@ -231,7 +231,7 @@ test('a run in a project with repos works in its checkout of the project, has a 
     assert.equal(await branchOf(other), 'main', "the repo's own folder is left as it was")
     assert.equal((await git(['branch', '--list', `agent-${first.id}`], other)).trim(), '', 'no branch is made in the repo')
     assert.deepEqual((await findRun(project, first.id))?.caller?.['repos'], repos, 'the record names the repos')
-    const told = copiesLine(folder, `agent-${first.id}`, repos)
+    const told = copiesLine({ folder, branch: `agent-${first.id}`, made: repos })
     assert.ok(told.includes(`${copy} (copied from ${other})`), 'the line names the copy and where it came from')
     assert.equal((await readDiary(project, first.id))?.find(line => line.kind === 'start')?.['attached'], told, 'the agent is handed where the copies are, with its prompt')
 
@@ -338,7 +338,7 @@ test('a message gives a running session a repo: copied before the message goes, 
     const starts = (await readDiary(project, outcome.id))!.filter(line => line.kind === 'start')
     assert.deepEqual(starts.map(line => [line['prompt'], line['attached']]), [
       ['Fix it', undefined],
-      ['compare with the other repo', copiesLine(folder, `agent-${outcome.id}`, [{ name: 'repo', from: other }])],
+      ['compare with the other repo', copiesLine({ folder, branch: `agent-${outcome.id}`, made: [{ name: 'repo', from: other }] })],
     ])
     assert.equal(starts[1]?.['added'], addedLine('commit', undefined, { folders: [copy], alone: false }), 'the level covers the new copy from that message on')
     assert.deepEqual((await findRun(project, outcome.id))?.caller?.['repos'], [{ name: 'repo', from: other }], 'the record names it')
@@ -412,7 +412,7 @@ test('a resume with a message that gives a session with no project a repo: copie
     assert.equal(await branchOf(join(folder, 'repo-2')), `agent-${ID}`, 'named beside the copy it has')
     assert.deepEqual((await findRun(home, ID))?.caller?.['repos'], [...repos, added])
     const starts = (await readDiary(home, ID))!.filter(line => line.kind === 'start')
-    assert.deepEqual(starts.map(line => line['attached']), [undefined, copiesLine(folder, `agent-${ID}`, [added])], 'a fresh session starts in its folder; the resume is told of the new copy alone')
+    assert.deepEqual(starts.map(line => line['attached']), [undefined, copiesLine({ folder, branch: `agent-${ID}`, made: [added] })], 'a fresh session starts in its folder; the resume is told of the new copy alone')
   } finally {
     await removeRepo(one)
     await removeRepo(two)

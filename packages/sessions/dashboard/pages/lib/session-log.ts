@@ -1,4 +1,4 @@
-import type { ChoiceRequest, RunEvent } from '@openagt/hooks'
+import type { ChoiceRequest, RunEvent } from '../../../src/log/run-event.js'
 import { answeredQuestion, byField, splitParts, type BackgroundTask, type By, type DriverEvent, type KeptImage, type ToldPart } from '@openagt/agent-driver/browser'
 import { isPrompt, type LogWindow } from '../../../src/log/log-window.js'
 import { pendingChoices } from '../../../src/log/open-choices.js'

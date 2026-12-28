@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import type { RunEvent } from '@openagt/hooks'
+import type { RunEvent } from '../../../src/log/run-event.js'
 import { isAgentActive, currentAgentEvents, agentOutcome, cardOutcome, shownStatus } from './live-state.js'
 import { pendingChoices } from '../../../src/log/open-choices.js'
 

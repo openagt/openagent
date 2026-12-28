@@ -3,7 +3,8 @@ import { strict as assert } from 'node:assert'
 import { beforeEach, test } from 'node:test'
 import { existsSync } from 'node:fs'
 import { changeSafety, safetyPath } from './safety.js'
-import { fakeApp, fakeRun } from '@openagt/hooks/testing'
+import { fakeApp } from '@openagt/hooks/testing'
+import { fakeRun } from '@openagt/sessions/testing'
 import { VM_LINKS, module, uninstallRefusal } from './module.js'
 
 beforeEach(() => changeSafety({ safeMode: false, vm: undefined, seen: undefined }))

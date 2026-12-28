@@ -1,8 +1,9 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { type AttentionItem, type RunQuestion, type WaitingRun } from '@openagt/hooks'
-import { fakeApp, fakeRun } from '@openagt/hooks/testing'
+import type { AttentionItem, RunQuestion, WaitingRun } from '@openagt/hooks'
+import { fakeApp } from '@openagt/hooks/testing'
+import { fakeRun } from '@openagt/sessions/testing'
 import ask, { NEEDS_ANSWER, PERSON_ANSWERS } from './module.js'
 
 // The module: its skill, for an agent with no question tool of its own; its step, which has a run
