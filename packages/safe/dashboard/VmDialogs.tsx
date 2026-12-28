@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Check, CircleAlert, Loader2 } from 'lucide-react'
-import { Button, DIALOG_PRESSES_CLASS, Dialog, Input, Label, cn, isPlainClick, useModuleHost, usePolled } from '@openagt/ui/module'
+import { Linked, Button, DIALOG_PRESSES_CLASS, Dialog, Input, Label, cn, isPlainClick, useModuleHost, usePolled } from '@openagt/ui/module'
 import { VM_URL } from '../src/address.js'
 import { sizeAdvice, wrongSize, type VmSize } from '../src/size.js'
 import { server, type Pressed, type SetUpAsks, type Step, type VmRead } from './calls.js'
@@ -41,7 +41,7 @@ function SetUp({ vm, reload, onClose }: { vm: VmRead; reload: () => Promise<void
   if (vm.unable) {
     return (
       <div className="space-y-3 text-sm">
-        <p>{vm.unable.words}</p>
+        <p><Linked text={vm.unable.words} /></p>
         {close}
       </div>
     )
@@ -124,7 +124,7 @@ function Asks({ vm, reload, onClose, failed }: { vm: VmRead; reload: () => Promi
       {error !== undefined && (
         <p role="alert" className="flex items-start gap-2 text-danger">
           <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
-          <span className="min-w-0">{error}</span>
+          <span className="min-w-0"><Linked text={error} /></span>
         </p>
       )}
       <div className={cn('flex justify-end gap-2', DIALOG_PRESSES_CLASS)}>
@@ -250,7 +250,7 @@ export function DeleteVmDialog({ reload, onClose }: { reload: () => Promise<void
             </ul>
           </div>
         )}
-        {pressed?.ok === false && <p role="alert" className="text-danger">{pressed.error}</p>}
+        {pressed?.ok === false && <p role="alert" className="text-danger"><Linked text={pressed.error} /></p>}
         <div className={cn('flex justify-end gap-2', DIALOG_PRESSES_CLASS)}>
           <Button variant="ghost" onClick={onClose}>
             Cancel

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Hourglass } from 'lucide-react'
 import { limitWindowWords } from '@openagt/hooks'
-import { Button, formatResetMoment, rpcClient, usePolled, useModuleHost, type UiChatPartProps } from '@openagt/ui/module'
+import { Linked, Button, formatResetMoment, rpcClient, usePolled, useModuleHost, type UiChatPartProps } from '@openagt/ui/module'
 
 // The strip above the chat of a session its coding agent's usage limit stopped: which limit, when
 // it resets, and one press that has the session go on from where it stopped, once it can — at the
@@ -65,7 +65,7 @@ function Stopped({ projectId, agentId }: Pick<UiChatPartProps, 'projectId' | 'ag
       <Hourglass className="size-4 shrink-0" aria-hidden />
       <span className="min-w-0 flex-1">
         {said}
-        {error && <span className="block text-danger">{error}</span>}
+        {error && <span className="block text-danger"><Linked text={error} /></span>}
       </span>
       {press && (
         <Button size="sm" disabled={going} onClick={() => void goOn()}>

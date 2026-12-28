@@ -1,5 +1,6 @@
 import { useContext, useEffect, useState, type ReactNode } from 'react'
 import { Check, Loader2 } from 'lucide-react'
+import { Linked } from './Logins.js'
 import { moduleHost, type UiActionResult, type UiLink } from '../module/index.js'
 import { useMountedModules, type MountedAction } from '../lib/use-modules.js'
 import { HostServicesContext, INERT_HOST_SERVICES } from '../lib/host-services.js'
@@ -212,7 +213,7 @@ export function LinkActions({
       })}
       {error && (
         <p role="alert" className="basis-full text-xs text-danger">
-          {error}
+          <Linked text={error} />
         </p>
       )}
     </>

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { CircleAlert, CircleCheck, CircleDashed, CircleX, ExternalLink, LoaderCircle, MinusCircle } from 'lucide-react'
 import type { PullRequestCheck, PullRequestCheckState } from '@openagt/hooks'
-import { Button, HoverCard, HoverCardContent, HoverCardTrigger, cn, formatDuration, useModuleHost, usePolled, type UiPrChecksProps } from '@openagt/ui/module'
+import { Linked, Button, HoverCard, HoverCardContent, HoverCardTrigger, cn, formatDuration, useModuleHost, usePolled, type UiPrChecksProps } from '@openagt/ui/module'
 import { server } from './calls.js'
 
 // The mark of a pull request's checks, right after its number (`pr.checks`), in the session's
@@ -205,7 +205,7 @@ function FixPart({ projectId, agentId, working, url }: { projectId: string; agen
       )}
       {error && (
         <p role="alert" className="text-xs text-danger">
-          {error}
+          <Linked text={error} />
         </p>
       )}
     </div>
