@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi, onTestFinished } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createRef } from 'react'
 import type { Preferences } from '../../src/index.js'
@@ -950,6 +950,68 @@ describe('files', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(false))
     fireEvent.click(screen.getByRole('button', { name: 'Send' }))
     expect(onSubmit).toHaveBeenCalledWith('Look', { later: false, attachments: [keptFile('scan.heic')] })
+  })
+
+  describe('anywhere on the page', () => {
+    const pdf = () => new File(['%PDF'], 'spec.pdf', { type: 'application/pdf' })
+    const dragged = (files: File[] = []) => ({ dataTransfer: { files, types: ['Files'], dropEffect: 'none' } })
+    const pasted = (text?: string) => ({ clipboardData: { files: [pdf()], types: [...(text !== undefined ? ['text/plain'] : []), 'Files'], getData: () => text ?? '' } })
+    const tile = () => screen.queryByText('spec.pdf')
+    const outside = (tag: string, overlay?: string) => {
+      const element = document.createElement(tag)
+      if (overlay !== undefined) element.dataset.overlay = overlay
+      document.body.append(element)
+      onTestFinished(() => element.remove())
+      return element
+    }
+    beforeEach(() => sendFile.mockResolvedValue({ ok: true, name: keptFile('spec.pdf') }))
+
+    test('files dragged over the page light the box, until they leave the window; dropped, they go with the message', async () => {
+      renderComposer()
+      // Not prevented, the browser would open the file in place of the dashboard.
+      expect(fireEvent.dragOver(document.body, dragged())).toBe(false)
+      expect(box().className).toContain('border-primary!')
+      fireEvent.dragLeave(document.body, { relatedTarget: null })
+      expect(box().className).not.toContain('border-primary!')
+      fireEvent.dragOver(document.body, dragged())
+      expect(fireEvent.drop(document.body, dragged([pdf()]))).toBe(false)
+      expect(box().className).not.toContain('border-primary!')
+      expect(tile()).toBeTruthy()
+      await waitFor(() => expect(sendFile).toHaveBeenCalledTimes(1))
+    })
+
+    test('a file pasted with no field focused goes with the message; pasted into another field, or with words, it does not', async () => {
+      renderComposer()
+      expect(fireEvent.paste(outside('input'), pasted())).toBe(true)
+      expect(fireEvent.paste(document.body, pasted('some words'))).toBe(true)
+      expect(tile()).toBeNull()
+      expect(fireEvent.paste(document.body, pasted())).toBe(false)
+      expect(tile()).toBeTruthy()
+      await waitFor(() => expect(sendFile).toHaveBeenCalledTimes(1))
+    })
+
+    test('nothing is added behind an open dialog, and a file dropped there does not open in place of the dashboard', () => {
+      renderComposer()
+      const dialog = outside('div', 'dialog')
+      expect(fireEvent.dragOver(dialog, dragged())).toBe(false)
+      expect(box().className).not.toContain('border-primary!')
+      expect(fireEvent.drop(dialog, dragged([pdf()]))).toBe(false)
+      fireEvent.paste(dialog, pasted())
+      expect(tile()).toBeNull()
+    })
+
+    test("an image of the page itself, dragged, goes with the message only when dropped on the box", async () => {
+      renderComposer()
+      const image = outside('img')
+      fireEvent.dragStart(image)
+      expect(fireEvent.dragOver(document.body, dragged())).toBe(true)
+      fireEvent.drop(document.body, dragged([pdf()]))
+      expect(tile()).toBeNull()
+      fireEvent.dragStart(image)
+      fireEvent.drop(box(), dragged([pdf()]))
+      expect(tile()).toBeTruthy()
+      await waitFor(() => expect(sendFile).toHaveBeenCalledTimes(1))
+    })
   })
 
   test('the box keeps its files with its draft across a reload, a tile each by its name', async () => {

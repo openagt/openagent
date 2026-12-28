@@ -1,4 +1,4 @@
-import { createContext, forwardRef, useContext, useEffect, useImperativeHandle, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
+import { createContext, forwardRef, useContext, useEffect, useImperativeHandle, useRef, useState, type FormEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { ArrowUp, FileText, ListEnd, Loader2, X } from 'lucide-react'
 import type { ProjectSummary } from '../../src/index.js'
@@ -27,8 +27,9 @@ import { Tooltip, TooltipTrigger, TooltipContent, TooltipsPastBox } from './ui/t
 import { rowClass, rowLeftClass } from './ui/row-item.js'
 import { Skeleton } from './ui/skeleton.js'
 import { Slot } from './ui/slot.js'
+import { usePageFiles } from '../lib/use-page-files.js'
 import { ImageTiles } from './ImageTiles.js'
-import { attachmentNames, attachmentsHold, droppedFiles, useBoxAttachments, useFileStore, useImageStore } from '../lib/box-attachments.js'
+import { attachmentNames, attachmentsHold, useBoxAttachments, useFileStore, useImageStore } from '../lib/box-attachments.js'
 
 /**
  * The message box, as Claude Code's (DECISIONS.md, his pick): a thin edge and a wide soft shadow
@@ -312,8 +313,8 @@ export const Composer = forwardRef<ComposerHandle, {
     onPromptChange?.(value)
   }
 
-  // An image or any other file dropped or pasted anywhere on the box goes with the message, above its
-  // text. A paste of words stays the editor's; the launcher's box takes none while it starts, and no
+  // An image or any other file dropped or pasted anywhere on the page goes with the message, above the
+  // box's text (`usePageFiles`). A paste of words stays the editor's; the launcher's box takes none while it starts, and no
   // box takes one where no module keeps it.
   const takesFiles = (imageStore !== undefined || fileStore !== undefined) && !(busy && !inAgent)
   const addFiles = (files: File[]) => {
@@ -323,34 +324,7 @@ export const Composer = forwardRef<ComposerHandle, {
     setAttachNote(refused > 0 ? 'Only images go with a message.' : past > 0 ? `${most} go with one message at most: ${past === 1 ? 'one was' : `${past} were`} left out.` : null)
     editorRef.current?.focus()
   }
-  const [dragging, setDragging] = useState(false)
-  const onPaste = (event: ClipboardEvent) => {
-    const files = droppedFiles(event.clipboardData, { pasted: true })
-    if (files.length === 0 || !takesFiles) return
-    event.preventDefault()
-    event.stopPropagation()
-    addFiles(files)
-  }
-  const carriesFiles = (event: DragEvent) => event.dataTransfer.types.includes('Files')
-  const onDragOver = (event: DragEvent) => {
-    if (!carriesFiles(event) || !takesFiles) return
-    event.preventDefault()
-    event.dataTransfer.dropEffect = 'copy'
-    setDragging(true)
-  }
-  const onDragLeave = (event: DragEvent) => {
-    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false)
-  }
-  const onDrop = (event: DragEvent) => {
-    setDragging(false)
-    if (!carriesFiles(event)) return
-    // A file is never dropped into the text.
-    event.preventDefault()
-    event.stopPropagation()
-    if (!takesFiles) return
-    const files = droppedFiles(event.dataTransfer)
-    if (files.length > 0) addFiles(files)
-  }
+  const dragging = usePageFiles(surface, takesFiles ? addFiles : undefined)
 
   const editorEl = (
     <PromptEditor
@@ -507,17 +481,13 @@ export const Composer = forwardRef<ComposerHandle, {
             line tall when empty, growing with what is typed. The editor is borderless: the edge is the box's.
             The two stand 5 from the box's edges on every side, their corners following its corner (IN_BOX);
             on a touch screen, where the text's line is 24 high, 7, so they sit on its middle. */}
-        {/* The images and files it goes with stand in a row above the text, inside the box; a drop anywhere on the
-            box, or a paste into it, adds one. Files dragged over it light its edge in the primary colour: a place to drop, which focus is not. */}
+        {/* The images and files it goes with stand in a row above the text, inside the box; a drop or a paste
+            anywhere on the page adds one. Files dragged over the page light the box's edge in the primary colour: a place to drop, which focus is not. */}
         <div className={TRAY}>
           <div
             ref={surface}
             data-slot="message-box"
             className={cn(BOX, dragging && 'border-primary!')}
-            onPasteCapture={onPaste}
-            onDragOverCapture={onDragOver}
-            onDragLeave={onDragLeave}
-            onDropCapture={onDrop}
             onMouseDown={onBoxPress}
             {...mod.handlers}
           >
