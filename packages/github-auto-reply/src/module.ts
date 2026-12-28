@@ -131,7 +131,7 @@ export function unheardLifecycle(look: (app: AppContext) => Promise<void> = app 
 
 /**
  * github-auto-reply, a plugin kept per project (#2394): an agent whose pull request got a
- * maintainer's comment, a red check or a conflict answers it. Where its Enabled row is on, the
+ * maintainer's comment, a red check or a conflict answers it, and one whose pull request is merged goes on. Where its Enabled row is on, the
  * project's runs get its skill, whose front matter is the scheduler's row; the row's check is this
  * package's command, `github-auto-reply replies`, which also has an agent answer each new issue someone who can write to
  * the project opened (#2588), as a call of theirs, its 👀 put as the check sees it, on its opener's comments in it too. What the check keeps in a project's clone goes
@@ -143,7 +143,7 @@ export function unheardLifecycle(look: (app: AppContext) => Promise<void> = app 
 export default defineModule({
   name: PLUGIN,
   // Its skill's row is the scheduler's: switched on, Automations comes on with it, which switches the row on and starts the scheduler.
-  plugin: { scope: 'project', label: 'GitHub replies', about: 'Wakes an agent when its pull request gets a comment, a red check or a conflict.', needs: ['scheduled-agents'] },
+  plugin: { scope: 'project', label: 'GitHub replies', about: 'Wakes an agent when its pull request gets a comment, a red check or a conflict, or is merged.', needs: ['scheduled-agents'] },
   hooks: {
     // Its command is the check's, by name: on the PATH of the check and of the run.
     'run.skills': () => [{ name: REPLY, dir: new URL('../', import.meta.url), command: 'github-auto-reply' }],

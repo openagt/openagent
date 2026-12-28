@@ -146,7 +146,9 @@ import { calledHere, runsHere } from './accounts-here.js'
  *   maintainer's (vikejs/vike#3841), which the agent reviews on its own, each rated in a table, with
  *   numbered disagreements and suggestions it proposes to apply: not the agent's own, one OpenAgent's account wrote or committed or
  *   with an agent's `Co-Authored-By: Claude`, nor a merge, which brings others' commits. GitHub keeps
- *   no time of a push: a commit counts from when it was made.
+ *   no time of a push: a commit counts from when it was made. And its merge, once: the agent goes on with what it said it
+ *   would do after it, or what waited for it, and with nothing left ends its turn ({@link MERGED_LINE}). Not one the agent
+ *   pressed itself in its last turn, nor one over a day old; one GitHub made once the checks passed counts, whoever asked for it.
  * - on a discussion, as on an issue: its text, a comment or a reply that calls the agent, and the
  *   words of those who called it there and of their teammates. A reply is in the thread of the comment
  *   it replies to (GitHub has one level of them), and the run started for a call is told to answer
@@ -188,7 +190,7 @@ import { calledHere, runsHere } from './accounts-here.js'
  * the agent's account as they closed the issue). On the agent's own closed or merged pull request, every
  * maintainer's word still counts, as the discussion goes on after a merge for whoever opened a pull
  * request (vikejs/vike#3860: a design follow-up, then "Ok let's fix it then"); its red checks,
- * conflicts and pushes do not, there is no work there. A word that needs no answer (thanks) gets
+ * conflicts and pushes do not, there is no work there; its merge does, once. A word that needs no answer (thanks) gets
  * none: the run leaves it, with its ❤️. It wakes the thread's run, or starts one, told the thread is closed. The
  * read has the {@link CLOSED_LIMIT} closed last of each: a comment makes its thread the one changed
  * last, and a look is every few seconds.
@@ -257,6 +259,8 @@ interface Looked {
   elsewhere?: string[]
   /** The run that opened each thread an account of OpenAgent's opened, by its log ({@link placed}), by the thread's address: none, `''`. */
   openers?: Record<string, string>
+  /** From when a merge wakes its session, epoch ms: the first look. Those before it are past. */
+  mergesFrom?: number
   /** Every comment and what became of it, and from when the next whole read asks what changed ({@link listedSince}): none before the first. */
   inbox?: KeptInbox & { listed: number }
 }
@@ -415,6 +419,7 @@ const issueFields = (comments = 30): string => `number title state ${TEXT} comme
 
 /** A pull request's words and branch, as the query reads them, with its last `comments`: all a closed one needs. */
 const pullRequestFields = (comments = 30): string => `number title state ${TEXT} headRefName isCrossRepository headRepository { nameWithOwner } maintainerCanModify
+        mergedAt mergedBy { login } autoMergeRequest { enabledAt }
         closingIssuesReferences(first: ${CLOSES_LIMIT}) { nodes { url } }
         comments(last: ${comments}) { nodes { ${WORDS} } }
         reviews(last: ${REVIEWS_LIMIT}) {
@@ -517,7 +522,7 @@ export interface Came {
   seen?: string
   /** Someone put 👀 on it: an agent has it, or had. */
   eyed?: true
-  /** Who wrote it, by GitHub login: none for a red check or a conflict. */
+  /** Who wrote it, or did it, by GitHub login: none for a red check or a conflict. */
   by?: string
   /** A person's words as written: what a reply that quotes them quotes. */
   body?: string
@@ -527,6 +532,8 @@ export interface Came {
   named?: string
   /** A commit someone else pushed, which the agent reviews. */
   commit?: true
+  /** The pull request's merge, and who pressed merge, by GitHub login: none when GitHub merged it once its checks passed. */
+  merge?: { pressedBy?: string }
   /** A thread's own text as someone edited it, calling no agent: it replaces the one the run read. */
   edit?: true
   /** What it is as a run is given it once, when not its words nor its line and time ({@link keyOf}): a conflict is one for its pull request's last commit, however often the base branch moves. */
@@ -589,6 +596,8 @@ export interface Thread {
   broken: Came[]
   /** A pull request's commits someone else pushed, no agent: what wakes the agent on its own pull request to review them. */
   pushed: Came[]
+  /** A pull request's merge: what wakes the agent on its own pull request to go on with what waited for it. */
+  merged?: Came
   /** What agents wrote there, posted with OpenAgent's mark: what clears what a run owes, and the notes of the other agents a run woken there is told. */
   replies: Reply[]
   /** The issues a pull request closes, by their addresses: its runs work on them. */
@@ -744,7 +753,7 @@ const push = (threads: Thread[], thread: Thread | undefined): void => {
 
 const known = (node: Node): node is Node & { number: number; url: string } => typeof node['number'] === 'number' && typeof node['url'] === 'string'
 
-/** A closed or merged thread as read: its words, and what agents wrote there; no red check, conflict or commit, which are no work there. */
+/** A closed or merged thread as read: its words, and what agents wrote there; no red check, conflict or commit, which are no work there; its merge. */
 function closedOf(thread: Thread | undefined, node: Node): Thread | undefined {
   if (thread === undefined) return undefined
   return { ...thread, closed: node['state'] === 'MERGED' ? 'merged' : 'closed', broken: [], pushed: [] }
@@ -822,7 +831,17 @@ function pullRequestOf(pr: Node, called: readonly string[], agents: readonly str
   const opener = author(pr)?.toLowerCase()
   const outsider = !MAINTAINERS.has(String(pr['authorAssociation'])) && !agents.some(agent => agent.toLowerCase() === opener)
   const closes = nodes(pr['closingIssuesReferences']).flatMap(issue => (text(issue['url']) !== undefined ? [text(issue['url'])!] : []))
-  return { kind: 'pull request', number: pr.number, url: pr.url, title: text(pr['title']) ?? '', ...(another ? { fork: true as const, ...(from !== undefined && owner ? { head: { repo: from, owner, branch: pr['headRefName'], ...editable } } : {}) } : { branch: pr['headRefName'] }), ...opened, ...ownOf(pr, called, [pr.url]), ...(outsider ? { outsider: true as const } : {}), ...said, broken, pushed, ...(closes.length > 0 ? { closes } : {}) }
+  return { kind: 'pull request', number: pr.number, url: pr.url, title: text(pr['title']) ?? '', ...(another ? { fork: true as const, ...(from !== undefined && owner ? { head: { repo: from, owner, branch: pr['headRefName'], ...editable } } : {}) } : { branch: pr['headRefName'] }), ...opened, ...ownOf(pr, called, [pr.url]), ...(outsider ? { outsider: true as const } : {}), ...said, broken, pushed, ...mergeOf(pr, agents), ...(closes.length > 0 ? { closes } : {}) }
+}
+
+/** The merge of pull request `pr`, as what came: whose it is, unless it is an account of OpenAgent's, one of `agents`. None for one not merged. */
+function mergeOf(pr: Node & { number: number; url: string }, agents: readonly string[]): Pick<Thread, 'merged'> {
+  const at = text(pr['mergedAt'])
+  if (at === undefined) return {}
+  const who = text((pr['mergedBy'] as Node | null | undefined)?.['login'])
+  const pressed = who !== undefined && !pr['autoMergeRequest'] ? { pressedBy: who } : {}
+  const line = who !== undefined ? `@${who} merged it.` : 'It was merged.'
+  return { merged: { at, line, short: `#${pr.number} was merged.`, url: pr.url, ...(who !== undefined && !agents.some(agent => sameLogin(agent, who)) ? { by: who } : {}), merge: pressed, key: `merged #${pr.number}` } }
 }
 
 /**
@@ -900,6 +919,10 @@ function pushedBy(node: Node, number: number, agents: readonly string[]): Came[]
   const headline = text(commit['messageHeadline']) ?? ''
   return [{ at, line: `@${who} pushed ${sha} "${headline}" (${url})`, short: `@${who} pushed ${sha} to #${number}: ${headline}`, url, by: who, commit: true }]
 }
+
+/** What a run is told once its pull request is merged: what waited for that is its to do now. */
+export const MERGED_LINE =
+  'Your pull request is merged: do now what you said you would do after that, or what waited for it, on a new branch and in a new pull request. With nothing left to do, end your turn, and post no comment.'
 
 /** What a run is told after commits someone else pushed to its pull request: how it reviews them, in one comment the person can answer in a word. */
 export const REVIEW_LINE = [
@@ -1320,11 +1343,15 @@ export function answersFor(threads: Thread[], cards: readonly ReadRun[], host: s
             return to.includes(run) && Date.parse(c.at) > Date.parse(byTime[0]!.at)
           })
       // On its own pull request every word, but those of whoever called another account there, merged or closed too: the discussion goes
-      // on after a merge, as with whoever opened a pull request (vikejs/vike#3860). A closed thread has no red check, conflict or push (`closedOf`).
+      // on after a merge, as with whoever opened a pull request (vikejs/vike#3860). A closed thread has no red check, conflict or push (`closedOf`), a merged one its merge.
       const more = mine ? [...talk.filter(c => (waitsFor(c) !== undefined ? waitsFor(c) === run : talkingTo(c).length === 0 || talkingTo(c).includes(run))), ...thread.pushed] : followUps
       // A red check or a conflict is handed once, also one there before its window began: it may have ended with it there (#2885).
       const broken = mine ? thread.broken : []
-      const all = oldestFirst([...[...calls, ...more].filter(isNew), ...broken]).filter(c => !had?.keys.includes(keyOf(c)))
+      // Its merge, so it goes on with what waited for it (#3198: the next pull request was to follow the merge, and nothing woke the
+      // agent). One it pressed itself in its last turn it knows of.
+      const itself = (merged: Came): boolean => same(merged.merge?.pressedBy, accountOfRun(run)) && (run.running || Date.parse(merged.at) <= Date.parse(run.endedAt!))
+      const merged = mine && thread.merged !== undefined && !itself(thread.merged) ? [thread.merged] : []
+      const all = oldestFirst([...[...calls, ...more, ...merged].filter(isNew), ...broken]).filter(c => !had?.keys.includes(keyOf(c)))
       const came = once(all)
       const called = (c: Came) => calls.some(call => keyOf(call) === keyOf(c))
       // Words that begin with @ and a person are for that person: context for the run, owed nothing, though they get their 👀.
@@ -1417,7 +1444,7 @@ function tellRun(thread: Thread, run: Ran, came: Came[], { forIt, since, called,
   // Woken, it hears what the other agents wrote there since its last turn began, which wakes nobody (#2725).
   const notes = run.running ? [] : notesOf(thread.replies, account, run.turnStartedAt ?? since)
   const noted = notes.length > 0 ? [`Other agents wrote there since your last turn began (the last ${NOTES_LIMIT} at most, each by its first line):\n${notes.join('\n')}\n\n${OTHER_AGENTS_NOTES}`] : []
-  const after = [...(came.some(c => c.commit) ? [REVIEW_LINE] : []), ...(forIt.some(c => c.edit) ? [EDITED_TEXT] : []), ...(forIt.some(maybe) ? [MAYBE_NOT_FOR_YOU] : []), ...(forIt.length < came.length ? [ADDRESSED_TO_OTHERS] : []), ...noted]
+  const after = [...(came.some(c => c.merge) ? [MERGED_LINE] : []), ...(came.some(c => c.commit) ? [REVIEW_LINE] : []), ...(forIt.some(c => c.edit) ? [EDITED_TEXT] : []), ...(forIt.some(maybe) ? [MAYBE_NOT_FOR_YOU] : []), ...(forIt.length < came.length ? [ADDRESSED_TO_OTHERS] : []), ...noted]
   return { run: run.id, ...words, text: [words.text, ...after].join('\n\n'), since, ...(run.as !== undefined ? { as: run.as } : {}), ...onePersons(forIt.length > 0 ? forIt : came), ...(run.running ? { hand: true as const } : {}) }
 }
 
@@ -1496,6 +1523,7 @@ async function readLooked(path: string | undefined): Promise<Looked> {
   return {
     etags: typeof read.etags === 'object' && read.etags !== null ? read.etags : {},
     ...(typeof read.wholeAt === 'number' ? { wholeAt: read.wholeAt } : {}),
+    ...(typeof read.mergesFrom === 'number' ? { mergesFrom: read.mergesFrom } : {}),
     ...(typeof read.open?.issues === 'number' && typeof read.open.prs === 'number' ? { open: { issues: read.open.issues, prs: read.open.prs } } : {}),
     ...(handed.length > 0 ? { handed } : {}),
     ...(given.length > 0 ? { given } : {}),
@@ -1998,7 +2026,10 @@ export async function listReplies(
   const runsAs = await (deps.runsAs ?? runsHere)()
   const dashboard = deps.dashboard ?? (() => dashboardUrl(process.env))
   const placing = { now, agents: callable(agents, people), runsAs, diary: deps.diary ?? ((card: RunCard) => wholeDiary(dirOf(card.id), card.id)), dashboard }
-  const { threads, openers } = await placed(parsed, cards, looked.openers ?? {}, placing)
+  // A merge from before the first look, or over a day old, as while the machine was away, wakes nobody.
+  const mergesFrom = looked.mergesFrom ?? now
+  const heard = parsed.map(({ merged, ...thread }): Thread => (merged !== undefined && Date.parse(merged.at) > Math.max(mergesFrom, now - LOST_MS) ? { ...thread, merged } : thread))
+  const { threads, openers } = await placed(heard, cards, looked.openers ?? {}, placing)
   // Every comment there is in the inbox before anything is decided of it.
   const words = new Map(threads.flatMap(thread => {
     return [...thread.calls, ...thread.talk].flatMap(came => (came.seen !== undefined ? [[keyOf(came), { came, thread }] as const] : []))
@@ -2149,7 +2180,7 @@ export async function listReplies(
       ...(a.wake !== undefined ? { wake: a.wake } : {}),
     }),
   )
-  await writeLooked(cache, { etags, wholeAt: now, ...(openNow !== undefined ? { open: openNow } : {}), ...(handed.length > 0 ? { handed } : {}), ...(given.length > 0 ? { given } : {}), ...(discussions.length > 0 ? { discussions } : {}), ...(discussionsOn ? { discussionsOn } : {}), ...(elsewhere.length > 0 ? { elsewhere } : {}), ...(Object.keys(openers).length > 0 ? { openers } : {}), inbox: { ...inbox.kept(now, log), listed: lists?.to ?? now } })
+  await writeLooked(cache, { etags, wholeAt: now, mergesFrom, ...(openNow !== undefined ? { open: openNow } : {}), ...(handed.length > 0 ? { handed } : {}), ...(given.length > 0 ? { given } : {}), ...(discussions.length > 0 ? { discussions } : {}), ...(discussionsOn ? { discussionsOn } : {}), ...(elsewhere.length > 0 ? { elsewhere } : {}), ...(Object.keys(openers).length > 0 ? { openers } : {}), inbox: { ...inbox.kept(now, log), listed: lists?.to ?? now } })
   return told
 }
 

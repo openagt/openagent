@@ -69,6 +69,12 @@ test("an ended session woken: red checks and a conflict, GitHub's, one item of a
   ])
 })
 
+test("an ended session woken by its pull request's merge: who merged it, on GitHub's card, without what the agent is told to do now", () => {
+  const text = `On your pull request #2589 (${PR}), merged, since your last turn began:\n- @brillout merged it.\n\nYour pull request is merged: do now what you said you would do after that, or what waited for it, on a new branch and in a new pull request. With nothing left to do, end your turn, and post no comment.`
+  expect(cards(text)).toEqual([{ icon: GitHubMark, heading: 'GitHub', place: { label: 'PR #2589', url: PR }, lines: [{ text: '@brillout merged it.' }] }])
+  expect(cards(text.replace('@brillout merged it.', 'It was merged.'))?.[0]?.lines).toEqual([{ text: 'It was merged.' }])
+})
+
 test('a working session handed two comments, one on a line, in one message; a review; the commits pushed, without what the agent is told of them', () => {
   const text = [
     `New on your pull request #2618 (${PR}):`,
