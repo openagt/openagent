@@ -1610,7 +1610,7 @@ describe('the project select (#1513)', () => {
 })
 
 describe('a session continued from its box', () => {
-  // The session's page as the shell drives it: it picks into the shell's Context as `#` does, and says a message
+  // The session's page as its page drives it: it picks into the page's Context as `#` does, and says a message
   // continued it as its box does, once the send is answered.
   const continuations = new Map<string, (intent: string) => void>()
   function SessionPage({ agentId, contextSet, onContinued }: { agentId: string; contextSet: { context: Set<string>; add: (path: string) => void }; onContinued: (intent: string) => void }) {

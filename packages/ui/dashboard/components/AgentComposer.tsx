@@ -108,7 +108,7 @@ export function AgentComposer({
   focusBox?: MutableRefObject<(() => void) | null> | undefined
   /** How full the session's context is, as a circle at the right of the row under the box, after its controls. */
   context?: ReactNode
-  /** The shell's Context (#492), as the launcher's box has it (his pick): what is picked goes with the next message, said at its end, and is cleared once it went. */
+  /** The page's Context (#492), as the launcher's box has it (his pick): what is picked goes with the next message, said at its end, and is cleared once it went. */
   contextSet?: ContextSet | undefined
   /** How far the run takes its work, as its record says (`commit`, `branch`, `pr`, `merge`); absent, none. The "Auto" menu shows it and changes it from the next message on. */
   publish?: string | undefined
