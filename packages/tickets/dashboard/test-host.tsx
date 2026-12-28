@@ -1,7 +1,8 @@
 import type { ReactElement } from 'react'
+import { fireEvent, screen } from '@testing-library/react'
 import type { ModuleAgent, ModuleHost } from '@openagt/ui/module'
 import markdown from '@openagt/ui-renderer-markdown/dashboard'
-import { answering, answeringCalls, computerRenders, fakeHost as hostFor, mountedOf, renderWithHost as rendered, type Answers, type FakeHost, type MountedModules } from '@openagt/ui/module/testing'
+import { answering, answeringCalls, computerRenders, fakeHost as hostFor, mountedOf, openMenu, renderWithHost as rendered, type Answers, type FakeHost, type MountedModules } from '@openagt/ui/module/testing'
 
 export { NO_MODULES, type Answers, type FakeHost } from '@openagt/ui/module/testing'
 
@@ -28,4 +29,14 @@ export function fakeHost(answers: Answers = {}, agents: Record<string, ModuleAge
     startRun: async () => ({ ok: true as const, agentId: 'started' }),
     agents: async projectId => agents[projectId] ?? [],
   })
+}
+
+/**
+ * Take a start button's "Configure first, then run" (#1507): open the chevron named
+ * `menuAriaLabel`, then click the entry. Shared, because every page of this package that starts an
+ * agent has this second half.
+ */
+export async function configureFirst(menuAriaLabel: string | RegExp): Promise<void> {
+  await openMenu(await screen.findByRole('button', { name: menuAriaLabel }))
+  fireEvent.click(await screen.findByText('Configure first, then run'))
 }

@@ -1,5 +1,6 @@
 import { FastForward, ListTodo, Play } from 'lucide-react'
-import { PageLink, Panel, PanelGroup, PanelNote, PanelRow, PartDescription, Slot, StartAgentButton, useIsMobile, useModuleHost, WordsShape, type FileNames, type UiCardProps } from '@openagt/ui/module'
+import { PageLink, Panel, PanelGroup, PanelNote, PanelRow, PartDescription, Slot, useIsMobile, useModuleHost, WordsShape, type FileNames, type UiCardProps } from '@openagt/ui/module'
+import { StartAgentButton } from '../StartAgentButton.js'
 import { fanOutLabel, fanOutPress, unclaimedEntries, workOnEntryPrompt } from '../../src/queue/module.js'
 import { EntryTitle, entryView } from './entry.js'
 import { useQueueStarts, type QueueStarts } from './starts.js'
@@ -116,7 +117,6 @@ export function QueueCard({ projects }: UiCardProps) {
                                       starting={starts.starting(project.id, entry)}
                                       onStart={() => void starts.startEntry(project.id, entry)}
                                       onConfigure={() => host.configureRun(project.id, workOnEntryPrompt(entry))}
-                                      prompt={workOnEntryPrompt(entry)}
                                       configureDescription="Opens the launcher with this entry's prompt, so you can set the model and where it runs."
                                       className="text-muted-foreground hover:text-foreground"
                                     />
@@ -168,7 +168,6 @@ function BatchStart({ read, names, starts }: { read: ProjectRead; names: FileNam
         starting={starts.fanningOut(project.id)}
         onStart={() => void starts.fanOutProject(project.id, free)}
         onConfigure={() => host.configureRun(project.id, workOnEntryPrompt(free[0]!))}
-        prompt={workOnEntryPrompt(free[0]!)}
         configureDescription="Opens the launcher with the top entry's prompt — one agent, not the batch."
       />
     </>

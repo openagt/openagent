@@ -7,7 +7,6 @@ import {
   PR_MARKS,
   PackageLogo,
   PersonMark,
-  RanOn,
   RevealedTitle,
   RunMark,
   SchedulerMark,
@@ -27,6 +26,7 @@ import {
   type RunPr,
   type WaitingItem,
 } from '@openagt/ui/module'
+import { RanOn } from './RanOn.js'
 import { unchanged } from './unchanged.js'
 
 /** A row of the sidebar's lists, the navigation's row (ui/nav-row): 32 high (44 on a phone), corners 8, the picked one filled, the one under the pointer half filled. Placed, so one that travels is drawn over the rows it passes (`useGlide`). */

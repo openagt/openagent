@@ -3,9 +3,9 @@ import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { QueueCard } from './QueueCard.js'
 import { HostServicesContext, INERT_HOST_SERVICES } from '../../../ui/dashboard/lib/host-services.js'
 import { mountedOf, type MountedModules } from '@openagt/ui/module/testing'
+import { configureFirst } from '../test-host.js'
 import { fakeHost, placed, renderWithHost, type FakeHost } from './test-host.js'
 import { workOnEntryPrompt } from '../../src/queue/module.js'
-import { configureFirst } from '../../../ui/dashboard/test-utils.js'
 
 // The card on the Overview, rendered from nothing but this package: a host answering the queue
 // command, and no other module mounted. A queued ticket is a link into a repository the card has

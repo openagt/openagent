@@ -1,10 +1,9 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { configureFirst } from '../../ui/dashboard/test-utils.js'
 import { forgetRemembered } from '@openagt/ui/module'
 import { mountedOf, type MountedModules } from '@openagt/ui/module/testing'
 import { workOnTicketPrompt } from '../src/module.js'
-import { fakeHost, renderWithHost, type Answers, type FakeHost } from './test-host.js'
+import { configureFirst, fakeHost, renderWithHost, type Answers, type FakeHost } from './test-host.js'
 import { TicketsPage } from './TicketsPage.js'
 import { TicketDetailPage } from './TicketDetailPage.js'
 
