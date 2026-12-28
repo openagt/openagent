@@ -187,7 +187,7 @@ export interface AttentionItem {
   fix?: AttentionFix
   /**
    * An item about the run to start that says, with its press, a line of that run's host's check
-   * (`RunReadiness.problems`) in its own words: that line, which the box then leaves out.
+   * (`DriverReadiness.problems`) in its own words: that line, which the box then leaves out.
    */
   problem?: string
   /**

@@ -58,7 +58,6 @@ export {
   type RunQuestion,
   type RunRequest,
   type RunRef,
-  type RunReadiness,
   type RunSummary,
   type RunsWanted,
   type RunAct,
