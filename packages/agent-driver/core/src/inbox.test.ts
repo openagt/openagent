@@ -165,6 +165,19 @@ test('images go with their own prompt alone: an inbox line carries its own, and 
   }
 })
 
+test('a message of images or files alone needs no words; one with neither is dropped', async () => {
+  const dir = await scratch()
+  try {
+    const inbox = join(dir, 'inbox.jsonl')
+    const image = { kind: 'message' as const, text: '', images: [`${'a'.repeat(64)}.png`] }
+    const file = { kind: 'message' as const, text: '', files: [`${'b'.repeat(64)}/report.pdf`] }
+    for (const line of [image, file, { kind: 'message' as const, text: ' ' }, { kind: 'message' as const, text: '', images: [], files: [] }]) await appendInbox(inbox, line)
+    assert.deepEqual(await takeInbox(inbox), [image, file])
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
 test('files go with their own prompt alone, the agent told where each is; a line naming a path for one is dropped', async () => {
   const dir = await scratch()
   try {

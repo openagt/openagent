@@ -1,6 +1,6 @@
 import { rm } from 'node:fs/promises'
-import { defineModule, type AttentionItem, type ModuleDefinition, type RunContext } from '@openagt/hooks'
-import { sessionStep } from '@openagt/sessions/plugin'
+import { defineModule, type AttentionItem, type RunContext } from '@openagt/hooks'
+import type { SessionPlugin } from '@openagt/sessions/plugin'
 import { VM_ADDRESS } from './address.js'
 import { readSafety, safetyPath, type Safety } from './safety.js'
 
@@ -12,7 +12,7 @@ import { readSafety, safetyPath, type Safety } from './safety.js'
  * terminal, `openagent --uninstall` waits until the VM is deleted and takes off what Safe put here, and in the VM its agents are
  * told where the person opens what they run.
  */
-export const module: ModuleDefinition = defineModule({
+export const module = defineModule<SessionPlugin>({
   name: 'safe',
   plugin: { scope: 'computer', label: 'Safe', about: 'Beta. Keep your agents away from your own accounts: Safe Mode, and a VM they run in.' },
   hooks: {
@@ -27,7 +27,7 @@ export const module: ModuleDefinition = defineModule({
       },
     },
   },
-  adds: [sessionStep({ at: 'before-agent', name: "say where the VM's servers open", run: sayVmAddress })],
+  sessions: { beforeAgent: sayVmAddress },
 })
 
 export default module

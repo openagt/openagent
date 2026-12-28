@@ -41,7 +41,7 @@ test('unattended work goes on the first account under the line: one nothing was 
   assert.deepEqual(await accountWithRoom([{ name: 'Rom' }, { name: 'New', login: 't' }], own(90), { now: NOW }, ON_BOUNDARY), { account: 'New' })
   const none = await accountWithRoom([{ name: 'Rom' }, { ...dani, windows: [{ window: 'seven_day', percentUsed: 95, resetsAt: NOW + 4 * DAY }] }], own(90), { now: NOW }, ON_BOUNDARY)
   assert.ok('reason' in none)
-  assert.match(none.reason, /^every Claude account is past the line \(Rom: Current week \(all models\) is 90% used, at or past day \d of the week's \d+%; Dani: Current week \(all models\) is 95% used, .*\)$/)
+  assert.match(none.reason, /^every Claude account is past the line \(Rom: Current week \(all models\) has 10% left: on day \d of the week automations stop at \d+% left; Dani: Current week \(all models\) has 5% left: .*\)$/)
   // The person's own unread is no room on it; another account may still have some.
   assert.deepEqual(await accountWithRoom([{ name: 'Rom' }, dani], readClaudeAccount(async () => ({ available: false, reason: 'timeout' })), { now: NOW }, ON_BOUNDARY), { account: 'Dani' })
 })
@@ -53,7 +53,7 @@ test('every account is measured against the one line: below 0 it stops short of 
   assert.deepEqual(await accountWithRoom(accounts, own(10), { now: NOW }, 20), { account: 'Rom' })
   const none = await accountWithRoom(accounts, own(10), { now: NOW }, -10)
   assert.ok('reason' in none)
-  assert.match(none.reason, /Rom: .* the 33% line \(-10 on the week's 43%\); Dani: .* the 33% line \(-10 on the week's 43%\)\)$/)
+  assert.match(none.reason, /Rom: .* automations stop at 67% left \(-10 points on the week's pace\); Dani: .* automations stop at 67% left \(-10 points on the week's pace\)\)$/)
 })
 
 test('a month is no week: Codex\'s 30-day window keeps its own length, and is never measured against the week\'s boundary', () => {
@@ -73,5 +73,5 @@ test('unattended Codex work goes on the first account with room, each read live:
   assert.deepEqual(await accountWithRoom([{ name: 'Dani', login: 'codex-dani' }, { name: 'Gone', login: 'codex-gone' }, { name: 'Lea', login: 'codex-lea' }, { name: 'Max', login: 'codex-max' }], read, { now: NOW }, ON_BOUNDARY, 'Codex'), { account: 'Max' })
   const none = await accountWithRoom([{ name: 'Dani', login: 'codex-dani' }, { name: 'Gone', login: 'codex-gone' }, { name: 'Lea', login: 'codex-lea' }], read, { now: NOW }, ON_BOUNDARY, 'Codex')
   assert.ok('reason' in none)
-  assert.match(none.reason, /^every Codex account is past the line \(Dani: Current month is used up; Gone's usage could not be read; Lea: Current week \(all models\) is 90% used, .*\)$/)
+  assert.match(none.reason, /^every Codex account is past the line \(Dani: Current month is used up; Gone's usage could not be read; Lea: Current week \(all models\) has 10% left: .*\)$/)
 })

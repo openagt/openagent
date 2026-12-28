@@ -334,6 +334,10 @@ test('a prompt with images goes as image blocks, then its words; the start event
     parser.steer({ id: 'm1', text: 'And this?', words: 'And this?', images: [kept.name] })
     assert.deepEqual((lines[0]!['message'] as { content: unknown }).content, [{ type: 'image', source: { type: 'base64', media_type: 'image/png', data: png.toString('base64') } }, { type: 'text', text: 'And this?' }])
     assert.deepEqual(parser.push(JSON.stringify({ type: 'user', isReplay: true, uuid: lines[0]!['uuid'], message: { role: 'user', content: 'And this?' }, session_id: 's1' })).filter(e => e.type !== 'session'), [{ type: 'steered', text: 'And this?', id: 'm1', images: [kept.name] }])
+
+    // With no words, the images go alone: the model's API refuses an empty text.
+    parser.steer({ id: 'm2', text: '', words: '', images: [kept.name] })
+    assert.deepEqual((lines[1]!['message'] as { content: unknown }).content, [{ type: 'image', source: { type: 'base64', media_type: 'image/png', data: png.toString('base64') } }])
   } finally {
     if (was === undefined) delete process.env['XDG_CONFIG_HOME']
     else process.env['XDG_CONFIG_HOME'] = was

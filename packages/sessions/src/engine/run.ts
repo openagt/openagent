@@ -6,11 +6,11 @@ import { type RunCard, type RunStatus, appendInbox, attachments, givenAccount, g
 import { runProcess, type Leg, type RunDeps } from './leg.js'
 import { runPipeline } from './pipeline.js'
 import { stepsOf } from './steps.js'
-import { sessionStep } from '../plugin.js'
+import type { SessionPlugin } from '../plugin.js'
 import { earlierPrs, isPublish, lasting, markOptions, markerCard, NO_PUBLISH, projectFolders, runnerMark, type Publish, type RunnerMark } from './records.js'
 import type { InstalledSkillsPick, ProjectSkillsPick } from './profile.js'
 import { waitingPath, withRunLock } from './run-lock.js'
-import { askName, isBareCommand, type AskedName } from './title.js'
+import { askName, namesNoWork, type AskedName } from './title.js'
 import { detailOf, effortOf, modelOf } from './session.js'
 import { parkForRestart, pausable } from './restart.js'
 
@@ -19,7 +19,7 @@ import { parkForRestart, pausable } from './restart.js'
  * linked into it (the ones its modules give it, `run.skills`, asked before its first step), the
  * agent's session with the prompt once and the agent's own loop to the end (`session.ts`), then
  * where the work went read back, the record saved and the checkout reclaimed. The plugins on for
- * the run have steps of their own in it (`sessionStep`): ask's question, the person told at its end. A
+ * the run have steps of their own in it (`SessionPlugin`): ask's question, the person told at its end. A
  * step that prepares the run and fails ends it failed, recorded with what went wrong; the steps that
  * finish it run whatever its end. This process records the run and reclaims
  * the checkout when the agent stops; a run that dies is caught by the sweep, which a scheduler
@@ -156,11 +156,12 @@ export interface RunOutcome {
 
 /**
  * Whether a run is named the moment it starts: not a run another tool marked, whose marker may
- * carry its name, nor a bare command, named from its report (`title.ts`); and not when the person
- * turned naming off (`OPENAGENT_NAME_RUN=0`).
+ * carry its name, nor one whose prompt says nothing of the work (a bare command, images alone),
+ * named from its report (`title.ts`); and not when the person turned naming off
+ * (`OPENAGENT_NAME_RUN=0`).
  */
 export function namedAtStart(opts: { prompt: string; marked?: boolean }): boolean {
-  return process.env.OPENAGENT_NAME_RUN !== '0' && !opts.marked && !isBareCommand(opts.prompt)
+  return process.env.OPENAGENT_NAME_RUN !== '0' && !opts.marked && !namesNoWork(opts.prompt)
 }
 
 export async function runCommand(repo: string, opts: RunOptions): Promise<RunOutcome> {
@@ -336,14 +337,14 @@ export async function resumeRun(repo: string, opts: ResumeOptions): Promise<RunO
       const title = typeof question?.['title'] === 'string' ? (question['title'] as string) : 'your question'
       prompt = continuationPrompt(title, opts.answer)
       resume = { answer: opts.answer, ...byField(opts.by) }
-    } else if (opts.text) {
+    } else if (opts.text !== undefined && (opts.text !== '' || Object.keys(attachments(opts)).length > 0)) {
       // A run stopped before its agent took its own prompt never had it: it goes first, the words after it. One paused
       // then has it waiting first, as it was given (`parkForRestart`): it goes alone.
-      const untaken = card.intent !== undefined && card.status !== 'paused' && !diary.some(line => line.kind === 'start')
+      const untaken = card.intent && card.status !== 'paused' && !diary.some(line => line.kind === 'start')
       prompt = untaken ? `${card.intent}\n\n${opts.text}` : opts.text
       resume = { text: opts.text, ...attachments(opts), ...byField(opts.by) }
     } else {
-      throw new Error('a text or an answer is needed to resume a run')
+      throw new Error('a text, images or files, or an answer is needed to resume a run')
     }
 
     // The level its record names, or the one this resume gives it from here on.
@@ -500,9 +501,10 @@ async function runLeg(given: Omit<Leg, 'killed'>, start: LegStart): Promise<RunO
       signal: stop.signal,
       settings: hooks.settings,
     }
-    const plugins = await hooks.added(sessionStep, { ...(project ? { project } : {}), options })
-    const { outcome, errors } = await runPipeline(stepsOf(leg, plugins), ctx)
-    for (const { step, error } of errors) leg.here.log(`[agent-runner] ${step.module !== undefined ? `${step.module} ` : ''}could not ${step.name}: ${errorMessage(error)}`)
+    const packages = new Map(start.modules.map(entry => [entry.module, entry.package]))
+    const on = (await hooks.on<SessionPlugin>(project, options)).map(module => ({ module, package: packages.get(module) }))
+    const { outcome, errors } = await runPipeline(stepsOf(leg, on), ctx)
+    for (const { step, error } of errors) leg.here.log(`[agent-runner] could not ${step.name}: ${errorMessage(error)}`)
     // Paused: what its agent had not read waits for it, after the line that says OpenAgent restarted and what that cut off;
     // after the run's own prompt instead, when its agent never took it. Paused before its session began, the leg sent nothing it was given.
     if (outcome.status === 'paused') await parkForRestart(leg.repo, leg.id, leg.unread ?? leg.queued ?? [], leg.cutOff ?? [], untakenPrompt(leg))

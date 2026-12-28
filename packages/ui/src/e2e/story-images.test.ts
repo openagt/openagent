@@ -60,6 +60,22 @@ test('a screenshot goes with the start and with a message to the ended run, and 
     await world.waitAgent(project, agentId, 'done')
     await world.waitRetired(project, agentId)
 
+    // An image alone, with no words, continues the run, and starts one.
+    assert.deepEqual(await rpc(sendMessage)(project.id, '', agentId, null, { images: [kept.name] }), { ok: true })
+    assert.deepEqual((await world.hostCalls()).at(-1), { call: 'resume', id: agentId, text: '', images: [kept.name] })
+    assert.deepEqual((await waitFor(async () => (await starts())[2], 'the turn of the image alone to reach the run\'s diary')), ['', [kept.name]])
+    await world.waitAgent(project, agentId, 'done')
+    await world.waitRetired(project, agentId)
+    const wordless = await world.startAgent(project, '', { images: [kept.name] })
+    assert.deepEqual((await world.hostCalls()).at(-1), { call: 'start', id: wordless, prompt: '', model: 'opus', publish: 'commit', images: [kept.name] })
+    await world.waitAgent(project, wordless, 'done')
+    await world.waitRetired(project, wordless)
+    // With no image either, there is nothing to send, and nothing to start.
+    const before = (await world.hostCalls()).length
+    assert.deepEqual(await rpc(sendMessage)(project.id, ' ', agentId, null), { ok: true })
+    await assert.rejects(world.startAgent(project, ' '), /a prompt, an image or a file is required/)
+    assert.equal((await world.hostCalls()).length, before)
+
     // What names no image the dashboard keeps is refused, and nothing is resumed.
     const calls = (await world.hostCalls()).length
     assert.deepEqual(await rpc(sendMessage)(project.id, 'Look', agentId, null, { images: ['/etc/passwd'] }), { ok: false, error: 'Images are named by the names the dashboard kept them under.' })

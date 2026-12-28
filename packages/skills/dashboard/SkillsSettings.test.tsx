@@ -168,6 +168,21 @@ describe('Update all (#3096)', () => {
     expect(call.mock.calls.filter(([, name]) => name === 'updateSkill').map(([, , input]) => input)).toEqual([{ name: 'human-parsable' }, { name: 'clear-writing' }])
   })
 
+  test('how many had nothing new stands in parentheses, gray, after how many were updated (#3236)', async () => {
+    const call = render({ installed: [STYLE, SECOND] })
+    call.mockImplementation(async (_project, name, input): Promise<ModuleCallResult> => {
+      if (name === 'installedSkills') return { ok: true, output: { skills: [STYLE, SECOND] } }
+      if (name !== 'updateSkill') return { ok: true, output: null }
+      return { ok: true, output: { ok: true, skill: STYLE, changed: (input as { name: string }).name === 'human-parsable', ref: 'main' } }
+    })
+    await screen.findByRole('list', { name: 'Installed skills' })
+    fireEvent.click(screen.getByRole('button', { name: 'Update all' }))
+    const said = await screen.findByRole('status')
+    expect(said.textContent).toBe('1 updated (1 already up to date)')
+    expect(said.className).toContain('text-muted-foreground')
+    expect(within(said).getByText('1 updated').className).toBe('text-foreground')
+  })
+
   test('nothing new is said so, and a skill that cannot be updated is named with why, the others updated all the same', async () => {
     const call = render({ installed: [STYLE, SECOND] })
     call.mockImplementation(async (_project, name, input): Promise<ModuleCallResult> => {

@@ -23,6 +23,7 @@ import { PromptRail } from './PromptRail.js'
 import { railItems } from '../lib/prompt-rail.js'
 import {
   askedReplies,
+  attachmentsSent,
   backgroundWait,
   chatGate,
   foldChoiceRows,
@@ -44,7 +45,7 @@ import {
   type ChoiceRow,
 } from '../lib/session-log.js'
 import { messageContexts, sentPrompt } from '../lib/sent-context.js'
-import { attachmentsOf, splitAttachments } from '../lib/attachments.js'
+import { splitAttachments } from '../lib/attachments.js'
 import { ActBubble, Answer, Prompt, Reply, SchedulerMessage, ReplyFooter, WaitingPrompt, Writing, type WaitingMessage } from './ChatMessages.js'
 import { FoldLine, Hovered, RowLine, ScreenRow, StoppedRule, StoppingLine, WorkingLine, stoppedHover } from './ChatLines.js'
 import { restartStops, wentOnFrom, type RestartStop } from '../lib/restart-stop.js'
@@ -155,7 +156,7 @@ function RowBody({ e, message, own, answer, asked, answeredHere, footer, cards, 
     if (fromScheduler(e)) return <SchedulerMessage news={schedulerNews(e, chat.promptCards)} text={schedulerPrinted(e) ?? message} sent={sent} command={schedulerCommand(e)} projectId={chat.projectId} at={e.at} started={e === acted.scheduled} />
     return (
       <ModuleMessage text={message} at={e.at}>
-        <Prompt text={message} at={e.at} sent={sent} attachments={e.kind === 'driver' && (e.event.type === 'start' || e.event.type === 'steered') ? attachmentsOf(e.event) : undefined} fresh={e === chat.sendingRow} from={byOther(sentBy(e))} />
+        <Prompt text={message} at={e.at} sent={sent} attachments={attachmentsSent(e)} fresh={e === chat.sendingRow} from={byOther(sentBy(e))} />
       </ModuleMessage>
     )
   }
@@ -372,10 +373,10 @@ export function EventList({
     const text = messageText(e)
     return text !== null && (asked.has(e) || e === replyBeforeQuestion) ? withoutBlocks(text, elsewhere) : text
   }
-  // A reply that was only its question's block is no row: the card under it is the question.
+  // A reply that was only its question's block is no row: the card under it is the question. A message of images or files alone is one.
   // A run of the agent's steps is one row, its first. The call going on now is no row yet: the chat's last row says it, as T3 Code's does.
   const written = withoutBlocks(writing, elsewhere)
-  const unfoldedRows = rowEvents.filter(e => !quietEnded.has(e) && textOf(e) !== '')
+  const unfoldedRows = rowEvents.filter(e => !quietEnded.has(e) && (textOf(e) !== '' || attachmentsSent(e) !== undefined))
   const preferences = usePreferences()
   const { rows, steps, current: stepGoingOn } = foldSteps(unfoldedRows, working && !written, preferences.showThinking !== false, e => subagentStarted.has(e))
   // What the agent is thinking, as far as it has got, is the step going on: no call goes on while it thinks.

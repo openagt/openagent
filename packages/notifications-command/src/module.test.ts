@@ -5,7 +5,6 @@ import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createHooks, type ProjectRef, type PullRequest, type RunOutcome } from '@openagt/hooks'
 import { fakeRun, memoryStore } from '@openagt/hooks/testing'
-import { sessionStep } from '@openagt/sessions/plugin'
 import { NOTIFY_COMMAND, notificationsCommand } from './module.js'
 
 // The plugin's two steps, as a run goes through them: the pull request noted as the run starts,
@@ -13,20 +12,13 @@ import { NOTIFY_COMMAND, notificationsCommand } from './module.js'
 
 const PR = { number: 12, url: 'https://x/pull/12' }
 
-test('a plugin kept per computer, off until a person switches it on: its steps are a run\'s only once it is', async () => {
+test('a plugin kept per computer, off until a person switches it on', async () => {
   const module = notificationsCommand()
   assert.equal(module.plugin?.scope, 'computer')
   // Its Enabled row is read where the store keeps this computer's settings.
   const store = memoryStore()
-  assert.deepEqual(await createHooks([{ module }], { store }).added(sessionStep), [])
-  const on = await createHooks([{ module, on: true }], { store }).added(sessionStep)
-  assert.deepEqual(
-    on.map(({ value }) => [value.at, value.name]),
-    [
-      ['start', 'note the pull request the run starts with'],
-      ['end', "run the person's command"],
-    ],
-  )
+  assert.deepEqual(await createHooks([{ module }], { store }).on(), [])
+  assert.deepEqual(await createHooks([{ module, on: true }], { store }).on(), [module])
 })
 
 /** A run through the plugin's steps, from the pull request it starts with to how it ends; what the command wrote. */
@@ -37,11 +29,11 @@ async function run(end: { outcome: RunOutcome; before?: PullRequest; after?: Pul
     const project: ProjectRef = { id: 'p1', name: 'shop', dir }
     const ctx = fakeRun({ prompt: '/work-queue', ...(end.project === false ? {} : { project }), facts: end.before ? { github: { pr: end.before } } : {} })
     await ctx.settings.set(NOTIFY_COMMAND, end.command ?? `printf '%s|%s|%s|%s' "$PWD" "$STATUS" "$PR_URL" "$MESSAGE" > '${out}'`)
-    const [start, notify] = sessionStep.of(notificationsCommand())
-    await start!.run(ctx)
+    const { start, end: notify } = notificationsCommand().sessions
+    await start!(ctx)
     ctx.facts.github = end.after ? { pr: end.after } : {}
     ctx.outcome = end.outcome
-    await notify!.run(ctx)
+    await notify!(ctx)
     return (await readFile(out, 'utf8').catch(() => '')).replace(dir, '<project>')
   } finally {
     await rm(dir, { recursive: true, force: true })

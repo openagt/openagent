@@ -1,5 +1,6 @@
 import { answeredQuestion, byField, splitParts, type BackgroundTask, type By, type ChoiceRequest, type DriverEvent, type KeptImage, type RunEvent, type ToldPart } from '@openagt/hooks'
 import { isPrompt, type LogWindow } from '../../src/client.js'
+import { attachmentsOf, messageWords } from './attachments.js'
 import type { RailRow } from './prompt-rail.js'
 import { isOwnMessage } from './sent-messages.js'
 import { isAgentsOwn } from './subagents.js'
@@ -26,6 +27,11 @@ export function messageText(e: RunEvent): string | null {
 export function rowGroup(e: RunEvent): string {
   if (e.kind === 'driver') return e.event.type === 'start' || e.event.type === 'steered' ? 'you' : 'agent'
   return e.kind
+}
+
+/** The images and files a message of the person's went with, by their names: a prompt's, or one's the agent read as it worked. */
+export function attachmentsSent(e: RunEvent): string[] | undefined {
+  return e.kind === 'driver' && (e.event.type === 'start' || e.event.type === 'steered') ? attachmentsOf(e.event) : undefined
 }
 
 /** A message the person sent while the agent worked, as it landed between two of its steps: theirs, in the turn. */
@@ -469,14 +475,14 @@ export function railRows(before: LogWindow['sent'], rows: readonly RunEvent[], t
     ...before.flatMap((one): RailRow[] => {
       const own = isOwnMessage(one.text, one.turn !== undefined)
       const answered: RailRow[] = one.answer !== undefined ? [{ said: one.answer }] : []
-      return own ? [{ id: one.turn !== undefined ? `turn:${one.turn}` : String(one.at), sent: one.text, ...(one.sentAt !== undefined ? { sentAt: one.sentAt } : {}), ...byField(one.by), unread: one.at }, ...answered] : answered
+      return own ? [{ id: one.turn !== undefined ? `turn:${one.turn}` : String(one.at), sent: messageWords(one.text, attachmentsOf(one)), ...(one.sentAt !== undefined ? { sentAt: one.sentAt } : {}), ...byField(one.by), unread: one.at }, ...answered] : answered
     }),
     ...rows.map((e): RailRow => {
       const steered = steeredText(e)
       const message = steered ?? textOf(e)
       if (message === null) return null
       const own = (isPrompt(e) || steered !== undefined) && isOwnMessage(message, steered === undefined)
-      return own ? { id: idOf(e), sent: message, ...(e.at !== undefined ? { sentAt: e.at } : {}), ...byField(sentBy(e)) } : isPrompt(e) ? null : { said: message }
+      return own ? { id: idOf(e), sent: messageWords(message, attachmentsSent(e)), ...(e.at !== undefined ? { sentAt: e.at } : {}), ...byField(sentBy(e)) } : isPrompt(e) ? null : { said: message }
     }),
   ]
 }

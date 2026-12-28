@@ -47,8 +47,8 @@ export async function sendStop(projectId: string, agentId?: string): Promise<Ste
 /**
  * Say something to a run (#714, #1774): the person's own words, the next prompt of the same
  * conversation. A run that is working reads them at its next step, as Claude Code's chat does,
- * or, sent `later`, when its turn ends; an ended run is resumed with them. Empty messages are
- * dropped. `publish`, when the person changed the session's "Auto" pick, is how far the run takes
+ * or, sent `later`, when its turn ends; an ended run is resumed with them. A message may be images
+ * or files alone; one with no words either is dropped. `publish`, when the person changed the session's "Auto" pick, is how far the run takes
  * its work from these words on, `nothing` for no level: the run reads it from the inbox line, or
  * its host resumes it with it. `options` are what the session box's controls changed for these
  * words on (a repo to copy into the session's folder, say): its host takes them with the message.
@@ -57,10 +57,10 @@ export async function sendStop(projectId: string, agentId?: string): Promise<Ste
  */
 export async function sendMessage(projectId: string, text: string, agentId?: string, publish?: PublishPick | null, sent?: { id?: string; later?: boolean; images?: string[]; files?: string[]; options?: RunOptions }): Promise<SteerResult> {
   const message = text.trim()
-  if (!message) return { ok: true }
   // The run's host takes the images and the files by their names, or refuses them.
   const images = sent?.images ?? []
   const files = sent?.files ?? []
+  if (message === '' && images.length + files.length === 0) return { ok: true }
   // A call that names how it is sent and no level passes the level as nothing.
   const level = publish ?? undefined
   // Where a session works is its Start's: none moves into the project's folder, nor out of it.
@@ -159,7 +159,7 @@ export async function sendStart(projectId: string, prompt: string, options: Star
   // enabled on this server" stopped being a state a request can find.
   const startAgent = contextStartAgent()
   const text = prompt.trim()
-  if (!text) return { ok: false, error: 'a non-empty prompt is required' }
+  if (text === '' && (options.images ?? []).length + (options.files ?? []).length === 0) return { ok: false, error: 'a prompt, an image or a file is required' }
   return startAgent(text, options, projectId)
 }
 

@@ -41,5 +41,5 @@ export function useContextSet(): ContextSet {
  */
 export function promptWithContext(prompt: string, context: Iterable<string>): string {
   const paths = [...context]
-  return paths.length ? `${prompt.trimEnd()}\n\nContext: ${paths.join(', ')}` : prompt
+  return paths.length ? `${prompt.trimEnd()}\n\nContext: ${paths.join(', ')}`.trimStart() : prompt
 }

@@ -244,7 +244,7 @@ export function WaitingPrompt({ text, waiting, attachments }: { text: string; wa
   return (
     <div className="group/prompt flex min-w-0 flex-1 flex-col items-end font-sans text-foreground bubble-in">
       <MessageAttachments attachments={attachments} />
-      <MessageBox text={text} label="Your message, waiting" />
+      {text !== '' && <MessageBox text={text} label="Your message, waiting" />}
       {/* Its line, under the bubble as a sent message's is: when the agent reads it and Send now always, the copy and Cancel and edit while the pointer is on it, and always to a finger. */}
       <div role="group" aria-label="Waiting message" className="mt-1.5 flex h-6 max-w-full items-center justify-end gap-1 text-muted-foreground">
         <span className="shrink-0 px-1 text-xs leading-6">{waiting.next ? 'Starts the next turn' : "Read at the agent's next step"}</span>
@@ -260,7 +260,7 @@ export function WaitingPrompt({ text, waiting, attachments }: { text: string; wa
           </button>
         )}
         <div className="flex shrink-0 items-center gap-1 opacity-0 transition-opacity focus-within:opacity-100 group-hover/prompt:opacity-100 pointer-coarse:opacity-100">
-          <CopyMessage text={text} />
+          {text !== '' && <CopyMessage text={text} />}
           {waiting.onEdit && (
             <button type="button" aria-label="Cancel and edit message" title="Cancel and edit message" onClick={waiting.onEdit} disabled={down} className="flex h-6 w-6 items-center justify-center rounded-md hover:bg-accent hover:text-accent-foreground disabled:opacity-50">
               <PencilLine className="h-3.5 w-3.5" aria-hidden />
@@ -281,6 +281,7 @@ export function WaitingPrompt({ text, waiting, attachments }: { text: string; wa
 // `attachments`: the images and files it went with, by their names, as tiles in a row over the box,
 // at its right; shown from the modules that keep them; an image this computer no longer keeps (a
 // record from another computer) says so on its tile.
+// A message of images or files alone is its tiles: no box, and nothing to copy.
 // `fresh`: a message just sent, which slides in where it lands, as Claude Code on the web's does.
 // `from`: who sent it, when that is someone else than the person the session is for, named
 // over it with their picture.
@@ -290,10 +291,10 @@ export function Prompt({ text, at, sent, attachments, fresh = false, from }: { t
     <div className={`group/prompt flex min-w-0 flex-1 flex-col items-end font-sans text-foreground ${fresh ? 'bubble-in' : ''}`}>
       {from !== undefined && <SentBy by={from} className="mb-1 pr-1" />}
       <MessageAttachments attachments={attachments} />
-      <MessageBox text={text} label={label} />
+      {text !== '' && <MessageBox text={text} label={label} />}
       <MessageLine sent={sent} label={label} className="items-end">
         {at !== undefined && <SaidAt at={at} />}
-        <CopyMessage text={text} />
+        {text !== '' && <CopyMessage text={text} />}
       </MessageLine>
     </div>
   )

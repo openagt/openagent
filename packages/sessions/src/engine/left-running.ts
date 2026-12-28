@@ -179,7 +179,7 @@ async function findRunIn(places: readonly RunPlace[], id: string, here: string):
     const card = await cardOf(place.dir, id).catch(() => undefined)
     if (!card) continue
     const { pid, host } = processOf(card)
-    const title = card.title ?? card.intent
+    const title = card.title ?? (card.intent || undefined)
     return {
       place,
       // A process of another computer's is none of this one's.

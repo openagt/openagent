@@ -71,8 +71,8 @@ export async function sweep(repo: string, deps: SweepDeps): Promise<SweepResult>
   const goOn = async (card: RunCard, diary: readonly AnyDiaryLine[]): Promise<void> => {
     const { id } = card
     try {
-      // Down before its agent took the run's own prompt: the prompt waits, with no turn to go on from (its giver is not on the record).
-      const untaken = card.intent !== undefined && !diary.some(line => line.kind === 'start') ? { kind: 'message' as const, text: card.intent } : undefined
+      // Down before its agent took the run's own prompt: the prompt waits, with no turn to go on from (its giver is not on the record, nor its images and files: one with no words is lost).
+      const untaken = card.intent && !diary.some(line => line.kind === 'start') ? { kind: 'message' as const, text: card.intent } : undefined
       await parkForRestart(repo, id, [], cutOffIn(diary), untaken)
       await (deps.resume ?? detachResume)(repo, { id, inbox: true })
     } catch (err) {
