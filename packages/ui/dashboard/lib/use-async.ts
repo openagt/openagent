@@ -64,7 +64,7 @@ function storage(): Storage | undefined {
 }
 
 /** The answer stored under `key` by an earlier visit, if it was read within {@link STORED_STANDS_MS}. */
-function storedAnswer(key: string): { value: unknown } | undefined {
+export function storedAnswer(key: string): { value: unknown } | undefined {
   try {
     const text = storage()?.getItem(STORED_PREFIX + key)
     if (!text) return undefined

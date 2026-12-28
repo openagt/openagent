@@ -5,6 +5,7 @@ import { AppFrame } from './components/AppFrame.js'
 import { App } from './App.js'
 import { TeamSignInPage } from './components/TeamSignIn.js'
 import { missingFile } from './lib/build-watch.js'
+import { preloadModules } from './lib/use-modules.js'
 import { workAroundVimiumEscape } from './lib/vimium-escape.js'
 import { readTeamState, setDrawnSignedIn, TeamContext, useTeamState, type TeamState } from './lib/team.js'
 import type { ReactNode } from 'react'
@@ -30,6 +31,8 @@ workAroundVimiumEscape()
 
 const root = document.getElementById('root')
 if (!root) throw new Error('no #root in index.html')
+
+preloadModules()
 
 // Team mode first (lib/team.ts): on a shared machine a browser not signed in gets the sign-in and
 // nothing of the dashboard. The document's loading frame stays in place while this read is out.

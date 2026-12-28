@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom'
 import { RENDER_KINDS, UPDATES_SETTINGS } from '@openagt/hooks/ui'
 import { onModules, type DashboardModule } from '../rpc/modules.js'
 import type { ActionPlace, UiSessions, OptionPlace, RenderKind, RenderKinds, UiAction, UiActionAt, UiModuleDefinition, UiOption, UiRender, UiSettingsEntry, UiSettingsPart, UiTextRender, UiView, ViewPlace } from '../module/index.js'
-import { usePolled } from './use-async.js'
+import { storedAnswer, usePolled } from './use-async.js'
 import { knowModuleReads } from './rpc.js'
 import { missingFile } from './build-watch.js'
 import { pluginsAgain } from './plugins-switched.js'
@@ -167,6 +167,20 @@ function adopt(sheet: CSSStyleSheet | undefined): void {
 
 const NO_MODULES: DashboardModule[] = []
 
+/** The key the module list is remembered under, for the next visit too. */
+const MODULES_KEY = 'modules'
+
+/**
+ * Has the browser fetch and compile the modules of the last visit's list while the page still waits
+ * for what it draws (who is signed in): it runs none of them, and one no longer there is no error.
+ * {@link useModules} imports them moments later, and a session's page waits for its module's code.
+ */
+export function preloadModules(): void {
+  const modules = storedAnswer(MODULES_KEY)?.value
+  if (!Array.isArray(modules)) return
+  for (const { url } of modules as DashboardModule[]) document.head.append(Object.assign(document.createElement('link'), { rel: 'modulepreload', href: url }))
+}
+
 /** The order cards and Settings entries are drawn in: by `order` (50 when unsaid), then by package name. */
 export function byMountOrder(a: { order?: number; package: string }, b: { order?: number; package: string }): number {
   return (a.order ?? DEFAULT_ORDER) - (b.order ?? DEFAULT_ORDER) || a.package.localeCompare(b.package)
@@ -183,7 +197,7 @@ export function byMountOrder(a: { order?: number; package: string }, b: { order?
  * opened again imports the modules at once.
  */
 export function useModules(reloadKey = 0): MountedModules {
-  const { value: modules, state: listState } = usePolled(onModules, NO_MODULES, 30_000, [reloadKey], { remember: 'modules', stored: true }, pluginsAgain)
+  const { value: modules, state: listState } = usePolled(onModules, NO_MODULES, 30_000, [reloadKey], { remember: MODULES_KEY, stored: true }, pluginsAgain)
   const listed = listState !== 'unknown'
   const [state, setState] = useState<MountedModules>(NOTHING_MOUNTED)
   useEffect(() => {
