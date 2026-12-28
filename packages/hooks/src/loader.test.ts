@@ -4,13 +4,12 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Store } from '@openagt/local-data'
-import type { AppContext, AppLifecycle } from './app.js'
+import type { AppContext, AppLifecycle, AttentionItem } from './app.js'
 import { createHooks, DISTRIBUTION_ENV, loadDistribution, loadHandedDown, type DistributionEntry, type HandlerError } from './loader.js'
 import { defineModule, type ModuleDefinition } from './module.js'
 import type { ProjectRef } from './project.js'
-import type { RunAgent } from '@openagt/agent-driver'
 import type { RunOptions } from './run.js'
-import { fakeHost, memoryStore } from './testing.js'
+import { memoryStore, runSummary } from './testing.js'
 
 // The loader: a distribution checked, its modules' hooks called in order, a plugin's only where it
 // is on, and a handler that throws told and gone past.
@@ -26,9 +25,6 @@ function hooksOf(entries: DistributionEntry[], errors: HandlerError[] = []) {
 interface BoardPlugin {
   board: { card?(title: string): string }
 }
-
-/** A coding agent that never runs: enough for the loader, which only lists it. */
-const agent = (id: string): RunAgent => ({ id, label: id, ready: async () => ({ problems: [], warnings: [] }), driver: () => { throw new Error('no runs here') } })
 
 const messages = (errors: HandlerError[]): string[] => errors.map(error => `${error.module} ${error.hook}: ${(error.error as Error).message}`)
 
@@ -120,18 +116,19 @@ test("a question of every module's rows reads each scope's settings once, and on
   const store = memoryStore()
   const reads: string[] = []
   const counting: Store = { ...store, read: (scope, path) => (reads.push(`${scope.kind} ${path}`), store.read(scope, path)) }
+  const says = (words: string) => (): AttentionItem[] => [{ kind: 'note', scope: 'project', words }]
   const hooks = createHooks(
     [
-      { module: defineModule({ name: 'tickets', plugin: { scope: 'project' }, hooks: { 'run.host': [fakeHost({ id: 'tickets' })] } }), on: true },
-      { module: defineModule({ name: 'queue', plugin: { scope: 'project' }, hooks: { 'run.host': [fakeHost({ id: 'queue' })] } }), on: true },
-      { module: defineModule({ name: 'browser', plugin: { scope: 'project' }, hooks: { 'run.host': [fakeHost({ id: 'browser' })] } }) },
-      { module: defineModule({ name: 'notifications-command', plugin: { scope: 'computer' }, hooks: { 'run.host': [fakeHost({ id: 'notify' })] } }), on: true },
-      { module: defineModule({ name: 'discord', plugin: { scope: 'person' }, hooks: { 'app.attention': async () => [] } }), on: true },
+      { module: defineModule({ name: 'tickets', plugin: { scope: 'project' }, hooks: { 'app.attention': says('tickets') } }), on: true },
+      { module: defineModule({ name: 'queue', plugin: { scope: 'project' }, hooks: { 'app.attention': says('queue') } }), on: true },
+      { module: defineModule({ name: 'browser', plugin: { scope: 'project' }, hooks: { 'app.attention': says('browser') } }) },
+      { module: defineModule({ name: 'notifications-command', plugin: { scope: 'computer' }, hooks: { 'app.attention': says('notify') } }), on: true },
+      { module: defineModule({ name: 'discord', plugin: { scope: 'person' }, hooks: {} }), on: true },
     ],
     { store: counting, onError: () => {} },
   )
-  assert.deepEqual((await hooks.hosts(P1)).map(host => host.id), ['tickets', 'queue', 'notify'])
-  assert.deepEqual(reads.sort(), ['computer settings.json', 'project settings.json'], "discord's row is not read: it gives no host")
+  assert.deepEqual((await hooks.attention({ project: P1 })).items.map(item => item.words), ['tickets', 'queue', 'notify'])
+  assert.deepEqual(reads.sort(), ['computer settings.json', 'project settings.json'], "discord's row is not read: it says nothing")
   reads.length = 0
   assert.deepEqual((await hooks.on(P1)).map(module => module.name), ['tickets', 'queue', 'notifications-command', 'discord'])
   assert.deepEqual(reads.sort(), ['computer settings.json', 'person settings.json', 'project settings.json'])
@@ -213,12 +210,10 @@ test('asked about this computer, a plugin kept per project that the distribution
   assert.deepEqual(await hooks.attention({}), { items: [{ kind: 'waiting', scope: 'run', run: 's1', words: 'Needs answer', module: 'ask' }], whole: true })
 })
 
-test('a second coding agent or host of one name is left out and told; a handler that throws is told, and the others are still asked', async () => {
+test('a handler that throws is told, and the others are still asked', async () => {
   const errors: HandlerError[] = []
   const hooks = hooksOf(
     [
-      { module: defineModule({ name: 'agent-driver-claude-code', hooks: { 'run.agent': [agent('claude-code')] } }) },
-      { module: defineModule({ name: 'copycat', hooks: { 'run.agent': [agent('claude-code')] } }) },
       {
         module: defineModule({
           name: 'broken',
@@ -226,7 +221,6 @@ test('a second coding agent or host of one name is left out and told; a handler 
             'app.attention': async () => {
               throw new Error('no idea')
             },
-            'run.host': [fakeHost({ id: 'here' })],
           },
         }),
       },
@@ -234,7 +228,6 @@ test('a second coding agent or host of one name is left out and told; a handler 
         module: defineModule({
           name: 'notifications-command',
           hooks: {
-            'run.host': [fakeHost({ id: 'here' }), fakeHost({ id: 'there' })],
             'app.attention': () => [{ kind: 'waiting', scope: 'run', run: 'r1', words: 'Needs an answer', fix: { label: 'Answer', action: 'answer' } }],
           },
         }),
@@ -242,15 +235,9 @@ test('a second coding agent or host of one name is left out and told; a handler 
     ],
     errors,
   )
-  assert.deepEqual((await hooks.agents()).map(agent => agent.id), ['claude-code'])
-  assert.deepEqual((await hooks.hosts()).map(host => host.id), ['here', 'there'])
   // The module that threw gave nothing, and says the read is not whole: its items are not known to be gone.
   assert.deepEqual(await hooks.attention({}), { items: [{ kind: 'waiting', scope: 'run', run: 'r1', words: 'Needs an answer', fix: { label: 'Answer', action: 'answer' }, module: 'notifications-command' }], whole: false })
-  assert.deepEqual(messages(errors), [
-    'copycat run.agent: agent-driver-claude-code gives a coding agent claude-code already',
-    'notifications-command run.host: broken gives a host here already',
-    'broken app.attention: no idea',
-  ])
+  assert.deepEqual(messages(errors), ['broken app.attention: no idea'])
 })
 
 test("the routes are the modules' on, a plugin's only while it is: a second route at a path is left out and told", async () => {
@@ -481,22 +468,16 @@ test('a project may not go while a module refuses it: the first refusal is said,
   assert.deepEqual(errors.map(error => `${error.module} ${error.hook}`), ['runs app.lifecycle.refuseRemoval'])
 })
 
-test("a module's app lists the runs of a project, or of no project, as every host there lists them", async () => {
-  const here = fakeHost({ id: 'here' })
-  const there = fakeHost({ id: 'there' })
-  const seen: AppContext[] = []
-  const hooks = hooksOf([
-    { module: defineModule({ name: 'sessions', hooks: { 'run.host': [here] } }) },
-    { module: defineModule({ name: 'host-elsewhere', hooks: { 'run.host': [there] } }) },
-    { module: defineModule({ name: 'git-branches', hooks: { 'app.attention': (_args, app) => (seen.push(app), []) } }) },
-  ])
-  await here.start({ project: P1, prompt: 'one', options: {} })
-  await there.start({ project: P1, prompt: 'two', options: {} })
-  await here.start({ prompt: 'none', options: {} })
-  await hooks.attention({ project: P1 })
-  const app = seen[0]!
-  assert.deepEqual((await app.runs(P1)).map(run => `${run.host}: ${run.prompt}`), ['here: one', 'there: two'])
-  assert.deepEqual((await app.runs()).map(run => run.prompt), ['none'])
+test("a module's app lists the runs of a project, or of no project, as the process that loaded the modules reads them; none where it reads none", async () => {
+  const apps: AppContext[] = []
+  const watching: DistributionEntry[] = [{ module: defineModule({ name: 'git-branches', hooks: { 'app.attention': (_args, app) => (apps.push(app), []) } }) }]
+  const runs = async (project?: ProjectRef) => [runSummary({ prompt: project ? `in ${project.name}` : 'none' })]
+  await createHooks(watching, { store: memoryStore(), runs }).attention({ project: P1 })
+  await hooksOf(watching).attention({ project: P1 })
+  const [reading, not] = apps
+  assert.deepEqual((await reading!.runs(P1)).map(run => run.prompt), ['in One'])
+  assert.deepEqual((await reading!.runs()).map(run => run.prompt), ['none'])
+  assert.deepEqual(await not!.runs(P1), [])
 })
 
 test('a plugin switched on brings the plugins it needs on with it, where it is, and the modules on there are told it came on', async () => {

@@ -5,9 +5,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { AccountRotation } from '@openagt/agent-driver'
 import { CodexDriver, type CodexDriverOptions } from './codex.js'
-import module, { codexAgent } from './module.js'
+import { codexAgent } from './agent.js'
 
-// Codex as the coding agent a run is on: what its module fills `run.agent` with.
+// Codex as the coding agent a session is on.
 
 const personal = { memory: true, connectors: true, skills: true }
 const notRoot = () => false
@@ -24,7 +24,6 @@ test("a run's driver has Codex's full access, in the run's environment, with thi
   assert.deepEqual(opts.personal, personal)
   assert.equal(opts.accounts, accounts)
   assert.equal(driver.namingModel, 'gpt-5.6-luna', 'a run is named on its smallest model')
-  assert.deepEqual(module.hooks['run.agent']?.map(one => one.id), ['codex'])
 })
 
 test('ready: logged out stops a run, unless an account was added to its list', async () => {

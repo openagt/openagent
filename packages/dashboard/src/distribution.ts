@@ -22,14 +22,10 @@ const DISTRIBUTION: DashboardDistribution = [
   { package: '@openagt/github' },
   // skills: a run's skills linked where it works, and Settings › Skills: the skills installed on the computer.
   { package: '@openagt/skills' },
-  // sessions: this computer's host, the agent's turns and the run's record, and the coding
-  // agents' accounts with their rotation. This computer's: the accounts are its person's, and its
-  // card and command are in no project.
+  // sessions: the coding agents a run can be on (Claude Code and Codex, the CLIs on this computer),
+  // their turns and the run's record, and their accounts with their rotation. This computer's: the
+  // accounts are its person's, and its card and command are in no project.
   { package: '@openagt/sessions', for: 'computer' },
-  // The coding agents a run can be on, the first the one a run names none: Claude Code and Codex,
-  // the CLIs on this computer.
-  { package: '@openagt/agent-driver-claude-code', for: 'computer' },
-  { package: '@openagt/agent-driver-codex', for: 'computer' },
   // The Changes and Files panes.
   { package: '@openagt/ui-pane-changes' },
   { package: '@openagt/ui-pane-files' },

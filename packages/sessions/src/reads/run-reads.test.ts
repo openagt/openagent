@@ -12,7 +12,7 @@ test("a project's runs are read once for the lists asked at the same moment, aga
   try {
     // Each read of the runs asks the coding agents once: how many reads were made.
     let reads = 0
-    const deps: RunReadsDeps = { host: 'local', here: 'here', isAlive: () => false, agents: async () => (reads++, []) }
+    const deps: RunReadsDeps = { here: 'here', isAlive: () => false, agents: async () => (reads++, []) }
     const lists = await Promise.all([listedRuns(dir, 'shop', {}, deps), listedRuns(dir, 'shop', {}, deps), listedRuns(dir, 'shop', { since: '2026-12-01T00:00:00Z' }, deps)])
     assert.deepEqual(lists, [[], [], []])
     assert.equal(reads, 1)

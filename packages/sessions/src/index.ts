@@ -1,7 +1,6 @@
 // A session of OpenAgent (#3194): what turns a coding agent, run by @openagt/agent-driver, into a session
-// in its own checkout, with this computer as its host, and what the
-// scheduler, the hosts beside this computer and the dashboard share of it: the session's mark and record,
-// its lock, its name.
+// in its own checkout, on this computer, and what the scheduler and the dashboard share of it: the
+// session's mark and record, its lock, its name.
 export { markerCard, writeMarker, withdrawMarker, recordRun, runnerMark, isPublish, PUBLISH_LEVELS, type Publish, type RunnerMark } from './engine/records.js'
 export { runIdFrom, projectOf, withPlugin } from './engine/run.js'
 export { machineBooted, sweep, type SweepDeps, type SweepResult } from './engine/sweep.js'
@@ -27,7 +26,7 @@ export { runIdsOf, runEntries, findEntry, readCard, readRunDiary, type RecordsRe
 export { listRuns, listCopiedRuns, findCopiedRun, copyHome, keptRuns, findRun, runFiles, readDiary, writeRun, patchRun, deleteRun, runsPath, recordFunnel, resolveRecordDeps, type RecordDeps, type RecordFiles, type RecordFunnel } from './record-store.js'
 export { standing, workingCard, wholeDiary, runEvents, workedIn } from './reads/run-reads.js'
 export { eventsOf } from './reads/run-events.js'
-// The coding agents of the distribution (`run.agent`, #2394): the one a session is on, and the accounts each has.
+// The coding agents of the distribution (#2394): the one a session is on, and the accounts each has.
 export { codingAgent, codingAgents, agentNames, UnknownAgent } from './agents.js'
 export { defaultsFor } from './profile-agent.js'
 export { startsOn } from './in-force.js'

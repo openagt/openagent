@@ -1,16 +1,15 @@
 import type { RunEvent, RunFeedEvent, RunRef } from '@openagt/hooks'
 import { windowOf, withoutLongTexts, type LogWindowStart } from '../log-window.js'
-import { contextProject, runHostOf } from './context.js'
+import { contextProject, contextSessions } from './context.js'
 
-// The live event stream behind the dashboard (#405): the selected run's events, as its host
-// streams them (`RunHost.events`). Each one becomes one `send(event)`, which the mount writes out
+// The live event stream behind the dashboard (#405): the selected run's events, as this
+// computer's sessions stream them (`Sessions.events`). Each one becomes one `send(event)`, which the mount writes out
 // as one SSE frame. Runs, docs, and the project log come over the read-model RPCs (reads.ts).
 
 /**
  * Follow one run's events: `send` is called per event until the returned stop function runs.
- * Returns undefined when there is nothing to stream (no run named, an unknown project, a host that
- * streams no events), which the mount ends as a clean close, mirroring the read model's empty
- * results rather than throwing at the client. The host's end-of-replay marker is passed on: what
+ * Returns undefined when there is nothing to stream (no run named, an unknown project), which the mount ends as a clean close, mirroring the read model's empty
+ * results rather than throwing at the client. The end-of-replay marker is passed on: what
  * comes after it is live.
  */
 export async function streamAgentEvents(projectId: string, agentId: string | undefined, send: (value: RunFeedEvent) => void): Promise<(() => void) | undefined> {
@@ -18,17 +17,15 @@ export async function streamAgentEvents(projectId: string, agentId: string | und
   const at = await contextProject(projectId)
   if (!at) return undefined
   const run: RunRef = { id: agentId, ...(at.project ? { project: at.project } : {}) }
-  const host = await runHostOf(run)
-  if (!host.events) return undefined
   const stop = new AbortController()
-  const events = host.events(run, stop.signal)
+  const events = contextSessions().events(run, stop.signal)
   void (async () => {
     for await (const event of events) send(event)
   })().catch(() => {})
   return () => stop.abort()
 }
 
-/** What the page's stream of a run carries: where the window it replays starts, then what the host's stream does. */
+/** What the page's stream of a run carries: where the window it replays starts, then what the run's stream does. */
 export type PageFeedEvent = RunFeedEvent | LogWindowStart
 
 /**
@@ -39,7 +36,7 @@ export type PageFeedEvent = RunFeedEvent | LogWindowStart
  * asks for when its row is opened (`onCallDetail`).
  */
 export async function streamAgentWindow(projectId: string, agentId: string | undefined, send: (value: PageFeedEvent) => void, from?: number): Promise<(() => void) | undefined> {
-  // The lines the run already has, until the host says they are all in.
+  // The lines the run already has, until the marker says they are all in.
   let replay: RunEvent[] | undefined = []
   return streamAgentEvents(projectId, agentId, event => {
     if (event.kind === 'partial') return send(event)

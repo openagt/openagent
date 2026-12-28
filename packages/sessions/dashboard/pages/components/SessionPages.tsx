@@ -142,7 +142,7 @@ export function SessionPages({
             <ProjectHome
               projectId={projectId}
               projectName={projectName}
-              onAgentStarted={(intent, startedId, runsOn, picks) => onStarted(projectId, intent, startedId, runsOn, picks)}
+              onAgentStarted={(intent, startedId, picks) => onStarted(projectId, intent, startedId, picks)}
               files={files}
               context={contextSet.context}
               addContext={contextSet.add}
@@ -175,10 +175,10 @@ export function SessionPages({
               contextSet={contextSet}
               onBack={onBack}
               {...(run !== null
-                ? { live: run.status === 'running', card: run, label, naming: awaitingName(run, namesRuns), target: run.target, onDeleted: () => onDeleted(projectId, run.id) }
+                ? { live: run.status === 'running', card: run, label, naming: awaitingName(run, namesRuns), onDeleted: () => onDeleted(projectId, run.id) }
                 : // Not read: either the run just started (its card lands a beat later) or one not read
                   // yet, where whether the agent runs is not known.
-                  { live: justStarted ? true : null, label: namesRuns ? undefined : (justStarted && started.intent) || undefined, naming: justStarted && namesRuns, startedOn: justStarted ? started.runsOn : undefined })}
+                  { live: justStarted ? true : null, label: namesRuns ? undefined : (justStarted && started.intent) || undefined, naming: justStarted && namesRuns })}
             />
           )}
         </PageMain>

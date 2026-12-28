@@ -16,10 +16,10 @@ const onBridgeAnswer = vi.hoisted(() => vi.fn(async () => null as unknown))
 const onRunCheckout = vi.hoisted(() => vi.fn(async () => null as string | null))
 // The models each agent lists, with what one of them holds: the daemon's read, stubbed here so the
 // context circle has a window to measure against.
-vi.mock('../../../../ui/dashboard/rpc/agents.js', () => ({
-  onCodingAgents: () => Promise.resolve([{ id: 'claude-code', label: 'Claude Code', logo: '<svg/>', models: { models: [{ id: 'opus', name: 'Opus 5.5', resolvedId: 'claude-opus-5-5', contextWindow: 200_000 }] } }, { id: 'codex', label: 'Codex', models: { models: [] } }]),
-  onNamesRuns: () => Promise.resolve(true),
-}))
+vi.mock('../../parts/server.js', () => ({ sessionsServer: {
+  agents: () => Promise.resolve([{ id: 'claude-code', label: 'Claude Code', logo: '<svg/>', models: { models: [{ id: 'opus', name: 'Opus 5.5', resolvedId: 'claude-opus-5-5', contextWindow: 200_000 }] } }, { id: 'codex', label: 'Codex', models: { models: [] } }]),
+  naming: () => Promise.resolve(true),
+} }))
 // The read answers the end of the run's log by its place in it (`src/log-window.ts`): a log the
 // stub gives as its lines is one that starts at its first.
 vi.mock('../../../../ui/dashboard/rpc/reads.js', () => ({
@@ -50,18 +50,6 @@ vi.mock('../../../../ui/dashboard/lib/preferences.js', () => ({
   usePreferences: () => ({}),
   updatePreferences: vi.fn(),
 }))
-// The hosts beside this computer project p1's modules bring, as the daemon would answer them.
-vi.mock('../lib/run-hosts.js', async importOriginal => ({
-  ...(await importOriginal<typeof import('../lib/run-hosts.js')>()),
-  useRunHosts: (projectId: string | null) =>
-    projectId === 'p1'
-      ? [
-          { id: 'actions', label: 'GitHub Actions' },
-          { id: 'web', label: 'Claude Code on the web' },
-        ]
-      : [],
-}))
-
 // The frame around the feed is not under test: the bar and composer reach for session state of
 // their own, and the swap decision this file cares about is visible in the feed alone.
 vi.mock('./AgentActionBar.js', () => ({
@@ -84,7 +72,7 @@ const givenBack: string[] = []
 /** Why each of those was given back, as the box says it. */
 const givenWhy: string[] = []
 vi.mock('./AgentComposer.js', () => ({
-  AgentComposer: ({ live, asked, options, context, onSending, onQueued, editInBox, giveBack, ranOn, step, overBox, publish }: { publish?: string; ranOn?: ReactNode; step?: { label: ReactNode; card: ReactNode }; overBox?: ReactNode; live: boolean; asked?: boolean; options?: { skills?: { project?: 'all' | 'none' | string[] } }; context?: ReactNode; onSending?: (text: string | null) => void; onQueued?: (message: { id: string; text: string; later: boolean }) => void; editInBox?: { current: ((text: string) => void) | null }; giveBack?: { current: ((text: string, attachments: string[] | undefined, why: string) => void) | null }; row?: ReactNode }) => {
+  AgentComposer: ({ live, asked, options, context, onSending, onQueued, editInBox, giveBack, step, overBox, publish }: { publish?: string; step?: { label: ReactNode; card: ReactNode }; overBox?: ReactNode; live: boolean; asked?: boolean; options?: { skills?: { project?: 'all' | 'none' | string[] } }; context?: ReactNode; onSending?: (text: string | null) => void; onQueued?: (message: { id: string; text: string; later: boolean }) => void; editInBox?: { current: ((text: string) => void) | null }; giveBack?: { current: ((text: string, attachments: string[] | undefined, why: string) => void) | null }; row?: ReactNode }) => {
     if (editInBox) editInBox.current = text => void edited.push(text)
     if (giveBack)
       giveBack.current = (text, _attachments, why) => {
@@ -93,7 +81,6 @@ vi.mock('./AgentComposer.js', () => ({
       }
     return (
       <>
-        <span data-testid="ran-on">{ranOn}</span>
         <span data-testid="step-label">{step?.label}</span>
         {step?.card}
         {overBox}
@@ -272,7 +259,7 @@ describe("AgentView: the rows of the session's work in its Activity panel", () =
     expect([row().working, row().ended]).toEqual(['false', 'true'])
   })
 
-  test("an ended run that kept its checkout, as its host says it, has its menu open that folder", async () => {
+  test("an ended run that kept its checkout has its menu open that folder", async () => {
     onRunCheckout.mockResolvedValue('/w')
     render(view())
     await waitFor(() => expect(screen.getByTestId('bar-kept-checkout').textContent).toBe('true'))
@@ -441,22 +428,22 @@ describe("an opened edit's \"Open diff\" in the chat", () => {
 })
 
 describe("a strip above the chat, a module's word on the run (#2394)", () => {
-  const Notice = ({ agentId, working, host }: UiChatPartProps) => <span>notice {agentId} {String(working)} {host ?? 'here'}</span>
+  const Notice = ({ agentId, working }: UiChatPartProps) => <span>notice {agentId} {String(working)}</span>
   const withNotice = (ui: ReactNode, projects = ['p1']) => {
-    const modules = mountedOf({ views: { 'chat.part': [{ place: 'chat.part', at: 'notice', id: 'actions-run', View: Notice, package: '@openagt/host-elsewhere', projects }] } })
+    const modules = mountedOf({ views: { 'chat.part': [{ place: 'chat.part', at: 'notice', id: 'actions-run', View: Notice, package: '@acme/actions', projects }] } })
     return <ModulesContext.Provider value={modules}>{ui}</ModulesContext.Provider>
   }
 
-  test('each strip of the modules on in the project is drawn, told the run, whether it works and the host it is on', () => {
-    render(withNotice(view({ live: true, target: 'actions' })))
-    expect(screen.getByText('notice run-1 true actions')).toBeTruthy()
+  test('each strip of the modules on in the project is drawn, told the run and whether it works', () => {
+    render(withNotice(view({ live: true })))
+    expect(screen.getByText('notice run-1 true')).toBeTruthy()
     cleanup()
     render(withNotice(view({ live: false, events: [] })))
-    expect(screen.getByText('notice run-1 false here'), "a run on this computer is on no host").toBeTruthy()
+    expect(screen.getByText('notice run-1 false')).toBeTruthy()
   })
 
   test('a project without the module gets none of it', () => {
-    render(withNotice(view({ live: true, target: 'actions' }), ['p2']))
+    render(withNotice(view({ live: true }), ['p2']))
     expect(screen.queryByText(/^notice/)).toBeNull()
   })
 })
@@ -948,22 +935,7 @@ describe('a message sent while the agent works', () => {
   })
 })
 
-describe('where the agent runs, under the message box', () => {
-  test("this computer is not said, the Activity panel says it; a host is, by the name the project's module gives it", () => {
-    const runsOn = () => screen.getByTestId('ran-on').querySelector('.truncate')?.textContent ?? ''
-    const { rerender } = render(view({ live: true }))
-    expect(runsOn()).toBe('')
-    rerender(view({ live: true, target: 'local' }))
-    expect(runsOn()).toBe('')
-    rerender(view({ live: true, target: 'web' }))
-    expect(runsOn()).toBe('Claude Code on the web')
-    rerender(view({ live: true, target: 'actions' }))
-    expect(runsOn()).toBe('GitHub Actions')
-    // A host whose module is no longer on in the project.
-    rerender(view({ live: true, target: 'elsewhere' }))
-    expect(runsOn()).toBe('Another host')
-  })
-
+describe('where the agent runs', () => {
   test('a run of another computer is only read: in place of the message box, a line says where to continue it', () => {
     const { rerender } = render(view({ card: { status: 'done' as const, host: 'rom-thinkpad-x280', otherHost: true } }))
     expect(screen.getByRole('note').textContent).toBe('This run is on rom-thinkpad-x280. Continue it there.')
@@ -993,12 +965,6 @@ describe('the page\'s two bars', () => {
     expect(within(screen.getByTestId('chat-top')).getByRole('status')).toBeTruthy()
   })
 
-  test('an agent on a host has no notice of it: the row under the box says where it runs', () => {
-    render(view({ live: true, target: 'web' }))
-    expect(screen.getByTestId('ran-on').querySelector('.truncate')!.textContent).toBe('Claude Code on the web')
-    expect(screen.queryByText(/Running on/)).toBeNull()
-    expect(within(screen.getByTestId('chat-top')).queryByRole('status')).toBeNull()
-  })
 })
 
 describe('a run the launcher just started, before its record is there', () => {

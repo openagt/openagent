@@ -2,7 +2,7 @@ import type { ChoiceOption, RunEvent } from '@openagt/hooks'
 import { byField, byOf, type AnyDiaryLine, type DriverEvent, type KeptImage } from '@openagt/agent-driver'
 
 /**
- * A run's diary, read as the events its host streams (`RunHost.events`, #1769): what the run page
+ * A run's diary, read as the events its page follows (`localHost`'s `events`, #1769): what the run page
  * replays and tails. The record's four kinds of diary line are the shape; the lines agent-driver's
  * own log writes are read beside them, and whatever else a writer put there as it is.
  */

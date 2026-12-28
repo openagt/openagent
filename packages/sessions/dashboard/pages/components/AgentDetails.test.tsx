@@ -4,7 +4,7 @@ import type { RunEvent } from '@openagt/hooks'
 import { AgentDetails } from './AgentDetails.js'
 
 const onCodingAgents = vi.hoisted(() => vi.fn(async () => [{ id: 'claude-code', label: 'Claude Code', logo: '<svg/>', models: { models: [{ id: 'opus', name: 'Opus 5.5', resolvedId: 'claude-opus-5-5' }] } }, { id: 'codex', label: 'Codex', models: { models: [] } }]))
-vi.mock('../../../../ui/dashboard/rpc/agents.js', () => ({ onCodingAgents }))
+vi.mock('../../parts/server.js', () => ({ sessionsServer: { agents: onCodingAgents } }))
 
 afterEach(cleanup)
 

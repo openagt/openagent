@@ -3,7 +3,7 @@ import type { Publish, WorksIn } from '@openagt/hooks'
 /**
  * How far a run takes its work when its agent finishes, node-free so every surface shares
  * one copy: the registry's preference sanitizer, the daemon's Start and the dashboard bundle. How far a
- * project lets a run go is its run host's to say.
+ * project lets a run go is its sessions' to say.
  * The levels are the run options' (`RunOptions.publish`); the Auto menu draws the ones the modules
  * offer (`composer.auto`) after "Off", the pick that hands the run no level: nothing is added to
  * the person's message then, and whether the agent commits is its own, by the skills in its

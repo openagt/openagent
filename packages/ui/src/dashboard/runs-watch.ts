@@ -1,12 +1,12 @@
 import { basename } from 'node:path'
 import { metaOf, type AgentMeta } from '../store/index.js'
-import { contextHost } from '../dashboard-rpc/context.js'
+import { contextSessions } from '../dashboard-rpc/context.js'
 import { somethingChanged } from './kept-reads.js'
 
 /**
  * Who is told at once when this computer's runs of a project change: a page that lists them
  * (`/_rpc/changes`). Nothing tells OpenAgent when a run changes: a run's process writes it as it
- * goes. So while someone listens, this computer's host is asked for the project's runs every
+ * goes. So while someone listens, this computer's sessions are asked for the project's runs every
  * second, and they are compared by what a list shows of a run; at once when a run was just
  * started here ({@link RunsWatch.poke}). Nobody listening, nothing is read.
  */
@@ -110,10 +110,7 @@ export class RunsWatch {
   }
 }
 
-/** This computer's own runs, watched for whoever listens: its host is asked of the folder's runs (a project's, or the sessions home's). */
+/** This computer's own runs, watched for whoever listens: its sessions are asked for the folder's runs (a project's, or the sessions home's). */
 export const ownRunsWatch = new RunsWatch({
-  runs: async cwd => {
-    const host = contextHost()
-    return (await host.list({ id: basename(cwd), name: basename(cwd), dir: cwd })).map(run => metaOf(run, host.id))
-  },
+  runs: async cwd => (await contextSessions().list({ id: basename(cwd), name: basename(cwd), dir: cwd })).map(metaOf),
 })

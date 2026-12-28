@@ -1,10 +1,12 @@
 import { createHooks, DISTRIBUTION_ENV, loadHandedDown, type DistributionEntry } from '@openagt/hooks'
 import type { RunAgent } from '@openagt/agent-driver'
+import type { SessionPlugin } from './plugin.js'
 
 /**
- * The coding agents a run can be on (#2394): those the modules of its distribution fill `run.agent`
- * with, by the id a run's options and record name. The engine names none of them: a run on no
- * named agent is on the distribution's first.
+ * The coding agents a run can be on (#2394), by the id a run's options and record name: those the
+ * modules of its distribution give sessions (`SessionPlugin`), Claude Code and Codex by its own
+ * module (`engine/module.ts`). The engine names none of them: a run on no named agent is on the
+ * distribution's first.
  */
 
 /** The coding agents of the distribution handed down to this process, as read last, by the file they were read off. */
@@ -15,10 +17,10 @@ let read: { file: string; agents: Promise<RunAgent[]> } | undefined
  * ({@link DISTRIBUTION_ENV}), read once for each distribution file; none where none was handed down.
  */
 export function codingAgents(modules?: readonly DistributionEntry[], env: NodeJS.ProcessEnv = process.env): Promise<RunAgent[]> {
-  if (modules) return createHooks(modules).agents()
+  if (modules) return agentsOf(modules)
   const file = env[DISTRIBUTION_ENV] ?? ''
   if (read?.file !== file) {
-    const agents = loadHandedDown(env).then(handed => (handed ? createHooks(handed).agents() : []))
+    const agents = loadHandedDown(env).then(handed => (handed ? agentsOf(handed) : []))
     // A distribution that did not load is read again at the next call, not kept as its answer.
     agents.catch(() => {
       if (read?.agents === agents) read = undefined
@@ -28,7 +30,21 @@ export function codingAgents(modules?: readonly DistributionEntry[], env: NodeJS
   return read.agents
 }
 
-/** A coding agent no module of the distribution fills `run.agent` with. */
+/** The coding agents of `modules`, in their order; a second one of an id is left out, and told. */
+async function agentsOf(modules: readonly DistributionEntry[]): Promise<RunAgent[]> {
+  const hooks = createHooks(modules)
+  const kept = new Map<string, { agent: RunAgent; module: string }>()
+  for (const module of await hooks.on<SessionPlugin>()) {
+    for (const agent of module.sessions?.agents ?? []) {
+      const first = kept.get(agent.id)
+      if (first) hooks.report(module.name, 'sessions.agents', new Error(`${first.module} gives a coding agent ${agent.id} already`))
+      else kept.set(agent.id, { agent, module: module.name })
+    }
+  }
+  return [...kept.values()].map(({ agent }) => agent)
+}
+
+/** A coding agent no module of the distribution gives. */
 export class UnknownAgent extends Error {
   constructor(
     readonly id: string | undefined,

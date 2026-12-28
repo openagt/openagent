@@ -4,11 +4,12 @@ import { execFile } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
-import { createHooks, DISTRIBUTION_ENV, LOCAL_HOST, distributionItems, loadHandedDown, packageDirOf } from '@openagt/hooks'
+import type { SessionPlugin } from '@openagt/sessions/plugin'
+import { DISTRIBUTION_ENV, distributionItems, loadHandedDown, packageDirOf } from '@openagt/hooks'
 
 const DISTRIBUTION = fileURLToPath(new URL('./distribution.js', import.meta.url))
 
-test("the distribution's modules load from its own install, and this computer's host is sessions'; ask, logs, notifications-browser and discover are the plugins it starts on, safe, notifications-command, report, ui-renderer-mermaid, usage-limit and designs among those off", async () => {
+test("the distribution's modules load from its own install, and sessions gives Claude Code and Codex; ask, logs, notifications-browser and discover are the plugins it starts on, safe, notifications-command, report, ui-renderer-mermaid, usage-limit and designs among those off", async () => {
   const modules = await loadHandedDown({ [DISTRIBUTION_ENV]: DISTRIBUTION })
   assert.deepEqual(modules?.map(entry => entry.module.name), [
     'projects',
@@ -16,8 +17,6 @@ test("the distribution's modules load from its own install, and this computer's 
     'github',
     'skills',
     'sessions',
-    'agent-driver-claude-code',
-    'agent-driver-codex',
     'safe',
     'notifications-command',
     'notifications-browser',
@@ -44,7 +43,7 @@ test("the distribution's modules load from its own install, and this computer's 
   assert.equal(modules!.find(entry => entry.module.name === 'ui-renderer-mermaid')?.module.plugin?.scope, 'person', 'so is ui-renderer-mermaid')
   assert.equal(modules!.find(entry => entry.module.name === 'usage-limit')?.module.plugin?.scope, 'computer', 'usage-limit is kept per computer: one line for every account of this computer')
   assert.equal(modules!.find(entry => entry.module.name === 'designs')?.module.plugin?.scope, 'project', 'designs is kept per project, as tickets is')
-  assert.deepEqual((await createHooks(modules!).hosts()).map(host => host.id), [LOCAL_HOST])
+  assert.deepEqual((modules!.find(entry => entry.module.name === 'sessions')?.module as Partial<SessionPlugin>).sessions?.agents?.map(agent => agent.id), ['claude-code', 'codex'])
 })
 
 test('every package the distribution lists is one of its own dependencies, installed beside it', async () => {

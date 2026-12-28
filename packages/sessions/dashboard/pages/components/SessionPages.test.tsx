@@ -26,6 +26,8 @@ vi.mock('./AgentView.js', async importOriginal => {
 const { SessionPages } = await import('./SessionPages.js')
 
 const PROJECT = { id: 'app', path: '/work/app', name: 'app', addedAt: '2026-01-01T00:00:00.000Z' }
+/** The calls of this package's own server part, by their address. */
+const SESSIONS = encodeURIComponent('@openagt/sessions')
 const RUN = { id: 'r1', status: 'done', startedAt: '2026-07-19T16:05:44.756Z', updatedAt: '2026-07-19T16:06:21.000Z', intent: 'tidy up' }
 
 const given = (over: Partial<UiSessionPagesProps> = {}): UiSessionPagesProps => ({
@@ -50,9 +52,10 @@ const started = (id: string) => ({ ...NO_RUN_STARTED, tick: 1, id, projectId: PR
 
 beforeEach(() => {
   answers.clear()
-  for (const list of ['onDocs', 'onProjectFiles', 'onCodingAgents', 'onProjects']) answers.set(list, () => [])
+  for (const list of ['onDocs', 'onProjectFiles', 'onProjects']) answers.set(list, () => [])
   answers.set('onProjects', () => [PROJECT])
-  answers.set('onNamesRuns', () => true)
+  answers.set(`${SESSIONS}/agents`, () => ({ ok: true, output: [] }))
+  answers.set(`${SESSIONS}/naming`, () => ({ ok: true, output: true }))
   answers.set('onPreferences', () => ({}))
   answers.set('onSessionDefaults', () => ({}))
 })

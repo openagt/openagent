@@ -65,7 +65,7 @@ function distribution(): string {
   const at = (specifier: string): string => JSON.stringify(import.meta.resolve(specifier))
   const built = (path: string): string => JSON.stringify(new URL(`../../dist/${path}`, import.meta.url).href)
   return `
-import sessions from ${built('engine/module.js')}
+import { sessionsWith } from ${built('engine/module.js')}
 import { attachLog, finishTurn, makeEmit, runCliSession } from ${at('@openagt/agent-driver')}
 import { spawn } from 'node:child_process'
 
@@ -120,8 +120,7 @@ class Session {
 const agent = { id: 'stand-in', label: 'Stand-in', ready: async () => ({ problems: [], warnings: [] }), driver: () => ({ id: 'stand-in', start: async opts => new Session(opts) }) }
 
 export default [
-  { module: sessions },
-  { module: { name: 'stand-in-agent', hooks: { 'run.agent': [agent] } } },
+  { module: sessionsWith({ agents: [agent] }) },
 ]
 `
 }

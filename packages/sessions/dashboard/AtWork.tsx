@@ -1,4 +1,4 @@
-import { Laptop, Moon } from 'lucide-react'
+import { Moon } from 'lucide-react'
 import {
   formatDateTime,
   formatDuration,
@@ -19,8 +19,7 @@ import {
   type AgentDoing,
   type ReadState,
 } from '@openagt/ui/module'
-import { awaitingName, RunMark, useAgents, useNamesRuns, type AgentSaid } from '@openagt/sessions/parts'
-import { useRunHosts } from './pages/lib/run-hosts.js'
+import { awaitingName, RunMark, useAgents, useNamesRuns, type AgentOffered } from '@openagt/sessions/parts'
 import { goingOnWords } from './pages/lib/tool-calls.js'
 import { useRunsDoing } from './use-doing.js'
 
@@ -58,7 +57,7 @@ export function AtWorkPanel({
   /** What each is doing now, by `${projectId}/${agentId}`: a run with no entry says nothing of it. */
   doing?: Record<string, AgentDoing>
   /** The coding agents, whose words for their calls say a run's step; none read yet, a step is said in the tool's own name. */
-  codingAgents?: readonly AgentSaid[] | undefined
+  codingAgents?: readonly AgentOffered[] | undefined
   /** The runs may be of several projects: each row names its own. */
   projectsNamed?: boolean
 }) {
@@ -96,8 +95,6 @@ function RunRow({ agent, naming, doing, projectNamed }: {
   projectNamed: boolean
 }) {
   const host = useModuleHost()
-  // A run on a host beside this computer's (#1668, #2394): no process here backs the row, so it says where it runs.
-  const hosts = useRunHosts(agent.host !== undefined ? agent.projectId : null)
   const label = useProjectLabel()
   return (
     // The run's mark is the hexagon, 14 in the row's 16 place (rulings-5: at least 12 of ink).
@@ -114,9 +111,7 @@ function RunRow({ agent, naming, doing, projectNamed }: {
         )
       }
       meta={[
-        agent.host !== undefined && (hosts.find(one => one.id === agent.host)?.label ?? 'Another host'),
         projectNamed && (agent.under?.map(project => label(project.id, project.name)).join(', ') || label(agent.projectId, agent.projectName)),
-        agent.computer && <OnComputer computer={agent.computer} />,
         // The part that gives way, with its last step: its start shows and its end is cut, so the words before it stay
         // whole. A middle cut left a narrow row only a scrap of the name's middle ("ount-c").
         agent.branch && {
@@ -145,7 +140,7 @@ function RunRow({ agent, naming, doing, projectNamed }: {
  * What a run is doing, in a row's words: the call it is at as its chat's live line says it ("Running
  * the web tests", "Reading AGENTS.md"), else the last thing it said.
  */
-function doingWords(doing: AgentDoing | undefined, agents: readonly AgentSaid[] | undefined): string | undefined {
+function doingWords(doing: AgentDoing | undefined, agents: readonly AgentOffered[] | undefined): string | undefined {
   if (doing?.step === undefined) return doing?.doing
   return goingOnWords(agents?.find(agent => agent.id === doing.driver)?.calls, doing.step)
 }
@@ -153,18 +148,4 @@ function doingWords(doing: AgentDoing | undefined, agents: readonly AgentSaid[] 
 // A working session's one-liner: what the sidebar shows for it (`runName`); its project is the last resort.
 function activeLabel(a: ActiveAgent): string {
   return runName(a) ?? (a.scope?.trim() || a.projectName)
-}
-
-/**
- * Where a row's run runs, when another computer started it and its record came through the
- * project's shared records (#1648): a laptop and the computer's name. The name is the first part of
- * the row to give up width.
- */
-function OnComputer({ computer }: { computer: { name: string } }) {
-  return (
-    <span className="flex min-w-0 max-w-40 shrink-[4] items-center gap-1 text-xs text-muted-foreground">
-      <Laptop className="h-3 w-3 shrink-0" aria-hidden />
-      <span className="truncate">on {computer.name}</span>
-    </span>
-  )
 }

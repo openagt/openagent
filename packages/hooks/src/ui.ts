@@ -159,7 +159,7 @@ export interface UiRunProps {
 
 /** Which part of a run's page a module draws. */
 export type UiChatPartAt =
-  /** A strip above the chat, with a word on the run: a host's, on a run it runs, say where the run is and when its news comes. */
+  /** A strip above the chat, with a word on the run. */
   | 'notice'
   /**
    * The rows of the panel of a session's work above its message box: one per pull
@@ -203,8 +203,6 @@ export interface UiChatPartProps extends UiRunProps {
   ended: boolean
   /** It ended, and its clean-up is still going: its record being saved, its checkout cleaned up. */
   saving: boolean
-  /** The host the run runs on, by its id (`RunHost.id`): this computer's when absent. */
-  host?: string
   /** The session's project, by its name: the project's row is named by it. */
   projectName?: string
   /** The pull request the run's record names, and how it stands as its git host module last read it, with its own lines added and taken out, and its checks. */
@@ -445,7 +443,7 @@ export interface UiComposerControlProps {
   defaults?: RunOptions
   /** In a session's box: its options as its record keeps them, which its next message can add to and not take back. */
   recorded?: RunOptions
-  /** In the launcher: where the run these picks start would work, once read (its "When it finishes" decides it); none where it is not known (no project, another host). */
+  /** In the launcher: where the run these picks start would work, once read (its "When it finishes" decides it); none where it is not known (no project). */
   worksIn?: WorksIn
   /** Change the options picked, whole: the next run's, the next message's in a session's box, the profile's in its editor. */
   onChange(options: RunOptions): void

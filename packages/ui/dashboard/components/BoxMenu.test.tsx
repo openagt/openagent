@@ -54,14 +54,14 @@ function SharedControl({ say }: UiComposerControlProps) {
 }
 const SHARED = mountedOf({ views: { 'composer.control': [view('model', 'agent', SharedControl)] } })
 
-function renderMenu({ box = {}, lines = <span />, said = '', warn, busy = false, projects = [SHOP, LOGO], runOn, modules = MODULES }: { box?: Partial<ControlBox>; lines?: ReactNode; said?: string; warn?: boolean; busy?: boolean; projects?: ProjectSummary[]; runOn?: ReactNode; modules?: typeof MODULES } = {}) {
+function renderMenu({ box = {}, lines = <span />, said = '', warn, busy = false, projects = [SHOP, LOGO], modules = MODULES }: { box?: Partial<ControlBox>; lines?: ReactNode; said?: string; warn?: boolean; busy?: boolean; projects?: ProjectSummary[]; modules?: typeof MODULES } = {}) {
   const pickProject = vi.fn()
   const controls: ControlBox = { in: 'launcher', projectId: 'shop-1', options: {}, defaults: {}, onChange: () => {}, busy, pickProject, ...box }
   render(
     <ModulesContext.Provider value={modules}>
       <ShellProjectsContext.Provider value={projects}>
         <Box>
-          {text => <BoxMenu setup={{ lines, said, warn }} controls={controls} busy={busy} runOn={runOn} text={text} />}
+          {text => <BoxMenu setup={{ lines, said, warn }} controls={controls} busy={busy} text={text} />}
         </Box>
         <input aria-label="Elsewhere" />
       </ShellProjectsContext.Provider>
@@ -238,8 +238,8 @@ describe('the one button under the box', () => {
     expect(screen.getByRole('region', { name: 'Agent' }).contains(line)).toBe(false)
   })
 
-  test('"Agent" holds the agent\'s rows, "This session" the setup\'s, the caller\'s lines and "Runs on"', async () => {
-    renderMenu({ lines: <SetupLine icon={<Bot aria-hidden />} label="When it finishes" value="Commit"><DropdownMenuItem>Open PR</DropdownMenuItem></SetupLine>, runOn: <SetupSaid icon={<Bot aria-hidden />} label="Runs on" value="This computer" tip="Here" /> })
+  test('"Agent" holds the agent\'s rows, "This session" the setup\'s and the caller\'s lines', async () => {
+    renderMenu({ lines: <SetupLine icon={<Bot aria-hidden />} label="When it finishes" value="Commit"><DropdownMenuItem>Open PR</DropdownMenuItem></SetupLine> })
     await openMenu(button())
     const agent = screen.getByRole('region', { name: 'Agent' })
     const session = screen.getByRole('region', { name: 'This session' })
@@ -247,7 +247,7 @@ describe('the one button under the box', () => {
     // The two parts are named for a screen reader alone: no title is in sight over either (#3111).
     expect(screen.queryByText('Agent')).toBeNull()
     expect(screen.queryByText('This session')).toBeNull()
-    expect([...session.querySelectorAll('[data-setup-line]')].map(row => row.getAttribute('data-setup-line'))).toEqual(['When it finishes', 'Runs on'])
+    expect([...session.querySelectorAll('[data-setup-line]')].map(row => row.getAttribute('data-setup-line'))).toEqual(['When it finishes'])
   })
 })
 

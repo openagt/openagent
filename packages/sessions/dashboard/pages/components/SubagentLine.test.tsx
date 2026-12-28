@@ -2,7 +2,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { SubagentRow } from '../lib/subagents.js'
 
-vi.mock('../../../../ui/dashboard/rpc/agents.js', () => ({ onCodingAgents: () => new Promise(() => {}), onNamesRuns: () => new Promise(() => {}) }))
+vi.mock('../../parts/server.js', () => ({ sessionsServer: { agents: () => new Promise(() => {}), naming: () => new Promise(() => {}) } }))
 const { SubagentSteps } = await import('./SubagentLine.js')
 
 afterEach(cleanup)

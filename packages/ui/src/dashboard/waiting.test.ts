@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { beforeEach, test } from 'node:test'
 import { createHooks, defineModule, type AttentionItem, type Hooks, type RunSummary, type WaitingRun } from '@openagt/hooks'
-import { fakeHost, memoryStore } from '@openagt/hooks/testing'
+import { memoryStore } from '@openagt/hooks/testing'
 import ask from '@openagt/ask/module'
 import { buildWaiting, waitingKey, type Waiting, type WaitingDeps } from './waiting.js'
 import { forgetPullRequestStates } from './pr-states.js'
@@ -27,7 +27,7 @@ const withAsk = async (): Promise<Hooks> => createHooks([{ module: ask, on: true
 /**
  * A project's runs as a test has them, by the project's folder: the ones at work in a checkout
  * (`liveAgents`) and the recorded ones (`agents`), the first winning for a run that is both, as
- * a host says a run that works again. A run's events by the project's folder too. With `prs`, the
+ * the sessions say a run that works again. A run's events by the project's folder too. With `prs`, the
  * projects' open pull requests by their folder, github's on, its projects all on GitHub.
  */
 type TestDeps = Omit<WaitingDeps, 'agents' | 'events'> & {
@@ -51,11 +51,10 @@ function waitingDeps({ liveAgents, agents, events, prs, ...deps }: TestDeps): Wa
   return { ...deps, ...(prs ? { hooks: withGithub(prs, deps.hooks, listed) } : {}), agents: runs, ...(events ? { events: (project, agentId) => events(project?.path ?? SESSIONS, agentId) } : {}) }
 }
 
-/** A run of the test's as its host lists it, its branch and its pull request among what it says. */
+/** A run of the test's as the sessions list it, its branch and its pull request among what it says. */
 function summaryOf(meta: AgentMeta): RunSummary {
   return {
     id: meta.id,
-    host: 'here',
     status: meta.status === 'running' ? 'working' : meta.status,
     startedAt: meta.startedAt,
     prompt: meta.intent ?? '',
@@ -68,8 +67,8 @@ function summaryOf(meta: AgentMeta): RunSummary {
 /**
  * The modules of `base`, with github's on, its projects all on GitHub, their open pull requests
  * `prs`'s, each opened by OpenAgent's account `me` unless it says another: what waits on a pull
- * request is its to say. The project's runs are a host's, as the app lists them to a module
- * (`AppContext.runs`): the test's, by the project's folder.
+ * request is its to say. The project's runs, as the app lists them to a module (`AppContext.runs`), are
+ * the test's, by the project's folder.
  */
 const withGithub = (prs: (cwd: string) => Promise<OpenPr[]>, base: () => Promise<Hooks> = noModules, runs: (dir: string | undefined) => Promise<AgentMeta[]> = async () => []) => async (): Promise<Hooks> =>
   createHooks(
@@ -77,9 +76,8 @@ const withGithub = (prs: (cwd: string) => Promise<OpenPr[]>, base: () => Promise
       // A plugin of `base` stays on; github is a core module, on with no row.
       ...(await base()).modules.map(module => (module.plugin ? { module, on: true } : { module })),
       { module: githubModule({ onGithub: async () => true, openRequests: async cwd => (await prs(cwd)).map(pr => ({ author: 'me', ...pr })), agentLogins: async () => ['me'], requestStates: async () => undefined, accounts: async () => ({ installed: true, accounts: [] }) }) },
-      { module: defineModule({ name: 'runs', hooks: { 'run.host': [{ ...fakeHost({ id: 'here' }), list: async project => (await runs(project?.dir)).map(summaryOf) }] } }) },
     ],
-    { onError: () => {} },
+    { onError: () => {}, runs: async project => (await runs(project?.dir)).map(summaryOf) },
   )
 
 /** What waits on the person in `projects`, with the modules of `deps.hooks`, none unless said, and github's with `deps.prs`. */

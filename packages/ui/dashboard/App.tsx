@@ -282,12 +282,12 @@ export function App() {
 
   // An agent just started in `inProject`, which is not always the selected one: the onboarding
   // checklist starts one from the Overview, where nothing is selected (#1169).
-  const agentStarted: OnStarted = (inProject, intent, startedId, runsOn, picks) => {
+  const agentStarted: OnStarted = (inProject, intent, startedId, picks) => {
     // Continuing the agent already on screen (#762) starts no new run: its journal goes on, nothing
     // truncates, and its row is in the rail already, so no "starting…" row comes up for it and it
     // is not named again.
     const continued = startedId === agentId && inProject === projectId
-    setAgentStart(prev => ({ tick: continued ? prev.tick : prev.tick + 1, intent, id: startedId, projectId: inProject, at: Date.now(), ...(runsOn ? { runsOn } : {}), ...(picks ? { picks } : {}) }))
+    setAgentStart(prev => ({ tick: continued ? prev.tick : prev.tick + 1, intent, id: startedId, projectId: inProject, at: Date.now(), ...(picks ? { picks } : {}) }))
     // Go to the run we just started — a real history entry, so Back returns to where you launched
     // from. Its row does not exist yet; the main pane shows it live on the strength of the id.
     go({ projectId: inProject, agentId: startedId })

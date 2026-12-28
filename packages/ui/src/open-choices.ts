@@ -32,7 +32,7 @@ export function pendingChoices(events: readonly RunEvent[]): ChoiceRequest[] {
   return [...open.values()]
 }
 
-/** An open question as a run's host says it ({@link RunQuestion}): the choice, with the questions asked with it. */
+/** An open question as a module is told it ({@link RunQuestion}): the choice, with the questions asked with it. */
 export function runQuestion({ options, next, ...choice }: ChoiceRequest): RunQuestion {
   return { ...choice, options: [...options], ...(next !== undefined ? { next: next.map(asked => ({ ...asked, options: [...asked.options] })) } : {}) }
 }

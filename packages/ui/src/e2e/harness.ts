@@ -1,6 +1,6 @@
 // The world behind the backend E2E story tests (see README.md): the daemon's business logic wired
 // exactly as `runDaemon` wires it, against throwaway state, on the scripted host (`fake-runs.ts`),
-// so a Start goes the whole production way (the RPC, the host, a detached run writing the files
+// so a Start goes the whole production way (the RPC, the sessions, a detached run writing the files
 // the dashboard reads) offline.
 import { mkdtempSync } from 'node:fs'
 import { readFile, rm, writeFile } from 'node:fs/promises'
@@ -16,7 +16,7 @@ import type { AgentMeta, AgentStatus } from '../store/index.js'
 import { findRun } from '@openagt/sessions'
 import { worktreePath } from '@openagt/git-branches'
 import { FIXTURE_PLUGINS, makeFixtureRepo } from './fixture.js'
-import { fakeRunHost, STARTS_FILE_ENV, type HostCall } from './fake-runs.js'
+import { scriptedSessions, STARTS_FILE_ENV, type HostCall } from './fake-runs.js'
 import { streamAgentEvents } from '../dashboard-rpc/events.js'
 import { callModule } from '../dashboard-rpc/module-calls.js'
 import { sendSwitchPlugin } from '../dashboard-rpc/plugins.js'
@@ -123,13 +123,11 @@ export async function makeWorld(): Promise<StoryWorld> {
   // The demo's distribution, as its openagent hands it down: the packages the dashboard reads.
   process.env[DISTRIBUTION_ENV] = fileURLToPath(new URL('./distribution.js', import.meta.url))
 
-  const host = fakeRunHost()
-  const runtime = createProjectRuntime({ cwd: home, env: process.env, host })
+  const sessions = scriptedSessions()
+  const runtime = createProjectRuntime({ cwd: home, env: process.env, sessions })
 
   const context = {
-    host,
-    // The demo's runs are all this computer's: no host beside it.
-    otherHosts: async () => [],
+    sessions,
     startAgent: runtime.onStart,
     startedIn: runtime.onStartedIn,
     preferences: registryPreferencesStore(),
@@ -199,7 +197,7 @@ export async function makeWorld(): Promise<StoryWorld> {
     },
 
     async waitRetired(project, agentId, timeoutMs = 30_000) {
-      // Through the product's own read of the run's checkout, as its host says it: what a story
+      // Through the product's own read of the run's checkout: what a story
       // asserts or acts on next reads the same, so "retired" means gone from there.
       await waitFor(
         async () => ((await onRunCheckout(project.id, agentId)) === null ? true : undefined),
@@ -218,7 +216,7 @@ export async function makeWorld(): Promise<StoryWorld> {
 
     async tailAgent(project, agentId) {
       const events: RunEvent[] = []
-      // The stream the dashboard's `GET /_rpc/events` relays, as the run's host says it: across the
+      // The stream the dashboard's `GET /_rpc/events` relays: across the
       // run's records and the reclaim of its checkout, so the feed keeps the final lines even when
       // their fs.watch signal was lost.
       const stopping = streamAgentEvents(project.id, agentId, event => {

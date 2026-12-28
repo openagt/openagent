@@ -1,6 +1,7 @@
 import { stat } from 'node:fs/promises'
-import { projectNameOf, repositoryAddress, createHooks, DISTRIBUTION_ENV, loadHandedDown, LOCAL_HOST, PROJECTS, type Hooks, type ProjectRecord, type ProjectRef, type RunHost, type RunRef, type Settings } from '@openagt/hooks'
+import { projectNameOf, repositoryAddress, createHooks, DISTRIBUTION_ENV, loadHandedDown, PROJECTS, type Hooks, type ProjectRecord, type ProjectRef, type RunRef, type Settings } from '@openagt/hooks'
 import { SESSIONS_ID } from './project-address.js'
+import { contextSessions } from './dashboard-rpc/context.js'
 
 /**
  * The modules the dashboard runs (#2394): those of the distribution handed down to its process
@@ -10,7 +11,7 @@ import { SESSIONS_ID } from './project-address.js'
 export async function loadHooks(env: NodeJS.ProcessEnv = process.env): Promise<Hooks> {
   const modules = await loadHandedDown(env)
   if (!modules) throw new Error(`the dashboard runs the modules of a distribution, and none was handed to it (${DISTRIBUTION_ENV}): start it with a distribution's openagent command, such as @openagt/dashboard's`)
-  return createHooks(modules, { projects: () => listedProjects(env) })
+  return createHooks(modules, { projects: () => listedProjects(env), runs: project => contextSessions().list(project) })
 }
 
 /** The projects on this computer's list, as the projects module keeps it (`PROJECTS`): read through the distribution's settings. */
@@ -49,20 +50,13 @@ export async function distributionSettings(env: NodeJS.ProcessEnv = process.env)
   return (await distributionHooks(env)).settings
 }
 
-/** This computer's host, the `run.host` of {@link LOCAL_HOST}'s id a module gives: where a run started from here runs. A distribution without it starts no run. */
-export async function localHostOf(hooks: Hooks): Promise<RunHost> {
-  const host = (await hooks.hosts()).find(one => one.id === LOCAL_HOST)
-  if (!host) throw new Error(`the dashboard's distribution has no host for this computer: none of its modules gives a run.host of the id '${LOCAL_HOST}'`)
-  return host
-}
-
 /** The project at `dir`, as a hook is given it: its name and its repository's address read off its clone. */
 export async function projectRefAt(id: string, dir: string): Promise<ProjectRef> {
   const remote = await repositoryAddress(dir)
   return { id, name: await projectNameOf(dir), dir, ...(remote !== undefined ? { remote } : {}) }
 }
 
-/** A run of the project `projectId`, at `dir`, as a host is asked about it: a session with no project names none. */
+/** A run of the project `projectId`, at `dir`, as sessions are asked about it: a session with no project names none. */
 export async function runRefAt(projectId: string, dir: string, id: string): Promise<RunRef> {
   return projectId === SESSIONS_ID ? { id } : { id, project: await projectRefAt(projectId, dir) }
 }

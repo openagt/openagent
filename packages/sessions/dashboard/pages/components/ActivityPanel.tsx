@@ -1,6 +1,6 @@
-import { useEffect, useState, type ComponentType, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { ActivityPart as Part, Button, ChatParts, cn, EnvironmentRow, formatResetMoment, HoverDetails, Popover, PopoverContent, PopoverTrigger, quotaLeft, repoPath, RowsOfRun, setActivityShown, Sheet, SheetContent, SheetTitle, Tooltip, TooltipContent, TooltipTrigger, useActivityAsked, useActivityShown, useIsMobile, useNow, type UiChatPartProps } from '@openagt/ui/module'
-import { Bot, Folder, GitBranch, List as ListIcon, SquareTerminal } from 'lucide-react'
+import { Bot, Folder, GitBranch, Laptop, List as ListIcon, SquareTerminal } from 'lucide-react'
 import type { BackgroundTask } from '@openagt/agent-driver/browser'
 import { lasted } from './BackgroundTasksPane.js'
 import { StopTask } from './StopTask.js'
@@ -27,7 +27,6 @@ export interface WorkingSubagent {
 
 export function ActivityPanel({
   runsOn,
-  runsOnIcon: RunsOnIcon,
   project,
   branch,
   context,
@@ -40,9 +39,8 @@ export function ActivityPanel({
   run,
   className,
 }: {
-  /** Where the session runs: this machine, or a host by its name. */
+  /** The computer the session runs on. */
   runsOn: string
-  runsOnIcon: ComponentType<{ className?: string }>
   /** The session's project, by its name and its repository's address; none for a session with no project. */
   project?: { name: string; address?: string | undefined } | undefined
   /** The branch the session works on. */
@@ -70,7 +68,7 @@ export function ActivityPanel({
   return (
     <div aria-label="Activity" className={cn('flex flex-col gap-4 text-sm', className)}>
       <Part name="Environment">
-        <EnvironmentRow icon={RunsOnIcon} title="Where the session runs">
+        <EnvironmentRow icon={Laptop} title="Where the session runs">
           {runsOn}
         </EnvironmentRow>
         {project && (

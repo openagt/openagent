@@ -11,8 +11,10 @@ import { launchedOf } from '../update/install.js'
 import type { UpdateSource } from '../update/source.js'
 import { launch, LAUNCHER_ENV, RESTART_CODE } from '../update/launcher.js'
 import { runUpdateCommand } from '../update/update-command.js'
+import type { Sessions } from '../sessions.js'
 
 export type { DashboardDistribution, DashboardPackage } from '../distribution-packages.js'
+export type { Sessions } from '../sessions.js'
 
 /** Where the CLI writes. Injectable so tests capture output. */
 export interface CliIO {
@@ -42,7 +44,7 @@ ${helpRows([
 
 ${helpText('The dashboard listens on this computer only.')}
 
-${helpText("Everything else is the dashboard: it shows a project's runs as their hosts say them, and starts one on this computer's run host, the module OpenAgent is distributed with that runs it.")}`
+${helpText("Everything else is the dashboard: it shows each project's sessions, and starts one on this computer.")}`
 
 /** What the CLI itself accepts: four options, no verbs (D4). */
 export interface CliArgs {
@@ -62,7 +64,7 @@ export interface CliArgs {
  * and a dashboard cannot serve about itself; `--help` and `--version` because a command with
  * options owes the user both; `--update` because an update of a checkout is typed on a machine
  * whose dashboard may not run. The command runs no agent (#1774): a run is started
- * from the dashboard, on this computer's run host (#2394).
+ * from the dashboard.
  */
 export function parseArgs(argv: string[]): CliArgs {
   const opts: CliArgs = { help: false, version: false }
@@ -108,6 +110,8 @@ export interface CliOptions {
    * The package above it is the one OpenAgent is installed as, whose version it says.
    */
   distribution: string
+  /** This computer's sessions, which the dashboard starts, steers and reads: asked for as it comes up. */
+  sessions: () => Promise<Sessions>
   /**
    * What `openagent --uninstall` runs, handed the words typed with it: the distribution's install,
    * taking OpenAgent off this computer (#2394, decision 39), once every module said it may and took
@@ -158,7 +162,7 @@ export async function runCli(argv: string[], opts: CliOptions): Promise<number> 
   const own = openagentPackage()
   if (opts.launch !== undefined && process.env[LAUNCHER_ENV] === undefined && own) return launch({ ...launchedOf(own), script: opts.launch, argv })
   // Everything else is bare `openagent`: serve the dashboard in the foreground until Ctrl-C.
-  return runForegroundDaemonCmd(args, io, opts.updates)
+  return runForegroundDaemonCmd(args, io, opts)
 }
 
 /**
@@ -166,7 +170,7 @@ export async function runCli(argv: string[], opts: CliOptions): Promise<number> 
  * server-thrown errors are visible and Ctrl+C stops it. Blocks until the server is signalled
  * (SIGINT/SIGTERM).
  */
-async function runForegroundDaemonCmd(args: CliArgs, io: CliIO, updates: UpdateSource | undefined): Promise<number> {
+async function runForegroundDaemonCmd(args: CliArgs, io: CliIO, { sessions, updates }: Pick<CliOptions, 'sessions' | 'updates'>): Promise<number> {
   const cwd = process.cwd()
   const port = args.port ?? DEFAULT_DAEMON_PORT
   // The folder this was typed in, handed over: the modules make it a project when it is in a repository.
@@ -176,6 +180,7 @@ async function runForegroundDaemonCmd(args: CliArgs, io: CliIO, updates: UpdateS
     let url = ''
     ended = await runDaemon(cwd, {
       port,
+      sessions: await sessions(),
       ...(updates ? { updates } : {}),
       onListening: state => {
         url = state.url

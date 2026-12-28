@@ -8,7 +8,7 @@ import { INTENT_CHARS, NO_PROJECT, findSessions, readSessions, type SessionsAske
 const SHOP: ProjectRef = { id: 'shop-1', name: 'shop', dir: '/w/shop' }
 const BLOG: ProjectRef = { id: 'blog-1', name: 'blog', dir: '/w/blog' }
 
-const session = (id: string, startedAt: string, over: Partial<RunSummary> = {}): RunSummary => ({ id, host: 'here', status: 'done', startedAt, prompt: `do ${id}`, ...over })
+const session = (id: string, startedAt: string, over: Partial<RunSummary> = {}): RunSummary => ({ id, status: 'done', startedAt, prompt: `do ${id}`, ...over })
 /** `count` sessions, a minute apart, the first the oldest: `r0`, `r1`, … */
 const many = (count: number) => Array.from({ length: count }, (_, at) => session(`r${at}`, new Date(Date.UTC(2026, 0, 1, 0, at)).toISOString()))
 

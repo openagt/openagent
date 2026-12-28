@@ -25,9 +25,9 @@ function inWords(until: number, now: number): string {
   return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`
 }
 
-/** The strip, on a session of this computer's that has ended; nothing on one at work, or of another host. */
-export function LimitNotice({ host, ended, projectId, agentId }: UiChatPartProps) {
-  return host === undefined && ended ? <Stopped projectId={projectId} agentId={agentId} /> : null
+/** The strip, on a session that has ended; nothing on one at work. */
+export function LimitNotice({ ended, projectId, agentId }: UiChatPartProps) {
+  return ended ? <Stopped projectId={projectId} agentId={agentId} /> : null
 }
 
 function Stopped({ projectId, agentId }: Pick<UiChatPartProps, 'projectId' | 'agentId'>) {

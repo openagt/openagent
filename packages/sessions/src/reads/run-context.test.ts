@@ -10,7 +10,7 @@ import { listedRuns } from './run-reads.js'
 test('the run list says the context cap a run ran with: its pick, none for the full window, and none for a run from before sessions were capped', async () => {
   const git = nodeGitRunner()
   const root = await realpath(await mkdtemp(join(tmpdir(), 'openagent-run-context-')))
-  const deps = { host: 'here', here: 'test', isAlive: () => true, agents: async () => [] }
+  const deps = { here: 'test', isAlive: () => true, agents: async () => [] }
   const capOf = async (id: string, runner: Record<string, unknown>): Promise<number | undefined> => {
     assert.equal((await writeRun(root, { id, startedAt: '2026-12-03T16:41:27.724Z', status: 'done', driver: 'claude-code', caller: { runner: { host: 'here', ...runner } } }, [])).ok, true)
     return (await listedRuns(root, 'test', { ids: [id] }, deps))[0]?.contextCap
@@ -29,7 +29,7 @@ test('the run list says the context cap a run ran with: its pick, none for the f
 test("the run list says the scheduler's command a run was started for on its own, nobody asking, as its mark keeps it; none for any other run", async () => {
   const git = nodeGitRunner()
   const root = await realpath(await mkdtemp(join(tmpdir(), 'openagent-run-scheduled-')))
-  const deps = { host: 'here', here: 'test', isAlive: () => true, agents: async () => [] }
+  const deps = { here: 'test', isAlive: () => true, agents: async () => [] }
   const scheduledOf = async (id: string, runner: Record<string, unknown>): Promise<string | undefined> => {
     assert.equal((await writeRun(root, { id, startedAt: '2026-12-03T16:41:27.724Z', status: 'done', driver: 'claude-code', caller: { runner: { host: 'here', ...runner } } }, [])).ok, true)
     return (await listedRuns(root, 'test', { ids: [id] }, deps))[0]?.scheduled
@@ -47,7 +47,7 @@ test("the run list says the scheduler's command a run was started for on its own
 test("the run list says the model and the effort a session goes on with: the ones a message picked since it started, over the ones it was asked at its start; the record's effort where the pick left it to the model", async () => {
   const git = nodeGitRunner()
   const root = await realpath(await mkdtemp(join(tmpdir(), 'openagent-run-picked-')))
-  const deps = { host: 'here', here: 'test', isAlive: () => true, agents: async () => [] }
+  const deps = { here: 'test', isAlive: () => true, agents: async () => [] }
   const agentOf = async (id: string, runner: Record<string, unknown>, ran: { model: string; effort?: string }) => {
     const options = { 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'high' } }
     assert.equal((await writeRun(root, { id, startedAt: '2026-12-22T10:00:00.000Z', status: 'done', driver: 'claude-code', ...ran, caller: { options, runner: { host: 'here', ...runner } } }, [])).ok, true)

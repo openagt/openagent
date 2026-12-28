@@ -14,7 +14,7 @@ test('the run list reads the recorded coding account with the model and refreshe
   const root = await realpath(await mkdtemp(join(tmpdir(), 'openagent-run-account-')))
   const id = '2026-12-03T16-41-27-724Z'
   const card = { id, startedAt: '2026-12-03T16:41:27.724Z', driver: 'claude-code', model: 'claude-opus-5-5', effort: 'high' }
-  const deps = { host: 'here', here: 'test', isAlive: () => true, agents: async () => [] }
+  const deps = { here: 'test', isAlive: () => true, agents: async () => [] }
   const read = async () => (await listedRuns(root, 'test', { ids: [id] }, deps))[0]
   try {
     await git(['init', '-b', 'main'], root)

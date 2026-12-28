@@ -1,6 +1,5 @@
 import type { TeamCaller } from './team.js'
-import type { By, DriverModel, DriverReadiness, InboxLine, Question, ToldPart } from '@openagt/agent-driver'
-import type { RunFeedEvent } from './run-event.js'
+import type { By, Question, ToldPart } from '@openagt/agent-driver'
 import type { ProjectRef } from './project.js'
 import type { Settings } from './settings.js'
 
@@ -92,8 +91,6 @@ export type Publish = (typeof PUBLISH_LEVELS)[number]
  * module's slice is declared here when the module moves onto the hooks.
  */
 export interface RunOptions {
-  /** Where the run runs, by its host's id (`RunHost.id`): this computer's when absent. */
-  host?: string
   'agent-driver'?: AgentDriverOptions
   github?: GithubOptions
   'git-branches'?: GitBranchesOptions
@@ -434,39 +431,37 @@ export interface RunQuestion extends Question {
   id: string
 }
 
-/** Starting a run, as a host is asked it. */
+/** Starting a run. */
 export interface RunRequest {
   /** The project the run is in; none for a session with no project. */
   project?: ProjectRef
   prompt: string
-  /** The images the prompt goes with, by the names this computer keeps them under ({@link DriverPromptOptions.images}): only a host on this computer takes them. */
+  /** The images the prompt goes with, by the names this computer keeps them under ({@link DriverPromptOptions.images}). */
   images?: string[]
-  /** The files the prompt goes with, by the names this computer keeps them under ({@link DriverPromptOptions.files}): only a host on this computer takes them. */
+  /** The files the prompt goes with, by the names this computer keeps them under ({@link DriverPromptOptions.files}). */
   files?: string[]
   options: RunOptions
   /**
    * The run's short name, as whoever starts the run is already asking for it, so the run does not
-   * ask again; `false` where runs are not named (the person's setting). The host has it named when absent.
+   * ask again; `false` where runs are not named (the person's setting). It is named as it starts when absent.
    */
   title?: Promise<string | undefined> | false
 }
 
-/** A run, as a host is asked about it: its id, and the project it is in; none for a session with no project. */
+/** Which run is meant: its id, and the project it is in; none for a session with no project. */
 export interface RunRef {
   id: string
   project?: ProjectRef
 }
 
-/** A run, as a host lists it and a page shows it: what it was asked, how it stands, and what its record keeps. */
+/** A run, as a list and a page show it: what it was asked, how it stands, and what its record keeps. */
 export interface RunSummary {
   id: string
   /** The project it is in, by its id; none for a session with no project. */
   project?: string
-  /** The host that has it, by its id (`RunHost.id`). */
-  host: string
   status: RunStatus
   startedAt: string
-  /** When its agent was last prompted, whoever or whatever sent it (a person, the scheduler, a module), a message it got while it worked too; its start, for a host that says none. */
+  /** When its agent was last prompted, whoever or whatever sent it (a person, the scheduler, a module), a message it got while it worked too; its start, where none is said. */
   promptedAt?: string
   endedAt?: string
   /** Its short name, once something named it. */
@@ -522,11 +517,11 @@ export interface RunSummary {
   session?: { id: string; resume?: string }
   /** It ended, and the process that ran it is still saving its record and cleaning up its checkout. */
   saving?: true
-  /** Its record says it works, and the process that ran it is gone: nothing works on it, and its host's sweep ends it. */
+  /** Its record says it works, and the process that ran it is gone: nothing works on it, and the sweep ends it. */
   gone?: true
 }
 
-/** Which of a host's runs a list asks for, when not all of them; given both, a run must be both. */
+/** Which runs a list asks for, when not all of them; given both, a run must be both. */
 export interface RunsWanted {
   /** These runs only, by id. */
   ids?: string[]
@@ -534,76 +529,8 @@ export interface RunsWanted {
   since?: string
 }
 
-/** This computer's host, sessions', by its id: where a run runs when no other host is picked. */
-export const LOCAL_HOST = 'here'
-
-/**
- * Where runs live and are read: this computer by default; a plugin may add another, such as a CI
- * runner. What a host refuses (a run that already ended, a coding agent that cannot start) throws,
- * its message in words for the person.
- */
 /** What was done to a run from outside its agent, as its log keeps it (`RunEvent`'s `act`). */
 export interface RunAct {
   act: string
   by?: By
-}
-
-export interface RunHost {
-  /** What a run's options and records name it by. */
-  id: string
-  /** Its name in the "Run on" picker. */
-  label: string
-  /** What would stop a run started here with these options, asked before the Start: problems do, warnings do not. */
-  check?(request: Pick<RunRequest, 'project' | 'options'>): Promise<DriverReadiness>
-  /**
-   * The models a run here can be on, for the coding agent with the id `agent`: as the agent lists them on
-   * the account its runs take first, kept, and asked again once in a while behind the answer.
-   * Rejects where it cannot say, with the error's `code` `ENOENT` where the agent's program is not on the
-   * host's computer. None for a host that lists no models.
-   */
-  models?(agent: string): Promise<DriverModel[]>
-  /** Start a run, answered as soon as the run has its id: the run goes on on its own. */
-  start(request: RunRequest): Promise<{ id: string }>
-  /** Go on with a run that ended or stopped on a question. */
-  resume(run: RunRef, input: RunInput): Promise<void>
-  /**
-   * Say one line to a run: a working run takes it between two of its agent's steps, or when its
-   * turn ends for a line sent for later; a run that has ended goes on with a message or an answer,
-   * as `resume` does.
-   */
-  steer(run: RunRef, line: InboxLine): Promise<void>
-  /**
-   * Stop a working run: politely, letting the agent end its turn where it is; with `force`, at once.
-   * `by`, who stopped it, goes in its log (`STOPPED_ACT`), on a host that keeps one.
-   */
-  stop(run: RunRef, opts?: { force?: boolean; by?: By }): Promise<void>
-  /**
-   * Write in a run's log what was done to it from outside its agent, and by whom (a press on its
-   * page: a push, a merge): the `act` its page shows where it happened. None for a host that keeps
-   * no log of its own.
-   */
-  note?(run: RunRef, act: RunAct): Promise<void>
-  /**
-   * Delete a run that is not working: its checkout, whatever it holds, and its record, so no list
-   * has it any more. Its branch and their commits stay: they are git's. None for a host whose runs
-   * cannot be deleted from here.
-   */
-  delete?(run: RunRef): Promise<void>
-  /**
-   * Write down on a run's record what a module found out about it once its process was gone: the
-   * pull request a press opened (`github.pr`), the work a press landed (`git-branches.landed`, the
-   * branch's last commit, with `baseCommit`, the commit its work began at). None for a host that
-   * keeps no record.
-   */
-  record?(run: RunRef, facts: RunFacts): Promise<void>
-  /** The runs it has in a project, or with no project, newest first: a working run as it stands now. */
-  list(project?: ProjectRef, wanted?: RunsWanted): Promise<RunSummary[]>
-  /**
-   * A run's events from its start, the end-of-replay marker once they are in, then each one as it
-   * comes with the message the agent is writing, until `signal` aborts; nothing for a run this host
-   * does not have. A run that ended is followed still: a resume brings it more.
-   */
-  events?(run: RunRef, signal: AbortSignal): AsyncIterable<RunFeedEvent>
-  /** The text a run's log names `name` (`GivenItem.kept`), as it was for the run; none when it is not kept here. None for a host that keeps none. */
-  kept?(name: string): Promise<string | undefined>
 }

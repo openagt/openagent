@@ -7,8 +7,7 @@ import { ROUTE_PATH, type AppContext, type AppRoute, type AppStart, type AppStop
 import { COMMAND_NAME } from './cli.js'
 import { HOOK_NAMES, MODULE_NAME, type HookName, type ModuleDefinition } from './module.js'
 import type { ProjectRef } from './project.js'
-import type { RunAgent } from '@openagt/agent-driver'
-import type { RunHost, RunOptions } from './run.js'
+import type { RunOptions, RunSummary } from './run.js'
 import { enabledSetting, ownEnabledSetting, SETTING_SCOPES, settingsIn, type Setting, type Settings } from './settings.js'
 
 /** A module, as a distribution lists it. */
@@ -31,6 +30,8 @@ export interface HandlerError {
 export interface HooksOptions {
   /** Every registered project, for a module's {@link AppContext.projects}; none in a process with no registry, such as a run's own. */
   projects?: () => Promise<ProjectRef[]>
+  /** The runs of a project, or with none the sessions with no project's, for {@link AppContext.runs}; none in a process that reads no runs. */
+  runs?: (project?: ProjectRef) => Promise<RunSummary[]>
   /** Where the settings are kept, for a test: the files on this computer without it. */
   store?: Store
   /** Told of each handler that threw. Without it, the error goes to stderr. */
@@ -72,10 +73,6 @@ export interface Hooks {
   setEnabled(name: string, on: boolean, project?: ProjectRef): Promise<void>
   /** Say that a function `module` gives a package threw, `hook` naming it (`github.pullRequestMerged`), as `onError` is told of a handler: the package that called it goes on without it. */
   report(module: string, hook: string, error: unknown): void
-  /** The coding agents, by their ids; a second one of an id is left out. */
-  agents(): Promise<RunAgent[]>
-  /** Where runs can run, in a project when one is named; a second host of an id is left out. */
-  hosts(project?: ProjectRef): Promise<RunHost[]>
   /** The addresses the modules on answer for callers that are no page of the app's; a second route at a path is left out. */
   routes(): Promise<AppRoute[]>
   /**
@@ -143,21 +140,6 @@ export function createHooks(entries: readonly DistributionEntry[], opts: HooksOp
     const rows = settingsIn(readingOnce(store))
     const flags = await Promise.all(asked.map(module => isOn(module, rows, project, options)))
     return asked.filter((_, i) => flags[i])
-  }
-  const firstOfEach = <T>(items: { module: string; item: T }[], idOf: (item: T) => string, hook: string): T[] => {
-    const seen = new Map<string, string>()
-    const kept: T[] = []
-    for (const { module, item } of items) {
-      const id = idOf(item)
-      const first = seen.get(id)
-      if (first !== undefined) {
-        report(module, hook, new Error(`${first} gives ${id} already`))
-        continue
-      }
-      seen.set(id, module)
-      kept.push(item)
-    }
-    return kept
   }
 
   let app: AppStart | undefined
@@ -247,7 +229,7 @@ export function createHooks(entries: readonly DistributionEntry[], opts: HooksOp
     ...(app !== undefined ? { url: app.url } : {}),
     hooks,
     lifecycle,
-    runs: async project => (await Promise.all((await hooks.hosts(project)).map(host => host.list(project)))).flat(),
+    runs: async project => (await opts.runs?.(project)) ?? [],
   })
   const startOne = async (module: ModuleDefinition, start: AppStart): Promise<void> => {
     const stop = new AbortController()
@@ -301,17 +283,16 @@ export function createHooks(entries: readonly DistributionEntry[], opts: HooksOp
       if (on) await switchedOn(name, project)
     },
     report,
-    async agents() {
-      const given = (await onModules(undefined, undefined, 'run.agent')).flatMap(module => (module.hooks['run.agent'] ?? []).map(item => ({ module: module.name, item })))
-      return firstOfEach(given, agent => `a coding agent ${agent.id}`, 'run.agent')
-    },
-    async hosts(project) {
-      const given = (await onModules(project, undefined, 'run.host')).flatMap(module => (module.hooks['run.host'] ?? []).map(item => ({ module: module.name, item })))
-      return firstOfEach(given, host => `a host ${host.id}`, 'run.host')
-    },
     async routes() {
-      const given = (await onModules(undefined, undefined, 'app.route')).flatMap(module => (module.hooks['app.route'] ?? []).map(item => ({ module: module.name, item })))
-      return firstOfEach(given, route => `a route at ${route.path}`, 'app.route')
+      const kept = new Map<string, { module: string; route: AppRoute }>()
+      for (const module of await onModules(undefined, undefined, 'app.route')) {
+        for (const route of module.hooks['app.route'] ?? []) {
+          const first = kept.get(route.path)
+          if (first) report(module.name, 'app.route', new Error(`${first.module} gives a route at ${route.path} already`))
+          else kept.set(route.path, { module: module.name, route })
+        }
+      }
+      return [...kept.values()].map(({ route }) => route)
     },
     async attention(args) {
       // Asked about this computer, with no project: a plugin kept per project is asked where every

@@ -18,13 +18,13 @@ vi.mock('../../ui/dashboard/lib/preferences.js', async original => ({ ...(await 
 // The coding agents as each says itself: its name and its mark; and whether this computer names its runs.
 const LOGO = '<svg viewBox="0 0 1 1"><path d="M0 0h1v1z"/></svg>'
 const namesRuns = vi.hoisted(() => ({ current: true }))
-vi.mock('../../ui/dashboard/rpc/agents.js', () => ({
-  onCodingAgents: async () => [
+vi.mock('../../sessions/dashboard/parts/server.js', () => ({ sessionsServer: {
+  agents: async () => [
     { id: 'claude-code', label: 'Claude Code', logo: LOGO, models: { models: [{ id: 'opus', name: 'Opus 5.5' }] } },
     { id: 'codex', label: 'Codex', logo: LOGO, models: { models: [] } },
   ],
-  onNamesRuns: async () => namesRuns.current,
-}))
+  naming: async () => namesRuns.current,
+} }))
 const sendDeleteAgent = vi.hoisted(() => vi.fn(async () => ({ ok: true as const })))
 vi.mock('../../ui/dashboard/rpc/control.js', async original => ({ ...(await original<object>()), sendDeleteAgent }))
 

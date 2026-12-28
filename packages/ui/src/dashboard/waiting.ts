@@ -1,7 +1,7 @@
 import { projectsUnder } from './projects-under.js'
 import { callerNow, sameLogin, type Attention, type Hooks, type TeamCaller, type WaitingRun } from '@openagt/hooks'
 import { readRunEvents, type AgentMeta } from '../store/index.js'
-import { contextRuns, runHostOf } from '../dashboard-rpc/context.js'
+import { contextRuns, contextSessions } from '../dashboard-rpc/context.js'
 import { pendingChoices, runQuestion } from '../open-choices.js'
 import type { RunEvent } from '@openagt/hooks'
 import type { ProjectSummary, ProjectionRead } from './projects.js'
@@ -37,7 +37,7 @@ export interface Waiting extends Attention {
 export interface WaitingDeps {
   /** A project's runs, or with none the sessions with no project's, as their hosts say them (default {@link contextRuns}): the runs the modules are asked about (#636). */
   agents?: (project: ProjectSummary | undefined) => Promise<AgentMeta[]>
-  /** One run's events, as its host says them (default {@link readRunEvents}): where a waiting run's questions are read. */
+  /** One run's events (default {@link readRunEvents}): where a waiting run's questions are read. */
   events?: (project: ProjectSummary | undefined, agentId: string) => Promise<RunEvent[] | undefined>
   /** The modules whose `app.attention` is asked (default the distribution's). */
   hooks?: () => Promise<Hooks>
@@ -100,7 +100,7 @@ function oneStepPerRun(items: Waiting[]): Waiting[] {
 
 /** One project's items, and whether every one of its sources answered. */
 async function projectWaiting(project: ProjectSummary, deps: WaitingDeps, hooks: Hooks): Promise<{ id: string; items: Waiting[]; whole: boolean }> {
-  const events = deps.events ?? hostEvents
+  const events = deps.events ?? eventsOf
   // A project is read whole only when every one of its sources answered. Each `unread()` below is
   // a source that did not, and contributed nothing for a reason other than nothing being there.
   let sawEverything = true
@@ -127,7 +127,7 @@ async function projectWaiting(project: ProjectSummary, deps: WaitingDeps, hooks:
 async function sessionsWaiting(home: string, projects: readonly ProjectSummary[], deps: WaitingDeps, hooks: Hooks): Promise<{ id: string; items: Waiting[]; whole: boolean }> {
   const live = (deps.agents ?? contextRuns)(undefined).catch(() => undefined)
   const sessions = { id: SESSIONS_ID, name: 'the sessions with no project', path: home }
-  const modules = await modulesWaiting(undefined, hooks, () => waitingRuns(undefined, live, deps.events ?? hostEvents, sessions.name))
+  const modules = await modulesWaiting(undefined, hooks, () => waitingRuns(undefined, live, deps.events ?? eventsOf, sessions.name))
   // A session that has a copy of a project waits in that project's list too.
   const runs = (await live) ?? []
   const underOf = (run: string | undefined): string[] => projectsUnder(runs.find(agent => agent.id === run), projects).map(project => project.id)
@@ -182,10 +182,10 @@ async function modulesWaiting(project: ProjectSummary | undefined, hooks: Hooks,
   }
 }
 
-/** One run's events, as its host streams them up to what it already has. */
-async function hostEvents(project: ProjectSummary | undefined, agentId: string): Promise<RunEvent[] | undefined> {
+/** One run's events, up to what it already has. */
+async function eventsOf(project: ProjectSummary | undefined, agentId: string): Promise<RunEvent[] | undefined> {
   const run = { id: agentId, ...(project ? { project: { id: project.id, name: project.name, dir: project.path } } : {}) }
-  return readRunEvents(await runHostOf(run), run)
+  return readRunEvents(contextSessions(), run)
 }
 
 /**

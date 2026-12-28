@@ -1,14 +1,11 @@
 // `@openagt/hooks/testing`: fakes of the hooks, so a module is tested alone: a store kept in
-// memory, a host whose runs a test drives, a run's context for a step, the app a module's life is
-// told, and the host a server part's function is handed.
+// memory, a run's context for a step, the app a module's life is told, and the host a server part's
+// function is handed.
 import { changesOf, checkPath, isUnder, scopeKey, type Scope, type Store } from '@openagt/local-data'
-import { type InboxLine, byField, type By } from '@openagt/agent-driver'
 import type { AppContext } from './app.js'
 import { createHooks, type PackageHooks } from './loader.js'
 import type { RpcComputerHost, RpcHost } from './rpc.js'
-import type { RunFeedEvent } from './run-event.js'
-import type { RunAct, RunContext, RunHost, RunInput, RunRef, RunRequest, RunStatus, RunSummary } from './run.js'
-import { LOCAL_HOST } from './run.js'
+import type { RunContext, RunSummary } from './run.js'
 import { settingsIn, type Settings } from './settings.js'
 
 /** A store kept in memory. */
@@ -80,109 +77,9 @@ export function memoryStore(): MemoryStore {
   }
 }
 
-/** A host whose runs live in memory: a test emits their events and ends them. */
-export interface FakeHost extends RunHost {
-  /** Every start asked, in order. */
-  readonly requests: readonly RunRequest[]
-  readonly resumed: readonly { id: string; input: RunInput }[]
-  /** The lines said to a working run, in order. */
-  readonly steered: readonly { id: string; line: InboxLine }[]
-  readonly stopped: readonly { id: string; force: boolean; by?: By }[]
-  /** What was done to a run from outside its agent, as its log would keep it ({@link RunHost.note}). */
-  readonly noted: readonly { id: string; act: RunAct }[]
-  events(run: RunRef, signal: AbortSignal): AsyncIterable<RunFeedEvent>
-  /** A run's next event: its streams get it. */
-  emit(id: string, event: RunFeedEvent): void
-  /** A run ends: its streams end after the events they have not read yet. */
-  end(id: string, status: Exclude<RunStatus, 'working'>): void
-}
-
-export function fakeHost(opts: { id?: string; label?: string } = {}): FakeHost {
-  const runs = new Map<string, { summary: RunSummary; events: RunFeedEvent[]; waiting: Set<() => void> }>()
-  const requests: RunRequest[] = []
-  const resumed: { id: string; input: RunInput }[] = []
-  const steered: { id: string; line: InboxLine }[] = []
-  const stopped: { id: string; force: boolean; by?: By }[] = []
-  const noted: { id: string; act: RunAct }[] = []
-  let next = 1
-  const runOf = (id: string) => {
-    const run = runs.get(id)
-    if (!run) throw new Error(`No run ${id} here`)
-    return run
-  }
-  const wake = (run: { waiting: Set<() => void> }): void => {
-    for (const resolve of [...run.waiting]) resolve()
-    run.waiting.clear()
-  }
-  const end = (id: string, status: Exclude<RunStatus, 'working'>): void => {
-    const run = runOf(id)
-    run.summary = { ...run.summary, status, endedAt: new Date().toISOString() }
-    wake(run)
-  }
-  const resume = async ({ id }: RunRef, input: RunInput): Promise<void> => {
-    const run = runOf(id)
-    resumed.push({ id, input })
-    const { endedAt: _, ...rest } = run.summary
-    run.summary = { ...rest, status: 'working' }
-  }
-  return {
-    id: opts.id ?? 'fake',
-    label: opts.label ?? 'A fake host',
-    requests,
-    resumed,
-    steered,
-    stopped,
-    noted,
-    async start(request) {
-      requests.push(request)
-      const id = `run-${next++}`
-      const summary: RunSummary = { id, host: opts.id ?? 'fake', status: 'working', startedAt: new Date().toISOString(), prompt: request.prompt, ...(request.project !== undefined ? { project: request.project.id } : {}) }
-      runs.set(id, { summary, events: [], waiting: new Set() })
-      return { id }
-    },
-    resume,
-    async steer(run, line) {
-      if (runOf(run.id).summary.status === 'working') steered.push({ id: run.id, line })
-      else if (line.kind === 'message') await resume(run, { text: line.text, ...byField(line.by) })
-      else if (line.kind === 'answer') await resume(run, { answer: line.answer, ...byField(line.by) })
-    },
-    async stop({ id }, stopOpts) {
-      stopped.push({ id, force: stopOpts?.force ?? false, ...byField(stopOpts?.by) })
-      end(id, 'stopped')
-    },
-    async note({ id }, act) {
-      noted.push({ id, act })
-    },
-    async list(project, wanted = {}) {
-      return [...runs.values()]
-        .reverse()
-        .map(run => run.summary)
-        .filter(summary => summary.project === project?.id && (!wanted.ids || wanted.ids.includes(summary.id)) && (wanted.since === undefined || summary.startedAt >= wanted.since))
-    },
-    async *events({ id }, signal) {
-      const run = runOf(id)
-      let read = 0
-      for (;;) {
-        while (read < run.events.length) yield run.events[read++]!
-        if (run.summary.status !== 'working' || signal.aborted) return
-        await new Promise<void>(resolve => {
-          run.waiting.add(resolve)
-          signal.addEventListener('abort', () => resolve(), { once: true })
-        })
-      }
-    },
-    emit(id, event) {
-      const run = runOf(id)
-      run.events.push(event)
-      wake(run)
-    },
-    end,
-  }
-}
-
-/** A run as its host lists it, for a test: one that ended well on this computer's host, but for what `given` says of it. */
+/** A run as a list has it, for a test: one that ended well, but for what `given` says of it. */
 export function runSummary(given: Partial<RunSummary> = {}): RunSummary {
-  return { id: 'run-1', host: LOCAL_HOST, status: 'done', startedAt: '2026-01-01T00:00:00.000Z', prompt: '', ...given }
+  return { id: 'run-1', status: 'done', startedAt: '2026-01-01T00:00:00.000Z', prompt: '', ...given }
 }
 
 /** A run's context for a step's tests: what is not given is empty, and the settings are kept in memory. */

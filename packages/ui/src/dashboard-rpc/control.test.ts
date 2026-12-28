@@ -4,8 +4,9 @@ import { mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { projectId } from '../project-id.js'
-import type { RunHost, RunRef } from '@openagt/hooks'
-import { fakeHost, runSummary } from '@openagt/hooks/testing'
+import type { RunRef } from '@openagt/hooks'
+import { fakeSessions } from '../test-sessions.js'
+import type { Sessions } from '../sessions.js'
 import { listTestProject } from '../test-projects.js'
 import { provideTestContext } from './test-context.js'
 import { sendMessage, sendStart, sendStop } from './control.js'
@@ -31,7 +32,7 @@ test('sendStart hands the trimmed prompt, the picks and the project to the daemo
   assert.deepEqual(calls[2], ['', { images: [image] }, 'p1'])
 })
 
-test("a Stop and what a person says to a run go to the host the run is on: the first of its project's other hosts that has it, else this computer's (#2394)", async () => {
+test("a Stop and what a person says to a run go to this computer's sessions, with the run and its project (#2394)", async () => {
   const dir = await realpath(await mkdtemp(join(tmpdir(), 'openagent-control-')))
   // A list of projects of its own: the other tests' processes change the one they share.
   const previous = process.env.XDG_CONFIG_HOME
@@ -39,32 +40,22 @@ test("a Stop and what a person says to a run go to the host the run is on: the f
   try {
     await listTestProject(dir, '2026-11-19T00:00:00.000Z')
     const id = projectId(dir)
-    const ON_ACTIONS = '2026-11-19T10-00-00-000Z'
     const HERE = '2026-11-19T11-00-00-000Z'
     const told: string[] = []
-    const hostNamed = (name: string, has: (run: RunRef) => boolean): RunHost => ({
-      ...fakeHost({ id: name }),
-      list: async (project, wanted) => (wanted?.ids ?? []).filter(id => has({ id, ...(project ? { project } : {}) })).map(id => runSummary({ id })),
-      stop: async run => void told.push(`${name} stop ${run.id} in ${run.project?.id}`),
-      steer: async (run, line) => void told.push(`${name} ${line.kind === 'message' ? line.text : line.kind} ${run.id}`),
-    })
-    // A host that cannot say whether it has the run is taken to have none of it.
-    const down: RunHost = { ...hostNamed('down', () => true), list: async () => Promise.reject(new Error('GitHub is down')) }
-    const asked: (string | undefined)[] = []
     provideTestContext({
-      host: hostNamed('here', () => true),
-      otherHosts: async project => (asked.push(project?.id), [down, hostNamed('actions', run => run.id === ON_ACTIONS)]),
+      sessions: {
+        ...fakeSessions(),
+        stop: async run => void told.push(`stop ${run.id} in ${run.project?.id}`),
+        steer: async (run, line) => void told.push(`${line.kind === 'message' ? line.text : line.kind} ${run.id} in ${run.project?.id}`),
+      },
     })
     // Each Stop sent is said in the server's log: the run's record says only that a signal stopped it.
     const logged = mock.method(console, 'log', () => {})
-    assert.deepEqual(await sendStop(id, ON_ACTIONS), { ok: true })
-    assert.deepEqual(await sendMessage(id, 'and document it', ON_ACTIONS), { ok: true })
     assert.deepEqual(await sendStop(id, HERE), { ok: true })
     logged.mock.restore()
-    assert.deepEqual(logged.mock.calls.map(call => call.arguments[0]), [`[openagent] stop: session ${ON_ACTIONS}, pressed in the dashboard`, `[openagent] stop: session ${HERE}, pressed in the dashboard`])
+    assert.deepEqual(logged.mock.calls.map(call => call.arguments[0]), [`[openagent] stop: session ${HERE}, pressed in the dashboard`])
     assert.deepEqual(await sendMessage(id, 'faster', HERE), { ok: true })
-    assert.deepEqual(told, [`actions stop ${ON_ACTIONS} in ${id}`, `actions and document it ${ON_ACTIONS}`, `here stop ${HERE} in ${id}`, `here faster ${HERE}`])
-    assert.ok(asked.every(project => project === id), "the hosts asked are the run's project's")
+    assert.deepEqual(told, [`stop ${HERE} in ${id}`, `faster ${HERE} in ${id}`])
   } finally {
     if (previous === undefined) delete process.env.XDG_CONFIG_HOME
     else process.env.XDG_CONFIG_HOME = previous
@@ -72,7 +63,7 @@ test("a Stop and what a person says to a run go to the host the run is on: the f
   }
 })
 
-test("what the session box's controls changed goes with the message to the run's host, as one slice per module beside the run's level and host, each a word; anything else is refused", async () => {
+test("what the session box's controls changed goes with the message to the run, as one slice per module beside the run's level, a word; anything else is refused", async () => {
   const dir = await realpath(await mkdtemp(join(tmpdir(), 'openagent-control-')))
   const previous = process.env.XDG_CONFIG_HOME
   process.env.XDG_CONFIG_HOME = join(dir, 'cfg')
@@ -81,7 +72,7 @@ test("what the session box's controls changed goes with the message to the run's
     const id = projectId(dir)
     const HERE = '2026-11-19T11-00-00-000Z'
     const lines: unknown[] = []
-    provideTestContext({ host: { ...fakeHost({ id: 'here' }), steer: async (_run, line) => void lines.push(line) }, otherHosts: async () => [] })
+    provideTestContext({ sessions: { ...fakeSessions(), steer: async (_run, line) => void lines.push(line) } })
     const options = { 'git-branches': { repos: [{ name: 'vike', from: '/home/me/oss/vike' }] } }
     assert.deepEqual(await sendMessage(id, 'compare with it', HERE, null, { options }), { ok: true })
     assert.deepEqual(lines, [{ kind: 'message', text: 'compare with it', options }])
@@ -100,7 +91,7 @@ test("what the session box's controls changed goes with the message to the run's
   }
 })
 
-test("on a machine shared by a team, who pressed Stop, sent a message or changed its pick goes to the run's host with it", async () => {
+test("on a machine shared by a team, who pressed Stop, sent a message or changed its pick goes to the run with it", async () => {
   const dir = await realpath(await mkdtemp(join(tmpdir(), 'openagent-control-')))
   const previous = process.env.XDG_CONFIG_HOME
   process.env.XDG_CONFIG_HOME = join(dir, 'cfg')
@@ -111,13 +102,13 @@ test("on a machine shared by a team, who pressed Stop, sent a message or changed
     const lines: unknown[] = []
     const stopped: unknown[] = []
     const noted: unknown[] = []
-    const host: RunHost = {
-      ...fakeHost({ id: 'here' }),
+    const sessions: Sessions = {
+      ...fakeSessions(),
       steer: async (_run, line) => void lines.push(line),
       stop: async (run, opts) => void stopped.push([run.id, opts]),
       note: async (run, act) => void noted.push([run.id, act]),
     }
-    provideTestContext({ host, otherHosts: async () => [] })
+    provideTestContext({ sessions })
     const rom = { login: 'brillout', name: 'Rom', avatar: 'https://avatars.example.com/rom', owner: false, owners: ['suleimansh'] }
     const by = { login: 'brillout', name: 'Rom', avatar: 'https://avatars.example.com/rom' }
     const logged = mock.method(console, 'log', () => {})
@@ -149,8 +140,8 @@ test("a session in the project's folder is set to no level, nor moved there: eve
     const said: unknown[] = []
     const RUN = '2026-12-20T10-00-00-000Z'
     const listed = { id: RUN, title: 'x', status: 'done', startedAt: '2026-12-20T10:00:00.000Z', options: { 'git-branches': { worksIn: 'folder' } } }
-    const host = { ...fakeHost(), list: async () => [listed], steer: async (_run: RunRef, line: unknown) => void said.push(line) } as unknown as RunHost
-    provideTestContext({ host })
+    const sessions = { ...fakeSessions(), list: async () => [listed], steer: async (_run: RunRef, line: unknown) => void said.push(line) } as unknown as Sessions
+    provideTestContext({ sessions })
     const refused = { ok: false, error: 'This session works in the project’s folder: “When it finishes” beyond it takes a session on a branch of its own.' }
     assert.deepEqual(await sendMessage(projectId(dir), 'publish it', RUN, 'pr'), refused)
     assert.deepEqual(await sendMessage(projectId(dir), 'commit it', RUN, 'commit'), refused)

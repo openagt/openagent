@@ -5,7 +5,7 @@
 // that name too, so they share that copy.
 export { agentLabel, awaitingName } from './agent-label.js'
 export { agentLogKey, readAgentLogAhead } from './agent-log.js'
-export { agentOf, anyModelName, cappedWindow, modelContextWindow, modelName, useAgents, useCodingAgents, useNamesRuns, useRunCalls, type AgentSaid, type CodingAgent } from './agents.js'
+export { agentOf, anyModelName, cappedWindow, modelContextWindow, modelName, useAgents, useCodingAgents, useNamesRuns, useRunCalls, type AgentOffered, type CodingAgent } from './agents.js'
 export { effortLabel } from './effort.js'
 export { usePinnedRuns } from './pinned-runs.js'
 export { RevealedTitle } from './RevealedTitle.js'

@@ -198,10 +198,21 @@ export function moduleHost(base: ModuleHostBase): ModuleHost {
     runCommand: (projectId, args, command) => runModuleCommand(projectId, base.package, args, command),
     act: (projectId, args, command, input) => runModuleCommand(projectId, base.package, args, command, input),
     runComputerCommand: (args, command, input) => runComputerCommand(base.package, args, command, input),
-    call: (projectId, name, input) => callModule(base.package, name, projectId, input),
-    callComputer: (name, input) => callModule(base.package, name, null, input),
+    ...serverPart(base.package),
     live: (projectId, name, room) => joinLive(base.package, name, projectId, room),
     openPane: (projectId, agentId, pane) => setPaneOpen(panesPage(projectId, agentId), `${base.package}/${pane}`, true),
+  }
+}
+
+/**
+ * The calls of the server part of `pkg`, for {@link rpcClient} and {@link computerRpcClient}: what a
+ * part a package shares with others' pages calls its own package's functions through, wherever it is
+ * drawn. A page calls its module's own through its host.
+ */
+export function serverPart(pkg: string): Pick<ModuleHost, 'call' | 'callComputer'> {
+  return {
+    call: (projectId, name, input) => callModule(pkg, name, projectId, input),
+    callComputer: (name, input) => callModule(pkg, name, null, input),
   }
 }
 

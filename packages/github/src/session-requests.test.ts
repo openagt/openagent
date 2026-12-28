@@ -5,7 +5,7 @@ import { keepOwners, requestsOfSessions } from './session-requests.js'
 
 const at = (number: number, repo = 'r') => `https://github.com/o/${repo}/pull/${number}`
 const named = (number: number) => ({ number, url: at(number) })
-const session = (id: string, over: Partial<RunSummary> = {}): RunSummary => ({ id, host: 'here', status: 'done', startedAt: '2026-01-01T00:00:00Z', prompt: 'fix it', ...over })
+const session = (id: string, over: Partial<RunSummary> = {}): RunSummary => ({ id, status: 'done', startedAt: '2026-01-01T00:00:00Z', prompt: 'fix it', ...over })
 
 test("a session's requests: the earlier ones, its own, its copies', each once and as last read; none for a session with none", () => {
   const read: PullRequestRead[] = [{ url: at(1), number: 1, state: 'merged', title: 'Add a cart' }, { url: at(2), number: 2, state: 'open', checks: [{ name: 'test', state: 'failed' } as never], conflictsWith: 'main' }]

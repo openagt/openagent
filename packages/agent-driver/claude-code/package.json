@@ -18,10 +18,6 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
-    },
-    "./module": {
-      "types": "./dist/module.d.ts",
-      "default": "./dist/module.js"
     }
   },
   "scripts": {
@@ -32,10 +28,10 @@
     "clean": "rm -rf dist dist-test"
   },
   "dependencies": {
-    "@openagt/agent-driver": "workspace:*",
-    "@openagt/hooks": "workspace:*"
+    "@openagt/agent-driver": "workspace:*"
   },
   "devDependencies": {
+    "@openagt/hooks": "workspace:*",
     "@types/node": "^20.0.0",
     "typescript": "^7.0.2"
   },

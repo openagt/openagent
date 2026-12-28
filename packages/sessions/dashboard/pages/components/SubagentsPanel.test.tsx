@@ -2,7 +2,7 @@ import type { RunEvent } from '@openagt/hooks'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 
-vi.mock('../../../../ui/dashboard/rpc/agents.js', () => ({ onCodingAgents: () => new Promise(() => {}), onNamesRuns: () => new Promise(() => {}) }))
+vi.mock('../../parts/server.js', () => ({ sessionsServer: { agents: () => new Promise(() => {}), naming: () => new Promise(() => {}) } }))
 
 const { SubagentsPanel } = await import('./SubagentsPanel.js')
 const { forgetReveals, revealSubagent } = await import('../lib/reveal.js')

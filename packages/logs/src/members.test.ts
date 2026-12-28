@@ -24,7 +24,7 @@ const TEAM: Team = {
 }
 const ROM = '2+brillout@users.noreply.github.com'
 
-const session = (id: string, person: string | undefined, over: Partial<RunSummary> = {}): RunSummary => ({ id, host: 'here', status: 'done', startedAt: '2026-12-10T00:00:00Z', prompt: `do ${id}`, ...(person !== undefined ? { person } : {}), ...over })
+const session = (id: string, person: string | undefined, over: Partial<RunSummary> = {}): RunSummary => ({ id, status: 'done', startedAt: '2026-12-10T00:00:00Z', prompt: `do ${id}`, ...(person !== undefined ? { person } : {}), ...over })
 
 function deps(of: { shop?: RunSummary[]; blog?: RunSummary[]; none?: RunSummary[] }, over: Partial<MembersDeps> = {}): MembersDeps {
   return {

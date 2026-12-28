@@ -6,7 +6,7 @@ import { unpublishedItems, unpublishedRuns, withCopies, type AheadOf, type CopyW
 
 // #860: a finished run whose work never left this machine, as what waits on the person says it.
 
-const run = (over: Partial<RunSummary> = {}): RunSummary => ({ id: 'r1', host: 'here', status: 'done', startedAt: '2026-07-16T00:00:00Z', endedAt: '2026-07-16T01:00:00Z', prompt: 'add the cart', branch: 'agent-add-cart', ...over })
+const run = (over: Partial<RunSummary> = {}): RunSummary => ({ id: 'r1', status: 'done', startedAt: '2026-07-16T00:00:00Z', endedAt: '2026-07-16T01:00:00Z', prompt: 'add the cart', branch: 'agent-add-cart', ...over })
 
 /** A run's branch with work on it that never left the machine, as the read counts it. */
 const ahead = (over: Partial<BranchAhead> = {}): BranchAhead => ({ branch: 'agent-add-cart', exists: true, agent: true, ahead: 1, hasRemote: true, pushed: false, gone: false, merged: false, uncommitted: 0, ...over })

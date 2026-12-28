@@ -601,7 +601,7 @@ test("the agent is told who a message is from when that is not the session's per
     assert.deepEqual(starts.map(l => l['attached']), [undefined, from], "the agent is told Rom's is not its person's")
     assert.equal(sent[1], promptSent('also add a test', { attached: [{ text: from }] }))
 
-    // Rom pressed Stop on the run's last turn (its host wrote so, `RunHost.stop`); Suleiman goes on with it.
+    // Rom pressed Stop on the run's last turn (its host wrote so); Suleiman goes on with it.
     await appendDiary(repo, outcome.id, [{ kind: 'act', act: 'Stopped', by: rom, at: NOW.toISOString() }, { kind: 'ended', status: 'stopped', at: NOW.toISOString() }])
     let resumed: string[] = []
     const going: Driver = {

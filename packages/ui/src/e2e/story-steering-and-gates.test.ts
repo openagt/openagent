@@ -7,7 +7,7 @@ import { onPreferences, pinSession } from '../dashboard-rpc/preferences.js'
 import { callModule } from '../dashboard-rpc/module-calls.js'
 
 // The steering stories (README.md): everything the user does TO a run — answer its question (through
-// ask's server part), say something to it, stop it — reaches the run through its host, which goes
+// ask's server part), say something to it, stop it — reaches the run through this computer's sessions, which go
 // through what the run reads: the inbox file in the run's checkout while it works, a resume once
 // it has ended, a signal to the pid on its card. The observable answer comes back through the run's
 // own diary.
@@ -45,7 +45,7 @@ test('answer a waiting run’s question from Waiting on human; the answer resume
     }
     assert.deepEqual(await answer('no-such-option'), { ok: false, error: 'every pick must be one of the question\'s options' })
 
-    // The user picks an option: the host resumes the run with the chosen label, and
+    // The user picks an option: the sessions resume the run with the chosen label, and
     // the same run goes on to done, under the same id, in the same diary.
     const right = gate.options.find(o => o.label === 'Right')!
     assert.deepEqual(await answer(right.id), { ok: true, said: 'You paused to ask: "Which way?". The user chose: Right. Continue with that decision.' })
@@ -81,7 +81,7 @@ test('say something to a working run: the message is its next turn; said to an e
     const { events: first } = await rpc(onAgent)(project.id, agentId)
     assert.ok(first.some(e => e.kind === 'driver' && e.event.type === 'text' && e.event.text.includes('Also add a logout button')), 'the message became a turn')
 
-    // Said once the run has ended: the host resumes the same run with the text.
+    // Said once the run has ended: the sessions resume the same run with the text.
     assert.deepEqual(await rpc(sendMessage)(project.id, 'One more thing', agentId), { ok: true })
     assert.deepEqual((await world.hostCalls()).at(-1), { call: 'resume', id: agentId, text: 'One more thing' })
     await waitFor(async () => {
@@ -138,7 +138,7 @@ test('a Stop pressed while the run is still starting stops it once its card name
   const rpc = world.rpc
   try {
     const project = await world.addProject()
-    // The host answered the run's id; the run is still making its checkout, so no card names its pid yet.
+    // The sessions answered the run's id; the run is still making its checkout, so no card names its pid yet.
     const agentId = await world.startAgent(project, 'hold: long experiment')
     assert.deepEqual(await rpc(sendStop)(project.id, agentId), { ok: true })
     await world.waitAgent(project, agentId, 'stopped')

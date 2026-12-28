@@ -15,7 +15,7 @@ import { onAgent, onAgentBefore, onCallDetail, onKept } from './reads.js'
 import { provideTestContext } from './test-context.js'
 
 // A long run's page: what the daemon sends it to open on, the batches before that, a call's
-// output, and the stream it follows. The run is a working one's files, as its host reads them.
+// output, and the stream it follows. The run is a working one's files, as the sessions read them.
 
 const AGENT = '2026-07-19T10-00-00-000Z'
 /** What every command of the run printed: nothing of it is sent until its row is opened. */

@@ -1,4 +1,4 @@
-import { contextHosts, contextProjects, resolveProjectPath, runHostOf } from './context.js'
+import { contextProjects, contextSessions, resolveProjectPath } from './context.js'
 import { findComputerModule, findProjectModule } from '../project-modules.js'
 import { callModuleFunction, computerHost, liveRoomOf, serverHost, type ComputerHostDeps, type ModuleCallResult } from '../dashboard/module-host.js'
 import { distributionHooks, projectRefAt, runRefAt } from '../distribution-hooks.js'
@@ -6,7 +6,7 @@ import { SESSIONS_ID } from '../project-address.js'
 
 import type { ProjectRef, RunFacts, RunQuestion } from '@openagt/hooks'
 import type { LiveRoom, RpcHost } from '@openagt/hooks/rpc'
-import { readRunEvents, runsOf } from '../store/index.js'
+import { readRunEvents } from '../store/index.js'
 import { pendingChoices, runQuestion } from '../open-choices.js'
 import { noteOnRun, sayForModule } from '../dashboard/run-inbox.js'
 
@@ -50,10 +50,7 @@ async function projectModule(projectId: string, pkg: string): Promise<{ ok: true
   const host = serverHost(root, await distributionHooks(), {
     ...COMPUTER,
     project,
-    runs: async wanted => {
-      const of = await project()
-      return runsOf(await contextHosts().of(of), of, wanted)
-    },
+    runs: async wanted => contextSessions().list(await project(), wanted),
     questions: agentId => runQuestions(projectId, root, agentId),
     say: (agentId, line) => sayForModule(projectId, root, agentId, line),
     record: (agentId, facts) => recordFor(projectId, root, agentId, facts),
@@ -74,21 +71,17 @@ function projectOnce(projectId: string, root: string): () => Promise<ProjectRef 
 }
 
 /**
- * Write `facts` down on run `agentId`'s record, in the project at `root`, through the run's host
- * (`RunHost.record`): what a module's press did, such as the pull request it opened. The record is
- * what its page reads once the branch is gone.
+ * Write `facts` down on run `agentId`'s record, in the project at `root`: what a module's press did,
+ * such as the pull request it opened. The record is what its page reads once the branch is gone.
  */
 async function recordFor(projectId: string, root: string, agentId: string, facts: RunFacts): Promise<void> {
-  const run = await runRefAt(projectId, root, agentId)
-  const host = await runHostOf(run)
-  if (!host.record) throw new Error(`A session on ${host.label} keeps no record here.`)
-  await host.record(run, facts)
+  await contextSessions().record(await runRefAt(projectId, root, agentId), facts)
 }
 
-/** The questions run `agentId` of the project at `root` still waits on, read off its events (as its host says them) by the rule every surface reads them by. */
+/** The questions run `agentId` of the project at `root` still waits on, read off its events by the rule every surface reads them by. */
 async function runQuestions(projectId: string, root: string, agentId: string): Promise<RunQuestion[]> {
   const run = await runRefAt(projectId, root, agentId)
-  const events = await readRunEvents(await runHostOf(run), run).catch(() => undefined)
+  const events = await readRunEvents(contextSessions(), run).catch(() => undefined)
   return pendingChoices(events ?? []).map(runQuestion)
 }
 

@@ -149,7 +149,7 @@ test('only a screen on this computer\'s own loopback is called, at its own two p
   }
 })
 
-test('where a run\'s screen answers is read off its events, as its host reads them off its diary', () => {
+test('where a run\'s screen answers is read off its events, as the sessions read them off its diary', () => {
   const screen = (lines: AnyDiaryLine[]) => liveScreen(eventsOf(lines))
   const shown = { kind: 'screen', url: 'http://127.0.0.1:5123/?t=a', label: 'browser · http://localhost:3000/' }
   assert.equal(screen([]), undefined, 'no diary, no screen')

@@ -272,7 +272,7 @@ export async function patchRun(root: string, id: string, patch: RunPatch, deps: 
 
 /**
  * Add lines at the end of a run's diary, as kept in the project's data: what was done to a run that
- * has ended, from outside it (`RunHost.note`). True when its diary has them now; false when there
+ * has ended, from outside it. True when its diary has them now; false when there
  * is no such run.
  */
 export async function appendDiary(root: string, id: string, lines: readonly AnyDiaryLine[], deps: RecordDeps = {}): Promise<boolean> {

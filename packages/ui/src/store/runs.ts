@@ -1,11 +1,11 @@
-import type { ProjectRef, PullRequestCheck, RunEvent, RunHost, RunOptions, RunRef, RunSummary, RunsWanted } from '@openagt/hooks'
+import type { ProjectRef, PullRequestCheck, RunEvent, RunOptions, RunRef, RunSummary, RunsWanted } from '@openagt/hooks'
+import type { Sessions } from '../sessions.js'
 
 /**
- * The runs, as the shell reads them (#2394, decision 14): every `run.host` says its own, this
- * computer's and the ones beside it (a CI runner), and the shell reads
- * no run's files itself. A run here is the shell's page shape, {@link AgentMeta}, made from what its
- * host says ({@link metaOf}); what a module adds to a run's row (how its pull request stands, the
- * work it left on this machine) is that module's read, marked on it beside.
+ * The runs, as the shell reads them (#2394, decision 14): this computer's sessions say them
+ * (`sessions.ts`), and the shell reads no run's files itself. A run here is the shell's page shape,
+ * {@link AgentMeta}, made from what they say ({@link metaOf}); what a module adds to a run's row (how
+ * its pull request stands, the work it left on this machine) is that module's read, marked on it beside.
  */
 
 /** How a run stands, as the pages say it. */
@@ -80,8 +80,6 @@ export interface AgentMeta {
   earlierPrs?: { number: number; url: string; state?: 'open' | 'draft' | 'merged' | 'closed'; branch?: string; diff?: { additions: number; deletions: number }; checks?: PullRequestCheck[]; conflictsWith?: string }[]
   /** The pull requests of its copies of other repositories, by the copy's name, each marked with how it stands like {@link prState}, its own lines added and taken out, its checks, and the branch it conflicts with. */
   copyPrs?: { repo: string; number: number; url: string; branch?: string; state?: 'open' | 'draft' | 'merged' | 'closed'; diff?: { additions: number; deletions: number }; checks?: PullRequestCheck[]; conflictsWith?: string }[]
-  /** Where this run executes: a host's id for a run on a host beside this computer's (`run.host`: a CI runner's), absent for one on this computer. */
-  target?: string
   /** The model the run's agent was started with; absent when it was left on the agent's own default. */
   model?: string
   /** How hard that model was told to think, by the coding agent's own names; absent, it thinks as it does by default. */
@@ -101,8 +99,8 @@ export interface AgentMeta {
 /** The origin's name a published branch it started from is kept under, which a page names the branch without. */
 const ON_ORIGIN = 'origin/'
 
-/** A run as its host says it, in the shell's page shape: `local` is the host that is this computer's. */
-export function metaOf(run: RunSummary, local: string): AgentMeta {
+/** A run as its sessions say it, in the shell's page shape. */
+export function metaOf(run: RunSummary): AgentMeta {
   const base = run.base
   return {
     id: run.id,
@@ -136,59 +134,32 @@ export function metaOf(run: RunSummary, local: string): AgentMeta {
     ...(run.copyPrs ? { copyPrs: run.copyPrs } : {}),
     ...(run.session?.resume !== undefined ? { resumeCommand: run.session.resume } : {}),
     ...(run.saving ? { saving: true } : {}),
-    ...(run.host !== local ? { target: run.host } : {}),
   }
 }
 
-/** Where the shell asks about runs: every host of a project, this computer's first. */
-export interface RunHosts {
-  /** This computer's host, by its id (`LOCAL_HOST`). */
-  local: string
-  /** The hosts a project's runs are on, this computer's first; a session with no project's too. */
-  of(project?: ProjectRef): Promise<RunHost[]>
+/** A project's runs, or the sessions with no project, newest first, one row per run; none where they cannot be read. */
+export async function readRuns(sessions: Pick<Sessions, 'list'>, project: ProjectRef | undefined, wanted: RunsWanted = {}): Promise<AgentMeta[]> {
+  return (await sessions.list(project, wanted).catch((): RunSummary[] => [])).map(metaOf)
 }
 
-/** Newest run first: an id sorts chronologically, so the id order is the time order. */
-const byIdDesc = (a: { id: string }, b: { id: string }): number => (a.id < b.id ? 1 : a.id > b.id ? -1 : 0)
-
-/**
- * A project's runs, or the sessions with no project, newest first, as every host of it says them:
- * each run once, the first host that has it keeping it. Throws where a host cannot answer.
- */
-export async function runsOf(hosts: readonly Pick<RunHost, 'list'>[], project: ProjectRef | undefined, wanted: RunsWanted = {}): Promise<RunSummary[]> {
-  const answers = await Promise.all(hosts.map(host => host.list(project, wanted)))
-  const seen = new Set<string>()
-  return answers
-    .flat()
-    .filter(run => !seen.has(run.id) && seen.add(run.id))
-    .sort(byIdDesc)
+/** One run; none when it is not there. */
+export async function readRun(sessions: Pick<Sessions, 'list'>, project: ProjectRef | undefined, id: string): Promise<AgentMeta | undefined> {
+  return (await readRuns(sessions, project, { ids: [id] }))[0]
 }
 
-/** The same in the shell's page shape, one row per run. A host that cannot answer has none. */
-export async function readRuns(hosts: RunHosts, project: ProjectRef | undefined, wanted: RunsWanted = {}): Promise<AgentMeta[]> {
-  const asked = (await hosts.of(project)).map((host): Pick<RunHost, 'list'> => ({ list: (...of) => host.list(...of).catch((): RunSummary[] => []) }))
-  return (await runsOf(asked, project, wanted)).map(run => metaOf(run, hosts.local))
-}
-
-/** One run, as its host says it; none when no host has it. */
-export async function readRun(hosts: RunHosts, project: ProjectRef | undefined, id: string): Promise<AgentMeta | undefined> {
-  return (await readRuns(hosts, project, { ids: [id] }))[0]
-}
-
-/** How long a read of a run's events waits for its host to have them all: a run just started has its diary a moment later. */
+/** How long a read of a run's events waits to have them all: a run just started has its diary a moment later. */
 const EVENTS_WAIT_MS = 5_000
 
 /**
- * A run's events as they are now, for a reader that replays them: what its host streams up to the
- * end-of-replay marker. None for a host that streams no events.
+ * A run's events as they are now, for a reader that replays them: what is streamed of it up to the
+ * end-of-replay marker.
  */
-export async function readRunEvents(host: RunHost, run: RunRef, within = EVENTS_WAIT_MS): Promise<RunEvent[] | undefined> {
-  if (!host.events) return undefined
+export async function readRunEvents(sessions: Pick<Sessions, 'events'>, run: RunRef, within = EVENTS_WAIT_MS): Promise<RunEvent[]> {
   const stop = new AbortController()
   const timer = setTimeout(() => stop.abort(), within)
   const events: RunEvent[] = []
   try {
-    for await (const event of host.events(run, stop.signal)) {
+    for await (const event of sessions.events(run, stop.signal)) {
       if (event.kind === 'stream-sync') break
       if (event.kind !== 'partial') events.push(event)
     }

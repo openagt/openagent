@@ -57,38 +57,14 @@ test('buildOverview omits projects with no run, and one whose runs cannot be rea
 const agent = (id: string, startedAt: string): AgentMeta =>
   ({ version: 1, status: 'done', id, startedAt, promptedAt: startedAt, updatedAt: startedAt }) as AgentMeta
 
-test('buildOverview lists a run at work on a host beside this computer\'s, and says which (#1668, #2394)', async () => {
-  const run = (id: string, over: Partial<AgentMeta>): AgentMeta =>
-    ({ version: 1, status: 'running', id, startedAt: '2026-11-19T10:00:00Z', updatedAt: '2026-11-19T10:00:00Z', intent: id, ...over }) as AgentMeta
-  // Two projects sharing one archive (a clone of the repository) list each run once.
-  const overview = await buildOverview([project('a', '/a'), project('b', '/b')], {
-    agents: async () => [run('on-the-web', { target: 'web' }), run('on-actions', { target: 'actions' }), run('ended', { target: 'web', status: 'done' }), run('here', {})],
-  })
-  assert.deepEqual(
-    overview.active.map(r => ({ id: r.agentId, host: r.host, project: r.projectId })),
-    [
-      { id: 'on-the-web', host: 'web', project: 'a' },
-      { id: 'on-actions', host: 'actions', project: 'a' },
-      { id: 'here', host: undefined, project: 'a' },
-    ],
-  )
-})
-
 test('buildOverview lists the runs at work on this computer, and none another computer runs on its own (#1648)', async () => {
   const at = '2026-07-13T12:00:00Z'
   const run = (id: string, over: Partial<AgentMeta> = {}): AgentMeta => ({ status: 'running', id, startedAt: at, updatedAt: at, intent: id, ...over }) as AgentMeta
   const overview = await buildOverview([project('a', '/a')], {
-    agents: async () => [run('mine', { host: 'this-mac' }), run('theirs', { host: 'rom-thinkpad-x280' }), run('unknown'), run('their-cloud', { host: 'rom-thinkpad-x280', target: 'web' })],
+    agents: async () => [run('mine', { host: 'this-mac' }), run('theirs', { host: 'rom-thinkpad-x280' }), run('unknown'), run('ended', { status: 'done' })],
     host: 'this-mac',
   })
-  assert.deepEqual(
-    overview.active.map(r => ({ id: r.agentId, computer: r.computer })),
-    [
-      { id: 'mine', computer: undefined },
-      { id: 'unknown', computer: undefined },
-      { id: 'their-cloud', computer: { name: 'rom-thinkpad-x280' } },
-    ],
-  )
+  assert.deepEqual(overview.active.map(r => r.agentId), ['mine', 'unknown'])
 })
 
 test('buildOverview lists a session with no project at work, named by the projects it has a copy of, and listed once', async () => {

@@ -1,22 +1,15 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { LOCAL_HOST, type RunEvent, type RunHost, type RunSummary } from '@openagt/hooks'
-import { fakeHost } from '@openagt/hooks/testing'
+import type { RunEvent, RunSummary } from '@openagt/hooks'
+import { fakeSessions } from '../test-sessions.js'
 import type { AnyDiaryLine } from '@openagt/agent-driver'
 import { eventsOf } from '@openagt/sessions'
-import { doingOf, metaOf, readRun, readRunEvents, readRuns, type RunHosts } from './runs.js'
+import { doingOf, metaOf, readRun, readRunEvents, readRuns } from './runs.js'
 import { agentIdFromStartedAt, startedAtFromAgentId } from '../agent-id.js'
 
-const summary = (id: string, over: Partial<RunSummary> = {}): RunSummary => ({ id, host: LOCAL_HOST, status: 'done', startedAt: '2026-07-04T00:00:00.000Z', prompt: 'fix it', ...over })
+const summary = (id: string, over: Partial<RunSummary> = {}): RunSummary => ({ id, status: 'done', startedAt: '2026-07-04T00:00:00.000Z', prompt: 'fix it', ...over })
 
-/** A host that lists `runs`. */
-function listing(id: string, runs: RunSummary[]): RunHost {
-  return { ...fakeHost({ id }), list: async (_project, wanted = {}) => runs.filter(run => !wanted.ids || wanted.ids.includes(run.id)) }
-}
-
-const hostsOf = (...hosts: RunHost[]): RunHosts => ({ local: LOCAL_HOST, of: async () => hosts })
-
-test('a run as its host says it, in the page shape: where its work is and its options where the pages read them, its agent session\'s command, the host beside this computer\'s it is on', () => {
+test('a run as its sessions say it, in the page shape: where its work is and its options where the pages read them, its agent session\'s command', () => {
   const run = summary('r1', {
     status: 'working',
     promptedAt: '2026-07-04T00:20:00.000Z',
@@ -39,7 +32,7 @@ test('a run as its host says it, in the page shape: where its work is and its op
     naming: true,
   })
   const { endedAt: _, ...working } = run
-  assert.deepEqual(metaOf(working, LOCAL_HOST), {
+  assert.deepEqual(metaOf(working), {
     id: 'r1',
     status: 'running',
     startedAt: '2026-07-04T00:00:00.000Z',
@@ -67,43 +60,39 @@ test('a run as its host says it, in the page shape: where its work is and its op
     backgroundSince: '2026-07-04T00:30:00.000Z',
   })
   // Ended, it waits in the background on nothing.
-  assert.equal(metaOf(summary('r3', { backgroundSince: '2026-07-04T00:30:00.000Z' }), LOCAL_HOST).backgroundSince, undefined)
-  // On a host beside this computer's: it says which. Ended: it changed when it ended.
-  assert.deepEqual(metaOf(summary('r2', { host: 'web', endedAt: '2026-07-04T01:00:00.000Z' }), LOCAL_HOST), { id: 'r2', status: 'done', startedAt: '2026-07-04T00:00:00.000Z', promptedAt: '2026-07-04T00:00:00.000Z', updatedAt: '2026-07-04T01:00:00.000Z', endedAt: '2026-07-04T01:00:00.000Z', intent: 'fix it', target: 'web' })
+  assert.equal(metaOf(summary('r3', { backgroundSince: '2026-07-04T00:30:00.000Z' })).backgroundSince, undefined)
+  // Ended: it changed when it ended.
+  assert.deepEqual(metaOf(summary('r2', { endedAt: '2026-07-04T01:00:00.000Z' })), { id: 'r2', status: 'done', startedAt: '2026-07-04T00:00:00.000Z', promptedAt: '2026-07-04T00:00:00.000Z', updatedAt: '2026-07-04T01:00:00.000Z', endedAt: '2026-07-04T01:00:00.000Z', intent: 'fix it' })
 })
 
-test("a project's runs are every host's, newest first, one row per run: the first host that has it keeps it; a host that cannot answer has none", async () => {
-  const here = listing(LOCAL_HOST, [summary('2026-07-04T00-00-02-000Z'), summary('2026-07-04T00-00-01-000Z', { prompt: 'here' })])
-  const web = listing('web', [summary('2026-07-04T00-00-03-000Z', { host: 'web' }), summary('2026-07-04T00-00-01-000Z', { host: 'web', prompt: 'there' })])
-  const down: RunHost = { ...fakeHost({ id: 'actions' }), list: async () => Promise.reject(new Error('offline')) }
-  const runs = await readRuns(hostsOf(here, web, down), undefined)
-  assert.deepEqual(runs.map(run => [run.id, run.intent, run.target]), [
-    ['2026-07-04T00-00-03-000Z', 'fix it', 'web'],
-    ['2026-07-04T00-00-02-000Z', 'fix it', undefined],
-    ['2026-07-04T00-00-01-000Z', 'here', undefined],
+test("a project's runs are read as the sessions list them, one of them by its id; none where they cannot be read", async () => {
+  const runs = [summary('2026-07-04T00-00-02-000Z'), summary('2026-07-04T00-00-01-000Z', { prompt: 'first' })]
+  const sessions = { list: async (_project: unknown, wanted: { ids?: readonly string[] } = {}) => runs.filter(run => !wanted.ids || wanted.ids.includes(run.id)) }
+  assert.deepEqual((await readRuns(sessions, undefined)).map(run => [run.id, run.intent]), [
+    ['2026-07-04T00-00-02-000Z', 'fix it'],
+    ['2026-07-04T00-00-01-000Z', 'first'],
   ])
-  assert.equal((await readRun(hostsOf(here, web), undefined, '2026-07-04T00-00-03-000Z'))?.target, 'web')
-  assert.equal(await readRun(hostsOf(here, web), undefined, 'gone'), undefined)
+  assert.equal((await readRun(sessions, undefined, '2026-07-04T00-00-01-000Z'))?.intent, 'first')
+  assert.equal(await readRun(sessions, undefined, 'gone'), undefined)
+  assert.deepEqual(await readRuns({ list: async () => Promise.reject(new Error('the disk is gone')) }, undefined), [])
 })
 
-test("a run's events as they are now: what its host streams up to the end-of-replay marker, without the message being written; none from a host that streams none", async () => {
-  const host = fakeHost()
-  const { id } = await host.start({ prompt: 'p', options: {} })
-  host.emit(id, { kind: 'log', message: 'one' })
-  host.emit(id, { kind: 'partial', text: 'wri' })
-  host.emit(id, { kind: 'stream-sync' })
-  host.emit(id, { kind: 'log', message: 'after' })
-  assert.deepEqual(await readRunEvents(host, { id }), [{ kind: 'log', message: 'one' }])
-  const { events: _, ...silent } = fakeHost()
-  assert.equal(await readRunEvents(silent as RunHost, { id }), undefined)
+test("a run's events as they are now: what is streamed of it up to the end-of-replay marker, without the message being written", async () => {
+  const sessions = fakeSessions()
+  const { id } = await sessions.start({ prompt: 'p', options: {} })
+  sessions.emit(id, { kind: 'log', message: 'one' })
+  sessions.emit(id, { kind: 'partial', text: 'wri' })
+  sessions.emit(id, { kind: 'stream-sync' })
+  sessions.emit(id, { kind: 'log', message: 'after' })
+  assert.deepEqual(await readRunEvents(sessions, { id }), [{ kind: 'log', message: 'one' }])
 })
 
 test("a read of a run's events waits no longer than it is told to, and has what came by then", async () => {
-  const host = fakeHost()
-  const { id } = await host.start({ prompt: 'p', options: {} })
+  const sessions = fakeSessions()
+  const { id } = await sessions.start({ prompt: 'p', options: {} })
   // No end-of-replay marker follows.
-  host.emit(id, { kind: 'log', message: 'one' })
-  assert.deepEqual(await readRunEvents(host, { id }, 20), [{ kind: 'log', message: 'one' }])
+  sessions.emit(id, { kind: 'log', message: 'one' })
+  assert.deepEqual(await readRunEvents(sessions, { id }, 20), [{ kind: 'log', message: 'one' }])
 })
 
 test('what a working run is doing, by its events: the last tool it used with what, or the last thing it said, on one line; the call it is at, the last tool, and how many calls it made', () => {

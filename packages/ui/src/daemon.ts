@@ -5,8 +5,9 @@ import { createProjectRuntime } from './daemon-runtime.js'
 import { projectStateReader } from './project-state.js'
 import { resolveDashboardBundle } from './dashboard/bundle.js'
 import { readySessionsHome } from './sessions-home.js'
-import { distributionHooks, listedProjects, localHostOf } from './distribution-hooks.js'
-import { readCallersWith, teamPath, type Hooks, type ProjectRef, type RunHost, sessionsHome } from '@openagt/hooks'
+import { distributionHooks, listedProjects } from './distribution-hooks.js'
+import { readCallersWith, teamPath, type Hooks, sessionsHome } from '@openagt/hooks'
+import type { Sessions } from './sessions.js'
 import type { UpdatedCommits } from '@openagt/agent-driver'
 import { readSecureAddress, SECURE_PORT, type SecureAddress } from '@openagt/hooks/secure-address'
 import type { StartedProject } from './dashboard/types.js'
@@ -27,8 +28,8 @@ import { LAUNCHER_ENV } from './update/launcher.js'
  * The dashboard process (#302). It is a pure projection of files: a run's tool keeps the run's
  * card and diary in the run's checkout, and the dashboard *tails* them, pushing each new line to
  * connected browsers. No run<->dashboard IPC: the files are the seam. The daemon runs no agent:
- * a Start, and what a person says to a run, go to this computer's host (`run.host`, #2394), which
- * starts the run's own process, and reaches it through its inbox file, or resumes it once it has ended.
+ * a Start, and what a person says to a run, go to this computer's sessions (`sessions.ts`), which
+ * start the run's own process, and reach it through its inbox file, or resume it once it has ended.
  *
  * It runs in the foreground and only in the foreground: Ctrl-C closes the dashboard. A run is
  * not the daemon's process, so it goes on to its end. There is no detached mode, so there is no
@@ -54,6 +55,8 @@ export interface DaemonState {
 
 /** Options for {@link runDaemon}. */
 export interface RunDaemonOptions {
+  /** This computer's sessions, which the dashboard starts, steers and reads. */
+  sessions: Sessions
   /** Port to bind. Default {@link DEFAULT_DAEMON_PORT}; pass `0` for an ephemeral port. */
   port?: number
   /** Shut the daemon down when this aborts (in addition to SIGINT/SIGTERM). For tests. */
@@ -94,7 +97,7 @@ export type DaemonEnd = 'stopped' | 'restart'
  * the files and runs the project's hooks. Resolves on SIGINT/SIGTERM after tearing the dashboard
  * down, or once an update built what it starts again into.
  */
-export async function runDaemon(cwd: string, opts: RunDaemonOptions = {}): Promise<DaemonEnd> {
+export async function runDaemon(cwd: string, opts: RunDaemonOptions): Promise<DaemonEnd> {
   const port = opts.port ?? DEFAULT_DAEMON_PORT
   const env = opts.env ?? process.env
   // What a press installs is found at once, by the checks and by every run started from here.
@@ -106,13 +109,10 @@ export async function runDaemon(cwd: string, opts: RunDaemonOptions = {}): Promi
   await refreshLoginShellPath()
   // Everything the dashboard drives per project (a run's start, project install) lives in the
   // runtime, so this body stays about the daemon's own lifecycle.
-  // A run starts on this computer's host, the distribution's (#2394), which names it as it starts.
   const hooks = opts.hooks ?? (await distributionHooks(env))
-  const host = await localHostOf(hooks)
-  // The hosts beside it, of the modules on in a project (a CI runner): a run may be picked to run on one.
-  const otherHosts = async (project?: ProjectRef): Promise<RunHost[]> => (await hooks.hosts(project)).filter(other => other.id !== host.id)
+  const { sessions } = opts
   // The folder `openagent` was typed in is made a project by the modules (`app.lifecycle`): the projects module's.
-  const runtime = createProjectRuntime({ cwd, env, host, otherHosts, folderGiven: folder => hooks.folderGiven(folder) })
+  const runtime = createProjectRuntime({ cwd, env, sessions, folderGiven: folder => hooks.folderGiven(folder) })
   // The daemon serves the built dashboard bundle (#405/#426): the SPA reads each run's files over
   // `GET /_rpc/events`, so there is no in-process event stream to feed here. The runtime's RPCs reach the browser through the
   // dashboard context the mount is wired with. A missing bundle (a broken install) surfaces as a
@@ -132,8 +132,7 @@ export async function runDaemon(cwd: string, opts: RunDaemonOptions = {}): Promi
     context: {
       startAgent: runtime.onStart,
       startedIn: runtime.onStartedIn,
-      host,
-      otherHosts,
+      sessions,
       // Each person's own, on a machine shared by a team (team/preferences.ts).
       preferences: teamPreferencesStore(env),
       openAgentUpdate,
@@ -143,7 +142,7 @@ export async function runDaemon(cwd: string, opts: RunDaemonOptions = {}): Promi
     screen: runtime.screenOf,
     // Team mode (a machine shared by a team): off until its owner turns it on in Settings › Team.
     team: teamGate(team, githubSignIn()),
-    // What the modules on answer on the dashboard's address (`app.route`): a host's bridge, say.
+    // What the modules on answer on the dashboard's address (`app.route`).
     routes: () => hooks.routes(),
     ...(clientBundleDir ? { clientBundleDir } : {}),
     ...(secure ? { secure: { ...secure, port: SECURE_PORT } } : {}),
@@ -186,7 +185,7 @@ export async function runDaemon(cwd: string, opts: RunDaemonOptions = {}): Promi
   await hooks.started({ signal: lifecycle.signal, url: dashboard.url })
   // It looks for its updates by itself, and with its owner's switch on, updates itself.
   // An automatic update waits while a session works on this computer: starting again would end what it runs (#3095).
-  if (openAgentUpdate) watchUpdates(openAgentUpdate, hooks.settings, lifecycle.signal, { atWork: () => sessionAtWork(host, env), log: line => console.log(line) })
+  if (openAgentUpdate) watchUpdates(openAgentUpdate, hooks.settings, lifecycle.signal, { atWork: () => sessionAtWork(sessions, env), log: line => console.log(line) })
 
   const ended = await waitForShutdown(opts.signal, restart.signal)
   // Stopped to start again, the runs at work pause where they can go on, and go on once it is back (#2452): after an
@@ -212,10 +211,10 @@ export async function runDaemon(cwd: string, opts: RunDaemonOptions = {}): Promi
   return ended === 'update' ? 'restart' : 'stopped'
 }
 
-/** Whether a run works on `host`, this computer's: in one of the projects on its list, or with no project. A restart would pause it. */
-async function sessionAtWork(host: RunHost, env: NodeJS.ProcessEnv): Promise<boolean> {
+/** Whether a session works on this computer: in one of the projects on its list, or with no project. A restart would pause it. */
+async function sessionAtWork(sessions: Pick<Sessions, 'list'>, env: NodeJS.ProcessEnv): Promise<boolean> {
   for (const project of [undefined, ...(await listedProjects(env))]) {
-    if ((await host.list(project)).some(run => run.status === 'working' && !run.gone)) return true
+    if ((await sessions.list(project)).some(run => run.status === 'working' && !run.gone)) return true
   }
   return false
 }

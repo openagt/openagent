@@ -3,7 +3,6 @@ import { flushSync } from 'react-dom'
 import { CircleAlert, TriangleAlert } from 'lucide-react'
 import type { Attention, RunOptions } from '@openagt/hooks'
 import { attentionKey, AutoMenu, autoPickIn, autoSaid, Button, cn, InlineMarkdown, keepDraft, keepDraftAttachments, levelsWithFolder, onStartCheck, RunSetupSteps, SESSIONS_ID, shortcut, stashPendingDraft, useAttention, useAutoLevels, useIsMobile, useLoaded, usePreferences, type ProjectSummary, type PublishPick, type StartPicks } from '@openagt/ui/module'
-import { hostTarget, useRunHosts, useSelectedHost } from '../lib/run-hosts.js'
 import { useWorksIn } from '../lib/use-works-in.js'
 import { useLauncherPicks } from '../lib/launcher-picks.js'
 import { useSessionDefaults } from '../lib/session-defaults.js'
@@ -17,11 +16,10 @@ import { Composer, type ComposerHandle } from './Composer.js'
 
 
 // Start a run in the selected project (#405): a free-text box, where `/` lists the project's
-// commands, and Start (posted over `sendStart`), which the daemon hands to the computer's run host
-// (#2394). The editor + control row are the shared Composer (#721); this form owns the submit.
+// commands, and Start (posted over `sendStart`), which the daemon hands to this computer's
+// sessions. The editor + control row are the shared Composer (#721); this form owns the submit.
 // What would stop the run (a coding agent not installed or logged out) is said before the Start,
-// from the check of the host the run goes to: this computer's, or the one picked in "Runs on". What
-// a press fixes is a step, as a module's item about the run says it in the check's place (connecting
+// from the sessions' own check. What a press fixes is a step, as a module's item about the run says it in the check's place (connecting
 // GitHub, connecting the agent), numbered in one card with its press (his pick A, 2026-12-18), not
 // a red error; what no press fixes, a line of its own. All of it is said
 // above the box, over the page, where the Start's own line is: the box does not move when it
@@ -31,9 +29,8 @@ import { Composer, type ComposerHandle } from './Composer.js'
 // one `Context:` line at its end.
 // Under the box, one button opens one menu (BoxMenu.tsx): where the session works (the projects
 // module's list), the coding agent, its model and effort, and the session's setup, every pick the
-// modules' (`composer.control`), which go with the Start in its run options, and "Runs on", where
-// the Start goes. The form adds its own row to the setup, "When it finishes": what the agent does
-// by itself then (the Auto level): Off, or the project's own folder in its place where the session
+// modules' (`composer.control`), which go with the Start in its run options. The form adds its own
+// row to the setup, "When it finishes": what the agent does by itself then (the Auto level): Off, or the project's own folder in its place where the session
 // can work there (#2963), then the levels the modules offer (`composer.auto`), then Open PR and
 // Merge on green where the project has a git host. The level goes with the Start; Off and the folder
 // send none. Every level from Commit on takes a branch of its own.
@@ -62,8 +59,7 @@ export function StartAgentForm({
   onPickProject: (projectId: string) => void
   /** The project's name, for the row above the box; absent until the projects are read. */
   projectName?: string | null | undefined
-  /** `runsOn` names the host a run on one beside this computer goes to, for the "runs on <host>" marker. */
-  onAgentStarted?: ((intent: string, agentId: string, runsOn?: string, picks?: StartPicks) => void) | undefined
+  onAgentStarted?: ((intent: string, agentId: string, picks?: StartPicks) => void) | undefined
   /** The project's files for the `#` picker (#504), read by the page. */
   files: string[]
   /** The Context set, shared with the Files pane's tree (#492), owned by the page. */
@@ -102,25 +98,21 @@ export function StartAgentForm({
     onPickProject(id)
   }
 
-  // A host the project's modules bring, picked in "Run on" (a CI runner): the start names
-  // it by its id, and the daemon starts the run there.
-  const host = hostTarget(useRunHosts(noProject ? null : projectId), useSelectedHost())
-  // What would stop a run these picks start on this computer, as the modules say it (`app.attention`):
-  // said above the box, each with its fix. A host beside this computer says what stops a run there itself, in its check.
+  // What would stop a run these picks start, as the modules say it (`app.attention`): said above the box, each with its fix.
   // Asked again at once when one of their presses ran (an account added), not at the next poll.
   const [fixed, setFixed] = useState(0)
   // Where the run would work, as the daemon will decide it: read again as a pick changes it. Not known yet (`undefined`), nothing
   // is asked about the run: what stops one on a branch of its own (no account to publish as) may not stop this one.
   // The level that decides it: picked for this session, else its profile's.
   const chosen = publish ?? defaults?.publish
-  const worksIn = useWorksIn(noProject || host ? null : projectId, options, chosen)
+  const worksIn = useWorksIn(noProject ? null : projectId, options, chosen)
   const place = worksIn?.place
-  // The project's own folder is the first pick of "When it finishes" where the session can have it: a project's, on this
-  // computer, with nothing picked that takes a branch of its own (`why`). While that is read, as it is most often.
-  const folderOffered = !noProject && !host && worksIn !== null && worksIn?.why === undefined
+  // The project's own folder is the first pick of "When it finishes" where the session can have it: a project's,
+  // with nothing picked that takes a branch of its own (`why`). While that is read, as it is most often.
+  const folderOffered = !noProject && worksIn !== null && worksIn?.why === undefined
   const asked: RunOptions = place === 'folder' ? { ...options, 'git-branches': { ...options['git-branches'], worksIn: place } } : options
   const placed = worksIn !== undefined
-  const attention = useAttention(projectId, host || !placed ? undefined : asked, fixed)
+  const attention = useAttention(projectId, placed ? asked : undefined, fixed)
   // A project with no remote can publish nothing: its picks stop at the commit.
   const remote = launcher?.remote ?? true
   // The project as a place is given it, once the launcher is read: whether it has a remote is what a
@@ -134,14 +126,14 @@ export function StartAgentForm({
   const pickPublish = (pick: PublishPick) => setPicks({ publish: pick })
 
   // Asked again at each change of the picks, and once what the modules said would stop the run is
-  // fixed: the host's own check says what is still in the way. Not as the modules' word first comes
+  // fixed: the check says what is still in the way. Not as the modules' word first comes
   // in, which only found what stops it: the check was asked twice on every load. Nor before what the
   // session starts with is read, for the same reason: another default is another run to check.
   const runItems = (attention ?? []).filter(item => item.scope === 'run').length
   // The check's lines a module's item about the run says in its own words, with its press: said once, as the item ("Connect GitHub").
   const answered = new Set((attention ?? []).flatMap(item => (item.kind === 'setup' && item.scope === 'run' && item.problem !== undefined ? [item.problem] : [])))
   const fixes = useTimesFewer(runItems)
-  const readiness = useLoaded(defaults && (host || placed) ? () => (host ? onStartCheck(projectId, options, host.id) : onStartCheck(projectId, asked)) : null, null, [projectId, JSON.stringify(asked), JSON.stringify(defaults), placed, fixes, host?.id])
+  const readiness = useLoaded(defaults && placed ? () => onStartCheck(projectId, asked) : null, null, [projectId, JSON.stringify(asked), JSON.stringify(defaults), placed, fixes])
   // What the menu button's hover says of the form's own row with the menu shut; the modules' rows say theirs.
   const setupSaid = autoSaid(publishPick, levels)
 
@@ -154,18 +146,16 @@ export function StartAgentForm({
       ...(Object.keys(options).length > 0 ? { options } : {}),
       // Picked for this session, else the daemon takes its profile's.
       ...(publish !== undefined ? { publish } : {}),
-      ...(host ? { host: host.id } : {}),
     })
     if (result) {
       // Show the run in the Runs rail immediately (#405): its tool writes the run's card a beat
       // later, so seed an optimistic row with the typed prompt until the real one takes over.
-      // A run on a host carries the host's label, so the view can mark where it executes.
       // What this page says goes with it, for the run's page until the run's record says it.
       // The box keeps the words until the move has taken its picture of them; its draft goes with the page.
       void carryBox(() => {
         keepDraft(`launcher:${projectId}`, '')
         keepDraftAttachments(`launcher:${projectId}`, [])
-        onAgentStarted?.(text, result.agentId, host?.label, {
+        onAgentStarted?.(text, result.agentId, {
           ...(Object.keys(asked).length > 0 ? { options: asked } : {}),
           publish: publishPick,
           ...(attachments.length > 0 ? { attachments } : {}),
@@ -175,9 +165,9 @@ export function StartAgentForm({
     } else setRefused(true)
   }
 
-  // A pick changed after a refused start (where it works, the coding agent, the host, the level): the refusal was of the
+  // A pick changed after a refused start (where it works, the coding agent, the level): the refusal was of the
   // picks before, and is dropped, as an edit of the text drops it (#948).
-  const picked = JSON.stringify([asked, place ?? null, publishPick, host?.id ?? null])
+  const picked = JSON.stringify([asked, place ?? null, publishPick])
   const refusedWith = useRef<string | null>(null)
   useEffect(() => {
     if (!error) refusedWith.current = null
@@ -234,7 +224,7 @@ export function StartAgentForm({
           <>
             {/* A start that hit what the check says says nothing the boxes below do not. */}
             {error && !readiness?.problems.length && <Refusal {...said(error)} />}
-            {/* What the host's check says its agent's own fix is for, a module's item about the run says, with its press. */}
+            {/* What the check says its agent's own fix is for, a module's item about the run says, with its press. */}
             {readiness?.problems
               .filter(problem => !(problem === readiness.fix?.problem && runItems > 0) && !answered.has(problem))
               .map(problem => (

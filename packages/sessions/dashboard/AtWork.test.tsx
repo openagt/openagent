@@ -6,7 +6,7 @@ import { SAMPLE_CALLS } from '../../ui/dashboard/test-utils.js'
 
 const onOverview = vi.hoisted(() => vi.fn(async (): Promise<unknown> => ({ active: [], recent: [] })))
 vi.mock('../../ui/dashboard/rpc/reads.js', async original => ({ ...(await original<object>()), onOverview, onAgentsDoing: async () => ({}) }))
-vi.mock('../../ui/dashboard/rpc/agents.js', () => ({ onNamesRuns: async () => true, onCodingAgents: async () => [] }))
+vi.mock('./parts/server.js', () => ({ sessionsServer: { naming: async () => true, agents: async () => [] } }))
 const { AtWork, AtWorkPanel } = await import('./AtWork.js')
 
 // The Overview's At work card (#1139), which replaced Working now — since trimmed to the sessions
@@ -78,16 +78,6 @@ describe('At work (#1139)', () => {
     expect(screen.getByText('Naming this session')).toBeTruthy()
     expect(screen.queryByText('working on new')).toBeNull()
     expect(screen.getByText('working on command')).toBeTruthy()
-  })
-})
-
-describe('At work (#1648)', () => {
-  test('a run on another computer says which; this computer\'s own does not', () => {
-    render(<AtWorkPanel state="fresh" working={[active('theirs', { computer: { name: 'rom-thinkpad-x280' } }), active('mine')]} namesRuns />)
-    expect(screen.getByText('on rom-thinkpad-x280')).toBeTruthy()
-    expect(screen.getAllByText(/^on /)).toHaveLength(1)
-    // Drawn as a computer.
-    expect(document.querySelector('.lucide-laptop')).toBeTruthy()
   })
 })
 

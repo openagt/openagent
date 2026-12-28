@@ -7,7 +7,6 @@ import { MARKDOWN_RENDER } from '../../../../ui/dashboard/test-utils.js'
 import { ModulesContext, mountedOf, type MountedAction, type MountedOption } from '../../../../ui/dashboard/lib/use-modules.js'
 import { keepDraft, keepDraftAttachments, keptDraft, keptDraftAttachments, takePendingDraft } from '../../../../ui/dashboard/lib/draft-handoff.js'
 import { useLauncherPicks } from '../lib/launcher-picks.js'
-import { resetRunHostsForTest, selectHost } from '../lib/run-hosts.js'
 
 // Everything the form reads goes through a lib module, so the mocks stop at the `rpc/` stubs: an
 // unmocked one reaches for `/_rpc/<name>`, and there is no daemon behind jsdom to answer.
@@ -15,12 +14,10 @@ const onCommands = vi.hoisted(() => vi.fn())
 const onStartCheck = vi.hoisted(() => vi.fn())
 
 const onProjects = vi.hoisted(() => vi.fn(async () => [] as unknown[]))
-// The hosts beside this computer the project's modules bring: none unless a test says.
-const onRunHosts = vi.hoisted(() => vi.fn(async () => [] as { id: string; label: string }[]))
 // Where the session would work: on a branch of its own unless a test says.
 // Where a session would work: nothing to say unless a test gives it, as on a machine shared by a team; the project's folder is not offered then.
 const onWorksIn = vi.hoisted(() => vi.fn(async (..._args: unknown[]): Promise<unknown> => null))
-vi.mock('../../../../ui/dashboard/rpc/projects.js', () => ({ onCommands, onStartCheck, onProjects, onRunHosts, onWorksIn }))
+vi.mock('../../../../ui/dashboard/rpc/projects.js', () => ({ onCommands, onStartCheck, onProjects, onWorksIn }))
 
 /** What each profile starts a session with, Default's nothing unless a test says. */
 const defaults = vi.hoisted(() => ({ current: {} as Record<string, object> }))
@@ -130,12 +127,9 @@ afterEach(() => {
   renderHook(() => useLauncherPicks('p1')).result.current[1](null)
   cleanup()
 
-  onRunHosts.mockReset()
-  onRunHosts.mockResolvedValue([])
   onAttention.mockResolvedValue({ items: [], whole: true })
   onWorksIn.mockReset()
   onWorksIn.mockResolvedValue(null)
-  resetRunHostsForTest()
 })
 
 const COMMANDS = [{ name: 'work-queue', description: 'Work the agent queue' }]
@@ -201,7 +195,7 @@ describe('StartAgentForm (#1774)', () => {
     render(<StartAgentForm {...props} onAgentStarted={onAgentStarted} />)
     pickOptions(ON_CODEX)
     fireEvent.click(screen.getByText('submit-typed'))
-    await waitFor(() => expect(onAgentStarted).toHaveBeenCalledWith('do the thing', 'r1', undefined, expect.anything()))
+    await waitFor(() => expect(onAgentStarted).toHaveBeenCalledWith('do the thing', 'r1', expect.anything()))
     expect(start).toHaveBeenCalledWith('p1', 'do the thing', { options: ON_CODEX })
   })
 
@@ -212,7 +206,7 @@ describe('StartAgentForm (#1774)', () => {
     const onAgentStarted = vi.fn()
     render(<StartAgentForm {...props} onAgentStarted={onAgentStarted} />)
     fireEvent.click(screen.getByText('submit-image'))
-    await waitFor(() => expect(onAgentStarted).toHaveBeenCalledWith('what does it say?', 'r1', undefined, expect.objectContaining({ attachments: [SHOT] })))
+    await waitFor(() => expect(onAgentStarted).toHaveBeenCalledWith('what does it say?', 'r1', expect.objectContaining({ attachments: [SHOT] })))
     expect(start).toHaveBeenCalledWith('p1', 'what does it say?', { images: [SHOT] })
     expect(keptDraftAttachments('launcher:p1')).toEqual([])
   })
@@ -524,7 +518,7 @@ describe('StartAgentForm (#1774)', () => {
     pickOptions(ON_CODEX)
     fireEvent.click(screen.getByText('submit-typed'))
     await waitFor(() => expect(onAgentStarted).toHaveBeenCalled())
-    expect(onAgentStarted.mock.lastCall![3]).toEqual({ publish: 'pr', options: ON_CODEX })
+    expect(onAgentStarted.mock.lastCall![2]).toEqual({ publish: 'pr', options: ON_CODEX })
   })
 
   test("no pick made: neither is sent, so the run's own default holds", async () => {
@@ -542,35 +536,6 @@ describe('StartAgentForm (#1774)', () => {
     await waitFor(() => expect(onCommands).toHaveBeenCalledWith('p1'))
     expect(screen.queryByRole('alert')).toBeNull()
     expect((screen.getByText('submit-typed') as HTMLButtonElement).disabled).toBe(false)
-  })
-
-  test("a host picked in \"Run on\" runs the run: the check is that host's, the Start names it, and the run's page says it by its name (#2394)", async () => {
-    onCommands.mockResolvedValue({ commands: [], gitHost: true, remote: true, address: 'github.com/acme/shop' })
-    onRunHosts.mockResolvedValue([{ id: 'actions', label: 'GitHub Actions' }])
-    // This computer's check finds nothing; the host's what would stop a run there.
-    onStartCheck.mockImplementation(async (_projectId: string, _options: unknown, on?: string) => (on === 'actions' ? { problems: ['Its repository has no workflow openagent-agent.yml yet.'], warnings: [] } : null))
-    selectHost('actions')
-    start.mockResolvedValue({ agentId: 'r4' })
-    const onAgentStarted = vi.fn()
-    render(<StartAgentForm {...props} onAgentStarted={onAgentStarted} />)
-    await waitFor(() => expect(onStartCheck).toHaveBeenCalledWith('p1', {}, 'actions'))
-    // What stops a run there is the host's check to say: the modules are asked of this project alone, not of a run here.
-    await waitFor(() => expect(onAttention).toHaveBeenLastCalledWith('p1', undefined))
-    expect((await screen.findByRole('alert')).textContent).toContain('Its repository has no workflow openagent-agent.yml yet.')
-    fireEvent.click(screen.getByText('submit-typed'))
-    await waitFor(() => expect(onAgentStarted).toHaveBeenCalledWith('do the thing', 'r4', 'GitHub Actions', expect.anything()))
-    expect(start.mock.calls[0]![2]).toMatchObject({ host: 'actions' })
-  })
-
-  test('a host picked on a project that has none is no target: the run starts on this computer', async () => {
-    onCommands.mockResolvedValue({ commands: [], gitHost: true })
-    selectHost('actions')
-    start.mockResolvedValue({ agentId: 'r5' })
-    render(<StartAgentForm {...props} />)
-    await waitFor(() => expect(onStartCheck).toHaveBeenCalledWith('p1', {}))
-    fireEvent.click(screen.getByText('submit-typed'))
-    await waitFor(() => expect(start).toHaveBeenCalled())
-    expect(start.mock.calls[0]![2]).not.toHaveProperty('host')
   })
 
   test("what would stop the run is said before the Start, for the controls' picks; a warning is said too, and neither turns Start off", async () => {

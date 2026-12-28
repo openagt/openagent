@@ -112,7 +112,7 @@ test("a run's record takes the pull request a press opened, and the work a press
   }
 })
 
-test('a Start, a message and a resume naming an image this computer does not keep are refused before anything is spawned or said', async () => {
+test('a Start and a message naming an image this computer does not keep are refused before anything is spawned or said', async () => {
   const repo = await testRepo()
   const spawned: string[] = []
   const strict = localHost({ host: 'this-box', spawnRun: async () => void spawned.push('run'), spawnResume: async () => void spawned.push('resume'), ready: async () => ({ problems: [], warnings: [] }), loginFor: async () => undefined, naming: { names: () => false, name: async () => undefined, prepare: async () => {} } })
@@ -122,7 +122,6 @@ test('a Start, a message and a resume naming an image this computer does not kee
     await assert.rejects(() => strict.start({ project, prompt: 'look', images: ['/etc/passwd'], options: {} }), /Images are named by the names the dashboard kept them under/)
     await assert.rejects(() => strict.start({ project, prompt: 'look', images: [missing], options: {} }), /An image is no longer on this computer/)
     await assert.rejects(() => strict.steer({ id: 'run-1', project }, { kind: 'message', text: 'and this', images: [missing] }), /An image is no longer on this computer/)
-    await assert.rejects(() => strict.resume({ id: 'run-1', project }, { text: 'and this', images: [missing] }), /An image is no longer on this computer/)
     assert.deepEqual(spawned, [])
   } finally {
     await removeRepo(repo)

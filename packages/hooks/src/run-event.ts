@@ -1,6 +1,6 @@
 import type { DriverEvent, By } from '@openagt/agent-driver'
 
-// A run's timeline, as its host streams it (`RunHost.events`): the events a page replays and
+// A run's timeline: the events a page replays and
 // follows, whatever wrote the run's diary.
 
 /** One selectable option in an interactive {@link ChoiceRequest} (#304). */
@@ -179,7 +179,7 @@ export type RunEvent = { at?: string } & (
 export const STOPPED_ACT = 'Stopped'
 
 /**
- * The end-of-replay marker (#1383): a host's stream of a run sends it once, after the events the
+ * The end-of-replay marker (#1383): a run's stream sends it once, after the events the
  * run already had, so a page that reconnects can tell "the replay is still coming" from "the run
  * is this short" and swap its feed at once instead of blanking it. What comes after it is live.
  */
@@ -198,7 +198,7 @@ export interface RunPartial {
   thought?: true
 }
 
-/** What a host's stream of a run carries: its events, the end-of-replay marker, and the message being written. */
+/** What a run's stream carries: its events, the end-of-replay marker, and the message being written. */
 export type RunFeedEvent = RunEvent | RunReplayed | RunPartial
 
 /**

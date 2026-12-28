@@ -6,6 +6,8 @@ import { join } from 'node:path'
 import { defineModule, DISTRIBUTION_ENV } from '@openagt/hooks'
 import type { RunAgent } from '@openagt/agent-driver'
 import { codingAgent, codingAgents } from './agents.js'
+import { sessionsWith } from './engine/module.js'
+import type { SessionPlugin } from './plugin.js'
 
 // The coding agents a run can be on: those its distribution's modules bring, by their ids.
 
@@ -18,14 +20,29 @@ const agent = (id: string): RunAgent => ({
   },
 })
 
-const AGENTS = defineModule({ name: 'test-agents', hooks: { 'run.agent': [agent('claude-code'), agent('codex')] } })
+const giving = (name: string, ...agents: RunAgent[]) => ({ module: defineModule<SessionPlugin>({ name, hooks: {}, sessions: { agents } }) })
 
 test("a run named no coding agent is on its distribution's first; one named, on that one; one the distribution has not is refused, naming the ones it has", async () => {
-  const modules = [{ module: AGENTS }]
+  const modules = [giving('test-agents', agent('claude-code'), agent('codex'))]
   assert.equal((await codingAgent(undefined, modules)).id, 'claude-code')
   assert.equal((await codingAgent('codex', modules)).id, 'codex')
   await assert.rejects(codingAgent('cursor', modules), /^Error: No coding agent is named cursor: the coding agents are claude-code and codex\.$/)
   await assert.rejects(codingAgent(undefined, []), /No coding agent was handed down to this process/)
+})
+
+test("sessions brings Claude Code and Codex, the first the one a run names none; a module gives another beside them, and a second one of an id is left out", async () => {
+  const claude = agent('claude-code')
+  const told = console.error
+  const errors: unknown[] = []
+  console.error = (...said: unknown[]) => void errors.push(said[0])
+  try {
+    const agents = await codingAgents([{ module: sessionsWith() }, giving('cursor', agent('cursor'), claude)])
+    assert.deepEqual(agents.map(one => one.id), ['claude-code', 'codex', 'cursor'])
+    assert.notEqual(agents[0], claude)
+    assert.deepEqual(errors, ['cursor: sessions.agents failed'])
+  } finally {
+    console.error = told
+  }
 })
 
 test('with no modules given, the agents are those of the distribution handed down to this process, read once for each file, and none where none was', async () => {
@@ -39,7 +56,7 @@ test('with no modules given, the agents are those of the distribution handed dow
       file,
       [
         "const agent = id => ({ id, label: id, ready: async () => ({ problems: [], warnings: [] }), driver: () => { throw new Error('these tests run no agent') } })",
-        "export default [{ module: { name: 'test-agents', hooks: { 'run.agent': [agent('claude-code'), agent('codex')] } } }]",
+        "export default [{ module: { name: 'test-agents', hooks: {}, sessions: { agents: [agent('claude-code'), agent('codex')] } } }]",
         '',
       ].join('\n'),
     )

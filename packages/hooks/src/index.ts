@@ -64,8 +64,6 @@ export {
   type RunSummary,
   type RunsWanted,
   type RunAct,
-  type RunHost,
-  LOCAL_HOST,
 } from './run.js'
 export type { RunEvent, RunFeedEvent, RunReplayed, RunPartial, ChoiceOption, ChoiceRequest, ChoiceBy } from './run-event.js'
 export { STOPPED_ACT, limitGoOn, limitWindowWords, restartedPrompt, restartOf, ROOM_AGAIN_PROMPT, switchedAccountPrompt, switchedNotice, switchedOf, type AccountSwitch } from './run-event.js'

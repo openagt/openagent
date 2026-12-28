@@ -6,7 +6,7 @@ import { SESSIONS_ID } from '../project-address.js'
 
 // The first-sidebar Overview (#437, part of #314): a cross-project glance at what the agent
 // is working on right now, and the recently active projects. It rolls up across the whole
-// registry what each project's hosts say of its runs (`run.host`), and each project's last
+// registry each project's runs, and each project's last
 // activity (its newest session's, `lastActivityOf`).
 
 /** One project's in-flight run, surfaced in the Overview's "working now" list. */
@@ -27,13 +27,6 @@ export interface ActiveAgent {
   scope?: string
   /** ISO timestamp of the agent's last event. */
   updatedAt?: string
-  /**
-   * The host beside this computer's it runs on, by its id (`run.host`, #2394: a CI runner's). No
-   * checkout here backs it, so it is listed because its record says it is at work: "no agents working" over a cloud session at work was a lie (#1668).
-   */
-  host?: string
-  /** The computer it runs on, only when that is not this one: the computer its record names (#1648). */
-  computer?: { name: string }
   /** A session with no project ({@link SESSIONS_ID}): the projects it has a copy of, whose Overview lists it too (`projects-under.ts`). */
   under?: { id: string; name: string }[]
 }
@@ -58,7 +51,7 @@ const RECENT_LIMIT = 5
 
 /** Injectable readers so {@link buildOverview} is unit-testable off disk. */
 export interface OverviewDeps {
-  /** Every run of a project, as its hosts say them (default {@link contextRuns}). */
+  /** Every run of a project (default {@link contextRuns}). */
   agents?: (project: ProjectSummary) => Promise<AgentMeta[]>
   /** This machine's hostname; `node:os` in production. */
   host?: string
@@ -68,7 +61,7 @@ export interface OverviewDeps {
 
 /**
  * Build the cross-project Overview: the runs at work (every one of each project's, one per
- * worktree since #736, the ones on a host beside this computer's, and the sessions with no project), and the most recently
+ * worktree since #736, and the sessions with no project), and the most recently
  * active projects (by their newest session, {@link lastActivityOf}). Forgiving — a project with no run
  * at work simply contributes nothing to `active`.
  */
@@ -91,14 +84,10 @@ export async function buildOverview(projects: ProjectSummary[], deps: OverviewDe
     ...(meta.branch ? { branch: meta.branch } : {}),
     startedAt: meta.startedAt,
     ...(meta.updatedAt ? { updatedAt: meta.updatedAt } : {}),
-    // Another computer's daemon started it (#1648).
-    ...(meta.host !== undefined && meta.host !== thisHost ? { computer: { name: meta.host } } : {}),
-    // A host beside this computer's (`run.host`): "no agents working" over a cloud session at work was a lie (#1668).
-    ...(meta.target !== undefined ? { host: meta.target } : {}),
     ...(meta.under && meta.under.length > 0 ? { under: meta.under } : {}),
   })
-  // At work here, or on a host beside this computer's; another computer's run is that computer's to show.
-  const atWork = (meta: AgentMeta): boolean => meta.status === 'running' && !seen.has(meta.id) && (meta.target !== undefined || meta.host === undefined || meta.host === thisHost)
+  // At work here: another computer's run is that computer's to show.
+  const atWork = (meta: AgentMeta): boolean => meta.status === 'running' && !seen.has(meta.id) && (meta.host === undefined || meta.host === thisHost)
   // When each project was last active, from the runs read here: the list of projects reads none.
   const lastActive = new Map<string, string>()
   for (const project of projects) {

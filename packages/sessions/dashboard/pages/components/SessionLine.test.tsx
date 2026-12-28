@@ -8,7 +8,7 @@ const shownText = (el: Element): string | null => {
   return copy.textContent
 }
 
-vi.mock('../../../../ui/dashboard/rpc/agents.js', () => ({ onCodingAgents: async () => [{ id: 'claude-code', label: 'Claude Code', models: { models: [{ id: 'opus', name: 'Opus 5.5', resolvedId: 'claude-opus-5-5' }] } }, { id: 'codex', label: 'Codex', models: { models: [] } }] }))
+vi.mock('../../parts/server.js', () => ({ sessionsServer: { agents: async () => [{ id: 'claude-code', label: 'Claude Code', models: { models: [{ id: 'opus', name: 'Opus 5.5', resolvedId: 'claude-opus-5-5' }] } }, { id: 'codex', label: 'Codex', models: { models: [] } }] } }))
 
 const { SessionLine } = await import('./SessionLine.js')
 

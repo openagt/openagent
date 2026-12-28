@@ -2,8 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi, onTestFinished } fro
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createRef } from 'react'
 import type { Preferences } from '../../../../ui/src/index.js'
-import { resetRunHostsForTest } from '../lib/run-hosts.js'
-import { gear, hoverTooltip, fileStore, imageStore, linePress, openMenu } from '../../../../ui/dashboard/test-utils.js'
+import { gear, hoverTooltip, fileStore, imageStore, openMenu } from '../../../../ui/dashboard/test-utils.js'
 import { ModulesContext, mountedOf, type MountedOption, type MountedView } from '../../../../ui/dashboard/lib/use-modules.js'
 import { forgetRemembered } from '../../../../ui/dashboard/lib/use-async.js'
 import { Unreachable } from '../../../../ui/dashboard/lib/rpc.js'
@@ -22,9 +21,7 @@ vi.mock('../../../../ui/dashboard/lib/preferences.js', () => ({
 vi.mock('../../../../ui/dashboard/lib/editors.js', () => ({ useDetectedEditors: () => [] }))
 // Composer loads its own projects for the `@` picker (#743); stub the reads.
 const onCommands = vi.hoisted(() => vi.fn())
-// The hosts beside this computer the project's modules bring: none unless a test says.
-const onRunHosts = vi.hoisted(() => vi.fn(async () => [] as { id: string; label: string }[]))
-vi.mock('../../../../ui/dashboard/rpc/projects.js', () => ({ onProjects: () => Promise.resolve([]), onCommands, onRunHosts }))
+vi.mock('../../../../ui/dashboard/rpc/projects.js', () => ({ onProjects: () => Promise.resolve([]), onCommands }))
 // An image dropped or pasted is kept by the dashboard: here the call answers what the test says.
 
 // Stub the Tiptap editor (it needs a real DOM/ProseMirror): a plain input driving onChange, a
@@ -111,15 +108,10 @@ beforeEach(async () => {
   updatePreferences.mockReset()
   sessionStorage.clear()
   localStorage.clear()
-  resetRunHostsForTest()
-  onRunHosts.mockResolvedValue([])
   onCommands.mockReset()
   onCommands.mockResolvedValue({ gitHost: true, remote: true, address: 'github.com/acme/shop' })
 })
 afterEach(cleanup)
-
-/** The project's modules bring a host beside this computer: the menu's "Runs on" offers it. */
-const withHost = () => onRunHosts.mockResolvedValue([{ id: 'actions', label: 'GitHub Actions' }])
 
 /** A module's control in the menu's "Agent": the coding agent's model, say. */
 const ROW_CONTROL: MountedView<'composer.control'> = { place: 'composer.control', id: 'model', at: 'agent', package: 'a-module', projects: [], computer: true, View: () => <button type="button">a-model</button> }
@@ -138,35 +130,15 @@ function renderWithRowControl(over: Partial<Parameters<typeof Composer>[0]> = {}
 }
 
 describe('Composer (#721)', () => {
-  test('renders the commands menu and the submit button; with no host beside this computer, no "Runs on"', async () => {
+  test('renders the commands menu and the submit button', () => {
     renderComposer({ submitLabel: 'Start session', controlBox: LAUNCHER_BOX })
     // Commands have a visible surface (#948): the `/` menu stays the fast path, the button is
     // the discoverable one.
     expect(screen.getByRole('button', { name: 'Commands' })).toBeTruthy()
-    await waitFor(() => expect(onRunHosts).toHaveBeenCalledWith('p1'))
-    await openMenu(gear())
-    expect(document.querySelector('[data-setup-line="Runs on"]')).toBeNull()
     // The launcher's send is the session's arrow, named for what it does, shown once the prompt has text.
     expect(screen.queryByRole('button', { name: /Start session/ })).toBeNull()
     fireEvent.change(screen.getByLabelText('prompt'), { target: { value: 'x' } })
     expect((screen.getByRole('button', { name: /Start session/ }) as HTMLButtonElement).disabled).toBe(false)
-  })
-
-  test(`a host the project's modules bring is offered in the menu's "Runs on", and picking it or this computer leaves the other unpicked (#2394)`, async () => {
-    withHost()
-    render(
-      <ModulesContext.Provider value={mountedOf()}>
-        <Composer files={[]} onSubmit={vi.fn()} busy={false} submitLabel="Send" submitBusyLabel="Sending…" controlBox={LAUNCHER_BOX} />
-      </ModulesContext.Provider>,
-    )
-    await waitFor(() => expect(onRunHosts).toHaveBeenCalledWith('p1'))
-    const runOn = await linePress('Runs on')
-    await openMenu(runOn)
-    fireEvent.click(screen.getByRole('menuitem', { name: /^GitHub Actions/ }))
-    await waitFor(() => expect(runOn.textContent).toBe('GitHub Actions'))
-    await openMenu(runOn)
-    fireEvent.click(screen.getByRole('menuitem', { name: /^This computer/ }))
-    await waitFor(() => expect(runOn.textContent).toBe('This computer'))
   })
 
   test('in a session (#831) the row stays', () => {
@@ -564,15 +536,12 @@ describe('Composer (#721)', () => {
     expect(screen.queryByRole('button', { name: 'Send' })).toBeNull() // nothing seeded
   })
 
-  test('no row stands above the box, on the launcher or inside a session: "Runs on" is in the launcher\'s menu, and a session says where it runs, when not here, after the button under the box', async () => {
-    withHost()
+  test('no row stands above the box, on the launcher or inside a session', () => {
     renderComposer({ controlBox: LAUNCHER_BOX })
-    await linePress('Runs on')
     expect(box().previousElementSibling).toBeNull()
     cleanup()
-    renderComposer({ inAgent: true, ranOn: <span>a host</span> })
+    renderComposer({ inAgent: true })
     expect(box().previousElementSibling).toBeNull()
-    expect(box().nextElementSibling!.firstElementChild!.contains(screen.getByText('a host'))).toBe(true)
   })
 
   test("inside a session, what it is given for the row's right end stands before how full its context is, and what it is given for the box lies in the box", () => {
@@ -726,14 +695,6 @@ describe('the rows around the box', () => {
 })
 
 describe('in a session', () => {
-  test('there is no "Runs on" pick: a session already runs where it was started', async () => {
-    withHost()
-    renderComposer({ inAgent: true, controlBox: { ...LAUNCHER_BOX, in: 'session', agentId: 'a1' } })
-    await openMenu(gear())
-    expect(document.querySelector('[data-setup-line="Runs on"]')).toBeNull()
-    expect(screen.getByRole('button', { name: 'Commands' })).toBeTruthy()
-  })
-
   test('there is no row above the box: the box is the first thing the composer draws', () => {
     renderComposer({ inAgent: true })
     expect(box().previousElementSibling).toBeNull()

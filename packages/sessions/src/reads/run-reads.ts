@@ -10,7 +10,7 @@ import { liveDir, readLiveDiary } from '../engine/live-card.js'
 import { lasting } from '../engine/records.js'
 import { partialReader, tailAgentEvents, type TailTarget } from './events-tail.js'
 
-// What this computer's host answers of its runs (`RunHost.list`, `RunHost.events`): read off the
+// What this computer's host answers of its runs (`list`, `events`): read off the
 // files agent-driver writes, the live card and diary in a working run's checkout and the run's
 // record in the project's data. A read never writes: a run whose process died is closed by the
 // sweep (`engine/sweep.ts`), not by whoever reads it.
@@ -110,10 +110,8 @@ export async function workingCard(dir: string, card: RunCard): Promise<RunCard> 
   return (folder && standing(card, await liveCard(folder.path, card.id))) ?? card
 }
 
-/** What reading a host's runs works with. */
+/** What reading this computer's runs works with. */
 export interface RunReadsDeps {
-  /** The host's id, which its summaries name. */
-  host: string
   /** This computer's name, as the cards of its runs say it. */
   here: string
   isAlive: (pid: number) => boolean
@@ -125,9 +123,9 @@ export interface RunReadsDeps {
 type Listed = RunCard & { person?: string }
 
 /**
- * A project's runs on this host, newest first, each as it stands: the ones with a folder, their
- * live card over their record, and the recorded ones. A record of a run another host ran (a CI
- * runner) is that host's to list. Asked for some by their ids, no other run is read: a session's
+ * A project's runs, newest first, each as it stands: the ones with a folder, their live card over
+ * their record, and the recorded ones, but those an earlier OpenAgent ran elsewhere (GitHub Actions,
+ * Claude Code on the web). Asked for some by their ids, no other run is read: a session's
  * page asks for its one run every few seconds, in a project that keeps hundreds.
  */
 export async function listedRuns(dir: string, project: string | undefined, wanted: RunsWanted, deps: RunReadsDeps): Promise<RunSummary[]> {
@@ -137,7 +135,7 @@ export async function listedRuns(dir: string, project: string | undefined, wante
 }
 
 /**
- * The lists being read, per host, by the folder and the project they are of, and the runs they name. A page asks a
+ * The lists being read, by the folder and the project they are of, and the runs they name. A page asks a
  * project's runs a dozen times at once (its list, each module's rows of it, what waits on the
  * person), and each of them read every checkout and every card again: the session page's batch
  * made 7,000 file calls and 2,160 process checks, on the daemon's one thread.
@@ -168,7 +166,7 @@ async function readRuns(dir: string, project: string | undefined, ids: readonly 
   const folders = ids ? (await Promise.all(ids.map(id => folderOf(dir, id)))).filter(folder => folder !== undefined) : await runFolders(dir).catch((): RunFolder[] => [])
   const [records, agents] = await Promise.all([ids ? findRuns(dir, ids).catch((): Listed[] => []) : keptRuns(dir, folders.map(folder => folder.id)), deps.agents().catch((): RunAgent[] => [])])
   const byId = new Map<string, { card: Listed; folder?: RunFolder }>()
-  for (const card of records) if (!otherHosts(card)) byId.set(card.id, { card })
+  for (const card of records) if (!ranElsewhere(card)) byId.set(card.id, { card })
   for (const folder of folders) {
     const recorded = byId.get(folder.id)?.card
     const card = standing(recorded, await liveCard(folder.path, folder.id))
@@ -185,8 +183,8 @@ async function readRuns(dir: string, project: string | undefined, ids: readonly 
   return summaries.sort((a, b) => (a.id < b.id ? 1 : a.id > b.id ? -1 : 0))
 }
 
-/** Whether a record is of a run another host ran: its record names that host. */
-function otherHosts(card: RunCard): boolean {
+/** Whether a record is of a run that ran elsewhere than on a person's computer, as an earlier OpenAgent could have it: its record names where. */
+function ranElsewhere(card: RunCard): boolean {
   const target = card.caller?.['target']
   return typeof target === 'string' && target !== 'local'
 }
@@ -224,13 +222,13 @@ export function copyPullRequests(value: unknown): CopyPullRequest[] | undefined 
   return prs.length > 0 ? prs : undefined
 }
 
-/** Where a summary is read: the project it is in, the branch the run's own folder has out and the folder its work is in ({@link workFolder}) while it has them, the coding agents, and the host. */
+/** Where a summary is read: the project it is in, the branch the run's own folder has out and the folder its work is in ({@link workFolder}) while it has them, the coding agents, and this computer. */
 interface SummaryAt {
   project: string | undefined
   branch: string | undefined
   checkout: string | undefined
   agents: readonly RunAgent[]
-  deps: Pick<RunReadsDeps, 'host' | 'here' | 'isAlive'>
+  deps: Pick<RunReadsDeps, 'here' | 'isAlive'>
 }
 
 /** The options a record keeps under `caller`, when they are a slice per module. */
@@ -239,7 +237,7 @@ function isOptions(options: unknown): options is RunOptions {
 }
 
 /**
- * A run's card as a host lists it: the record's own fields, where its work is (its branch, the one
+ * A run's card as a list has it: the record's own fields, where its work is (its branch, the one
  * it started from, its pull requests), and what its writer kept under `caller` that a page shows
  * (its options, its facts, the computer it ran on, its agent's session).
  */
@@ -303,7 +301,6 @@ function summaryOf(card: Listed, at: SummaryAt): RunSummary {
   return {
     id: card.id,
     ...(at.project !== undefined ? { project: at.project } : {}),
-    host: at.deps.host,
     status,
     startedAt: card.startedAt,
     // A record from before the date was kept says when the run last went running.
@@ -367,7 +364,7 @@ export async function wholeDiary(dir: string, id: string): Promise<AnyDiaryLine[
 }
 
 /**
- * A run's events, as its host streams them: the diary's lines from the start, read as events, the
+ * A run's events, as its page follows them: the diary's lines from the start, read as events, the
  * end-of-replay marker once they are in, the message being written as it changes, and every line
  * after, across the diary's move from the run's checkout to its record (`events-tail.ts`). A run
  * with neither a folder nor a record, long after its start, is no run here: nothing comes.

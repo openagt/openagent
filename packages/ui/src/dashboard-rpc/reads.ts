@@ -12,7 +12,7 @@ import type { ProjectionRead, ProjectSummary } from '../dashboard/projects.js'
 import { buildActivity, type Activity } from '../dashboard/activity.js'
 import { buildDashboard, type DashboardData } from '../dashboard/dashboard.js'
 import { crawlRepoFiles } from '../project.js'
-import { checkoutOf, contextHosts, contextProject, contextProjects, resolveProjectPath, resolveAgentPath, runHostOf } from './context.js'
+import { checkoutOf, contextProject, contextProjects, contextSessions, resolveProjectPath, resolveAgentPath } from './context.js'
 import { callerNow, type RunEvent, type ProjectRef, type RunRef } from '@openagt/hooks'
 import { markOtherHost, withPrStates } from '../dashboard/run-rows.js'
 import { NO_WINDOW, callDetail, windowBefore, windowOf, type CallDetail, type LogWindow } from '../log-window.js'
@@ -32,7 +32,7 @@ async function withProjects<T>(build: (projects: ProjectSummary[]) => Promise<T>
 /** One session of a project, whole, as its page shows it; null for one that is not there. */
 export async function onRun(projectId: string, agentId: string): Promise<AgentMeta | null> {
   const at = isRunId(agentId) ? await runRefOf(projectId, agentId) : undefined
-  const run = at && (await readRun(contextHosts(), at.project, agentId))
+  const run = at && (await readRun(contextSessions(), at.project, agentId))
   if (!run) return null
   const [row] = withPrStates([markOtherHost(run)])
   if (at.project) return row!
@@ -40,7 +40,7 @@ export async function onRun(projectId: string, agentId: string): Promise<AgentMe
 }
 
 /**
- * The project's runs, most-recent first (or `[]`), as its hosts say them (`run.host`): a working
+ * The project's runs, most-recent first (or `[]`): a working
  * run as it stands now, the moment it starts, and every recorded one, with what the modules read
  * of each marked on it. The sessions with no project are a project of their own here.
  */
@@ -61,12 +61,12 @@ async function sessionRows(): Promise<AgentMeta[]> {
   return withProjectsUnder(rows, projects)
 }
 
-/** A project's runs as its list shows them: its hosts' runs, marked with what the modules read of them. */
+/** A project's runs as its list shows them, marked with what the modules read of them. */
 async function runRows(project: ProjectRef | undefined): Promise<AgentMeta[]> {
-  return withPrStates((await readRuns(contextHosts(), project)).map(agent => markOtherHost(agent)))
+  return withPrStates((await readRuns(contextSessions(), project)).map(agent => markOtherHost(agent)))
 }
 
-/** A run of the project `projectId`, as its host is asked about it; none for a project that is not on the list. */
+/** A run of the project `projectId`, as sessions are asked about it; none for a project that is not on the list. */
 async function runRefOf(projectId: string, agentId: string): Promise<RunRef | undefined> {
   const at = await contextProject(projectId)
   return at ? { id: agentId, ...(at.project ? { project: at.project } : {}) } : undefined
@@ -83,7 +83,7 @@ export async function onModuleAgents(projectId: string, wanted: ModuleAgentsWant
 }
 
 /**
- * The run's own checkout while it has one, as its host says it: an absolute path, or `null` for a
+ * The run's own checkout while it has one: an absolute path, or `null` for a
  * run with none left (a clean run's is removed when it ends). Its menu opens that folder.
  */
 export async function onRunCheckout(projectId: string, agentId: string): Promise<string | null> {
@@ -110,14 +110,14 @@ const MENU_WAIT_MS = 1_000
 export async function onSessionMenu(projectId: string, agentId: string): Promise<SessionMenuFacts | null> {
   const run = isRunId(agentId) ? await runRefOf(projectId, agentId) : undefined
   if (!run) return null
-  const [card, events, checkout] = await Promise.all([readRun(contextHosts(), run.project, agentId), runEventsOf(projectId, agentId, MENU_WAIT_MS), onRunCheckout(projectId, agentId)])
+  const [card, events, checkout] = await Promise.all([readRun(contextSessions(), run.project, agentId), runEventsOf(projectId, agentId, MENU_WAIT_MS), onRunCheckout(projectId, agentId)])
   if (!card) return null
   return { session: sessionInfo(events), ...(card.resumeCommand !== undefined ? { resumeCommand: card.resumeCommand } : {}), ownFolder: checkout !== null }
 }
 
 /**
- * The end of one run's events, as a page opens on it (`log-window.ts`): its last turn or so, as its
- * host says them, each call without what it printed. An empty window
+ * The end of one run's events, as a page opens on it (`log-window.ts`): its last turn or so,
+ * each call without what it printed. An empty window
  * when the run or project is gone.
  */
 export async function onAgent(projectId: string, agentId: string): Promise<LogWindow> {
@@ -139,29 +139,29 @@ export async function onCallDetail(projectId: string, agentId: string, callId: s
   return callDetail(await runEventsOf(projectId, agentId), String(callId))
 }
 
-/** The text a run's log names `name` (`GivenItem.kept`), as it was for the run: a page asks for it as it is opened. Null when the run's host does not have it. */
+/** The text a run's log names `name` (`GivenItem.kept`), as it was for the run: a page asks for it as it is opened. Null when it is not kept here. */
 export async function onKept(projectId: string, agentId: string, name: string): Promise<string | null> {
   const run = isRunId(agentId) ? await runRefOf(projectId, agentId) : undefined
   if (!run) return null
-  return (await (await runHostOf(run)).kept?.(String(name))) ?? null
+  return (await contextSessions().kept(String(name))) ?? null
 }
 
-/** Every event of a run, as its host has them now; none for a run that is not there. */
+/** Every event of a run, as they are now; none for a run that is not there. */
 async function runEventsOf(projectId: string, agentId: string, within?: number): Promise<RunEvent[]> {
   const run = isRunId(agentId) ? await runRefOf(projectId, agentId) : undefined
   if (!run) return []
-  return (await readRunEvents(await runHostOf(run), run, within).catch(() => undefined)) ?? []
+  return (await readRunEvents(contextSessions(), run, within).catch(() => undefined)) ?? []
 }
 
 /** What each of the named runs of a project is doing now, by id, as its events say; a run that is not working has no entry. */
 export async function onAgentsDoing(projectId: string, agentIds: string[]): Promise<Record<string, AgentDoing>> {
   const at = await contextProject(projectId)
   if (!at) return {}
-  const working = (await readRuns(contextHosts(), at.project, { ids: agentIds }).catch((): AgentMeta[] => [])).filter(agent => agent.status === 'running')
+  const working = (await readRuns(contextSessions(), at.project, { ids: agentIds }).catch((): AgentMeta[] => [])).filter(agent => agent.status === 'running')
   const doing = await Promise.all(
     working.map(async agent => {
       const run: RunRef = { id: agent.id, ...(at.project ? { project: at.project } : {}) }
-      const events = await readRunEvents(await runHostOf(run), run).catch(() => undefined)
+      const events = await readRunEvents(contextSessions(), run).catch(() => undefined)
       const doing = events && doingOf(events)
       return [agent.id, doing && (agent.driver !== undefined ? { ...doing, driver: agent.driver } : doing)] as const
     }),
@@ -203,7 +203,7 @@ export function onWaiting(): Promise<ProjectionRead<Waiting>> {
  * first, with the projects that were read whole beside them (#1625) — see {@link onWaiting}.
  */
 export async function onActivity(): Promise<ProjectionRead<Activity>> {
-  return withProjects(projects => buildActivity(projects, { readAgents: project => readRuns(contextHosts(), { id: project.id, name: project.name, dir: project.path }) }))
+  return withProjects(projects => buildActivity(projects, { readAgents: project => readRuns(contextSessions(), { id: project.id, name: project.name, dir: project.path }) }))
 }
 
 /** The Overview dashboard page (#471): the {@link onOverview} rollup, and how many projects there are. */

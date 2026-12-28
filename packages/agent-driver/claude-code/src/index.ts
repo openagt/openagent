@@ -1,3 +1,4 @@
+export { claudeCodeAgent } from './agent.js'
 export { ClaudeCodeDriver, claudeCodeReady, type ClaudeCodeDriverOptions, type McpServerSpec, type PermissionMode } from './claude-code.js'
 export { StreamJsonParser } from './claude-code-stream.js'
 export { readClaudeQuota, parseQuotaReadout, type ReadClaudeQuotaOptions } from './claude-code-quota.js'

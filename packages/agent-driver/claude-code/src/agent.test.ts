@@ -2,9 +2,9 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import type { AccountRotation } from '@openagt/agent-driver'
 import { ClaudeCodeDriver, type ClaudeCodeDriverOptions } from './claude-code.js'
-import module, { claudeCodeAgent } from './module.js'
+import { claudeCodeAgent } from './agent.js'
 
-// Claude Code as the coding agent a run is on: what its module fills `run.agent` with.
+// Claude Code as the coding agent a session is on.
 
 const personal = { memory: true, connectors: false, skills: false }
 const notRoot = () => false
@@ -21,7 +21,6 @@ test("a run's driver bypasses Claude Code's permission prompts, in the run's env
   assert.deepEqual(opts.personal, personal)
   assert.equal(opts.accounts, accounts)
   assert.equal(driver.namingModel, 'haiku', 'a run is named on its smallest model')
-  assert.deepEqual(module.hooks['run.agent']?.map(one => one.id), ['claude-code'])
 })
 
 test('ready: only its CLI is asked; logged out stops a run, unless an account was added to its list', async () => {

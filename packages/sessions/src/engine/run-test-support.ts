@@ -14,7 +14,7 @@ import { githubModule } from '@openagt/github/module'
 import skills from '@openagt/skills/module'
 import projects from '@openagt/projects/module'
 import type { SkillsPlugin } from '@openagt/skills/plugin'
-import sessions from './module.js'
+import { sessionsWith } from './module.js'
 import { git } from './test-repo.js'
 import { EMPTY_KEPT_MS, sweep } from './sweep.js'
 
@@ -189,7 +189,7 @@ export function testLogins(list: string): AgentLogins {
 }
 
 /**
- * A coding agent of the tests' own, as a module fills `run.agent` with one: `accounts` its list's name, `ready` its readiness,
+ * A coding agent of the tests' own: `accounts` its list's name, `ready` its readiness,
  * `driver` the driver of each run (a {@link FakeDriver} saying `Done.` when absent), `models` what each
  * driver lists, and what it was built and asked with kept for a test to read.
  */
@@ -217,12 +217,12 @@ export function testAgent(
   }
 }
 
-/** The tests' coding agents, as a distribution's module brings them: Claude Code's id first, the one a run names none on, then Codex's. */
-export const TEST_AGENTS: ModuleDefinition = { name: 'test-agents', hooks: { 'run.agent': [testAgent('claude-code', { accounts: 'claude' }), testAgent('codex', { accounts: 'codex' })] } }
+/** The tests' coding agents: Claude Code's id first, the one a run names none on, then Codex's. */
+const TEST_AGENTS: readonly RunAgent[] = [testAgent('claude-code', { accounts: 'claude' }), testAgent('codex', { accounts: 'codex' })]
 
-/** The modules of a test's run, as OpenAgent's distribution lists them, with the plugins logs and ask, and any module of the test's own. */
-export function testModules(also: readonly ModuleDefinition[] = []): DistributionEntry[] {
-  return [projects, gitBranches, githubModule(noGithub), skills, sessions, TEST_AGENTS].map((module): DistributionEntry => ({ module })).concat(PLUGINS, also.map(module => ({ module })))
+/** The modules of a test's run, as OpenAgent's distribution lists them, with the plugins logs and ask, and any module of the test's own; the run is on one of `agents`. */
+export function testModules(also: readonly ModuleDefinition[] = [], agents: readonly RunAgent[] = TEST_AGENTS): DistributionEntry[] {
+  return [projects, gitBranches, githubModule(noGithub), skills, sessionsWith({ agents })].map((module): DistributionEntry => ({ module })).concat(PLUGINS, also.map(module => ({ module })))
 }
 
 /** What a test's run goes through (`RunDeps`): its modules, and what the test stands in for: GitHub, its pull requests, git. */

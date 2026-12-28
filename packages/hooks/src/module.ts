@@ -1,16 +1,9 @@
 import type { AppAttention, AppLifecycle, AppRoute } from './app.js'
 import type { AppUninstall, CliCommand } from './cli.js'
-import type { ProjectRef } from './project.js'
-import type { RunAgent } from '@openagt/agent-driver'
-import type { RunHost } from './run.js'
 import type { SettingScope } from './settings.js'
 
 /** The hooks a module's Node part fills, by name. */
 export interface NodeHooks {
-  /** The coding agents it drives. */
-  'run.agent'?: readonly RunAgent[]
-  /** The places it runs runs in. */
-  'run.host'?: readonly RunHost[]
   /** Its part in the app's life. */
   'app.lifecycle'?: AppLifecycle
   /** What it says needs the person. */
@@ -25,7 +18,7 @@ export interface NodeHooks {
 
 export type HookName = keyof NodeHooks
 
-export const HOOK_NAMES: readonly HookName[] = ['run.agent', 'run.host', 'app.lifecycle', 'app.attention', 'app.route', 'cli.command', 'app.uninstall']
+export const HOOK_NAMES: readonly HookName[] = ['app.lifecycle', 'app.attention', 'app.route', 'cli.command', 'app.uninstall']
 
 /**
  * What makes a module a plugin: an Enabled row, a setting kept per person, per computer or per

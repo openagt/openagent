@@ -1,3 +1,4 @@
+export { codexAgent } from './agent.js'
 export { CodexDriver, codexReady, type CodexDriverOptions, type CodexReadyOptions } from './codex.js'
 export { type CodexSandbox } from './codex-app-server.js'
 export { personalCodexHome } from './codex-home.js'
