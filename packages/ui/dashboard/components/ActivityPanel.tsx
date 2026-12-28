@@ -1,4 +1,5 @@
 import { useEffect, useState, type ComponentType, type ReactNode } from 'react'
+import { quotaLeft } from './ui/gauge.js'
 import { Bot, Folder, GitBranch, List as ListIcon, SquareTerminal } from 'lucide-react'
 import type { BackgroundTask } from '@openagt/hooks'
 import { ActivityPart as Part, EnvironmentRow, repoPath } from './EnvironmentRow.js'
@@ -263,11 +264,11 @@ export function ActivityButton({ children }: { children: ReactNode }) {
   )
 }
 
-/** The quota as it stands, in a line: its window, how full, and that it runs low or is used up. */
+/** The quota as it stands, in a line: its window, how much is left, and that it runs low or is used up. */
 function quotaWords(quota: { window: string; status: string; percentUsed?: number }): string {
   const window = quota.window.replace(/_/g, '-')
-  const used = quota.percentUsed !== undefined ? `${Math.round(quota.percentUsed)}% used` : undefined
-  if (quota.status === 'allowed') return `The ${window} quota: ${used ?? 'room left'}.`
+  const left = quota.percentUsed !== undefined ? `${quotaLeft(quota.percentUsed)}% left` : undefined
+  if (quota.status === 'allowed') return `The ${window} quota: ${left ?? 'room left'}.`
   const state = quota.status === 'rejected' ? 'used up' : 'running low'
-  return `The ${window} quota is ${state}${used ? `: ${used}` : ''}.`
+  return `The ${window} quota is ${state}${left ? `: ${left}` : ''}.`
 }

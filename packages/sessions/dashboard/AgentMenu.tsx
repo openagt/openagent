@@ -154,7 +154,7 @@ export function AgentControl(props: UiComposerControlProps) {
 
 /**
  * The model and its level in the fewest words, as the box's menu button says them ("Opus 5.5 Low"),
- * after its coding agent's mark, and the account the run takes after a ring of how full it is, or
+ * after its coding agent's mark, and the account the run takes after a ring of how much of it is left, or
  * a person's icon before that is read: one icon an entry (#2501, #2674).
  */
 function shortOf(name: string | undefined, level: string | undefined, logo: string | undefined, account: string | undefined, share: number | undefined): UiSaidEntry[] {
@@ -164,9 +164,9 @@ function shortOf(name: string | undefined, level: string | undefined, logo: stri
   ]
 }
 
-/** The account in the words of the box's menu button's hover: its name, and how full it is once read. */
-function accountWords(name: string, percent: string | undefined): string {
-  return percent === undefined ? name : percent === 'limited' || percent === 'refused' ? `${name}, ${percent}` : `${name}, ${percent} used`
+/** The account in the words of the box's menu button's hover: its name, and how much of it is left once read. */
+function accountWords(name: string, left: string | undefined): string {
+  return left === undefined ? name : `${name}, ${left}`
 }
 
 /** Under a session's pick that goes with its next message. */
@@ -205,8 +205,8 @@ function SessionAgent({ projectId, codingAccount: on, options, recorded, onChang
   const view = all && all.accounts.length > 0 ? startingOn(all, shown, list === 'claude' || list === 'codex' ? slice[list] : undefined) : undefined
   const row = shown !== undefined ? (view?.accounts.find(account => account.id === shown) ?? all?.accounts.find(account => account.id === shown)) : undefined
   const account = row?.name ?? shown
-  const { percent, share } = row ? accountUse(row) : { percent: undefined, share: undefined }
-  const words = agent !== undefined ? `Coding agent: ${agent.label}${name !== undefined ? ` · Model: ${name}` : ''}${level !== undefined ? ` · Effort: ${level}` : ''}${account !== undefined ? ` · Account: ${accountWords(account, percent)}` : ''}` : undefined
+  const { left, share } = row ? accountUse(row) : { left: undefined, share: undefined }
+  const words = agent !== undefined ? `Coding agent: ${agent.label}${name !== undefined ? ` · Model: ${name}` : ''}${level !== undefined ? ` · Effort: ${level}` : ''}${account !== undefined ? ` · Account: ${accountWords(account, left)}` : ''}` : undefined
   const short = useMemo(() => (agent !== undefined && name !== undefined ? shortOf(name, level, agent.logo, account, share) : undefined), [agent, name, level, account, share])
   useEffect(() => say(words !== undefined ? { words, ...(short !== undefined ? { short } : {}) } : undefined), [say, words, short])
   // The same words as the launcher's, said and not offered; its model once its agent said which it runs.
@@ -267,7 +267,7 @@ function SessionAgent({ projectId, codingAccount: on, options, recorded, onChang
           <SetupSaid
             icon={<UserRound aria-hidden />}
             label="Account"
-            value={<Facts oneLine facts={[{ fact: account, className: 'not-last:shrink' }, percent !== undefined && { fact: percent, className: 'shrink-0 text-muted-foreground' }]} />}
+            value={<Facts oneLine facts={[{ fact: account, className: 'not-last:shrink' }, left !== undefined && { fact: left, className: 'shrink-0 text-muted-foreground' }]} />}
             tip="The account of the coding agent's the session runs on; a usage limit moves it on to the next one with room"
           />
         )
@@ -462,7 +462,7 @@ function PickAgent({ in: box, projectId, options, defaults: under, onChange, bus
   const name = modelLabel(current, on.model)
   // The account the run takes, on the launcher's line, one too: its ring says how full it is, which matters most where no other takes over at its limit (#2776).
   const account = firstAccount(view)
-  const words = said !== undefined && account !== undefined ? `${said} · Account: ${accountWords(account.name, account.percent)}` : said
+  const words = said !== undefined && account !== undefined ? `${said} · Account: ${accountWords(account.name, account.left)}` : said
   const logo = current?.logo
   const short = useMemo(() => shortOf(name, level, logo, account?.name, account?.share), [name, level, logo, account?.name, account?.share])
   useEffect(() => say(words !== undefined ? { words, ...(launcher && short.length > 0 ? { short } : {}) } : undefined), [words, short, say, launcher])

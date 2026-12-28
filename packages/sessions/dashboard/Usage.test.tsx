@@ -110,7 +110,7 @@ afterEach(cleanup)
 describe("the usage card shows every account the person's runs may take", () => {
   test("each is a row, by its agent's mark, a teammate's shared with them too, saying whose it is (#2710)", async () => {
     render()
-    expect(await rows()).toEqual(['ClaudeSuleiman20%', 'ClaudeSuleiman work32%', 'ClaudeRom90%', 'CodexSuliemanfull'])
+    expect(await rows()).toEqual(['ClaudeSuleiman80% left', 'ClaudeSuleiman work68% left', 'ClaudeRom10% left', 'CodexSulieman0% left'])
     expect(within(screen.getByLabelText('Accounts')).getAllByRole('button').map(row => row.title)).toEqual(['', '', "@brillout's, shared with the team", ''])
     const list = screen.getByLabelText('Accounts')
     expect(within(list).getAllByRole('img', { name: 'Claude' })).toHaveLength(3)
@@ -122,8 +122,8 @@ describe("the usage card shows every account the person's runs may take", () => 
     await show()
     expect(screen.getByText('in use')).toBeTruthy()
     const pressed = () => within(screen.getByLabelText('Accounts')).getByRole('button', { pressed: true }).textContent
-    expect(pressed()).toBe('ClaudeSuleiman work32%')
-    expect(screen.getByText('32%', { selector: 'span.text-2xl' })).toBeTruthy()
+    expect(pressed()).toBe('ClaudeSuleiman work68% left')
+    expect(screen.getByText('68%', { selector: 'span.text-2xl' })).toBeTruthy()
     expect(screen.getByText(/^Resets \w+ .* · on pace$/)).toBeTruthy()
 
     fireEvent.click(within(screen.getByLabelText('Accounts')).getByRole('button', { name: 'Suleiman (Claude): limited' }))
@@ -144,7 +144,7 @@ describe("the usage card shows every account the person's runs may take", () => 
     listed = { ...LISTED, claude: [{ ...LISTED.claude[0]!, ...out }, { ...LISTED.claude[1]!, ...out }, LISTED.claude[2]!], codex: [] }
     render()
     await rows()
-    expect(within(screen.getByLabelText('Accounts')).getByRole('button', { pressed: true }).textContent).toBe('ClaudeRom90%')
+    expect(within(screen.getByLabelText('Accounts')).getByRole('button', { pressed: true }).textContent).toBe('ClaudeRom10% left')
     expect(screen.getByText('in use')).toBeTruthy()
     expect(screen.getByText("@brillout's")).toBeTruthy()
   })
@@ -184,9 +184,9 @@ describe("the usage card's stop line is a module's, the same on every account", 
     savedOffset = 4
     await show()
     // The own login, in use, resets in 3 days: its boundary is at 4/7 of the week.
-    expect(Number(handle().value)).toBeCloseTo((4 / 7) * 100 + 4, 1)
-    expect(screen.getByText(/^Automations stop at/).textContent).toBe('Automations stop at 61% of this account. Drag to change.')
-    expect(screen.getByText('61%', { selector: 'span.rounded-sm' })).toBeTruthy()
+    expect(Number(handle().value)).toBeCloseTo((3 / 7) * 100 - 4, 1)
+    expect(screen.getByText(/^Automations stop at/).textContent).toBe('Automations stop at 39% left on this account. Drag to change.')
+    expect(screen.getByText('39%', { selector: 'span.rounded-sm' })).toBeTruthy()
   })
 
   test("each row's line is the same line on that account's own week, a teammate's too", async () => {
@@ -194,18 +194,18 @@ describe("the usage card's stop line is a module's, the same on every account", 
     await show()
     const [own, work, shared, codex] = lines()
     expect(shared).toEqual(expect.any(Number))
-    expect(own).toBeCloseTo((4 / 7) * 100 + 10, 1)
-    expect(work).toBeCloseTo((2 / 7) * 100 + 10, 1)
-    expect(codex).toBeCloseTo((5 / 7) * 100 + 10, 1)
+    expect(own).toBeCloseTo((3 / 7) * 100 - 10, 1)
+    expect(work).toBeCloseTo((5 / 7) * 100 - 10, 1)
+    expect(codex).toBeCloseTo((2 / 7) * 100 - 10, 1)
   })
 
   test("a teammate's account, picked, has the handle too: one line for every account", async () => {
     savedOffset = 4
     await show()
     fireEvent.click(within(screen.getByLabelText('Accounts')).getByRole('button', { name: /^Rom/ }))
-    expect(screen.getByRole('img', { name: /^90% of the week used/ })).toBeTruthy()
+    expect(screen.getByRole('img', { name: /^10% of the week left/ })).toBeTruthy()
     expect(screen.getByLabelText('Automations stop at')).toBeTruthy()
-    expect(screen.getByText(/^Automations stop at/).textContent).toMatch(/^Automations stop at \d+% of this account\. Drag to change\.$/)
+    expect(screen.getByText(/^Automations stop at/).textContent).toMatch(/^Automations stop at \d+% left on this account\. Drag to change\.$/)
   })
 
   test('an account with a month\'s limit and no week, picked, says so in place of the graph, and no sentence of where automations stop', async () => {
@@ -214,7 +214,7 @@ describe("the usage card's stop line is a module's, the same on every account", 
     await show()
     expect(screen.queryByText(/^No weekly limit/)).toBeNull()
     fireEvent.click(within(screen.getByLabelText('Accounts')).getByRole('button', { name: /\(Codex\)/ }))
-    expect(screen.getByText('No weekly limit: automations use this account until the month is full.')).toBeTruthy()
+    expect(screen.getByText('No weekly limit: automations use this account until the month is used up.')).toBeTruthy()
     expect(screen.queryByLabelText('Automations stop at')).toBeNull()
     expect(screen.queryByText(/Automations stop at/)).toBeNull()
     expect(lines()).toEqual([expect.any(Number), expect.any(Number), expect.any(Number), undefined])
@@ -233,12 +233,12 @@ describe("the usage card's stop line is a module's, the same on every account", 
   test('successive moves accumulate instead of snapping back to the last read, and one save goes out once the handle rests', async () => {
     await show()
     const boundary = Number(handle().value)
-    fireEvent.change(handle(), { target: { value: String(boundary + 5) } })
-    expect(Number(handle().value)).toBeCloseTo(boundary + 5, 5)
-    fireEvent.change(handle(), { target: { value: String(boundary + 12) } })
-    expect(Number(handle().value)).toBeCloseTo(boundary + 12, 5)
+    fireEvent.change(handle(), { target: { value: String(boundary - 5) } })
+    expect(Number(handle().value)).toBeCloseTo(boundary - 5, 5)
+    fireEvent.change(handle(), { target: { value: String(boundary - 12) } })
+    expect(Number(handle().value)).toBeCloseTo(boundary - 12, 5)
     // The rows' lines follow the handle at once, not the next read.
-    expect(lines()[1]).toBeCloseTo((2 / 7) * 100 + 12, 1)
+    expect(lines()[1]).toBeCloseTo((5 / 7) * 100 - 12, 1)
     await waitFor(() => expect(sendSpendOffset).toHaveBeenCalledWith(12))
     expect(sendSpendOffset).toHaveBeenCalledTimes(1)
     expect(await screen.findByText('Saved')).toBeTruthy()
@@ -248,41 +248,41 @@ describe("the usage card's stop line is a module's, the same on every account", 
     sendSpendOffset.mockImplementation(async () => ({ ok: false, error: 'not inside a git repository' }))
     await show()
     const boundary = Number(handle().value)
-    fireEvent.change(handle(), { target: { value: String(boundary + 10) } })
+    fireEvent.change(handle(), { target: { value: String(boundary - 10) } })
     await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('The line was not saved: not inside a git repository'))
     expect(Number(handle().value)).toBeCloseTo(boundary, 5)
   })
 
-  // The handle is valued 0-100, the track's own scale, so the thumb lands on the room's edge: the
+  // The handle is valued 0-100, the track's own scale, so the thumb lands where the line is: the
   // module's reach, ±50 here, is held by the change handler.
   test('dragged to either end of the track, the saved offset still holds to the reach the module gives', async () => {
     used = { claude: [{ name: 'This computer', windows: [week(20, 6)] }], codex: [] }
     listed = { claude: [LISTED.claude[0]], codex: [], notInstalled: [] }
     await show()
-    fireEvent.change(handle(), { target: { value: '100' } })
+    fireEvent.change(handle(), { target: { value: '0' } })
     await waitFor(() => expect(sendSpendOffset).toHaveBeenLastCalledWith(50))
     cleanup()
     forgetRemembered()
     used = { claude: [{ name: 'This computer', windows: [week(20, 1)] }], codex: [] }
     await show()
-    fireEvent.change(handle(), { target: { value: '0' } })
+    fireEvent.change(handle(), { target: { value: '100' } })
     await waitFor(() => expect(sendSpendOffset).toHaveBeenLastCalledWith(-50))
   })
 
-  test('the week is a track of days, today named in bold, the room left before the line dimmed after what is used', async () => {
-    savedOffset = 10
-    await show()
-    const track = screen.getByRole('img', { name: /of the week used/ })
-    expect(track.getAttribute('aria-label')).toMatch(/^20% of the week used, against a boundary of 57% on day 5 of 7$/)
-    expect(track.querySelectorAll('.opacity-35').length).toBeGreaterThan(0)
-    expect(document.querySelectorAll('span.font-semibold.text-foreground')).toHaveLength(1)
-    // No room is left once the line is under what is used.
-    cleanup()
-    forgetRemembered()
-    localStorage.clear()
-    savedOffset = -50
-    await show()
-    expect(screen.getByRole('img', { name: /of the week used/ }).querySelectorAll('.opacity-35')).toHaveLength(0)
+  test('the week is one bar of what is left, a mark where an even pace would have it, colored by how much is left (#3230)', async () => {
+    render(NOTHING)
+    await rows()
+    const bar = () => screen.getByRole('img', { name: /of the week left/ })
+    const fill = () => bar().firstElementChild as HTMLElement
+    expect(bar().getAttribute('aria-label')).toBe('80% of the week left, 43% at an even pace')
+    expect(fill().style.width).toBe('80%')
+    expect(fill().className).toContain('bg-success')
+    expect(parseFloat(bar().querySelector<HTMLElement>('[data-even-pace]')!.style.left)).toBeCloseTo((3 / 7) * 100, 1)
+    expect(screen.getByText('even pace: 43%')).toBeTruthy()
+    // None left: an empty bar, reddish.
+    fireEvent.click(within(screen.getByLabelText('Accounts')).getByRole('button', { name: 'Sulieman (Codex): 0% left' }))
+    expect(fill().style.width).toBe('0%')
+    expect(bar().className).toContain('bg-danger/20')
   })
 })
 
