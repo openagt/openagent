@@ -26,6 +26,11 @@ export function QuotaRing({ left, box, r, strokeWidth, className }: { left: numb
   )
 }
 
+/** A quota's ring the size of the icon before a word, and in its place: before an account's name (#2674, #3229). */
+export function QuotaDot({ left }: { left: number }) {
+  return <QuotaRing left={left} box={14} r={5} strokeWidth={2} className="size-3.5 shrink-0" />
+}
+
 /**
  * A small ring, filled as far as the quota left, the percentage inside it, its name under it. With
  * none known it is empty, with a dash: no number it cannot back. `busy`, with none known: it is

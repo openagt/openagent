@@ -12,7 +12,6 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-  Facts,
   PackageLogo,
   Segmented,
   SetupLine,
@@ -34,7 +33,7 @@ import {
   fullWindowWords,
 } from '@openagt/ui/module'
 import { inForce } from '../src/in-force.js'
-import { AgentAccountsRow } from './AgentAccounts.js'
+import { AccountRing, AgentAccountsRow, standingWords } from './AgentAccounts.js'
 import { accountUse, firstAccount, runAccounts, startingOn, useAccounts, useAllAccounts, type AccountRow } from './accounts.js'
 import { agentOptions, listedId, modelEfforts, modelName, modelWindow, newestAndMore, sharedStart, type AgentOption, type ModelOption } from './models.js'
 import { useAgentsOffered, useDefaults } from './reads.js'
@@ -207,6 +206,7 @@ function SessionAgent({ projectId, codingAccount: on, options, recorded, onChang
   const row = shown !== undefined ? (view?.accounts.find(account => account.id === shown) ?? all?.accounts.find(account => account.id === shown)) : undefined
   const account = row?.name ?? shown
   const { left, share } = row ? accountUse(row) : { left: undefined, share: undefined }
+  const standing = row && all && standingWords(row, all.now)
   const words = agent !== undefined ? `Coding agent: ${agent.label}${name !== undefined ? ` · Model: ${name}` : ''}${level !== undefined ? ` · Effort: ${level}` : ''}${account !== undefined ? ` · Account: ${accountWords(account, left)}` : ''}` : undefined
   const short = useMemo(() => (agent !== undefined && name !== undefined ? shortOf(name, level, agent.logo, account, share) : undefined), [agent, name, level, account, share])
   useEffect(() => say(words !== undefined ? { words, ...(short !== undefined ? { short } : {}) } : undefined), [say, words, short])
@@ -258,8 +258,7 @@ function SessionAgent({ projectId, codingAccount: on, options, recorded, onChang
         </SetupRow>
       )}
       <ContextRow pick={context} window={modelWindow(agent, model)} modelName={name} busy={busy} {...(context !== kept ? { note: FROM_NEXT } : {})} onPick={pick => onChange(withSlice(options, { ...slice, context: pick }))} />
-      {/* Another of its agent's accounts goes with the next message, the same conversation going on on it (#3017); one at its limit, or refused, too: */}
-      {/* its agent is asked first whether it still is, and the session's log says why it went on on another where it does. */}
+      {/* Another of its agent's accounts goes with the next message, the same conversation going on on it (#3017). */}
       {/* A session on an account this computer does not have (it ran elsewhere) says it, as one with no other to go to. */}
       {view !== undefined && runAccounts(view).length > 1 && runAccounts(view).some(one => one.id === (on ?? shown)) ? (
         <AgentAccountsRow view={view} value={shown} busy={busy} {...(slice.account !== was.account ? { note: FROM_NEXT } : {})} onPick={picked => onChange(withSlice(options, { ...slice, account: picked }))} onRecheck={recheck} />
@@ -268,8 +267,13 @@ function SessionAgent({ projectId, codingAccount: on, options, recorded, onChang
           <SetupSaid
             icon={<UserRound aria-hidden />}
             label="Account"
-            value={<Facts oneLine facts={[{ fact: account, className: 'not-last:shrink' }, left !== undefined && { fact: left, className: 'shrink-0 text-muted-foreground' }]} />}
-            tip="The account of the coding agent's the session runs on; a usage limit moves it on to the next one with room"
+            value={
+              <span className="flex min-w-0 items-center gap-1.5">
+                <AccountRing account={row} />
+                <span className="truncate">{account}</span>
+              </span>
+            }
+            tip={`${standing !== undefined ? `${standing}. ` : ''}The account of the coding agent's the session runs on; a usage limit moves it on to the next one with room`}
           />
         )
       )}
