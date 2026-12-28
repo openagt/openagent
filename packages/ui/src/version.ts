@@ -48,9 +48,8 @@ export function packageAt(dir: string): OpenAgentPackage | undefined {
 
 /**
  * OpenAgent's version (#312): its package's ({@link openagentPackage}), as the CLI and the
- * dashboard say it. `unknown` when no distribution was handed down, not
- * `0.0.0`: the packages are unreleased and legitimately versioned `0.0.0`, so a numeric stand-in
- * would read as a real version.
+ * dashboard say it. `unknown` when no distribution was handed down, or its package says no version,
+ * not `0.0.0`: a numeric stand-in would read as a real version.
  */
 export function openagentVersion(): string {
   return openagentPackage()?.version ?? 'unknown'

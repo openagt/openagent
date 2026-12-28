@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { createServer, type RequestListener } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -37,14 +37,17 @@ test('parseArgs keeps four options and no verbs (D4)', () => {
   assert.match(parseArgs(['--port', 'x']).error!, /--port/)
 })
 
-test("OpenAgent's package is the one its distribution's file is in, and its version that package's, not the failed-read placeholder (#312)", async () => {
-  const pkg = JSON.parse(await readFile(new URL('../../package.json', import.meta.url), 'utf8')) as { name: string; version: string }
-  assert.deepEqual(openagentPackage(), { name: pkg.name, version: pkg.version, dir: fileURLToPath(new URL('../..', import.meta.url)).replace(/\/$/, '') })
-  assert.equal(openagentVersion(), pkg.version)
-  // The guard this test exists for: a failed read must not look like a plausible version. The
-  // sentinel is `unknown` rather than `0.0.0` because the packages are unreleased and genuinely
-  // versioned `0.0.0`, so a numeric fallback would be indistinguishable from a correct read.
-  assert.notEqual(openagentVersion(), 'unknown')
+test("OpenAgent's package is the one its distribution's file is in, and its version that package's, `unknown` when it says none (#312)", async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'openagent-package-'))
+  try {
+    await writeFile(join(dir, 'package.json'), JSON.stringify({ name: '@acme/openagent', version: '1.2.3' }))
+    assert.deepEqual(openagentPackage({ [DISTRIBUTION_ENV]: join(dir, 'dist', 'distribution.js') }), { name: '@acme/openagent', version: '1.2.3', dir })
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+  // This package says none: in the repository, only the dashboard's does. That must not look like a plausible version, such as `0.0.0`.
+  assert.deepEqual(openagentPackage(), { name: '@openagt/ui', version: 'unknown', dir: fileURLToPath(new URL('../..', import.meta.url)).replace(/\/$/, '') })
+  assert.equal(openagentVersion(), 'unknown')
   assert.equal(openagentPackage({}), undefined, 'no distribution handed down: no package')
   assert.equal(openagentPackage({ [DISTRIBUTION_ENV]: '/no/such/folder/distribution.js' }), undefined, 'none above its file')
 })
