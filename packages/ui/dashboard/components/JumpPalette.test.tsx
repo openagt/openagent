@@ -58,6 +58,9 @@ function draw(props: Partial<Parameters<typeof JumpPalette>[0]> = {}) {
   )
 }
 
+/** Opens the jump, with what its modules answer at once drawn: on a slow computer that comes after the jump itself (#3211). */
+const openedJump = () => act(async () => openJump())
+
 /** The groups shown, each with its rows' names. */
 function shown(): Record<string, string[]> {
   const listbox = screen.getByRole('listbox')
@@ -116,7 +119,7 @@ describe('the jump', () => {
   test('empty, it lists the picked project’s recent sessions, one waiting on human among them, then every project, what else waits on you and the pages', async () => {
     const elsewhere: Waiting = { ...WAITING, projectId: 'blog', projectName: 'blog', run: 'r-post', title: 'Name the post' }
     draw({ scope: 'shop', waiting: [WAITING, elsewhere] })
-    act(() => openJump())
+    await openedJump()
     await screen.findByRole('listbox')
     expect(shown()).toEqual({
       'Recent sessions': ['Cart page', 'Pick a colour'],
@@ -133,7 +136,7 @@ describe('the jump', () => {
     const fork = { id: 'oa-fork', path: '/fork', addedAt: '2026-03-01T00:00:00.000Z', name: 'openagent-fork' }
     const oa = { id: 'oa', path: '/oa', addedAt: '2026-02-01T00:00:00.000Z', name: 'openagent' }
     draw({ waiting: [], projects: [vike, fork, oa] })
-    act(() => openJump())
+    await openedJump()
     await screen.findByRole('listbox')
     const key = (name: RegExp) => screen.getByRole('option', { name }).querySelector('kbd kbd')?.textContent
     expect([key(/Cart page/), key(/Pick a colour/), key(/First post/)]).toEqual(['0', '1', '2'])
@@ -145,7 +148,7 @@ describe('the jump', () => {
     const vike = { id: 'vike', path: '/vike', addedAt: '2026-01-01T00:00:00.000Z', name: 'vike' }
     everySession = async () => [session('shop', 'r-move', 'Move the cart'), session('shop', 'r-two', 'Second thing')]
     draw({ waiting: [], projects: [SHOP, vike] })
-    act(() => openJump())
+    await openedJump()
     const input = await screen.findByRole('combobox')
     fireEvent.change(input, { target: { value: 'v' } })
     // "Move the cart" has a v too, and its group comes first when nothing is typed; vike's Plugins is found by its project's name.
@@ -154,7 +157,7 @@ describe('the jump', () => {
     fireEvent.keyDown(input, { key: 'Enter' })
     expect(go).toHaveBeenCalledWith({ projectId: null, agentId: null, scope: 'vike' })
     await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull())
-    act(() => openJump())
+    await openedJump()
     const again = await screen.findByRole('combobox')
     fireEvent.change(again, { target: { value: '1' } })
     expect(shown()).toEqual({ 'Recent sessions': ['Second thing'] })
@@ -166,7 +169,7 @@ describe('the jump', () => {
     const playground = { id: 'tp', path: '/tp', addedAt: '2026-01-01T00:00:00.000Z', name: 'telefunc-playground' }
     everySession = async () => []
     draw({ waiting: [], projects: [SHOP, playground] })
-    act(() => openJump())
+    await openedJump()
     const input = await screen.findByRole('combobox')
     fireEvent.change(input, { target: { value: 'tp' } })
     expect(shown()).toEqual({ Projects: ['telefunc-playground'] })
@@ -179,7 +182,7 @@ describe('the jump', () => {
   test('with a project picked, a session with no project is listed where it has a copy of it, and nowhere else', async () => {
     everySession = async () => [session('session', 's-shop', 'Copy of the shop', { under: ['shop'] }), session('session', 's-none', 'Of no project'), session('blog', 'r-post', 'First post')]
     draw({ waiting: [], scope: 'shop' })
-    act(() => openJump())
+    await openedJump()
     const input = await screen.findByRole('combobox')
     await waitFor(() => expect(shown()['Recent sessions']).toEqual(['Copy of the shop']))
     fireEvent.change(input, { target: { value: 'o' } })
@@ -191,7 +194,7 @@ describe('the jump', () => {
 
   test('where no module lists the sessions, it finds none, and still lists what waits on the person', async () => {
     render(<JumpPalette waiting={[WAITING]} pages={[]} projects={[SHOP]} scope={null} here={{ projectId: null, agentId: null }} hrefOf={() => '/'} go={go} />)
-    act(() => openJump())
+    await openedJump()
     const input = await screen.findByRole('combobox')
     expect(shown()).toEqual({ 'Waiting on human': ['Pick a colour'], Projects: ['shop'], Pages: ['Overview', 'Settings'] })
     fireEvent.change(input, { target: { value: 'cart' } })
@@ -202,7 +205,7 @@ describe('the jump', () => {
     draw({ waiting: [] })
     await act(async () => {})
     everySession = async () => [session('blog', 'r-new', 'Brand new'), ...SESSIONS]
-    act(() => openJump())
+    await openedJump()
     const input = await screen.findByRole('combobox')
     await act(async () => {})
     fireEvent.change(input, { target: { value: '0' } })
@@ -211,13 +214,13 @@ describe('the jump', () => {
 
   test('the recent sessions’ heading says whose they are: the picked project’s, else every project’s', async () => {
     draw({ scope: 'shop' })
-    act(() => openJump())
+    await openedJump()
     await screen.findByRole('listbox')
     expect(document.querySelector('[data-whose] > :last-child')?.textContent).toBe('shop')
     expect(document.querySelector('[data-whose] [data-project-mark]')).not.toBeNull()
     cleanup()
     draw()
-    act(() => openJump())
+    await openedJump()
     await screen.findByRole('listbox')
     expect(document.querySelector('[data-whose]')?.textContent).toBe('All projects')
   })
@@ -225,7 +228,7 @@ describe('the jump', () => {
   test('a run waiting on human is marked in the colour of what it needs, as the sidebar marks it: a request to merge green, a question amber', async () => {
     const merge: Waiting = { ...WAITING, module: 'github', run: 'r-cart', words: 'Needs merge', title: 'Cart page', mark: 'pull-request' }
     draw({ waiting: [WAITING, merge] })
-    act(() => openJump())
+    await openedJump()
     const list = await screen.findByRole('listbox')
     const row = (name: string) => within(list).getByRole('option', { name: new RegExp(name) })
     expect(row('Cart page').querySelector('.text-success')).not.toBeNull()
@@ -237,14 +240,14 @@ describe('the jump', () => {
     draw({ here: { projectId: 'blog', agentId: 'r-post' } })
     cleanup()
     draw({ waiting: [], here: { projectId: 'shop', agentId: 'r-cart' } })
-    act(() => openJump())
+    await openedJump()
     await screen.findByRole('listbox')
     expect(shown()['Recent sessions']).toEqual(['First post', 'Pick a colour'])
   })
 
   test('typed into, a run is found by its title, its branch, its pull request’s number and title, the best match first', async () => {
     draw()
-    act(() => openJump())
+    await openedJump()
     const input = await screen.findByRole('combobox')
     fireEvent.change(input, { target: { value: 'cart' } })
     expect(shown()).toEqual({ 'Recent sessions': ['Cart page'] })
@@ -264,7 +267,7 @@ describe('the jump', () => {
 
   test('each row leads with its mark, a run its state and a page its icon, and what was typed stands out in its name', async () => {
     draw()
-    act(() => openJump())
+    await openedJump()
     const input = await screen.findByRole('combobox')
     fireEvent.change(input, { target: { value: 'pa ca' } })
     const cart = screen.getByRole('option', { name: /Cart page/ })
@@ -281,7 +284,7 @@ describe('the jump', () => {
     const recent = [session('shop', 'r-cart', 'Cart page', asked('Make a cart')), ...['a', 'b', 'c', 'd'].map(id => session('shop', id, `Other thing ${id}`))]
     everySession = async () => [...recent, session('shop', 'r-org', 'Organizer event management area', asked('Add an organizer area where organizers add and edit their own events'))]
     draw({ waiting: [] })
-    act(() => openJump())
+    await openedJump()
     const input = await screen.findByRole('combobox')
     await act(async () => {})
     fireEvent.change(input, { target: { value: 'organizers add' } })
@@ -304,7 +307,7 @@ describe('the jump', () => {
         <JumpPalette waiting={[]} pages={[]} projects={[SHOP, BLOG]} scope="shop" here={{ projectId: null, agentId: null }} hrefOf={() => '/'} go={go} />
       </ModulesContext.Provider>,
     )
-    act(() => openJump())
+    await openedJump()
     const input = await screen.findByRole('combobox')
     await waitFor(() => expect(list).toHaveBeenCalled())
     // Every project it is on in, read once as the page came up and once at the opening: the jump keeps those of the picked one.
@@ -317,7 +320,7 @@ describe('the jump', () => {
 
   test('Settings is among the pages, and its entries are found once something is typed: the person’s, and each project’s by its name too (#2845)', async () => {
     draw({ waiting: [] })
-    act(() => openJump())
+    await openedJump()
     const input = await screen.findByRole('combobox')
     expect(shown().Pages).toEqual(['Overview', 'Tickets', 'Settings'])
     expect(shown().Settings).toBeUndefined()
@@ -325,13 +328,13 @@ describe('the jump', () => {
     expect(shown()).toEqual({ Settings: ['Accounts'] })
     fireEvent.keyDown(input, { key: 'Enter' })
     expect(go).toHaveBeenLastCalledWith({ projectId: null, agentId: null, settings: 'accounts' })
-    act(() => openJump())
+    await openedJump()
     fireEvent.change(await screen.findByRole('combobox'), { target: { value: 'blog plug' } })
     expect(shown()).toEqual({ Settings: ['Plugins'] })
     expect(screen.getByRole('option', { name: /Plugins/ }).textContent).toContain('blog')
     fireEvent.click(screen.getByRole('option', { name: /Plugins/ }))
     expect(go).toHaveBeenLastCalledWith({ projectId: null, agentId: null, settings: 'plugins', settingsItem: 'blog' })
-    act(() => openJump())
+    await openedJump()
     fireEvent.change(await screen.findByRole('combobox'), { target: { value: 'sett' } })
     fireEvent.click(screen.getByRole('option', { name: /^Settings/ }))
     expect(go).toHaveBeenLastCalledWith({ projectId: null, agentId: null, settings: '' })
@@ -339,7 +342,7 @@ describe('the jump', () => {
 
   test('with a project picked, only its tabs of Settings are listed, beside the person’s entries (#2845)', async () => {
     draw({ waiting: [], scope: 'shop' })
-    act(() => openJump())
+    await openedJump()
     fireEvent.change(await screen.findByRole('combobox'), { target: { value: 'plug' } })
     expect(shown()).toEqual({ Settings: ['Plugins', 'Plugins'] })
     expect(screen.getAllByRole('option').map(option => option.textContent?.includes('shop'))).toEqual([false, true])
@@ -372,7 +375,7 @@ describe('the jump', () => {
       </ModulesContext.Provider>
     )
     const view = render(palette([shop, BLOG]))
-    act(() => openJump())
+    await openedJump()
     await screen.findByRole('listbox')
     // An address a project has, or a folder here has, is listed once.
     await waitFor(() => expect(shown().Repos).toEqual(['me/shop', 'vikejs/vike', 'notes', 'me/far']))
@@ -382,7 +385,7 @@ describe('the jump', () => {
     fireEvent.change(input, { target: { value: 'vike' } })
     fireEvent.keyDown(input, { key: 'Enter' })
     expect(go).toHaveBeenCalledWith({ projectId: null, agentId: null, scope: 'shop' })
-    act(() => openJump())
+    await openedJump()
     fireEvent.change(await screen.findByRole('combobox'), { target: { value: 'notes' } })
     const notes = screen.getByRole('option', { name: /notes/ })
     expect(notes.textContent).toContain('Add as a project')
@@ -414,7 +417,7 @@ describe('the jump', () => {
         <JumpPalette waiting={[]} pages={[]} projects={[{ ...SHOP, remote: 'github.com/me/shop' }]} scope={null} here={{ projectId: null, agentId: null }} hrefOf={to => `/${to.projectId ?? to.scope ?? ''}`} go={go} />
       </ModulesContext.Provider>,
     )
-    act(() => openJump())
+    await openedJump()
     const input = await screen.findByRole('combobox')
     await waitFor(() => expect(shown().Repos).toEqual(['me/shop', 'me/far']))
     fireEvent.change(input, { target: { value: 'https://github.com/Me/Shop/pull/3' } })
@@ -437,7 +440,7 @@ describe('the jump', () => {
     draw({ waiting: [] })
     await act(async () => {})
     everySession = () => new Promise(resolve => (answer = resolve))
-    act(() => openJump())
+    await openedJump()
     const input = await screen.findByRole('combobox')
     fireEvent.change(input, { target: { value: 'post' } })
     expect(shown()).toEqual({ Sessions: ['An old post'] })
@@ -451,7 +454,7 @@ describe('the jump', () => {
   test('a thousand runs are ranked in the frame of the key, and a group shows its first twenty with how many more match', async () => {
     everySession = async () => Array.from({ length: 1000 }, (_, at) => session('shop', `r${at}`, `Run number ${at}`))
     draw()
-    act(() => openJump())
+    await openedJump()
     const input = await screen.findByRole('combobox')
     // The read is in.
     await act(async () => {})
@@ -463,7 +466,7 @@ describe('the jump', () => {
 
   test('beyond a phone the places to go to are a column, the sessions another, the highlight on the first session; a project’s key typed puts its column first (#2781, #2965)', async () => {
     draw()
-    act(() => openJump())
+    await openedJump()
     const input = await screen.findByRole('combobox')
     expect(columnsShown()).toEqual({ recent: ['Recent sessions'], places: ['Projects', 'Pages'] })
     expect(input.getAttribute('aria-activedescendant')).toBe(screen.getByRole('option', { name: /Cart page/ }).id)
@@ -474,7 +477,7 @@ describe('the jump', () => {
 
   test('it is opaque on every screen: nothing of the page under it shows through (#2974)', async () => {
     draw()
-    act(() => openJump())
+    await openedJump()
     const popup = await screen.findByRole('dialog', { name: 'Jump to' })
     const classes = popup.className.split(' ')
     expect(classes).toEqual(expect.arrayContaining(['max-md:bg-card', 'md:bg-card']))
@@ -490,7 +493,7 @@ describe('the jump', () => {
         <JumpPalette waiting={[]} pages={[]} projects={[SHOP, BLOG]} scope={null} here={{ projectId: null, agentId: null }} hrefOf={() => '/'} go={go} />
       </ModulesContext.Provider>,
     )
-    act(() => openJump())
+    await openedJump()
     const input = await screen.findByRole('combobox')
     await waitFor(() => expect(list).toHaveBeenCalled())
     fireEvent.change(input, { target: { value: 'update' } })
@@ -509,7 +512,7 @@ describe('the jump', () => {
     const undo = laidOut()
     try {
       draw()
-      act(() => openJump())
+      await openedJump()
       const input = await screen.findByRole('combobox')
       const on = () => document.getElementById(input.getAttribute('aria-activedescendant') ?? '')?.querySelector('[data-name]')?.textContent
       expect(on()).toBe('Cart page')
@@ -529,7 +532,7 @@ describe('the jump', () => {
       const backToWide = phoneScreen()
       try {
         draw()
-        act(() => openJump())
+        await openedJump()
         const field = await screen.findByRole('combobox')
         expect(fireEvent.keyDown(field, { key: 'ArrowLeft' })).toBe(true)
         expect(document.getElementById(field.getAttribute('aria-activedescendant') ?? '')?.querySelector('[data-name]')?.textContent).toBe('Cart page')
@@ -548,7 +551,7 @@ describe('the jump', () => {
       session('shop', 'r-ask', 'Pick a colour', { state: { mark: 'waiting', word: 'needs answer' } }),
     ]
     draw({ waiting: [asking] })
-    act(() => openJump())
+    await openedJump()
     const input = await screen.findByRole('combobox')
     const details = () => document.querySelector('[data-details]')?.textContent ?? ''
     expect(details()).toMatch(/^DoneStarted .+Cart pageProjectSshopBranchfeat\/cartPull request#12 · Keep the basket between visitsAskedMove the cart to a page of its own$/)
@@ -577,7 +580,7 @@ describe('the jump', () => {
       </ModulesContext.Provider>,
     )
     await act(async () => {})
-    act(() => openJump())
+    await openedJump()
     const input = await screen.findByRole('combobox')
     await act(async () => {})
     // Not `recent`: only for something typed.
@@ -600,7 +603,7 @@ describe('the jump', () => {
       </ModulesContext.Provider>,
     )
     await act(async () => {})
-    act(() => openJump())
+    await openedJump()
     const input = await screen.findByRole('combobox')
     await act(async () => {})
     expect(shown()).toEqual({ 'Recent sessions': ['Cart page', 'Pick a colour'], 'Recent tickets': ['Old one', 'New one'], Projects: ['shop', 'blog'], Pages: ['Overview', 'Settings'] })
@@ -615,7 +618,7 @@ describe('the jump', () => {
     const merge = (run: string, title: string): Waiting => ({ ...WAITING, module: 'github', run, words: 'Needs merge', title, mark: 'pull-request' })
     everySession = async () => [session('shop', 'r-on', 'Goes on', { state: { mark: 'working', word: 'working' } }), session('shop', 'r-over', 'Is over')]
     draw({ waiting: [merge('r-on', 'Goes on'), merge('r-over', 'Is over')] })
-    act(() => openJump())
+    await openedJump()
     const input = await screen.findByRole('combobox')
     await act(async () => {})
     const pill = () => document.querySelector('[data-details] .rounded-full')?.textContent
@@ -626,7 +629,7 @@ describe('the jump', () => {
 
   test('the close beside the key that closes it closes it without going anywhere', async () => {
     draw()
-    act(() => openJump())
+    await openedJump()
     await screen.findByRole('combobox')
     expect([...document.querySelectorAll('kbd kbd')].some(key => key.textContent === 'Esc')).toBe(true)
     fireEvent.click(screen.getByRole('button', { name: 'Close' }))
@@ -636,7 +639,7 @@ describe('the jump', () => {
 
   test('arrows mark a row, Enter goes there and closes; the marked row is the one the pointer is on', async () => {
     draw()
-    act(() => openJump())
+    await openedJump()
     const input = await screen.findByRole('combobox')
     expect(input.getAttribute('aria-activedescendant')).toBe(screen.getAllByRole('option')[0]!.id)
     fireEvent.keyDown(input, { key: 'ArrowDown' })
@@ -651,7 +654,7 @@ describe('the jump', () => {
   test('⌘/Ctrl+Enter opens the marked row in a new tab and goes nowhere here', async () => {
     const opened = vi.spyOn(window, 'open').mockReturnValue(null)
     draw()
-    act(() => openJump())
+    await openedJump()
     const input = await screen.findByRole('combobox')
     fireEvent.keyDown(input, { key: 'Enter', ctrlKey: true })
     expect(opened).toHaveBeenCalledWith('/shop/r-cart', '_blank', 'noopener')
@@ -660,7 +663,7 @@ describe('the jump', () => {
 
   test('Escape closes it without going anywhere', async () => {
     draw()
-    act(() => openJump())
+    await openedJump()
     const input = await screen.findByRole('combobox')
     fireEvent.keyDown(input, { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('combobox')).toBeNull())
@@ -669,12 +672,12 @@ describe('the jump', () => {
 
   test('Back or Forward closes it, the page under it having changed, and it opens empty again (#2864)', async () => {
     draw()
-    act(() => openJump())
+    await openedJump()
     fireEvent.change(await screen.findByRole('combobox'), { target: { value: 'cart' } })
     act(() => void window.dispatchEvent(new PopStateEvent('popstate')))
     await waitFor(() => expect(screen.queryByRole('combobox')).toBeNull())
     expect(go).not.toHaveBeenCalled()
-    act(() => openJump())
+    await openedJump()
     expect(await screen.findByRole('combobox')).toHaveProperty('value', '')
   })
 
@@ -686,7 +689,7 @@ describe('the jump', () => {
     const undo = workAroundVimiumEscape()
     try {
       draw()
-      act(() => openJump())
+      await openedJump()
       const input = await screen.findByRole('combobox')
       input.focus()
       // Vimium's Esc: the field left, the key kept from the page.

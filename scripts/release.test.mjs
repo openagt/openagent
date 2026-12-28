@@ -4,8 +4,8 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
-import { changedSince, commitToRelease, isReleaseWorkflow, listed, nextVersion, publicPackages, publishOrder, publishRounds, releasedCommit, repositoryOf, setVersions, waitUntil } from './release.mjs'
-import { hasTrust, isReleaseTrust, npmEnv, parseTrustList, waitForRelease } from './release-init.mjs'
+import { changedSince, commitToRelease, isReleasedFrom, isReleaseWorkflow, listed, nextVersion, publicPackages, publishOrder, publishRounds, releasedCommit, repositoryOf, setVersions, waitUntil } from './release.mjs'
+import { hasTrust, isReleaseTrust, laterNotice, npmEnv, parseTrustList, waitForRelease } from './release-init.mjs'
 import { failureReport, findIssue, issueBody, releasedComment } from './release-report.mjs'
 
 const write = (path, text) => {
@@ -142,6 +142,32 @@ test('a run releases the newest commit of main that CI passed, when it is newer 
   // The last release's commit is unknown
   assert.equal(pick(['c4', 'c1'], { released: null }), 'c4')
   assert.equal(pick([], { released: null, always: true }), null)
+})
+
+test('a release publishes only the packages its commit has, public: one added since comes with a later one', () => {
+  const root = workspace({ hooks: { name: '@openagt/hooks', version: '0.1.0' }, old: { name: '@openagt/old', version: '0.1.0' }, inner: { name: '@openagt/inner', version: '0.1.0', private: true } })
+  try {
+    const before = git(root, 'rev-parse', 'HEAD').trim()
+    write(join(root, 'packages', 'sessions', 'package.json'), JSON.stringify({ name: '@openagt/sessions', version: '0.1.0' }))
+    write(join(root, 'packages', 'old', 'package.json'), JSON.stringify({ name: '@openagt/renamed', version: '0.1.0' }))
+    write(join(root, 'packages', 'inner', 'package.json'), JSON.stringify({ name: '@openagt/inner', version: '0.1.0' }))
+    git(root, 'add', '-A')
+    git(root, 'commit', '-q', '-m', 'packages')
+    const names = commit => publicPackages(root).filter(pkg => isReleasedFrom(root, commit, pkg)).map(pkg => pkg.name).sort()
+    assert.deepEqual(names(before), ['@openagt/hooks'])
+    assert.deepEqual(names('HEAD'), ['@openagt/hooks', '@openagt/inner', '@openagt/renamed', '@openagt/sessions'])
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('release:init says what publishes a package the release cannot have yet, and how CI goes on main', () => {
+  const picked = { commit: 'cac580b50918', head: '358595eb8e9b' }
+  const notice = laterNotice([{ name: '@openagt/sessions' }], { ...picked, headCi: { state: 'failure', url: 'https://x/runs/1' } })
+  assert.match(notice, /published later: @openagt\/sessions\.\n.*now cac580b50, which does not have it yet/)
+  assert.match(notice, /newest commit, 358595eb8: failure, https:\/\/x\/runs\/1\n/)
+  // CI has not started on it yet
+  assert.match(laterNotice([{ name: 'a' }, { name: 'b' }], { ...picked, headCi: { state: 'not run', url: undefined } }), /later: a, b\.\n.*not have them yet[^]*358595eb8: not run\n/)
 })
 
 test('a failed release is said once on one issue, which follows the latest run and a change of the reason', () => {
