@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process'
-import type { DriverFix, DriverReadiness, RunAgent } from '@openagt/hooks'
+import type { DriverFix, DriverReadiness, RunAgent } from '@openagt/agent-driver'
 import { codingAgents } from './agents.js'
 import { OWN_SETUP } from './engine/config.js'
 import { hasAddedAccount } from './accounts/accounts.js'

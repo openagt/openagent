@@ -2,7 +2,7 @@ import { readPersonal } from './config.js'
 import { codingAgent } from '../agents.js'
 import { driverFor } from './runner.js'
 import { namesNoWork, startNaming, titleOf, titlePrompt, type NamingSession } from './title.js'
-import type { Driver, ReadyPrompt } from '@openagt/hooks'
+import type { Driver, ReadyPrompt } from '@openagt/agent-driver'
 
 // A run's name, ready the moment the run is started: what keeps a session's row from waiting
 // seconds for it, as Claude Code on the web has its name in about a second and a half.

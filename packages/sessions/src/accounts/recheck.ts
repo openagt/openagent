@@ -1,4 +1,4 @@
-import type { AgentAccount, AgentLogins, UsageWindow } from '@openagt/hooks'
+import type { AgentAccount, AgentLogins, UsageWindow } from '@openagt/agent-driver'
 import { isLimited, markFree } from './accounts.js'
 
 // An account a limit stopped is kept out until the time the limit said it frees. A limit can go

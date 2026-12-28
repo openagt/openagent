@@ -5,8 +5,7 @@ import { appendFile, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { FileSessionLog, diaryLine } from './session-log.js'
-import { fromDiaryLine } from './reads/run-events.js'
-import type { DriverEvent, GivenItem } from '@openagt/hooks'
+import type { DriverEvent, GivenItem } from './agent.js'
 import type { AnyDiaryLine } from './record.js'
 
 const kinds = async (log: FileSessionLog): Promise<string[]> =>
@@ -251,7 +250,6 @@ test('what an agent loaded, as a log wrote it before it had one shape, reads as 
     await first.settled()
     const old = { kind: 'loaded', files: [{ path: 'AGENTS.md' }], servers: [], skills: [], at: '2026-12-01T00:00:00.000Z' }
     await appendFile(first.diaryPath, JSON.stringify(old) + '\n')
-    assert.equal(fromDiaryLine(old), undefined)
     const second = new FileSessionLog(dir, first.card, true)
     await second.open()
     await second.record({ type: 'loaded', given: [{ label: 'Files', items: [{ name: 'AGENTS.md' }] }] })
@@ -286,8 +284,9 @@ test('what the agent loaded is a line of the diary once, and again only when it 
     await second.settled()
     assert.deepEqual(await kinds(second), ['start', 'loaded', 'start', 'start', 'loaded'])
     const line = JSON.parse((await readFile(second.diaryPath, 'utf8')).trim().split('\n').at(-1)!) as AnyDiaryLine
+    const { type: kind, ...said } = more
     assert.match(String(line['at']), /^\d{4}-/)
-    assert.deepEqual(fromDiaryLine(line), { kind: 'driver', event: more, at: line['at'] })
+    assert.deepEqual(line, { kind, ...said, at: line['at'] })
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

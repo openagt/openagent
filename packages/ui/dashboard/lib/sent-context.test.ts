@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest'
-import { restartedPrompt, type GivenItem, type RunEvent } from '@openagt/hooks'
+import { restartedPrompt, type RunEvent } from '@openagt/hooks'
+import type { GivenItem } from '@openagt/agent-driver/browser'
 import { messageContexts, sentPrompt, type LoadedEvent } from './sent-context.js'
 
 const prompt = (text: string): RunEvent => ({ kind: 'driver', event: { type: 'start', prompt: text } })

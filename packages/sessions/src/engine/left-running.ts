@@ -1,9 +1,8 @@
 import { hostname } from 'node:os'
-import type { BackgroundTask } from '@openagt/hooks'
 import { leftOf, scanProcesses, stopProcesses, type Listening, type SeenProcess, type StopDeps } from '../leftovers.js'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { parseDiary, type AnyDiaryLine, type RunStatus, logDiaryFile } from '@openagt/agent-driver'
+import { parseDiary, type AnyDiaryLine, type RunStatus, logDiaryFile, type BackgroundTask } from '@openagt/agent-driver'
 import { liveDir } from './live-card.js'
 import { cardOf, checkoutOf, processOf } from './host.js'
 

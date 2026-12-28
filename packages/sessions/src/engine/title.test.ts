@@ -1,7 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { FakeDriver, type FakeDriverSession, readyPrompt } from '@openagt/agent-driver'
-import type { Driver, DriverStartOptions } from '@openagt/hooks'
+import { FakeDriver, type FakeDriverSession, readyPrompt, type Driver, type DriverStartOptions } from '@openagt/agent-driver'
 import { mkdir, mkdtemp, readdir, rm, utimes } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'

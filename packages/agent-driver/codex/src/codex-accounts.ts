@@ -4,7 +4,7 @@ import { chmod, lstat, mkdir, readFile, readlink, rm, symlink } from 'node:fs/pr
 import { join, resolve } from 'node:path'
 import { askCodex, askOnce, type AskOptions } from './codex-ask.js'
 import { driverStateDir, inCodexHome, prepareCodexHome } from './codex-home.js'
-import type { AgentAccount, DriverRateWindow } from '@openagt/hooks'
+import type { AgentAccount, DriverRateWindow } from '@openagt/agent-driver'
 
 // The Codex accounts runs may use (`@openagt/agent-driver` keeps the list): the person's
 // own login, in their own Codex home, and the ones added beside it. Codex keeps a login and the

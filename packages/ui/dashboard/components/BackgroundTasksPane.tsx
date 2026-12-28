@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { SquareTerminal } from 'lucide-react'
-import type { BackgroundTask } from '@openagt/hooks'
+import type { BackgroundTask } from '@openagt/agent-driver/browser'
 import { StopTask } from './StopTask.js'
 import { useNow } from '../lib/use-now.js'
 

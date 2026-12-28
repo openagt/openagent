@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { agentUpdates, KEEP_MS, newer, RETRY_MS, versionIn, type RunProgram } from './updates.js'
-import type { RunAgent } from '@openagt/hooks'
+import type { RunAgent } from '@openagt/agent-driver'
 
 /** Programs that say the versions in `have`, and an `update` that moves one to `after`; every call recorded. */
 function programs(have: Record<string, string | Error>, after: Record<string, string> = {}, calls: string[] = []): RunProgram {

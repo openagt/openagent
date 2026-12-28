@@ -1,4 +1,4 @@
-import type { By } from '@openagt/hooks'
+import type { By } from '@openagt/agent-driver/browser'
 
 // The jump list at the chat's left edge (#2503), as T3 Code's timeline minimap: a dash per message
 // the person sent, the card of the one under the pointer with the start of the agent's answer, and a

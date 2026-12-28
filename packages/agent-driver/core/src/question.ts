@@ -4,10 +4,10 @@
  * agent asks with a tool of its own (Claude Code's AskUserQuestion, Codex's request_user_input)
  * reads its questions with {@link toolQuestions}; a question written in the agent's message is the
  * caller's to read (`DriverPromptOptions.questionIn`), as the module that teaches it writes it.
- * The answer goes back in the kernel's words (`continuationPrompt` in `@openagt/hooks`).
+ * The answer goes back in the kernel's words (`continuationPrompt`).
  */
 
-import type { Question, QuestionOption } from '@openagt/hooks'
+import type { Question, QuestionOption } from './agent.js'
 
 const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '')
 

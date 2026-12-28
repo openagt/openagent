@@ -1,9 +1,9 @@
 import { appendFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { writeFileWhole } from './write-whole.js'
-import type { BackgroundTask, By, DriverEvent, LogCard, LogEndStatus, SessionLog, SessionLogOptions, WrittenCard } from '@openagt/hooks'
+import type { BackgroundTask, DriverEvent, LogCard, LogEndStatus, SessionLog, SessionLogOptions, WrittenCard } from './agent.js'
+import type { By } from './by.js'
 import { withKnownTexts, type LoadedEvent } from './loaded.js'
-import { fromDiaryLine } from './reads/run-events.js'
 import type { AnyDiaryLine } from './record.js'
 import { RunImages } from './run-images.js'
 
@@ -210,8 +210,7 @@ export class FileSessionLog implements SessionLog {
   private async writeLoaded(event: LoadedEvent): Promise<void> {
     if (this.loaded === undefined) {
       const last = (await readFile(this.diaryPath, 'utf8')).split('\n').filter(one => one.startsWith('{"kind":"loaded"')).at(-1)
-      const was = last !== undefined ? fromDiaryLine(JSON.parse(last) as AnyDiaryLine) : undefined
-      if (was?.kind === 'driver' && was.event.type === 'loaded') this.loaded = was.event
+      if (last !== undefined) this.loaded = loadedIn(JSON.parse(last) as AnyDiaryLine)
     }
     const now = this.loaded === undefined ? event : withKnownTexts(event, this.loaded)
     if (this.loaded !== undefined && JSON.stringify(now) === JSON.stringify(this.loaded)) return
@@ -304,6 +303,11 @@ export class FileSessionLog implements SessionLog {
 function withoutBackground(card: WrittenCard): WrittenCard {
   const { backgroundSince: _since, ...rest } = card
   return rest
+}
+
+/** What the agent had loaded, as a `loaded` line of the diary says it; nothing for a line from before the things an agent was given had one shape. */
+function loadedIn({ kind: _kind, at: _at, ...said }: AnyDiaryLine): LoadedEvent | undefined {
+  return Array.isArray(said['given']) ? ({ type: 'loaded', ...said } as LoadedEvent) : undefined
 }
 
 /** One event as a diary line. */

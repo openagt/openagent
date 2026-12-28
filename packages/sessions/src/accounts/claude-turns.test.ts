@@ -4,10 +4,10 @@ import { Readable, Writable } from 'node:stream'
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readlinkSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { SpawnLike, SpawnedProcess } from '@openagt/agent-driver'
+import type { SpawnLike, SpawnedProcess, DriverEvent } from '@openagt/agent-driver'
 import { accountRotation, UsageLimitError } from './rotation.js'
 import { addAccount, markLimited, OWN_NAME, renameAccount, readAccounts, usableAccounts, removeAccount } from './accounts.js'
-import { switchedAccountPrompt, type DriverEvent } from '@openagt/hooks'
+import { switchedAccountPrompt } from '@openagt/hooks'
 import { CLAUDE_TOKEN_ENV, ClaudeCodeDriver, claudeAccountsDir, claudeLogins } from '@openagt/agent-driver-claude-code'
 
 // Claude Code's turns on the person's accounts: an added one's folder for Claude Code's own in the

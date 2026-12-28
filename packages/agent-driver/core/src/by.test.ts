@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { byOf, byWords, personOf, sameBy } from './by.js'
+import { byOf, byWords, sameBy } from './by.js'
 
 test('who did something is read from a log line as far as it names someone, a picture only at an https address', () => {
   assert.deepEqual(byOf({ login: 'brillout', name: 'Rom', avatar: 'https://avatars.example.com/rom', extra: 1 }), { login: 'brillout', name: 'Rom', avatar: 'https://avatars.example.com/rom' })
@@ -17,7 +17,6 @@ test('a person is the same by their username, as GitHub says, whatever its case;
   assert.ok(sameBy({ login: 'Brillout' }, { login: 'brillout', name: 'Rom' }))
   assert.ok(!sameBy({ login: 'brillout' }, { login: 'suleimansh' }))
   assert.ok(!sameBy({ openagent: 'update' }, { login: 'brillout' }))
-  assert.deepEqual(personOf({ login: 'brillout', name: 'Rom', id: 1, owner: false, owners: ['suleimansh'] }), { login: 'brillout', name: 'Rom' })
 })
 
 test('the agent is told who by their name and username, and what OpenAgent did by why', () => {

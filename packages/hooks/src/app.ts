@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import type { UpdatedCommits } from './by.js'
+import type { UpdatedCommits } from '@openagt/agent-driver'
 import type { PackageHooks } from './loader.js'
 import type { ProjectRef } from './project.js'
 import type { PullRequestRead, RunOptions, RunQuestion, RunSummary } from './run.js'
@@ -187,7 +187,7 @@ export interface AttentionItem {
   fix?: AttentionFix
   /**
    * An item about the run to start that says, with its press, a line of that run's host's check
-   * (`RunReadiness.problems`) in its own words: that line, which the box then leaves out.
+   * (`DriverReadiness.problems`) in its own words: that line, which the box then leaves out.
    */
   problem?: string
   /**

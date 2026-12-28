@@ -1,7 +1,7 @@
 import { callerFromEnv } from '@openagt/hooks'
 import { addAccount, nameRefused, OWN_NAME, readAccounts, removeAccount, replaceLogin } from './accounts.js'
 import type { LoginWiring } from './wiring.js'
-import type { AgentAccount, AgentLogins, SignInSaid } from '@openagt/hooks'
+import type { AgentAccount, AgentLogins, SignInSaid } from '@openagt/agent-driver'
 
 // Adding an account and taking one off: a name first, then the person signs in to the account being
 // added. How is the agent's own (`RunAgent.accounts`): Claude Code makes a login that lasts a year;

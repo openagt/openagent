@@ -7,7 +7,7 @@ import { ROUTE_PATH, type AppContext, type AppRoute, type AppStart, type AppStop
 import { COMMAND_NAME } from './cli.js'
 import { HOOK_NAMES, MODULE_NAME, type HookName, type ModuleDefinition } from './module.js'
 import type { ProjectRef } from './project.js'
-import type { RunAgent } from './agent.js'
+import type { RunAgent } from '@openagt/agent-driver'
 import type { RunHost, RunOptions } from './run.js'
 import { enabledSetting, ownEnabledSetting, SETTING_SCOPES, settingsIn, type Setting, type Settings } from './settings.js'
 

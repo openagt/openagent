@@ -1,4 +1,4 @@
-import type { By } from '@openagt/hooks'
+import type { By } from '@openagt/agent-driver'
 
 // Who did something to a session, as its page and the terminal say it: node-free, so the
 // dashboard's bundle and the server share one copy.

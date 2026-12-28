@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { AccountRotation } from '@openagt/hooks'
+import type { AccountRotation } from '@openagt/agent-driver'
 import { CodexDriver, type CodexDriverOptions } from './codex.js'
 import module, { codexAgent } from './module.js'
 

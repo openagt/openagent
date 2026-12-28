@@ -1,7 +1,7 @@
 import { existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, rmSync, symlinkSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { isAbsolute, join, relative, resolve } from 'node:path'
-import type { AgentAccount } from '@openagt/hooks'
+import type { AgentAccount } from '@openagt/agent-driver'
 
 // The Claude accounts runs may use (`@openagt/agent-driver` keeps the list): the person's own
 // login, which Claude Code keeps (the Mac's Keychain, else its own login file), and the ones added

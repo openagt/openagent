@@ -2,8 +2,8 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, isAbsolute, join, relative, sep } from 'node:path'
-import { parse as parseYaml } from 'yaml'
-import type { DriverEvent, GivenItem } from '@openagt/hooks'
+import type { DriverEvent, GivenItem } from './agent.js'
+import { frontMatterValue } from './front-matter.js'
 import { keepSkillFile } from './skill-files.js'
 
 /** What an agent's program says it loaded for a conversation: its instruction files, its MCP servers, and its skills, each with its description or with the `SKILL.md` that says it. */
@@ -163,19 +163,14 @@ function committed(globs: readonly string[], cwd: string): string[] {
 function readLater(path: string, cwd: string): string[] {
   const folder = dirname(path).replace(/(^|\/)\.claude(\/rules(\/.*)?)?$/, '')
   if (folder !== '' && folder !== '.') return [`agent reads it only if working inside \`${folder}/\``]
-  const only = [frontMatterOf(join(cwd, path))['paths']].flat().filter(glob => typeof glob === 'string')
+  const only = [frontMatterValue(textOf(join(cwd, path)) ?? '', 'paths') ?? []].flat()
   return only.length > 0 ? [`agent reads it only if working ${only.every(glob => glob.endsWith('/')) ? 'inside' : 'on'} ${only.map(glob => `\`${glob}\``).join(' or ')}`] : []
 }
 
 /** The description a `SKILL.md`, `text`, gives its skill. */
 function descriptionIn(text: string): string | undefined {
-  const description = frontMatter(text)['description']
+  const description = frontMatterValue(text, 'description')
   return typeof description === 'string' ? description : undefined
-}
-
-/** The front matter of a Markdown file; empty for one that cannot be read. */
-function frontMatterOf(path: string): Record<string, unknown> {
-  return frontMatter(textOf(path) ?? '')
 }
 
 /** What a file says; undefined for one that cannot be read. */
@@ -188,17 +183,5 @@ function attempt<T>(read: () => T): T | undefined {
     return read()
   } catch {
     return undefined
-  }
-}
-
-/** The YAML front matter of a markdown file as a map; none, or one that does not parse, is empty. */
-function frontMatter(text: string): Record<string, unknown> {
-  const match = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)
-  if (!match) return {}
-  try {
-    const data: unknown = parseYaml(match[1]!)
-    return data && typeof data === 'object' && !Array.isArray(data) ? (data as Record<string, unknown>) : {}
-  } catch {
-    return {}
   }
 }

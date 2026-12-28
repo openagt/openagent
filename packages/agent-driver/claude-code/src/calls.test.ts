@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { saidCall } from '@openagt/hooks'
+import { saidCall } from '@openagt/agent-driver'
 import { CLAUDE_CODE_CALLS } from './calls.js'
 
 const said = (label: string, detail?: string) => saidCall(CLAUDE_CODE_CALLS, label, detail)

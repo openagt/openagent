@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { quotaLeft, usePolled, type ModuleHost } from '@openagt/ui/module'
-import type { UsageWindow } from '@openagt/hooks'
+import type { UsageWindow } from '@openagt/agent-driver/browser'
 import { server } from './reads.js'
 import { useReadingAgain } from './reading-again.js'
 

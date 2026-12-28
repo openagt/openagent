@@ -1,7 +1,7 @@
 import type { AppAttention, AppLifecycle, AppRoute } from './app.js'
 import type { AppUninstall, CliCommand } from './cli.js'
 import type { ProjectRef } from './project.js'
-import type { RunAgent } from './agent.js'
+import type { RunAgent } from '@openagt/agent-driver'
 import type { RunHost } from './run.js'
 import type { SettingScope } from './settings.js'
 
