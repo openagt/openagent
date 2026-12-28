@@ -9,7 +9,9 @@
 // 3. `npm trust github` connects each package not connected yet to the release workflow.
 // 4. Once npm lists the placeholders, the release workflow runs: npm drops a new connection that
 //    publishes nothing within 2 days. This ends once npm shows the packages of step 3 as published by
-//    it: the rest of the release takes minutes more, and goes on without it (#3029).
+//    it: the rest of the release takes minutes more, and goes on without it (#3029). A package that the
+//    newest commit CI passed does not have yet, such as one merged minutes ago, is not waited for: that
+//    release cannot publish it, and the one after CI's next pass on main does, by itself (#3211).
 //
 // npm asks for 2FA at the first call that needs it and offers to skip it for the next 5 minutes:
 // accept, and the rest of the run asks for nothing more. For that, every call is the same npm, run
@@ -25,7 +27,7 @@ import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { LISTING_TIMEOUT_MS, MAIN_PACKAGE, REGISTRY, RELEASE_WORKFLOW, isReleaseWorkflow, packument, publicPackages, publishedByRelease, repositoryOf, waitUntil } from './release.mjs'
+import { LISTING_TIMEOUT_MS, MAIN_PACKAGE, REGISTRY, RELEASE_WORKFLOW, isReleasedFrom, isReleaseWorkflow, packument, pick, publicPackages, publishedByRelease, repositoryOf, waitUntil } from './release.mjs'
 
 /** `npm trust` came with npm 11.15.0. */
 const NPM_TRUST = [11, 15, 0]
@@ -110,6 +112,21 @@ export async function waitForRelease(packages, { published, runEnded, ...options
     left = await waitUntil(left, published, { ...options, timeoutMs: ended ? LISTING_TIMEOUT_MS : RUN_CHECK_MS })
   }
   return left
+}
+
+/**
+ * What to tell of `packages`, connected but not in `commit`, the newest commit of main that CI passed:
+ * what publishes them, and how CI went on main's newest commit, `head` (`headCi`, see `pick`).
+ */
+export function laterNotice(packages, { commit, head, headCi }) {
+  const names = packages.map(pkg => pkg.name).join(', ')
+  return (
+    `Connected, and published later: ${names}.\n` +
+    `A release publishes the newest commit of main that CI passed, now ${commit.slice(0, 9)}, which does not have ${packages.length === 1 ? 'it' : 'them'} yet.\n` +
+    `Once CI passes on a commit of main that does, a release starts by itself: there is nothing to run.\n` +
+    `CI on main's newest commit, ${head.slice(0, 9)}: ${headCi.state}${headCi.url ? `, ${headCi.url}` : ''}\n` +
+    `npm drops a connection that publishes nothing within 2 days: if CI has not passed by then, run this again.`
+  )
 }
 
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms))
@@ -201,6 +218,14 @@ async function main(scratch) {
   if (unlisted.length > 0) {
     throw new Error(`Not listed by npm after ${LISTING_TIMEOUT_MS / 60_000} minutes: ${unlisted.map(pkg => pkg.name).join(', ')}. Run this again.`)
   }
+  // The maintainer's checkout may be behind main, or on another branch.
+  execFileSync('git', ['fetch', '--quiet', `https://github.com/${repo}.git`, 'main'], { cwd: root, stdio: 'inherit' })
+  const picked = await pick(root, { main: 'FETCH_HEAD', always: true, repo })
+  const released = toConnect.filter(pkg => isReleasedFrom(root, picked.commit, pkg))
+  const later = toConnect.filter(pkg => !released.includes(pkg))
+  if (later.length > 0) console.log(`\n${laterNotice(later, picked)}`)
+  if (released.length === 0) return
+
   console.log(`\nRunning ${RELEASE_WORKFLOW}: each new connection must publish within 2 days, or npm drops it.`)
   const since = new Date(Date.now() - 60_000).toISOString()
   execFileSync('gh', ['workflow', 'run', RELEASE_WORKFLOW, '--repo', repo, '--ref', 'main'], { stdio: 'inherit' })
@@ -214,8 +239,8 @@ async function main(scratch) {
   }
   if (!run) throw new Error(`The run of ${RELEASE_WORKFLOW} did not show up: see https://github.com/${repo}/actions`)
   const url = `https://github.com/${repo}/actions/runs/${run.databaseId}`
-  console.log(`\nWaiting for the release to publish ${toConnect.map(pkg => pkg.name).join(', ')}: ${url}`)
-  const notPublished = await waitForRelease(toConnect, {
+  console.log(`\nWaiting for the release to publish ${released.map(pkg => pkg.name).join(', ')}: ${url}`)
+  const notPublished = await waitForRelease(released, {
     published: async pkg => {
       try {
         return await publishedByRelease(await packument(pkg.name), repo)
@@ -237,7 +262,7 @@ async function main(scratch) {
   if (notPublished.length > 0) {
     throw new Error(`Not published by ${RELEASE_WORKFLOW} ${LISTING_TIMEOUT_MS / 60_000} minutes after the release ended: ${notPublished.map(pkg => pkg.name).join(', ')}. Run this again within 2 days.`)
   }
-  console.log(`\nEvery package is published by ${RELEASE_WORKFLOW}. If the release still runs, it goes on by itself: ${url}`)
+  console.log(`\nPublished by ${RELEASE_WORKFLOW}: ${released.map(pkg => pkg.name).join(', ')}. If the release still runs, it goes on by itself: ${url}`)
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {

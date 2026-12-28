@@ -199,8 +199,12 @@ export function commitToRelease({ mainCommits, passed, released, always }) {
 const PICK_COMMITS = 200
 const PICK_CI_RUNS = 100
 
-/** The commit of main, checked out at `root`, that this run releases (see `commitToRelease`), `null` when there is none. */
-async function pick(root, { always, repo, justPassed }) {
+/**
+ * What a run releases: `commit`, the commit of `main` (a revision of the repository at `root`) that
+ * `commitToRelease` picks, `null` when there is none; with `latest`, npm's latest version, `head`, main's
+ * newest commit, and `headCi`, how its CI went (`state`, and `url`, the run's page, when it has a run).
+ */
+export async function pick(root, { main, always, repo, justPassed }) {
   const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim()
   const ciRuns = (...args) =>
     JSON.parse(execFileSync('gh', ['run', 'list', '--repo', repo, '--workflow', 'ci.yml', '--branch', 'main', '--event', 'push', ...args], { encoding: 'utf8' }))
@@ -208,22 +212,31 @@ async function pick(root, { always, repo, justPassed }) {
   const info = await packument(MAIN_PACKAGE)
   const latest = info?.['dist-tags']?.latest
   const released = releasedCommit(root, info)
-  const mainCommits = git('rev-list', '--first-parent', '-n', String(PICK_COMMITS), 'HEAD').split('\n')
+  const mainCommits = git('rev-list', '--first-parent', '-n', String(PICK_COMMITS), main).split('\n')
   const passed = new Set(ciRuns('--status', 'success', '--limit', String(PICK_CI_RUNS), '--json', 'headSha').map(run => run.headSha))
   // GitHub's list of runs may not show yet the CI run whose end started this one.
   if (justPassed) passed.add(justPassed)
 
   const commit = commitToRelease({ mainCommits, passed, released, always })
-  if (commit === null) {
-    if (always) throw new Error(`CI passed on none of main's last ${PICK_COMMITS} commits: only a commit CI passed is released.`)
-    say(`Nothing to release: no commit of main newer than ${latest === undefined ? 'the last release' : `v${latest}`} passed CI.`)
-    return null
-  }
+  if (commit === null && always) throw new Error(`CI passed on none of main's last ${PICK_COMMITS} commits: only a commit CI passed is released.`)
   const [head] = mainCommits
-  const [headRun] = ciRuns('--commit', head, '--limit', '1', '--json', 'status,conclusion')
-  const headState = commit === head ? 'success' : headRun?.conclusion || headRun?.status || 'not run'
-  say(`Releasing ${commit}, the newest commit of main that CI passed (main's head: ${head}, its CI: ${headState}).`)
-  return commit
+  const [headRun] = ciRuns('--commit', head, '--limit', '1', '--json', 'status,conclusion,url')
+  const state = commit === head ? 'success' : headRun?.conclusion || headRun?.status || 'not run'
+  return { commit, latest, head, headCi: { state, url: headRun?.url } }
+}
+
+/**
+ * Whether a release of `commit` publishes `pkg`, one of the public packages of the checkout at `root`:
+ * whether the commit has it, public, in the same folder.
+ */
+export function isReleasedFrom(root, commit, pkg) {
+  let manifest
+  try {
+    manifest = JSON.parse(execFileSync('git', ['show', `${commit}:${relative(root, pkg.dir)}/package.json`], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }))
+  } catch {
+    return false
+  }
+  return manifest.name === pkg.name && !manifest.private
 }
 
 /** Prints `line`, on the run's page too. */
@@ -356,7 +369,13 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
   }
   try {
     if (process.argv[2] === 'pick') {
-      output('sha', await pick(root, { always, repo: env.GITHUB_REPOSITORY, justPassed: env.JUST_PASSED }))
+      const { commit, latest, head, headCi } = await pick(root, { main: 'HEAD', always, repo: env.GITHUB_REPOSITORY, justPassed: env.JUST_PASSED })
+      say(
+        commit === null
+          ? `Nothing to release: no commit of main newer than ${latest === undefined ? 'the last release' : `v${latest}`} passed CI.`
+          : `Releasing ${commit}, the newest commit of main that CI passed (main's head: ${head}, its CI: ${headCi.state}).`,
+      )
+      output('sha', commit)
     } else {
       const version = await release(root, { always })
       say(version === null ? 'Published nothing: nothing a package ships changed since the last release.' : `Published v${version}.`)
