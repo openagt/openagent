@@ -1,13 +1,11 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { PassThrough, Readable, Writable } from 'node:stream'
-import { restartOf, restartedPrompt } from '@openagt/hooks'
 import { type SpawnLike, type SpawnedProcess, FOR_RESTART } from '@openagt/agent-driver'
 import { ClaudeCodeDriver } from './claude-code.js'
 
 // An OpenAgent restart ends a Claude Code turn idle on a command in the background, and the command
-// with it: the turn names that command as cut off, so the line that resumes the run (and the chat's
-// note of it) says it.
+// with it: the turn names that command as cut off, for whoever resumes the session to say it.
 
 /**
  * A fake `claude` whose agent runs a command in the background and idles on it, as Claude Code
@@ -63,7 +61,7 @@ function claudeIdleOnACommand(idle: () => void, seen: { requests: unknown[]; kil
   }
 }
 
-test('a restart while the agent idles on a command in the background ends the command and the turn at once, and names the command as cut off, for the line that resumes the run', async () => {
+test('a restart while the agent idles on a command in the background ends the command and the turn at once, and names the command as cut off', async () => {
   const stop = new AbortController()
   const seen = { requests: [] as unknown[], killed: false }
   const driver = new ClaudeCodeDriver({ spawn: claudeIdleOnACommand(() => stop.abort(FOR_RESTART), seen) })
@@ -75,5 +73,4 @@ test('a restart while the agent idles on a command in the background ends the co
   assert.equal(seen.killed, false, 'the CLI exited on its own, not killed after the grace')
   assert.ok(Date.now() - started < 5_000, `ended in ${Date.now() - started} ms`)
   assert.deepEqual(turn.cutOff, ['sleep 150 && echo finished'])
-  assert.deepEqual(restartOf(restartedPrompt(turn.cutOff ?? []))?.cutOff, ['sleep 150 && echo finished'])
 })

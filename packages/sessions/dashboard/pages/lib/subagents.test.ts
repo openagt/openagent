@@ -1,4 +1,4 @@
-import type { RunEvent } from '@openagt/hooks'
+import type { RunEvent } from '../../../src/log/run-event.js'
 import { describe, expect, test } from 'vitest'
 import { arrange, callRow, callSubagents, subagentRows, subagentStarts, subagentWait, subagentEvents, subagentSteps, type SubagentRow } from './subagents.js'
 

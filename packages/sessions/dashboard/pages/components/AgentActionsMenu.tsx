@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import type { RunEvent } from '@openagt/hooks'
+import type { RunEvent } from '../../../src/log/run-event.js'
 import { buttonVariants, cn, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@openagt/ui/module'
 import { sessionInfo } from '../../../src/log/facts.js'
 import { RevealedTitle, useSessionMenu } from '@openagt/sessions/parts'

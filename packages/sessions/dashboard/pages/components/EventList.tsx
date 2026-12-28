@@ -1,4 +1,4 @@
-import type { ChoiceRequest, RunEvent } from '@openagt/hooks'
+import type { ChoiceRequest, RunEvent } from '../../../src/log/run-event.js'
 import { STOPPED_ACT } from '../../../src/stopped.js'
 import { type By, type QuestionAnswered, answeredQuestion } from '@openagt/agent-driver/browser'
 import { Linked, blocksShownElsewhere, cn, formatAge, useMountedModules, useOptionsAt, usePreferences, useViewsAt, withoutBlocks } from '@openagt/ui/module'

@@ -14,7 +14,7 @@ import { readPersonal } from './config.js'
 import { runProfile, type SessionPicks } from './profile.js'
 import { gitHostEnv, hasGitHost } from './git-host.js'
 import type { RunDeps } from './leg.js'
-import { namedAtStart, resumeRun, runCommand, runIdFrom, type RunOutcome, type RunRequest } from './run.js'
+import { namedAtStart, resumeRun, runCommand, runIdFrom, type RunResult, type RunRequest } from './run.js'
 import { NAME_FILE_ENV, askName } from './title.js'
 import { readRunLine } from './run-line.js'
 import { publishChange, runnerMark, type NO_PUBLISH, type Publish } from './records.js'
@@ -330,7 +330,7 @@ export interface ProjectRun extends RunRequest {
  * id here and marks itself. The model is the
  * one given; none given, the coding agent starts on its own default.
  */
-export async function runProject(repo: string, opts: ProjectRun, deps: Partial<Pick<RunDeps, 'modules' | 'github'>> = {}): Promise<RunOutcome> {
+export async function runProject(repo: string, opts: ProjectRun, deps: Partial<Pick<RunDeps, 'modules' | 'github'>> = {}): Promise<RunResult> {
   const modules = deps.modules ?? (await distributionModules())
   // What the run is asked, its start, its profile and its log go on to it as they are; the rest is read here.
   const { id: given, mark, driver, gitAccount, picks = {}, caller, repos: picked, ...rest } = opts
@@ -380,7 +380,7 @@ export async function resumeProject(
   repo: string,
   opts: SpawnedResume & { log?: (line: string) => void },
   deps: { driverFor?: typeof driverFor } & Partial<Pick<RunDeps, 'modules' | 'github'>> = {},
-): Promise<RunOutcome> {
+): Promise<RunResult> {
   const modules = deps.modules ?? (await distributionModules())
   const card = await findRun(repo, opts.id)
   const agent = await codingAgent(card?.driver, modules)

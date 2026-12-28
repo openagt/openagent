@@ -1,5 +1,5 @@
 import { homedir } from 'node:os'
-import { noreplyEmail, readTeam, teamPath, type RunContext, type TeamCaller } from '@openagt/hooks'
+import { noreplyEmail, readTeam, teamPath, type TeamCaller } from '@openagt/hooks'
 import { nodeGitRunner } from '@openagt/git-branches'
 
 /**
@@ -47,10 +47,9 @@ export async function personOfRun(caller: TeamCaller | undefined, dir: string, s
   return as && { who: 'the person at this computer', as }
 }
 
-/** Tell the agent to name the humans: only a run that commits as an account of OpenAgent's; any other's commits are the person's own. */
-export async function nameHumans(ctx: RunContext): Promise<void> {
-  if (ctx.facts.github?.account === undefined) return
-  ctx.context.push({ text: coAuthorsLine(await personOfRun(ctx.options.caller, ctx.project?.dir ?? homedir())) })
+/** What the agent of a run in `dir` for `caller` is told of naming the humans: only a run that commits as an account of OpenAgent's; any other's commits are the person's own. */
+export async function humansLine(caller: TeamCaller | undefined, dir: string = homedir()): Promise<string> {
+  return coAuthorsLine(await personOfRun(caller, dir))
 }
 
 const teamIsOn = async (): Promise<boolean> => (await readTeam(teamPath(process.env))).on

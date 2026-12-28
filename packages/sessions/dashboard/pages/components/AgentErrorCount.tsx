@@ -1,5 +1,5 @@
 import { TriangleAlert } from 'lucide-react'
-import type { RunEvent } from '@openagt/hooks'
+import type { RunEvent } from '../../../src/log/run-event.js'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@openagt/ui/module'
 import { agentErrors, type AgentError } from '../../../src/log/facts.js'
 import { agentOutcome, currentAgentEvents } from '../lib/live-state.js'

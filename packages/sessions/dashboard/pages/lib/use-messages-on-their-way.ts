@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type MutableRefObject } from 'react'
-import type { RunEvent } from '@openagt/hooks'
+import type { RunEvent } from '../../../src/log/run-event.js'
 import { keepSending, keepWaiting, keptSending, keptWaiting, onKeptWaiting, useAction } from '@openagt/ui/module'
 import { isPrompt } from '../../../src/log/log-window.js'
 import type { GiveBack, QueuedMessage } from '../components/AgentComposer.js'

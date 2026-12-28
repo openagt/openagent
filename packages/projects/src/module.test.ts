@@ -4,32 +4,26 @@ import { execFileSync } from 'node:child_process'
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createHooks, PROJECTS, type RunContext } from '@openagt/hooks'
+import { createHooks, PROJECTS } from '@openagt/hooks'
 import { fakeApp, memorySettings, memoryStore } from '@openagt/hooks/testing'
 import { findBeside } from './beside.js'
-import { copiesLine, repositoryHere, tellCopies } from './in-run.js'
+import { copiesLine, repositoryHere } from './in-run.js'
 import projectsModule from './module.js'
 import { gitignorePath, openagentGitignore } from './openagent-gitignore.js'
 
 // The package's part of a run, the module's "No project yet", and the folder `openagent` was typed in
 // as the app hands it over.
 
-/** A run's context as far as these steps read it. */
-function run(over: Partial<RunContext>): RunContext {
-  return { settings: memorySettings(), facts: {}, context: [], ...over } as unknown as RunContext
-}
-
 test("a run's project must hold its repository: one listed and not cloned yet says so, and a folder with none says it holds none", async () => {
   const dir = await realpath(await mkdtemp(join(tmpdir(), 'projects-clone-')))
   const settings = memorySettings()
   try {
     const project = { id: 'shop-1', name: 'shop', dir }
-    await assert.rejects(repositoryHere(run({ project, settings })), { message: `${dir} holds no repository.` })
+    await assert.rejects(repositoryHere(project, settings), { message: `${dir} holds no repository.` })
     await settings.set(PROJECTS, [{ id: 'shop-1', path: dir, addedAt: '2026-11-01T00:00:00.000Z' }])
-    await assert.rejects(repositoryHere(run({ project, settings })), { message: `shop is not cloned on this computer yet: start the run once its clone has landed in ${dir}.` })
+    await assert.rejects(repositoryHere(project, settings), { message: `shop is not cloned on this computer yet: start the run once its clone has landed in ${dir}.` })
     execFileSync('git', ['init', '-q'], { cwd: dir })
-    await repositoryHere(run({ project, settings }))
-    await repositoryHere(run({}))
+    await repositoryHere(project, settings)
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
@@ -51,32 +45,19 @@ test("a session of a project is handed the folders of the repos the project adds
     found: async () => [{ path: '/work/shop', url: 'https://github.com/me/shop.git' }, { path: '/elsewhere/lib', url: 'https://github.com/me/lib.git' }, { path: '/home/me/docs', url: 'git@github.com:Me/Docs.git' }, { path: '/home/me/notes' }],
     clone: async (address: string, access: { env: Record<string, string> }) => (cloned.push({ address, env: access.env }), { ok: true as const, path: `/home/me/projects/${address.split('/').pop()}`, cloned: true }),
   }
-  const ctx = run({ project, settings, env: { GIT_CONFIG_COUNT: '0' } })
-  await findBeside(ctx, beside)
-  assert.deepEqual(ctx.facts.projects, { beside: ['/work/lib', '/home/me/docs', '/home/me/projects/vike'] }, "in the project's order")
+  assert.deepEqual(await findBeside(project, { settings, env: { GIT_CONFIG_COUNT: '0' } }, beside), ['/work/lib', '/home/me/docs', '/home/me/projects/vike'], "in the project's order")
   assert.deepEqual(cloned, [{ address: 'github.com/vikejs/vike', env: { GIT_CONFIG_COUNT: '0' } }])
 
-  // A repo that cannot be cloned refuses the run, saying which; a project that adds none, or no project, is handed nothing.
+  // A repo that cannot be cloned refuses the run, saying which; a project that adds none is handed nothing.
   const refused = { ...beside, clone: async () => ({ ok: false as const, error: 'no account can read it' }) }
-  await assert.rejects(findBeside(run({ project, settings, env: {} }), refused), { message: 'github.com/vikejs/vike, a repo this project adds beside its own, could not be cloned to this computer: no account can read it' })
-  for (const none of [run({ project: { id: 'lib-1', name: 'lib', dir: '/work/lib' }, settings, env: {} }), run({ settings, env: {} })]) {
-    await findBeside(none, beside)
-    assert.deepEqual(none.facts, {})
-  }
+  await assert.rejects(findBeside(project, { settings, env: {} }, refused), { message: 'github.com/vikejs/vike, a repo this project adds beside its own, could not be cloned to this computer: no account can read it' })
+  assert.deepEqual(await findBeside({ id: 'lib-1', dir: '/work/lib' }, { settings, env: {} }, beside), [])
 })
 
-test("the agent is told where the copies of its repos made for this start are, in a project; with none made, or no project, nothing", async () => {
-  const project = { id: 'app-1', name: 'app', dir: '/repos/app' }
-  const made = [{ name: 'lib', from: '/repos/lib' }]
-  const facts = (copied: typeof made) => ({ 'git-branches': { copies: { folder: '/sessions/s1', branch: 'agent-s1', made: copied } } }) as unknown as RunContext['facts']
-  const ctx = run({ project, facts: facts(made) })
-  tellCopies(ctx)
-  assert.deepEqual(ctx.context, [{ text: 'Context: this session has its own copy of a repo, on the branch agent-s1: /sessions/s1/lib (copied from /repos/lib). Read and change it there, not in the folder copied from.' }])
-  for (const none of [run({ project, facts: facts([]) }), run({ facts: facts(made) }), run({ project })]) {
-    tellCopies(none)
-    assert.deepEqual(none.context, [])
-  }
-  assert.match(copiesLine('/s', 'agent-x', [...made, { name: 'web', from: '/repos/web' }]), /copies of repos, on the branch agent-x: \/s\/lib \(copied from \/repos\/lib\), \/s\/web \(copied from \/repos\/web\)\. Read and change them there, not in the folders copied from\.$/)
+test('what the agent is told of the copies of its repos: where each is, on which branch, and where it came from', () => {
+  const lib = { name: 'lib', from: '/repos/lib' }
+  assert.equal(copiesLine({ folder: '/sessions/s1', branch: 'agent-s1', made: [lib] }), 'Context: this session has its own copy of a repo, on the branch agent-s1: /sessions/s1/lib (copied from /repos/lib). Read and change it there, not in the folder copied from.')
+  assert.match(copiesLine({ folder: '/s', branch: 'agent-x', made: [lib, { name: 'web', from: '/repos/web' }] }), /copies of repos, on the branch agent-x: \/s\/lib \(copied from \/repos\/lib\), \/s\/web \(copied from \/repos\/web\)\. Read and change them there, not in the folders copied from\.$/)
 })
 
 test('"Add your first project" is asked about this computer while the list is empty, and not on a project\'s page', async () => {

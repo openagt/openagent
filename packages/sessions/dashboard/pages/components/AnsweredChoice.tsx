@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Check } from 'lucide-react'
-import type { ChoiceRequest } from '@openagt/hooks'
+import type { ChoiceRequest } from '../../../src/log/run-event.js'
 import { cn } from '@openagt/ui/module'
 import { pickedIds } from '../../../src/log/open-choices.js'
 

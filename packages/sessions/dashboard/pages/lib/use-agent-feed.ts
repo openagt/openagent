@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { RunEvent } from '@openagt/hooks'
+import type { RunEvent } from '../../../src/log/run-event.js'
 import { useLoaded } from '@openagt/ui/module'
 import { reachingBack, type LogWindow } from '../../../src/log/log-window.js'
 import { agentLogKey, readAgentLogAhead } from '@openagt/sessions/parts'

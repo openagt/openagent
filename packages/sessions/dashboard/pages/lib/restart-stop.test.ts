@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest'
-import { restartedPrompt, type RunEvent } from '@openagt/hooks'
+import { restartedPrompt } from '../../../src/log/go-on.js'
+import type { RunEvent } from '../../../src/log/run-event.js'
 import { restartEnded, restartSaid, restartStops, restartTitle, wentOnFrom, type RestartStop } from './restart-stop.js'
 
 /** What a session paused by an update was told, in the logs of when updates paused them (until #3244). */

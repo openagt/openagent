@@ -1,4 +1,5 @@
-import { restartOf, type RunEvent } from '@openagt/hooks'
+import { restartOf } from '../../../src/log/go-on.js'
+import type { RunEvent } from '../../../src/log/run-event.js'
 import { formatElapsed } from '@openagt/ui/module'
 import { isPrompt } from '../../../src/log/log-window.js'
 

@@ -1,4 +1,5 @@
-import { callerEnv, defineModule, OPENAGENT_DIR, PROJECTS, readTeam, sessionsHome, teammateOf, teamPath, type AppContext, type AppLifecycle, type RunContext, type TeamCaller } from '@openagt/hooks'
+import { callerEnv, defineModule, OPENAGENT_DIR, PROJECTS, readTeam, sessionsHome, teammateOf, teamPath, type AppContext, type AppLifecycle, type TeamCaller } from '@openagt/hooks'
+import type { RunContext } from '@openagt/sessions/plugin'
 import { dashboardUrl } from '@openagt/hooks/secure-address'
 import { mkdir } from 'node:fs/promises'
 import { homedir, hostname } from 'node:os'

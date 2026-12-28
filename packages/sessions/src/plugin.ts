@@ -1,7 +1,7 @@
 // `@openagt/sessions/plugin`: what a plugin takes part in a session with (#3194). Types only, so a
 // plugin's module loads nothing of sessions.
-import type { RunAgent } from '@openagt/agent-driver'
-import type { RunContext } from '@openagt/hooks'
+import type { By, Question, RunAgent, ToldPart } from '@openagt/agent-driver'
+import type { ProjectRef, Publish, RunFacts, RunOptions, Settings } from '@openagt/hooks'
 
 /**
  * What a plugin gives sessions, and what it does in every one it is on for (#3220): `defineModule<SessionPlugin>({ ..., sessions: { beforeAgent } })`.
@@ -22,4 +22,77 @@ export interface SessionPlugin {
     /** The session is over, however it ended. Its record is saved, and its checkout reclaimed. */
     end?(ctx: RunContext): void | Promise<void>
   }
+}
+
+/**
+ * What a run's steps share, from the first to the last: what one step sets, the next reads (the
+ * skills step links into the worktree the workspace step made).
+ */
+export interface RunContext {
+  readonly id: string
+  /** The project the run is in; none for a session with no project. */
+  readonly project?: ProjectRef
+  /** What the person asked: the run's first prompt, also on a resume, which brings its own (`resume`). */
+  readonly prompt: string
+  /** What the run was started for, as whoever started it named it (`run --for`): a thread on the git host, by its address. */
+  readonly for?: string
+  readonly options: RunOptions
+  /** What a resume brings; none on the run's first start. */
+  readonly resume?: RunInput
+  /** The folder the agent works in, once the run's checkout is made. */
+  workspace?: string
+  /** What the steps before the agent starts tell it: handed over with the first prompt the run's process sends, after an empty line each. A step gives the text; sessions says the plugin it is of. */
+  readonly context: ToldPart[]
+  /**
+   * Variables the run works with, such as those of the account it works as at its git
+   * host. Its agent's environment gets them, and so does the run's own git (its checkout's
+   * fetch, its record's push).
+   */
+  readonly env: Record<string, string>
+  /** What each module found out about the run (github's pull request, git-branches' branch): kept on its record. */
+  readonly facts: RunFacts
+  /**
+   * How the run asks the person, set before the agent starts by the module that asks (ask): a turn
+   * that ends on a question then ends the run `waiting`, its question waiting for the answer that
+   * resumes it. Without it, a turn that asks just ends the run: the person replies with a message.
+   */
+  asking?: RunAsking
+  /** How the run ended: set by the agent's turns, read by the finishing steps. */
+  outcome?: RunOutcome
+  /** Aborted when the run is asked to stop. */
+  readonly signal: AbortSignal
+  readonly settings: Settings
+}
+
+/** How a run asks the person: what the module that asks set on its context (`RunContext.asking`). */
+export interface RunAsking {
+  /**
+   * The question a turn's last message ends on, written the module's way (ask's `await-choices`
+   * block); none for a message that asks nothing. A question the agent asked with a tool of its
+   * own is the turn's already.
+   */
+  questionIn(text: string): Question | undefined
+}
+
+/**
+ * How a run ended, as its finishing steps read it: one that waits, waits on the question its last
+ * turn asked; one paused, for an OpenAgent restart (#2452), goes on by itself once OpenAgent is back,
+ * in the checkout it keeps.
+ */
+export type RunOutcome = { status: 'done' | 'stopped' | 'paused' } | { status: 'waiting'; question: string } | { status: 'failed'; error: string }
+
+/** What a run resumes with: a message, or the answer to the question it stopped on. */
+export interface RunInput {
+  text?: string
+  answer?: string
+  /** Who said it: a person, or OpenAgent itself ({@link InboxLine}'s `by`). */
+  by?: By
+  /** With a message: how far the run takes its work from it on, when the person changed it: a level, or `nothing`. */
+  publish?: Publish | 'nothing'
+  /** With a message: the images it goes with, by the names this computer keeps them under ({@link DriverPromptOptions.images}). */
+  images?: string[]
+  /** With a message: the files it goes with, by the names this computer keeps them under ({@link DriverPromptOptions.files}). */
+  files?: string[]
+  /** With a message: the repos it gives the session, by their folders, each copied into the session's folder before the run goes on. */
+  repos?: string[]
 }

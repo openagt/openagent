@@ -749,7 +749,7 @@ export interface OptionPlaces {
   /**
    * Where the images, or the files of any other kind (a PDF, a Zip), a message goes with are kept:
    * what the message box's attach button, a drop and a paste take, a tile each in the box and in the
-   * chat, and a run is handed by the names they are kept under (`RunInput.images`, `RunInput.files`:
+   * chat, and a run is handed by the names they are kept under (sessions' `RunInput.images`, `RunInput.files`:
    * a file's is `<sha256>/<file name>`). The first module's that keeps images (`images`), and the
    * first's that keeps files; with none of a kind, a box takes none of it.
    */

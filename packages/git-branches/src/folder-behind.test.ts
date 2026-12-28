@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { nodeGitRunner } from './git.js'
-import { fakeApp, fakeRun } from '@openagt/hooks/testing'
+import { fakeApp, memorySettings } from '@openagt/hooks/testing'
 import { gitBranchesModule } from './module.js'
 import { makeCheckout } from './in-run.js'
 import { followMerge, originMainRefreshing, readFolderBehind, syncProjectFolder, updateFolder } from './folder-behind.js'
@@ -248,9 +248,8 @@ test('starting a session fetches main and fast-forwards the project folder too',
   const { folder, merge, cleanup } = await project()
   try {
     await merge(1)
-    const run = fakeRun({ id: 'run1', project: { id: 'p', name: 'project', dir: folder } })
-    await makeCheckout(run, git)
-    assert.equal(await readFile(join(run.workspace!, 'merged-1.md'), 'utf8'), 'merged\n')
+    const { workspace } = await makeCheckout({ id: 'run1', project: { id: 'p', dir: folder }, settings: memorySettings() }, git)
+    assert.equal(await readFile(join(workspace, 'merged-1.md'), 'utf8'), 'merged\n')
     assert.equal(await readFile(join(folder, 'merged-1.md'), 'utf8'), 'merged\n')
   } finally {
     await cleanup()

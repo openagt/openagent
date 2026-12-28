@@ -1,4 +1,5 @@
-import { limitGoOn, limitWindowWords, switchedOf, type RunEvent } from '@openagt/hooks'
+import { limitGoOn, limitWindowWords, switchedOf } from '../../../src/log/go-on.js'
+import type { RunEvent } from '../../../src/log/run-event.js'
 import { isPrompt } from '../../../src/log/log-window.js'
 import type { RowWords } from './row-words.js'
 

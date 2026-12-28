@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { FakeDriver, type FakeDriverSession, isPidAlive, type RunAgent, type AccountRotation, type Driver, type DriverTurn } from '@openagt/agent-driver'
 import { accountsPath, addAccount } from '../accounts/accounts.js'
 import { findRun } from '../record-store.js'
-import { CALLER_ENV, callerFromEnv, defineModule, teamPath, type TeamCaller, PROFILES, settingsIn, type RunContext, type RunOptions } from '@openagt/hooks'
+import { CALLER_ENV, callerFromEnv, defineModule, teamPath, type TeamCaller, PROFILES, settingsIn, type RunOptions } from '@openagt/hooks'
 import { localStore } from '@openagt/local-data'
 import { markerCard, runnerMark, writeMarker } from './records.js'
 import { runCommand } from './run.js'
@@ -16,7 +16,7 @@ import { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_
 import { handDownAgents, removeRepo, testRepo } from './test-repo.js'
 import { fakeGithub, testAgent, testRun } from './run-test-support.js'
 import { NAME_FILE_ENV, TITLE_SYSTEM } from './title.js'
-import type { SessionPlugin } from '../plugin.js'
+import type { RunContext, SessionPlugin } from '../plugin.js'
 
 // The detached start, with the spawn faked: the process asked for, the id answered. The marker is
 // the run's process's to write: pushing it takes seconds, and the page waits on the id.

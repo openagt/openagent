@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process'
-import type { RunOutcome } from '@openagt/hooks'
+import type { RunOutcome } from '@openagt/sessions/plugin'
 
 /**
  * The person's command, run when a run needs them: when it ends waiting on a question, and when it
