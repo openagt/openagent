@@ -2,17 +2,16 @@ import type { AccountAccess } from './account.js'
 import type { AppAttention, AppLifecycle, AppRoute } from './app.js'
 import type { AutomationLimit } from './automation.js'
 import type { AppUninstall, CliCommand } from './cli.js'
+import type { Added } from './hook.js'
 import type { IssueAssignedAgents } from './issue.js'
 import type { ProjectRef } from './project.js'
 import type { PullRequestMerged } from './pull-request.js'
 import type { RunAgent } from './agent.js'
-import type { RunHost, RunSkills, RunStep } from './run.js'
+import type { RunHost, RunSkills } from './run.js'
 import type { SettingScope } from './settings.js'
 
 /** The hooks a module's Node part fills, by name. */
 export interface NodeHooks {
-  /** Its steps of the run pipeline. */
-  'run.step'?: readonly RunStep[]
   /** The coding agents it drives. */
   'run.agent'?: readonly RunAgent[]
   /** The places it runs runs in. */
@@ -41,7 +40,7 @@ export interface NodeHooks {
 
 export type HookName = keyof NodeHooks
 
-export const HOOK_NAMES: readonly HookName[] = ['run.step', 'run.agent', 'run.host', 'run.skills', 'account.access', 'app.lifecycle', 'app.attention', 'app.route', 'automation.limit', 'issue.assignedAgents', 'pullRequest.merged', 'cli.command', 'app.uninstall']
+export const HOOK_NAMES: readonly HookName[] = ['run.agent', 'run.host', 'run.skills', 'account.access', 'app.lifecycle', 'app.attention', 'app.route', 'automation.limit', 'issue.assignedAgents', 'pullRequest.merged', 'cli.command', 'app.uninstall']
 
 /**
  * What makes a module a plugin: an Enabled row, a setting kept per person, per computer or per
@@ -65,6 +64,8 @@ export interface ModuleDefinition {
   /** For a plugin: where its Enabled row is kept. A core module, without it, is always on. */
   plugin?: PluginInfo
   hooks: NodeHooks
+  /** What it adds to other packages, through the hooks they offer: `sessionStep({ ... })` of `@openagt/sessions/plugin`. */
+  adds?: readonly Added[]
 }
 
 /** Type a module's default export: `export default defineModule({ ... })`. */

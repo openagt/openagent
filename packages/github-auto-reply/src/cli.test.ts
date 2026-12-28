@@ -7,6 +7,7 @@ import type { GhRunner } from '@openagt/github'
 import { runCli, USAGE, type CliDeps } from './cli.js'
 import { OWED_ENV, owe, owedForPath, owedPath, readOwed, updateOwed } from './owed.js'
 import { leftArgs, listReplies, seenArgs, workingArgs } from './replies.js'
+import { sessionStep } from '@openagt/sessions/plugin'
 import replies from './module.js'
 import type { RunContext } from '@openagt/hooks'
 
@@ -192,7 +193,7 @@ test("a run started for a thread owes, from its start, the call it was started f
     const told = await listReplies(dir, { gh, host: 'this-box', runs: async () => [], cache: join(dir, 'look.json'), since: '2026-12-06T21:10:00Z', agents: () => ['octo-agent'], calledAs: async () => undefined })
     assert.deepEqual(told.map(one => ('for' in one ? one.for : one.run)), [url])
     // The run starts for it, and takes what waited under the thread's address onto its own list.
-    const [step] = replies.hooks['run.step']!
+    const [step] = sessionStep.of(replies)
     const ctx = { id: 'r23', project: { id: 'p', dir }, for: url, options: {}, env: {}, context: [] } as unknown as RunContext
     await step!.run(ctx)
     assert.equal(ctx.env[OWED_ENV], owedPath(dir, 'r23'))

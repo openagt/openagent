@@ -1,7 +1,8 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { RunOrder, type AttentionItem, type RunQuestion, type WaitingRun } from '@openagt/hooks'
+import { type AttentionItem, type RunQuestion, type WaitingRun } from '@openagt/hooks'
 import { fakeApp, fakeRun } from '@openagt/hooks/testing'
+import { sessionStep } from '@openagt/sessions/plugin'
 import ask, { NEEDS_ANSWER, PERSON_ANSWERS } from './module.js'
 
 // The module: its skill, for an agent with no question tool of its own; its step, which has a run
@@ -19,8 +20,8 @@ test('a plugin kept per project; its skill goes to an agent that has no question
 })
 
 test("its step, before the agent's turns, has the run ask: a message ending on the block is a question", async () => {
-  const [step] = ask.hooks['run.step']!
-  assert.ok(step && step.order < RunOrder.RUN)
+  const [step] = sessionStep.of(ask)
+  assert.ok(step?.at === 'before-agent')
   const ctx = fakeRun()
   await step.run(ctx)
   assert.equal(ctx.asking?.questionIn('Done.'), undefined)
@@ -28,7 +29,7 @@ test("its step, before the agent's turns, has the run ask: a message ending on t
 })
 
 test("its step tells the agent a person answers it: its own program's \"non-interactive\" is not nobody answering; a task that says nobody will answer still stands", async () => {
-  const [step] = ask.hooks['run.step']!
+  const [step] = sessionStep.of(ask)
   const ctx = fakeRun()
   await step!.run(ctx)
   assert.deepEqual(ctx.context, [{ text: PERSON_ANSWERS }])

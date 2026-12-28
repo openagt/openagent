@@ -5,7 +5,6 @@
 // its server part's functions, which the UI part calls, `@openagt/hooks/rpc` (`./rpc.ts`). The
 // conventions every module's command keeps are `@openagt/hooks/command` (`./command.ts`), and a
 // repository's address, read without git for browser-side code too, `@openagt/hooks/repository-address`.
-export { RunOrder } from './order.js'
 export {
   PERSONAL_PARTS,
   isTransientQuotaReason,
@@ -111,7 +110,6 @@ export {
   type RunContext,
   type RunAsking,
   type RunQuestion,
-  type RunStep,
   type RunSkill,
   type SkillArgs,
   type RunSkills,
@@ -137,6 +135,6 @@ export type { AssignedAgents, IssueAssignedAgents } from './issue.js'
 export type { MergedPullRequest, PullRequestMerged, PullRequestMergedArgs } from './pull-request.js'
 export { COMMAND_NAME, type AppUninstall, type CliCommand } from './cli.js'
 export { HOOK_NAMES, MODULE_NAME, defineModule, type NodeHooks, type HookName, type PluginInfo, type ModuleDefinition } from './module.js'
+export { defineHook, type Added, type Hook } from './hook.js'
 export { joinParts, splitParts, type ToldPart, type PartLength } from './told-part.js'
-export { runPipeline, type OrderedStep, type StepError, type PipelineResult } from './pipeline.js'
-export { createHooks, loadModules, loadDistribution, loadHandedDown, distributionItems, packageDirOf, DISTRIBUTION_ENV, type DistributionEntry, type DistributionPackage, type DistributionItem, type HandlerError, type HooksOptions, type GivenSkill, type Hooks } from './loader.js'
+export { createHooks, loadModules, loadDistribution, loadHandedDown, distributionItems, packageDirOf, DISTRIBUTION_ENV, type DistributionEntry, type DistributionPackage, type DistributionItem, type HandlerError, type HooksOptions, type Given, type GivenSkill, type Hooks } from './loader.js'

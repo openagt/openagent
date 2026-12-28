@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { FakeDriver, type FakeDriverSession, isPidAlive } from '@openagt/agent-driver'
 import { accountsPath, addAccount } from '../accounts/accounts.js'
 import { findRun } from '../record-store.js'
-import { CALLER_ENV, callerFromEnv, teamPath, type TeamCaller, PROFILES, RunOrder, settingsIn, type DistributionEntry, type RunContext, type RunAgent, type RunOptions, type AccountRotation, type Driver, type DriverTurn } from '@openagt/hooks'
+import { CALLER_ENV, callerFromEnv, teamPath, type TeamCaller, PROFILES, settingsIn, type RunContext, type RunAgent, type RunOptions, type AccountRotation, type Driver, type DriverTurn } from '@openagt/hooks'
 import { localStore } from '@openagt/local-data'
 import { markerCard, runnerMark, writeMarker } from './records.js'
 import { runCommand } from './run.js'
@@ -14,7 +14,8 @@ import { ACCOUNT_ENV, GIT_ACCOUNT_ENV, detachResume, detachRun, driverFor, ready
 import { lockHolder, runStderrPath } from './run-lock.js'
 import { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV } from './names.js'
 import { handDownAgents, removeRepo, testRepo } from './test-repo.js'
-import { fakeGithub, testAgent, testModules } from './run-test-support.js'
+import { fakeGithub, testAgent, testRun } from './run-test-support.js'
+import { sessionStep } from '../plugin.js'
 import { NAME_FILE_ENV, TITLE_SYSTEM } from './title.js'
 
 // The detached start, with the spawn faked: the process asked for, the id answered. The marker is
@@ -204,14 +205,14 @@ test('a resumed run continues on the tool its record names, and a Codex run with
       addAccount('Dani', 'x', accountsPath('claude'))
       // The computer's own account at GitHub is another one by the time the run resumes.
       const github = fakeGithub({ 'octo-computer': { GH_TOKEN: 'tok-computer' }, 'octo-one': { GH_TOKEN: 'tok-one' } })
-      const modules: DistributionEntry[] = testModules({ github })
-      const first = await runCommand(repo, { prompt: 'Read the docs', driver: codex('Read.'), host: 'this-box', pid: 4242, now: () => NOW, modules, gitAccount: 'octo-one', profile: 'reviewer', pluginsWithout: ['ask'], projectSkills: 'none' })
+      const through = testRun({ github })
+      const first = await runCommand(repo, { prompt: 'Read the docs', driver: codex('Read.'), host: 'this-box', pid: 4242, now: () => NOW, ...through, gitAccount: 'octo-one', profile: 'reviewer', pluginsWithout: ['ask'], projectSkills: 'none' })
       assert.equal(first.status, 'done')
       assert.equal((await findRun(repo, first.id))?.caller?.['profile'], 'reviewer')
       assert.deepEqual((await findRun(repo, first.id))?.caller?.['pluginsWithout'], ['ask'], "the session's picks are on the record")
       assert.equal((await findRun(repo, first.id))?.caller?.['projectSkills'], 'none')
       const asked: string[] = []
-      const second = await resumeProject(repo, { id: first.id, text: 'And the tests?' }, { driverFor: (agent, _id, setup, only) => { asked.push(`${agent.id} ${JSON.stringify(setup)} ${JSON.stringify(only)}`); return codex('Read too.') }, modules })
+      const second = await resumeProject(repo, { id: first.id, text: 'And the tests?' }, { driverFor: (agent, _id, setup, only) => { asked.push(`${agent.id} ${JSON.stringify(setup)} ${JSON.stringify(only)}`); return codex('Read too.') }, ...through })
       assert.equal(second.status, 'done')
       assert.deepEqual(asked, ['codex {"memory":true,"connectors":true,"skills":true} undefined'], "no config on this machine: the run loads the person's setup, on every Codex account this computer has: the profile names only Claude accounts")
       assert.deepEqual(github.workedAs, ['octo-one', 'octo-one'], 'the resume goes on as the account the record names, not whatever the computer\'s pick is by then')
@@ -238,18 +239,18 @@ test("on a machine shared by a team, a continued session has its person's role a
   process.env.XDG_CONFIG_HOME = home
   try {
     const seen: (TeamCaller | undefined)[] = []
-    const looking = { name: 'looking', hooks: { 'run.step': [{ order: RunOrder.CONTEXT, name: 'look', run: (ctx: RunContext) => void seen.push(ctx.options.caller) }] } }
-    const modules = testModules({ also: [looking] })
+    const looking = { name: 'looking', hooks: {}, adds: [sessionStep({ at: 'before-agent', name: 'look', run: (ctx: RunContext) => void seen.push(ctx.options.caller) })] }
+    const through = testRun({ also: [looking] })
     const codex = (): Driver => ({ id: 'codex', start: opts => new FakeDriver({ turns: [{ text: 'Read.' }], sessionId: 's-codex' }).start(opts) })
     const rom = { login: 'brillout', id: 1, name: 'Rom' }
     const teamIs = (owner: boolean) => writeFile(teamPath(process.env), JSON.stringify({ on: true, owner: { login: 'suleimansh', id: 2 }, members: [{ login: 'brillout', added: NOW.toISOString(), person: rom, ...(owner ? { owner: true } : {}) }], sessions: [] }))
     const member: TeamCaller = { ...rom, owner: false, owners: ['suleimansh'] }
     const owner: TeamCaller = { ...rom, owner: true, owners: ['suleimansh', 'brillout'] }
-    const first = await runCommand(repo, { prompt: 'Read the docs', driver: codex(), host: 'this-box', pid: 4242, now: () => NOW, modules, startedFor: member })
+    const first = await runCommand(repo, { prompt: 'Read the docs', driver: codex(), host: 'this-box', pid: 4242, now: () => NOW, ...through, startedFor: member })
     for (const now of [owner, member]) {
       await teamIs(now.owner)
       let driven: TeamCaller | undefined
-      await resumeProject(repo, { id: first.id, text: 'Go on.' }, { driverFor: (_agent, _id, _setup, _only, caller) => ((driven = caller), codex()), modules })
+      await resumeProject(repo, { id: first.id, text: 'Go on.' }, { driverFor: (_agent, _id, _setup, _only, caller) => ((driven = caller), codex()), ...through })
       assert.deepEqual([driven, callerFromEnv(), seen.at(-1), runnerMark((await findRun(repo, first.id))!)?.startedFor], [now, now, now, now])
     }
   } finally {
@@ -271,17 +272,17 @@ test("a run goes without the plugins its profile leaves out, where the session p
     await settings.set(PROFILES, [{ id: 'quiet', name: 'Quiet', options: quiet }])
     const seen: { without: readonly string[] | undefined; skills: string[]; note: string | undefined }[] = []
     const noteOf = (ctx: RunContext): string | undefined => (ctx.options as Record<string, { note?: string } | undefined>)['looking']?.note
-    const looking = { name: 'looking', hooks: { 'run.step': [{ order: RunOrder.CONTEXT, name: 'look', run: (ctx: RunContext) => void seen.push({ without: ctx.options.plugins?.without, skills: ctx.skills.map(skill => skill.name), note: noteOf(ctx) }) }] } }
-    const modules = testModules({ also: [looking] })
+    const looking = { name: 'looking', hooks: {}, adds: [sessionStep({ at: 'before-agent', name: 'look', run: (ctx: RunContext) => void seen.push({ without: ctx.options.plugins?.without, skills: ctx.skills.map(skill => skill.name), note: noteOf(ctx) }) })] }
+    const through = testRun({ also: [looking] })
     const codex = (): Driver => ({ id: 'codex', namingModel: 'gpt-5.6-luna', start: opts => new FakeDriver({ turns: [{ text: 'Read.' }], sessionId: 's-codex' }).start(opts) })
     // Started as `runProject` starts it, on the profile's options as the store keeps them.
     const run = (at: number, picks: { pluginsWithout?: string[] }) =>
-      runCommand(repo, { prompt: 'Read the docs', driver: codex(), host: 'this-box', pid: 4242, now: () => new Date(NOW.getTime() + at), modules, profile: 'quiet', profileOptions: quiet, ...picks })
+      runCommand(repo, { prompt: 'Read the docs', driver: codex(), host: 'this-box', pid: 4242, now: () => new Date(NOW.getTime() + at), ...through, profile: 'quiet', profileOptions: quiet, ...picks })
     const onProfile = await run(0, {})
     const none = await run(1000, { pluginsWithout: [] })
     const ask = await run(2000, { pluginsWithout: ['ask'] })
     // A resume reads the profile its record names through the store.
-    await resumeProject(repo, { id: onProfile.id, text: 'And the tests?' }, { driverFor: codex, modules })
+    await resumeProject(repo, { id: onProfile.id, text: 'And the tests?' }, { driverFor: codex, ...through })
     assert.deepEqual(
       seen.map(({ without, skills, note }) => ({ without, logs: skills.includes('logs'), ask: skills.includes('ask'), note })),
       [
@@ -311,9 +312,9 @@ test("a run starts with its profile's context and repos, Default's for what its 
       { id: 'blog', name: 'Blog', options: { 'git-branches': { repos: [from(blog, 'blog')] } } },
     ])
     const scripted: RunAgent = { ...testAgent('scripted'), driver: () => new FakeDriver({ turns: [{ text: 'Read.' }], sessionId: 's-1' }) }
-    const modules = testModules({ also: [{ name: 'scripted', hooks: { 'run.agent': [scripted] } }] })
+    const through = testRun({ also: [{ name: 'scripted', hooks: { 'run.agent': [scripted] } }] })
     const run = async (picks: Partial<Parameters<typeof runProject>[1]>) => {
-      const { id } = await runProject(repo, { prompt: 'Read the docs', driver: 'scripted', ...picks }, { modules })
+      const { id } = await runProject(repo, { prompt: 'Read the docs', driver: 'scripted', ...picks }, through)
       const { context, repos } = runnerMark((await findRun(repo, id))!) ?? {}
       return [context, repos?.map(one => one.name) ?? []]
     }

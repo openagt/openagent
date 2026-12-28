@@ -8,7 +8,8 @@ import { fakeRun, rpcHost, runSummary } from '@openagt/hooks/testing'
 import { nodeGitRunner } from './git.js'
 import { runCli } from './index.js'
 import { dropInFolder, isInFolder, leaveFolder, openInFolder, workingInFolder } from './in-folder.js'
-import { gitBranchesModule, IN_FOLDER_LINE } from './module.js'
+import { gitBranchesModule } from './module.js'
+import { IN_FOLDER_LINE, makeCheckout, readBranch, reclaim } from './in-run.js'
 import { checkout, COMMIT_IN_FOLDER_ASK, commit, discard, handoff, removeCheckout, worktree } from './server.js'
 import { linkSkillsInFolder } from './skill-links.js'
 import { worktreePath } from './worktree.js'
@@ -50,30 +51,25 @@ async function stateOf(dir: string): Promise<unknown> {
 }
 
 const exists = (path: string): Promise<boolean> => stat(path).then(() => true, () => false)
-const moduleSteps = () => {
-  const [checkoutStep, , branch, reclaim] = gitBranchesModule({ git }).hooks['run.step']!
-  return { checkoutStep: checkoutStep!, branch: branch!, reclaim: reclaim! }
-}
 
 test("a run told to works in the project's folder, on the branch it has out, with a folder of its own beside; its facts name no branch, and its end leaves the project as it was", async () => {
   const p = await busyProject()
   try {
     const before = await stateOf(p.dir)
-    const { checkoutStep, branch, reclaim } = moduleSteps()
     const ctx: RunContext = fakeRun({ id: ID, project: p, options: IN_FOLDER })
     // A branch picked for the project's sessions on branches is not this one's.
     await ctx.settings.set(START_FROM, { p: { kind: 'branch', branch: 'main' } })
-    await checkoutStep.run(ctx)
+    await makeCheckout(ctx, git)
     assert.equal(ctx.workspace, p.dir)
     assert.deepEqual(ctx.context.map(told => told.text), [IN_FOLDER_LINE])
     assert.equal(await isInFolder(p.dir, ID), true)
     assert.deepEqual(await workingInFolder(p.dir), [ID])
     assert.deepEqual(await workingInFolder(p.dir, ID), [], 'but itself')
-    await branch.run(ctx)
+    await readBranch(ctx, git)
     assert.deepEqual([ctx.facts['git-branches']?.branch, ctx.facts['git-branches']?.baseCommit], [undefined, undefined])
 
     ctx.outcome = { status: 'done' }
-    await reclaim.run(ctx)
+    await reclaim(ctx, git)
     assert.equal(ctx.facts['git-branches']?.reclaimed?.reclaimed, false)
     assert.deepEqual(await workingInFolder(p.dir), [], 'it is at work no more')
     assert.equal(await isInFolder(p.dir, ID), true, 'its own folder stays for its next message')
@@ -88,7 +84,7 @@ test("a run in the project's folder starts from no branch: a base or a branch na
   try {
     for (const named of [{ base: 'main' }, { branch: 'main' }]) {
       const ctx = fakeRun({ id: ID, project: p, options: { 'git-branches': { worksIn: 'folder', ...named } } })
-      await assert.rejects(async () => moduleSteps().checkoutStep.run(ctx), /it starts from no other/)
+      await assert.rejects(async () => makeCheckout(ctx, git), /it starts from no other/)
     }
   } finally {
     await rm(p.dir, { recursive: true, force: true })

@@ -1,9 +1,10 @@
-import { callerEnv, defineModule, OPENAGENT_DIR, PROJECTS, readTeam, RunOrder, sessionsHome, teammateOf, teamPath, type AppContext, type AppLifecycle, type RunContext, type TeamCaller } from '@openagt/hooks'
+import { callerEnv, defineModule, OPENAGENT_DIR, PROJECTS, readTeam, sessionsHome, teammateOf, teamPath, type AppContext, type AppLifecycle, type RunContext, type TeamCaller } from '@openagt/hooks'
 import { dashboardUrl } from '@openagt/hooks/secure-address'
 import { mkdir } from 'node:fs/promises'
 import { homedir, hostname } from 'node:os'
 import { join } from 'node:path'
 import { handWhileWorking, listRuns, lockHolder, readyToRun, runIdFrom, startResume, startRun, wholeDiary, workingCard, type SpawnedResume, type SpawnedRun } from '@openagt/sessions'
+import { sessionStep } from '@openagt/sessions/plugin'
 import { isPidAlive } from '@openagt/agent-driver'
 import { accountLogins, accountsRoot, ghAs, nodeGhRunner, peopleLogins } from '@openagt/github'
 import { calledHere, runsHere } from './accounts-here.js'
@@ -146,9 +147,9 @@ export default defineModule({
   hooks: {
     // Its command is the check's, by name: on the PATH of the check and of the run.
     'run.skills': () => [{ name: REPLY, dir: new URL('../', import.meta.url), command: 'github-auto-reply' }],
-    'run.step': [{ order: RunOrder.CONTEXT, name: 'bring the pull requests\' comments', run: bringsComments }],
     'app.lifecycle': { ...unheardLifecycle(), projectRemoved: project => forgetLooks(project.dir) },
     // A run started for an issue is assigned to it while it works: a plugin that keeps work by issue leaves it to that run.
     'issue.assignedAgents': ({ project }) => listRunsOnIssues(project.dir).catch(() => []),
   },
+  adds: [sessionStep({ at: 'before-agent', name: "bring the pull requests' comments", run: bringsComments })],
 })

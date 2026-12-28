@@ -11,8 +11,8 @@ import { frontMatter } from './project-skills.js'
  * every run of every project can get without the project keeping it. Installing asks whether it
  * applies to every agent by default (`on`); a project can differ (#3062), and a profile, then a
  * session, turn each on or off over that (`SkillsOptions.installed`). The list is a setting of the
- * computer's; each skill's files are a folder in the computer's own OpenAgent folder, which the
- * skills module links into a run where it works, as it links the modules' skills. A copy changes
+ * computer's; each skill's files are a folder in the computer's own OpenAgent folder, which
+ * `linkSkills` links into a run where it works, as it links the modules' skills. A copy changes
  * only when the person updates it: a push to where it came from changes no run unseen. Updating one
  * whose address names a commit brings the repository's default branch, which it follows from then
  * on (#2920).

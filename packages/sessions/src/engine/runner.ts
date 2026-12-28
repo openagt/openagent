@@ -13,6 +13,7 @@ import { CALLER_ENV, callerEnv, createHooks, DISTRIBUTION_ENV, loadHandedDown, r
 import { readPersonal } from './config.js'
 import { runProfile, type SessionPicks } from './profile.js'
 import { gitHostEnv, hasGitHost } from './git-host.js'
+import type { RunDeps } from './leg.js'
 import { namedAtStart, resumeRun, runCommand, runIdFrom, type RunOutcome, type RunRequest } from './run.js'
 import { NAME_FILE_ENV, askName } from './title.js'
 import { readRunLine } from './run-line.js'
@@ -329,7 +330,7 @@ export interface ProjectRun extends RunRequest {
  * id here and marks itself. The model is the
  * one given; none given, the coding agent starts on its own default.
  */
-export async function runProject(repo: string, opts: ProjectRun, deps: { modules?: readonly DistributionEntry[] } = {}): Promise<RunOutcome> {
+export async function runProject(repo: string, opts: ProjectRun, deps: Partial<Pick<RunDeps, 'modules' | 'github'>> = {}): Promise<RunOutcome> {
   const modules = deps.modules ?? (await distributionModules())
   // What the run is asked, its start, its profile and its log go on to it as they are; the rest is read here.
   const { id: given, mark, driver, gitAccount, picks = {}, caller, repos: picked, ...rest } = opts
@@ -357,6 +358,7 @@ export async function runProject(repo: string, opts: ProjectRun, deps: { modules
     ...(naming !== undefined ? { naming } : {}),
     id,
     modules,
+    ...(deps.github ? { github: deps.github } : {}),
     marked,
     driver: driverFor(agent, id, setup, accounts, caller, first),
     profileOptions: legOptions(profile),
@@ -377,7 +379,7 @@ export async function runProject(repo: string, opts: ProjectRun, deps: { modules
 export async function resumeProject(
   repo: string,
   opts: SpawnedResume & { log?: (line: string) => void },
-  deps: { driverFor?: typeof driverFor; modules?: readonly DistributionEntry[] } = {},
+  deps: { driverFor?: typeof driverFor } & Partial<Pick<RunDeps, 'modules' | 'github'>> = {},
 ): Promise<RunOutcome> {
   const modules = deps.modules ?? (await distributionModules())
   const card = await findRun(repo, opts.id)
@@ -396,6 +398,7 @@ export async function resumeProject(
   return resumeRun(repo, {
     id: opts.id,
     modules,
+    ...(deps.github ? { github: deps.github } : {}),
     ...(opts.text !== undefined ? { text: opts.text } : {}),
     ...(opts.inbox ? { inbox: true as const } : {}),
     ...attachments(opts),
