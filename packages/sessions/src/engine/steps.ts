@@ -4,7 +4,7 @@ import { findRun } from '../record-store.js'
 import { logDiaryFile, takeInbox, type AnyDiaryLine, type RunCard } from '@openagt/agent-driver'
 import { errorMessage, makeCheckout, projectsOf, readBranch, reclaim, sessionFolder, tellProjects } from '@openagt/git-branches'
 import { nameHumans, pushToFork, readRequest, tellHeader, workAsAccount } from '@openagt/github'
-import { sessionsHome, type Given, type RunContext, type RunOutcome } from '@openagt/hooks'
+import { sessionsHome, type ModuleDefinition, type RunContext, type RunOutcome } from '@openagt/hooks'
 import { findBeside, repositoryHere, tellCopies } from '@openagt/projects'
 import { linkSkills } from '@openagt/skills'
 import { checkoutOf } from './host.js'
@@ -14,23 +14,35 @@ import { agentAsked, forReaders, markerCard, recordBranchGone, recordRun, writeM
 import { detailOf, effortOf, modelOf, sessionTurns } from './session.js'
 import { pausedFor } from './paused-for.js'
 import type { Step, Steps } from './pipeline.js'
-import type { SessionStep, SessionStepPlace } from '../plugin.js'
+import type { SessionPlugin } from '../plugin.js'
+
+/** When a plugin's functions run, as a failed session and the log say it. */
+const WHEN = { start: 'as the session starts', beforeAgent: 'before the agent starts', end: 'at the end of the session' } as const satisfies Record<keyof SessionPlugin['sessions'], string>
+
+/** A module on for a run, with what it does in it, and its package when the distribution lists it by one. */
+export interface OnModule {
+  module: ModuleDefinition & Partial<SessionPlugin>
+  package?: string | undefined
+}
 
 /**
  * What the leg `leg` of a run goes through, in this order: the account it works as, its checkout with
  * its skills, what its agent is told, the agent's turns; then, whatever its end, where the work went
- * read back, the record saved and the checkout reclaimed. `plugins` is what the plugins on for the run
- * do in it (`sessionStep`), each at the place it names.
+ * read back, the record saved and the checkout reclaimed. `on` is the modules on for the run, whose
+ * functions (`SessionPlugin`) run where their names say.
  */
-export function stepsOf(leg: Leg, plugins: readonly Given<SessionStep>[]): Steps {
+export function stepsOf(leg: Leg, on: readonly OnModule[]): Steps {
   const { git, github } = leg.here.standIns
-  const at = (place: SessionStepPlace): Step[] => plugins.filter(({ value }) => value.at === place).map(({ value, ...from }) => ({ ...from, name: value.name, run: ctx => value.run(ctx) }))
+  const plugins = (when: keyof SessionPlugin['sessions']): Step[] =>
+    on.flatMap(({ module, package: name = module.name }) =>
+      module.sessions?.[when] ? [{ name: `run ${module.plugin?.label ?? module.name}'s part ${WHEN[when]}`, ...(module.plugin ? { plugin: name } : {}), run: ctx => module.sessions?.[when]?.(ctx) }] : [],
+    )
   return {
     work: [
       // First of all: everything of the run that reaches a remote goes as its account, from its checkout's fetch on.
       { name: "work as the run's account", run: ctx => workAsAccount(ctx, github) },
       { name: "work in the run's environment", run: ctx => workInEnvironment(ctx, leg) },
-      ...at('start'),
+      ...plugins('start'),
       { name: "make sure the project's repository is here", run: ctx => repositoryHere(ctx, git) },
       { name: 'find the repos the project adds beside its own', run: ctx => findBeside(ctx) },
       { name: 'make the checkout', run: ctx => makeCheckout(ctx, git) },
@@ -40,7 +52,7 @@ export function stepsOf(leg: Leg, plugins: readonly Given<SessionStep>[]): Steps
       { name: 'tell the agent its projects', run: tellProjects },
       { name: 'tell the agent to name the humans in its commits', run: nameHumans },
       { name: 'tell the agent to open what it posts with its header', run: tellHeader },
-      ...at('before-agent'),
+      ...plugins('beforeAgent'),
       { name: 'run the agent', run: ctx => runAgent(ctx, leg) },
     ],
     finish: [
@@ -49,7 +61,7 @@ export function stepsOf(leg: Leg, plugins: readonly Given<SessionStep>[]): Steps
       { name: 'save the record', run: ctx => saveRecord(ctx, leg) },
       { name: 'reclaim the checkout', run: ctx => reclaim(ctx, git) },
       { name: 'record the branch gone', run: ctx => recordGone(ctx, leg) },
-      ...at('end'),
+      ...plugins('end'),
     ],
   }
 }

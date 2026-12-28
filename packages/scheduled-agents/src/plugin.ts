@@ -1,6 +1,6 @@
-// `@openagt/scheduled-agents/plugin`: the hook a plugin limits automations with (#3194). It imports
-// nothing of scheduled-agents' own, so a plugin's module stays quick to load.
-import { defineHook, type AgentAccount, type Settings } from '@openagt/hooks'
+// `@openagt/scheduled-agents/plugin`: what a plugin limits automations with (#3194). Types only, so a
+// plugin's module loads nothing of scheduled-agents.
+import type { AgentAccount, Settings } from '@openagt/hooks'
 
 /** What an automation asks before it starts a run on its own: the run's coding agent and model, and the accounts it may take. */
 export interface AutomationLimitArgs {
@@ -24,9 +24,13 @@ export type AutomationRoom = { account?: string } | { reason: string }
 /** A plugin's limit on automations: asked before each run an automation starts by itself, never for one a person asked for. */
 export type AutomationLimit = (args: AutomationLimitArgs) => Promise<AutomationRoom>
 
-/**
- * A limit on automations, an entry of the plugin's module's `adds`. Without any, an automation starts
- * as a person's run does, on the first account that is not at its limit; with one, it starts where the
- * plugin finds room, or not.
- */
-export const automationLimit = defineHook<AutomationLimit>('automation limit')
+/** The functions a plugin gives scheduled-agents (#3220): `defineModule<ScheduledAgentsPlugin>({ ..., 'scheduled-agents': { automationLimit } })`. */
+export interface ScheduledAgentsPlugin {
+  'scheduled-agents': {
+    /**
+     * Its limit on automations. Without any, an automation starts as a person's run does, on the first
+     * account that is not at its limit; with one, it starts where the plugin finds room, or not.
+     */
+    automationLimit?: AutomationLimit
+  }
+}

@@ -3,7 +3,6 @@ import { beforeEach, test } from 'node:test'
 import { existsSync } from 'node:fs'
 import { changeSafety, safetyPath } from './safety.js'
 import { fakeApp, fakeRun } from '@openagt/hooks/testing'
-import { sessionStep } from '@openagt/sessions/plugin'
 import { VM_LINKS, module, uninstallRefusal } from './module.js'
 
 beforeEach(() => changeSafety({ safeMode: false, vm: undefined, seen: undefined }))
@@ -15,7 +14,7 @@ test('safe is a beta plugin kept per computer, named Safe', () => {
 })
 
 test("it holds no automation: it says, in Settings › Safe, to switch them off while the VM is on", () => {
-  assert.deepEqual(module.adds?.map(added => added.hook), ['session step'])
+  assert.equal('scheduled-agents' in module, false)
 })
 
 test('`openagent vm` is its word of the openagent command', () => {
@@ -35,10 +34,9 @@ test('`openagent --uninstall` waits while the computer has a VM, then takes off 
 })
 
 test("in the VM, each run's agent is told the address the person opens what it runs at; elsewhere, nothing", async () => {
-  const [step] = sessionStep.of(module)
   const told = async () => {
     const ctx = fakeRun()
-    await step!.run(ctx)
+    await module.sessions.beforeAgent!(ctx)
     return ctx.context.map(part => part.text)
   }
   assert.deepEqual(await told(), [])

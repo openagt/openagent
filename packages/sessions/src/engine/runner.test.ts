@@ -15,7 +15,6 @@ import { lockHolder, runStderrPath } from './run-lock.js'
 import { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV } from './names.js'
 import { handDownAgents, removeRepo, testRepo } from './test-repo.js'
 import { fakeGithub, testAgent, testRun } from './run-test-support.js'
-import { sessionStep } from '../plugin.js'
 import { NAME_FILE_ENV, TITLE_SYSTEM } from './title.js'
 
 // The detached start, with the spawn faked: the process asked for, the id answered. The marker is
@@ -239,7 +238,7 @@ test("on a machine shared by a team, a continued session has its person's role a
   process.env.XDG_CONFIG_HOME = home
   try {
     const seen: (TeamCaller | undefined)[] = []
-    const looking = { name: 'looking', hooks: {}, adds: [sessionStep({ at: 'before-agent', name: 'look', run: (ctx: RunContext) => void seen.push(ctx.options.caller) })] }
+    const looking = { name: 'looking', hooks: {}, sessions: { beforeAgent: (ctx: RunContext) => void seen.push(ctx.options.caller) } }
     const through = testRun({ also: [looking] })
     const codex = (): Driver => ({ id: 'codex', start: opts => new FakeDriver({ turns: [{ text: 'Read.' }], sessionId: 's-codex' }).start(opts) })
     const rom = { login: 'brillout', id: 1, name: 'Rom' }
@@ -272,7 +271,7 @@ test("a run goes without the plugins its profile leaves out, where the session p
     await settings.set(PROFILES, [{ id: 'quiet', name: 'Quiet', options: quiet }])
     const seen: { without: readonly string[] | undefined; skills: string[]; note: string | undefined }[] = []
     const noteOf = (ctx: RunContext): string | undefined => (ctx.options as Record<string, { note?: string } | undefined>)['looking']?.note
-    const looking = { name: 'looking', hooks: {}, adds: [sessionStep({ at: 'before-agent', name: 'look', run: (ctx: RunContext) => void seen.push({ without: ctx.options.plugins?.without, skills: ctx.skills.map(skill => skill.name), note: noteOf(ctx) }) })] }
+    const looking = { name: 'looking', hooks: {}, sessions: { beforeAgent: (ctx: RunContext) => void seen.push({ without: ctx.options.plugins?.without, skills: ctx.skills.map(skill => skill.name), note: noteOf(ctx) }) } }
     const through = testRun({ also: [looking] })
     const codex = (): Driver => ({ id: 'codex', namingModel: 'gpt-5.6-luna', start: opts => new FakeDriver({ turns: [{ text: 'Read.' }], sessionId: 's-codex' }).start(opts) })
     // Started as `runProject` starts it, on the profile's options as the store keeps them.
