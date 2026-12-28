@@ -1,4 +1,4 @@
-import { pinRun, usePreferences, usePreferencesLoaded } from './preferences.js'
+import { pinRun, usePreferences, usePreferencesLoaded } from '@openagt/ui/module'
 
 const NONE: readonly string[] = []
 

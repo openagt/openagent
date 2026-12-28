@@ -15,8 +15,6 @@ export interface OverviewCard {
   width: CardWidth
   minWidth: CardWidth
   node: ReactNode
-  /** What it shows was read by an earlier visit, not yet again: it is drawn faded. A read inside the card says so of itself. */
-  stale?: boolean
   /** The card of what needs the person (`needsYou`): the notices stand under it. */
   needsYou?: boolean
   /** Its package's code is not in yet: the room the last load's card of what needs the person took, held for it. */

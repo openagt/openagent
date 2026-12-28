@@ -4,8 +4,8 @@ import { join, relative } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-// A run's state has one word and one mark wherever it is shown: `dashboard/lib/run-words.ts` holds
-// them, and `RunMark` draws the mark. This reads the code of the dashboard and of every module for
+// A run's state has one word and one mark wherever it is shown: `run-words.ts` of `@openagt/sessions/parts`
+// holds them, and its `RunMark` draws the mark. This reads the code of the dashboard and of every module for
 // a run's state given a colour or a word anywhere else.
 
 const PACKAGES = fileURLToPath(new URL('../../../', import.meta.url))
@@ -20,7 +20,7 @@ const WORDED = new RegExp(`[sS]tatus\\s*===\\s*'(${STATES})'\\s*\\?\\s*'(?!(${ST
 
 /** The files that may, with the reason. */
 const ALLOWED: Record<string, string> = {
-  'ui/dashboard/lib/run-words.ts': 'the one table',
+  'sessions/dashboard/parts/run-words.ts': 'the one table',
 
   'ui/dashboard/components/ui/state.tsx': "where any piece of work stands (a queue entry, a ticket, a run), drawn as the look's cell: a run's state is mapped to one, its word and colour stay in the table",
 

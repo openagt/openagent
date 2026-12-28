@@ -1,6 +1,5 @@
 import type { AgentCalls, DriverEffort } from '@openagt/agent-driver/browser'
-import { useLoaded } from './use-async.js'
-import { onCodingAgents, onNamesRuns, type AgentSaid } from '../rpc/agents.js'
+import { onCodingAgents, onNamesRuns, useLoaded, type AgentSaid } from '@openagt/ui/module'
 
 // The coding agents as each says itself (`run.agent`, #2394): its name, its mark, its models and
 // how its calls read, for every page that shows a run. The shell names none of them: a run's

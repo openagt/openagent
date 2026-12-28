@@ -1,5 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react'
-import { onRunHosts, type RunHostChoice } from '../rpc/projects.js'
+import { onRunHosts, type RunHostChoice } from '@openagt/ui/module'
 
 // The hosts a run may be picked to run on beside this computer (`run.host`, #2394), each project's
 // as its modules on there bring them (a CI runner), and the one picked in "Run on". The

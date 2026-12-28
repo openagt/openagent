@@ -51,8 +51,8 @@ vi.mock('../../../../ui/dashboard/lib/preferences.js', () => ({
   updatePreferences: vi.fn(),
 }))
 // The hosts beside this computer project p1's modules bring, as the daemon would answer them.
-vi.mock('../../../../ui/dashboard/lib/run-hosts.js', async importOriginal => ({
-  ...(await importOriginal<typeof import('../../../../ui/dashboard/lib/run-hosts.js')>()),
+vi.mock('../lib/run-hosts.js', async importOriginal => ({
+  ...(await importOriginal<typeof import('../lib/run-hosts.js')>()),
   useRunHosts: (projectId: string | null) =>
     projectId === 'p1'
       ? [

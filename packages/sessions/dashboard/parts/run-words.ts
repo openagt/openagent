@@ -1,6 +1,4 @@
-import type { Waiting } from '../../src/index.js'
-import type { UiWorkState } from '@openagt/hooks/ui'
-import { formatDuration } from './format-date.js'
+import { formatDuration, needState, type UiWorkState, type WaitingItem } from '@openagt/ui/module'
 
 // A run's state as every place says it, the one table of them: its word, how a sentence says it
 // stands, its mark (the look's hexagon, `StateCell`, in the state of work it is) and the colour of
@@ -66,10 +64,7 @@ export function inBackground(since: string, now: number = Date.now()): string {
 }
 
 /** What waits on the person for a run, as an item of "Waiting on human" says it. */
-type Need = Pick<Waiting, 'words' | 'mark'>
-
-/** The state an item of "Waiting on human" puts its run in: its work to commit, push or merge, else an answer. */
-export const needState = (need: Need): 'waiting' | 'unlanded' => (need.mark === undefined || need.mark === 'question' ? 'waiting' : 'unlanded')
+type Need = Pick<WaitingItem, 'words' | 'mark'>
 
 /**
  * How a run stands, the one rule for every place that says it (the sidebar, its page's header, the

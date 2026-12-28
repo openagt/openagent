@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ArrowRight } from 'lucide-react'
-import { PR_MARKS, RunMark, Tooltip, TooltipContent, TooltipTrigger, cn, formatRelative, inPlace, needState, useModuleHost, useProjectLabel, waitingKey, type WaitingItem } from '@openagt/ui/module'
+import { PR_MARKS, Tooltip, TooltipContent, TooltipTrigger, cn, formatRelative, inPlace, needState, useModuleHost, useProjectLabel, waitingKey, type WaitingItem } from '@openagt/ui/module'
+import { RunMark } from '@openagt/sessions/parts'
 
 /** How many rows show before the list offers the rest. */
 const SHOWN_AT_FIRST = 5

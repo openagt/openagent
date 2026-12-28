@@ -1,12 +1,8 @@
 import { useEffect, useState } from 'react'
-import type { AgentMeta } from '../../src/index.js'
-import { STARTING_AT_MOST_MS } from '../../src/client.js'
-import { onRun } from '../rpc/reads.js'
+import { onRun, readAhead, runsAgain, STARTING_AT_MOST_MS, usePolled, useRunsPace, type AgentMeta, type ReadState } from '@openagt/ui/module'
 import { readAgentLogAhead } from './agent-log.js'
 import { awaitingName } from './agent-label.js'
 import { useNamesRuns } from './agents.js'
-import { runsAgain, useRunsPace } from './runs-changed.js'
-import { readAhead, usePolled, type ReadState } from './use-async.js'
 
 // The session whose page is shown, polled: its page reads how it stands here, live or as it ended.
 // The shell reads no list of sessions: the lists are their module's.

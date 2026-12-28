@@ -23,13 +23,13 @@ import {
   TooltipContent,
   TooltipTrigger,
   cn,
-  effortLabel,
   segmentClass,
   useModuleHost,
   type UiComposerControlProps,
   type UiSaidEntry,
   ACCOUNTS_SETTINGS,
 } from '@openagt/ui/module'
+import { effortLabel } from '@openagt/sessions/parts'
 import { inForce } from '../src/in-force.js'
 import { AccountRing, AgentAccountsRow, standingWords } from './AgentAccounts.js'
 import { accountUse, firstAccount, runAccounts, startingOn, useAccounts, useAllAccounts, type AccountRow } from './accounts.js'

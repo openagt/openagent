@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { NO_PROJECT, agentLabel, personName, personSaid, rpcClient, runCell, runState, runsAgain, useModuleHost, useNamesRuns, awaitingName, usePeople, usePerson, usePinnedRuns, usePolled, useProjectLabel, useProjects, useSessionsAt, useWaiting, type ModuleHostPerson, type ReadState, type UiHost, type UiJumpResult, type WaitingItem } from '@openagt/ui/module'
+import { NO_PROJECT, personName, personSaid, rpcClient, runsAgain, useModuleHost, usePeople, usePerson, usePolled, useProjectLabel, useProjects, useSessionsAt, useWaiting, type ModuleHostPerson, type ReadState, type UiHost, type UiJumpResult, type WaitingItem } from '@openagt/ui/module'
+import { agentLabel, runCell, runState, useNamesRuns, awaitingName, usePinnedRuns } from '@openagt/sessions/parts'
 import type { ListedSession, SessionsAsked, SessionsRead } from '../src/sessions.js'
 
 // What the sidebar's Log and the Logs page both say of a session, and the read of the sessions each

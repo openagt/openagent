@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import type { ReactElement, ReactNode } from 'react'
+import { act, cleanup, fireEvent, render as renderAlone, screen, waitFor } from '@testing-library/react'
 
 // The session's menu holds the folder / editor / Stop / Delete actions, so it pulls
 // their RPC + editor reads; stub them.
@@ -28,7 +29,15 @@ vi.mock('../../../../ui/dashboard/lib/editors.js', () => ({ useDetectedEditors: 
 const { AgentActionsMenu } = await import('./AgentActionsMenu.js')
 const { ModulesContext, mountedOf } = await import('../../../../ui/dashboard/lib/use-modules.js')
 type MountedAction<P extends import('@openagt/hooks/ui').ActionPlace> = import('../../../../ui/dashboard/lib/use-modules.js').MountedAction<P>
-const { useStop } = await import('../../../../ui/dashboard/lib/use-stop.js')
+const { useStop } = await import('@openagt/sessions/parts')
+
+const { ModuleHostContext } = await import('@openagt/ui/module')
+const { fakeHost } = await import('@openagt/ui/module/testing')
+
+/** The menu as the dashboard draws it: inside its module. */
+const host = fakeHost('@openagt/sessions')
+const InModule = ({ children }: { children: ReactNode }) => <ModuleHostContext.Provider value={host}>{children}</ModuleHostContext.Provider>
+const render = (ui: ReactElement) => renderAlone(ui, { wrapper: InModule })
 
 const openMenu = () => fireEvent.click(screen.getByRole('button', { name: /session actions/i }))
 

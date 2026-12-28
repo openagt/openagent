@@ -1,7 +1,7 @@
 import { realpath, stat } from 'node:fs/promises'
 import { callerEnv } from '@openagt/hooks'
 import { currentCaller } from './team/caller.js'
-import { dirname, join, normalize, sep } from 'node:path'
+import { basename, dirname, join, normalize, sep } from 'node:path'
 import { packageBins, runPackageCommand, type PackageCommandResult, type ProjectPackage } from './package-command.js'
 import { computerPackages, packagesOf, projectsPackages } from './distribution-packages.js'
 
@@ -19,6 +19,8 @@ export interface ProjectModule {
   dir: string
   /** The module's browser part's file name inside {@link dir}. */
   entry: string
+  /** The file name inside {@link dir} of what the package shares with other modules' browser parts, named by its `exports["./parts"]`, when it shares something. */
+  parts?: string
   /** The package's commands, by name, as absolute paths: what the module may run, in this project or, for one of the computer's, in none. */
   bins: Record<string, string>
   /**
@@ -59,6 +61,7 @@ async function fileInside(pkgDir: string, target: string | undefined): Promise<s
 export async function readModule({ name, dir: pkgDir, manifest: pkg }: ProjectPackage): Promise<ProjectModule | undefined> {
   const file = await fileInside(pkgDir, exportedFile(pkg.exports, './dashboard', ['browser', 'import', 'default']))
   if (!file) return undefined
+  const parts = await fileInside(pkgDir, exportedFile(pkg.exports, './parts', ['browser', 'import', 'default']))
   const server = await fileInside(pkgDir, exportedFile(pkg.exports, './server', ['node', 'import', 'default']))
   const bins = packageBins(name, pkg.bin, pkgDir)
   return {
@@ -66,6 +69,7 @@ export async function readModule({ name, dir: pkgDir, manifest: pkg }: ProjectPa
     ...(typeof pkg.version === 'string' ? { version: pkg.version } : {}),
     dir: dirname(file),
     entry: file.slice(dirname(file).length + 1),
+    ...(parts && dirname(parts) === dirname(file) ? { parts: basename(parts) } : {}),
     bins,
     ...(server ? { server } : {}),
   }

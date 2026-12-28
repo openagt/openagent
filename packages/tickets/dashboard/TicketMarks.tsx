@@ -1,4 +1,5 @@
-import { RunMark, StateCell, cn } from '@openagt/ui/module'
+import { StateCell, cn } from '@openagt/ui/module'
+import { RunMark } from '@openagt/sessions/parts'
 import type { WorkspaceTicket } from './lib/types.js'
 import { parsePriority } from './lib/ticket-priority.js'
 import { STAGE_LABEL, claimStanding, claimWorking, ticketStage, type TicketStageId } from './lib/ticket-stage.js'

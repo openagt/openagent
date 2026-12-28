@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Bot, ChevronRight } from 'lucide-react'
-import { anyModelName, cn, Facts, formatElapsed, runTone, runWord, useAgents } from '@openagt/ui/module'
+import { cn, Facts, formatElapsed } from '@openagt/ui/module'
+import { anyModelName, runTone, runWord, useAgents } from '@openagt/sessions/parts'
 import type { SubagentRow } from '../lib/subagents.js'
 import { OpenChevron, Seconds, StepIcon } from './ToolCalls.js'
 

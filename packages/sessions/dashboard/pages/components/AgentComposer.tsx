@@ -1,4 +1,5 @@
-import { AutoMenu, autoSaid, Button, cn, DaemonDown, IN_FOLDER, isPublishPick, keepDraft, keepDraftAttachments, keptDraft, keptDraftAttachments, overlayOpen, pressed, sendMessage, SESSIONS_ID, shortcut, Tooltip, TooltipContent, TooltipTrigger, untilReached, useAction, useAutoLevels, useIsMobile, useStop, type ControlBox, type PublishPick } from '@openagt/ui/module'
+import { AutoMenu, autoSaid, Button, cn, DaemonDown, IN_FOLDER, isPublishPick, keepDraft, keepDraftAttachments, keptDraft, keptDraftAttachments, overlayOpen, pressed, sendMessage, SESSIONS_ID, shortcut, Tooltip, TooltipContent, TooltipTrigger, untilReached, useAction, useAutoLevels, useIsMobile, type ControlBox, type PublishPick } from '@openagt/ui/module'
+import { useStop } from '@openagt/sessions/parts'
 import { useContext, useEffect, useRef, useState, type MutableRefObject, type ReactNode } from 'react'
 import { Loader2 } from 'lucide-react'
 import { IN_BOX } from '../lib/in-box.js'

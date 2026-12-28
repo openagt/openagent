@@ -31,7 +31,6 @@ import { pageIn, useListedPages, useModules, ModulesContext, type ListedPage } f
 import { HostServicesContext, useSteadyServices } from './lib/host-services.js'
 import { DAEMON_SERVICES } from './lib/daemon-services.js'
 import { stashPendingDraft } from './lib/draft-handoff.js'
-import { usePinnedRuns } from './lib/pinned-runs.js'
 import { SessionsContext, type SessionsAt } from './lib/sessions.js'
 import { runsAgain, useRunsPace } from './lib/runs-changed.js'
 import { back, useRoute } from './lib/use-route.js'
@@ -414,7 +413,7 @@ export function App() {
     },
   })
 
-  // Is an agent working (#875)? Drives the mark and the tab icon, and the Overview's agents at work.
+  // Is an agent working (#875)? Drives the mark and the tab icon.
   const activeAgents = useActiveAgents()
   const working = activeAgents.active.length > 0
   // The projects an agent works in now, for the rail's marks.
@@ -522,9 +521,7 @@ export function App() {
       if (scopePending) return null
       return (
         <DashboardPage
-          onSelectAgent={selectAgentInProject}
           waitingState={waitingState}
-          active={activeAgents}
           projects={projects}
           scope={scope}
           start={

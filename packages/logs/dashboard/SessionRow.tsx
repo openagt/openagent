@@ -7,25 +7,20 @@ import {
   PR_MARKS,
   PackageLogo,
   PersonMark,
-  RevealedTitle,
-  RunMark,
   SchedulerMark,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-  agentOf,
   buttonVariants,
   capitalized,
   cn,
   inPlace,
   personName,
-  runState,
-  useAgents,
   type AgentStatus,
-  type MenuAt,
   type RunPr,
   type WaitingItem,
 } from '@openagt/ui/module'
+import { RevealedTitle, RunMark, agentOf, runState, useAgents, type MenuAt } from '@openagt/sessions/parts'
 import { RanOn } from './RanOn.js'
 import { unchanged } from './unchanged.js'
 

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { RunEvent } from '@openagt/hooks'
-import { agentLogKey, onAgent, reachingBack, readAgentLogAhead, useLoaded, type LogWindow } from '@openagt/ui/module'
+import { onAgent, reachingBack, useLoaded, type LogWindow } from '@openagt/ui/module'
+import { agentLogKey, readAgentLogAhead } from '@openagt/sessions/parts'
 import { agentOutcome, isAgentActive } from './live-state.js'
 
 // The log an agent's page shows (#1026), whether the agent is running or finished: while it is live

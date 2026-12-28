@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import type { RunEvent } from '@openagt/hooks'
-import { buttonVariants, cn, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, RevealedTitle, sessionInfo, useSessionMenu } from '@openagt/ui/module'
+import { buttonVariants, cn, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, sessionInfo } from '@openagt/ui/module'
+import { RevealedTitle, useSessionMenu } from '@openagt/sessions/parts'
 import { ChevronDown, Info } from 'lucide-react'
 
 // A session's menu, in its page's top bar: the session's name is its button, the name with a small ⌄,

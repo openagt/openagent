@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render as rendered, screen } from '@testing-li
 import { CallRun, Checkout, LiveRow, ModuleMessage, OpenChange, OpenFile, RunCalls, Seconds, thoughtLine, ToolCalls } from './ToolCalls.js'
 import { ModulesContext, mountedOf } from '../../../../ui/dashboard/lib/use-modules.js'
 import type { UiCallProps, UiMessageProps } from '@openagt/hooks/ui'
-import type { ToolStep } from '../../../../ui/dashboard/lib/tool-calls.js'
+import type { ToolStep } from '../lib/tool-calls.js'
 import { updatePreferences } from '../../../../ui/dashboard/lib/preferences.js'
 import { SAMPLE_CALLS } from '../../../../ui/dashboard/test-utils.js'
 

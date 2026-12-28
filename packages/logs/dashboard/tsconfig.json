@@ -18,7 +18,8 @@
     "allowImportingTsExtensions": true,
     "paths": {
       "@openagt/ui/module": ["../../ui/dashboard/module/index.ts"],
-      "@openagt/ui/module/testing": ["../../ui/dashboard/module/testing.tsx"]
+      "@openagt/ui/module/testing": ["../../ui/dashboard/module/testing.tsx"],
+      "@openagt/sessions/parts": ["../../sessions/dashboard/parts/index.ts"]
     }
   },
   "include": ["**/*.ts", "**/*.tsx"]
