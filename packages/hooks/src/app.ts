@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { UpdatedCommits } from './by.js'
-import type { PackageHooks } from './hook.js'
+import type { PackageHooks } from './loader.js'
 import type { ProjectRef } from './project.js'
 import type { PullRequestRead, RunOptions, RunQuestion, RunSummary } from './run.js'
 import type { Settings } from './settings.js'
@@ -18,7 +18,7 @@ export interface AppContext {
   readonly signal: AbortSignal
   /** Where the app answers on this computer, for a module's own process to call it at; none before the app started. */
   readonly url?: string
-  /** The hooks packages offer, for a package to call its own through. */
+  /** The modules on, for a package to call the functions they give it. */
   readonly hooks: PackageHooks
   /** Tell the other modules the list of projects changed: what the module that keeps the list does. */
   readonly lifecycle: ProjectsLifecycle

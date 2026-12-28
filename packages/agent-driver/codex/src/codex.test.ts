@@ -297,6 +297,9 @@ test('a prompt with images starts its turn with each image by its file on this c
     parser.steer({ id: 'm1', text: 'And this?', words: 'And this?', images: [kept.name] })
     assert.deepEqual((written.at(-1)!['params'] as { input: unknown }).input, [{ type: 'localImage', path: file }, { type: 'text', text: 'And this?', text_elements: [] }])
     assert.deepEqual(answer({}), [{ type: 'steered', text: 'And this?', id: 'm1', images: [kept.name] }])
+    // With no words, the images go alone.
+    parser.steer({ id: 'm2', text: '', words: '', images: [kept.name] })
+    assert.deepEqual((written.at(-1)!['params'] as { input: unknown }).input, [{ type: 'localImage', path: file }])
   } finally {
     if (was === undefined) delete process.env['XDG_CONFIG_HOME']
     else process.env['XDG_CONFIG_HOME'] = was

@@ -418,7 +418,7 @@ export const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(fu
       editor.chain().focus().insertContent({ type: 'text', text: before !== '' && !/\s$/.test(before) ? ` ${trigger}` : trigger }).run()
     },
     append: (text: string) => {
-      if (!editor) return
+      if (!editor || text === '') return
       if (editor.isEmpty) return void loadTemplateInto(editor, text, false)
       // Parsed as blocks, as a loaded text is: the insert command's own inline parse leaves `<` as `&lt;` in plain words.
       const blocks = createDocument(editor.storage.markdown.parser.parse(text), editor.schema).content

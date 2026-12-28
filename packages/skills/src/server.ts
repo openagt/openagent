@@ -1,6 +1,6 @@
 import { gitAccountsOf, nodeGitRunner, originGit, originMainRefreshing, OWN_SKILL } from '@openagt/git-branches'
-import { isSkillName } from '@openagt/hooks'
-import { act, read, type ModuleOn, type RpcHost } from '@openagt/hooks/rpc'
+import { isSkillName, type ModuleDefinition } from '@openagt/hooks'
+import { act, read, type RpcHost } from '@openagt/hooks/rpc'
 import { parseSkillAddress } from './fetch-skill.js'
 import { INSTALLED_SKILLS, installedIn, installSkill as install, removeSkill as remove, switchSkill as switchOn, updateSkill as update, type Installed, type InstalledSkill, type ProjectInstalledSkill, type Updated } from './installed.js'
 import { projectSkillNames } from './left-out.js'
@@ -73,15 +73,19 @@ export const skillChoices = read(async (host: RpcHost, input: { every?: boolean 
   const project = await host.project()
   const every = input.every === true
   const [modules, given, own, installed] = await Promise.all([
-    host.modulesOn({ every }),
+    every ? host.hooks.modules : host.hooks.on(project),
     skillsOf(host.hooks, project ? { project } : {}, { every }),
     project ? launcherMain(host).then(ref => projectSkillNames(host.root, undefined, ref)) : [],
     installedIn(project, host.settings).catch((): ProjectInstalledSkill[] => []),
   ])
-  const skillsIn = ({ name }: ModuleOn): string[] => given.filter(skill => skill.module === name).map(skill => skill.name)
+  const skillsIn = ({ name }: ModuleDefinition): string[] => given.filter(skill => skill.module === name).map(skill => skill.name)
   return {
     core: modules.filter(module => !module.plugin).flatMap(skillsIn),
-    plugins: modules.filter(module => module.plugin && module.inRuns).map(module => ({ name: module.name, label: module.label, skills: skillsIn(module) })),
+    // One that gives no skill may still do something in a session (`SessionPlugin`, of a package that builds on this one).
+    plugins: modules.flatMap(module => {
+      const skills = skillsIn(module)
+      return module.plugin && (skills.length > 0 || 'sessions' in module) ? [{ name: module.name, label: module.plugin.label ?? module.name, skills }] : []
+    }),
     project: own,
     installed: installed.map(({ name, on }) => ({ name, on })),
   }

@@ -9,7 +9,7 @@ import type { Warning, WarningsArgs } from './warning.js'
 // What Settings › Safe and the red bar warn of: on a computer whose VM is on, that agents run
 // here; and every GitHub login agents can use here that is not one of their own, each critical, and
 // what their accounts were given. Nothing is blocked: it is said. OpenAgent's accounts are the ones
-// the modules say (`accountAccess`). With Safe Mode off, GitHub is looked at for Settings › Safe
+// the modules say (`GitBranchesPlugin`). With Safe Mode off, GitHub is looked at for Settings › Safe
 // alone: the red bar is on every page and asks every few seconds, and would show none of it. Each
 // look is kept.
 

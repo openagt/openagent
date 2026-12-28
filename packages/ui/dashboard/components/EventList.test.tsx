@@ -948,6 +948,17 @@ describe('EventList, the session being set up', () => {
     expect(screen.getByRole('img', { name: 'Image 1: Not on this computer' })).toBeTruthy()
   })
 
+  test('a message of images alone is its tiles, sent and still waiting: no empty box under them, and nothing to copy', () => {
+    const shot = `${'a'.repeat(64)}.png`
+    card = { ...card, modules: { ...card.modules, options: { ...card.modules.options, 'composer.attachments': [imageStore()] } } }
+    render(<EventList events={[{ kind: 'driver', event: { type: 'start', prompt: '', images: [shot] } }]} working queued={[{ id: 'm2', text: '', attachments: [shot], onEdit: () => {} }]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
+    expect(screen.getAllByRole('list', { name: 'Images' })).toHaveLength(2)
+    expect(screen.queryByRole('group', { name: 'Your message' })).toBeNull()
+    expect(screen.queryByRole('group', { name: 'Your message, waiting' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Copy this message' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Cancel and edit message' })).toBeTruthy()
+  })
+
   test("the images the run's log kept go where they were: a reply draws the ones it names from this computer's copies, a call opened shows those it read or made, as the agent saw them, and the person's message is as they typed it", async () => {
     const chart = `${'c'.repeat(64)}.png`
     const logo = `${'d'.repeat(64)}.svg`

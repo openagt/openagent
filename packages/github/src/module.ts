@@ -1,9 +1,9 @@
 import { homedir } from 'node:os'
 import { nodeGitRunner } from '@openagt/git-branches'
-import { accountAccess, type GitAccess, type RunAccount } from '@openagt/git-branches/plugin'
+import type { GitAccess, GitBranchesPlugin, RunAccount } from '@openagt/git-branches/plugin'
 import { callerNow, sameLogin, remoteHostOf, defineModule, runName, worksInFolder, type AppContext, type AttentionItem, type ModuleDefinition, type PullRequestCheck, type PullRequestRead, type RunSummary } from '@openagt/hooks'
 import { COMPUTER, localStore, type Store } from '@openagt/local-data'
-import { runSkills } from '@openagt/skills/plugin'
+import type { SkillsPlugin } from '@openagt/skills/plugin'
 import { cachedChecks, cachedOpenPrs, cachedPrStates, checksRead, keepMerged, mergeLookup, onPrMerged, openedByAccount, readNamed, requestsRead, runRequestsOpen, type GitHostRequest, type OpenPr } from './pulls.js'
 
 export type { OpenPr } from './pulls.js'
@@ -21,7 +21,7 @@ import { pushAsAccount } from './publish.js'
 import { NO_ACCOUNT, accountNamed, tokenOf } from './working-account.js'
 
 /**
- * github, the module (#2394): its accounts outside a run (`accountAccess`): the one git work goes
+ * github, the module (#2394): its accounts outside a run (`GitBranchesPlugin`): the one git work goes
  * as on GitHub (a push or a fetch a person's press makes), where a person's push goes (its fork, for
  * an account that cannot write to the project), whether a run could work as one before it starts,
  * and the people GitHub knows behind a project's commit emails. Its skill, with the command it
@@ -117,7 +117,7 @@ const githubPeople = keptPeople(async (dir, emails) => {
   return said.output as GitHubPerson[]
 })
 
-export function githubModule(deps: GithubDeps = {}): ModuleDefinition {
+export function githubModule(deps: GithubDeps = {}): ModuleDefinition & GitBranchesPlugin & SkillsPlugin {
   const leftOf = deps.branchesWorked ?? branchesWorked
   const onGithub = deps.onGithub ?? isOnGithub
   const forkFor = deps.pushTarget ?? pushTargetAs
@@ -161,7 +161,7 @@ export function githubModule(deps: GithubDeps = {}): ModuleDefinition {
     await keepWatched(store, to)
     kept.caughtUp = true
   }
-  return defineModule({
+  return defineModule<GitBranchesPlugin & SkillsPlugin>({
     name: 'github',
     hooks: {
       // A pull request merged on GitHub, not by a press here (GitHub's auto-merge, which Merge PR arms, a person there): the plugins
@@ -223,8 +223,8 @@ export function githubModule(deps: GithubDeps = {}): ModuleDefinition {
         return items
       },
     },
-    adds: [
-      accountAccess({
+    'git-branches': {
+      accounts: {
         git: async remote => (remoteHostOf(remote) === HOST ? reach() : undefined),
         hosts: hostAccounts,
         mergeCommit: async (dir, branch, number) => ((await onGithub(dir)) ? mergeLookup(dir, branch, number) : undefined),
@@ -238,10 +238,12 @@ export function githubModule(deps: GithubDeps = {}): ModuleDefinition {
           if (!access) return { ok: false, error: 'OpenAgent has no account to push this branch as: add one in Settings › Accounts.' }
           return pushAsAccount(dir, branch, nodeGitRunner(access.env), cwd => forkFor(cwd, access.env))
         },
-      }),
+      },
+    },
+    skills: {
       // A session with no project too: it works on GitHub in its copies of repos (its pull requests, their comments) as a project's session does in its checkout.
-      runSkills(async ({ project }) => (!project || (await onGithub(project.dir)) ? [{ name: 'github', dir: new URL('../', import.meta.url), command: 'github' }] : [])),
-    ],
+      runSkills: async ({ project }) => (!project || (await onGithub(project.dir)) ? [{ name: 'github', dir: new URL('../', import.meta.url), command: 'github' }] : []),
+    },
   })
 }
 

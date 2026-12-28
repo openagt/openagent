@@ -871,7 +871,7 @@ export type InboxLine =
    * it and for the `steered` event that says it landed. `later` keeps it for after the turn, as
    * Claude Code's ⌘Enter does, rather than handing it to the agent while it works. `images` are the
    * images it goes with, by the names this computer keeps them under ({@link DriverPromptOptions.images}),
-   * and `files` the files ({@link DriverPromptOptions.files}).
+   * and `files` the files ({@link DriverPromptOptions.files}); with either, `text` may be empty.
    * `options` are what the session box's controls changed for it and the messages after it, one
    * slice per module: a repo given to the session, say, which the tool that runs it copies into the
    * session's folder before the message is sent, handing the agent the line saying where. `by` is

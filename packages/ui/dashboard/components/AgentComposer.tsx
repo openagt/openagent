@@ -256,7 +256,7 @@ export function AgentComposer({
       // draft of the session it was written in, after what that holds, as its append puts them.
       const draftKey = `${projectId}:${agentId}`
       const kept = keptDraft(draftKey)
-      keepDraft(draftKey, kept === undefined ? message : `${kept}\n\n${message}`)
+      keepDraft(draftKey, [kept, message].filter(Boolean).join('\n\n'))
       keepDraftAttachments(draftKey, [...attachments, ...keptDraftAttachments(draftKey)])
     }
   }

@@ -7,6 +7,7 @@ import { basename, join } from 'node:path'
 import { FakeDriver, appendInbox } from '@openagt/agent-driver'
 import { findRun, readDiary } from '../record-store.js'
 import { defineModule, type Driver, sessionsHome } from '@openagt/hooks'
+import type { SkillsPlugin } from '@openagt/skills/plugin'
 import { dataDir, SESSIONS } from '@openagt/local-data'
 import { addSessionRepos, sessionFolder, SESSION_FOLDER_STAYS, sessionRepos, worktreePath } from '@openagt/git-branches'
 import { inboxPath, readLiveCard } from './live-card.js'
@@ -17,9 +18,8 @@ import { sweep } from './sweep.js'
 import { runCli } from './cli.js'
 import { resumeArgs, runArgs } from './runner.js'
 import { copiesLine } from '@openagt/projects'
-import { runSkills } from '@openagt/skills/plugin'
 import { testRun, wrap } from './run-test-support.js'
-import { sessionStep } from '../plugin.js'
+import type { SessionPlugin } from '../plugin.js'
 import { git, removeRepo, testRepo } from './test-repo.js'
 
 // A session with no project: a run in the sessions home works in a folder of its own there, with
@@ -67,7 +67,7 @@ test('a run in the sessions home works in its own folder, keeps it, and is recor
   await mkdir(skill, { recursive: true })
   await writeFile(join(skill, 'SKILL.md'), '---\nname: a-skill\n---\n')
   const seen: { cwd?: string } = {}
-  const outcome = await runCommand(home, { prompt: 'Read the news', driver: writingDriver(seen), host: 'this-box', pid: 4242, now: () => NOW, ...testRun({ also: [{ name: 'a-module', hooks: {}, adds: [runSkills(() => [{ name: 'a-skill', dir: skill }])] }] }) })
+  const outcome = await runCommand(home, { prompt: 'Read the news', driver: writingDriver(seen), host: 'this-box', pid: 4242, now: () => NOW, ...testRun({ also: [defineModule<SkillsPlugin>({ name: 'a-module', hooks: {}, skills: { runSkills: () => [{ name: 'a-skill', dir: skill }] } })] }) })
 
   assert.equal(seen.cwd, sessionFolder(home, ID), 'the agent works in the session folder')
   assert.equal(outcome.status, 'done')
@@ -251,7 +251,7 @@ test('the repos its project adds beside the picked ones are on the run\'s record
   const beside = await repoWithoutOrigin()
   try {
     const repos = await sessionRepos([picked])
-    const adds = defineModule({ name: 'adds', hooks: {}, adds: [sessionStep({ at: 'start', name: 'a repo beside', run: ctx => void (ctx.facts.projects = { ...ctx.facts.projects, beside: [beside] }) })] })
+    const adds = defineModule<SessionPlugin>({ name: 'adds', hooks: {}, sessions: { start: ctx => void (ctx.facts.projects = { ...ctx.facts.projects, beside: [beside] }) } })
     const run = await runCommand(project, { prompt: 'Compare them', publish: 'commit', driver: new FakeDriver({ turns: [{ text: 'Done.' }], sessionId: 's-1' }), host: 'this-box', pid: 4242, now: () => NOW, ...testRun({ also: [adds] }), repos })
     assert.equal(run.status, 'done')
     const all = [...repos, { name: 'repo-2', from: beside }]

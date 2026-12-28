@@ -5,7 +5,7 @@ import type { Driver, DriverStartOptions } from '@openagt/hooks'
 import { mkdir, mkdtemp, readdir, rm, utimes } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { MAX_TITLE, NAMING_DIR_PREFIX, NAMING_DIR_STALE_MS, isBareCommand, itemsToName, nameRun, sweepNamingDirs, titleOf, titlePrompt, TITLE_SYSTEM } from './title.js'
+import { MAX_TITLE, NAMING_DIR_PREFIX, NAMING_DIR_STALE_MS, isBareCommand, namesNoWork, itemsToName, nameRun, sweepNamingDirs, titleOf, titlePrompt, TITLE_SYSTEM } from './title.js'
 
 // A run's short name: what the small model is asked, what is taken from its answer, and that the
 // asking is a session of its own that never touches the run's record.
@@ -108,6 +108,10 @@ test('a slash command with at most its mode word is bare: it names the command, 
   assert.equal(isBareCommand('/plan add a dark mode toggle'), false)
   assert.equal(isBareCommand('make readme.md shorter'), false)
   assert.equal(isBareCommand('/work-queue\nthen tell me'), false)
+})
+
+test('a bare command, and images sent with no words, say nothing of the work', () => {
+  assert.deepEqual(['/work-queue', '', ' \n', 'make readme.md shorter'].map(namesNoWork), [true, true, true, false])
 })
 
 test('from a report, the model is told it reads what the agent did, and names the work', () => {

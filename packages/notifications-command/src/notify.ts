@@ -44,9 +44,10 @@ function promptLabel(prompt: string): string {
   return first.length > 80 ? `${first.slice(0, 79)}…` : first
 }
 
-/** The one line for a person: the project, the run's prompt, and what it needs or did. */
+/** The one line for a person: the project, the run's prompt (none for one of images alone), and what it needs or did. */
 export function messageOf(project: string, prompt: string, news: News): string {
-  const head = `${project}: "${promptLabel(prompt)}"`
+  const label = promptLabel(prompt)
+  const head = label !== '' ? `${project}: "${label}"` : project
   if (news.status === 'waiting') return `${head} is waiting for you: ${news.question.replace(/\s+/g, ' ').trim()}${news.pr ? ` (pull request: ${news.pr.url})` : ''}`
   return `${head} opened a pull request: ${news.pr.url}`
 }

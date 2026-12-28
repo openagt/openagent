@@ -1,6 +1,6 @@
 // `@openagt/skills/plugin`: the skills a module gives the sessions it is on for (#3194). It imports
 // nothing of skills' own, so a plugin's module stays quick to load.
-import { defineHook, type PackageHooks, type ProjectRef, type RunAgent, type RunOptions } from '@openagt/hooks'
+import type { ModuleDefinition, PackageHooks, ProjectRef, RunAgent, RunOptions } from '@openagt/hooks'
 
 /** A skill a module gives a session: linked where the session works, for every coding agent. */
 export interface RunSkill {
@@ -24,10 +24,13 @@ export interface SkillArgs {
 /** A module's skills for a session: none where they do not apply (github's on a project that is not on GitHub). */
 export type RunSkills = (args: SkillArgs) => readonly RunSkill[] | Promise<readonly RunSkill[]>
 
-const NAME = 'run skills'
-
-/** The skills a module gives the sessions it is on for, an entry of its `adds`. */
-export const runSkills = defineHook<RunSkills>(NAME, { inRuns: true })
+/** What a module gives skills (#3220): `defineModule<SkillsPlugin>({ ..., skills: { runSkills } })`. */
+export interface SkillsPlugin {
+  skills: {
+    /** The skills it gives the sessions it is on for. */
+    runSkills?: RunSkills
+  }
+}
 
 /** A skill, with the module that gives it. */
 export interface GivenSkill extends RunSkill {
@@ -40,17 +43,18 @@ export interface GivenSkill extends RunSkill {
  * A second skill of a name already given is left out, and one module that throws gives none.
  */
 export async function skillsOf(hooks: PackageHooks, args: SkillArgs, { every = false }: { every?: boolean } = {}): Promise<GivenSkill[]> {
-  const { project, options } = args
+  const modules: readonly (ModuleDefinition & Partial<SkillsPlugin>)[] = every ? hooks.modules : await hooks.on<SkillsPlugin>(args.project, args.options)
   const given = new Map<string, GivenSkill>()
-  for (const { module, value: skills } of await hooks.added(runSkills, { every, ...(project ? { project } : {}), ...(options ? { options } : {}) })) {
+  for (const { name: module, skills } of modules) {
+    const report = (error: unknown): void => hooks.report(module, 'skills.runSkills', error)
     try {
-      for (const skill of await skills(args)) {
+      for (const skill of (await skills?.runSkills?.(args)) ?? []) {
         const first = given.get(skill.name)
-        if (first) hooks.report(module, NAME, new Error(`${first.module} gives a skill named ${skill.name} already`))
+        if (first) report(new Error(`${first.module} gives a skill named ${skill.name} already`))
         else given.set(skill.name, { ...skill, module })
       }
     } catch (error) {
-      hooks.report(module, NAME, error)
+      report(error)
     }
   }
   return [...given.values()]

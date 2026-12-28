@@ -1,6 +1,5 @@
 import type { AppAttention, AppLifecycle, AppRoute } from './app.js'
 import type { AppUninstall, CliCommand } from './cli.js'
-import type { Added } from './hook.js'
 import type { ProjectRef } from './project.js'
 import type { RunAgent } from './agent.js'
 import type { RunHost } from './run.js'
@@ -43,20 +42,26 @@ export interface PluginInfo {
   needs?: string[]
 }
 
-/** A module's Node part: what its package's `./module` entry default-exports. */
+/**
+ * A module's Node part: what its package's `./module` entry default-exports. The functions it gives
+ * another package are beside these, under that package's name, in the shape that package says (#3220):
+ * `sessions: { beforeAgent }` is a `SessionPlugin` of `@openagt/sessions/plugin`.
+ */
 export interface ModuleDefinition {
   /** Its name: its package's name without the scope (`git-branches`), as run options and settings name it. */
   name: string
   /** For a plugin: where its Enabled row is kept. A core module, without it, is always on. */
   plugin?: PluginInfo
   hooks: NodeHooks
-  /** What it adds to other packages, through the hooks they offer: `sessionStep({ ... })` of `@openagt/sessions/plugin`. */
-  adds?: readonly Added[]
 }
 
-/** Type a module's default export: `export default defineModule({ ... })`. */
-export function defineModule(definition: ModuleDefinition): ModuleDefinition {
-  return definition
+/**
+ * Type a module's default export: `export default defineModule({ ... })`. One that gives other packages
+ * functions names their types, `defineModule<SessionPlugin & GithubPlugin>({ ... })`: a key none of
+ * them has is a type error, also with no type named.
+ */
+export function defineModule<Gives = unknown>(definition: ModuleDefinition & NoInfer<Gives>): ModuleDefinition & Gives {
+  return definition as ModuleDefinition & Gives
 }
 
 /** What a module may be named: lower-case words joined by dashes. */

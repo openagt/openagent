@@ -22,7 +22,7 @@ export interface PluginSkills {
 }
 
 /**
- * The skills the plugins on in the project give its runs (`runSkills`, #2394), read as a run's own
+ * The skills the plugins on in the project give its runs (`SkillsPlugin`, #2394), read as a run's own
  * process reads them: off the distribution handed down to this process. A scheduler OpenAgent
  * started has it; one started by hand, outside OpenAgent, has none, and schedules only the
  * project's own skills. A plugin whose skills could not be read is named with why.

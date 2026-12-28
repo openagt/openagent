@@ -7,11 +7,12 @@ export type UserBlock = { type: 'text'; text: string } | { type: 'image'; source
 /**
  * A user message's content as Claude Code reads it: its words alone, or, with images, the images
  * first, as the model reads them best, then the words. An image this computer no longer keeps is
- * said in words in its place, so the message still goes.
+ * said in words in its place, so the message still goes. With no words, the images go alone: the
+ * model's API refuses an empty text.
  */
 export function userContent(words: string, images: readonly string[] = []): string | UserBlock[] {
   if (images.length === 0) return words
-  return [...images.map(imageBlock), { type: 'text', text: words }]
+  return [...images.map(imageBlock), ...(words !== '' ? [{ type: 'text' as const, text: words }] : [])]
 }
 
 function imageBlock(name: string): UserBlock {

@@ -4,11 +4,11 @@ import { mkdir } from 'node:fs/promises'
 import { homedir, hostname } from 'node:os'
 import { join } from 'node:path'
 import { handWhileWorking, listRuns, lockHolder, readyToRun, runIdFrom, startResume, startRun, wholeDiary, workingCard, type SpawnedResume, type SpawnedRun } from '@openagt/sessions'
-import { sessionStep } from '@openagt/sessions/plugin'
-import { runSkills } from '@openagt/skills/plugin'
+import type { SessionPlugin } from '@openagt/sessions/plugin'
+import type { SkillsPlugin } from '@openagt/skills/plugin'
 import { isPidAlive } from '@openagt/agent-driver'
 import { accountLogins, accountsRoot, ghAs, nodeGhRunner, peopleLogins } from '@openagt/github'
-import { issueAssignedAgents } from '@openagt/github/plugin'
+import type { GithubPlugin } from '@openagt/github/plugin'
 import { calledHere, runsHere } from './accounts-here.js'
 import { listRunsOnIssues } from './issues.js'
 import { REPLY, forgetLooks } from './replies.js'
@@ -142,16 +142,18 @@ export function unheardLifecycle(look: (app: AppContext) => Promise<void> = app 
  * people on any other repository starts a session with no project for it (`unheard.ts`, #2758), as does
  * what they write there on a thread the account opened, or wrote on, whose session is not found (#3035, #3037).
  */
-export default defineModule({
+export default defineModule<SessionPlugin & GithubPlugin & SkillsPlugin>({
   name: PLUGIN,
   // Its skill's row is the scheduler's: switched on, Automations comes on with it, which switches the row on and starts the scheduler.
   plugin: { scope: 'project', label: 'GitHub replies', about: 'Wakes an agent when its pull request gets a comment, a red check or a conflict, or is merged.', needs: ['scheduled-agents'] },
   hooks: { 'app.lifecycle': { ...unheardLifecycle(), projectRemoved: project => forgetLooks(project.dir) } },
-  adds: [
+  skills: {
     // Its command is the check's, by name: on the PATH of the check and of the run.
-    runSkills(() => [{ name: REPLY, dir: new URL('../', import.meta.url), command: 'github-auto-reply' }]),
-    sessionStep({ at: 'before-agent', name: "bring the pull requests' comments", run: bringsComments }),
+    runSkills: () => [{ name: REPLY, dir: new URL('../', import.meta.url), command: 'github-auto-reply' }],
+  },
+  sessions: { beforeAgent: bringsComments },
+  github: {
     // A run started for an issue is assigned to it while it works: a plugin that keeps work by issue leaves it to that run.
-    issueAssignedAgents(({ project }) => listRunsOnIssues(project.dir).catch(() => [])),
-  ],
+    issueAssignedAgents: ({ project }) => listRunsOnIssues(project.dir).catch(() => []),
+  },
 })

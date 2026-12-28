@@ -8,7 +8,6 @@ import { COMMAND_NAME } from './cli.js'
 import { HOOK_NAMES, MODULE_NAME, type HookName, type ModuleDefinition } from './module.js'
 import type { ProjectRef } from './project.js'
 import type { RunAgent } from './agent.js'
-import type { Given, Hook, PackageHooks } from './hook.js'
 import type { RunHost, RunOptions } from './run.js'
 import { enabledSetting, ownEnabledSetting, SETTING_SCOPES, settingsIn, type Setting, type Settings } from './settings.js'
 
@@ -46,9 +45,9 @@ export interface HooksOptions {
  * core module is always on.
  *
  * A handler that throws is told to `onError`, and the others go on: one module never takes the
- * app down. What a module adds to another package's hook ({@link PackageHooks.added}) is that package's to call.
+ * app down. The functions a module gives another package are that package's to call, on the modules {@link Hooks.on}.
  */
-export interface Hooks extends PackageHooks {
+export interface Hooks {
   /** The modules, in the distribution's order. */
   readonly modules: readonly ModuleDefinition[]
   readonly settings: Settings
@@ -57,13 +56,22 @@ export interface Hooks extends PackageHooks {
   ofPackage(name: string): ModuleDefinition | undefined
   /** Whether a module is on: always for a core module; for a plugin, its Enabled row, in `project` for one kept per project. */
   enabled(name: string, project?: ProjectRef): Promise<boolean>
-  /** The modules on, in the distribution's order: every core module, and each plugin whose Enabled row is on, in `project` for one kept per project; with none, as every project has them. Each scope's rows are read once for all of them. */
-  on(project?: ProjectRef): Promise<ModuleDefinition[]>
+  /**
+   * The modules on, in the distribution's order: every core module, and each plugin whose Enabled row is
+   * on, in `project` for one kept per project; with none, as every project has them; for a run with
+   * `options`, without the plugins it goes without. Each scope's rows are read once for all of them.
+   *
+   * A package calls the functions they give it by naming their type, `on<SessionPlugin>()`: a module
+   * that gives it none has none of its keys.
+   */
+  on<Gives = unknown>(project?: ProjectRef, options?: RunOptions): Promise<(ModuleDefinition & Partial<Gives>)[]>
   /**
    * Switch a plugin's Enabled row: for one kept per project, in `project`, else in every project
    * that has no row of its own. A project switched to what every project has follows it again.
    */
   setEnabled(name: string, on: boolean, project?: ProjectRef): Promise<void>
+  /** Say that a function `module` gives a package threw, `hook` naming it (`github.pullRequestMerged`), as `onError` is told of a handler: the package that called it goes on without it. */
+  report(module: string, hook: string, error: unknown): void
   /** The coding agents, by their ids; a second one of an id is left out. */
   agents(): Promise<RunAgent[]>
   /** Where runs can run, in a project when one is named; a second host of an id is left out. */
@@ -93,13 +101,15 @@ export interface Hooks extends PackageHooks {
   readonly lifecycle: ProjectsLifecycle
 }
 
+/** What a package calls the functions the modules give it through ({@link Hooks.on}): the app hands it to a module's own functions and to its life. */
+export type PackageHooks = Pick<Hooks, 'modules' | 'on' | 'report'>
+
 /** Load a distribution's modules. Throws for a distribution that is wrong: a name that is not one, two modules of one name, a hook that is no hook. */
 export function createHooks(entries: readonly DistributionEntry[], opts: HooksOptions = {}): Hooks {
   check(entries)
   const modules = entries.map(entry => entry.module)
   const byName = new Map(modules.map(module => [module.name, module]))
   const byPackage = new Map(entries.flatMap(entry => (entry.package !== undefined ? [[entry.package, entry.module]] : [])))
-  const packageOf = new Map([...byPackage].map(([name, module]) => [module, name]))
   const switches = new Map<string, Setting<boolean>>()
   for (const { module, on } of entries) {
     if (!module.plugin) continue
@@ -128,9 +138,8 @@ export function createHooks(entries: readonly DistributionEntry[], opts: HooksOp
   const isOn = async (module: ModuleDefinition, rows: Settings, project?: ProjectRef, options?: RunOptions): Promise<boolean> =>
     !module.plugin || (!options?.plugins?.without?.includes(module.name) && (options?.plugins?.with?.includes(module.name) === true || (await enabled(module.name, project, rows))))
   /** The modules on, in the distribution's order: those that fill `hook`, when one is named. Each scope's rows are read once for all of them. */
-  const onModules = async (project?: ProjectRef, options?: RunOptions, hook?: HookName | Hook<unknown>): Promise<ModuleDefinition[]> => {
-    const fills = (module: ModuleDefinition): boolean => hook === undefined || (typeof hook === 'string' ? module.hooks[hook] !== undefined : hook.of(module).length > 0)
-    const asked = modules.filter(fills)
+  const onModules = async (project?: ProjectRef, options?: RunOptions, hook?: HookName): Promise<ModuleDefinition[]> => {
+    const asked = modules.filter(module => hook === undefined || module.hooks[hook] !== undefined)
     const rows = settingsIn(readingOnce(store))
     const flags = await Promise.all(asked.map(module => isOn(module, rows, project, options)))
     return asked.filter((_, i) => flags[i])
@@ -272,7 +281,7 @@ export function createHooks(entries: readonly DistributionEntry[], opts: HooksOp
     module: name => byName.get(name),
     ofPackage: name => byPackage.get(name),
     enabled,
-    on: project => onModules(project),
+    on: <Gives>(project?: ProjectRef, options?: RunOptions) => onModules(project, options) as Promise<(ModuleDefinition & Partial<Gives>)[]>,
     async setEnabled(name, on, project) {
       const module = byName.get(name)
       const setting = switches.get(name)
@@ -290,11 +299,6 @@ export function createHooks(entries: readonly DistributionEntry[], opts: HooksOp
         }
       }
       if (on) await switchedOn(name, project)
-    },
-    async added(hook, { project, options, every = false } = {}) {
-      return (every ? modules : await onModules(project, options, hook as Hook<unknown>)).flatMap(module =>
-        hook.of(module).map(value => ({ module: module.name, ...(module.plugin ? { plugin: packageOf.get(module) ?? module.name } : {}), value })),
-      )
     },
     report,
     async agents() {
@@ -392,7 +396,6 @@ function check(entries: readonly DistributionEntry[]): void {
     if (module.plugin !== undefined && !SETTING_SCOPES.includes(module.plugin.scope)) throw new Error(`${name} keeps its Enabled row nowhere: per person, per computer or per project`)
     if (on !== undefined && module.plugin === undefined) throw new Error(`${name} is a core module, always on: only a plugin starts on or off`)
     for (const hook of Object.keys(module.hooks)) if (!(HOOK_NAMES as readonly string[]).includes(hook)) throw new Error(`${name} fills ${hook}, which is no hook`)
-    for (const added of module.adds ?? []) if (typeof added?.hook !== 'string') throw new Error(`${name} adds something no package's hook made: adds: [sessionStep({ ... })]`)
     for (const route of module.hooks['app.route'] ?? []) if (!ROUTE_PATH.test(route.path)) throw new Error(`${name}'s route ${JSON.stringify(route.path)} is no route's path: /_ and a name`)
     for (const command of module.hooks['cli.command'] ?? []) if (!COMMAND_NAME.test(command.name)) throw new Error(`${name}'s command ${JSON.stringify(command.name)} is no word of the openagent command: lower-case words joined by dashes`)
   }

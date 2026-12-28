@@ -4,7 +4,7 @@ import { mkdtemp, rm, writeFile, unlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, test } from 'node:test'
-import { accountAccess } from '@openagt/git-branches/plugin'
+import type { GitBranchesPlugin } from '@openagt/git-branches/plugin'
 import type { RunSummary } from '@openagt/hooks'
 import type { RpcHost } from '@openagt/hooks/rpc'
 import { fakeHooks, memorySettings, rpcHost, runSummary } from '@openagt/hooks/testing'
@@ -54,13 +54,13 @@ function deps(agent: Said, prs: { value?: Pr[]; pending?: boolean } = {}): RpcHo
     settings: SETTINGS,
     root,
     runs: async () => [run(agent)],
-    hooks: fakeHooks(accountAccess({
+    hooks: fakeHooks<GitBranchesPlugin>({ 'git-branches': { accounts: {
       mergeCommit: async (_dir, _branch, number) => {
         if (prs.pending && prs.value === undefined) return { pending: true }
         const pr = prs.value?.find(pr => pr.number === number)
         return pr?.mergeCommit ? { pending: false, commit: pr.mergeCommit, ...(typeof pr['headRefOid'] === 'string' ? { head: pr['headRefOid'] } : {}) } : { pending: false }
       },
-    })),
+    } } }),
   })
 }
 

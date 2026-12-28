@@ -7,8 +7,6 @@ import { homedir, tmpdir } from 'node:os'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { COPY_READY_ENV } from '@openagt/git-branches'
-import { accountAccess } from '@openagt/git-branches/plugin'
-import { runSkills } from '@openagt/skills/plugin'
 import { MERGES_WATCHED, copyRequestsWaiting, githubModule, requestsWaiting } from './module.js'
 import { pushToFork, readRequest, workAsAccount, type GithubRunDeps } from './in-run.js'
 import { ADD_ACCOUNT } from './ids.js'
@@ -38,7 +36,7 @@ async function after(facts: RunFacts, now: () => PullRequest | undefined, projec
 }
 
 test("a run in a project on GitHub gets the module's skill, with its command, and so does a session with no project, which works on GitHub in its copies; a project elsewhere does not", async () => {
-  const skills = runSkills.of(githubModule({ onGithub: async dir => dir === SHOP.dir }))[0]!
+  const skills = githubModule({ onGithub: async dir => dir === SHOP.dir }).skills.runSkills!
   const [skill, ...more] = await skills({ project: SHOP })
   assert.deepEqual([skill?.name, skill?.command, more], ['github', 'github', []])
   assert.match(String(skill?.dir), /\/github\/$/, "the package's own folder, its SKILL.md in it")
@@ -204,20 +202,20 @@ test('a run sent one task after another keeps the request it opened on each bran
 
 test('git work outside a run reaches a repository on GitHub as the account runs use, and no repository elsewhere', async () => {
   const access = { env: { GH_TOKEN: 'token' } }
-  const git = accountAccess.of(githubModule({ reach: async () => access }))[0]?.git
+  const git = githubModule({ reach: async () => access })['git-branches'].accounts?.git
   assert.ok(git)
   assert.deepEqual(await git('https://github.com/me/shop.git'), access)
   assert.deepEqual(await git('git@github.com:me/shop.git'), access)
   assert.equal(await git('https://gitlab.com/me/shop.git'), undefined)
-  assert.equal(await accountAccess.of(githubModule({ reach: async () => undefined }))[0]?.git?.('https://github.com/me/shop.git'), undefined)
+  assert.equal(await githubModule({ reach: async () => undefined })['git-branches'].accounts?.git?.('https://github.com/me/shop.git'), undefined)
 })
 
 test("outside a run, whether a run could work as an account is asked in a project on GitHub, and in a session with no project in the person's home folder; a project elsewhere is not github's", async () => {
   const asked: string[] = []
-  const runAs = accountAccess.of(githubModule({
+  const runAs = githubModule({
     onGithub: async dir => dir === SHOP.dir,
     runAs: async (dir, login) => (asked.push(`${dir} ${login ?? 'runs'}`), login === 'stranger' ? { ok: false, error: 'OpenAgent has no account stranger' } : { ok: true, login: login ?? 'octo-agent', env: { GH_TOKEN: 'token' } }),
-  }))[0]?.runAs
+  })['git-branches'].accounts?.runAs
   assert.ok(runAs)
   assert.deepEqual(await runAs(SHOP.dir), { ok: true, login: 'octo-agent', env: { GH_TOKEN: 'token' } })
   assert.deepEqual(await runAs(undefined, 'stranger'), { ok: false, error: 'OpenAgent has no account stranger' })
@@ -226,7 +224,7 @@ test("outside a run, whether a run could work as an account is asked in a projec
 })
 
 test('the people behind commit emails are asked of GitHub for a project on GitHub alone', async () => {
-  const people = accountAccess.of(githubModule({ onGithub: async dir => dir === SHOP.dir, people: async (_dir, emails) => emails.map(email => ({ email, login: 'rom' })) }))[0]?.people
+  const people = githubModule({ onGithub: async dir => dir === SHOP.dir, people: async (_dir, emails) => emails.map(email => ({ email, login: 'rom' })) })['git-branches'].accounts?.people
   assert.ok(people)
   assert.deepEqual(await people(SHOP.dir, ['rom@y.dev']), [{ email: 'rom@y.dev', login: 'rom' }])
   assert.equal(await people('/projects/elsewhere', ['rom@y.dev']), undefined)

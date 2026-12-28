@@ -52,7 +52,7 @@ export interface LocalHostDeps {
   agents?: () => Promise<readonly RunAgent[]>
   /** How what a deleted run left running is found and stopped: this computer's processes. */
   leftovers?: StopLeftDeps
-  /** Whether a pull request can be opened at the host of `remote`, a repository's address, as one of OpenAgent's accounts there: the modules' (`accountAccess`). */
+  /** Whether a pull request can be opened at the host of `remote`, a repository's address, as one of OpenAgent's accounts there: the modules' (`GitBranchesPlugin`). */
   takesRequests?: (remote: string) => Promise<boolean>
   /** Whether the project's folder has an `origin` remote, the one every push goes to: its git's. */
   hasOrigin?: (dir: string) => Promise<boolean>

@@ -1,7 +1,7 @@
 // `@openagt/git-branches/plugin`: the accounts at a git host, which a module that keeps some gives, and
 // what git work outside a session asks of them (#3194). It imports nothing of git-branches' own, so a
 // module stays quick to load.
-import { defineHook, type PackageHooks } from '@openagt/hooks'
+import type { PackageHooks } from '@openagt/hooks'
 
 /** What git work outside a session takes to reach a remote as an account: cloning a project, listing a remote's branches. */
 export interface GitAccess {
@@ -64,12 +64,15 @@ export interface AccountAccess {
   push?(dir: string, branch: string): Promise<PushedAs | undefined>
 }
 
-const NAME = 'account access'
+/** What a module gives git-branches (#3220): `defineModule<GitBranchesPlugin>({ ..., 'git-branches': { accounts } })`. */
+export interface GitBranchesPlugin {
+  'git-branches': {
+    /** The accounts it keeps at a git host: github gives OpenAgent's GitHub accounts. */
+    accounts?: AccountAccess
+  }
+}
 
-/** The accounts at a git host a module keeps, an entry of its `adds`: github gives OpenAgent's GitHub accounts so. */
-export const accountAccess = defineHook<AccountAccess>(NAME)
-
-/** OpenAgent's accounts at the git hosts: every module's (`accountAccess`), as one. */
+/** OpenAgent's accounts at the git hosts: every module's (`GitBranchesPlugin`), as one. */
 export interface GitAccounts {
   /** How git reaches `remote`, an https address, as an account: the first module with one for it says; none where no module has one. */
   git(remote: string): Promise<GitAccess | undefined>
@@ -92,14 +95,17 @@ export interface GitAccounts {
 
 /** OpenAgent's accounts at the git hosts, asked of the modules on in the distribution's order. One that throws is passed over. */
 export function gitAccountsOf(hooks: PackageHooks): GitAccounts {
+  const keepers = async (): Promise<{ name: string; accounts: AccountAccess }[]> =>
+    (await hooks.on<GitBranchesPlugin>()).flatMap(module => (module['git-branches']?.accounts ? [{ name: module.name, accounts: module['git-branches'].accounts }] : []))
+  const report = (module: string, error: unknown): void => hooks.report(module, 'git-branches.accounts', error)
   /** What each module's accounts answer `ask`, asked one after the other: none of one that throws, which `failed` may answer for. */
   async function* answers<A>(ask: (accounts: AccountAccess) => Promise<A | undefined> | undefined, failed?: (error: unknown) => A): AsyncGenerator<A> {
-    for (const { module, value: accounts } of await hooks.added(accountAccess)) {
+    for (const { name, accounts } of await keepers()) {
       let answer: A | undefined
       try {
         answer = await ask(accounts)
       } catch (error) {
-        hooks.report(module, NAME, error)
+        report(name, error)
         answer = failed?.(error)
       }
       if (answer !== undefined) yield answer
@@ -113,11 +119,11 @@ export function gitAccountsOf(hooks: PackageHooks): GitAccounts {
     git: remote => first(accounts => accounts.git?.(remote)),
     async hosts() {
       const said = await Promise.all(
-        (await hooks.added(accountAccess)).map(async ({ module, value: accounts }) => {
+        (await keepers()).map(async ({ name, accounts }) => {
           try {
             return (await accounts.hosts?.()) ?? []
           } catch (error) {
-            hooks.report(module, NAME, error)
+            report(name, error)
             return []
           }
         }),

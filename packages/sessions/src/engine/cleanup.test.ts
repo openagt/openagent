@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { cleanup } from './cleanup.js'
 import { createHooks } from '@openagt/hooks'
 import { fakeApp, memoryStore } from '@openagt/hooks/testing'
-import { runSkills } from '@openagt/skills/plugin'
+import type { SkillArgs } from '@openagt/skills/plugin'
 import sessions from './module.js'
 import { acquireRunLock, releaseRunLock, runStderrPath } from './run-lock.js'
 import { git, removeRepo, testRepo } from './test-repo.js'
@@ -109,7 +109,7 @@ test('a project taken off the list with its files: the module removes what the f
   const project = { id: 'repo-1', dir: repo, name: 'repo' }
   const asked: unknown[] = []
   // A plugin that is off: its skills' links may be there from when it was on.
-  const off = { name: 'browser', plugin: { scope: 'project' as const }, hooks: {}, adds: [runSkills(args => (asked.push(args), []))] }
+  const off = { name: 'browser', plugin: { scope: 'project' as const }, hooks: {}, skills: { runSkills: (args: SkillArgs) => (asked.push(args), []) } }
   const app = fakeApp({ hooks: createHooks([{ module: off }], { store: memoryStore() }) })
   try {
     await ranOnce(repo, 'r1')

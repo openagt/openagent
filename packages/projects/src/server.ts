@@ -60,7 +60,7 @@ export const browseFolder = read(async (_host: RpcComputerHost, { path }: { path
 /**
  * Add a project by its repository's address, for a computer that does not have its folder: the
  * repository is cloned into `~/projects` (`clone.ts` says the folder) as the account a module gives
- * for its host (`accountAccess`), and that folder is then added as {@link addProject} adds one. A
+ * for its host (`GitBranchesPlugin`), and that folder is then added as {@link addProject} adds one. A
  * folder already there with this repository in it is added as it is. The clone is the module's own work,
  * which goes on behind a call that answers `waiting`; the answer says where the project is.
  */

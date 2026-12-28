@@ -7,7 +7,7 @@ import { AgentExitError, FakeDriver, type FakeDriverSession } from '@openagt/age
 import { findRun } from '../record-store.js'
 import { worktreePath } from '@openagt/git-branches'
 import type { ModuleDefinition, Driver } from '@openagt/hooks'
-import { runSkills } from '@openagt/skills/plugin'
+import type { SkillsPlugin } from '@openagt/skills/plugin'
 import { readLiveCard } from './live-card.js'
 import { lockHolder } from './run-lock.js'
 import { runCommand } from './run.js'
@@ -169,15 +169,15 @@ test('a fresh run is named while its checkout is made, not after its agent has s
     // was asked for, which only a run that asks first gets to before its checkout is made. A run
     // that asked after its agent started would never get there, and the wait gives up.
     let namedFirst = false
-    const slow: ModuleDefinition = {
+    const slow: ModuleDefinition & SkillsPlugin = {
       name: 'slow-skills',
       hooks: {},
-      adds: [
-        runSkills(async () => {
+      skills: {
+        runSkills: async () => {
           namedFirst = await Promise.race([naming.then(() => true), new Promise<boolean>(resolve => setTimeout(() => resolve(false), 5_000))])
           return []
-        }),
-      ],
+        },
+      },
     }
     const run = await runCommand(repo, { prompt: 'make readme.md shorter', driver, now: () => NOW, ...testRun({ also: [slow] }) })
     assert.equal(run.status, 'done')

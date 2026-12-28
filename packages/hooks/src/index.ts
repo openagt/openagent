@@ -128,6 +128,5 @@ export { PERSON_INFO, isPersonName, isPictureAddress, type PersonInfo, PROFILES,
 export { ROUTE_PATH, type AppContext, type AppLifecycle, type AppStopping, type ProjectsLifecycle, type ProjectRemoval, type ProjectCleanup, type CleanupReport, type GivenFolder, type AppRoute, type AppStart, type AttentionFix, type AttentionMark, type AttentionItem, type AttentionArgs, type WaitingRun, type AppAttention, type Attention, type AttentionRead } from './app.js'
 export { COMMAND_NAME, type AppUninstall, type CliCommand } from './cli.js'
 export { HOOK_NAMES, MODULE_NAME, defineModule, type NodeHooks, type HookName, type PluginInfo, type ModuleDefinition } from './module.js'
-export { defineHook, type Added, type Given, type Hook, type PackageHooks } from './hook.js'
 export { joinParts, splitParts, type ToldPart, type PartLength } from './told-part.js'
-export { createHooks, loadModules, loadDistribution, loadHandedDown, distributionItems, packageDirOf, DISTRIBUTION_ENV, type DistributionEntry, type DistributionPackage, type DistributionItem, type HandlerError, type HooksOptions, type Hooks } from './loader.js'
+export { createHooks, loadModules, loadDistribution, loadHandedDown, distributionItems, packageDirOf, DISTRIBUTION_ENV, type DistributionEntry, type DistributionPackage, type DistributionItem, type HandlerError, type HooksOptions, type Hooks, type PackageHooks } from './loader.js'

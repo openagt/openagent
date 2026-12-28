@@ -5,7 +5,6 @@ import { chmod, mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { nodeGitRunner } from '@openagt/git-branches'
-import { accountAccess } from '@openagt/git-branches/plugin'
 import type { GitRunner } from '@openagt/hooks'
 import type { PushTarget } from './fork.js'
 import { githubModule } from './module.js'
@@ -90,7 +89,7 @@ test("a person's Publish branch asks the module: a repository on GitHub is pushe
     const env = { GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: `url.${hub}/.insteadOf`, GIT_CONFIG_VALUE_0: 'https://github.com/' }
     const asked: Record<string, string>[] = []
     const push = (reach: () => Promise<{ env: Record<string, string> } | undefined>) =>
-      accountAccess.of(githubModule({ onGithub: async dir => dir === folder, reach, pushTarget: async (_cwd, given) => (asked.push(given), toFork()) }))[0]!.push!
+      githubModule({ onGithub: async dir => dir === folder, reach, pushTarget: async (_cwd, given) => (asked.push(given), toFork()) })['git-branches'].accounts!.push!
     assert.deepEqual(await push(async () => ({ env }))(folder, 'agent-x'), { ok: true, fork: 'brillout-agent/vike' })
     assert.deepEqual(heads('brillout-agent/vike'), ['agent-x'])
     assert.deepEqual(asked, [env], 'the fork made ready as the same account')

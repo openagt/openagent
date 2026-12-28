@@ -6,12 +6,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
-import { accountAccess } from '@openagt/git-branches/plugin'
+import type { GitBranchesPlugin } from '@openagt/git-branches/plugin'
 import { createHooks, type PackageHooks } from '@openagt/hooks'
-import { rpcKind, type ModuleOn } from '@openagt/hooks/rpc'
+import { rpcKind } from '@openagt/hooks/rpc'
 import { fakeHooks, memorySettings, memoryStore, rpcHost } from '@openagt/hooks/testing'
 import { INSTALLED_SKILLS } from './installed.js'
-import { runSkills } from './plugin.js'
+import type { SkillsPlugin } from './plugin.js'
 import { commands, installedSkills, installSkill, projectInstalled, removeSkill, skillChoices, skillStanding, switchSkill, updateSkill } from './server.js'
 import { commitFiles, skillsRepo } from './test-repo.js'
 
@@ -43,18 +43,20 @@ async function repository(): Promise<{ root: string; done: () => Promise<void> }
   return { root, done: () => rm(dir, { recursive: true, force: true }) }
 }
 
-const MODULES: ModuleOn[] = [
-  { name: 'github', label: 'Github', plugin: false, inRuns: true },
-  { name: 'git-branches', label: 'Git-branches', plugin: false, inRuns: true },
-  { name: 'ask', label: 'Ask', plugin: true, inRuns: true },
-  { name: 'notify', label: 'Notify', plugin: true, inRuns: true },
-  { name: 'notifications-browser', label: 'Notifications-browser', plugin: true, inRuns: false },
-]
-
-/** What the modules add: github's skill and ask's, ask on or off. */
-const skillsGiven = (asksOn = true): PackageHooks => {
-  const giving = (name: string) => ({ name, hooks: {}, adds: [runSkills(() => [{ name, dir: `/skills/${name}` }])] })
-  return createHooks([{ module: giving('github') }, { module: { ...giving('ask'), plugin: { scope: 'project' } }, on: asksOn }], { store: memoryStore() })
+/** The modules of a distribution: github's skill, and plugins that give a skill, only a step, or nothing. All on, but what `off` names. */
+function modulesOf(off: readonly string[] = []): PackageHooks {
+  const giving = (name: string): SkillsPlugin => ({ skills: { runSkills: () => [{ name, dir: `/skills/${name}` }] } })
+  const plugin = (name: string, label: string, gives: object) => ({ module: { name, plugin: { scope: 'project' as const, label }, hooks: {}, ...gives }, on: !off.includes(name) })
+  return createHooks(
+    [
+      { module: { name: 'github', hooks: {}, ...giving('github') } },
+      { module: { name: 'git-branches', hooks: {} } },
+      plugin('ask', 'Ask', giving('ask')),
+      plugin('notify', 'Notify', { sessions: { end: () => {} } }),
+      plugin('notifications-browser', 'Notifications', {}),
+    ],
+    { store: memoryStore() },
+  )
 }
 
 test('the reads only read; installing, updating, removing and switching act', () => {
@@ -70,15 +72,14 @@ test("a session picks from the plugins on that give its runs a skill or a step; 
     await git(root, 'add', '-A')
     await git(root, 'commit', '-q', '-m', 'skills')
     await git(root, 'push', '-q', 'origin', 'main')
-    const asked: unknown[] = []
-    const host = rpcHost({ root, hooks: skillsGiven(), modulesOn: async opts => (asked.push(opts), MODULES) })
-    const choices = await skillChoices(host, {})
-    assert.deepEqual(choices, { core: ['github'], plugins: [{ name: 'ask', label: 'Ask', skills: ['ask'] }, { name: 'notify', label: 'Notify', skills: [] }], project: ['plan', 'style'], installed: [] })
-    // A profile's editor asks for every plugin, off ones too.
-    await skillChoices(host, { every: true })
-    assert.deepEqual(asked, [{ every: false }, { every: true }])
+    const all = [{ name: 'ask', label: 'Ask', skills: ['ask'] }, { name: 'notify', label: 'Notify', skills: [] }]
+    assert.deepEqual(await skillChoices(rpcHost({ root, hooks: modulesOf() }), {}), { core: ['github'], plugins: all, project: ['plan', 'style'], installed: [] })
+    // One that is off is no pick, but for a profile's editor, which asks for every plugin.
+    const askOff = rpcHost({ root, hooks: modulesOf(['ask']) })
+    assert.deepEqual((await skillChoices(askOff, {})).plugins, all.slice(1))
+    assert.deepEqual((await skillChoices(askOff, { every: true })).plugins, all)
     // With no project, no project skills.
-    assert.deepEqual((await skillChoices(rpcHost({ root, project: async () => undefined, modulesOn: async () => MODULES }), {})).project, [])
+    assert.deepEqual((await skillChoices(rpcHost({ root, project: async () => undefined }), {})).project, [])
   } finally {
     await done()
   }
@@ -117,7 +118,7 @@ test("installing takes no name of OpenAgent's own skills, a module's on or off o
   const had = process.env.XDG_CONFIG_HOME
   process.env.XDG_CONFIG_HOME = home
   try {
-    const host = rpcHost({ project: async () => undefined, hooks: skillsGiven(false) })
+    const host = rpcHost({ project: async () => undefined, hooks: modulesOf(['ask']) })
     const said = async (input: object): Promise<string> => {
       const answer = await installSkill(host, input)
       return answer.ok ? `installed ${answer.skill.name}` : answer.error
@@ -153,7 +154,7 @@ test('where an installed skill stands on its branch is read from GitHub once, an
     // Git as the computer's account has it reaches GitHub at the repository here, or nowhere.
     const host = rpcHost({
       project: async () => undefined,
-      hooks: fakeHooks(accountAccess({ git: async () => ({ env: { GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: `url.${pathToFileURL(away ? join(base, 'nowhere') : bare).href}.insteadOf`, GIT_CONFIG_VALUE_0: 'https://github.com/me/skills' } }) })),
+      hooks: fakeHooks<GitBranchesPlugin>({ 'git-branches': { accounts: { git: async () => ({ env: { GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: `url.${pathToFileURL(away ? join(base, 'nowhere') : bare).href}.insteadOf`, GIT_CONFIG_VALUE_0: 'https://github.com/me/skills' } }) } } }),
     })
     const address = 'https://github.com/me/skills/tree/main/style'
     const first = (await git(work, 'rev-parse', 'HEAD')).trim()

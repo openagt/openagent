@@ -14,7 +14,7 @@ import type { GitAccess } from '@openagt/git-branches/plugin'
  * about where: the page says where it went.
  *
  * git clones as one of OpenAgent's accounts at the repository's host (`access`, the account a
- * module gives through `accountAccess`), never with the
+ * module gives through `GitBranchesPlugin`), never with the
  * person's own logins: their credential helpers are dropped, and an SSH address, which would use
  * their own key, is refused unless the account's settings take it over the web. With no account
  * there, only a public repository can be cloned. git is never let ask a person for a login: a

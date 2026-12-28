@@ -5,8 +5,7 @@ import { changesOf, checkPath, isUnder, scopeKey, type Scope, type Store } from 
 import type { InboxLine } from './agent.js'
 import { byField, type By } from './by.js'
 import type { AppContext } from './app.js'
-import type { Added, PackageHooks } from './hook.js'
-import { createHooks } from './loader.js'
+import { createHooks, type PackageHooks } from './loader.js'
 import type { RpcComputerHost, RpcHost } from './rpc.js'
 import type { RunFeedEvent } from './run-event.js'
 import type { RunAct, RunContext, RunHost, RunInput, RunRef, RunRequest, RunStatus, RunSummary } from './run.js'
@@ -202,14 +201,14 @@ export function fakeRun(given: Partial<RunContext> = {}): RunContext {
   }
 }
 
-/** What a package calls its hooks through, for a test: `adds` is what the one module there adds, on everywhere, such as an account at a git host. */
-export function fakeHooks(...adds: Added[]): PackageHooks {
-  return createHooks([{ module: { name: 'test', hooks: {}, adds } }], { store: memoryStore() })
+/** What a package calls its plugins through, for a test: `gives` is what the one module there gives packages, such as accounts at a git host (`fakeHooks<GitBranchesPlugin>({ 'git-branches': { accounts } })`). */
+export function fakeHooks<Gives = unknown>(gives?: NoInfer<Gives>): PackageHooks {
+  return createHooks([{ module: { name: 'test', hooks: {}, ...gives } }], { store: memoryStore() })
 }
 
 /**
  * The host a function of a module of the computer's is handed, for its server tests: settings in
- * memory, no project registered, nothing added to any hook (no account at a git host), and a list of
+ * memory, no project registered, no module that gives anything (no account at a git host), and a list of
  * projects whose changes nobody is told of and that refuses no removal, unless `given` says otherwise.
  */
 export function computerRpcHost(given: Partial<RpcComputerHost> = {}): RpcComputerHost {
@@ -254,7 +253,6 @@ export function rpcHost(given: Partial<RpcHost> = {}): RpcHost {
     },
     note: async () => {},
     pullRequestsRead: () => {},
-    modulesOn: async () => [],
     ...given,
   }
 }

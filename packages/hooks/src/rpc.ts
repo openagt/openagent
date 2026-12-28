@@ -7,7 +7,7 @@
 // data is taken in from origin again, and what was read of it is read anew.
 import type { InboxLine } from './agent.js'
 import type { ProjectsLifecycle } from './app.js'
-import type { PackageHooks } from './hook.js'
+import type { PackageHooks } from './loader.js'
 import type { ProjectRef } from './project.js'
 import type { PullRequestRead, RunFacts, RunQuestion, RunSummary, RunsWanted } from './run.js'
 import type { Settings } from './settings.js'
@@ -15,13 +15,13 @@ import type { TeamCaller } from './team.js'
 
 /**
  * What every function is handed: the settings, read and saved through the store, the registered
- * projects, the hooks packages offer, and the app's word to the modules.
+ * projects, the modules on, and the app's word to the modules.
  */
 export interface RpcComputerHost {
   readonly settings: Settings
   /** The projects of this computer's registry, in its order. */
   projects(): Promise<ProjectRef[]>
-  /** The hooks packages offer, for a package to call its own through. */
+  /** The modules on, for a package to call the functions they give it. */
   readonly hooks: PackageHooks
   /** Tell the modules the list of projects changed: what the module that keeps the list does. */
   readonly lifecycle: ProjectsLifecycle
@@ -67,25 +67,6 @@ export interface RpcHost extends RpcComputerHost {
   record(agentId: string, facts: RunFacts): Promise<void>
   /** Say how pull requests stand, as the module just read them at its git host: the lists of runs mark each run's requests by it. */
   pullRequestsRead(prs: readonly PullRequestRead[]): void
-  /**
-   * The modules on in the project, in the distribution's order; for a session with no project, the
-   * ones every project has.
-   * With `every`, every module of the distribution, the plugins that are off too: what a profile,
-   * made for any project, can leave out.
-   */
-  modulesOn(opts?: { every?: boolean }): Promise<ModuleOn[]>
-}
-
-/** A module on in a project. */
-export interface ModuleOn {
-  /** The module, by its name. */
-  name: string
-  /** Its name as a person reads it. */
-  label: string
-  /** It is a plugin: a run can go without it (`RunOptions.plugins`). */
-  plugin: boolean
-  /** It gives the runs something, a skill or a step (`Added.inRuns`). */
-  inRuns: boolean
 }
 
 /** Whether a function only reads, or changes something. */

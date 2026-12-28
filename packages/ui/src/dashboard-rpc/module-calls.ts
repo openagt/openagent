@@ -5,7 +5,7 @@ import { distributionHooks, projectRefAt, runRefAt } from '../distribution-hooks
 import { SESSIONS_ID } from '../project-address.js'
 
 import type { ProjectRef, RunFacts, RunQuestion } from '@openagt/hooks'
-import type { LiveRoom, ModuleOn, RpcHost } from '@openagt/hooks/rpc'
+import type { LiveRoom, RpcHost } from '@openagt/hooks/rpc'
 import { readRunEvents, runsOf } from '../store/index.js'
 import { pendingChoices, runQuestion } from '../open-choices.js'
 import { noteOnRun, sayForModule } from '../dashboard/run-inbox.js'
@@ -58,7 +58,6 @@ async function projectModule(projectId: string, pkg: string): Promise<{ ok: true
     say: (agentId, line) => sayForModule(projectId, root, agentId, line),
     record: (agentId, facts) => recordFor(projectId, root, agentId, facts),
     note: (agentId, act) => noteOnRun(projectId, root, agentId, act),
-    modulesOn: async opts => modulesOn(await project(), opts?.every === true),
   })
   return { ok: true, server: module.server, host }
 }
@@ -72,17 +71,6 @@ const COMPUTER: ComputerHostDeps = {
 function projectOnce(projectId: string, root: string): () => Promise<ProjectRef | undefined> {
   let project: Promise<ProjectRef | undefined> | undefined
   return () => (project ??= projectId === SESSIONS_ID ? Promise.resolve(undefined) : projectRefAt(projectId, root))
-}
-
-/** The modules on in `project` (none: a session with no project), each with whether it gives its runs something; with `every`, every module of the distribution's. */
-async function modulesOn(project: ProjectRef | undefined, every: boolean): Promise<ModuleOn[]> {
-  const hooks = await distributionHooks()
-  return (every ? hooks.modules : await hooks.on(project)).map(module => ({
-    name: module.name,
-    label: module.plugin?.label ?? module.name,
-    plugin: module.plugin !== undefined,
-    inRuns: (module.adds ?? []).some(added => added.inRuns),
-  }))
 }
 
 /**

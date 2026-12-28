@@ -145,8 +145,7 @@ export const committing = read(async (host: RpcHost, { agentId }: { agentId: str
 /**
  * Publish the run's branch, or a copy's: pushed to origin under the clean rule (what is pushed is
  * what is committed), as an account of OpenAgent's. A branch only origin has is already there. The
- * module answering for origin's git host pushes it where its account pushes (`accountAccess`'s
- * `push`), as its own Open PR does: an account that cannot write to the project pushes to its fork.
+ * module answering for origin's git host pushes it where its account pushes (`AccountAccess.push`), as its own Open PR does: an account that cannot write to the project pushes to its fork.
  */
 export const push = act(async (host: RpcHost, { agentId, repo }: { agentId: string; repo?: string }): Promise<Pressed> => {
   const ended = await endedRun(host, agentId)

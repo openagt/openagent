@@ -2,17 +2,15 @@ import { pathToFileURL } from 'node:url'
 import { callerPerson, currentCaller } from '../team/caller.js'
 import { isRunId } from '../store/index.js'
 import { pullRequestsRead } from './pr-states.js'
-import { byField, type Hooks, type ProjectRef, type RunAct, type RunFacts, type RunQuestion, type RunSummary, type RunsWanted, type InboxLine } from '@openagt/hooks'
-import { isLive, rpcKind, type LiveRoom, type ModuleOn, type RpcComputerHost, type RpcFunction, type RpcHost } from '@openagt/hooks/rpc'
+import { byField, type Hooks, type PackageHooks, type ProjectRef, type RunAct, type RunFacts, type RunQuestion, type RunSummary, type RunsWanted, type InboxLine } from '@openagt/hooks'
+import { isLive, rpcKind, type LiveRoom, type RpcComputerHost, type RpcFunction, type RpcHost } from '@openagt/hooks/rpc'
 import { somethingChanged } from './kept-reads.js'
 
 // The daemon's side of a module's server part (`@openagt/hooks/rpc`): the host a function is given
-// (the settings, the registered projects, the hooks packages offer
-// and the app's word to the modules; for a project's module, the project's folder and the
-// project, its runs, the questions they wait on, a line said to one, what a
-// press did written down on one's record and in its log, how pull requests stand as the module read them,
-// and what the modules on give its runs) and the one way a function is
-// called. What a run is, and where its work is, is its host's to say; what a module makes of it is its own.
+// (the settings, the registered projects, the modules on and the app's word to the modules; for a
+// project's module, the project's folder and the project, its runs, the questions they wait on, a line
+// said to one, what a press did written down on one's record and in its log, and how pull requests
+// stand as the module read them) and the one way a function is called. What a run is, and where its work is, is its host's to say; what a module makes of it is its own.
 
 /** What {@link computerHost} reads through. */
 export interface ComputerHostDeps {
@@ -34,12 +32,10 @@ export interface ServerHostDeps extends ComputerHostDeps {
   record: (agentId: string, facts: RunFacts) => Promise<void>
   /** Write in a run's log what a module's press did to it, and by whom; never throws. */
   note: (agentId: string, act: RunAct) => Promise<void>
-  /** The modules on in the project. */
-  modulesOn: (opts?: { every?: boolean }) => Promise<ModuleOn[]>
 }
 
-/** What every function's host is made of: the distribution's settings, the hooks packages offer, and its lifecycle. */
-export type AppOfHost = Pick<Hooks, 'settings' | 'added' | 'report' | 'lifecycle'>
+/** What every function's host is made of: the distribution's settings, its modules, and its lifecycle. */
+export type AppOfHost = PackageHooks & Pick<Hooks, 'settings' | 'lifecycle'>
 
 /**
  * The host a function of a module of the computer's is given, called in no project. A project
@@ -66,7 +62,6 @@ export function serverHost(root: string, app: AppOfHost, deps: ServerHostDeps): 
     ...computerHost(app, deps),
     root,
     project: deps.project,
-    modulesOn: deps.modulesOn,
     async runs(wanted: RunsWanted = {}): Promise<RunSummary[]> {
       if (wanted.ids === undefined) return deps.runs(wanted)
       const ids = wanted.ids.filter(id => typeof id === 'string' && isRunId(id))

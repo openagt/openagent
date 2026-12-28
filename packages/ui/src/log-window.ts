@@ -37,6 +37,9 @@ export interface SentBefore {
   /** A prompt's turn: how many prompts the log holds up to it, this one too. None for a message read between two steps. */
   turn?: number
   text: string
+  /** The images and the files it went with, by the names they were kept under. */
+  images?: string[]
+  files?: string[]
   /** When it was sent, and who sent it, as far as its line says. */
   sentAt?: string
   by?: By
@@ -130,7 +133,7 @@ function sentBefore(events: readonly RunEvent[], before: number): SentBefore[] {
       if (driven.type === 'start') turn++
       // The messages after `before` are the window's own; the last one before it may still be answered in it.
       if (at >= before) break
-      last = { at, ...(driven.type === 'start' ? { turn, text: driven.prompt } : { text: driven.text }), ...(event.at !== undefined ? { sentAt: event.at } : {}), ...byField(driven.by) }
+      last = { at, ...(driven.type === 'start' ? { turn, text: driven.prompt } : { text: driven.text }), ...(driven.images !== undefined ? { images: driven.images } : {}), ...(driven.files !== undefined ? { files: driven.files } : {}), ...(event.at !== undefined ? { sentAt: event.at } : {}), ...byField(driven.by) }
       sent.push(last)
     } else if (last && driven.type === 'text' && driven.subagent === undefined && driven.text.trim() !== '') last.answer = driven.text.slice(0, ANSWER_CHARS)
   }

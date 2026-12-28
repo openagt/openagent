@@ -14,7 +14,7 @@ import { AFRESH_NOTICE, earlierWorkLine, NO_LEVEL_LINE, PUBLISH_LINES, STOPPED_D
 import { recordRun, runnerMark } from './records.js'
 import { readUntimedDiary, removeRepo, testRepo } from './test-repo.js'
 import { NOW, fakeGitHost, fakeGithub, wrap, QUESTION, committingDriver, ticking, testRun, type GitHost } from './run-test-support.js'
-import { sessionStep } from '../plugin.js'
+import type { SessionPlugin } from '../plugin.js'
 
 
 // A run after its first turn, on a real repository with the agent faked: stopped by a signal, ended
@@ -376,7 +376,7 @@ test('a resumed run whose conversation its coding agent no longer has goes on in
 test('a conversation that starts afresh is told where its earlier work is, then each part it was told before: the record says each apart', async () => {
   const repo = await testRepo()
   try {
-    const tells = defineModule({ name: 'tells', hooks: {}, adds: [sessionStep({ at: 'before-agent', name: 'tell', run: ctx => void ctx.context.push({ text: 'OpenAgent brings you new comments.' }) })] })
+    const tells = defineModule<SessionPlugin>({ name: 'tells', hooks: {}, sessions: { beforeAgent: ctx => void ctx.context.push({ text: 'OpenAgent brings you new comments.' }) } })
     const modules = () => testRun({ also: [tells] })
     const first = await runCommand(repo, { prompt: 'Fix the typo', driver: new FakeDriver({ turns: [{ text: 'Done.' }], sessionId: 's-1' }), now: () => NOW, ...modules() })
     await resumeRun(repo, { id: first.id, text: 'Go on', driver: new FakeDriver({ turns: [{ text: 'Done again.' }], sessionId: 's-2', gone: ['s-1'] }), now: () => NOW, ...modules() })
@@ -424,21 +424,17 @@ test("a plugin's steps get each leg of a run as it starts and as it ends, its pu
     // it notes what its steps are handed, where that one reads the pull request a leg starts with
     // and how the run ended.
     const seen: string[] = []
-    const plugin = defineModule({
+    const plugin = defineModule<SessionPlugin>({
       name: 'notes-the-run',
       plugin: { scope: 'computer' },
       hooks: {},
-      adds: [
-        sessionStep({ at: 'start', name: 'note the start', run: ctx => void seen.push(`start|${ctx.facts.github?.pr?.url ?? ''}`) }),
-        sessionStep({
-          at: 'end',
-          name: 'note the end',
-          run: ctx => {
-            const end = ctx.outcome
-            seen.push(`end|${end?.status}|${end?.status === 'waiting' ? end.question : ''}|${ctx.facts.github?.pr?.url ?? ''}|${ctx.project?.name}|${ctx.prompt}`)
-          },
-        }),
-      ],
+      sessions: {
+        start: ctx => void seen.push(`start|${ctx.facts.github?.pr?.url ?? ''}`),
+        end(ctx) {
+          const end = ctx.outcome
+          seen.push(`end|${end?.status}|${end?.status === 'waiting' ? end.question : ''}|${ctx.facts.github?.pr?.url ?? ''}|${ctx.project?.name}|${ctx.prompt}`)
+        },
+      },
     })
     const settings = settingsIn(localStore())
     await settings.set(enabledSetting('notes-the-run', 'computer', false), true)
@@ -551,7 +547,7 @@ test("a run a scheduler's row starts is the scheduler's, for whose comment calle
   const repo = await testRepo()
   try {
     const found = 'The scheduler starts this command when its check prints something.\nYou are called on issue #7:\n- @brillout commented:\nFix it.\n\nPlease.'
-    const told = defineModule({ name: 'tells', hooks: {}, adds: [sessionStep({ at: 'before-agent', name: 'tell', run: ctx => void ctx.context.push({ text: 'OpenAgent brings you new comments.' }) })] })
+    const told = defineModule<SessionPlugin>({ name: 'tells', hooks: {}, sessions: { beforeAgent: ctx => void ctx.context.push({ text: 'OpenAgent brings you new comments.' }) } })
     const outcome = await runCommand(repo, { prompt: '/reply', attached: found, row: 'reply', calledBy: 'brillout', driver: new FakeDriver({ turns: [{ text: 'Replied.' }] }), now: () => NOW, ...testRun({ also: [told] }) })
     await resumeRun(repo, { id: outcome.id, text: 'New on your pull request', row: 'reply', driver: new FakeDriver({ turns: [{ text: 'Done.' }] }), now: () => NOW, ...testRun() })
     const starts = (await readUntimedDiary(repo, outcome.id)).filter(l => l.kind === 'start')
@@ -569,7 +565,7 @@ test("a resume a row asks for with its plugin goes with that plugin, switched of
   const repo = await testRepo()
   try {
     const legs: string[] = []
-    const replies = defineModule({ name: 'replies', plugin: { scope: 'project' }, hooks: {}, adds: [sessionStep({ at: 'before-agent', name: 'owed', run: ctx => void legs.push(ctx.resume?.text ?? ctx.prompt) })] })
+    const replies = defineModule<SessionPlugin>({ name: 'replies', plugin: { scope: 'project' }, hooks: {}, sessions: { beforeAgent: ctx => void legs.push(ctx.resume?.text ?? ctx.prompt) } })
     const modules = () => testRun({ also: [replies] })
     const outcome = await runCommand(repo, { prompt: 'Fix the typo', driver: new FakeDriver({ turns: [{ text: 'Fixed.' }] }), now: () => NOW, ...modules() })
     await resumeRun(repo, { id: outcome.id, text: 'Wrong place', row: 'reply', plugin: 'replies', driver: new FakeDriver({ turns: [{ text: 'Moved.' }] }), now: () => NOW, ...modules() })
@@ -762,6 +758,38 @@ test('the images a run is started with go with its own prompt, a resume\'s with 
     assert.deepEqual(images, [[screenshot], [another]])
     const diary = await readUntimedDiary(repo, first.id)
     assert.deepEqual(diary.filter(l => l.kind === 'start').map(l => [l['prompt'], l['images']]), [['What word is in this screenshot?', [screenshot]], ['And in this one?', [another]]])
+  } finally {
+    await removeRepo(repo)
+  }
+})
+
+test('images alone start a run, which is named from its report, and continue it; nothing at all does not', async () => {
+  const repo = await testRepo()
+  try {
+    const screenshot = `${'a'.repeat(64)}.png`
+    const another = `${'b'.repeat(64)}.png`
+    const asked: string[] = []
+    const driver = (): Driver => ({
+      id: 'claude-code',
+      namingModel: 'haiku',
+      start: opts =>
+        new FakeDriver({
+          respond: prompt => {
+            if (!prompt.includes('Name this coding session')) return 'I aligned the settings rows.'
+            asked.push(prompt)
+            return 'Settings rows alignment'
+          },
+        }).start(opts),
+    })
+    const first = await runCommand(repo, { prompt: '', images: [screenshot], driver: driver(), now: () => NOW, ...testRun() })
+    assert.equal(first.status, 'done')
+    assert.equal(asked.length, 1, 'named once, from its report')
+    assert.match(asked[0]!, /--------\nI aligned the settings rows\.\n--------/)
+    assert.equal((await findRun(repo, first.id))?.title, 'Settings rows alignment')
+    assert.equal((await resumeRun(repo, { id: first.id, text: '', images: [another], driver: driver(), now: () => NOW, ...testRun() })).status, 'done')
+    const diary = await readUntimedDiary(repo, first.id)
+    assert.deepEqual(diary.filter(l => l.kind === 'start').map(l => [l['prompt'], l['images']]), [['', [screenshot]], ['', [another]]])
+    await assert.rejects(resumeRun(repo, { id: first.id, text: '', driver: driver(), now: () => NOW, ...testRun() }), /a text, images or files, or an answer is needed/)
   } finally {
     await removeRepo(repo)
   }

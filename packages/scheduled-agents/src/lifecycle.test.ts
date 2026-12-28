@@ -5,7 +5,6 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { createHooks, type AppContext, type ProjectRef } from '@openagt/hooks'
 import { memoryStore } from '@openagt/hooks/testing'
-import { runSkills } from '@openagt/skills/plugin'
 import { schedulersLifecycle, type SchedulersDeps } from './lifecycle.js'
 import { picksSettings } from './picks.js'
 import { readState, switchedOnBy } from './state.js'
@@ -120,7 +119,7 @@ test('a project added after a plugin was switched on for every project has the a
         await mkdir(join(dir, skill))
         await writeFile(join(dir, skill, 'SKILL.md'), `---\nname: ${skill}\nschedule:\n${row}---\nDo the job.\n`)
       }
-      return { module: { name, plugin: { scope: 'project' as const, label: name, about: name }, hooks: {}, adds: [runSkills(() => Object.keys(skills).map(skill => ({ name: skill, dir: join(dir, skill) })))] } }
+      return { module: { name, plugin: { scope: 'project' as const, label: name, about: name }, hooks: {}, skills: { runSkills: () => Object.keys(skills).map(skill => ({ name: skill, dir: join(dir, skill) })) } } }
     }
     const started: string[] = []
     const lifecycle = schedulersLifecycle({ start: async repo => void started.push(repo), stop: async () => {} })

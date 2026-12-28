@@ -182,14 +182,14 @@ function skillsIn(result: Record<string, unknown>): Loaded['skills'] {
 /**
  * A user message as Codex's app server takes it: the images it goes with first, each by its file
  * on this computer (`localImage`), then the words. An image no longer kept here is said in words in
- * its place, so the message still goes.
+ * its place, so the message still goes. With no words, the images go alone.
  */
 export function userInput(words: string, images: readonly string[] = []): Record<string, unknown>[] {
   const pictures = images.map(name => {
     const path = imageFile(name)
     return existsSync(path) ? { type: 'localImage', path } : { type: 'text', text: '(An image sent with this message is no longer on this computer.)', text_elements: [] }
   })
-  return [...pictures, { type: 'text', text: words, text_elements: [] }]
+  return [...pictures, ...(words !== '' || pictures.length === 0 ? [{ type: 'text', text: words, text_elements: [] }] : [])]
 }
 
 /**
