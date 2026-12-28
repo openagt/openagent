@@ -118,7 +118,7 @@ describe('the control under the message box', () => {
     // then picked: a new version of the agent with another default leaves it as it is.
     expect(within(segments('Effort')).getAllByRole('radio').map(radio => radio.textContent)).toEqual(['Low', 'High'])
     // A level's hover says what the agent says of it, and nothing for one it does not describe.
-    expect(within(segments('Effort')).getAllByRole('radio').map(radio => radio.getAttribute('title'))).toEqual(['Quick, straightforward implementation', null])
+    expect(within(segments('Effort')).getAllByRole('radio').map(radio => radio.getAttribute('aria-description'))).toEqual(['Quick, straightforward implementation', null])
     fireEvent.click(within(segments('Effort')).getByRole('radio', { name: 'High' }))
     expect(seen).toHaveBeenLastCalledWith({ 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'high' } })
     await waitFor(() => expect(say).toHaveBeenLastCalledWith({ words: 'Coding agent: Claude Code · Model: Opus 5.5 · Effort: High · Account: Ada, 78% left', short: entries('Opus 5.5 High', 'Ada', 22) }))
@@ -181,7 +181,7 @@ describe('the control under the message box', () => {
     const { host } = hostFor({ agents })
     renderWithHost(<Box box="launcher" defaults={on({ driver: 'claude-code', model: 'opus', context: 1_000_000 })} />, host)
     await waitFor(() => expect(pickedIn('Context')).toBe('Full window'))
-    expect(within(segments('Context')).getByRole('radio', { name: 'Full window' }).getAttribute('title')).toBe("The model's whole window, 1M tokens, before its agent compacts the conversation")
+    expect(within(segments('Context')).getByRole('radio', { name: 'Full window' }).getAttribute('aria-description')).toBe("The model's whole window, 1M tokens, before its agent compacts the conversation")
     await openMenu(screen.getByRole('button', { name: /^Context cap/ }))
     expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['200k', '500kDefault'])
     cleanup()
@@ -310,7 +310,7 @@ describe('the control under the message box', () => {
     await waitFor(() => expect(within(segments('Model')).getAllByRole('radio').map(radio => radio.textContent)).toEqual(['6-Luna', '5.6-Luna', '6.2-Sol']))
     const sol = within(segments('Model')).getByRole('radio', { name: '6.2-Sol' })
     expect(sol.getAttribute('aria-disabled')).toBe('true')
-    expect(sol.getAttribute('title')).toBe(`GPT-6.2-Sol: ${why}`)
+    expect(sol.getAttribute('aria-description')).toBe(`GPT-6.2-Sol: ${why}`)
     unmount()
     // More than fit: the account's own in view, the others greyed under More.
     const others = ['GPT-6.2-Sol', 'GPT-6.2-Astra', 'GPT-6.1 Terra'].map(name => ({ id: name.toLowerCase(), name }))
@@ -366,7 +366,7 @@ describe('the control under the message box', () => {
     expect(callComputer).toHaveBeenCalledWith('agents', { driver: 'codex', account: 'Pro' })
   })
 
-  test("the launcher's Account row checks by hand whether one said limited still is: its press asks the agent, and the row says what it found; while a limit keeps the first out, the line and the lit account name the one with room the run takes (#2762)", async () => {
+  test("the launcher's Account row asks again whether one said limited still is as it is picked: its agent says, and the row shows what it found (#3229); while a limit keeps the first out, the line and the lit account name the one with room the run takes (#2762)", async () => {
     let limited = true
     const { host: base } = hostFor()
     const listed = () => ({ ...LISTED, claude: [{ ...LISTED.claude[0], ...(limited ? { limitedUntil: Date.now() + 2 * 60 * 60_000 } : {}) }, LISTED.claude[1]] })
@@ -380,13 +380,13 @@ describe('the control under the message box', () => {
     renderWithHost(<Box box="launcher" say={say} />, { ...base, callComputer })
     await waitFor(() => expect(pickedIn('Account')).toBe('Dani, 39% left'))
     expect(say.mock.lastCall?.[0]?.words).toContain('Account: Dani, 39% left')
-    expect(within(segments('Account')).getByRole('radio', { name: /Ada/ }).textContent).toBe('Ada, Limited: resets in 2 h')
-    const press = screen.getByRole('button', { name: 'Check the accounts again' })
-    fireEvent.click(press)
-    await waitFor(() => expect(press.getAttribute('aria-busy')).toBe('true'))
+    expect(within(segments('Account')).getByRole('radio', { name: /Ada/ }).textContent).toBe('Ada, limited')
+    // One with room is picked with nothing asked again.
+    fireEvent.click(within(segments('Account')).getByRole('radio', { name: /Dani/ }))
+    expect(callComputer).not.toHaveBeenCalledWith('recheck', {})
+    fireEvent.click(within(segments('Account')).getByRole('radio', { name: /Ada/ }))
     expect(callComputer).toHaveBeenCalledWith('recheck', {})
     await waitFor(() => expect(within(segments('Account')).getByRole('radio', { name: /Ada/ }).textContent).toBe('Ada, 78% left'))
-    expect(press.getAttribute('aria-busy')).toBe('false')
     // Free again, the first one is the one the session takes.
     expect(pickedIn('Account')).toBe('Ada, 78% left')
     expect(say.mock.lastCall?.[0]?.words).toContain('Account: Ada, 78% left')
@@ -464,7 +464,7 @@ describe('the control under the message box', () => {
     await waitFor(() => expect(pickedIn('Coding agent')).toBe('Claude Code'))
     const codex = within(segments('Coding agent')).getByRole('radio', { name: 'Codex' })
     expect(codex.hasAttribute('data-disabled')).toBe(true)
-    expect(codex.getAttribute('title')).toBe('Codex is not installed.')
+    expect(codex.getAttribute('aria-description')).toBe('Codex is not installed.')
     await new Promise(resolve => setTimeout(resolve, 20))
     expect(screen.queryByRole('radiogroup', { name: 'Account' })).toBeNull()
   })
@@ -505,31 +505,31 @@ describe('the control under the message box', () => {
     expect(screen.getByText('Ada').closest('[data-setup-line]')?.textContent).toMatch(/Ada\. 78% of its \w+ limit left/)
   })
 
-  test("in a session its account is a pick among its agent's (#3017): the one its record says lit; another goes with the next message, and says so; one at its limit, or refused, says until when, and takes no press (#3229)", async () => {
+  test("in a session its account is a pick among its agent's (#3017): the one its record says lit; another goes with the next message, and says so; one at its limit, or refused, says until when in its tooltip, and can be picked", async () => {
     const hour = 60 * 60_000
-    const { host } = hostFor({ list: { ...LISTED, claude: [LISTED.claude[0], { ...LISTED.claude[1], limitedUntil: Date.now() + hour }, { name: 'Rom', own: false, limitedUntil: Date.now() + 5 * hour, refused: 'Your plan has ended' }, { name: 'Kim', own: false }] } })
+    const { host } = hostFor({ list: { ...LISTED, claude: [LISTED.claude[0], { ...LISTED.claude[1], limitedUntil: Date.now() + hour }, { name: 'Rom', own: false, limitedUntil: Date.now() + 5 * hour, refused: 'Your plan has ended' }] } })
     const seen = vi.fn()
     const say = vi.fn()
     const start: RunOptions = { 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'high', account: 'This computer' } }
     renderWithHost(<Box box="session" codingAccount="This computer" seen={seen} say={say} start={start} />, host)
     await waitFor(() => expect(pickedIn('Account')).toBe('Ada, 78% left'))
-    expect(within(segments('Account')).getAllByRole('radio').map(radio => radio.textContent)).toEqual(['Ada, 78% left', 'Dani, Limited: resets in 1 h', 'Rom, Refused: tried again in 5 h', 'Kim'])
+    expect(within(segments('Account')).getAllByRole('radio').map(radio => radio.textContent)).toEqual(['Ada, 78% left', 'Dani, limited', 'Rom, refused'])
     expect(screen.queryByText('From your next message on')).toBeNull()
     // No account is added from a session: that is the launcher's.
     expect(screen.queryByRole('link', { name: 'Add account' })).toBeNull()
     const account = (name: RegExp) => within(segments('Account')).getByRole('radio', { name })
-    seen.mockClear()
+    expect(account(/Dani/).getAttribute('aria-description')).toBe('Limited: resets in 1 h')
+    expect(account(/Rom/).getAttribute('aria-description')).toBe('Refused, tried again in 5 h: Your plan has ended')
+    // In a tooltip on its hover, not in the row.
+    expect(screen.queryByText('Limited: resets in 1 h')).toBeNull()
+    fireEvent.mouseEnter(account(/Dani/))
+    fireEvent.mouseMove(account(/Dani/))
+    expect((await screen.findByRole('tooltip')).textContent).toBe('Limited: resets in 1 h')
     fireEvent.click(account(/Dani/))
-    fireEvent.click(account(/Rom/))
-    expect(seen).not.toHaveBeenCalled()
-    expect([account(/Dani/), account(/Rom/), account(/Kim/)].map(radio => radio.getAttribute('aria-disabled'))).toEqual(['true', 'true', null])
-    // Why its agent refused it is on its hover.
-    expect(account(/Rom/).title).toBe('Your plan has ended')
-    fireEvent.click(account(/Kim/))
-    expect(seen).toHaveBeenLastCalledWith({ 'agent-driver': { ...start['agent-driver'], account: 'Kim' } })
-    await waitFor(() => expect(pickedIn('Account')).toBe('Kim'))
+    expect(seen).toHaveBeenLastCalledWith({ 'agent-driver': { ...start['agent-driver'], account: 'Dani' } })
+    await waitFor(() => expect(pickedIn('Account')).toBe('Dani, limited'))
     expect(screen.getAllByText('From your next message on')).toHaveLength(1)
-    expect(say.mock.lastCall?.[0]?.words).toContain('Account: Kim')
+    expect(say.mock.lastCall?.[0]?.words).toContain('Account: Dani, limited')
     // The one it is on, picked again, is no change.
     fireEvent.click(within(segments('Account')).getByRole('radio', { name: /Ada/ }))
     await waitFor(() => expect(screen.queryByText('From your next message on')).toBeNull())

@@ -32,7 +32,7 @@ import {
   fullWindowWords,
 } from '@openagt/ui/module'
 import { inForce } from '../src/in-force.js'
-import { AccountRing, AgentAccountsRow, leftWords, outWords } from './AgentAccounts.js'
+import { AccountRing, AgentAccountsRow, standingWords } from './AgentAccounts.js'
 import { accountUse, firstAccount, runAccounts, startingOn, useAccounts, useAllAccounts, type AccountRow } from './accounts.js'
 import { agentOptions, listedId, modelEfforts, modelName, modelWindow, newestAndMore, sharedStart, type AgentOption, type ModelOption } from './models.js'
 import { useAgentsOffered, useDefaults } from './reads.js'
@@ -205,8 +205,7 @@ function SessionAgent({ projectId, codingAccount: on, options, recorded, onChang
   const row = shown !== undefined ? (view?.accounts.find(account => account.id === shown) ?? all?.accounts.find(account => account.id === shown)) : undefined
   const account = row?.name ?? shown
   const { left, share } = row ? accountUse(row) : { left: undefined, share: undefined }
-  const out = row && all && outWords(row, all.now)
-  const usage = row && all && leftWords(row, all.now)
+  const standing = row && all && standingWords(row, all.now)
   const words = agent !== undefined ? `Coding agent: ${agent.label}${name !== undefined ? ` · Model: ${name}` : ''}${level !== undefined ? ` · Effort: ${level}` : ''}${account !== undefined ? ` · Account: ${accountWords(account, left)}` : ''}` : undefined
   const short = useMemo(() => (agent !== undefined && name !== undefined ? shortOf(name, level, agent.logo, account, share) : undefined), [agent, name, level, account, share])
   useEffect(() => say(words !== undefined ? { words, ...(short !== undefined ? { short } : {}) } : undefined), [say, words, short])
@@ -271,10 +270,9 @@ function SessionAgent({ projectId, codingAccount: on, options, recorded, onChang
               <span className="flex min-w-0 items-center gap-1.5">
                 <AccountRing account={row} />
                 <span className="truncate">{account}</span>
-                {out !== undefined && <span className="shrink-0 text-muted-foreground">{out}</span>}
               </span>
             }
-            tip={`${usage !== undefined ? `${usage}. ` : ''}The account of the coding agent's the session runs on; a usage limit moves it on to the next one with room`}
+            tip={`${standing !== undefined ? `${standing}. ` : ''}The account of the coding agent's the session runs on; a usage limit moves it on to the next one with room`}
           />
         )
       )}

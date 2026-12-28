@@ -3,6 +3,7 @@ import { RadioGroup as RadioGroupPrimitive } from '@base-ui/react/radio-group'
 import { Radio } from '@base-ui/react/radio'
 import type { ReactNode } from 'react'
 import { cn } from '../../lib/utils.js'
+import { Tooltip, TooltipContent, TooltipTrigger } from './tooltip.js'
 
 /** A segment of a {@link Segmented} track, for a press beside its radios (`more`); lit, with `data-checked` on it. */
 export function segmentClass(size: 'md' | 'sm' = 'md'): string {
@@ -13,9 +14,6 @@ export function segmentClass(size: 'md' | 'sm' = 'md'): string {
   )
 }
 
-/** A segment that says why it is off: as wide as its words, the reason on a second line where the track is narrower than both. */
-const WHY_CLASS = 'h-auto max-w-full min-w-0 flex-wrap justify-start gap-y-0 py-0.5 data-[disabled]:opacity-100 max-md:h-auto max-md:flex-auto'
-
 /**
  * One pick among a few short words that all stay in view, as a track of segments: the picked one a
  * card on the track, as the filter chips draw theirs. A radio group: the arrow keys move the pick,
@@ -24,7 +22,6 @@ const WHY_CLASS = 'h-auto max-w-full min-w-0 flex-wrap justify-start gap-y-0 py-
  * `more` is a press at the track's end that holds the picks not in view, a menu's button drawn as a segment ({@link segmentClass});
  * `lead` one at its start, a pick of its own that a menu holds (the Context row's cap, before its full window).
  * A segment may lead with its `icon` (an agent's mark), hidden from a screen reader: its name stays its word.
- * One that is off may say `why` after its words, which are greyed where it is not.
  */
 export function Segmented<T extends string>({
   label,
@@ -39,7 +36,7 @@ export function Segmented<T extends string>({
 }: {
   label: string
   value: T | null
-  options: readonly { value: T; /** Its words; more than words where a segment says a second thing to a screen reader alone (how much of an account is left). */ label: ReactNode; /** Drawn before its words. */ icon?: ReactNode; /** Said on its hover. */ description?: string | undefined; disabled?: boolean | undefined; /** Why it is off, in view: "Limited: resets in 2 h". */ why?: string | undefined }[]
+  options: readonly { value: T; /** Its words; more than words where a segment says a second thing to a screen reader alone (how much of an account is left). */ label: ReactNode; /** Drawn before its words. */ icon?: ReactNode; /** Said in a tooltip on its hover. */ description?: string | undefined; disabled?: boolean | undefined }[]
   onChange: (next: T) => void
   disabled?: boolean | undefined
   size?: 'md' | 'sm'
@@ -56,33 +53,22 @@ export function Segmented<T extends string>({
       className={cn('inline-flex gap-0.5 rounded-lg bg-accent p-0.5', size === 'sm' && 'max-w-full flex-wrap', className)}
     >
       {lead}
-      {options.map(option => (
-        <Radio.Root
-          key={option.value}
-          value={option.value}
-          disabled={option.disabled}
-          {...(option.description !== undefined ? { title: option.description } : {})}
-          className={cn(segmentClass(size), option.why !== undefined && [WHY_CLASS, size === 'sm' ? 'min-h-6 max-md:min-h-9' : 'min-h-7 max-md:min-h-10'])}
-        >
-          {option.why === undefined ? (
-            <>
-              {option.icon}
-              {option.label}
-            </>
-          ) : (
-            <>
-              <span className="flex max-w-full min-w-0 items-center gap-1.5 opacity-50">
-                {option.icon}
-                {option.label}
-              </span>
-              <span className="shrink-0 font-normal">
-                <span className="sr-only">, </span>
-                {option.why}
-              </span>
-            </>
-          )}
-        </Radio.Root>
-      ))}
+      {options.map(option => {
+        const segment = (
+          <Radio.Root key={option.value} value={option.value} disabled={option.disabled} aria-description={option.description} className={segmentClass(size)}>
+            {option.icon}
+            {option.label}
+          </Radio.Root>
+        )
+        return option.description === undefined ? (
+          segment
+        ) : (
+          <Tooltip key={option.value}>
+            <TooltipTrigger render={segment} />
+            <TooltipContent className="max-w-[22rem]">{option.description}</TooltipContent>
+          </Tooltip>
+        )
+      })}
       {more}
     </RadioGroupPrimitive>
   )

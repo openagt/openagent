@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { forgetRemembered, type ModuleCallResult } from '@openagt/ui/module'
 import { fakeHost, renderWithHost } from '@openagt/ui/module/testing'
-import { leftWords, outWords, timeUntil } from './AgentAccounts.js'
+import { standingWords, timeUntil } from './AgentAccounts.js'
 import { accountRows, accountUse, firstAccount, runAccounts } from './accounts.js'
 import { InstallAgent } from './setup.js'
 
@@ -69,17 +69,16 @@ describe('Agent accounts', () => {
     expect(timeUntil(NOW + 20 * 24 * HOUR, NOW)).toBe('20 days')
   })
 
-  test("an account's hover says how much of which limit is left and when that resets; one kept out says until when, the only account too (#3229)", () => {
+  test("an account's tooltip says how much of which limit is left and when that resets; of one kept out, until when, the only account too (#3229)", () => {
     const row = (window: string, percentUsed: number, resetsAt?: number, more: object = {}) => accountRows([{ name: 'Rom', own: false, ...more }], [{ name: 'Rom', windows: [{ window: 'five_hour', percentUsed: 3 }, { window, percentUsed, ...(resetsAt !== undefined ? { resetsAt } : {}) }] }], NOW)[0]!
-    expect(leftWords(row('seven_day', 6, NOW + 96 * HOUR), NOW)).toBe('94% of its weekly limit left, resets in 4 days')
-    expect(leftWords(row('thirty_day', 100), NOW)).toBe('0% of its monthly limit left')
-    expect(leftWords(accountRows([{ name: 'Rom', own: false }], [], NOW)[0]!, NOW)).toBeUndefined()
-    expect(outWords(row('seven_day', 6), NOW)).toBeUndefined()
+    expect(standingWords(row('seven_day', 6, NOW + 96 * HOUR), NOW)).toBe('94% of its weekly limit left, resets in 4 days')
+    expect(standingWords(row('thirty_day', 100), NOW)).toBe('0% of its monthly limit left')
+    expect(standingWords(accountRows([{ name: 'Rom', own: false }], [], NOW)[0]!, NOW)).toBeUndefined()
     const limited = row('seven_day', 60, undefined, { limitedUntil: NOW + 2 * HOUR })
-    expect(outWords(limited, NOW)).toBe('Limited: resets in 2 h')
+    expect(standingWords(limited, NOW)).toBe('Limited: resets in 2 h')
     // Its ring is empty, whatever its week has left: a shorter limit keeps it out.
     expect(accountUse(limited)).toEqual({ left: 'limited', share: 100 })
-    expect(outWords(row('seven_day', 6, undefined, { limitedUntil: NOW + 5 * HOUR, refused: 'Your plan has ended' }), NOW)).toBe('Refused: tried again in 5 h')
+    expect(standingWords(row('seven_day', 6, undefined, { limitedUntil: NOW + 5 * HOUR, refused: 'Your plan has ended' }), NOW)).toBe('Refused, tried again in 5 h: Your plan has ended')
   })
 
   test('the agent menu offers no login the agent does not have, and names the one runs really take; alone it stays', () => {
