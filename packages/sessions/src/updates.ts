@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process'
 import type { RunAgent } from '@openagt/hooks'
 import { codingAgents } from './agents.js'
+import { agentModels } from './models.js'
 
 // The version of each coding agent on this computer, and whether it is behind its newest: the
 // version its program says, against the one npm's `latest` names for its package (`RunAgent.program`). Each agent
@@ -141,7 +142,7 @@ export function agentUpdates(opts: AgentUpdatesOptions = {}): AgentUpdates {
         updating.delete(id)
         kept = undefined
       }
-      await agent.models?.({ fresh: true }).catch(() => undefined)
+      await agentModels(agent, { fresh: true }).catch(() => undefined)
       const version = await run(bin, ['--version'], 15_000).then(versionIn, () => undefined)
       return version !== undefined ? { ok: true, version } : { ok: false, error: `${bin} --version said no version after the update` }
     },

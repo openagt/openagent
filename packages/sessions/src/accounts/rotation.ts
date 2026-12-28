@@ -2,7 +2,7 @@ import { accountsFor, accountsPath, freesIn, markLimited, noteWindows, pickAccou
 import { firstFree, stillLimited } from './recheck.js'
 import { switchedAccountPrompt, switchedNotice, type AccountRotation, type AccountTurn, type AgentAccount, type AgentLogins, type DriverTurn, type RotatedTurn, type TeamCaller } from '@openagt/hooks'
 
-// The rotation a driver is handed (`AccountRotation` in `agent-driver`): a turn runs on the first
+// The rotation a driver is handed (`AccountRotation`): a turn runs on the first
 // free account of the list, and one its account's limit stops, or its agent refuses the account,
 // goes on, the same conversation, with the next free one. The list and its order are
 // `accounts.ts`'s; what a session may use of it is its caller's (`AccountsOption`).

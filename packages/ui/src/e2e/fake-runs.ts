@@ -117,7 +117,7 @@ export function readyAgents(module: ModuleDefinition): ModuleDefinition {
       'run.agent': agents.map(agent => ({
         ...agent,
         ready: async () => ({ problems: [], warnings: [] }),
-        models: async () => MODELS[agent.id] ?? [],
+        driver: given => Object.assign(agent.driver(given), { listModels: async () => MODELS[agent.id] ?? [] }),
         ...(agent.shippedModels ? { shippedModels: async () => MODELS[agent.id] ?? [] } : {}),
         saved: async () => ({ effort: () => undefined }),
       })),

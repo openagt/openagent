@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { DriverReadiness, RunAgent, RunAgentReadyOptions } from '@openagt/hooks'
-import { accountsPath, addAccount } from '@openagt/agent-driver'
+import { accountsPath, addAccount } from './accounts/accounts.js'
 import { agentState, agentStates, endInstalls, forgetSetup, installAgent, setupWiring } from './setup.js'
 
 /** The real way an install runs, before a test swaps it. */

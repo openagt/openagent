@@ -172,8 +172,8 @@ test('a run whose options name no coding agent is on its profile\'s, Default\'s 
 test('a run with no model picked, or no effort, is started on what its agent runs then, as the launcher shows it; an agent that cannot say gets neither', async () => {
   const repo = await testRepo()
   try {
-    const claude = { ...testAgent('claude-code'), models: async () => [{ id: 'opus', name: 'Opus 5.5', efforts: [{ id: 'low' }, { id: 'high' }], defaultEffort: 'high', recommended: true as const }, { id: 'sonnet', name: 'Sonnet 5.5', efforts: [{ id: 'low' }], defaultEffort: 'low' }] }
-    const codex = { ...testAgent('codex'), models: async () => Promise.reject(new Error('not logged in')) }
+    const claude = testAgent('claude-code', { models: async () => [{ id: 'opus', name: 'Opus 5.5', efforts: [{ id: 'low' }, { id: 'high' }], defaultEffort: 'high', recommended: true as const }, { id: 'sonnet', name: 'Sonnet 5.5', efforts: [{ id: 'low' }], defaultEffort: 'low' }] })
+    const codex = testAgent('codex', { models: async () => Promise.reject(new Error('not logged in')) })
     const { host: here, runs } = host({ agents: async () => [claude, codex], settings: async () => memorySettings() })
     const project = projectAt(repo)
     const start = (agent: Record<string, string>) => here.start({ project, prompt: 'x', options: { 'agent-driver': agent }, title: false })
@@ -193,6 +193,16 @@ test('a run with no model picked, or no effort, is started on what its agent run
   } finally {
     await removeRepo(repo)
   }
+})
+
+test('the host lists the models of each coding agent here, and rejects as the agent does where it cannot say', async () => {
+  const opus = [{ id: 'opus', name: 'Opus 5.5' }]
+  const missing = Object.assign(new Error('spawn codex ENOENT'), { code: 'ENOENT' })
+  const { host: here } = host({ agents: async () => [testAgent('claude-code', { models: async () => opus }), testAgent('codex', { models: async () => Promise.reject(missing) }), testAgent('mute')] })
+  assert.deepEqual(await here.models!('claude-code'), opus)
+  await assert.rejects(here.models!('codex'), { code: 'ENOENT' })
+  await assert.rejects(here.models!('mute'), /cannot list its models/)
+  await assert.rejects(here.models!('gone'), /no coding agent here is named gone/)
 })
 
 test('a run whose Start brings no name is named as it starts, where the person names runs, and listed by that name until the record has it', async () => {

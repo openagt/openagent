@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { PROFILES, type Profile, type ProfileOptions } from '@openagt/hooks'
 import { memorySettings } from '@openagt/hooks/testing'
 import { defaultFirst, defaultsFor, profileAgent, renameInProfiles } from './profile-agent.js'
-import { testLogins } from '@openagt/agent-driver/testing'
+import { testLogins } from './accounts/test-logins.js'
 
 const CLAUDE = { id: 'claude-code', accounts: testLogins('claude') }
 const CODEX = { id: 'codex', accounts: testLogins('codex') }

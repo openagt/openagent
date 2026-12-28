@@ -1,7 +1,8 @@
 import { spawn } from 'node:child_process'
-import type { DriverFix, DriverReadiness, PersonalSetup, RunAgent } from '@openagt/hooks'
+import type { DriverFix, DriverReadiness, RunAgent } from '@openagt/hooks'
 import { codingAgents } from './agents.js'
-import { hasAddedAccount } from '@openagt/agent-driver'
+import { OWN_SETUP } from './engine/config.js'
+import { hasAddedAccount } from './accounts/accounts.js'
 
 // Whether each coding agent can run on this computer (`RunAgent.ready`): installed, logged in,
 // and what a press does about what is missing. An agent whose program is missing is installed by
@@ -37,9 +38,6 @@ export interface SetupDeps {
   install: (command: string) => Promise<void>
   now: () => number
 }
-
-/** The person's own setup, whole: whether an agent can run says nothing of what a run keeps of it. */
-const OWN_SETUP: PersonalSetup = { memory: true, connectors: true, skills: true }
 
 /** How long a state is kept: each read starts the agent's CLI, and every place that shows one asks every few seconds. */
 const KEPT_MS = 5_000

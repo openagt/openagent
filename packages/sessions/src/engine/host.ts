@@ -19,6 +19,7 @@ import { ReadyNaming } from './ready-naming.js'
 import { nameStarted, withStartedNames } from './started-names.js'
 import { codingAgents } from '../agents.js'
 import { startsOn } from '../in-force.js'
+import { agentModels } from '../models.js'
 import { readPersonal } from './config.js'
 import { stopLeft, type StopLeftDeps } from './left-running.js'
 
@@ -47,7 +48,7 @@ export interface LocalHostDeps {
   settings?: () => Promise<Settings>
   /** Where a run's name is asked as it starts: the naming sessions this process keeps waiting. */
   naming?: Pick<ReadyNaming, 'names' | 'name' | 'prepare'>
-  /** The coding agents, which say how one of their sessions is picked back up: the distribution's. */
+  /** The coding agents, which list their models and say how one of their sessions is picked back up: the distribution's. */
   agents?: () => Promise<readonly RunAgent[]>
   /** How what a deleted run left running is found and stopped: this computer's processes. */
   leftovers?: StopLeftDeps
@@ -191,6 +192,12 @@ export function localHost(deps: LocalHostDeps = {}): RunHost {
         if (agent !== undefined && (await namesRuns())) await naming().prepare(dir, agent)
       })().catch(() => {})
       return keptReady(dir, driver, !worksInFolder(given))
+    },
+
+    async models(id) {
+      const agent = (await reads.agents()).find(one => one.id === id)
+      if (!agent) throw new Error(`no coding agent here is named ${id}`)
+      return agentModels(agent)
     },
 
     start: thenListedAnew(async ({ project, prompt, images, files, options: picked, title }) => {

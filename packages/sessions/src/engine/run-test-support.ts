@@ -5,7 +5,7 @@ import { hostname, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { FakeDriver, type FakeDriverSession, promptSent } from '@openagt/agent-driver'
-import { type GitRunner, RunOrder, type AgentLogins, type DistributionEntry, type DriverReadiness, type ModuleDefinition, type PullRequest, type Question, type RunAgent, type RunAgentOptions, type RunAgentReadyOptions, type Driver, type DriverSession, type DriverStartOptions } from '@openagt/hooks'
+import { type GitRunner, RunOrder, type AgentLogins, type DistributionEntry, type DriverModel, type DriverReadiness, type ModuleDefinition, type PullRequest, type Question, type RunAgent, type RunAgentOptions, type RunAgentReadyOptions, type Driver, type DriverSession, type DriverStartOptions } from '@openagt/hooks'
 import { gitBranchesModule } from '@openagt/git-branches/module'
 import { githubModule, type GithubDeps } from '@openagt/github/module'
 import { skillsModule } from '@openagt/skills/module'
@@ -187,12 +187,12 @@ export function testLogins(list: string): AgentLogins {
 
 /**
  * A coding agent of the tests' own, as a module fills `run.agent` with one: `accounts` its list's name, `ready` its readiness,
- * `driver` the driver of each run (a {@link FakeDriver} saying `Done.` when absent), and what it
- * was built and asked with kept for a test to read.
+ * `driver` the driver of each run (a {@link FakeDriver} saying `Done.` when absent), `models` what each
+ * driver lists, and what it was built and asked with kept for a test to read.
  */
 export function testAgent(
   id: string,
-  opts: { accounts?: string; ready?: (asked: RunAgentReadyOptions) => DriverReadiness; driver?: (built: RunAgentOptions) => Driver } = {},
+  opts: { accounts?: string; ready?: (asked: RunAgentReadyOptions) => DriverReadiness; driver?: (built: RunAgentOptions) => Driver; models?: () => Promise<DriverModel[]> } = {},
 ): RunAgent & { built: RunAgentOptions[]; asked: RunAgentReadyOptions[] } {
   const built: RunAgentOptions[] = []
   const asked: RunAgentReadyOptions[] = []
@@ -208,7 +208,8 @@ export function testAgent(
     },
     driver: driverOpts => {
       built.push(driverOpts)
-      return opts.driver?.(driverOpts) ?? new FakeDriver({ turns: [{ text: 'Done.' }] })
+      const driver: Driver = opts.driver?.(driverOpts) ?? new FakeDriver({ turns: [{ text: 'Done.' }] })
+      return opts.models ? Object.assign(driver, { listModels: opts.models }) : driver
     },
   }
 }

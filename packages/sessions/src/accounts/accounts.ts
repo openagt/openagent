@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { configFile, writePrivate } from '../private-files.js'
+import { configFile, writePrivate } from '@openagt/agent-driver'
 import { inTurnFor, ownsIt, whoseIs, type AgentAccount, type DriverRateWindow, type TeamCaller } from '@openagt/hooks'
 
 // The accounts an agent's runs may use, when a person has more than one: their own login, which the

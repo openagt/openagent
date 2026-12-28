@@ -6,7 +6,6 @@
 
 import type { AgentCalls } from './calls.js'
 import type { RunOptions } from './run.js'
-import type { TeamCaller } from './team.js'
 import type { PartLength, ToldPart } from './told-part.js'
 import type { By } from './by.js'
 
@@ -66,7 +65,9 @@ export interface Driver {
   /**
    * Ask the agent which models it offers, in the order it lists them: the same list its own model
    * picker shows the person, for their login. Account-wide like {@link readQuota}, and costs no
-   * prompt. Rejects, with the reason in words, when the agent could not say.
+   * prompt. On accounts ({@link RunAgentOptions.accounts}), asked on the one a run takes first. Rejects,
+   * with the reason in words, when the agent could not say, and with the error's `code` `ENOENT` where
+   * its program is not on this computer.
    *
    * Optional: an agent that cannot list its models omits the method.
    */
@@ -104,16 +105,8 @@ export interface RunAgent {
    */
   readonly accounts?: AgentLogins
   /**
-   * The models it offers, by its own names, as it lists them on the account its runs take first:
-   * `account`, where a session is to start on that one, among `caller`'s on a machine shared by a team. Kept for
-   * each account, and asked again once in a while behind the answer; `fresh` waits for a new one (a
-   * new version can offer other models).
-   * Rejects where it cannot say, with the error's `code` `ENOENT` where its program is not on this computer.
-   */
-  models?(opts?: { fresh?: boolean; caller?: TeamCaller; account?: string }): Promise<DriverModel[]>
-  /**
    * The models its program ships with, before an account's own list is fetched (Codex's bundled
-   * catalog), in its own order: a picker greys out the ones {@link models} does not offer on the
+   * catalog), in its own order: a picker greys out the ones {@link Driver.listModels} does not list on the
    * account, as a free plan's does not. Rejects where it cannot say. Absent: its list is the same
    * on every account.
    */
@@ -1092,7 +1085,7 @@ export interface AccountRotation {
 // What only a coding agent knows of its accounts, given with it (`RunAgent.accounts`, #2394): its
 // own login, how a new one is signed in, its logout, how full an account is now, and what it keeps
 // of an added account beside the list. The list, its order and the next free account taking over
-// at a limit are agent-driver's, the same for every agent.
+// at a limit are the sessions package's, the same for every agent.
 
 /** One window of an account as a reading says it: its name, how full, and when it resets where that is known. */
 export interface UsageWindow {

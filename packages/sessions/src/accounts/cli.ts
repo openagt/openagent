@@ -1,4 +1,4 @@
-import { readAccounts, renameAccount, shareAccount, shownAccounts } from '@openagt/agent-driver'
+import { readAccounts, renameAccount, shareAccount, shownAccounts } from './accounts.js'
 import { callerFromEnv, ownsIt, whoseIs } from '@openagt/hooks'
 import { addingNow, beginAdding, bringCode, cancelAdding, runAdding } from './adding.js'
 import { logOut, removeAdded } from './login.js'

@@ -1,5 +1,6 @@
 import type { DriverModel, PersonalSetup, RunAgent } from '@openagt/hooks'
 import { readPersonal } from './engine/config.js'
+import { agentModels } from './models.js'
 
 // The model and the effort a run is on where none is picked (his ask, 2026-12-01: never "Default",
 // which names nothing): what the coding agent's own settings name, else the model it recommends and
@@ -27,7 +28,7 @@ function listed(models: readonly DriverModel[], id: string): DriverModel | undef
 
 /** What `agent` runs where nothing is picked, in the project in `cwd` or in none. */
 export async function agentDefaults(agent: RunAgent, opts: { cwd?: string; personal: PersonalSetup }): Promise<AgentDefaults> {
-  const [models, saved] = await Promise.all([agent.models?.().catch((): DriverModel[] => []) ?? [], agent.saved?.(opts).catch(() => undefined)])
+  const [models, saved] = await Promise.all([agentModels(agent).catch((): DriverModel[] => []), agent.saved?.(opts).catch(() => undefined)])
   // A model its settings name that it does not list is still the one its run is given.
   const named = saved?.model !== undefined ? (listed(models, saved.model)?.id ?? saved.model) : undefined
   const model = named ?? (models.find(one => one.recommended) ?? models[0])?.id
