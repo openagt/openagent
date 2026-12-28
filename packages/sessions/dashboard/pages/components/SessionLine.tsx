@@ -1,4 +1,5 @@
-import { agentOf, useAgents, type AgentMeta } from '@openagt/ui/module'
+import { type AgentMeta } from '@openagt/ui/module'
+import { agentOf, useAgents } from '@openagt/sessions/parts'
 import { LiveRow } from './ToolCalls.js'
 
 /** What was set up for the agent before it read its prompt, as its card says it. */

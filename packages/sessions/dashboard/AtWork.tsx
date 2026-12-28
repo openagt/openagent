@@ -1,40 +1,53 @@
-import { useContext } from 'react'
-import { Moon } from 'lucide-react'
-import type { ActiveAgent, AgentDoing } from '../../src/index.js'
-import { Panel, PanelGroup, PanelNote, PanelRow } from './ui/panel.js'
-import { Skeleton } from './ui/skeleton.js'
-import { PanelShape, Slot } from './ui/slot.js'
-import { PartDescription } from './PartDescription.js'
-import { useProjectLabel } from '../lib/project-labels.js'
-import type { ReadState } from '../lib/use-async.js'
-import { formatDateTime, formatDuration } from '../lib/format-date.js'
-import { OnComputer } from './OnComputer.js'
-import { runName } from '../../src/client.js'
-import { awaitingName } from '../lib/agent-label.js'
-import { useRunHosts } from '../lib/run-hosts.js'
-import { RunMark } from './RunMark.js'
-import type { AgentSaid } from '../lib/agents.js'
-import { goingOnWords } from '../lib/tool-calls.js'
-import { HostServicesContext, INERT_HOST_SERVICES } from '../lib/host-services.js'
+import { Laptop, Moon } from 'lucide-react'
+import {
+  formatDateTime,
+  formatDuration,
+  Panel,
+  PanelGroup,
+  PanelNote,
+  PanelRow,
+  PanelShape,
+  PartDescription,
+  runName,
+  Skeleton,
+  Slot,
+  useActiveAgents,
+  useModuleHost,
+  useProjectLabel,
+  useSessionsAt,
+  type ActiveAgent,
+  type AgentDoing,
+  type ReadState,
+} from '@openagt/ui/module'
+import { awaitingName, RunMark, useAgents, useNamesRuns, type AgentSaid } from '@openagt/sessions/parts'
+import { useRunHosts } from './pages/lib/run-hosts.js'
+import { goingOnWords } from './pages/lib/tool-calls.js'
+import { useRunsDoing } from './use-doing.js'
 
-// The Overview's At work part (#1139): the sessions working right now, a row each, the whole row a
+// The Overview's At work card (#1139): the sessions working right now, a row each, the whole row a
 // link straight into that session. A row names the run as the sidebar does; under it where it runs
 // and the step it is at, as its chat's live line says it, where this computer can read it; at its
-// end how long it has worked, its start on hover. The part's name says they work, so no row says it again. Finished
+// end how long it has worked, its start on hover. The card's name says they work, so no row says it again. Finished
 // sessions live in the sidebar's session list, so a second copy here says nothing new.
-//
-// Its own file rather than inline in DashboardPage: opening a session from here is the behaviour
-// #1189 exists to protect. What the runs are doing is read by the page and handed in, so the part has
-// no read of its own to stand in for in a test.
 
-export function Agents({
+/** The card: what works in the picked project, or everywhere. */
+export function AtWork() {
+  const { projectId: scope } = useSessionsAt()
+  const { active, state } = useActiveAgents()
+  // A session with no project is at work in each project it has a copy of too, as their sidebars list it.
+  const working = active.filter(agent => scope === null || agent.projectId === scope || agent.under?.some(project => project.id === scope))
+  const doing = useRunsDoing(working)
+  return <AtWorkPanel working={working} state={state} namesRuns={useNamesRuns()} doing={doing} codingAgents={useAgents()} projectsNamed={scope === null} />
+}
+
+/** The same, given what works and what each is doing. */
+export function AtWorkPanel({
   working,
   state,
   namesRuns,
   doing = {},
   codingAgents,
   projectsNamed = true,
-  onSelectAgent,
 }: {
   /** The agents at work; none says so in one line. */
   working: ActiveAgent[]
@@ -48,9 +61,7 @@ export function Agents({
   codingAgents?: readonly AgentSaid[] | undefined
   /** The runs may be of several projects: each row names its own. */
   projectsNamed?: boolean
-  onSelectAgent: (projectId: string, agentId: string) => void
 }) {
-  const services = useContext(HostServicesContext) ?? INERT_HOST_SERVICES
   return (
     <PanelGroup bare title="At work">
       <PartDescription>Agents currently working</PartDescription>
@@ -66,8 +77,6 @@ export function Agents({
                 naming={awaitingName(agent, namesRuns)}
                 doing={doingWords(doing[`${agent.projectId}/${agent.agentId}`], codingAgents)}
                 projectNamed={projectsNamed}
-                href={services.agentHref(agent.projectId, agent.agentId)}
-                onOpen={() => onSelectAgent(agent.projectId, agent.agentId)}
               />
             ))}
           </Panel>
@@ -78,18 +87,15 @@ export function Agents({
 }
 
 /** One run at work: its mark, its name, where it runs and the step it is at, and how long it has worked. */
-function RunRow({ agent, naming, doing, projectNamed, href, onOpen }: {
+function RunRow({ agent, naming, doing, projectNamed }: {
   agent: ActiveAgent
   /** The name is still being made: the row holds its place, as the sidebar's does. */
   naming: boolean
   /** The step it is at, or the last thing it said, on one line. */
   doing: string | undefined
   projectNamed: boolean
-  /** The session's address, for a click the browser takes (a new tab, a middle click). */
-  href: string
-  /** Open the session — project and run both, never just the launcher (#1189). */
-  onOpen: () => void
 }) {
+  const host = useModuleHost()
   // A run on a host beside this computer's (#1668, #2394): no process here backs the row, so it says where it runs.
   const hosts = useRunHosts(agent.host !== undefined ? agent.projectId : null)
   const label = useProjectLabel()
@@ -128,8 +134,9 @@ function RunRow({ agent, naming, doing, projectNamed, href, onOpen }: {
           {formatDuration(Date.now() - Date.parse(agent.startedAt))}
         </span>
       }
-      href={href}
-      onClick={onOpen}
+      href={host.agentHref(agent.projectId, agent.agentId)}
+      // The session, project and run both, never just the launcher (#1189).
+      onClick={() => host.openAgent(agent.projectId, agent.agentId)}
     />
   )
 }
@@ -146,4 +153,18 @@ function doingWords(doing: AgentDoing | undefined, agents: readonly AgentSaid[] 
 // A working session's one-liner: what the sidebar shows for it (`runName`); its project is the last resort.
 function activeLabel(a: ActiveAgent): string {
   return runName(a) ?? (a.scope?.trim() || a.projectName)
+}
+
+/**
+ * Where a row's run runs, when another computer started it and its record came through the
+ * project's shared records (#1648): a laptop and the computer's name. The name is the first part of
+ * the row to give up width.
+ */
+function OnComputer({ computer }: { computer: { name: string } }) {
+  return (
+    <span className="flex min-w-0 max-w-40 shrink-[4] items-center gap-1 text-xs text-muted-foreground">
+      <Laptop className="h-3 w-3 shrink-0" aria-hidden />
+      <span className="truncate">on {computer.name}</span>
+    </span>
+  )
 }

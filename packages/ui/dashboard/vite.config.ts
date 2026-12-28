@@ -25,13 +25,24 @@ import { dashboardStylesVersion } from '../src/dashboard/page-styles.ts'
 // path; it holds requests until the daemon is up. Left out by default so the plain dev server stays a
 // pure UI harness with no backend behind it.
 function openagentDevDaemon(): Plugin {
+  let ready: Promise<void> | undefined
   return {
     name: 'openagent:dev-daemon',
     apply: 'serve',
+    // What the computer's modules share, in the import map the plugin before this one wrote, as the daemon writes it into the built page.
+    transformIndexHtml: {
+      order: 'post',
+      async handler(page) {
+        if (!ready) return page
+        await ready
+        const { withShared } = (await import(new URL('../dist/dashboard/page.js', import.meta.url).href)) as typeof import('../src/dashboard/page.js')
+        return withShared(page)
+      },
+    },
     configureServer(server) {
       if (!process.env.OPENAGENT_DEV_DAEMON) return
       let target: { hostname: string; port: string } | null = null
-      const ready = (async () => {
+      ready = (async () => {
         // The one place here that genuinely wants the *build*: this runs in the Vite config's own
         // Node process, outside any transform pipeline, so plain `src/` TypeScript would not load.
         // The specifier is a URL rather than a literal so it stays a runtime import — and the type
@@ -88,7 +99,7 @@ function openagentDevDaemon(): Plugin {
         if (target) return forward(target)
         // Daemon still coming up, or it failed: once `ready` settles, proxy if it is up, otherwise
         // fall through, which 404s the call rather than hanging it.
-        void ready.then(() => (target ? forward(target) : next()))
+        void ready!.then(() => (target ? forward(target) : next()))
       })
     },
   }
@@ -203,7 +214,7 @@ export default defineConfig({
   // (A7), so `root` is pinned to this file's directory instead of inherited from the cwd — the
   // scripts that run it live one level up.
   root: fileURLToPath(new URL('.', import.meta.url)),
-  plugins: [openagentDevDaemon(), openagentHostModules(), openagentPreloadFont(), fontLicenses(), react(), tailwindcss(), openagentClassList()],
+  plugins: [openagentHostModules(), openagentDevDaemon(), openagentPreloadFont(), fontLicenses(), react(), tailwindcss(), openagentClassList()],
   build: {
     // Straight into the package's own dist, where the daemon serves it from. There used to be a
     // copy step between the two — a whole turbo task — because the bundle was built in a

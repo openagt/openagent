@@ -1,5 +1,4 @@
-import { onSessionMenu, type SessionMenuFacts } from '../rpc/reads.js'
-import { readAhead, usePolled } from './use-async.js'
+import { onSessionMenu, readAhead, usePolled, type SessionMenuFacts } from '@openagt/ui/module'
 
 // What a session's menu says beyond its row in the sidebar (its session link, its resume command,
 // whether it has a folder of its own), read for the menu on that row: the session's page has it all.

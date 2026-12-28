@@ -12,11 +12,14 @@ import { compileStyles, type ModuleRules } from '../../src/dashboard/page-styles
 // `dashboard/vitest.config.ts` is `export default moduleTests(import.meta.url)`, the URL naming
 // the module's `dashboard/` folder.
 
+/** What is no module's own, each a bare import: the page's import map supplies its one copy, React's, the dashboard's, and of what a package shares with the others' (`@openagt/sessions/parts`), that package's own dashboard part too. */
+const SHARED = ['react', 'react/jsx-runtime', 'react-dom', 'react-dom/client', '@openagt/ui/module', /^@[^/]+\/[^/]+\/parts$/]
+
 /**
  * The module's build: one browser module, `dist/dashboard/dashboard.js`, plus its class list
- * ({@link classList}), from which the dashboard draws its classes in the page's one sheet. React and
- * `@openagt/ui/module` stay bare imports: the dashboard's import map supplies its own running
- * copies, so the module shares the page's React and components instead of bundling them.
+ * ({@link classList}), from which the dashboard draws its classes in the page's one sheet. What the
+ * page has one copy of ({@link SHARED}) stays a bare import, so the module shares the page's React
+ * and components instead of bundling them.
  */
 export function moduleBuild(configUrl: string): UserConfig {
   const at = (path: string) => fileURLToPath(new URL(path, configUrl))
@@ -34,8 +37,28 @@ export function moduleBuild(configUrl: string): UserConfig {
         fileName: () => 'dashboard.js',
       },
       rollupOptions: {
-        external: ['react', 'react/jsx-runtime', 'react-dom', 'react-dom/client', '@openagt/ui/module'],
+        external: SHARED,
       },
+    },
+  })
+}
+
+/**
+ * The build of what a package shares with the others' dashboard parts, its `exports["./parts"]`:
+ * `dist/dashboard/parts.js`, from `dashboard/parts/index.ts`, whose `vite.config.ts` this is, run
+ * after the module's own build, which lists its classes. A build of its own, so it shares no chunk
+ * with the module: the one copy of it is the import map's.
+ */
+export function partsBuild(configUrl: string): UserConfig {
+  const at = (path: string) => fileURLToPath(new URL(path, configUrl))
+  return defineBuild({
+    root: at('.'),
+    define: { 'process.env.NODE_ENV': JSON.stringify('production') },
+    build: {
+      outDir: at('../../dist/dashboard'),
+      emptyOutDir: false,
+      lib: { entry: at('./index.ts'), formats: ['es'], fileName: () => 'parts.js' },
+      rollupOptions: { external: SHARED },
     },
   })
 }
@@ -79,8 +102,8 @@ function classList(dir: string): Plugin {
 
 /**
  * The module's unit tests: the JSX transform, a DOM, and `@openagt/ui/module` with its test
- * kit, `@openagt/ui/module/testing`, resolved to OpenAgent's own source, since the tests
- * render the module inside a fake host and never load the dashboard.
+ * kit, `@openagt/ui/module/testing`, and what a package shares, resolved to OpenAgent's own source,
+ * since the tests render the module inside a fake host and never load the dashboard.
  */
 export function moduleTests(configUrl: string): ViteUserConfig {
   const here = (path: string) => fileURLToPath(new URL(path, import.meta.url))
@@ -91,6 +114,7 @@ export function moduleTests(configUrl: string): ViteUserConfig {
       alias: [
         { find: /^@openagt\/ui\/module$/, replacement: here('./index.ts') },
         { find: /^@openagt\/ui\/module\/testing$/, replacement: here('./testing.tsx') },
+        { find: /^@openagt\/([^/]+)\/parts$/, replacement: here('../../../$1/dashboard/parts/index.ts') },
       ],
     },
     test: {

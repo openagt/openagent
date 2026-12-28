@@ -1,8 +1,10 @@
+import { createHash } from 'node:crypto'
 import { readFile, stat } from 'node:fs/promises'
 import { fileTag, sendBody } from './compress.js'
 import { join, normalize, sep } from 'node:path'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { contentTypeFor } from './content-type.js'
+import { dashboardPage } from './page.js'
 import { requestPathname } from '../request-path.js'
 
 // Serve the built dashboard bundle (#405). The dashboard is a plain Vite SPA — one static
@@ -40,20 +42,26 @@ async function fileIn(dir: string, pathname: string): Promise<string | undefined
   return (await isFile(index)) ? index : undefined
 }
 
+const notBuilt = (res: ServerResponse): void => void res.writeHead(404, { 'content-type': 'text/plain' }).end('dashboard bundle not built')
+
+/** Send the page of the bundle `dir` (page.ts), which a browser always asks for again: it names every other file by its version. */
+async function sendPage(req: IncomingMessage, res: ServerResponse, dir: string): Promise<void> {
+  const page = await dashboardPage(dir)
+  if (page === undefined) return notBuilt(res)
+  const etag = `"${createHash('sha256').update(page).digest('base64url').slice(0, 16)}"`
+  await sendBody(req, res, 200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', etag }, page, etag)
+}
+
 /**
  * Send `target`, a file in the bundle `root`. Only the fingerprinted files under `assets/` are
- * immutable, the host files a module imports among them: index.html, which names this version's
- * in its import map, and everything else at a stable path must always revalidate, or a dashboard
- * upgrade would not reach a browser that kept the old page until its cache expired a year later.
+ * immutable, the host files a module imports among them: everything else at a stable path must
+ * always revalidate, or a dashboard upgrade would not reach a browser that kept the old one until
+ * its cache expired a year later.
  */
 async function sendFile(req: IncomingMessage, res: ServerResponse, root: string, target: string): Promise<void> {
   const body = await readFile(target).catch(() => undefined)
   const facts = await stat(target).catch(() => undefined)
-  if (body === undefined) {
-    res.writeHead(404, { 'content-type': 'text/plain' })
-    res.end('dashboard bundle not built')
-    return
-  }
+  if (body === undefined) return notBuilt(res)
   const cacheControl = target.startsWith(join(normalize(root), 'assets') + sep) ? 'public, max-age=31536000, immutable' : 'no-cache'
   // A file's packed copy is kept while the file is the same one.
   await sendBody(req, res, 200, { 'content-type': contentTypeFor(target), 'cache-control': cacheControl, ...(facts ? { etag: fileTag(facts) } : {}) }, body, facts ? `${target} ${facts.mtimeMs} ${facts.size}` : undefined)
@@ -69,6 +77,7 @@ export async function serveClientBundle(req: IncomingMessage, res: ServerRespons
   // Neither an unparseable request target nor a malformed escape (`/%zz`) may throw: this
   // runs void-dispatched, so an exception here would be an unhandled rejection that takes
   // the daemon down (#938). Both fall back to the SPA shell like any other unknown path.
-  const target = (await fileIn(dir, requestPathname(req) ?? '/')) ?? join(dir, 'index.html')
-  await sendFile(req, res, dir, target)
+  const page = join(normalize(dir), 'index.html')
+  const target = (await fileIn(dir, requestPathname(req) ?? '/')) ?? page
+  await (target === page ? sendPage(req, res, dir) : sendFile(req, res, dir, target))
 }

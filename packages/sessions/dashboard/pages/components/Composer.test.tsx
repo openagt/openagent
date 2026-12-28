@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi, onTestFinished } fro
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createRef } from 'react'
 import type { Preferences } from '../../../../ui/src/index.js'
-import { resetRunHostsForTest } from '../../../../ui/dashboard/lib/run-hosts.js'
+import { resetRunHostsForTest } from '../lib/run-hosts.js'
 import { gear, hoverTooltip, fileStore, imageStore, linePress, openMenu } from '../../../../ui/dashboard/test-utils.js'
 import { ModulesContext, mountedOf, type MountedOption, type MountedView } from '../../../../ui/dashboard/lib/use-modules.js'
 import { forgetRemembered } from '../../../../ui/dashboard/lib/use-async.js'

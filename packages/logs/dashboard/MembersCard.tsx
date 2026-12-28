@@ -1,4 +1,5 @@
-import { Facts, NO_PROJECT, PageLink, Panel, PanelGroup, PanelShape, PersonMark, RunMark, Slot, TEAM_SETTINGS, Tooltip, TooltipContent, TooltipTrigger, formatAge, formatDateTime, rpcClient, runWord, useModuleHost, usePolled, useProjects, type UiCardProps } from '@openagt/ui/module'
+import { Facts, NO_PROJECT, PageLink, Panel, PanelGroup, PanelShape, PersonMark, Slot, TEAM_SETTINGS, Tooltip, TooltipContent, TooltipTrigger, formatAge, formatDateTime, rpcClient, useModuleHost, usePolled, useProjects, type UiCardProps } from '@openagt/ui/module'
+import { RunMark, runWord } from '@openagt/sessions/parts'
 import type { Member } from '../src/members.js'
 import { askAnywhere } from './sessions.js'
 

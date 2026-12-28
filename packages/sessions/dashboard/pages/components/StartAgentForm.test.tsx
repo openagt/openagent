@@ -7,7 +7,7 @@ import { MARKDOWN_RENDER } from '../../../../ui/dashboard/test-utils.js'
 import { ModulesContext, mountedOf, type MountedAction, type MountedOption } from '../../../../ui/dashboard/lib/use-modules.js'
 import { keepDraft, keepDraftAttachments, keptDraft, keptDraftAttachments, takePendingDraft } from '../../../../ui/dashboard/lib/draft-handoff.js'
 import { useLauncherPicks } from '../lib/launcher-picks.js'
-import { resetRunHostsForTest, selectHost } from '../../../../ui/dashboard/lib/run-hosts.js'
+import { resetRunHostsForTest, selectHost } from '../lib/run-hosts.js'
 
 // Everything the form reads goes through a lib module, so the mocks stop at the `rpc/` stubs: an
 // unmocked one reaches for `/_rpc/<name>`, and there is no daemon behind jsdom to answer.

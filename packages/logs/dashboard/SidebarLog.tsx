@@ -11,7 +11,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   NO_PROJECT,
-  SessionRowMenu,
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
@@ -20,27 +19,18 @@ import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-  agentLabel,
-  agentOf,
-  awaitingName,
   buttonVariants,
   cn,
   formatRelative,
   formatSince,
-  modelName,
-  readSessionAhead,
-  readSessionMenuAhead,
   updatePreferences,
-  useAgents,
-  useNamesRuns,
-  usePinnedRuns,
   usePreferences,
   usePreferencesLoaded,
   useModuleHost,
   useSessionsAt,
-  type MenuAt,
   type WaitingItem,
 } from '@openagt/ui/module'
+import { SessionRowMenu, agentLabel, agentOf, awaitingName, modelName, readSessionAhead, readSessionMenuAhead, useAgents, useNamesRuns, usePinnedRuns, type MenuAt } from '@openagt/sessions/parts'
 import { useGlide } from './glide.js'
 import { LOG_PAGE, useEndReached, useLogShown } from './log-shown.js'
 import { useStuckParts } from './rail-scroll.js'

@@ -1,5 +1,4 @@
-import { onAgent } from '../rpc/reads.js'
-import { readAhead } from './use-async.js'
+import { onAgent, readAhead } from '@openagt/ui/module'
 
 // An ended agent's saved log, as the agent's page remembers it between visits.
 

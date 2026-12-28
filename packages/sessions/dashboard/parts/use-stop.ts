@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import { sendStop } from '../rpc/control.js'
+import { sendStop } from '@openagt/ui/module'
 
 // One Stop per run, whichever control presses it (the message box's square and its Esc, the
 // session's menu): pressed in one, each reads "Stopping…". A Stop the daemon says it signalled holds
