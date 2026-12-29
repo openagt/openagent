@@ -1,5 +1,6 @@
 import { act, read, type RpcComputerHost, type RpcHost } from '@openagt/ui/rpc'
 import { buildActivity, type ActivityRead } from './activity.js'
+import { atWorkHere, type ActiveAgent } from './at-work.js'
 import { agentsHere, type ModuleAgent, type ModuleAgentsWanted } from './module-agents.js'
 import { callerEnv } from '@openagt/team'
 import { sessionsHome } from '@openagt/local-data'
@@ -190,6 +191,7 @@ export const remove = act((host: RpcHost, input: { agentId: string }): Promise<D
 export const session = read(async (host: RpcHost, input: { agentId: string }): Promise<AgentMeta | null> => (await sessionRow(host, await host.project(), input.agentId)) ?? null)
 
 export type { ActivityRead } from './activity.js'
+export type { ActiveAgent } from './at-work.js'
 export type { ModuleAgent } from './module-agents.js'
 
 /** The sessions of the project, or the ones with no project, for a module that shows some of them, all or the ones it names: `listed`. */
@@ -197,6 +199,9 @@ export const listed = read((host: RpcHost, input: ModuleAgentsWanted): Promise<M
 
 /** What started or ended lately in every project: `activity`. */
 export const activity = read(async (host: RpcComputerHost, _input: object): Promise<ActivityRead> => buildActivity(await host.projects().catch(() => []), { readAgents: project => readRows(sessionsOf(host.plugins), project) }))
+
+/** The sessions at work on this computer, in every project and in none, the most recently updated first: `atWork`. */
+export const atWork = read((host: RpcComputerHost, _input: object): Promise<ActiveAgent[]> => atWorkHere(host))
 
 /** The end of a session's log, as its page opens on it: `log`. */
 export const log = read((host: RpcHost, input: { agentId: string }): Promise<LogWindow> => logEnd(sessionsOf(host.plugins), host, input.agentId))

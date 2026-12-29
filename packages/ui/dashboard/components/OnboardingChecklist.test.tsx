@@ -1,13 +1,11 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { forgetRemembered } from '../lib/use-async.js'
-import type { Attention, DashboardData } from '../../src/index.js'
+import type { Attention } from '../../src/index.js'
 import { HostServicesContext, INERT_HOST_SERVICES } from '../lib/host-services.js'
 
 // The first steps read their state over several RPC stubs and hooks; stub them all so nothing
 // reaches for a daemon and each step comes from a fixture instead.
-const onDashboard = vi.hoisted(() => vi.fn())
-vi.mock('../rpc/reads.js', () => ({ onDashboard }))
 const onAttention = vi.hoisted(() => vi.fn())
 vi.mock('../rpc/attention.js', () => ({ onAttention }))
 vi.mock('../rpc/person.js', () => ({ onPerson: vi.fn(async () => ({ name: 'Ada Lovelace' })) }))
@@ -36,12 +34,6 @@ afterEach(() => {
   updatePreferences.mockReset()
 })
 
-/** Nothing set up: no project. */
-const EMPTY: DashboardData = { totals: { projects: 0 }, active: [] }
-
-/** One project registered. */
-const WITH_PROJECT: DashboardData = { ...EMPTY, totals: { projects: 1 } }
-
 /** What a module says needs setting up on this computer, as the tickets say there are none yet. */
 const NO_TICKETS: Attention = {
   module: 'tickets',
@@ -63,7 +55,6 @@ const openStep = async (label: string) => fireEvent.click(await screen.findByRol
 
 describe('the first steps on the Overview', () => {
   test('is named "Set up OpenAgent", and says in words how many steps are left', async () => {
-    onDashboard.mockResolvedValue(EMPTY)
     onAttention.mockResolvedValue({ items: [NO_PROJECT_YET, CONNECT_GITHUB], whole: true })
     steps()
     // A part's heading like every other, the steps left beside it as every part's count stands.
@@ -73,45 +64,18 @@ describe('the first steps on the Overview', () => {
     expect(await screen.findByRole('list', { name: '2 steps left' })).toBeTruthy()
   })
 
-  test.each(['dashboard', 'attention'])('says "Loading…" and no step until the projects and what the modules say are read: %s answers last', async last => {
-    // Each read is asked once or more: an answer goes to every asker.
-    const askers: Record<string, ((value: unknown) => void)[]> = {}
-    const answers: Record<string, (value: unknown) => void> = { dashboard: value => askers['dashboard']!.forEach(to => to(value)), attention: value => askers['attention']!.forEach(to => to(value)) }
-    const held = (name: string) => () => new Promise(resolve => (askers[name] ??= []).push(resolve))
-    onDashboard.mockImplementation(held('dashboard'))
-    onAttention.mockImplementation(held('attention'))
-    // A module's step stays open, so the card stays once read.
-    const values: Record<string, unknown> = { dashboard: WITH_PROJECT, attention: { items: [NO_TICKETS], whole: true } }
+  test('says "Loading…" and no step until what the modules say is read', async () => {
+    const asked: ((value: unknown) => void)[] = []
+    onAttention.mockImplementation(() => new Promise(resolve => asked.push(resolve)))
     steps()
     expect(await screen.findByText('Loading…')).toBeTruthy()
     expect(screen.queryAllByRole('listitem')).toEqual([])
-    await act(async () => {
-      for (const name of Object.keys(values)) if (name !== last) answers[name]!(values[name])
-    })
-    expect(screen.getByText('Loading…')).toBeTruthy()
-    expect(screen.queryAllByRole('listitem')).toEqual([])
-    await act(async () => answers[last]!(values[last]))
+    await act(async () => asked.forEach(answer => answer({ items: [NO_TICKETS], whole: true })))
     expect(row('Populate the tickets')).toBeTruthy()
     expect(screen.queryByText('Loading…')).toBeNull()
   })
 
-  test('while it reads, the card draws a row per step it knows of once what the modules say is read, so no row is pushed by a step they add', async () => {
-    onDashboard.mockImplementation(() => new Promise(() => {}))
-    const asked: ((value: unknown) => void)[] = []
-    const answer = (value: unknown): void => asked.forEach(to => to(value))
-    onAttention.mockImplementation(() => new Promise(resolve => asked.push(resolve)))
-    steps()
-    await screen.findByText('Loading…')
-    expect(document.querySelector('ol')).toBeNull()
-    await act(async () => answer({ items: [CONNECT_AGENT, NO_PROJECT_YET], whole: true }))
-    await screen.findByText('Loading…')
-    const frame = document.querySelector('ol[aria-hidden="true"]')
-    const rows = [...(frame?.children ?? [])].map(item => item.querySelector('span.text-sm')?.textContent)
-    expect(rows).toEqual(['Connect a coding agent', 'Add your first project'])
-  })
-
   test('one step open at a time, numbered: the next to do with its words and its press; the others only their titles, each a press from open', async () => {
-    onDashboard.mockResolvedValue(EMPTY)
     onAttention.mockResolvedValue({ items: [NO_PROJECT_YET, CONNECT_GITHUB], whole: true })
     steps()
     await waitFor(() => expect(row('Add your first project').getAttribute('aria-current')).toBe('step'))
@@ -128,7 +92,6 @@ describe('the first steps on the Overview', () => {
   })
 
   test("a module's item about this computer is a step, in the modules' order: its words, what it adds, and its fix's press", async () => {
-    onDashboard.mockResolvedValue(EMPTY)
     onAttention.mockResolvedValue({ items: [CONNECT_AGENT, CONNECT_GITHUB], whole: true })
     const openPage = vi.fn()
     render(
@@ -150,7 +113,6 @@ describe('the first steps on the Overview', () => {
   })
 
   test('what a module says needs setting up on this computer is a step, with its words and its fix', async () => {
-    onDashboard.mockResolvedValue(WITH_PROJECT)
     onAttention.mockResolvedValue({ items: [NO_TICKETS] })
     const openPage = vi.fn()
     render(
@@ -167,7 +129,6 @@ describe('the first steps on the Overview', () => {
   })
 
   test("only what this computer needs set up is a step: not what a project or a run needs, nor what waits on the person", async () => {
-    onDashboard.mockResolvedValue(WITH_PROJECT)
     onAttention.mockResolvedValue({ items: [CONNECT_GITHUB, { ...NO_TICKETS, scope: 'project', words: 'A project' }, { ...NO_TICKETS, scope: 'run', words: 'A run' }, { ...NO_TICKETS, kind: 'waiting', words: 'Waiting' }] })
     steps()
     await waitFor(() => expect(row('Connect GitHub')).toBeTruthy())
@@ -175,15 +136,13 @@ describe('the first steps on the Overview', () => {
   })
 
   test('with no step left it is gone: the box under it is how a session starts', async () => {
-    onDashboard.mockResolvedValue(WITH_PROJECT)
     const { container } = steps()
-    await waitFor(() => expect(onDashboard).toHaveBeenCalled())
+    await waitFor(() => expect(onAttention).toHaveBeenCalled())
     await waitFor(() => expect(container.textContent).toBe(''))
     expect(screen.queryByRole('button', { name: 'Start your first session' })).toBeNull()
   })
 
   test("a module's step left keeps it", async () => {
-    onDashboard.mockResolvedValue(WITH_PROJECT)
     onAttention.mockResolvedValue({ items: [NO_TICKETS] })
     steps()
     expect(await screen.findByRole('heading', { level: 2, name: 'Set up OpenAgent 1 step left' })).toBeTruthy()

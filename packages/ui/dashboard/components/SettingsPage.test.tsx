@@ -33,7 +33,6 @@ vi.mock('../rpc/reads.js', async importOriginal => ({
   ...(await importOriginal<typeof import('../rpc/reads.js')>()),
   onPreferences: vi.fn(async () => ({})),
   onDetectedEditors: vi.fn(async () => []),
-  onDashboard: vi.fn(async () => null),
 }))
 
 import { SettingsList, SettingsMain, type SettingsProps } from './SettingsPage.js'

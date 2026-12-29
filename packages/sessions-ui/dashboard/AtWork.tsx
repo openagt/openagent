@@ -16,10 +16,10 @@ import {
   useSessionsAt,
   type ReadState,
 } from '@openagt/ui/module'
-import { useActiveAgents, type ActiveAgent } from '@openagt/ui/module/sessions'
 import type { AgentDoing } from '../src/log/doing.js'
 import { awaitingName, RunMark, useAgents, useNamesRuns, type AgentOffered } from '@openagt/sessions-ui/parts'
 import { goingOnWords } from './pages/lib/tool-calls.js'
+import { useAtWork, type ActiveAgent } from './use-at-work.js'
 import { useRunsDoing } from './use-doing.js'
 
 // The Overview's At work card (#1139): the sessions working right now, a row each, the whole row a
@@ -31,7 +31,7 @@ import { useRunsDoing } from './use-doing.js'
 /** The card: what works in the picked project, or everywhere. */
 export function AtWork() {
   const { projectId: scope } = useSessionsAt()
-  const { active, state } = useActiveAgents()
+  const { active, state } = useAtWork()
   // A session with no project is at work in each project it has a copy of too, as their sidebars list it.
   const working = active.filter(agent => scope === null || agent.projectId === scope || agent.under?.some(project => project.id === scope))
   const doing = useRunsDoing(working)

@@ -17,6 +17,8 @@ export interface UiPlugin {
     lifecycle?: AppLifecycle
     /** What it says needs the person. */
     attention?: AppAttention
+    /** Where something of it works now. */
+    working?: AppWorking
     /** The addresses it answers. */
     routes?: readonly AppRoute[]
     /** The words it adds to the `openagent` command. */
@@ -186,6 +188,12 @@ export interface WaitingRun {
  * and says what it says of them all.
  */
 export type AppAttention = (args: AttentionArgs, app: AppContext) => AttentionItem[] | Promise<AttentionItem[]>
+
+/**
+ * The projects something of the module works in now, by id (`SESSIONS_ID` for work in none): the dashboard
+ * marks each on the rail, and itself while there is one.
+ */
+export type AppWorking = (app: AppContext) => string[] | Promise<string[]>
 
 /** A word a module adds to the `openagent` command: `openagent <name> …`. */
 export interface CliCommand {

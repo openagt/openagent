@@ -52,6 +52,8 @@ export interface App {
    * With no project, a plugin kept per project is asked where it is on in every project, or in one (`AppAttention`).
    */
   attention(args: AttentionArgs): Promise<AttentionRead>
+  /** The projects something works in now, by id, each once: what every module on says (`AppWorking`). */
+  working(): Promise<string[]>
   /**
    * The app started: each module on starts its own work, its signal aborting when the app stops.
    * From then on, a plugin kept per person or per computer starts when it is switched on, and
@@ -211,6 +213,19 @@ export function createApp(plugins: Plugins, opts: AppOptions = {}): App {
         }),
       )
       return { items: said.flatMap(items => items ?? []), whole: said.every(items => items !== undefined) }
+    },
+    async working() {
+      const said = await Promise.all(
+        (await plugins.on<UiPlugin>()).map(async module => {
+          try {
+            return (await module.ui?.working?.(contextOf(module))) ?? []
+          } catch (error) {
+            report(module.name, 'ui.working', error)
+            return []
+          }
+        }),
+      )
+      return [...new Set(said.flat())]
     },
     async started(start) {
       app = start

@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState, type ReactElement, type ReactNode, type RefObject } from 'react'
 import { House, Search, Settings } from 'lucide-react'
-import type { ActiveAgent, ProjectSummary, Waiting } from '../../src/index.js'
+import type { ProjectSummary, Waiting } from '../../src/index.js'
 import { useProjectLabel } from '../lib/project-labels.js'
 import { inPlace } from '../lib/in-place.js'
 import { useSettingsHref } from '../lib/host-services.js'
@@ -44,11 +44,6 @@ export function waitingByProject(waiting: readonly Waiting[]): Map<string, numbe
     for (const id of new Set([item.projectId, ...(item.under ?? [])])) counts.set(id, (counts.get(id) ?? 0) + 1)
   }
   return counts
-}
-
-/** The projects an agent is at work in now: a session with no project that has a copy of one is at work in it too, as its list says. */
-export function workingInProjects(active: readonly ActiveAgent[]): Set<string> {
-  return new Set(active.flatMap(agent => [agent.projectId, ...(agent.under ?? []).map(project => project.id)]))
 }
 
 export function ProjectRail({

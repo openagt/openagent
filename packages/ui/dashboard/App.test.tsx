@@ -219,7 +219,7 @@ function answerShell(brought: unknown[]): void {
   answers.set('onModules', () => modules)
   answers.set('onWaiting', () => ({ items: [], whole: [] }))
   haveRuns()
-  answers.set('onOverview', () => ({ active: [] }))
+  answers.set('onWorking', () => [])
   // The Overview draws its cards once the person's layout is read.
   answers.set('onPreferences', () => ({}))
 }
@@ -777,7 +777,6 @@ describe('module cards on the Overview (#1818)', () => {
   /** The Overview's own reads, answered empty: the shell's stub answers null otherwise, and a null list is not an empty one. */
   function answerOverview(modules: unknown[]): void {
     answerShell(modules)
-    answers.set('onDashboard', () => null)
     // Landing on a started run renders its page, whose changes card reads a list.
     answers.set('onAgentChanges', () => [])
   }
@@ -1051,15 +1050,8 @@ describe('the project select (#1513)', () => {
       ],
       whole: [],
     }))
-    answers.set('onDashboard', () => ({ totals: { projects: 2 }, active: [] }))
-    // The agents at work, as the shell reads them for the mark.
-    answers.set('onOverview', () => ({
-      active: [
-        { projectId: PROJECT.id, projectName: 'app', agentId: 'a2', status: 'running', intent: 'app works' },
-        { projectId: OTHER.id, projectName: 'site', agentId: 's2', status: 'running', intent: 'site works' },
-      ],
-      recent: [],
-    }))
+    // Where agents work, as the shell reads it for the mark.
+    answers.set('onWorking', () => [PROJECT.id, OTHER.id])
     haveRuns({
       [PROJECT.id]: [{ id: '3-a', status: 'done', startedAt: '2026-07-19T16:05:44.756Z', updatedAt: '2026-07-19T16:06:21.000Z', intent: 'app ran' }],
       [OTHER.id]: [{ id: '3-s', status: 'done', startedAt: '2026-07-19T15:05:44.756Z', updatedAt: '2026-07-19T15:06:21.000Z', intent: 'site ran' }],
@@ -1728,7 +1720,6 @@ describe('the shell on a phone', () => {
     const id = '2026-11-14T23-05-03-506Z'
     try {
       answerShell([{ package: '@acme/waiting', url: moduleModule('__phoneWaiting', { place: 'overview.card', id: 'waiting', label: 'Waiting', needsYou: true, View: WaitingCard }), projects: [PROJECT.id] }])
-      answers.set('onDashboard', () => null)
       answers.set('onAgentChanges', () => [])
       haveRuns({ [PROJECT.id]: [{ id, status: 'done', startedAt: '2026-11-14T23:05:03.506Z', updatedAt: '2026-11-14T23:06:00.000Z', intent: 'pick a name' }] })
       answers.set('onWaiting', () => ({ items: [{ kind: 'waiting', projectId: PROJECT.id, projectName: 'app', module: 'ask', scope: 'run', run: id, words: 'Needs answer', title: 'Pick a name' }], whole: [PROJECT.id] }))
