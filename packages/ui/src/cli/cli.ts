@@ -15,7 +15,6 @@ import { runUpdateCommand } from '../update/update-command.js'
 import type { Sessions } from '../sessions.js'
 
 export type { DashboardDistribution, DashboardPackage } from '../distribution-packages.js'
-export type { Sessions } from '../sessions.js'
 export { openInBrowser } from './browser.js'
 export type { UpdateChange, UpdateFrom, UpdateSource } from '../update/source.js'
 
@@ -113,8 +112,6 @@ export interface CliOptions {
    * The package above it is the one OpenAgent is installed as, whose version it says.
    */
   distribution: string
-  /** This computer's sessions, which the dashboard starts, steers and reads: asked for as it comes up. */
-  sessions: () => Promise<Sessions>
   /**
    * What `openagent --uninstall` runs, handed the words typed with it: the distribution's install,
    * taking OpenAgent off this computer (#2394, decision 39), once every module said it may and took
@@ -127,6 +124,8 @@ export interface CliOptions {
    * Absent, it serves in this process.
    */
   launch?: string
+  /** This computer's sessions, asked for as the dashboard comes up; `@openagt/sessions`' when unsaid. The demo's are scripted. */
+  sessions?: () => Promise<Sessions>
   /** Where OpenAgent's updates come from; what it is installed as says when unsaid (`update/install.ts`). The demo's are scripted. */
   updates?: UpdateSource
   io?: CliIO
@@ -173,7 +172,7 @@ export async function runCli(argv: string[], opts: CliOptions): Promise<number> 
  * server-thrown errors are visible and Ctrl+C stops it. Blocks until the server is signalled
  * (SIGINT/SIGTERM).
  */
-async function runForegroundDaemonCmd(args: CliArgs, io: CliIO, { sessions, updates }: Pick<CliOptions, 'sessions' | 'updates'>): Promise<number> {
+async function runForegroundDaemonCmd(args: CliArgs, io: CliIO, { sessions = async () => (await import('@openagt/sessions')).sessionsHere(), updates }: Pick<CliOptions, 'sessions' | 'updates'>): Promise<number> {
   const port = args.port ?? DEFAULT_DAEMON_PORT
   // The folder this was typed in, handed over: the modules make it a project when it is in a repository.
   const project = process.cwd()

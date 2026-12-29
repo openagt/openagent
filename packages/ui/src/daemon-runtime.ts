@@ -58,7 +58,7 @@ export function createProjectRuntime({ env, sessions, folderGiven = async () => 
   const screenOf = async (project: string, agentId: string): Promise<string | undefined> => {
     if (project === SESSIONS_ID) return sessions.screen({ id: agentId })
     const dir = (await listProjects(env)).find(record => record.id === project)?.path
-    return dir === undefined ? undefined : sessions.screen({ id: agentId, project: { id: project, name: basename(dir), dir } })
+    return dir === undefined ? undefined : sessions.screen({ id: agentId, project: { id: project, dir } })
   }
 
   return { onStartedIn, screenOf }

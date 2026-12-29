@@ -3,7 +3,7 @@ import { projectNameOf, repositoryAddress } from '@openagt/git'
 import { createPlugins, DISTRIBUTION_ENV, loadHandedDown, type ProjectRef, type Settings } from '@openagt/plugins'
 import { PROJECTS, type ProjectRecord } from '@openagt/projects'
 import { SESSIONS_ID } from './project-address.js'
-import type { RunRef } from './sessions.js'
+import type { RunRef } from '@openagt/sessions'
 import { contextSessions } from './dashboard-rpc/context.js'
 import { createApp, type App } from './app.js'
 

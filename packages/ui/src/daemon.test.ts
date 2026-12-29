@@ -41,7 +41,7 @@ async function startDaemon(opts: Omit<RunDaemonOptions, 'sessions'> & { sessions
   return { done, state: await listening }
 }
 import { listProjects } from './distribution-app.js'
-import { projectId } from './project-id.js'
+import { projectId } from '@openagt/projects'
 
 const sleep = (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms))
 

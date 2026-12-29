@@ -9,9 +9,9 @@ import type { App } from './app.js'
 import { createProjectRuntime } from './daemon-runtime.js'
 import { noSessions } from './test-sessions.js'
 import { listTestProject } from './test-projects.js'
-import { projectId } from './project-id.js'
+import { projectId } from '@openagt/projects'
 import { SESSIONS_ID } from './project-address.js'
-import type { RunRef } from './sessions.js'
+import type { RunRef } from '@openagt/sessions'
 import { handDownTestDistribution } from './test-distribution.js'
 
 handDownTestDistribution()
@@ -67,7 +67,7 @@ test("where a session's live screen answers is asked of this computer's sessions
     assert.equal(await screenOf(id, 'r1'), 'http://127.0.0.1:5123/?t=a')
     assert.equal(await screenOf(SESSIONS_ID, 'r2'), 'http://127.0.0.1:5123/?t=a')
     assert.equal(await screenOf('no-such-project', 'r3'), undefined)
-    assert.deepEqual(asked, [{ id: 'r1', project: { id, name: basename(folder), dir: folder } }, { id: 'r2' }])
+    assert.deepEqual(asked, [{ id: 'r1', project: { id, dir: folder } }, { id: 'r2' }])
   } finally {
     if (before === undefined) delete process.env.XDG_CONFIG_HOME
     else process.env.XDG_CONFIG_HOME = before

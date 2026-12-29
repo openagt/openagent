@@ -43,7 +43,7 @@ import { readPersonal } from './config.js'
 import { stopLeft, type StopLeftDeps } from './left-running.js'
 
 /**
- * This computer's host (#2394), which `@openagt/dashboard` hands the dashboard: a run started here is a process of its own, detached,
+ * This computer's host (#2394), which the dashboard asks for its sessions: a run started here is a process of its own, detached,
  * answered with its id at once (`runner.ts`); what a person says to it goes through its inbox
  * while it works, and resumes it once it has ended; a Stop is a signal to the process its card
  * names. Nothing waits in memory: a run's state is its files, the live card in its checkout and
