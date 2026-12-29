@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import type { GitBranchesPlugin } from '@openagt/git-branches/plugin'
 import { PERSON_INFO } from '@openagt/ui/person-info'
-import type { PackagePlugins } from '@openagt/plugins'
+import type { Plugins } from '@openagt/plugins'
 import type { TeamCaller } from '@openagt/team'
 import { rpcKind, type RpcComputerHost } from '@openagt/ui/rpc'
 import { computerRpcHost } from '@openagt/ui/testing'
@@ -62,7 +62,7 @@ function serving({ logins = ['suleimansh-agent'], runs = logins[0], mine, help =
     return create(made)
   }
   /** The accounts as the module that keeps them answers one caller: theirs, and the one their runs use. */
-  const accountsOf = (caller: TeamCaller | undefined): PackagePlugins => {
+  const accountsOf = (caller: TeamCaller | undefined): Plugins => {
     const theirs = caller && mine ? mine(caller) : { logins, runs }
     return fakePlugins<GitBranchesPlugin>({ 'git-branches': { accounts: {
       hosts: async () => [{ host: 'github.com', logins: theirs.logins }],

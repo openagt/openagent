@@ -271,20 +271,6 @@ test("a project is not taken off the list while a run's process holds its lock t
   }
 })
 
-test("a module's app lists the runs of a project, or of no project, as the sessions handed to the app list them; asked before any were handed over, it says so", async () => {
-  const apps: AppContext[] = []
-  const watching: DistributionEntry[] = [{ module: defineModule<UiPlugin>({ name: 'git-branches', ui: { attention: (_args, app) => (apps.push(app), []) } }) }]
-  const runs = async (project?: { id: string; name?: string }) => [runSummary({ prompt: project ? `in ${project.name}` : 'none' })]
-  const app = createApp(createPlugins(watching, { store: memoryStore() }))
-  app.opened(fakeSessions({ list: runs }))
-  await app.attention({ project: P1 })
-  await appOf(watching).attention({ project: P1 })
-  const [reading, not] = apps
-  assert.deepEqual((await reading!.runs(P1)).map(run => run.prompt), ['in One'])
-  assert.deepEqual((await reading!.runs()).map(run => run.prompt), ['none'])
-  await assert.rejects(not!.runs(P1), /sessions were not handed to the app/)
-})
-
 test('a plugin switched on in a project: the modules on there are told it came on', async () => {
   const told: string[] = []
   const app = appOf([

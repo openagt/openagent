@@ -4,7 +4,7 @@ import { START_FROM, worksInFolder, currentBranch, gitAccountsOf, followMerge, l
 import { nodeGitRunner, originDefaultBranch } from '@openagt/git'
 import { homeUrlFor, pushAsAccount, cachedChecks, checksRead, requestAt, cachedPrStates, cachedPrsForBranch, cachedRepositoryStates, holdRequest, pickAgentPr, readNamed, repositoryGitHost, requestsReadOn, isRequestOf, openedNoteIn, readOpened, repositoryOf, branchesWorked, keptByCopy, keepOwner, HOST, picksPath, accountsFor, addingFor, mayForget, shareAs, accountsChanged, cliAnswer, githubAccounts, fixText, type LinkedPr, type GithubAccounts } from '@openagt/github'
 import type { CopyPullRequest, PullRequest, PullRequestState } from '@openagt/sessions'
-import { isRunId, type RunSummary } from '@openagt/sessions'
+import { projectSessions, isRunId, type RunSummary } from '@openagt/sessions'
 import { sessionsHome } from '@openagt/local-data'
 import { earlierPrHandoff, forgetRequests, prHandoffOf, readEarlierPr, readRunPr, requestText, type EarlierPrRead, type PrHandoff } from './handoff.js'
 import { addOwner, readHosted, readOwners, removeOwner, type HostedRead } from './hosted.js'
@@ -23,7 +23,7 @@ export type Pressed = { ok: true; said?: string } | { ok: false; error: string }
 
 /** A press's answer, and once it did what it did, its words in the session's log, by whoever pressed it: "Branch pushed by Rom". */
 async function noted<P extends Pressed>(host: RpcHost, agentId: string, act: string, pressed: P): Promise<P> {
-  if (pressed.ok) await host.note(agentId, act)
+  if (pressed.ok) await projectSessions(host).note(agentId, act)
   return pressed
 }
 
@@ -109,7 +109,7 @@ export const where = read(async (host: RpcHost): Promise<{ project: boolean; git
 
 /** One run of the project, as its host lists it; none for an id that names no run. */
 async function runOf(host: RpcHost, agentId: string): Promise<RunSummary | undefined> {
-  return (await host.runs({ ids: [agentId] }))[0]
+  return (await projectSessions(host).runs({ ids: [agentId] }))[0]
 }
 
 /** The ended run a press acts on, as its host lists it; why the press is refused otherwise: no run by that id, or one still writing its branch. */
@@ -227,8 +227,8 @@ export const openPr = act(async (host: RpcHost, { agentId, repo, draft }: { agen
   const head = read.handoff.commits[0]?.sha
   holdRequest(cwd, branch, { number: request.number, url: request.url, state: 'OPEN', title: text.title, createdAt: new Date().toISOString(), ...(head !== undefined ? { headRefOid: head } : {}), ...(base !== undefined ? { base } : {}) })
   // The run's request is on its record; a copy's is kept beside it, after the copy's others (#2577).
-  if (repo === undefined) await host.record(agentId, { github: { pr: { number: request.number, url: request.url } } })
-  else await host.record(agentId, { github: { copyPrs: keptByCopy(ended.run?.copyPrs ?? [], [{ repo, number: request.number, url: request.url, branch }]) } }).catch(() => {})
+  if (repo === undefined) await projectSessions(host).record(agentId, { github: { pr: { number: request.number, url: request.url } } })
+  else await projectSessions(host).record(agentId, { github: { copyPrs: keptByCopy(ended.run?.copyPrs ?? [], [{ repo, number: request.number, url: request.url, branch }]) } }).catch(() => {})
   return noted(host, agentId, `${draft ? 'Draft pull request' : 'Pull request'} #${request.number} opened`, { ok: true, said: `Opened ${draft ? 'draft ' : ''}PR #${request.number}.`, number: request.number })
 })
 
@@ -515,7 +515,7 @@ export const fixPr = act(async (host: RpcHost, { agentId, url }: { agentId: stri
   }))
   const own = run?.options?.github?.calledOn !== url
   try {
-    await host.say(agentId, { kind: 'message', text: fixText({ number, url }, own, { conflictsWith, failed: logs }) })
+    await projectSessions(host).say(agentId, { kind: 'message', text: fixText({ number, url }, own, { conflictsWith, failed: logs }) })
     fixAsked.set(agentId, { url, at: Date.now() })
     return { ok: true }
   } catch (err) {

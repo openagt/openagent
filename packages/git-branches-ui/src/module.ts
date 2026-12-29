@@ -2,7 +2,7 @@ import { basename, join } from 'node:path'
 import { agentIdFromWorktreeDir, readBranchesAhead, uncommittedNow, checkoutStamp, cleanupCheckouts, syncProjectFolder, originGit, readHandoff, sessionCopies, workAt, worktreeDirEntries, sessionFolder, START_FROM } from '@openagt/git-branches'
 import { nodeGitRunner, repositoryStamp, type GitRunner } from '@openagt/git'
 import { defineModule, type ModuleDefinition, type ProjectRef } from '@openagt/plugins'
-import { runName, type RunSummary } from '@openagt/sessions'
+import { sessionsOf, runName, type RunSummary } from '@openagt/sessions'
 import { sessionsHome } from '@openagt/local-data'
 import type { AppContext, AttentionArgs, AttentionItem, UiPlugin } from '@openagt/ui/plugin'
 import { branchesOnOrigin } from './origin-branches.js'
@@ -96,7 +96,7 @@ const left = new Map<string, Kept<AttentionItem[]>>()
  * (`keptRead`). A read that failed throws, so the project is not read whole, and is not kept.
  */
 async function workLeft(project: ProjectRef | undefined, app: AppContext, git: GitRunner): Promise<AttentionItem[]> {
-  const runs = await app.runs(project)
+  const runs = await sessionsOf(app.plugins).list(project)
   return keptRead(left, project?.dir ?? '', await workStamp(project, runs), LEFT_KEPT_MS, () => readWorkLeft(project, runs, git))
 }
 

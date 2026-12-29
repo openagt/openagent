@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 import type { GitBranchesPlugin } from '@openagt/git-branches/plugin'
-import { createPlugins, type PackagePlugins } from '@openagt/plugins'
+import { createPlugins, type Plugins } from '@openagt/plugins'
 import { rpcKind } from '@openagt/ui/rpc'
 import { fakePlugins, memorySettings } from '@openagt/plugins/testing'
 import { memoryStore } from '@openagt/local-data/testing'
@@ -47,7 +47,7 @@ async function repository(): Promise<{ root: string; done: () => Promise<void> }
 }
 
 /** The modules of a distribution: github's skill, and plugins that give a skill, only a step, or nothing. All on, but what `off` names. */
-function modulesOf(off: readonly string[] = []): PackagePlugins {
+function modulesOf(off: readonly string[] = []): Plugins {
   const giving = (name: string): SkillsPlugin => ({ skills: { runSkills: () => [{ name, dir: `/skills/${name}` }] } })
   const plugin = (name: string, label: string, gives: object) => ({ module: { name, plugin: { scope: 'project' as const, label }, ...gives }, on: !off.includes(name) })
   return createPlugins(

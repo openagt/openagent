@@ -1,3 +1,4 @@
+import { sessionsOf } from '@openagt/sessions'
 import { requestsOfSessions } from '@openagt/github'
 import { readTeam, teamPath } from '@openagt/team'
 import { read, type RpcHost } from '@openagt/ui/rpc'
@@ -20,7 +21,7 @@ function count(name: string, value: unknown): number {
 /** The ids a page sent, of sessions or of projects, or the emails of people. */
 const idsOf = (value: unknown): string[] => (Array.isArray(value) ? value.filter(id => typeof id === 'string') : [])
 
-const depsOf = (host: RpcHost): SessionsDeps => ({ projects: host.projects, sessions: host.sessions.list, requests: requestsOfSessions })
+const depsOf = (host: RpcHost): SessionsDeps => ({ projects: host.projects, sessions: sessionsOf(host.plugins).list, requests: requestsOfSessions })
 
 /** The sessions a list shows: of the project the call is in, or everywhere. */
 export const sessions = read(async (host: RpcHost, { everywhere, limit, kept }: SessionsAsked): Promise<SessionsRead> => {

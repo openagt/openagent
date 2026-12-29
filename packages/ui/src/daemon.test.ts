@@ -8,8 +8,6 @@ import { join, resolve } from 'node:path'
 import { createPlugins, defineModule, OPENAGENT_DIR } from '@openagt/plugins'
 import { createApp } from './app.js'
 import type { AppContext, UiPlugin } from './plugin.js'
-import { fakeSessions } from '@openagt/sessions/testing'
-import type { LocalSessions } from '@openagt/sessions'
 import { runDaemon, type DaemonState, type RunDaemonOptions } from './daemon.js'
 import { handDownTestDistribution } from './test-distribution.js'
 
@@ -18,19 +16,19 @@ handDownTestDistribution()
 /**
  * Start a daemon and wait until it reports where it bound. The CLI is foreground-only, so there
  * is no liveness file to poll: `onListening` is the only way a caller learns the port. It has
- * no modules, and its sessions start nothing, unless the test gives its own.
+ * no modules, unless the test gives its own.
  *
  * The daemon's own promise comes back too — it resolves on shutdown, so abort the signal and
  * await it before the test removes the workspace underneath it.
  */
-async function startDaemon({ sessions = fakeSessions(), ...opts }: Omit<RunDaemonOptions, 'sessions'> & { sessions?: LocalSessions }): Promise<{ done: Promise<unknown>; state: DaemonState }> {
+async function startDaemon(opts: RunDaemonOptions): Promise<{ done: Promise<unknown>; state: DaemonState }> {
   let report!: (state: DaemonState) => void
   let fail!: (err: unknown) => void
   const listening = new Promise<DaemonState>((resolvePromise, rejectPromise) => {
     report = resolvePromise
     fail = rejectPromise
   })
-  const done = runDaemon({ sessions: () => sessions, app: createApp(createPlugins([])), ...opts, onListening: state => report(state) })
+  const done = runDaemon({ app: createApp(createPlugins([])), ...opts, onListening: state => report(state) })
   // runDaemon only settles on shutdown, so it is never awaited here. Settling *before* it binds
   // means it failed to come up: forward that, or `listening` would hang the test forever.
   void done.then(

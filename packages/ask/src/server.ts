@@ -1,3 +1,4 @@
+import { projectSessions } from '@openagt/sessions'
 import { answersPrompt, type Question, type QuestionAnswered, type InboxLine } from '@openagt/agent-driver'
 import { act, type RpcHost } from '@openagt/ui/rpc'
 import { saidOf } from './said.js'
@@ -63,7 +64,7 @@ export const answer = act(async (host: RpcHost, input: { agentId: string; questi
   if (!agentId || !id) return { ok: false, error: 'which run, and which of its questions?' }
   const key = `${host.root}\0${agentId}`
   return inTurn(key, async (): Promise<Answered> => {
-    const open = await host.questions(agentId)
+    const open = await projectSessions(host).questions(agentId)
     const held = given.get(key)
     for (const asked of held?.keys() ?? []) if (!open.some(question => question.id === asked)) held?.delete(asked)
     if (held?.size === 0) given.delete(key)
@@ -90,7 +91,7 @@ export const answer = act(async (host: RpcHost, input: { agentId: string; questi
     const line: InboxLine = answers.length === 1 && first.answer !== undefined ? { kind: 'answer', question: first.question, answer: first.answer } : { kind: 'message', text: said }
     const answered = first.answer
     try {
-      await host.say(agentId, line)
+      await projectSessions(host).say(agentId, line)
     } catch (err) {
       return { ok: false, error: err instanceof Error ? err.message : String(err) }
     }

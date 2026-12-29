@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { ownedRequests, cachedChecks, cachedPrStates, cachedPrsForBranch, FIX_CHECK_ASK, FIX_COMMENT_ASK, FIX_CONFLICT_ASK, type Request } from '@openagt/github'
 import type { RunStatus, RunSummary } from '@openagt/sessions'
 import { rpcHost } from '@openagt/ui/testing'
-import { runSummary } from '@openagt/sessions/testing'
+import { pluginsWithSessions, runSummary } from '@openagt/sessions/testing'
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -40,9 +40,9 @@ const found = (said: Partial<RunSummary>) => async (): Promise<RunSummary[]> => 
 test("a run's copies' pull requests are its own too, after the project's: a session with no project has only theirs", async () => {
   const own = { number: 47, url: 'https://github.com/o/test-project/pull/47' }
   const copy = { repo: 'oa-newuser', number: 9, url: 'https://github.com/o/oa-newuser/pull/9' }
-  const both = rpcHost({ root: '/nowhere', runs: found({ pr: own, copyPrs: [copy] }) })
+  const both = rpcHost({ root: '/nowhere', plugins: pluginsWithSessions({ list: found({ pr: own, copyPrs: [copy] }) }) })
   assert.deepEqual((await runPrs(both, { agentId: RUN })).map(pr => pr.number), [47, 9])
-  const copiesOnly = rpcHost({ root: '/nowhere', runs: found({ copyPrs: [copy] }) })
+  const copiesOnly = rpcHost({ root: '/nowhere', plugins: pluginsWithSessions({ list: found({ copyPrs: [copy] }) }) })
   assert.deepEqual(await runPrs(copiesOnly, { agentId: RUN }), [{ number: 9, url: copy.url }])
 })
 
@@ -71,7 +71,7 @@ test("a working session's requests are read off its checkout, as soon as each is
     await cachedPrStates(dir, gitHost)
     await cachedPrsForBranch(dir, 'agent-home-button-opens-home', gitHost)
     const record: Partial<RunSummary> = { status: 'working', startedAt: '2026-12-05T21:38:42.875Z', branch: 'agent-home-button-opens-home', options: { github: { account: 'Me-Agent' } } }
-    const working = rpcHost({ root: dir, runs: found({ ...record, checkout: dir }) })
+    const working = rpcHost({ root: dir, plugins: pluginsWithSessions({ list: found({ ...record, checkout: dir }) }) })
     assert.deepEqual(await runPrs(working, { agentId: RUN }), [
       { number: 2508, url: 'https://github.com/o/shop/pull/2508', state: 'open' },
       { number: 2509, url: 'https://github.com/o/shop/pull/2509', state: 'open' },
@@ -84,7 +84,7 @@ test("a working session's requests are read off its checkout, as soon as each is
       [2510, 'agent-home-button-opens-home', RUN],
     ])
     // Ended, its record names them, each once, its own last; nothing is read off its checkout.
-    const ended = rpcHost({ root: dir, runs: found({ ...record, status: 'done', pr: { number: 2510, url: listed[3]!.url }, earlierPrs: [{ number: 2508, url: listed[1]!.url }, { number: 2509, url: listed[2]!.url }], checkout: dir }) })
+    const ended = rpcHost({ root: dir, plugins: pluginsWithSessions({ list: found({ ...record, status: 'done', pr: { number: 2510, url: listed[3]!.url }, earlierPrs: [{ number: 2508, url: listed[1]!.url }, { number: 2509, url: listed[2]!.url }], checkout: dir }) }) })
     assert.deepEqual((await runPrs(ended, { agentId: RUN })).map(pr => pr.number), [2508, 2509, 2510])
   } finally {
     rmSync(dir, { recursive: true, force: true })
@@ -113,7 +113,7 @@ test("a working session's requests from any branch of its copies are its own as 
     // The copy's repository, as this process last read it.
     await cachedPrStates(vike, async () => ({ requests: async () => ({ ok: true as const, requests: listed }) }))
     const record: Partial<RunSummary> = { status: 'working', startedAt: '2026-12-08T06:57:33.642Z', copyPrs: [{ repo: 'vike', number: 3857, url: listed[0]!.url }], options: { github: { account: 'brillout-agent' } } }
-    const working = rpcHost({ root: '/nowhere', runs: found(record) })
+    const working = rpcHost({ root: '/nowhere', plugins: pluginsWithSessions({ list: found(record) }) })
     assert.deepEqual((await runPrs(working, { agentId: RUN })).map(pr => [pr.number, pr.state]), [
       [3857, 'open'],
       [3858, 'open'],
@@ -143,7 +143,7 @@ test("a working session's requests opened from a clone outside it are its own as
     GH_LISTS['vikejs/vike-react'] = [row(react)]
     await cachedPrStates(dir, async () => ({ requests: async () => ({ ok: true as const, requests: [{ ...row(own), state: 'open' as const, title: 'Bump', draft: false, branch: own.branch, head: '' }] }) }))
     const record: Partial<RunSummary> = { status: 'working', startedAt: '2026-12-09T15:09:32.276Z', branch: 'agent-assets' }
-    const working = rpcHost({ root: dir, runs: found({ ...record, checkout: dir }) })
+    const working = rpcHost({ root: dir, plugins: pluginsWithSessions({ list: found({ ...record, checkout: dir }) }) })
     assert.deepEqual((await runPrs(working, { agentId: RUN })).map(pr => pr.number), [3873, 263])
     assert.deepEqual(ghAsked.filter(repo => repo.startsWith('vikejs/')), ['vikejs/vike-react'], 'the project is read as it always is; the other repository by its name')
     assert.deepEqual(checksAsked.filter(repo => repo.startsWith('vikejs/')), ['vikejs/vike-react'], "its open requests' checks too, in one read")
@@ -174,7 +174,7 @@ test("a failed check: a press asks the run, with the end of the check's log, nev
     const project = { id: 'fix', name: 'fix', dir }
     const said: InboxLine[] = []
     let status: RunStatus = 'done'
-    const host = rpcHost({ root: dir, project: async () => project, runs: async () => [runSummary({ status, branch: 'agent-fix', pr: { number: 5, url } })], say: async (_id, line) => void said.push(line) })
+    const host = rpcHost({ root: dir, project: async () => project, plugins: pluginsWithSessions({ list: async () => [runSummary({ status, branch: 'agent-fix', pr: { number: 5, url } })], steer: async (_run, line) => void said.push(line) }) })
 
     // The press is offered: whatever else may hand the run its red check, a press while it works is refused (#3003).
     assert.deepEqual(await checksHelp(host, { agentId: RUN, url }), { asked: false })

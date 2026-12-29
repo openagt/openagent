@@ -174,7 +174,7 @@ export async function startDashboard(opts: DashboardOptions): Promise<Dashboard>
   const server = createServer(handle)
   const secureServer = opts.secure ? createSecureServer({ key: opts.secure.key, cert: opts.secure.cert }, handle) : undefined
   // The live rooms (live-serve.ts): a page's request turned into a WebSocket.
-  const live = makeLiveMount(team, (...room) => moduleLiveRoom(context, ...room))
+  const live = makeLiveMount(team, moduleLiveRoom)
   server.on('upgrade', live.upgrade)
   secureServer?.on('upgrade', live.upgrade)
   const close = async () => {

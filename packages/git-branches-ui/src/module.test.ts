@@ -8,6 +8,7 @@ import { addSessionRepos, addWorktree, isWorktreeRoot } from '@openagt/git-branc
 import { nodeGitRunner } from '@openagt/git'
 import type { ProjectRef } from '@openagt/plugins'
 import type { RunSummary } from '@openagt/sessions'
+import { pluginsWithSessions } from '@openagt/sessions/testing'
 import { fakeApp } from '@openagt/ui/testing'
 import { gitBranchesUiModule } from './module.js'
 
@@ -40,7 +41,7 @@ test("a finished run's work left on this machine is what waits on the person: it
     await git(['checkout', '-q', 'main'], p.dir)
     const done: RunSummary = { id: 'run1', status: 'done', startedAt: '2026-07-16T00:00:00Z', endedAt: '2026-07-16T01:00:00Z', prompt: 'add the cart', branch: 'agent-run1' }
     const attention = gitBranchesUiModule({ git }).ui.attention!
-    const items = await attention({ project: p }, fakeApp({ runs: async project => (project?.id === p.id ? [done] : []) }))
+    const items = await attention({ project: p }, fakeApp({ plugins: pluginsWithSessions({ list: async project => (project?.id === p.id ? [done] : []) }) }))
     assert.deepEqual(
       items.filter(item => item.kind === 'waiting').map(item => [item.id, item.words, item.detail, item.run]),
       [['unpushed:run1', 'Needs push', '1 commit', 'run1']],
@@ -69,7 +70,7 @@ test("a session with no project whose copy of a project holds a commit never pus
     await git(['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'date'], copy)
     const done: RunSummary = { id: 'run7', status: 'done', startedAt: '2026-12-02T20:31:36Z', endedAt: '2026-12-02T20:33:00Z', prompt: 'add the date', options: { 'git-branches': { repos: added.repos } } }
     const attention = gitBranchesUiModule({ git }).ui.attention!
-    const items = await attention({}, fakeApp({ runs: async project => (project === undefined ? [done] : []) }))
+    const items = await attention({}, fakeApp({ plugins: pluginsWithSessions({ list: async project => (project === undefined ? [done] : []) }) }))
     assert.deepEqual(
       items.filter(item => item.kind === 'waiting').map(item => [item.id, item.words, item.detail, item.run]),
       [['unpushed:run7', 'Needs push', '1 commit', 'run7']],

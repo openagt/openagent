@@ -4,8 +4,7 @@
 // The app of a test's own modules, what a plugin's function is handed of it, and the host a function of a
 // plugin's server part is handed.
 import { fakePlugins, memorySettings } from '@openagt/plugins/testing'
-import { fakeSessions } from '@openagt/sessions/testing'
-import type { LocalSessions } from '@openagt/sessions'
+import { sessionsOf } from '@openagt/sessions'
 import { distributionApp } from './distribution-app.js'
 import { watchRuns } from './dashboard/runs-watch.js'
 import type { DashboardContext, RpcCall } from './dashboard-rpc/context.js'
@@ -23,11 +22,11 @@ export type { AgentMeta, AgentStatus } from './store/index.js'
 export type DashboardCalls = { readonly [K in keyof typeof RPCS]: RpcCall<(typeof RPCS)[K]> } & { callModule: RpcCall<typeof callModule> }
 
 /**
- * The dashboard's calls, acting on `sessions`, with the preferences this computer keeps, no update of
- * OpenAgent and nothing said of any project. The modules' app is one per process: each call hands it
- * these sessions first, as a test may hold the calls of several.
+ * The dashboard's calls, on the sessions of the distribution handed down to the process, with the
+ * preferences this computer keeps, no update of OpenAgent and nothing said of any project.
  */
-export function dashboardCalls(sessions: LocalSessions): DashboardCalls {
+export async function dashboardCalls(): Promise<DashboardCalls> {
+  const sessions = sessionsOf((await distributionApp()).plugins)
   const context: DashboardContext = {
     sessions,
     runsWatch: watchRuns(sessions),
@@ -36,40 +35,30 @@ export function dashboardCalls(sessions: LocalSessions): DashboardCalls {
     openAgentUpdate: null,
     projectState: async () => ({ errors: [], notes: [] }),
   }
-  const calls = Object.keys(RPCS).map(name => [
-    name,
-    async (...args: unknown[]) => {
-      ;(await distributionApp()).opened(sessions)
-      return callRpc(context, name, args)
-    },
-  ])
+  const calls = Object.keys(RPCS).map(name => [name, async (...args: unknown[]) => callRpc(context, name, args)])
   return {
     ...(Object.fromEntries(calls) as DashboardCalls),
-    callModule: async (...args) => {
-      ;(await distributionApp()).opened(sessions)
-      return callModule(context, ...args)
-    },
+    callModule: async (...args) => callModule(context, ...args),
   }
 }
 
 /**
- * The app a module takes part in ({@link AppContext}), for its tests: no project nor session, settings in memory, never
- * aborted, no module that gives anything and no run, unless `given` says otherwise.
+ * The app a module takes part in ({@link AppContext}), for its tests: no project, settings in memory, never
+ * aborted and no module that gives anything, unless `given` says otherwise.
  */
 export function fakeApp(given: Partial<AppContext> = {}): AppContext {
-  return { projects: async () => [], settings: memorySettings(), signal: new AbortController().signal, plugins: fakePlugins(), sessions: fakeSessions(), runs: async () => [], ...given }
+  return { projects: async () => [], settings: memorySettings(), signal: new AbortController().signal, plugins: fakePlugins(), ...given }
 }
 
 /**
  * The host a function of a module of the computer's is handed, for its server tests: settings in
- * memory, no project registered, no session, no module that gives anything (no account at a git host), and a list of
+ * memory, no project registered, no module that gives anything (no account at a git host), and a list of
  * projects whose changes nobody is told of and that refuses no removal, unless `given` says otherwise.
  */
 export function computerRpcHost(given: Partial<RpcComputerHost> = {}): RpcComputerHost {
   return {
     settings: memorySettings(),
     projects: async () => [],
-    sessions: fakeSessions(),
     plugins: fakePlugins(),
     lifecycle: { added: async () => {}, refusal: async () => undefined, removed: async () => ({ removed: [], kept: [], failed: [] }) },
     ...given,
@@ -78,9 +67,8 @@ export function computerRpcHost(given: Partial<RpcComputerHost> = {}): RpcComput
 
 /**
  * The host a function of a project's module is handed, for the module's server tests: the project
- * `project` at `/work/project`, settings in memory, and no run, question or account known,
- * every line said and every landing written down refused, and what a press did noted nowhere,
- * unless `given` says how it answers.
+ * `project` at `/work/project`, and settings in memory, unless `given` says otherwise. The sessions a test has are
+ * its modules' (`pluginsWithSessions` of `@openagt/sessions/testing`).
  */
 export function rpcHost(given: Partial<RpcHost> = {}): RpcHost {
   return {
@@ -88,15 +76,6 @@ export function rpcHost(given: Partial<RpcHost> = {}): RpcHost {
     projects: async () => [{ id: 'project', name: 'project', dir: '/work/project' }],
     root: '/work/project',
     project: async () => ({ id: 'project', name: 'project', dir: '/work/project' }),
-    runs: async () => [],
-    questions: async () => [],
-    say: async () => {
-      throw new Error('no run of this test takes a line')
-    },
-    record: async () => {
-      throw new Error('no run of this test keeps a record')
-    },
-    note: async () => {},
     ...given,
   }
 }

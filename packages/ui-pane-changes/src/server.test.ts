@@ -9,7 +9,7 @@ import type { RunSummary } from '@openagt/sessions'
 import type { RpcHost } from '@openagt/ui/rpc'
 import { memorySettings } from '@openagt/plugins/testing'
 import { rpcHost } from '@openagt/ui/testing'
-import { runSummary } from '@openagt/sessions/testing'
+import { pluginsWithSessions, runSummary } from '@openagt/sessions/testing'
 import * as server from './server.js'
 
 const SETTINGS = memorySettings()
@@ -20,11 +20,7 @@ const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd,
 
 /** The host for the project at `root` whose runs are known so. */
 const host = (runs: Record<string, Partial<RunSummary>> = {}): RpcHost =>
-  rpcHost({
-  settings: SETTINGS,
-  root,
-  runs: async wanted => (wanted?.ids ?? []).flatMap(id => (runs[id] ? [runSummary({ id, ...runs[id] })] : [])),
-})
+  rpcHost({ settings: SETTINGS, root, plugins: pluginsWithSessions({ list: async (_project, wanted) => (wanted?.ids ?? []).flatMap(id => (runs[id] ? [runSummary({ id, ...runs[id] })] : [])) }) })
 /** A call of function `name`, with an input as a page may send it: anything. */
 const read = (name: 'project' | 'run' | 'diff' | 'counts' | 'commits' | 'commit', input: Record<string, unknown>, runs?: Record<string, Partial<RunSummary>>) => server[name](host(runs), input as never)
 

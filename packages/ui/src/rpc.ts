@@ -4,10 +4,8 @@
 // {@link ComputerRpcClient}), so renaming a function on one side is a type error on the other.
 // Whether a function only reads is its own word: after one that changes something, the project's
 // data is taken in from origin again, and what was read of it is read anew.
-import type { InboxLine } from '@openagt/agent-driver'
-import type { PackagePlugins, ProjectRef, Settings } from '@openagt/plugins'
+import type { Plugins, ProjectRef, Settings } from '@openagt/plugins'
 import type { ProjectsLifecycle } from '@openagt/projects'
-import type { LocalSessions, RunFacts, RunQuestion, RunSummary, RunsWanted } from '@openagt/sessions'
 import type { TeamCaller } from '@openagt/team'
 
 /** Run the command of a package the module's own builds on, as an agent runs it, and read the JSON it prints. */
@@ -15,23 +13,22 @@ export { runPackageCommand, type PackageCommandResult } from './package-command.
 
 /**
  * What every function is handed: the settings, read and saved through the store, the registered
- * projects, this computer's sessions, the modules on, and the app's word to the modules.
+ * projects, the modules on, and the app's word to the modules. What a package keeps, such as this
+ * computer's sessions, a function asks of that package, with this (`projectSessions(host)`).
  */
 export interface RpcComputerHost {
   readonly settings: Settings
   /** The projects of this computer's registry, in its order. */
   projects(): Promise<ProjectRef[]>
-  /** This computer's sessions, those of every project: started, steered and read through these. */
-  readonly sessions: LocalSessions
   /** The modules on, for a package to call the functions they give it. */
-  readonly plugins: PackagePlugins
+  readonly plugins: Plugins
   /** Tell the modules the list of projects changed: what the module that keeps the list does. */
   readonly lifecycle: ProjectsLifecycle
   /** Who called, on a machine shared by a team (Team mode): what is theirs, and shared with them, is what they see and change. None on a machine of one person. */
   readonly caller?: TeamCaller
 }
 
-/** What a function called in a project is handed: also the project, and where its runs have their work. */
+/** What a function called in a project is handed: also the project. */
 export interface RpcHost extends RpcComputerHost {
   /** The project's folder: an absolute path. */
   root: string
@@ -40,32 +37,6 @@ export interface RpcHost extends RpcComputerHost {
    * and saved for. None for a session with no project, whose folder is no project's.
    */
   project(): Promise<ProjectRef | undefined>
-  /**
-   * The project's runs, newest first: a working run as it stands now. With `wanted`, only those:
-   * one run by its id is read alone. Throws where they cannot be listed, so "no runs" is never a guess.
-   */
-  runs(wanted?: RunsWanted): Promise<RunSummary[]>
-  /** The questions one run of the project still waits on, in the order asked: none for a run waiting on none, or an id that names no run. */
-  questions(agentId: string): Promise<RunQuestion[]>
-  /**
-   * Say one line to a run of the project: a working run takes
-   * it between two of its agent's steps, an ended one goes on with it. Throws, in words for the
-   * person, where it cannot be said: a run another computer started, say.
-   */
-  say(agentId: string, line: InboxLine): Promise<void>
-  /**
-   * Write in a run's log what a press of the module's did to it, in words that go before "by" and
-   * who (`Pushed`, `Merged into main`): the person who pressed it is the call's caller. Never
-   * throws: a press that did what it did is not undone by a log that could not say so.
-   */
-  note(agentId: string, act: string): Promise<void>
-  /**
-   * Write down on a run's record what the module found out about it once the run had ended, in the
-   * module's own slice of its facts (`RunFacts`): what a press did that every surface reads off the
-   * record, such as the pull request it opened, or the commit a branch landed as once it is gone.
-   * Throws, in words for the person, where the record cannot be written.
-   */
-  record(agentId: string, facts: RunFacts): Promise<void>
 }
 
 /** Whether a function only reads, or changes something. */

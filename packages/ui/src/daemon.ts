@@ -10,7 +10,7 @@ import { distributionApp } from './distribution-app.js'
 import { readCallersWith, teamPath } from '@openagt/team'
 import { sessionsHome } from '@openagt/local-data'
 import type { Plugins } from '@openagt/plugins'
-import type { LocalSessions } from '@openagt/sessions'
+import { sessionsOf } from '@openagt/sessions'
 import { readSecureAddress, SECURE_PORT, type SecureAddress } from '@openagt/local-data/secure-address'
 import type { StartedProject } from './dashboard/types.js'
 import { pageCallers, teamGate } from './team/team-gate.js'
@@ -57,8 +57,6 @@ export interface DaemonState {
 
 /** Options for {@link runDaemon}. */
 export interface RunDaemonOptions {
-  /** Open this computer's sessions, which the dashboard reads, with the app's plugins. */
-  sessions: (plugins: Plugins) => LocalSessions | Promise<LocalSessions>
   /** Port to bind. Default {@link DEFAULT_DAEMON_PORT}; pass `0` for an ephemeral port. */
   port?: number
   /** Shut the daemon down when this aborts (in addition to SIGINT/SIGTERM). For tests. */
@@ -110,8 +108,7 @@ export async function runDaemon(opts: RunDaemonOptions): Promise<DaemonEnd> {
   await refreshLoginShellPath()
   // What the daemon does for a project lives in the runtime, so this body stays about the daemon's own lifecycle.
   const app = opts.app ?? (await distributionApp(env))
-  const sessions = await opts.sessions(app.plugins)
-  app.opened(sessions)
+  const sessions = sessionsOf(app.plugins)
   const runtime = createProjectRuntime({ env, sessions, folderGiven: folder => app.folderGiven(folder) })
   // The daemon serves the built dashboard bundle (#405/#426). The runtime's RPCs reach the browser through the
   // context the mount is given. A missing bundle (a broken install) surfaces as a

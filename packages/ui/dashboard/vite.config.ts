@@ -52,11 +52,10 @@ function openagentDevDaemon(): Plugin {
         // repository's `@openagt/dashboard`, as its `openagent` hands it down.
         const { handDownDistribution } = (await import(new URL('../dist/cli/distribution.js', import.meta.url).href)) as typeof import('../src/cli/distribution.js')
         handDownDistribution(process.env, fileURLToPath(new URL('../../dashboard/dist/distribution.js', import.meta.url)))
-        const { openSessions } = await import('@openagt/sessions')
         // Ephemeral port: the dev server owns the address the browser talks to, and binding 4200
         // would collide with an `openagent` the developer is running in another terminal.
         const url = await new Promise<string>((resolvePromise, rejectPromise) => {
-          void runDaemon({ port: 0, sessions: plugins => openSessions({ plugins }), onListening: state => resolvePromise(state.url) }).then(
+          void runDaemon({ port: 0, onListening: state => resolvePromise(state.url) }).then(
             () => rejectPromise(new Error('the dev daemon exited before it bound')),
             rejectPromise,
           )

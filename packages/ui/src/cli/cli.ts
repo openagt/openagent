@@ -123,8 +123,6 @@ export interface CliOptions {
    * Absent, it serves in this process.
    */
   launch?: string
-  /** This computer's sessions, opened with the distribution's plugins as the dashboard comes up; `@openagt/sessions`' when unsaid. The demo's are scripted. */
-  sessions?: RunDaemonOptions['sessions']
   /** Where OpenAgent's updates come from; what it is installed as says when unsaid (`update/install.ts`). The demo's are scripted. */
   updates?: UpdateSource
   io?: CliIO
@@ -171,7 +169,7 @@ export async function runCli(argv: string[], opts: CliOptions): Promise<number> 
  * server-thrown errors are visible and Ctrl+C stops it. Blocks until the server is signalled
  * (SIGINT/SIGTERM).
  */
-async function runForegroundDaemonCmd(args: CliArgs, io: CliIO, { sessions = async plugins => (await import('@openagt/sessions')).openSessions({ plugins }), updates }: Pick<CliOptions, 'sessions' | 'updates'>): Promise<number> {
+async function runForegroundDaemonCmd(args: CliArgs, io: CliIO, { updates }: Pick<CliOptions, 'updates'>): Promise<number> {
   const port = args.port ?? DEFAULT_DAEMON_PORT
   // The folder this was typed in, handed over: the modules make it a project when it is in a repository.
   const project = process.cwd()
@@ -180,7 +178,6 @@ async function runForegroundDaemonCmd(args: CliArgs, io: CliIO, { sessions = asy
     let url = ''
     ended = await runDaemon({
       port,
-      sessions,
       ...(updates ? { updates } : {}),
       onListening: state => {
         url = state.url

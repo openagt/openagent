@@ -11,7 +11,7 @@ import { OPENAGENT_DIR } from '@openagt/plugins'
 import { PROJECTS } from '@openagt/projects'
 import { sessionsHome } from '@openagt/local-data'
 import { openSessions, writeRun, type RunEvent, type PageFeedEvent } from '@openagt/sessions'
-import { git, removeRepo, testRepo } from '@openagt/sessions/testing'
+import { pluginsWithSessions, git, removeRepo, testRepo } from '@openagt/sessions/testing'
 import { fakeApp, rpcHost } from '@openagt/ui/testing'
 import { fakePlugins } from '@openagt/plugins/testing'
 import { eventsAddress, EVENTS_ROUTE } from '../events-address.js'
@@ -48,7 +48,7 @@ let configHome: string | undefined
 const sessions = openSessions({ plugins: fakePlugins() })
 
 /** The project the calls are in. */
-const host = rpcHost({ sessions, project: async () => ({ id: PROJECT, name: PROJECT, dir }) })
+const host = rpcHost({ project: async () => ({ id: PROJECT, name: PROJECT, dir }), plugins: pluginsWithSessions(sessions) })
 
 /** A session at work in `folder`: its live card and its log. */
 async function working(folder: string, lines: unknown[]): Promise<string> {
@@ -70,7 +70,7 @@ before(async () => {
   await addWorktree(dir, { agentId: AGENT, branch: agentBranchName(AGENT) }, git)
   diary = await working(worktreePath(dir, AGENT), DIARY)
   assert.ok((await writeRun(dir, CARD, [])).ok, 'the record landed')
-  const app = fakeApp({ sessions })
+  const app = fakeApp({ plugins: pluginsWithSessions(sessions) })
   await app.settings.set(PROJECTS, [{ id: PROJECT, path: dir, addedAt: CARD.startedAt }])
   server = createServer((req, res) => void eventsRoute.handle(req, res, app))
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))

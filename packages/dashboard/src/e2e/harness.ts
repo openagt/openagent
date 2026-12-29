@@ -118,8 +118,8 @@ export async function makeWorld(): Promise<StoryWorld> {
   // The demo's distribution, as its openagent hands it down: the packages the dashboard reads.
   process.env[DISTRIBUTION_ENV] = fileURLToPath(new URL('./distribution.js', import.meta.url))
 
+  const rpc = await dashboardCalls()
   const sessions = scriptedSessions((await loadHandedDown())!)
-  const rpc = dashboardCalls(sessions)
 
   const repos: string[] = []
   const tails: AgentTail[] = []

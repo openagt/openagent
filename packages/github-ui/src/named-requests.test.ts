@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { nodeGitRunner } from '@openagt/git'
 import { COMPUTER } from '@openagt/local-data'
 import { memoryStore } from '@openagt/local-data/testing'
+import { pluginsWithSessions } from '@openagt/sessions/testing'
 import { fakeApp } from '@openagt/ui/testing'
 import { onPrMoved, readNamed, requestsRead, type GitHostFor, type GitHostRequest, type RequestsQuery } from '@openagt/github'
 import { MERGED_REQUESTS, NAMED_AGAIN_MS } from '@openagt/github/testing'
@@ -94,6 +95,6 @@ test("the project's read of what waits asks for every request its sessions name"
     namedRequests: async urls => void named.push([...urls]),
   }).ui.attention as (args: unknown, app: unknown) => Promise<unknown>
   const runs = [{ id: 'a', status: 'done', pr: { number: 12, url: url(12) }, earlierPrs: [{ number: 13, url: url(13) }] }, { id: 'b', status: 'done' }]
-  await attention({ project: { id: 'named', name: 'named', dir: cwd } }, fakeApp({ runs: async () => runs as never }))
+  await attention({ project: { id: 'named', name: 'named', dir: cwd } }, fakeApp({ plugins: pluginsWithSessions({ list: async () => runs as never }) }))
   assert.deepEqual(named, [[url(12), url(13)]])
 })

@@ -1,45 +1,28 @@
 import { pathToFileURL } from 'node:url'
-import { callerPerson, currentCaller } from '../team/caller.js'
-import { isRunId } from '@openagt/sessions'
-import type { Plugins, PackagePlugins, ProjectRef } from '@openagt/plugins'
-import { byField, type LocalSessions, type RunFacts, type RunQuestion, type RunSummary, type RunsWanted, type By } from '@openagt/sessions'
-import { type InboxLine } from '@openagt/agent-driver'
+import { currentCaller } from '../team/caller.js'
+import type { Plugins, ProjectRef } from '@openagt/plugins'
 import { isLive, rpcKind, type LiveRoom, type RpcComputerHost, type RpcFunction, type RpcHost, type RpcKind } from '../rpc.js'
 import { somethingChanged } from './kept-reads.js'
 import type { App } from '../app.js'
 
 // The daemon's side of a module's server part (`@openagt/ui/rpc`): the host a function is given
 // (the settings, the registered projects, the modules on and the app's word to the modules; for a
-// project's module, the project's folder and the project, its runs, the questions they wait on, a line
-// said to one, what a press did written down on one's record and in its log, and how pull requests
-// stand as the module read them) and the one way a function is called. What a run is, and where its work is, is its sessions' to say; what a module makes of it is its own.
+// project's module, the project's folder and the project) and the one way a function is called.
 
 /** What {@link computerHost} reads through. */
 export interface ComputerHostDeps {
   /** The registered projects, as a module is given them. */
   projects: () => Promise<ProjectRef[]>
-  /** This computer's sessions. */
-  sessions: LocalSessions
 }
 
-/** What {@link serverHost} reads and says through. */
+/** What {@link serverHost} reads through. */
 export interface ServerHostDeps extends ComputerHostDeps {
   /** The project the call is in, as a module is given it; none for a session with no project. */
   project: () => Promise<ProjectRef | undefined>
-  /** The project's runs, or the ones wanted, newest first; throws where they cannot be listed. */
-  runs: (wanted?: RunsWanted) => Promise<RunSummary[]>
-  /** The questions a run of the project still waits on, as its events say. */
-  questions: (agentId: string) => Promise<RunQuestion[]>
-  /** Say one line to a run of the project; throws why it is not said. */
-  say: (agentId: string, line: InboxLine) => Promise<void>
-  /** Write down on a run's record what a module's press did, in its slice of the run's facts; throws why it is not written. */
-  record: (agentId: string, facts: RunFacts) => Promise<void>
-  /** Write in a run's log what a module's press did to it, and by whom; never throws. */
-  note: (agentId: string, act: { act: string; by?: By }) => Promise<void>
 }
 
 /** What every function's host is made of: the distribution's modules and settings, and what tells the modules that the list of projects changed. */
-export type AppOfHost = Pick<App, 'lifecycle'> & { plugins: PackagePlugins & Pick<Plugins, 'settings'> }
+export type AppOfHost = Pick<App, 'lifecycle' | 'plugins'>
 
 /**
  * The host a function of a module of the computer's is given, called in no project. A project
@@ -49,7 +32,6 @@ export function computerHost(app: AppOfHost, deps: ComputerHostDeps): RpcCompute
   return {
     settings: app.plugins.settings,
     projects: deps.projects,
-    sessions: deps.sessions,
     plugins: app.plugins,
     // Who the call is for, on a machine shared by a team (team/caller.ts).
     ...(currentCaller() ? { caller: currentCaller()! } : {}),
@@ -61,35 +43,12 @@ export function computerHost(app: AppOfHost, deps: ComputerHostDeps): RpcCompute
   }
 }
 
-/** The host a function called in the project at `root` is given. A string that is no run's id is never asked about, nor said anything. */
+/** The host a function called in the project at `root` is given. */
 export function serverHost(root: string, app: AppOfHost, deps: ServerHostDeps): RpcHost {
   return {
     ...computerHost(app, deps),
     root,
     project: deps.project,
-    async runs(wanted: RunsWanted = {}): Promise<RunSummary[]> {
-      if (wanted.ids === undefined) return deps.runs(wanted)
-      const ids = wanted.ids.filter(id => typeof id === 'string' && isRunId(id))
-      return ids.length > 0 ? deps.runs({ ...wanted, ids }) : []
-    },
-    async questions(agentId: string): Promise<RunQuestion[]> {
-      if (typeof agentId !== 'string' || !isRunId(agentId)) return []
-      return deps.questions(agentId)
-    },
-    async say(agentId: string, line: InboxLine): Promise<void> {
-      if (typeof agentId !== 'string' || !isRunId(agentId)) throw new Error('unknown session')
-      return deps.say(agentId, line)
-    },
-    async record(agentId: string, facts: RunFacts): Promise<void> {
-      if (typeof agentId !== 'string' || !isRunId(agentId)) throw new Error('unknown session')
-      if (typeof facts !== 'object' || facts === null || Array.isArray(facts)) throw new Error('facts are written as one slice per module')
-      return deps.record(agentId, facts)
-    },
-    // Who pressed is the call's caller, never the module's to say.
-    async note(agentId: string, act: string): Promise<void> {
-      if (typeof agentId !== 'string' || !isRunId(agentId) || typeof act !== 'string' || act.trim() === '') return
-      await deps.note(agentId, { act, ...byField(callerPerson()) })
-    },
   }
 }
 
