@@ -1,6 +1,5 @@
 import { useCallback } from 'react'
-import type { ModuleHostPerson } from '../module/index.js'
-import { usePolled } from './use-async.js'
+import { usePolled, type ModuleHostPerson } from '@openagt/ui/module'
 
 // The accounts behind the people of a list of runs that spans projects: what its rows draw as each
 // person's picture. A project's git host is asked once for all of that project's people, and only

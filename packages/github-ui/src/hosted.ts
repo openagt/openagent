@@ -1,4 +1,4 @@
-import { isRepoOwner, readRepoOwners, writeRepoOwners } from '@openagt/projects'
+import { isRepoOwner, readRepoOwners, writeRepoOwners } from '@openagt/github'
 import { readdir } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname } from 'node:path'

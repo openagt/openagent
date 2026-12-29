@@ -364,12 +364,12 @@ export { useSessionsAt, type SessionsAt } from '../lib/sessions.js'
 export { updatePreferences, usePreferences, usePreferencesLoaded } from '../lib/preferences.js'
 export type { AgentMeta, Preferences } from '../../src/index.js'
 export { SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarMenu, SidebarMenuItem } from '../components/ui/sidebar.js'
-export { usePeople, personSaid } from '../lib/use-people.js'
 export { runName } from '../../src/client.js'
 export { SettingsFoot, SettingsItem, SettingsItems, SettingsSection, SettingsRow, SettingsRowShapes, SettingsSelectRow, ToggleRow, type SettingsOption } from '../components/SettingsRows.js'
 // "✓ Saved", next to a control whose change was just stored: the settings rows and `SetupRows` draw it themselves, given their save.
 export { SAVED_MS, SavedMark, SavedSwitch, useSaved, type SaveOutcome } from '../components/ui/saved.js'
 export { Avatar } from '../components/PersonMenu.js'
+export { GitHubMark } from '../components/GitHubMark.js'
 export { usePerson, personChanged } from '../lib/use-person.js'
 export { CommandLine, FixAction, Linked, PackageLogo, type FixVariant } from '../components/Logins.js'
 // A web address in a sentence, as GitHub links one: the punctuation that ends the sentence stays out of it.

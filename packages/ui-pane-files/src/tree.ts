@@ -5,7 +5,8 @@ import { gitBlob, nodeGitRunner, originDefaultBranch, type GitRunner } from '@op
 import { gitAccountsOf, type MergeLookup } from '@openagt/git-branches/plugin'
 import type { RpcHost } from '@openagt/ui/rpc'
 import { listCommitFiles, listFiles } from './list.js'
-import { fileContent, readFileContent, safeRepoPath, type FileContent } from './read.js'
+import { safeRepoPath } from '@openagt/ui/checkout-file'
+import { fileContent, readFileContent, type FileContent } from './read.js'
 
 // A run's files, for the agent page's Files pane, for as long as git still has them. The run's
 // checkout while it exists; once it is reclaimed, the run's branch, local or on origin; once the

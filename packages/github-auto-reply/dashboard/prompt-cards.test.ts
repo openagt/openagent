@@ -1,7 +1,7 @@
 import type { RunEvent } from '@openagt/sessions'
 import type { UiPromptCard } from '@openagt/ui/module'
 import { expect, test } from 'vitest'
-import { GitHubMark } from './GitHubMark.js'
+import { GitHubMark } from '@openagt/ui/module'
 import { replyCards } from './prompt-cards.js'
 
 // The scheduler's texts as runs' logs have them, after the scheduler's opening sentence, which the dashboard takes off

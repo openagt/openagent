@@ -5,7 +5,7 @@ import { mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { readFileChanges, readFileDiff } from './diff.js'
-import { MAX_PREVIEW_LINES, safeRepoPath } from './confined.js'
+import { MAX_PREVIEW_LINES } from '@openagt/ui/checkout-file'
 
 const PATCH = [
   'diff --git a/src/a.ts b/src/a.ts',
@@ -106,27 +106,6 @@ test('an untracked file renders as all-added from its contents, and git is never
   assert.equal(diff.patch, '+const a = 1\n+const b = 2')
   assert.equal(diff.added, 2)
   assert.equal(diff.removed, 0)
-})
-
-test('safeRepoPath rejects everything that is not a plain repo-relative path', () => {
-  assert.equal(safeRepoPath('src/a.ts'), true)
-  assert.equal(safeRepoPath('a.ts'), true)
-  for (const bad of [
-    '',
-    '../outside.ts',
-    'src/../../outside.ts',
-    '/etc/passwd',
-    'C:\\Windows\\win.ini',
-    '--output=/tmp/pwned', // git would read a leading dash as a flag
-    '.git/config',
-    '.git\\config',
-    '.GIT/config', // macOS and Windows are case-insensitive: this opens the same file
-    'nested/.Git/config',
-    'src//a.ts',
-    'a\0b',
-  ]) {
-    assert.equal(safeRepoPath(bad), false, `expected ${JSON.stringify(bad)} to be rejected`)
-  }
 })
 
 test('an unsafe path is refused before any read', async () => {

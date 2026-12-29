@@ -22,6 +22,7 @@ export { NO_ACCOUNT, accountNamed, accountToken, ghAs, workingGh } from './worki
 export { accountsChanged, cliAnswer, githubAccounts, hostAccounts, type CliAnswer } from './host-accounts.js'
 export { accountsFor, addingFor, adderOf, calledAs, isTeammate, loginsFor, mayForget, ownLoginsFor, peopleLogins, readTeammateOwners, shareAs, teammateFolder, writeTeammateOwners } from './team.js'
 export { listPublicRepos, type ListedRepo } from './repos.js'
+export { isRepoOwner, readRepoOwners, writeRepoOwners } from './repo-owners.js'
 export { cachedRead } from './cache.js'
 export { and, checksArgs, parseChecks, listChecks, checksGoing, redChecksLine, conflictLine, fixText, failedLogTail, actionsJobOf, FIX_CHECK_ASK, FIX_CONFLICT_ASK, FIX_COMMENT_ASK, LOG_TAIL_LINES, type RedCheck, type RequestChecks } from './checks.js'
 export { keepOwners, requestsOfSessions, type SessionRequest } from './session-requests.js'

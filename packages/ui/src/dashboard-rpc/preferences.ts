@@ -1,4 +1,4 @@
-import { isRunId } from '../agent-id.js'
+import { isRunId } from '@openagt/sessions'
 import { contextPreferences } from './context.js'
 import { detectEditors, type EditorInfo } from '../dashboard/open-in-app.js'
 import type { Preferences } from '../registry.js'

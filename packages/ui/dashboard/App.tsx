@@ -36,7 +36,7 @@ import { runsAgain, useRunsPace } from './lib/runs-changed.js'
 import { back, useRoute } from './lib/use-route.js'
 import { formatRoute, parseRoute, type Route } from './lib/route.js'
 import { NEW_SEGMENT, projectAddresses, SESSIONS_ID } from '../src/project-address.js'
-import { startedAtFromAgentId } from '../src/agent-id.js'
+import { startOfId } from '@openagt/sessions/record'
 import { WaitingContext, stillListed, waitingOn, withoutItems, withoutRuns } from './lib/use-waiting.js'
 import { refreshPreferences, usePreferences, OpenProjectContext } from './lib/preferences.js'
 import { useDocumentTitle } from './lib/document-title.js'
@@ -466,7 +466,7 @@ export function App() {
   const [run, ...pastRun] = route.pagePath ?? []
   const listedPage = listedPages?.find(page => page.id === pageSegment)
   const projectWord = pageSegment !== null && projectsState === 'unknown' && route.scope === undefined && !listedPage
-  const projectShape = !projectWord || run === undefined || pastRun.length > 0 ? null : run === NEW_SEGMENT ? <LauncherShape /> : startedAtFromAgentId(run) !== undefined ? <ChatShape /> : null
+  const projectShape = !projectWord || run === undefined || pastRun.length > 0 ? null : run === NEW_SEGMENT ? <LauncherShape /> : !Number.isNaN(startOfId(run)) ? <ChatShape /> : null
   // A session's pages, once which project the address names is known: that project, or the sessions' own id.
   const sessionPage = !settingsShown && pageSegment === null && !unknownProject && !projectPending ? projectId : null
   // The module that has the pages of sessions, once its code is in.

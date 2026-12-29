@@ -1,8 +1,8 @@
 import { realpath, stat } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
-import { isAgentBranch, isSafeAgentId, bringBranch, checkoutDir, reclaimAgent, reclaimRefusalLine, bringRefusalLine, mergeRefusalLine, pushRefusalLine, updateFolder, changedInFolder, readFolderHandoff, readHandoff, sessionCopies, reposOfCopies, workAt, mergeBranch, originGit, pushBranchByName, currentBranch, deleteBranch, isWorktreeRoot, worktreeSize, type CopyRepo, type Handoff, START_FROM, isBranchName, worksInFolder, type StartFrom } from '@openagt/git-branches'
+import { isAgentBranch, bringBranch, checkoutDir, reclaimAgent, reclaimRefusalLine, bringRefusalLine, mergeRefusalLine, pushRefusalLine, updateFolder, changedInFolder, readFolderHandoff, readHandoff, sessionCopies, reposOfCopies, workAt, mergeBranch, originGit, pushBranchByName, currentBranch, deleteBranch, isWorktreeRoot, worktreeSize, type CopyRepo, type Handoff, START_FROM, isBranchName, worksInFolder, type StartFrom } from '@openagt/git-branches'
 import { checkoutRoot, errorMessage, nodeGitRunner, originDefaultBranch, type GitRunner } from '@openagt/git'
-import type { RunSummary } from '@openagt/sessions'
+import { isRunId, type RunSummary } from '@openagt/sessions'
 import { act, read, type RpcHost } from '@openagt/ui/rpc'
 import { readGitStatus } from './git-status.js'
 import { branchesOnOrigin } from './origin-branches.js'
@@ -26,11 +26,6 @@ export type Pressed = { ok: true; said?: string } | { ok: false; error: string }
 async function noted<P extends Pressed>(host: RpcHost, agentId: string, act: string, pressed: P): Promise<P> {
   if (pressed.ok) await host.note(agentId, act)
   return pressed
-}
-
-/** Whether the page named a run: an id is a path segment in every read here, so nothing that climbs out of a folder is one. */
-function isRunId(id: unknown): id is string {
-  return typeof id === 'string' && isSafeAgentId(id)
 }
 
 /** One run of the project, as its host lists it; none for an id that names no run. */

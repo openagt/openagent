@@ -3,7 +3,7 @@
 // session's mark and record, its lock, its name.
 export { markerCard, writeMarker, withdrawMarker, recordRun, runnerMark, type RunnerMark } from './engine/records.js'
 export { projectFolders } from './engine/records.js'
-export { runIdFrom, projectOf, withPlugin } from './engine/run.js'
+export { projectOf, withPlugin } from './engine/run.js'
 export { machineBooted, sweep, type SweepDeps, type SweepResult } from './engine/sweep.js'
 export { listenForPause, parkForRestart, pausable, pauseRuns, resumePaused } from './engine/restart.js'
 export { cleanupRuns, type CleanupOutcome } from './engine/cleanup.js'
@@ -28,7 +28,7 @@ export { NAME_RUNS } from './name-runs.js'
 // The environment a session is started with: a module's tool in the session names it, its profile and its picks by it.
 export { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV } from './engine/names.js'
 // A session's record: its card and its diary, what the two files hold, and who did what to the session.
-export { ANONYMOUS_DIR, COPIES_DIR, RUNS_DIR, agentLines, formatDiary, formatRunCard, isCommitId, isDiaryLine, isRunId, newestFirst, parseDiary, parseRunCard, personDir, publicCard, runCardFile, runDiaryFile, runIdOfFile, startOfId, type AnyDiaryLine, type CardStatus, type DiaryLine, type ListedRun, type RunCard, type RunPatch } from './record.js'
+export { ANONYMOUS_DIR, COPIES_DIR, RUNS_DIR, agentLines, formatDiary, formatRunCard, isCommitId, isDiaryLine, isRunId, newestFirst, parseDiary, parseRunCard, personDir, publicCard, runCardFile, runDiaryFile, runIdFrom, runIdOfFile, startOfId, type AnyDiaryLine, type CardStatus, type DiaryLine, type ListedRun, type RunCard, type RunPatch } from './record.js'
 export { byField, byOf, byWords, isOpenAgent, sameBy, updatedCommitsOf, type By, type OpenAgentDid, type Person, type UpdatedCommits } from './by.js'
 // The sessions' records in a project's data, how they are read and written.
 export { runIdsOf, runEntries, findEntry, readCard, readRunDiary, type RecordsReader, type RunEntry } from './records.js'
