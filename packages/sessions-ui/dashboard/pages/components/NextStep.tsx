@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { ChevronRight, X } from 'lucide-react'
-import { Linked, ChatParts, cn, partPrs, type UiChatPartProps } from '@openagt/ui/module'
-import { RowsOfRun, usePressSaid, WorkRowPlace } from '@openagt/ui/module/sessions'
+import { Linked, cn } from '@openagt/ui/module'
+import { ChatParts, partPrs, type UiChatPartProps, RowsOfRun, usePressSaid, WorkRowPlace } from '@openagt/sessions-ui/parts'
 import { askActivity } from '../lib/panes.js'
 
 // A session's next step, at its message box (his picks, 12-09). Its label stands at the right of the

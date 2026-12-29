@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
-import { forgetRemembered, type ModuleCallResult, type UiRunProps, type UiChatPartProps } from '@openagt/ui/module'
+import { forgetRemembered, type ModuleCallResult, type UiRunProps } from '@openagt/ui/module'
+import type { UiChatPartProps } from '@openagt/sessions-ui/parts'
 import { fakeHost, hoverTooltip, mountedOf, renderWithHost, type MountedAction, type MountedView } from '@openagt/ui/module/testing'
 import type { Handoff } from '@openagt/git-branches'
 import type { Worktree } from './calls.js'

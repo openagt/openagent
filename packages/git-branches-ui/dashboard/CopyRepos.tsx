@@ -1,5 +1,6 @@
 import { BookMarked } from 'lucide-react'
-import { EnvironmentRow, repoPath, useModuleHost, usePolled, type UiRunProps } from '@openagt/ui/module'
+import { useModuleHost, usePolled, type UiRunProps } from '@openagt/ui/module'
+import { EnvironmentRow, repoPath } from '@openagt/sessions-ui/parts'
 import { COPIES_WORKING_MS } from './CopyRows.js'
 import { server } from './calls.js'
 import type { CopyRepo } from '@openagt/git-branches'

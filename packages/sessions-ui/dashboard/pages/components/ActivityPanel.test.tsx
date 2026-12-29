@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { ModulesContext, mountedOf } from '../../../../ui/dashboard/lib/use-modules.js'
-import type { UiChatPartProps } from '@openagt/ui/module'
+import { ModulesContext, mountedOf } from '@openagt/ui/module/testing'
+import type { UiChatPartProps } from '@openagt/sessions-ui/parts'
 import { openMenu } from '../../../../ui/dashboard/module/testing.js'
 import { COMPACTS_NEXT } from './ContextCaps.js'
 

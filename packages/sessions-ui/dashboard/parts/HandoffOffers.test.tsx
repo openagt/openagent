@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, test } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import type { UiOffer } from '../module/index.js'
-import { ModulesContext, mountedOf, type MountedAction } from '../lib/use-modules.js'
+import type { UiOffer } from '@openagt/ui/module'
+import { ModulesContext, mountedOf, type MountedAction } from '@openagt/ui/module/testing'
 
-const { HandoffOffers } = await import('./Places.js')
+const { HandoffOffers } = await import('./HandoffOffers.js')
 const { StepsInMenu, WorkRowPlace } = await import('./WorkRow.js')
 const { GitMerge } = await import('lucide-react')
 

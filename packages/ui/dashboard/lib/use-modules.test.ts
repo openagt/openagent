@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, test } from 'vitest'
 import { renderHook } from '@testing-library/react'
-import { blockRender, blocksShownElsewhere, mountedOf, preloadModules, renderFor, steady, useListedPages, withoutBlocks, type MountedModules } from './use-modules.js'
+import { blockRender, blocksShownElsewhere, mountedOf, preloadModules, renderFor, steady, useListedPages, withoutBlocks, type MountedModules, type MountedView } from './use-modules.js'
+import { useViewsAt } from '../components/Places.js'
+import type { ViewPlace } from '../module/index.js'
 import { SESSIONS_ID } from '../../src/project-address.js'
 
 const modules = (loaded: boolean, pages: { id: string; label: string; projects: string[] }[] = []): MountedModules =>
@@ -104,4 +106,16 @@ describe('what is mounted as the modules come in one by one, and as their list i
     expect(next.options['composer.where'][0]?.projects).toEqual(['p1', 'p2'])
     expect(steady(first, mountedOf({ options: { 'composer.where': [where(['p1'])] }, loaded: false })).loaded).toBe(false)
   })
+})
+
+test('a place a package declares: nothing is there until a module fills it, and a module that fills it is a change', () => {
+  const place = 'acme.shelf' as ViewPlace
+  const none = mountedOf()
+  const { result } = renderHook(() => useViewsAt(place, 'p1'))
+  expect(result.current).toEqual([])
+  const view = { place, id: 'book', View: () => null, package: '@acme/book', projects: ['p1'] } as unknown as MountedView<ViewPlace>
+  const filled = mountedOf({ views: { [place]: [view] } })
+  expect(steady(none, filled).views[place]).toEqual([view])
+  expect(steady(filled, mountedOf({ views: { [place]: [{ ...view }] } }))).toBe(filled)
+  expect(steady(filled, none).views[place]).toBeUndefined()
 })

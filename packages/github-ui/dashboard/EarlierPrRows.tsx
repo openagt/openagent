@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
-import { DiffStat, HandoffOffers, WorkRow, type UiChatPartProps } from '@openagt/ui/module'
+import { DiffStat } from '@openagt/ui/module'
+import { HandoffOffers, WorkRow, type UiChatPartProps } from '@openagt/sessions-ui/parts'
 
 // The pull requests of the project a session opened before its last, in the panel of its work above
 // the message box and the line over it (`chat.part` at `work`, before git-branches' row of the project): one

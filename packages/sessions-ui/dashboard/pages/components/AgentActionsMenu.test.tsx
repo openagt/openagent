@@ -23,8 +23,8 @@ vi.mock('../../../../ui/dashboard/lib/preferences.js', () => ({ usePreferences: 
 vi.mock('../../../../ui/dashboard/lib/editors.js', () => ({ useDetectedEditors: () => detectedEditors }))
 
 const { AgentActionsMenu } = await import('./AgentActionsMenu.js')
-const { ModulesContext, mountedOf } = await import('../../../../ui/dashboard/lib/use-modules.js')
-type MountedAction<P extends import('@openagt/ui/module').ActionPlace> = import('../../../../ui/dashboard/lib/use-modules.js').MountedAction<P>
+const { ModulesContext, mountedOf } = await import('@openagt/ui/module/testing')
+type MountedAction<P extends import('@openagt/ui/module').ActionPlace> = import('@openagt/ui/module/testing').MountedAction<P>
 const { useStop } = await import('@openagt/sessions-ui/parts')
 
 const { ModuleHostContext } = await import('@openagt/ui/module')
