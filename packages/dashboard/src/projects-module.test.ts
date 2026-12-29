@@ -16,7 +16,7 @@ import { calls, listedProjects } from './test-support.js'
 
 /** A function of the projects module, called as the page calls it; its answer, or the call's failure thrown. */
 async function projects<T>(name: string, input: object): Promise<T> {
-  const called = await calls.callModule(null, '@openagt/projects', name, input)
+  const called = await calls.callModule(null, '@openagt/projects-ui', name, input)
   if (!called.ok) throw new Error(called.error)
   return called.output as T
 }

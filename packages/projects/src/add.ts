@@ -1,10 +1,9 @@
 import { resolve, sep } from 'node:path'
 import { installProject } from './install.js'
-import { PROJECTS, type ProjectsLifecycle, type Settings } from '@openagt/hooks'
-import type { GivenFolder } from '@openagt/ui/plugin'
+import { PROJECTS, type ProjectRef, type ProjectsLifecycle, type Settings } from '@openagt/hooks'
 import { isFolder, listProject, projectRefAt } from './list.js'
 import { repositoryOf } from './repository-of.js'
-import { notAProject } from './browse-folder.js'
+import { notAProject } from './not-a-project.js'
 
 /** What adding a folder as a project did: it is on the list, now or already, by its folder `path`; or why not. */
 export type AddResult = { ok: true; path: string } | { ok: false; error: string }
@@ -41,7 +40,7 @@ export async function addFolder(ctx: AddContext, path: string): Promise<AddResul
  * its top folder, added as Add project adds one. Nothing outside a repository, where there is nothing to add.
  * The loader tells the modules of a project added here (`folderGiven`).
  */
-export async function givenFolder(settings: Settings, folder: string): Promise<GivenFolder | undefined> {
+export async function givenFolder(settings: Settings, folder: string): Promise<{ project: ProjectRef; added: boolean } | undefined> {
   const path = resolve(folder)
   const holding = (await settings.get(PROJECTS)).find(project => path === project.path || path.startsWith(project.path + sep))
   if (holding) return { project: await projectRefAt(holding.id, holding.path), added: false }

@@ -12,16 +12,15 @@ import type { DashboardDistribution } from '@openagt/ui/cli'
  * every plugin starts off but the ones that say `on`.
  */
 const DISTRIBUTION: DashboardDistribution = [
-  // projects: the list of projects on this computer, a project added and removed, the project
-  // picker and Settings › Repos; in a run, the repository there and where its repos are. This
-  // computer's: the list is.
-  { package: '@openagt/projects', for: 'computer' },
-  // git-branches: the run's checkout, its branch read back, the checkout reclaimed.
-  { package: '@openagt/git-branches' },
+  // projects-ui: the project picker, a project added and removed, a project's settings and
+  // Settings › Repos. This computer's: the list of projects is.
+  { package: '@openagt/projects-ui', for: 'computer' },
+  // git-branches-ui: what a session's branch and copies of repos hold, and its next steps: commit, publish, merge.
+  { package: '@openagt/git-branches-ui' },
   // github: the run's account and pull request; its skill is in every run of a project on GitHub.
   { package: '@openagt/github' },
-  // skills: a run's skills linked where it works, and Settings › Skills: the skills installed on the computer.
-  { package: '@openagt/skills' },
+  // skills-ui: Settings › Skills, the skills installed on the computer, and the message box's Skills line.
+  { package: '@openagt/skills-ui' },
   // sessions: the coding agents a run can be on (Claude Code and Codex, the CLIs on this computer),
   // their turns and the run's record, and their accounts with their rotation. This computer's: the
   // accounts are its person's, and its card and command are in no project.

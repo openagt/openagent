@@ -40,7 +40,7 @@ test("a package's own command and its server's functions answer, this computer's
     const reads = Object.fromEntries((await calls.onModules()).map(module => [module.package, module.reads]))
     assert.ok(reads['@openagt/sessions']?.includes('usage'))
     assert.ok(!reads['@openagt/sessions']?.includes('recheck'), 'an act is no read')
-    assert.ok(reads['@openagt/projects']?.includes('repos'))
+    assert.ok(reads['@openagt/projects-ui']?.includes('repos'))
     // The pages of Tickets, Automations and Logs read through their server parts.
     await calls.sendSwitchPlugin('tickets', true, id)
     await calls.sendSwitchPlugin('scheduled-agents', true, id)

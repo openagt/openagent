@@ -146,7 +146,7 @@ export async function makeWorld(): Promise<StoryWorld> {
       const cwd = mkdtempSync(join(tmpdir(), 'openagent-e2e-repo-'))
       repos.push(cwd)
       await makeFixtureRepo(cwd, files)
-      const adding = await rpc.callModule(null, '@openagt/projects', 'addProject', { path: cwd })
+      const adding = await rpc.callModule(null, '@openagt/projects-ui', 'addProject', { path: cwd })
       const added = adding.ok ? (adding.output as { ok: boolean; error?: string }) : adding
       if (!added.ok) throw new Error(`could not add the fixture repo: ${added.error}`)
       const id = projectId(resolve(cwd))

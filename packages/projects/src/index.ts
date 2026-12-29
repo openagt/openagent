@@ -1,7 +1,8 @@
-// `@openagt/projects`: what other modules ask of a project beside its hooks. Making a folder a
-// project (`install.ts`, the dashboard's ignore file), the id a project's folder gets on the list,
-// the repositories the person owns, and a module's own directory at a project's root removed
-// again; the disk a project's checkouts take (`checkouts.ts`); and a run's part (`in-run.ts`). Its module is `./module`, its server `./server`, its dashboard `./dashboard`.
+// `@openagt/projects`: the projects of OpenAgent. The list of projects on this computer and what changes it: a
+// project added (by its folder, by its repository's address, or from the folder `openagent` was typed in),
+// changed and removed; making a folder a project (`install.ts`, the dashboard's ignore file) and the id it gets
+// on the list; the repositories the person owns, and the ones on this computer; the disk a project's checkouts
+// take (`checkouts.ts`); and a run's part (`in-run.ts`). What the dashboard shows of them is `@openagt/projects-ui`.
 export { installProject, nodeInstallFs, FIRST_COMMIT_MESSAGE, type InstallResult, type InstallDeps, type InstallFs } from './install.js'
 export { gitignorePath, openagentGitignore } from './openagent-gitignore.js'
 export { projectId } from './project-id.js'
@@ -10,3 +11,9 @@ export { removeOwnDirectory, type KeptEntry, type OwnDirectoryRemoval } from './
 export { checkoutsOf, type Checkouts } from './checkouts.js'
 export { repositoryHere, copiesLine } from './in-run.js'
 export { findBeside, type BesideDeps } from './beside.js'
+export { addFolder, givenFolder, type AddResult } from './add.js'
+export { removeListed, type RemoveResult } from './remove.js'
+export { addRepoFolder, changeProject, isFolder, REPO_FOLDERS, removeRepoFolder, type ProjectIdentity } from './list.js'
+export { cloneProject, typedAddress } from './clone.js'
+export { hasRepo, notAProject } from './not-a-project.js'
+export { thisComputersRepos, type FoundRepo } from './repos.js'
