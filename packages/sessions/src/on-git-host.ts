@@ -1,6 +1,7 @@
 import type { CopyPullRequest, PullRequest } from './pull-request.js'
 
-// What a session is told of its work on GitHub, and what is found out about it: github's part of its options and its facts.
+// A session's work on a git host: how far it takes it, which account it works as, and the pull requests it opened. The
+// module of the git host reads the options and says the facts, through its part of a session (`SessionPlugin`).
 
 /** How far a run takes its work when its agent finishes: a commit, its branch pushed, its pull request, or the request set to merge once its checks pass. */
 export const PUBLISH_LEVELS = ['commit', 'branch', 'pr', 'merge'] as const
@@ -10,12 +11,12 @@ export function isPublish(value: unknown): value is Publish {
   return (PUBLISH_LEVELS as readonly unknown[]).includes(value)
 }
 
-/** github's slice: the account the run works as, and the branch its pull request goes into. */
-export interface GithubOptions {
-  /** One of OpenAgent's own GitHub accounts, by its login; the first OpenAgent has when absent. */
+/** The git host's slice: the account the run works as, and the branch its pull request goes into. */
+export interface GitHostOptions {
+  /** One of OpenAgent's own accounts there, by its login; the first OpenAgent has when absent. */
   account?: string
   /**
-   * The thread on GitHub whose call started the run, by its address: its `account` is the one that
+   * The thread there whose call started the run, by its address: its `account` is the one that
    * call works as, which may be another teammate's (Rom's `@suleimansh-agent` works as
    * suleimansh-agent), as no pick of the person's may.
    */
@@ -24,9 +25,9 @@ export interface GithubOptions {
   prBase?: string
 }
 
-/** github's facts: the run's pull request, and the ones it opened before it. */
-export interface GithubFacts {
-  /** The login of the GitHub account the run works as, kept on its record: a resume goes on as it. */
+/** The git host's facts: the run's pull request, and the ones it opened before it. */
+export interface GitHostFacts {
+  /** The login of the account the run works as, kept on its record: a resume goes on as it. */
   account?: string
   /** The pull request the run's branch has. */
   pr?: PullRequest

@@ -20,7 +20,7 @@ import { lockHolder, runStderrPath } from './run-lock.js'
 import { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV } from './names.js'
 import { removeRepo, testRepo } from './test-repo.js'
 import type { AccountAccess, GitBranchesPlugin } from '@openagt/git-branches/plugin'
-import { fakeGithub, testAgent, testRun } from './run-test-support.js'
+import { fakeAccounts, testAgent, testRun } from './run-test-support.js'
 import { NAME_FILE_ENV, TITLE_SYSTEM } from './title.js'
 import type { RunContext, SessionPlugin } from '../plugin.js'
 
@@ -210,8 +210,8 @@ test('a resumed run continues on the tool its record names, and a Codex run with
       await settingsIn(localStore()).set(PROFILES, [{ id: 'reviewer', name: 'Reviewer', options: { github: { account: 'octo-one' }, 'agent-driver': { claude: ['Dani', 'Nobody'] } } }])
       addAccount('Dani', 'x', accountsPath('claude'))
       // The computer's own account at GitHub is another one by the time the run resumes.
-      const github = fakeGithub({ 'octo-computer': { GH_TOKEN: 'tok-computer' }, 'octo-one': { GH_TOKEN: 'tok-one' } })
-      const through = testRun({ github })
+      const accounts = fakeAccounts({ 'octo-computer': { GH_TOKEN: 'tok-computer' }, 'octo-one': { GH_TOKEN: 'tok-one' } })
+      const through = testRun({ accounts })
       const first = await runCommand(repo, { prompt: 'Read the docs', driver: codex('Read.'), host: 'this-box', pid: 4242, now: () => NOW, ...through, gitAccount: 'octo-one', profile: 'reviewer', pluginsWithout: ['ask'], projectSkills: 'none' })
       assert.equal(first.status, 'done')
       assert.equal((await findRun(repo, first.id))?.caller?.['profile'], 'reviewer')
@@ -221,7 +221,7 @@ test('a resumed run continues on the tool its record names, and a Codex run with
       const second = await resumeProject(repo, { id: first.id, text: 'And the tests?' }, { driverFor: (agent, _id, setup, only) => { asked.push(`${agent.id} ${JSON.stringify(setup)} ${JSON.stringify(only)}`); return codex('Read too.') }, ...through })
       assert.equal(second.status, 'done')
       assert.deepEqual(asked, ['codex {"memory":true,"connectors":true,"skills":true} undefined'], "no config on this machine: the run loads the person's setup, on every Codex account this computer has: the profile names only Claude accounts")
-      assert.deepEqual(github.workedAs, ['octo-one', 'octo-one'], 'the resume goes on as the account the record names, not whatever the computer\'s pick is by then')
+      assert.deepEqual(accounts.workedAs, ['octo-one', 'octo-one'], 'the resume goes on as the account the record names, not whatever the computer\'s pick is by then')
       assert.equal((await findRun(repo, first.id))?.caller?.['gitAccount'], 'octo-one')
       assert.equal((await findRun(repo, first.id))?.caller?.['profile'], 'reviewer', 'the profile stays on the record')
       assert.deepEqual((await findRun(repo, first.id))?.caller?.['pluginsWithout'], ['ask'], 'and so do the picks')

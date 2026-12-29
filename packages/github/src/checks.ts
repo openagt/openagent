@@ -1,4 +1,4 @@
-import type { PullRequestCheck, PullRequestCheckState } from './pull-request.js'
+import type { PullRequestCheck, PullRequestCheckState } from '@openagt/sessions'
 import { nodeGhRunner, type GhRunner } from './gh.js'
 import { REQUESTS_LIMIT } from './requests.js'
 

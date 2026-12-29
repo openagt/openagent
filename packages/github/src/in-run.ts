@@ -5,8 +5,8 @@ import { fileURLToPath } from 'node:url'
 import { COPY_READY_ENV, copyStart, forkBehindLine, foundCopies, localBranches, sessionFolder, worktreePath, type GitBranchesFacts } from '@openagt/git-branches'
 import { anyOwner, sameLogin, type TeamCaller } from '@openagt/team'
 import { sessionsHome } from '@openagt/local-data'
-import type { GithubFacts, GithubOptions, Publish } from './run-options.js'
-import type { PullRequest } from './pull-request.js'
+import type { GitHostFacts, GitHostOptions, Publish } from '@openagt/sessions'
+import type { PullRequest } from '@openagt/sessions'
 import { errorMessage, nodeGitRunner, type GitRunner } from '@openagt/git'
 import { openedByAccount } from './pulls.js'
 import { accountLogins, accountsRoot, readFacts, runEnv } from './accounts.js'
@@ -20,10 +20,10 @@ import { keptByCopy } from './copy-requests.js'
 import { isRequestOf, openedNoteIn, readOpened } from './opened.js'
 import { accountNamed, tokenOf } from './working-account.js'
 
-// GitHub's part of a run, which sessions calls: the account the run works as, first of all; where its
+// GitHub's part of a run (`in-session.ts` has it done at its moments): the account the run works as, first of all; where its
 // branch goes, for an account that cannot write to the project; and the pull request its branch has,
 // read back once the branch is. Each is given what it needs to know of the run, and answers what it
-// found out: sessions puts that in the run's facts (`RunFacts.github`), which the run's record
+// found out: that goes in the run's facts (`RunFacts.github`), which the run's record
 // keeps. What its agent is told is `co-authors.ts`'s and `session-link.ts`'s.
 
 /** One of OpenAgent's GitHub accounts, as a run works as it: its login, and what the run's environment gets for it. */
@@ -147,7 +147,7 @@ export interface WorksAs {
   id: string
   /** The project it is in; none for a session with no project. */
   project?: { dir: string } | undefined
-  options?: GithubOptions | undefined
+  options?: GitHostOptions | undefined
   /** On a machine shared by a team, who it is for. */
   caller?: TeamCaller | undefined
   /** It works in the project's own folder. */
@@ -234,12 +234,12 @@ export interface RequestsOf {
   workspace?: string | undefined
   /** It worked in the project's own folder. */
   inFolder?: boolean
-  /** The thread on GitHub whose call started it (`GithubOptions.calledOn`). */
+  /** The thread on GitHub whose call started it (`GitHostOptions.calledOn`). */
   calledOn?: string | undefined
   /** Where its work is: its branch, the commit that was made at, and its copies of repos. */
   work?: Pick<GitBranchesFacts, 'branch' | 'baseCommit' | 'copies'> | undefined
   /** What is known already: the account it works as, and the requests its record names. */
-  known?: GithubFacts | undefined
+  known?: GitHostFacts | undefined
 }
 
 /**
@@ -254,7 +254,7 @@ export interface RequestsOf {
  * started in this process, none when it never did: the requests it opened are the ones opened since.
  * What is known of the run, with what was read; `known` as it is when nothing was.
  */
-export async function readRequest(run: RequestsOf, since: string | undefined, deps: GithubRunDeps = {}): Promise<GithubFacts | undefined> {
+export async function readRequest(run: RequestsOf, since: string | undefined, deps: GithubRunDeps = {}): Promise<GitHostFacts | undefined> {
   const { requestOfBranch = branchRequest, requestNumbered = numberedRequest, requestsOpened = requestsOpenedOn, branchesWorked: leftOf = branchesWorked } = deps
   const author = run.known?.account
   const opened = (dir: string, branches: readonly string[]): Promise<CopyRequest[]> =>
@@ -277,7 +277,7 @@ export async function readRequest(run: RequestsOf, since: string | undefined, de
  * request of its own name, on a run whose record names none yet, has the request the run was called on when its work is
  * on it ({@link requestCalledOn}).
  */
-async function readProjectRequest(run: RequestsOf, requestOfBranch: NonNullable<GithubRunDeps['requestOfBranch']>, requestNumbered: NonNullable<GithubRunDeps['requestNumbered']>, leftOn: (dir: string, branch: string) => Promise<PullRequest[]>): Promise<GithubFacts | undefined> {
+async function readProjectRequest(run: RequestsOf, requestOfBranch: NonNullable<GithubRunDeps['requestOfBranch']>, requestNumbered: NonNullable<GithubRunDeps['requestNumbered']>, leftOn: (dir: string, branch: string) => Promise<PullRequest[]>): Promise<GitHostFacts | undefined> {
   const branch = run.work?.branch
   if (branch === undefined || !run.project) return run.known
   const { dir } = run.project
@@ -332,7 +332,7 @@ async function numberedRequest(dir: string, number: number): Promise<(PullReques
  * by its repository's name; one of the project's own, opened from a clone of it, with the ones the
  * run opened before (`earlierPrs`). One the run's record names already stays where it is.
  */
-async function readNotedRequests({ id, project, workspace, inFolder = false, known }: RequestsOf): Promise<GithubFacts | undefined> {
+async function readNotedRequests({ id, project, workspace, inFolder = false, known }: RequestsOf): Promise<GitHostFacts | undefined> {
   if (workspace === undefined) return known
   // Beside its log, which a run that works in the project's folder keeps in its own.
   const noted = await readOpened(openedNoteIn(project && inFolder ? worktreePath(project.dir, id) : workspace, id))
@@ -368,7 +368,7 @@ type CopyRequest = PullRequest & { branch?: string }
  * carry one under another (`requestCarried`): a contributor's, checked out with `gh pr checkout`
  * and renamed, that the session's commits were made for, though it could not push them (#2807).
  */
-async function readCopyRequests({ id, work, known }: RequestsOf, requestOfBranch: NonNullable<GithubRunDeps['requestOfBranch']>, openedInCopy: (dir: string) => Promise<CopyRequest[]>): Promise<GithubFacts | undefined> {
+async function readCopyRequests({ id, work, known }: RequestsOf, requestOfBranch: NonNullable<GithubRunDeps['requestOfBranch']>, openedInCopy: (dir: string) => Promise<CopyRequest[]>): Promise<GitHostFacts | undefined> {
   const git = nodeGitRunner()
   const home = sessionsHome()
   const made = work?.copies?.made ?? []

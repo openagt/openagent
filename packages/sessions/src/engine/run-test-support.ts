@@ -7,11 +7,10 @@ import { pathToFileURL } from 'node:url'
 import { FakeDriver, promptSent, type FakeDriverSession, type AgentLogins, type DriverModel, type DriverReadiness, type Question, type RunAgent, type RunAgentOptions, type RunAgentReadyOptions, type Driver, type DriverSession, type DriverStartOptions } from '@openagt/agent-driver'
 import { createPlugins, defineModule, type DistributionEntry, type ModuleDefinition } from '@openagt/plugins'
 import { fakePlugins } from '@openagt/plugins/testing'
-import type { PullRequest, GithubRunDeps } from '@openagt/github'
+import type { PullRequest } from '../pull-request.js'
 import type { GitRunner } from '@openagt/git'
 import type { SessionPlugin } from '../plugin.js'
 import type { RunDeps } from './leg.js'
-import { githubModule } from '@openagt/github/module'
 import type { SkillsPlugin } from '@openagt/skills/plugin'
 import { sessionsWith } from './module.js'
 import { git } from './test-repo.js'
@@ -124,29 +123,42 @@ export function publishingDriver(gitHost: ReturnType<typeof fakeGitHost>, seen: 
   }
 }
 
-/** GitHub as a test's run works as an account on it: what its part of a run asks of it there. */
-export type GithubAccounts = Pick<GithubRunDeps, 'onGithub' | 'workAs'>
+/** OpenAgent's accounts at a test's git host, by login, each with the environment a run works as it with; the first is the one runs use. Each account worked as is kept. */
+export interface GitHostAccounts {
+  accounts: Record<string, Record<string, string>>
+  workedAs: string[]
+}
 
-/** GitHub with no repository a test's run is in: the run works as no account there. */
-export const noGithub: GithubAccounts = { onGithub: async () => false }
+export const fakeAccounts = (accounts: GitHostAccounts['accounts']): GitHostAccounts => ({ accounts, workedAs: [] })
 
 /**
- * GitHub with every repository on it, and OpenAgent's accounts there, by login, each with the
- * environment a run works as it with; the first is the one runs use. Each account worked as is kept.
+ * A git host's module, as github is one: the run works as one of `accounts`, as none without them, and the pull request
+ * of its branch is read back, one it had before kept among the earlier ones.
  */
-export function fakeGithub(accounts: Record<string, Record<string, string>>): GithubAccounts & { workedAs: string[] } {
-  const workedAs: string[] = []
-  return {
-    workedAs,
-    onGithub: async () => true,
-    workAs: async (_dir, user) => {
-      const login = user ?? Object.keys(accounts)[0]
-      const env = login !== undefined ? accounts[login] : undefined
-      if (login === undefined || env === undefined) throw new Error(`OpenAgent has no GitHub account ${user ?? ''}`.trim())
-      workedAs.push(login)
-      return { login, env }
+function gitHostModule(gitHost: GitHost, at?: GitHostAccounts): ModuleDefinition {
+  return defineModule<SessionPlugin>({
+    name: 'git-host',
+    sessions: {
+      start(ctx) {
+        if (!at) return
+        const login = ctx.options.github?.account ?? Object.keys(at.accounts)[0] ?? ''
+        const env = at.accounts[login]
+        if (env === undefined) throw new Error(`OpenAgent has no account ${login}`.trim())
+        at.workedAs.push(login)
+        Object.assign(ctx.env, env)
+        ctx.facts.github = { ...ctx.facts.github, account: login }
+      },
+      async afterAgent(ctx) {
+        const branch = ctx.facts['git-branches']?.branch
+        if (branch === undefined || !ctx.project) return
+        const pr = await gitHost.requestOfBranch(ctx.project.dir, branch)
+        const { pr: before, earlierPrs = [], ...facts } = ctx.facts.github ?? {}
+        const now = pr ?? before
+        const earlier = [...earlierPrs, ...(before ? [before] : [])].filter(one => one.url !== now?.url)
+        ctx.facts.github = { ...facts, ...(now ? { pr: now } : {}), ...(earlierPrs.length > 0 || earlier.length > 0 ? { earlierPrs: earlier } : {}) }
+      },
     },
-  }
+  })
 }
 
 /**
@@ -218,17 +230,15 @@ export function testAgent(
 /** The tests' coding agents: Claude Code's id first, the one a run names none on, then Codex's. */
 const TEST_AGENTS: readonly RunAgent[] = [testAgent('claude-code', { accounts: 'claude' }), testAgent('codex', { accounts: 'codex' })]
 
-/** The modules of a test's run, as OpenAgent's distribution lists them, with the plugins logs and ask, and any module of the test's own; the run is on one of `agents`. */
-export function testModules(also: readonly ModuleDefinition[] = [], agents: readonly RunAgent[] = TEST_AGENTS): DistributionEntry[] {
-  return [githubModule(noGithub), sessionsWith({ agents })].map((module): DistributionEntry => ({ module })).concat(PLUGINS, also.map(module => ({ module })))
+/** The modules of a test's run, as OpenAgent's distribution lists them, with a git host's, the plugins logs and ask, and any module of the test's own; the run is on one of `agents`. */
+export function testModules(also: readonly ModuleDefinition[] = [], agents: readonly RunAgent[] = TEST_AGENTS, host: ModuleDefinition = gitHostModule(noGitHost)): DistributionEntry[] {
+  return [host, sessionsWith({ agents })].map((module): DistributionEntry => ({ module })).concat(PLUGINS, also.map(module => ({ module })))
 }
 
-/** What a test's run goes through (`RunDeps`): its modules, and what the test stands in for: GitHub, its pull requests, git. */
-export function testRun(deps: { gitHost?: GitHost; git?: GitRunner; github?: GithubAccounts; also?: readonly ModuleDefinition[] } = {}): Pick<RunDeps, 'plugins' | 'git' | 'github'> {
-  const gitHost = deps.gitHost ?? noGitHost
+/** What a test's run goes through (`RunDeps`): its modules, and what the test stands in for: its git host's pull requests and accounts, git. */
+export function testRun(deps: { gitHost?: GitHost; git?: GitRunner; accounts?: GitHostAccounts; also?: readonly ModuleDefinition[] } = {}): Pick<RunDeps, 'plugins' | 'git'> {
   return {
-    plugins: createPlugins(testModules(deps.also)),
+    plugins: createPlugins(testModules(deps.also, undefined, gitHostModule(deps.gitHost ?? noGitHost, deps.accounts))),
     ...(deps.git ? { git: deps.git } : {}),
-    github: { ...(deps.github ?? noGithub), requestOfBranch: (dir, branch) => gitHost.requestOfBranch(dir, branch) },
   }
 }

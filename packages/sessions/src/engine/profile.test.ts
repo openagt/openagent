@@ -7,8 +7,8 @@ import { join } from 'node:path'
 import { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV } from './names.js'
 import { sessionsHome } from '@openagt/local-data'
 import { PROFILES } from '../profiles-setting.js'
-import { createPlugins, settingsIn } from '@openagt/plugins'
-import github from '@openagt/github/module'
+import type { GitBranchesPlugin } from '@openagt/git-branches/plugin'
+import { createPlugins, defineModule, settingsIn } from '@openagt/plugins'
 import { memorySettings } from '@openagt/plugins/testing'
 import { memoryStore } from '@openagt/local-data/testing'
 import { accountsPath, addAccount } from '../accounts/accounts.js'
@@ -17,6 +17,16 @@ import { accountsOn, profileLoginFor } from './runner.js'
 import { gitHostEnv } from './git-host.js'
 import { testLogins } from './run-test-support.js'
 import { git, removeRepo, testRepo } from './test-repo.js'
+
+/** A git host's module with no account: it answers for the repositories on github.com, and for a session with no project. */
+const host = defineModule<GitBranchesPlugin>({
+  name: 'git-host',
+  'git-branches': {
+    accounts: {
+      runAs: async (dir, login) => (dir === undefined || (await git(['remote', 'get-url', 'origin'], dir).catch(() => '')).includes('github.com') ? { ok: false, error: `OpenAgent has no account ${login ?? ''}`.trim() } : undefined),
+    },
+  },
+})
 
 test('the profile a run is on is read off the environment by its id; Default is none; a word that is no id is refused', () => {
   assert.equal(profileNamed({}), undefined)
@@ -85,8 +95,7 @@ test('a profile\'s Claude and Codex accounts apply where this computer has them:
 test("a profile's GitHub account applies where the project has a git host, and in a session with no project; in a project on another host, or a folder that is neither, the run goes as no account", async () => {
   const repo = await testRepo()
   const home = await mkdtemp(join(tmpdir(), 'oa-sessions-'))
-  // The git host is the distribution's github.
-  const plugins = createPlugins([{ module: github }])
+  const plugins = createPlugins([{ module: host }])
   // The sessions home is beside the personal folder, under the configuration's.
   const config = process.env.XDG_CONFIG_HOME
   process.env.XDG_CONFIG_HOME = join(home, 'config')
@@ -109,14 +118,14 @@ test("a profile's GitHub account applies where the project has a git host, and i
 
 test("a session with no project is given its account's environment by the distribution's git host, its folder being on none: no account named and none there, nothing and no refusal; one named that is not there, refused", async () => {
   const home = await mkdtemp(join(tmpdir(), 'oa-sessions-'))
-  const plugins = createPlugins([{ module: github }])
+  const plugins = createPlugins([{ module: host }])
   const config = process.env.XDG_CONFIG_HOME
   process.env.XDG_CONFIG_HOME = join(home, 'config')
   try {
     assert.deepEqual(await gitHostEnv(plugins, sessionsHome()), { ok: true, env: {} })
     const refused = await gitHostEnv(plugins, sessionsHome(), 'stranger')
     assert.equal(refused.ok, false)
-    assert.match(refused.ok ? '' : refused.error, /no GitHub account stranger/)
+    assert.match(refused.ok ? '' : refused.error, /no account stranger/)
   } finally {
     if (config === undefined) delete process.env.XDG_CONFIG_HOME
     else process.env.XDG_CONFIG_HOME = config

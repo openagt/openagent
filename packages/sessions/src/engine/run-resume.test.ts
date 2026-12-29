@@ -14,7 +14,7 @@ import { resumeRun, runCommand } from './run.js'
 import { AFRESH_NOTICE, earlierWorkLine, NO_LEVEL_LINE, PUBLISH_LINES, STOPPED_DETAIL } from './session.js'
 import { recordRun, runnerMark } from './records.js'
 import { readUntimedDiary, removeRepo, testRepo } from './test-repo.js'
-import { NOW, fakeGitHost, fakeGithub, wrap, QUESTION, committingDriver, ticking, testRun, type GitHost } from './run-test-support.js'
+import { NOW, fakeGitHost, fakeAccounts, wrap, QUESTION, committingDriver, ticking, testRun, type GitHost } from './run-test-support.js'
 import type { SessionPlugin } from '../plugin.js'
 
 
@@ -655,19 +655,19 @@ test('a message that says how far to take the work changes the run\'s level from
 test('the account a run works as at the git host is on its record, and a resume goes on as it; a run recorded with none works as the one runs use, named from then on', async () => {
   const repo = await testRepo()
   try {
-    const github = fakeGithub({ 'octo-computer': {}, 'octo-one': {} })
-    const first = await runCommand(repo, { prompt: 'Fix the typo', gitAccount: 'octo-one', driver: new FakeDriver({ turns: [{ text: 'Done.' }], sessionId: 's-1' }), now: ticking(), ...testRun({ github }) })
+    const accounts = fakeAccounts({ 'octo-computer': {}, 'octo-one': {} })
+    const first = await runCommand(repo, { prompt: 'Fix the typo', gitAccount: 'octo-one', driver: new FakeDriver({ turns: [{ text: 'Done.' }], sessionId: 's-1' }), now: ticking(), ...testRun({ accounts }) })
     const card = await findRun(repo, first.id)
     assert.equal(runnerMark(card!)?.gitAccount, 'octo-one')
     assert.equal(card!.caller?.['gitAccount'], 'octo-one', 'what the dashboard reads')
-    await resumeRun(repo, { id: first.id, text: 'Go on.', driver: new FakeDriver({ turns: [{ text: 'Done.' }] }), now: ticking(), ...testRun({ github }) })
+    await resumeRun(repo, { id: first.id, text: 'Go on.', driver: new FakeDriver({ turns: [{ text: 'Done.' }] }), now: ticking(), ...testRun({ accounts }) })
     assert.equal((await findRun(repo, first.id))!.caller?.['gitAccount'], 'octo-one')
-    assert.deepEqual(github.workedAs, ['octo-one', 'octo-one'])
+    assert.deepEqual(accounts.workedAs, ['octo-one', 'octo-one'])
 
     // A run that worked as no account at GitHub, in a repository that was on none then.
     const unnamed = await runCommand(repo, { prompt: 'Fix the other typo', driver: new FakeDriver({ turns: [{ text: 'Done.' }], sessionId: 's-2' }), now: ticking(), ...testRun() })
     assert.equal((await findRun(repo, unnamed.id))!.caller?.['gitAccount'], undefined)
-    await resumeRun(repo, { id: unnamed.id, text: 'Go on.', driver: new FakeDriver({ turns: [{ text: 'Done.' }] }), now: ticking(), ...testRun({ github }) })
+    await resumeRun(repo, { id: unnamed.id, text: 'Go on.', driver: new FakeDriver({ turns: [{ text: 'Done.' }] }), now: ticking(), ...testRun({ accounts }) })
     assert.equal((await findRun(repo, unnamed.id))!.caller?.['gitAccount'], 'octo-computer')
   } finally {
     await removeRepo(repo)

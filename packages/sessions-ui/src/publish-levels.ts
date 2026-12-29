@@ -1,4 +1,4 @@
-import type { Publish } from '@openagt/github'
+import type { Publish } from '@openagt/sessions'
 import type { WorksIn } from '@openagt/git-branches'
 
 /**

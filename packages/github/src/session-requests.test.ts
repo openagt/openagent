@@ -1,7 +1,7 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import type { PullRequestRead, SessionWithRequests } from './pull-request.js'
+import type { PullRequestRead, SessionWithRequests } from '@openagt/sessions'
 import { onPrMoved, prStates, type GitHostRequest } from './pulls.js'
 import { keepOwner, ownedRequests, requestsOfSessions } from './session-requests.js'
 

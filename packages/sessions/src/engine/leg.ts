@@ -4,7 +4,6 @@ import type { By } from '../by.js'
 import type { AnyDiaryLine, RunCard } from '../record.js'
 import type { AgentPick } from './given.js'
 import type { RecordDeps } from '../record-store.js'
-import type { GithubRunDeps } from '@openagt/github'
 import { nodeGitRunner, type GitRunner } from '@openagt/git'
 import type { Plugins } from '@openagt/plugins'
 import type { RunContext } from '../plugin.js'
@@ -27,8 +26,6 @@ export interface RunDeps {
   now?: () => Date
   /** The git the run's project is read with, and its checkout made. */
   git?: GitRunner
-  /** What GitHub's part of the run works with. */
-  github?: GithubRunDeps
   logs?: RecordDeps
   log?: (line: string) => void
 }
@@ -40,7 +37,7 @@ export interface RunProcess {
   isAlive: (pid: number) => boolean
   git: GitRunner
   /** What {@link RunDeps} stands in for, handed to the packages that do a part of the run: each works with its own when absent. */
-  standIns: Pick<RunDeps, 'git' | 'github'>
+  standIns: Pick<RunDeps, 'git'>
   clock: () => string
   logs: RecordDeps
   log: (line: string) => void
@@ -123,8 +120,6 @@ export interface Leg {
    * agent's turns open the run's live record from it.
    */
   card: RunCard
-  /** When the agent started, in this process, ISO: the pull requests it opens are the ones opened since. */
-  agentStarted?: string
   /** The live record the agent's session keeps; none until its agent has started. */
   live?: SessionLog
   /** The record as this leg wrote it. */

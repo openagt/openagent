@@ -13,7 +13,7 @@ import { worktreePath } from '@openagt/git-branches'
 import { resumeRun, runCommand } from './run.js'
 import { BACKGROUND_WAITS, STOPPED_DETAIL } from './session.js'
 import { git, readUntimedDiary, removeRepo, testRepo } from './test-repo.js'
-import { NOW, committingDriver, fakeGithub, testRun } from './run-test-support.js'
+import { NOW, committingDriver, fakeAccounts, testRun } from './run-test-support.js'
 
 
 // A run is one list of steps (`steps.ts`): what prepares it, the agent's turns, and what finishes it
@@ -22,26 +22,22 @@ import { NOW, committingDriver, fakeGithub, testRun } from './run-test-support.j
 /** An agent that must never start: the run ends before its turns. */
 const unstarted = (started: { yes: boolean }): Driver => ({ id: 'fake', start: async opts => ((started.yes = true), new FakeDriver({ turns: [{ text: 'Done.' }] }).start(opts)) })
 
-test("a run's steps, in their order: its account, its project's repository, its checkout and skills, where its repos are, how it asks the person, the agent's turns, then where the work went, the record and the reclaim; a plugin's functions run where their names say", () => {
-  const module = { name: 'a-plugin', plugin: { scope: 'computer', label: 'A plugin' }, sessions: { end() {}, beforeAgent() {}, start() {} } } as const
+test("a run's steps, in their order: its project's repository, its checkout and skills, where its repos are, the agent's turns, then where the work went, the record and the reclaim; a plugin's functions run where their names say", () => {
+  const module = { name: 'a-plugin', plugin: { scope: 'computer', label: 'A plugin' }, sessions: { end() {}, afterAgent() {}, beforeAgent() {}, start() {} } } as const
   const { work, finish } = stepsOf({ here: { standIns: {} } } as Leg, [{ module, package: '@me/a-plugin' }, { module: { name: 'does-nothing' } }], [])
   assert.deepEqual(work.map(step => step.name), [
-    "work as the run's account",
-    "work in the run's environment",
     "run A plugin's part as the session starts",
+    "work in the run's environment",
     "make sure the project's repository is here",
     'find the repos the project adds beside its own',
     'make the checkout',
-    "push to the account's fork where it cannot write to the project, from its checkout and its copies of repos",
     'link the skills',
     'tell the agent where its repos are',
     'tell the agent its projects',
-    'tell the agent to name the humans in its commits',
-    'tell the agent to open what it posts with its header',
     "run A plugin's part before the agent starts",
     'run the agent',
   ])
-  assert.deepEqual(finish.map(step => step.name), ['read the branch back', 'read the pull request back', 'save the record', 'reclaim the checkout', 'record the branch gone', "run A plugin's part at the end of the session"])
+  assert.deepEqual(finish.map(step => step.name), ['read the branch back', "run A plugin's part after the agent", 'save the record', 'reclaim the checkout', 'record the branch gone', "run A plugin's part at the end of the session"])
   assert.equal(finish.at(-1)?.plugin, '@me/a-plugin', "what it tells the agent is said to be its plugin's")
 })
 
@@ -50,7 +46,7 @@ test("a run works as its account from its first step: its agent is handed the ac
   const before = process.env['GH_TOKEN']
   process.env['GH_TOKEN'] = 'the-person-s-own'
   try {
-    const github = fakeGithub({ 'octo-one': { GH_TOKEN: 'tok-one' }, 'octo-two': { GH_TOKEN: 'tok-two' } })
+    const accounts = fakeAccounts({ 'octo-one': { GH_TOKEN: 'tok-one' }, 'octo-two': { GH_TOKEN: 'tok-two' } })
     const seen: Array<{ handed?: string; here?: string }> = []
     const driver: Driver = {
       id: 'fake',
@@ -59,13 +55,13 @@ test("a run works as its account from its first step: its agent is handed the ac
         return new FakeDriver({ turns: [{ text: 'Done.' }], sessionId: 's-1' }).start(opts)
       },
     }
-    const picked = await runCommand(repo, { prompt: 'fix it', gitAccount: 'octo-two', driver, now: () => NOW, ...testRun({ github }) })
+    const picked = await runCommand(repo, { prompt: 'fix it', gitAccount: 'octo-two', driver, now: () => NOW, ...testRun({ accounts }) })
     assert.equal(picked.status, 'done')
     assert.equal((await findRun(repo, picked.id))?.caller?.['gitAccount'], 'octo-two')
-    const unpicked = await runCommand(repo, { prompt: 'fix it again', driver, now: () => new Date(NOW.getTime() + 60_000), ...testRun({ github }) })
+    const unpicked = await runCommand(repo, { prompt: 'fix it again', driver, now: () => new Date(NOW.getTime() + 60_000), ...testRun({ accounts }) })
     assert.equal((await findRun(repo, unpicked.id))?.caller?.['gitAccount'], 'octo-one', 'none picked: the account runs use, by its login')
     assert.deepEqual(seen, [{ handed: 'tok-two', here: 'tok-two' }, { handed: 'tok-one', here: 'tok-one' }])
-    assert.deepEqual(github.workedAs, ['octo-two', 'octo-one'])
+    assert.deepEqual(accounts.workedAs, ['octo-two', 'octo-one'])
     assert.equal(process.env['GH_TOKEN'], 'the-person-s-own', "the leg over, this process's environment is what it was")
   } finally {
     if (before === undefined) delete process.env['GH_TOKEN']
@@ -92,9 +88,9 @@ test('a run whose account cannot be worked as is recorded failed at its first st
   const repo = await testRepo()
   try {
     const started = { yes: false }
-    const outcome = await runCommand(repo, { prompt: 'fix it', gitAccount: 'stranger', driver: unstarted(started), now: () => NOW, ...testRun({ github: fakeGithub({ 'octo-one': {} }) }) })
+    const outcome = await runCommand(repo, { prompt: 'fix it', gitAccount: 'stranger', driver: unstarted(started), now: () => NOW, ...testRun({ accounts: fakeAccounts({ 'octo-one': {} }) }) })
     assert.equal(outcome.status, 'failed')
-    assert.match(outcome.detail ?? '', /^work as the run's account: This session works as @stranger on GitHub, and it cannot be used here: OpenAgent has no GitHub account stranger$/)
+    assert.match(outcome.detail ?? '', /^run git-host's part as the session starts: OpenAgent has no account stranger$/)
     assert.deepEqual(outcome.checkout, { reclaimed: false, reason: 'no checkout' })
     assert.equal(started.yes, false)
     assert.equal((await findRun(repo, outcome.id))?.status, 'failed')

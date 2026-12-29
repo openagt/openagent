@@ -1,4 +1,5 @@
-import { accountLogins, accountsRoot, branchesWorked, cachedChecks, cachedOpenPrs, cachedPrStates, checksRead, cliAnswer, githubAccounts, isOnGithub, mergedSince as mergedSinceOn, NO_ACCOUNT, onPrMerged, openedByAccount, ownLoginsFor, readNamed, requestsRead, runRequestsOpen, type GitHostRequest, type GithubAccounts, type GithubRunDeps, type OpenPr, type PullRequestCheck } from '@openagt/github'
+import { accountLogins, accountsRoot, branchesWorked, cachedChecks, cachedOpenPrs, cachedPrStates, checksRead, cliAnswer, githubAccounts, isOnGithub, mergedSince as mergedSinceOn, NO_ACCOUNT, onPrMerged, openedByAccount, ownLoginsFor, readNamed, requestsRead, runRequestsOpen, type GitHostRequest, type GithubAccounts, type GithubRunDeps, type OpenPr } from '@openagt/github'
+import type { PullRequestCheck } from '@openagt/sessions'
 import { callerNow, sameLogin } from '@openagt/team'
 import { defineModule, type ModuleDefinition } from '@openagt/plugins'
 import { runName, type RunSummary } from '@openagt/sessions'

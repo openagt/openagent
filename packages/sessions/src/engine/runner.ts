@@ -22,7 +22,7 @@ import { runIdFrom } from '../record.js'
 import { NAME_FILE_ENV, askName } from './title.js'
 import { readRunLine } from './run-line.js'
 import { publishChange, runnerMark, type NO_PUBLISH } from './records.js'
-import type { Publish } from '@openagt/github'
+import type { Publish } from '../on-git-host.js'
 import { acquireRunLock, handOverRunLock, releaseRunLock, runStderrPath } from './run-lock.js'
 import { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV } from './names.js'
 import { AGENT_ID_ENV } from '@openagt/git-branches'
@@ -336,7 +336,7 @@ export interface ProjectRun extends RunRequest {
  * id here and marks itself. The model is the
  * one given; none given, the coding agent starts on its own default.
  */
-export async function runProject(repo: string, opts: ProjectRun, { plugins, github }: Pick<RunDeps, 'plugins' | 'github'>): Promise<RunResult> {
+export async function runProject(repo: string, opts: ProjectRun, { plugins }: Pick<RunDeps, 'plugins'>): Promise<RunResult> {
   // What the run is asked, its start, its profile and its log go on to it as they are; the rest is read here.
   const { id: given, mark, driver, gitAccount, picks = {}, caller, repos: picked, ...rest } = opts
   const id = given ?? runIdFrom(new Date().toISOString())
@@ -363,7 +363,6 @@ export async function runProject(repo: string, opts: ProjectRun, { plugins, gith
     ...(naming !== undefined ? { naming } : {}),
     id,
     plugins,
-    ...(github ? { github } : {}),
     marked,
     driver: driverFor(agent, id, setup, accounts, caller, first),
     profileOptions: legOptions(profile),
@@ -384,7 +383,7 @@ export async function runProject(repo: string, opts: ProjectRun, { plugins, gith
 export async function resumeProject(
   repo: string,
   opts: SpawnedResume & { log?: (line: string) => void },
-  deps: { driverFor?: typeof driverFor } & Pick<RunDeps, 'plugins' | 'github'>,
+  deps: { driverFor?: typeof driverFor } & Pick<RunDeps, 'plugins'>,
 ): Promise<RunResult> {
   const { plugins } = deps
   const card = await findRun(repo, opts.id)
@@ -403,7 +402,6 @@ export async function resumeProject(
   return resumeRun(repo, {
     id: opts.id,
     plugins,
-    ...(deps.github ? { github: deps.github } : {}),
     ...(opts.text !== undefined ? { text: opts.text } : {}),
     ...(opts.inbox ? { inbox: true as const } : {}),
     ...attachments(opts),

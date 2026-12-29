@@ -1,5 +1,5 @@
 import type { GitBranchesOptions } from '@openagt/git-branches'
-import type { GithubOptions, Publish } from '@openagt/github'
+import type { GitHostOptions, Publish } from './on-git-host.js'
 import type { PluginsOptions } from '@openagt/plugins'
 import type { SkillsOptions } from '@openagt/skills'
 import type { TeamCaller } from '@openagt/team'
@@ -11,7 +11,7 @@ import type { TeamCaller } from '@openagt/team'
  */
 export interface RunOptions {
   'agent-driver'?: AgentDriverOptions
-  github?: GithubOptions
+  github?: GitHostOptions
   'git-branches'?: GitBranchesOptions
   skills?: SkillsOptions
   /** The Auto menu's pick, which git-branches and github act on: how far the run takes its work; absent, only what its prompt asks. */

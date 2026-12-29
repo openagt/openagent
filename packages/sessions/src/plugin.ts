@@ -3,7 +3,7 @@
 import type { Question, RunAgent, ToldPart } from '@openagt/agent-driver'
 import type { By } from './by.js'
 import type { ProjectRef, Settings } from '@openagt/plugins'
-import type { Publish } from '@openagt/github'
+import type { Publish } from './on-git-host.js'
 import type { RunFacts } from './run-summary.js'
 import type { RunOptions } from './run-options.js'
 
@@ -19,10 +19,12 @@ export interface SessionPlugin {
      * that names none is on the distribution's first; a second agent of an id is left out.
      */
     agents?: readonly RunAgent[]
-    /** The session works as its account, and nothing of it is made yet. */
+    /** The session begins, and nothing of it is made yet: a git host's module has it work as its account there. */
     start?(ctx: RunContext): void | Promise<void>
     /** The agent starts next. The session's checkout is made and its skills are linked. */
     beforeAgent?(ctx: RunContext): void | Promise<void>
+    /** The agent is done, however it ended, and the session's checkout is still there: what it finds out about the session (`facts`) goes on its record. */
+    afterAgent?(ctx: RunContext): void | Promise<void>
     /** The session is over, however it ended. Its record is saved, and its checkout reclaimed. */
     end?(ctx: RunContext): void | Promise<void>
   }
@@ -61,6 +63,8 @@ export interface RunContext {
    * resumes it. Without it, a turn that asks just ends the run: the person replies with a message.
    */
   asking?: RunAsking
+  /** When the agent started, in this process, ISO: what it opened at a git host was opened since. None when it never did. */
+  agentStarted?: string
   /** How the run ended: set by the agent's turns, read by the finishing steps. */
   outcome?: RunOutcome
   /** Aborted when the run is asked to stop. */

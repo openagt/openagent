@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import type { PullRequestCheck } from '@openagt/github'
+import type { PullRequestCheck } from '@openagt/sessions'
 import { fakeHost, renderWithHost } from '@openagt/ui/module/testing'
 import { ChecksCard, ChecksMark, checksSum, checkTime, checksWords, prSum } from './ChecksMark.js'
 import { RunPrLabels } from './RunPrLabels.js'
