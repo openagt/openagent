@@ -2,7 +2,7 @@ import { withProjectsUnder } from '../dashboard/projects-under.js'
 import { SESSIONS_ID } from '../project-address.js'
 import { moduleAgents, type ModuleAgent, type ModuleAgentsWanted } from '../dashboard/module-agents.js'
 import { readRun, readRuns, type AgentMeta } from '../store/index.js'
-import { isRunId } from '@openagt/sessions'
+import { isRunId, requestsReadBy } from '@openagt/sessions'
 import { buildOverview, type Overview } from '../dashboard/overview.js'
 import { buildWaiting, type Waiting } from '../dashboard/waiting.js'
 import { keptRead } from '../dashboard/kept-reads.js'
@@ -12,7 +12,7 @@ import { buildDashboard, type DashboardData } from '../dashboard/dashboard.js'
 import { contextProject, contextProjects, contextRuns, resolveProjectPath, type DashboardContext } from './context.js'
 import { callerNow } from '@openagt/team'
 import type { ProjectRef } from '@openagt/plugins'
-import { markOtherHost, withPrStates } from '../dashboard/run-rows.js'
+import { markOtherHost, requestsKnown, withPrStates } from '../dashboard/run-rows.js'
 
 // The read model behind the dashboard (#405): the lists of sessions, and what the Overview shows
 // across the projects, each backed by the readers that own the files, so the dashboard stays a
@@ -31,7 +31,7 @@ export async function onRun(ctx: DashboardContext, projectId: string, agentId: s
   const at = isRunId(agentId) ? await contextProject(projectId) : undefined
   const run = at && (await readRun(ctx.sessions, at.project, agentId))
   if (!run) return null
-  const [row] = withPrStates([markOtherHost(run)])
+  const [row] = withPrStates([markOtherHost(run)], requestsKnown(requestsReadBy(ctx.plugins)))
   if (at.project) return row!
   return withProjectsUnder([row!], await contextProjects().list().catch(() => []))[0]!
 }
@@ -60,7 +60,7 @@ async function sessionRows(ctx: DashboardContext): Promise<AgentMeta[]> {
 
 /** A project's runs as its list shows them, marked with what the modules read of them. */
 async function runRows(ctx: DashboardContext, project: ProjectRef | undefined): Promise<AgentMeta[]> {
-  return withPrStates((await readRuns(ctx.sessions, project)).map(agent => markOtherHost(agent)))
+  return withPrStates((await readRuns(ctx.sessions, project)).map(agent => markOtherHost(agent)), requestsKnown(requestsReadBy(ctx.plugins)))
 }
 
 /**

@@ -1,7 +1,6 @@
 import '../../../../scripts/only-by-test-node.mjs'
 import { test, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
-import { prStates, type GitHostRequest } from '@openagt/github'
 import { FRESH_WAIT_MS, KEPT_MOST_MS, forgetKept, keptRead, somethingChanged } from './kept-reads.js'
 
 /** A promise resolved by hand: a slow read is slow on purpose, not by sleeping. */
@@ -98,17 +97,4 @@ test('each key is its own: one person never answers another', async () => {
   const asked = keptRead('onWaiting:bob', () => slow.promise)
   setTimeout(() => slow.resolve('for bob'), FRESH_WAIT_MS * 2)
   assert.equal(await asked, 'for bob')
-})
-
-test('a pull request that moved is never answered by what was read before it: "Waiting on human" read on it is waited for, as the session\'s own page is (#2619 waited 15 s)', async () => {
-  const request: GitHostRequest = { number: 2619, url: 'https://github.com/o/r/pull/2619', state: 'open', title: 'A fix', draft: false, branch: 'agent-fix', head: 'abc', createdAt: '2026-12-01T10:00:00Z' }
-  const read = (state: GitHostRequest['state']) => prStates('/moved', async () => ({ requests: async () => ({ ok: true as const, requests: [{ ...request, state }] }) }))
-  await read('open')
-  await keptRead('waiting', async () => 'open')
-  // Read again and the same: the kept answer still stands in for a slow read.
-  await read('open')
-  assert.equal(await keptRead('waiting', () => new Promise<string>(() => {})), 'open')
-  // Merged: what the lists read on it waits for the fresh answer.
-  await read('merged')
-  assert.equal(await keptRead('waiting', () => new Promise<string>(resolve => setTimeout(() => resolve('merged'), FRESH_WAIT_MS * 2))), 'merged')
 })

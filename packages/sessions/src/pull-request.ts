@@ -49,6 +49,13 @@ export interface PullRequestRead {
   conflictsWith?: string
 }
 
+/** A pull request a module read, and the session it is of, where a read found it to be one's: a working session's record names it only once the session ends. */
+export interface OwnedRequest extends PullRequestRead {
+  session?: string
+  /** The session's copy of another repository it is of, by the copy's name; none for its project's. */
+  repo?: string
+}
+
 /** A session, as far as its pull requests are read: how it stands, the branch its work is on, and the requests its record names. */
 export interface SessionWithRequests {
   id: string

@@ -10,7 +10,8 @@ import { distributionApp } from './distribution-app.js'
 import { readCallersWith, teamPath } from '@openagt/team'
 import { sessionsHome } from '@openagt/local-data'
 import type { Plugins } from '@openagt/plugins'
-import { sessionsOf } from '@openagt/sessions'
+import { onRequestMoved, sessionsOf } from '@openagt/sessions'
+import { somethingChanged } from './dashboard/kept-reads.js'
 import { readSecureAddress, SECURE_PORT, type SecureAddress } from '@openagt/local-data/secure-address'
 import type { StartedProject } from './dashboard/types.js'
 import { pageCallers, teamGate } from './team/team-gate.js'
@@ -123,8 +124,11 @@ export async function runDaemon(opts: RunDaemonOptions): Promise<DaemonEnd> {
   const restart = new AbortController()
   const openAgentUpdate = updaterOf(env, opts.updates, () => restart.abort())
   const team = teamStore(teamPath(env))
+  // A pull request that moved is a change, whether or not a page is open to be told of it.
+  const stopRequests = onRequestMoved(app.plugins, somethingChanged)
   const context: DashboardContext = {
     startedIn: runtime.onStartedIn,
+    plugins: app.plugins,
     sessions,
     runsWatch: watchRuns(sessions),
     // Each person's own, on a machine shared by a team (team/preferences.ts).
@@ -197,6 +201,7 @@ export async function runDaemon(opts: RunDaemonOptions): Promise<DaemonEnd> {
     }
     step(pausing ? "the modules' own work, the runs pausing" : "the modules' own work")
     lifecycle.abort()
+    stopRequests()
     await app.stopping({ pause: pausing })
     if (pausing) return
     // The dashboard goes first after it: the port is free again, and an open tab sees the

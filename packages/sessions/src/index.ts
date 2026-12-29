@@ -58,7 +58,8 @@ export { loginWiring, type LoginWiring } from './accounts/wiring.js'
 // What a session is started with, and what is known of it.
 export { contextPickOf, LEAST_CONTEXT_CAP, type AgentDriverOptions, type AgentPicks, type ContextPick, type ProfileAgentOptions, type ProfilesOptions, type RunOptions } from './run-options.js'
 export { isPublish, PUBLISH_LEVELS, type GitHostFacts, type GitHostOptions, type Publish } from './on-git-host.js'
-export type { CopyPullRequest, PullRequest, PullRequestCheck, PullRequestCheckState, PullRequestDiff, PullRequestRead, PullRequestState, SessionWithRequests } from './pull-request.js'
+export { onRequestMoved, requestsOfSessions, requestsReadBy, type SessionPullRequest } from './requests.js'
+export type { CopyPullRequest, OwnedRequest, PullRequest, PullRequestCheck, PullRequestCheckState, PullRequestDiff, PullRequestRead, PullRequestState, SessionWithRequests } from './pull-request.js'
 export type { RunFacts, RunQuestion, RunStatus, RunSummary, RunsWanted } from './run-summary.js'
 export { runName } from './run-name.js'
 // The agent profiles.

@@ -840,9 +840,6 @@ importers:
       '@openagt/git-branches':
         specifier: workspace:*
         version: link:../git-branches
-      '@openagt/github':
-        specifier: workspace:*
-        version: link:../github
       '@openagt/local-data':
         specifier: workspace:*
         version: link:../local-data
@@ -1853,9 +1850,6 @@ importers:
       '@openagt/git-branches':
         specifier: workspace:*
         version: link:../git-branches
-      '@openagt/github':
-        specifier: workspace:*
-        version: link:../github
       '@openagt/local-data':
         specifier: workspace:*
         version: link:../local-data

@@ -8,6 +8,8 @@ import { join, resolve } from 'node:path'
 import { createPlugins, defineModule, OPENAGENT_DIR } from '@openagt/plugins'
 import { createApp } from './app.js'
 import type { AppContext, UiPlugin } from './plugin.js'
+import type { SessionPlugin } from '@openagt/sessions/plugin'
+import { FRESH_WAIT_MS, forgetKept, keptRead } from './dashboard/kept-reads.js'
 import { runDaemon, type DaemonState, type RunDaemonOptions } from './daemon.js'
 import { handDownTestDistribution } from './test-distribution.js'
 
@@ -115,6 +117,29 @@ test("the modules' own work starts once the dashboard listens, told its address,
     assert.equal(answeredAtStop, 200, "the modules' work stops first, before the dashboard closes")
   } finally {
     ac.abort()
+    await rm(cwd, { recursive: true, force: true })
+  }
+})
+
+test('a pull request that moved is never answered by what was read before it, with no page open to be told of it: "Waiting on human" read on it is waited for, as the session\'s own page is (#2619 waited 15 s)', async () => {
+  const cwd = await tmpWorkspace()
+  const env = await configEnv(cwd)
+  const ac = new AbortController()
+  const listeners = new Set<() => void>()
+  const requests = { read: () => [], onMoved: (listener: () => void) => (listeners.add(listener), () => void listeners.delete(listener)) }
+  const app = createApp(createPlugins([{ module: defineModule<SessionPlugin>({ name: 'fake-host', sessions: { requests } }) }]))
+  try {
+    const { done } = await startDaemon({ port: 0, signal: ac.signal, env, app })
+    await keptRead('waiting', async () => 'open')
+    assert.equal(await keptRead('waiting', () => new Promise<string>(() => {})), 'open', 'nothing moved: the kept answer stands in for a slow read')
+    listeners.forEach(moved => moved())
+    assert.equal(await keptRead('waiting', () => new Promise<string>(resolve => setTimeout(() => resolve('merged'), FRESH_WAIT_MS * 2))), 'merged')
+    ac.abort()
+    await done
+    assert.equal(listeners.size, 0)
+  } finally {
+    ac.abort()
+    forgetKept()
     await rm(cwd, { recursive: true, force: true })
   }
 })

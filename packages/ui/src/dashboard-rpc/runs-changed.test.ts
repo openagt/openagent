@@ -6,7 +6,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { projectId } from '@openagt/projects'
 import { sessionsHome } from '@openagt/local-data'
-import { prStates, type GitHostRequest } from '@openagt/github'
+import { fakePlugins } from '@openagt/plugins/testing'
+import type { SessionPlugin } from '@openagt/sessions/plugin'
 import { followRunsChanged, type RunsChanged } from './runs-changed.js'
 import { listTestProject } from '../test-projects.js'
 import { SESSIONS_ID } from '../project-address.js'
@@ -21,7 +22,7 @@ test("the page is told when the runs of a project, or of the sessions with no pr
   // The runs' watch, stood in for: what each folder's change would call.
   const changed = new Map<string, () => void>()
   let stopped = 0
-  const watch = {
+  const runsWatch = {
     follow: (path: string, change: () => void) => {
       changed.set(path, change)
       return () => void stopped++
@@ -33,7 +34,7 @@ test("the page is told when the runs of a project, or of the sessions with no pr
     await mkdir(app)
     await listTestProject(app, new Date().toISOString())
     const told: RunsChanged[] = []
-    const stop = followRunsChanged(watch, change => told.push(change))
+    const stop = followRunsChanged({ runsWatch, plugins: fakePlugins() }, change => told.push(change))
     for (let i = 0; i < 50 && changed.size < 2; i++) await new Promise(resolve => setTimeout(resolve, 10))
     assert.deepEqual([...changed.keys()].sort(), [app, sessionsHome()].sort())
     changed.get(app)!()
@@ -56,30 +57,24 @@ test("the page is told when the runs of a project, or of the sessions with no pr
   }
 })
 
-test('the page is told when a pull request is read for the first time, or standing otherwise than before, once for the reads that come together', async () => {
+test('the page is told when a pull request a module reads moved, once for the moves that come together', async () => {
   const dir = await realpath(await mkdtemp(join(tmpdir(), 'openagent-prs-changed-')))
   const previous = process.env.XDG_CONFIG_HOME
   process.env.XDG_CONFIG_HOME = join(dir, 'cfg')
-  const watch = { follow: () => () => {} }
-  const request: GitHostRequest = { number: 5, url: 'https://github.com/o/r/pull/5', state: 'open', title: 'A fix', draft: false, branch: 'agent-five', head: 'abc', createdAt: '2026-12-01T10:00:00Z' }
-  const read = (state: GitHostRequest['state']) => prStates('/r', async () => ({ requests: async () => ({ ok: true as const, requests: [{ ...request, state }] }) }))
+  const listeners = new Set<() => void>()
+  const moved = (): void => listeners.forEach(listener => listener())
+  const plugins = fakePlugins<SessionPlugin>({ sessions: { requests: { read: () => [], onMoved: listener => (listeners.add(listener), () => void listeners.delete(listener)) } } })
   try {
     const told: RunsChanged[] = []
-    const stop = followRunsChanged(watch, change => told.push(change))
-    await read('open')
+    const stop = followRunsChanged({ runsWatch: { follow: () => () => {} }, plugins }, change => told.push(change))
+    moved()
+    moved()
     await new Promise(resolve => setTimeout(resolve, 300))
-    assert.deepEqual(told, [{ kind: 'prs' }], 'read for the first time: the rows have its state now')
-    await read('open')
-    await new Promise(resolve => setTimeout(resolve, 300))
-    assert.equal(told.length, 1, 'read as it was: nothing moved')
-    await read('merged')
-    await read('merged')
-    await new Promise(resolve => setTimeout(resolve, 300))
-    assert.deepEqual(told, [{ kind: 'prs' }, { kind: 'prs' }])
+    assert.deepEqual(told, [{ kind: 'prs' }])
+    moved()
     stop()
-    await read('closed')
     await new Promise(resolve => setTimeout(resolve, 300))
-    assert.equal(told.length, 2, 'no more once it stops listening')
+    assert.deepEqual([told.length, listeners.size], [1, 0], 'no more once it stops listening')
   } finally {
     if (previous === undefined) delete process.env.XDG_CONFIG_HOME
     else process.env.XDG_CONFIG_HOME = previous

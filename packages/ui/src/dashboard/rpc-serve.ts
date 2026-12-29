@@ -123,7 +123,7 @@ function serveChangesStream(ctx: DashboardContext, req: IncomingMessage, res: Se
   })
   // Said at once: the page knows it is told from here on.
   res.write(': listening\n\n')
-  const stop = followRunsChanged(ctx.runsWatch, change => void res.write(`data: ${JSON.stringify(change)}\n\n`))
+  const stop = followRunsChanged(ctx, change => void res.write(`data: ${JSON.stringify(change)}\n\n`))
   const alive = setInterval(() => void res.write(': still\n\n'), STREAM_ALIVE_MS)
   const finish = (): void => {
     clearInterval(alive)

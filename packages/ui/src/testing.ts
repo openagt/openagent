@@ -26,8 +26,10 @@ export type DashboardCalls = { readonly [K in keyof typeof RPCS]: RpcCall<(typeo
  * preferences this computer keeps, no update of OpenAgent and nothing said of any project.
  */
 export async function dashboardCalls(): Promise<DashboardCalls> {
-  const sessions = sessionsOf((await distributionApp()).plugins)
+  const { plugins } = await distributionApp()
+  const sessions = sessionsOf(plugins)
   const context: DashboardContext = {
+    plugins,
     sessions,
     runsWatch: watchRuns(sessions),
     startedIn: () => undefined,

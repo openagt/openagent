@@ -5,6 +5,7 @@ import type { By } from './by.js'
 import type { LocalSessions } from './engine/host.js'
 import type { Plugins, ProjectRef, Settings } from '@openagt/plugins'
 import type { Publish } from './on-git-host.js'
+import type { OwnedRequest } from './pull-request.js'
 import type { RunFacts } from './run-summary.js'
 import type { RunOptions } from './run-options.js'
 
@@ -22,6 +23,13 @@ export interface SessionPlugin {
     agents?: readonly RunAgent[]
     /** How this computer's sessions are opened (`sessionsOf`), said by sessions' own module where a demo scripts their processes: the first module that says it counts. */
     open?(plugins: Plugins): LocalSessions
+    /** The pull requests a git host's module reads: the lists of sessions mark each session's by them. Kept in memory: a list asks each time it is read. */
+    requests?: {
+      /** Every one read since the app started. */
+      read(): OwnedRequest[]
+      /** Call `listener` each time one is read for the first time, stands otherwise than before, or is found to be a session's, until the answer is called. */
+      onMoved(listener: () => void): () => void
+    }
     /** The session begins, and nothing of it is made yet: a git host's module has it work as its account there. */
     start?(ctx: RunContext): void | Promise<void>
     /** The agent starts next. The session's checkout is made and its skills are linked. */

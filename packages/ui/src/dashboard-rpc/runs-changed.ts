@@ -1,5 +1,6 @@
 import type { RunsWatch } from '../dashboard/runs-watch.js'
-import { onPrMoved } from '@openagt/github'
+import { onRequestMoved } from '@openagt/sessions'
+import type { Plugins } from '@openagt/plugins'
 import { contextProjects } from './context.js'
 import { SESSIONS_ID } from '../project-address.js'
 
@@ -17,8 +18,8 @@ const PROJECTS_EVERY_MS = 30_000
 /** Changes that come together are told once: a run that ends changes its card, then its record. */
 const TOGETHER_MS = 200
 
-/** Tell `send` each time the runs of a project on the list change, as `watch` sees them, until the answer is called. */
-export function followRunsChanged(watch: Pick<RunsWatch, 'follow'>, send: (change: RunsChanged) => void): () => void {
+/** Tell `send` each time the runs of a project on the list change, as `runsWatch` sees them, and each time a pull request moves, until the answer is called. */
+export function followRunsChanged({ runsWatch: watch, plugins }: { runsWatch: Pick<RunsWatch, 'follow'>; plugins: Pick<Plugins, 'modules'> }, send: (change: RunsChanged) => void): () => void {
   const followed = new Map<string, { path: string; stop: () => void }>()
   const told = new Map<string, ReturnType<typeof setTimeout>>()
   let stopped = false
@@ -33,7 +34,7 @@ export function followRunsChanged(watch: Pick<RunsWatch, 'follow'>, send: (chang
     )
   }
   const tell = (projectId: string): void => later(`runs:${projectId}`, { kind: 'runs', projectId })
-  const stopPrs = onPrMoved(() => later('prs', { kind: 'prs' }))
+  const stopPrs = onRequestMoved(plugins, () => later('prs', { kind: 'prs' }))
   const follow = async (): Promise<void> => {
     const [own, sessions] = await Promise.all([
       contextProjects()

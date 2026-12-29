@@ -1,21 +1,20 @@
 import { hostname } from 'node:os'
 import type { AgentMeta } from '../store/index.js'
-import { ownedRequests, type OwnedRequest } from '@openagt/github'
+import type { OwnedRequest } from '@openagt/sessions'
 
 // A run's row, as the dashboard's lists show it (dashboard-rpc/reads.ts): the run as the sessions say
-// it, with what github read of it beside marked on it (its pull request's state), and whether
+// it, with what its git host's module read of it beside marked on it (its pull request's state), and whether
 // it is another computer's. Kept apart from the RPCs that serve
 // the rows, since every function an RPC module exports is a call the page can make.
 
-/** How a request stands, as github last read it, and the ones it found to be a run's. */
+/** How a request stands, as its git host's module last read it, and the ones that module found to be a run's. */
 type PrStates = {
   get(url: string): { state: NonNullable<AgentMeta['prState']>; title?: string; branch?: string; diff?: { additions: number; deletions: number }; checks?: NonNullable<AgentMeta['prChecks']>; conflictsWith?: string } | undefined
   ofRun?(id: string): readonly { number: number; url: string; branch?: string; repo?: string }[]
 }
 
-/** The requests github read. */
-function requestsKnown(): PrStates {
-  const read = ownedRequests()
+/** The pull requests `read`, as a row's marks look them up. */
+export function requestsKnown(read: readonly OwnedRequest[]): PrStates {
   const at = new Map(read.map(({ additions, deletions, ...pr }) => [pr.url, { ...pr, ...(additions !== undefined && deletions !== undefined ? { diff: { additions, deletions } } : {}) }]))
   return { get: url => at.get(url), ofRun: id => read.filter((pr): pr is OwnedRequest & { number: number } => pr.session === id && pr.number !== undefined) }
 }
@@ -23,11 +22,11 @@ function requestsKnown(): PrStates {
 /**
  * What a run's row marks beside its name, for both lists of runs, a project's and all projects'
  * together: each run that has a pull request, marked with how the request stands, so its row can
- * show it, and with its title, so the jump finds the run by it, as github last read the
+ * show it, and with its title, so the jump finds the run by it, as `known` has the
  * requests. The work it left on this machine is a waiting item of the module
  * that says it (`ui.attention`), which the row shows from there.
  */
-export function withPrStates(agents: AgentMeta[], known: PrStates = requestsKnown()): AgentMeta[] {
+export function withPrStates(agents: AgentMeta[], known: PrStates): AgentMeta[] {
   const withRead = agents.map(agent => withRunsRequests(agent, known.ofRun?.(agent.id) ?? []))
   if (!withRead.some(agent => agent.pr !== undefined || agent.earlierPrs?.length || agent.copyPrs?.length)) return withRead
   // How each stands, with its own lines added and taken out; an earlier one's branch too, which its row names.
@@ -45,7 +44,7 @@ export function withPrStates(agents: AgentMeta[], known: PrStates = requestsKnow
 }
 
 /**
- * A run with the requests github found to be its own (`keepOwner`) that its record does not
+ * A run with the requests its git host's module found to be its own that its record does not
  * name yet: a working run's, whose record names them once it ends. The project's: the one on the
  * branch it is on is its request, the others the ones it opened before, on the branches it left. A
  * copy's (`repo`) goes after that copy's others (#2577).

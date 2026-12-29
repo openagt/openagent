@@ -1,5 +1,3 @@
-import { onPrMoved } from '@openagt/github'
-
 // The reads a page asks first and that are slow when what is under them went cold (the modules'
 // word on what waits on the person: `onWaiting`, `onAttention`). After half a minute with no page
 // asking, a pull request list or an account read behind them is read again, and a page opened then
@@ -29,13 +27,10 @@ const kept = new Map<string, Kept>()
 /** How many changes were made here: an answer read before the last one is not kept. */
 let changes = 0
 
-/** Something changed, here or as the pages are told: no answer read before it stands in for a fresh one. */
+/** Something changed, here or as the pages are told (a pull request that moved too, whether or not a page is open: the daemon): no answer read before it stands in for a fresh one. */
 export function somethingChanged(): void {
   changes++
 }
-
-// A pull request that moved too, whether or not a page is open to be told of it.
-onPrMoved(somethingChanged)
 
 /** Forget every kept answer (for tests). */
 export function forgetKept(): void {
