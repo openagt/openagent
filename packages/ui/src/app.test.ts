@@ -8,6 +8,7 @@ import { memoryStore } from '@openagt/local-data/testing'
 import { acquireRunLock, releaseRunLock } from '@openagt/sessions'
 import { fakeSessions, removeRepo, runSummary, testRepo } from '@openagt/sessions/testing'
 import { createApp } from './app.js'
+import { FRESH_WAIT_MS, forgetKept, keptRead } from './dashboard/kept-reads.js'
 import type { AppContext, AppLifecycle, AttentionRun, UiPlugin } from './plugin.js'
 
 // The app: what the modules give ui called in the distribution's order, a plugin's only where it is
@@ -45,6 +46,48 @@ test('what is known of the runs is what every module on says; one that throws is
   const app = appOf([sessions, knows('broken', async () => Promise.reject(new Error('no idea')))], errors)
   assert.deepEqual(await app.runs(undefined), { runs: new Map([['r1', { working: true }]]), whole: false })
   assert.deepEqual(messages(errors), ['broken ui.runs: no idea'])
+})
+
+test('while someone follows the changes, the modules watch: each change said is told, and no answer read before it stands in; the last one gone, they stop', async () => {
+  const errors: PluginError[] = []
+  const did: string[] = []
+  let said!: AppContext
+  const watcher = defineModule<UiPlugin>({
+    name: 'sessions',
+    ui: { watching: context => ((said = context), did.push('watch'), { look: projectId => void did.push(`look ${projectId}`), stop: () => void did.push('stop') }) },
+  })
+  const broken = defineModule<UiPlugin>({ name: 'broken', ui: { watching: () => { throw new Error('no idea') } } })
+  const app = appOf([{ module: watcher }, { module: broken }], errors)
+  const settled = (): Promise<void> => new Promise(resolve => setTimeout(resolve, 20))
+  app.acted('p1')
+  const told: string[] = []
+  const stops = ['a', 'b'].map(page => app.follow(change => told.push(`${page} ${change.kind}`)))
+  await settled()
+  assert.deepEqual(did, ['watch'], 'once for every page, and nobody looks with none open')
+  assert.deepEqual(messages(errors), ['broken ui.watching: no idea'])
+  app.acted('p1')
+  await settled()
+  await keptRead('waiting', async () => 'open')
+  said.changed({ kind: 'prs' })
+  assert.deepEqual(told, ['a prs', 'b prs'])
+  assert.equal(await keptRead('waiting', () => new Promise<string>(resolve => setTimeout(() => resolve('merged'), FRESH_WAIT_MS * 2))), 'merged')
+  forgetKept()
+  stops[0]!()
+  stops[0]!()
+  await settled()
+  assert.deepEqual(did, ['watch', 'look p1'])
+  stops[1]!()
+  await settled()
+  assert.deepEqual(did, ['watch', 'look p1', 'stop'])
+})
+
+test('a project was last active at the latest any module says; one that throws is told', async () => {
+  const errors: PluginError[] = []
+  const active = (name: string, at: () => Promise<string | undefined>) => ({ module: defineModule<UiPlugin>({ name, ui: { lastActive: at } }) })
+  const app = appOf([active('sessions', async () => '2026-07-12T00:00:00.000Z'), active('none', async () => undefined), active('broken', async () => Promise.reject(new Error('no idea'))), active('deploys', async () => '2026-07-10T00:00:00.000Z')], errors)
+  assert.equal(await app.lastActive(P1), '2026-07-12T00:00:00.000Z')
+  assert.deepEqual(messages(errors), ['broken ui.lastActive: no idea'])
+  assert.equal(await appOf([]).lastActive(P1), undefined)
 })
 
 test('a run goes without the plugins its options name: nothing they say needs the person', async () => {

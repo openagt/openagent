@@ -121,29 +121,6 @@ test("the modules' own work starts once the dashboard listens, told its address,
   }
 })
 
-test('a pull request that moved is never answered by what was read before it, with no page open to be told of it: "Waiting on human" read on it is waited for, as the session\'s own page is (#2619 waited 15 s)', async () => {
-  const cwd = await tmpWorkspace()
-  const env = await configEnv(cwd)
-  const ac = new AbortController()
-  const listeners = new Set<() => void>()
-  const requests = { read: () => [], onMoved: (listener: () => void) => (listeners.add(listener), () => void listeners.delete(listener)) }
-  const app = createApp(createPlugins([{ module: defineModule<SessionPlugin>({ name: 'fake-host', sessions: { requests } }) }]))
-  try {
-    const { done } = await startDaemon({ port: 0, signal: ac.signal, env, app })
-    await keptRead('waiting', async () => 'open')
-    assert.equal(await keptRead('waiting', () => new Promise<string>(() => {})), 'open', 'nothing moved: the kept answer stands in for a slow read')
-    listeners.forEach(moved => moved())
-    assert.equal(await keptRead('waiting', () => new Promise<string>(resolve => setTimeout(() => resolve('merged'), FRESH_WAIT_MS * 2))), 'merged')
-    ac.abort()
-    await done
-    assert.equal(listeners.size, 0)
-  } finally {
-    ac.abort()
-    forgetKept()
-    await rm(cwd, { recursive: true, force: true })
-  }
-})
-
 test("a SIGTERM, a service's stop, stops the modules, the runs pausing, the dashboard closed first; Ctrl+C stops them as before, the runs left at work (#2452)", async () => {
   for (const [signal, pause] of [['SIGTERM', true], ['SIGINT', false]] as const) {
     const cwd = await tmpWorkspace()

@@ -2,7 +2,8 @@ import { givenFolder, type CleanupReport, type GivenFolder, type ProjectRemoval,
 import type { Plugins, ModuleDefinition, ProjectRef } from '@openagt/plugins'
 import { runsAlive } from '@openagt/sessions'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import type { AppContext, AppRoute, AppStopping, AttentionArgs, AttentionItem, AttentionRun, UiPlugin } from './plugin.js'
+import { somethingChanged } from './dashboard/kept-reads.js'
+import type { AppChange, AppContext, AppRoute, AppStopping, AttentionArgs, AttentionItem, AttentionRun, AppWatch, UiPlugin } from './plugin.js'
 
 /** What the app says of itself as it starts its modules ({@link AppContext}). */
 export interface AppStart {
@@ -62,6 +63,12 @@ export interface App {
   runs(project: ProjectRef | undefined): Promise<RunsRead>
   /** The projects something works in now, by id, each once: what every module on says (`AppWorking`). */
   working(): Promise<string[]>
+  /** When the project was last active, ISO: the latest the modules on say (`AppLastActive`). */
+  lastActive(project: ProjectRef): Promise<string | undefined>
+  /** Tell `listener` each change the modules say (`AppContext.changed`), until the answer is called: a page is open, so the modules watch (`AppWatching`). */
+  follow(listener: (change: AppChange) => void): () => void
+  /** A call that may have changed something was done in the project, by its id: the modules that watch look there now. */
+  acted(projectId: string): void
   /**
    * The app started: each module on starts its own work, its signal aborting when the app stops.
    * From then on, a plugin kept per person or per computer starts when it is switched on, and
@@ -95,6 +102,10 @@ export function createApp(plugins: Plugins, opts: AppOptions = {}): App {
   const { report, settings } = plugins
 
   let app: AppStart | undefined
+  /** Who is told each change. */
+  const listeners = new Set<(change: AppChange) => void>()
+  /** What the modules watch, while someone is told. */
+  let watches: Promise<AppWatch[]> | undefined
   /** The modules started, in the order they were, each with what aborts its signal. */
   const live = new Map<UiModule, AbortController>()
   const contextOf = (module: UiModule): AppContext => ({
@@ -110,7 +121,21 @@ export function createApp(plugins: Plugins, opts: AppOptions = {}): App {
     },
     ...(app !== undefined ? { url: app.url } : {}),
     plugins,
+    changed(change) {
+      somethingChanged()
+      for (const listener of [...listeners]) listener(change)
+    },
   })
+  const watch = async (): Promise<AppWatch[]> =>
+    (await plugins.on<UiPlugin>()).flatMap(module => {
+      try {
+        const own = module.ui?.watching?.(contextOf(module))
+        return own ? [own] : []
+      } catch (error) {
+        report(module.name, 'ui.watching', error)
+        return []
+      }
+    })
 
   /** The modules on where the plugin `name` came on are told. */
   const cameOn = async (name: string, project?: ProjectRef): Promise<void> => {
@@ -247,6 +272,34 @@ export function createApp(plugins: Plugins, opts: AppOptions = {}): App {
         }),
       )
       return [...new Set(said.flat())]
+    },
+    async lastActive(project) {
+      const said = await Promise.all(
+        (await plugins.on<UiPlugin>(project)).map(async module => {
+          try {
+            return await module.ui?.lastActive?.(project, contextOf(module))
+          } catch (error) {
+            report(module.name, 'ui.lastActive', error)
+            return undefined
+          }
+        }),
+      )
+      // ISO timestamps sort chronologically.
+      return said.filter(at => at !== undefined).sort().at(-1)
+    },
+    follow(listener) {
+      // Its own entry, so one listener given twice is told twice and stopped once each.
+      const own = (change: AppChange): void => listener(change)
+      listeners.add(own)
+      watches ??= watch()
+      return () => {
+        if (!listeners.delete(own) || listeners.size > 0) return
+        void watches?.then(all => all.forEach(one => one.stop()))
+        watches = undefined
+      }
+    },
+    acted(projectId) {
+      void watches?.then(all => all.forEach(one => one.look(projectId)))
     },
     async started(start) {
       app = start

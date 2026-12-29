@@ -6,7 +6,6 @@
 import { fakePlugins, memorySettings } from '@openagt/plugins/testing'
 import { sessionsOf } from '@openagt/sessions'
 import { distributionApp } from './distribution-app.js'
-import { watchRuns } from './dashboard/runs-watch.js'
 import type { DashboardContext, RpcCall } from './dashboard-rpc/context.js'
 import { callRpc, RPCS } from './dashboard-rpc/index.js'
 import { callModule } from './dashboard-rpc/module-calls.js'
@@ -24,12 +23,10 @@ export type DashboardCalls = { readonly [K in keyof typeof RPCS]: RpcCall<(typeo
  * preferences this computer keeps, no update of OpenAgent and nothing said of any project.
  */
 export async function dashboardCalls(): Promise<DashboardCalls> {
-  const { plugins } = await distributionApp()
-  const sessions = sessionsOf(plugins)
+  const app = await distributionApp()
   const context: DashboardContext = {
-    plugins,
-    sessions,
-    runsWatch: watchRuns(sessions),
+    app,
+    sessions: sessionsOf(app.plugins),
     startedIn: () => undefined,
     preferences: registryPreferencesStore(),
     openAgentUpdate: null,
@@ -47,7 +44,7 @@ export async function dashboardCalls(): Promise<DashboardCalls> {
  * aborted and no module that gives anything, unless `given` says otherwise.
  */
 export function fakeApp(given: Partial<AppContext> = {}): AppContext {
-  return { projects: async () => [], settings: memorySettings(), signal: new AbortController().signal, plugins: fakePlugins(), ...given }
+  return { projects: async () => [], settings: memorySettings(), signal: new AbortController().signal, plugins: fakePlugins(), changed: () => {}, ...given }
 }
 
 /**

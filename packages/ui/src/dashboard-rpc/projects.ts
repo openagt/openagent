@@ -1,14 +1,14 @@
-import { contextProjects, contextRuns, resolveAgentPath, resolveProjectPath, type DashboardContext } from './context.js'
+import { contextProjects, resolveAgentPath, resolveProjectPath, type DashboardContext } from './context.js'
 import { openInApp, type OpenResult, type OpenTarget } from '../dashboard/open-in-app.js'
 import type { Preferences } from '../registry.js'
 import { openagentVersion } from '../version.js'
-import { lastActivityOf, type ProjectSummary } from '../dashboard/projects.js'
+import type { ProjectSummary } from '../dashboard/projects.js'
 import type { StartedInResult } from '../dashboard/types.js'
 
 // The Projects sidebar behind the new dashboard (#405): the list of projects `projects`
 // keeps (`PROJECTS`) — id, path, name, last activity.
 //
-// Each project also carries when it was last active, read from its runs here and nowhere else a
+// Each project also carries when it was last active, as the modules say it (`ui.lastActive`), here and nowhere else a
 // project is looked up; what the person has to fix there (#1500), what the modules on in it
 // say needs setting up; and what they note
 // under its name where nothing is wrong: that it is not activated, say. Both ride this list rather than a read of their own because the
@@ -17,7 +17,7 @@ import type { StartedInResult } from '../dashboard/types.js'
 export async function onProjects(ctx: DashboardContext): Promise<ProjectSummary[]> {
   return Promise.all(
     (await contextProjects().list()).map(async project => {
-      const [{ errors, notes }, lastActivityAt] = await Promise.all([ctx.projectState(project), contextRuns(ctx, project).then(lastActivityOf, () => undefined)])
+      const [{ errors, notes }, lastActivityAt] = await Promise.all([ctx.projectState(project), ctx.app.lastActive({ id: project.id, name: project.name, dir: project.path })])
       return { ...project, ...(lastActivityAt !== undefined ? { lastActivityAt } : {}), ...(errors.length > 0 ? { errors } : {}), ...(notes.length > 0 ? { notes } : {}) }
     }),
   )

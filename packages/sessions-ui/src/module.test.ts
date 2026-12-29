@@ -5,11 +5,13 @@ import { stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { isPidAlive } from '@openagt/agent-driver'
-import { createPlugins } from '@openagt/plugins'
+import { createPlugins, defineModule } from '@openagt/plugins'
 import { memoryStore } from '@openagt/local-data/testing'
 import { sessionsHome } from '@openagt/local-data'
 import { acquireRunLock, releaseRunLock, runStderrPath } from '@openagt/sessions'
 import { removeRepo, testRepo } from '@openagt/sessions/testing'
+import type { SessionPlugin } from '@openagt/sessions/plugin'
+import type { AppChange } from '@openagt/ui/plugin'
 import type { SkillArgs } from '@openagt/skills/plugin'
 import { fakeApp } from '@openagt/ui/testing'
 import sessionsUi from './module.js'
@@ -64,4 +66,17 @@ test('an update leaves the runs at work: only a service that stops pauses them (
   } finally {
     run.kill()
   }
+})
+
+test('a pull request that moved is said to the pages, whether or not one is open, until the app stops (#2619 waited 15 s)', async () => {
+  const listeners = new Set<() => void>()
+  const requests = { read: () => [], onMoved: (listener: () => void) => (listeners.add(listener), () => void listeners.delete(listener)) }
+  const told: AppChange[] = []
+  const stop = new AbortController()
+  const app = fakeApp({ signal: stop.signal, changed: change => void told.push(change), plugins: createPlugins([{ module: defineModule<SessionPlugin>({ name: 'fake-host', sessions: { requests } }) }], { store: memoryStore() }) })
+  await sessionsUi.ui.lifecycle!.started!(app)
+  listeners.forEach(moved => moved())
+  assert.deepEqual(told, [{ kind: 'prs' }])
+  stop.abort()
+  assert.equal(listeners.size, 0)
 })

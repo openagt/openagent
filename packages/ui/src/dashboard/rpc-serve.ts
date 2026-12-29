@@ -4,7 +4,7 @@ import { hostnameFromHostHeader, isLoopbackHost } from '../loopback-host.js'
 import { certificateNames } from '@openagt/local-data/secure-address'
 import type { DashboardContext } from '../dashboard-rpc/context.js'
 import { RPC_HANDLERS, callRpc } from '../dashboard-rpc/index.js'
-import { followRunsChanged } from '../dashboard-rpc/runs-changed.js'
+import { followChanges } from '../dashboard-rpc/changes.js'
 import { callModule } from '../dashboard-rpc/module-calls.js'
 import { errorMessage } from '../error-message.js'
 import { BATCH_MOST, RPC_BATCH, batchLine } from '../rpc-batch.js'
@@ -110,7 +110,7 @@ function sendJson(req: IncomingMessage, res: ServerResponse, status: number, bod
 }
 
 /**
- * Tell the page each time the runs of a project change (runs-changed.ts), as Server-Sent Events,
+ * Tell the page each time what it shows changes (changes.ts), as Server-Sent Events,
  * until it goes away: it reads them again at once. A
  * comment line now and then keeps whatever passes the page's request on from taking it for idle.
  */
@@ -123,7 +123,7 @@ function serveChangesStream(ctx: DashboardContext, req: IncomingMessage, res: Se
   })
   // Said at once: the page knows it is told from here on.
   res.write(': listening\n\n')
-  const stop = followRunsChanged(ctx, change => void res.write(`data: ${JSON.stringify(change)}\n\n`))
+  const stop = followChanges(ctx.app, change => void res.write(`data: ${JSON.stringify(change)}\n\n`))
   const alive = setInterval(() => void res.write(': still\n\n'), STREAM_ALIVE_MS)
   const finish = (): void => {
     clearInterval(alive)

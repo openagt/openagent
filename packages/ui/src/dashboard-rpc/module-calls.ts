@@ -24,7 +24,7 @@ export async function callModule(ctx: DashboardContext, projectId: string | null
   const found = await projectModule(projectId, pkg)
   if (!found.ok) return found
   // What a module does may start a session of the project, or end one: the pages that list them are told at once.
-  return callModuleFunction(found.server, name, found.host, input, { changed: () => ctx.runsWatch.poke(found.host.root) })
+  return callModuleFunction(found.server, name, found.host, input, { changed: () => ctx.app.acted(projectId) })
 }
 
 /**

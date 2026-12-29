@@ -10,13 +10,11 @@ import { distributionApp } from './distribution-app.js'
 import { readCallersWith, teamPath } from '@openagt/team'
 import { sessionsHome } from '@openagt/local-data'
 import type { Plugins } from '@openagt/plugins'
-import { onRequestMoved, sessionsOf } from '@openagt/sessions'
-import { somethingChanged } from './dashboard/kept-reads.js'
+import { sessionsOf } from '@openagt/sessions'
 import { readSecureAddress, SECURE_PORT, type SecureAddress } from '@openagt/local-data/secure-address'
 import type { StartedProject } from './dashboard/types.js'
 import { pageCallers, teamGate } from './team/team-gate.js'
 import type { DashboardContext } from './dashboard-rpc/context.js'
-import { watchRuns } from './dashboard/runs-watch.js'
 import { readAhead } from './dashboard-rpc/read-ahead.js'
 import { teamPreferencesStore } from './team/preferences.js'
 import { currentCaller } from './team/caller.js'
@@ -124,13 +122,10 @@ export async function runDaemon(opts: RunDaemonOptions): Promise<DaemonEnd> {
   const restart = new AbortController()
   const openAgentUpdate = updaterOf(env, opts.updates, () => restart.abort())
   const team = teamStore(teamPath(env))
-  // A pull request that moved is a change, whether or not a page is open to be told of it.
-  const stopRequests = onRequestMoved(app.plugins, somethingChanged)
   const context: DashboardContext = {
     startedIn: runtime.onStartedIn,
-    plugins: app.plugins,
+    app,
     sessions,
-    runsWatch: watchRuns(sessions),
     // Each person's own, on a machine shared by a team (team/preferences.ts).
     preferences: teamPreferencesStore(env),
     openAgentUpdate,
@@ -201,7 +196,6 @@ export async function runDaemon(opts: RunDaemonOptions): Promise<DaemonEnd> {
     }
     step(pausing ? "the modules' own work, the runs pausing" : "the modules' own work")
     lifecycle.abort()
-    stopRequests()
     await app.stopping({ pause: pausing })
     if (pausing) return
     // The dashboard goes first after it: the port is free again, and an open tab sees the
