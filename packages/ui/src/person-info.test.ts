@@ -2,7 +2,7 @@ import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { PERSON } from '@openagt/local-data'
-import { SETTINGS_FILE, settingsIn } from '@openagt/hooks'
+import { SETTINGS_FILE, settingsIn } from '@openagt/plugins'
 import { memoryStore } from '@openagt/local-data/testing'
 import { isPersonName, PERSON_INFO } from './person-info.js'
 

@@ -1,11 +1,11 @@
 {
-  "name": "@openagt/hooks",
-  "description": "What OpenAgent's modules share: what a module is, the loader that says which are on, and how a package defines a setting and reads it. What a module gives a package is that package's to say, in its own ./plugin entry. No features of its own.",
+  "name": "@openagt/plugins",
+  "description": "OpenAgent's plugins: what a module is (a plugin is one that a person switches on or off), the loader that says which are on, and how a package defines a setting and reads it. What a module gives a package is that package's to say, in its own ./plugin entry.",
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/openagt/openagent.git",
-    "directory": "packages/hooks"
+    "directory": "packages/plugins"
   },
   "type": "module",
   "engines": {

@@ -76,9 +76,9 @@ importers:
       '@openagt/agent-driver':
         specifier: workspace:*
         version: link:../agent-driver/core
-      '@openagt/hooks':
+      '@openagt/plugins':
         specifier: workspace:*
-        version: link:../hooks
+        version: link:../plugins
       '@openagt/sessions':
         specifier: workspace:*
         version: link:../sessions
@@ -137,9 +137,9 @@ importers:
       '@openagt/command':
         specifier: workspace:*
         version: link:../command
-      '@openagt/hooks':
+      '@openagt/plugins':
         specifier: workspace:*
-        version: link:../hooks
+        version: link:../plugins
       '@openagt/skills':
         specifier: workspace:*
         version: link:../skills
@@ -238,9 +238,6 @@ importers:
       '@openagt/github-ui':
         specifier: workspace:*
         version: link:../github-ui
-      '@openagt/hooks':
-        specifier: workspace:*
-        version: link:../hooks
       '@openagt/install':
         specifier: workspace:*
         version: link:../install
@@ -253,6 +250,9 @@ importers:
       '@openagt/notifications-command':
         specifier: workspace:*
         version: link:../notifications-command
+      '@openagt/plugins':
+        specifier: workspace:*
+        version: link:../plugins
       '@openagt/profiles':
         specifier: workspace:*
         version: link:../profiles
@@ -359,12 +359,12 @@ importers:
       '@openagt/github':
         specifier: workspace:*
         version: link:../github
-      '@openagt/hooks':
-        specifier: workspace:*
-        version: link:../hooks
       '@openagt/local-data':
         specifier: workspace:*
         version: link:../local-data
+      '@openagt/plugins':
+        specifier: workspace:*
+        version: link:../plugins
       '@openagt/projects':
         specifier: workspace:*
         version: link:../projects
@@ -438,9 +438,9 @@ importers:
       '@openagt/command':
         specifier: workspace:*
         version: link:../command
-      '@openagt/hooks':
+      '@openagt/plugins':
         specifier: workspace:*
-        version: link:../hooks
+        version: link:../plugins
       '@openagt/skills':
         specifier: workspace:*
         version: link:../skills
@@ -454,9 +454,9 @@ importers:
 
   packages/discover:
     dependencies:
-      '@openagt/hooks':
+      '@openagt/plugins':
         specifier: workspace:*
-        version: link:../hooks
+        version: link:../plugins
       '@openagt/ui':
         specifier: workspace:*
         version: link:../ui
@@ -521,12 +521,12 @@ importers:
       '@openagt/git':
         specifier: workspace:*
         version: link:../git
-      '@openagt/hooks':
-        specifier: workspace:*
-        version: link:../hooks
       '@openagt/local-data':
         specifier: workspace:*
         version: link:../local-data
+      '@openagt/plugins':
+        specifier: workspace:*
+        version: link:../plugins
     devDependencies:
       '@types/node':
         specifier: ^20.0.0
@@ -543,12 +543,12 @@ importers:
       '@openagt/git-branches':
         specifier: workspace:*
         version: link:../git-branches
-      '@openagt/hooks':
-        specifier: workspace:*
-        version: link:../hooks
       '@openagt/local-data':
         specifier: workspace:*
         version: link:../local-data
+      '@openagt/plugins':
+        specifier: workspace:*
+        version: link:../plugins
       '@openagt/sessions':
         specifier: workspace:*
         version: link:../sessions
@@ -610,12 +610,12 @@ importers:
       '@openagt/git-branches':
         specifier: workspace:*
         version: link:../git-branches
-      '@openagt/hooks':
-        specifier: workspace:*
-        version: link:../hooks
       '@openagt/local-data':
         specifier: workspace:*
         version: link:../local-data
+      '@openagt/plugins':
+        specifier: workspace:*
+        version: link:../plugins
       '@openagt/projects':
         specifier: workspace:*
         version: link:../projects
@@ -650,12 +650,12 @@ importers:
       '@openagt/github':
         specifier: workspace:*
         version: link:../github
-      '@openagt/hooks':
-        specifier: workspace:*
-        version: link:../hooks
       '@openagt/local-data':
         specifier: workspace:*
         version: link:../local-data
+      '@openagt/plugins':
+        specifier: workspace:*
+        version: link:../plugins
       '@openagt/projects':
         specifier: workspace:*
         version: link:../projects
@@ -729,12 +729,12 @@ importers:
       '@openagt/github':
         specifier: workspace:*
         version: link:../github
-      '@openagt/hooks':
-        specifier: workspace:*
-        version: link:../hooks
       '@openagt/local-data':
         specifier: workspace:*
         version: link:../local-data
+      '@openagt/plugins':
+        specifier: workspace:*
+        version: link:../plugins
       '@openagt/projects':
         specifier: workspace:*
         version: link:../projects
@@ -794,22 +794,6 @@ importers:
         specifier: ^4.1.10
         version: 4.1.10(@types/node@20.19.43)(jsdom@29.1.1)(vite@8.1.4(@types/node@20.19.43)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.22.4)(yaml@2.9.0))
 
-  packages/hooks:
-    dependencies:
-      '@openagt/local-data':
-        specifier: workspace:*
-        version: link:../local-data
-      '@openagt/team':
-        specifier: workspace:*
-        version: link:../team
-    devDependencies:
-      '@types/node':
-        specifier: ^20.0.0
-        version: 20.19.43
-      typescript:
-        specifier: ^7.0.2
-        version: 7.0.2
-
   packages/install:
     dependencies:
       '@openagt/command':
@@ -859,12 +843,12 @@ importers:
       '@openagt/github':
         specifier: workspace:*
         version: link:../github
-      '@openagt/hooks':
-        specifier: workspace:*
-        version: link:../hooks
       '@openagt/local-data':
         specifier: workspace:*
         version: link:../local-data
+      '@openagt/plugins':
+        specifier: workspace:*
+        version: link:../plugins
       '@openagt/sessions':
         specifier: workspace:*
         version: link:../sessions
@@ -929,9 +913,9 @@ importers:
 
   packages/notifications-browser:
     dependencies:
-      '@openagt/hooks':
+      '@openagt/plugins':
         specifier: workspace:*
-        version: link:../hooks
+        version: link:../plugins
       '@openagt/ui':
         specifier: workspace:*
         version: link:../ui
@@ -984,9 +968,9 @@ importers:
 
   packages/notifications-command:
     dependencies:
-      '@openagt/hooks':
+      '@openagt/plugins':
         specifier: workspace:*
-        version: link:../hooks
+        version: link:../plugins
       '@openagt/sessions':
         specifier: workspace:*
         version: link:../sessions
@@ -1083,11 +1067,27 @@ importers:
         specifier: ^8.0.0
         version: 8.1.4(@types/node@20.19.43)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.22.4)(yaml@2.9.0)
 
+  packages/plugins:
+    dependencies:
+      '@openagt/local-data':
+        specifier: workspace:*
+        version: link:../local-data
+      '@openagt/team':
+        specifier: workspace:*
+        version: link:../team
+    devDependencies:
+      '@types/node':
+        specifier: ^20.0.0
+        version: 20.19.43
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+
   packages/profiles:
     dependencies:
-      '@openagt/hooks':
+      '@openagt/plugins':
         specifier: workspace:*
-        version: link:../hooks
+        version: link:../plugins
       '@openagt/sessions':
         specifier: workspace:*
         version: link:../sessions
@@ -1149,12 +1149,12 @@ importers:
       '@openagt/git-branches':
         specifier: workspace:*
         version: link:../git-branches
-      '@openagt/hooks':
-        specifier: workspace:*
-        version: link:../hooks
       '@openagt/local-data':
         specifier: workspace:*
         version: link:../local-data
+      '@openagt/plugins':
+        specifier: workspace:*
+        version: link:../plugins
     devDependencies:
       '@types/node':
         specifier: ^20.0.0
@@ -1171,9 +1171,9 @@ importers:
       '@openagt/git-branches':
         specifier: workspace:*
         version: link:../git-branches
-      '@openagt/hooks':
+      '@openagt/plugins':
         specifier: workspace:*
-        version: link:../hooks
+        version: link:../plugins
       '@openagt/projects':
         specifier: workspace:*
         version: link:../projects
@@ -1238,9 +1238,9 @@ importers:
       '@openagt/git-branches':
         specifier: workspace:*
         version: link:../git-branches
-      '@openagt/hooks':
+      '@openagt/plugins':
         specifier: workspace:*
-        version: link:../hooks
+        version: link:../plugins
       '@openagt/team':
         specifier: workspace:*
         version: link:../team
@@ -1305,12 +1305,12 @@ importers:
       '@openagt/git-branches':
         specifier: workspace:*
         version: link:../git-branches
-      '@openagt/hooks':
-        specifier: workspace:*
-        version: link:../hooks
       '@openagt/install':
         specifier: workspace:*
         version: link:../install
+      '@openagt/plugins':
+        specifier: workspace:*
+        version: link:../plugins
       '@openagt/sessions':
         specifier: workspace:*
         version: link:../sessions
@@ -1366,9 +1366,9 @@ importers:
 
   packages/saved-prompts:
     dependencies:
-      '@openagt/hooks':
+      '@openagt/plugins':
         specifier: workspace:*
-        version: link:../hooks
+        version: link:../plugins
       '@openagt/ui':
         specifier: workspace:*
         version: link:../ui
@@ -1433,12 +1433,12 @@ importers:
       '@openagt/github':
         specifier: workspace:*
         version: link:../github
-      '@openagt/hooks':
-        specifier: workspace:*
-        version: link:../hooks
       '@openagt/local-data':
         specifier: workspace:*
         version: link:../local-data
+      '@openagt/plugins':
+        specifier: workspace:*
+        version: link:../plugins
       '@openagt/projects':
         specifier: workspace:*
         version: link:../projects
@@ -1527,12 +1527,12 @@ importers:
       '@openagt/github':
         specifier: workspace:*
         version: link:../github
-      '@openagt/hooks':
-        specifier: workspace:*
-        version: link:../hooks
       '@openagt/local-data':
         specifier: workspace:*
         version: link:../local-data
+      '@openagt/plugins':
+        specifier: workspace:*
+        version: link:../plugins
       '@openagt/projects':
         specifier: workspace:*
         version: link:../projects
@@ -1567,12 +1567,12 @@ importers:
       '@openagt/github':
         specifier: workspace:*
         version: link:../github
-      '@openagt/hooks':
-        specifier: workspace:*
-        version: link:../hooks
       '@openagt/local-data':
         specifier: workspace:*
         version: link:../local-data
+      '@openagt/plugins':
+        specifier: workspace:*
+        version: link:../plugins
       '@openagt/projects':
         specifier: workspace:*
         version: link:../projects
@@ -1673,12 +1673,12 @@ importers:
       '@openagt/git-branches':
         specifier: workspace:*
         version: link:../git-branches
-      '@openagt/hooks':
-        specifier: workspace:*
-        version: link:../hooks
       '@openagt/local-data':
         specifier: workspace:*
         version: link:../local-data
+      '@openagt/plugins':
+        specifier: workspace:*
+        version: link:../plugins
       yaml:
         specifier: ^2.5.0
         version: 2.9.0
@@ -1698,9 +1698,9 @@ importers:
       '@openagt/git-branches':
         specifier: workspace:*
         version: link:../git-branches
-      '@openagt/hooks':
+      '@openagt/plugins':
         specifier: workspace:*
-        version: link:../hooks
+        version: link:../plugins
       '@openagt/sessions':
         specifier: workspace:*
         version: link:../sessions
@@ -1780,12 +1780,12 @@ importers:
       '@openagt/github':
         specifier: workspace:*
         version: link:../github
-      '@openagt/hooks':
-        specifier: workspace:*
-        version: link:../hooks
       '@openagt/local-data':
         specifier: workspace:*
         version: link:../local-data
+      '@openagt/plugins':
+        specifier: workspace:*
+        version: link:../plugins
       '@openagt/projects':
         specifier: workspace:*
         version: link:../projects
@@ -1871,12 +1871,12 @@ importers:
       '@openagt/github':
         specifier: workspace:*
         version: link:../github
-      '@openagt/hooks':
-        specifier: workspace:*
-        version: link:../hooks
       '@openagt/local-data':
         specifier: workspace:*
         version: link:../local-data
+      '@openagt/plugins':
+        specifier: workspace:*
+        version: link:../plugins
       '@openagt/projects':
         specifier: workspace:*
         version: link:../projects
@@ -2081,9 +2081,9 @@ importers:
         specifier: workspace:*
         version: link:../ui
     devDependencies:
-      '@openagt/hooks':
+      '@openagt/plugins':
         specifier: workspace:*
-        version: link:../hooks
+        version: link:../plugins
       '@openagt/sessions':
         specifier: workspace:*
         version: link:../sessions
@@ -2145,9 +2145,9 @@ importers:
         specifier: workspace:*
         version: link:../ui
     devDependencies:
-      '@openagt/hooks':
+      '@openagt/plugins':
         specifier: workspace:*
-        version: link:../hooks
+        version: link:../plugins
       '@openagt/sessions':
         specifier: workspace:*
         version: link:../sessions
@@ -2248,9 +2248,9 @@ importers:
 
   packages/ui-renderer-mermaid:
     dependencies:
-      '@openagt/hooks':
+      '@openagt/plugins':
         specifier: workspace:*
-        version: link:../hooks
+        version: link:../plugins
       '@openagt/ui':
         specifier: workspace:*
         version: link:../ui
@@ -2315,9 +2315,9 @@ importers:
       '@openagt/agent-driver-codex':
         specifier: workspace:*
         version: link:../agent-driver/codex
-      '@openagt/hooks':
+      '@openagt/plugins':
         specifier: workspace:*
-        version: link:../hooks
+        version: link:../plugins
       '@openagt/scheduled-agents':
         specifier: workspace:*
         version: link:../scheduled-agents

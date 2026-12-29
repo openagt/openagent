@@ -25,7 +25,7 @@ export type JoinedDashboard =
 export async function joinRunningDashboard(port: number, folder: string | undefined, env: NodeJS.ProcessEnv = process.env): Promise<JoinedDashboard> {
   const url = `http://127.0.0.1:${port}`
   // Asked first with no folder, which a dashboard answers at once, so a program that holds the port
-  // and never answers is given up on; adding a folder runs its open hooks, however long they take.
+  // and never answers is given up on; adding a folder starts the plugins' work in it, however long that takes.
   // In Team mode the dashboard lets a program of this computer's by with the team file's key.
   const team = await readTeam(teamPath(env))
   const key = team.on ? team.localKey : undefined

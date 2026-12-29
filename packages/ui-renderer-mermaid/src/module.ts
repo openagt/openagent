@@ -1,4 +1,4 @@
-import { defineModule } from '@openagt/hooks'
+import { defineModule } from '@openagt/plugins'
 
 /**
  * ui-renderer-mermaid, a plugin kept per person (#2394: a heavy dependency, so opt-in): a mermaid

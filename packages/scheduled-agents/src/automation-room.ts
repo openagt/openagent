@@ -1,4 +1,4 @@
-import type { Hooks } from '@openagt/hooks'
+import type { Plugins } from '@openagt/plugins'
 import { errorMessage } from '@openagt/git-branches'
 import type { AutomationLimitArgs, AutomationRoom, ScheduledAgentsPlugin } from './plugin.js'
 
@@ -7,15 +7,15 @@ import type { AutomationLimitArgs, AutomationRoom, ScheduledAgentsPlugin } from 
  * answers, in the distribution's order: the first that holds it back says why, else the first account
  * one names; with none, wherever runs go. One that throws holds it back: the run may be past its line.
  */
-export async function automationRoom(hooks: Hooks, args: Omit<AutomationLimitArgs, 'settings'>): Promise<AutomationRoom> {
+export async function automationRoom(plugins: Plugins, args: Omit<AutomationLimitArgs, 'settings'>): Promise<AutomationRoom> {
   let account: string | undefined
-  for (const module of await hooks.on<ScheduledAgentsPlugin>()) {
+  for (const module of await plugins.on<ScheduledAgentsPlugin>()) {
     try {
-      const room = (await module['scheduled-agents']?.automationLimit?.({ ...args, settings: hooks.settings })) ?? {}
+      const room = (await module['scheduled-agents']?.automationLimit?.({ ...args, settings: plugins.settings })) ?? {}
       if ('reason' in room) return room
       account ??= room.account
     } catch (error) {
-      hooks.report(module.name, 'scheduled-agents.automationLimit', error)
+      plugins.report(module.name, 'scheduled-agents.automationLimit', error)
       return { reason: `${module.name} could not tell: ${errorMessage(error)}` }
     }
   }

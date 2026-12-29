@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url'
 import { codingAgent } from '../agents.js'
 import { findRun } from '../record-store.js'
 import { CALLER_ENV, callerEnv, readTeam, teamPath, withRoleNow, type TeamCaller } from '@openagt/team'
-import { createHooks, DISTRIBUTION_ENV, loadHandedDown, type DistributionEntry } from '@openagt/hooks'
+import { createPlugins, DISTRIBUTION_ENV, loadHandedDown, type DistributionEntry } from '@openagt/plugins'
 import type { ContextPick, RunOptions } from '../run-options.js'
 import type { Profile } from '../profiles.js'
 import { readPersonal } from './config.js'
@@ -344,7 +344,7 @@ export async function runProject(repo: string, opts: ProjectRun, deps: Partial<P
   const agent = await codingAgent(driver, modules)
   const setup = await readPersonal(repo, log)
   // The profile the run is on, as the person's store keeps it: its options are the run's where the session picked none.
-  const profile = await runProfile(rest.profile, createHooks(modules).settings, log)
+  const profile = await runProfile(rest.profile, createPlugins(modules).settings, log)
   const accounts = accountsOn(profile, agent)
   const first = accountOn(profile, agent)
   // Kept on the run's mark from here on, as the session's own picks are: a profile changed since changes neither on a resume.
@@ -396,7 +396,7 @@ export async function resumeProject(
   const startedFor = previous?.startedFor && withRoleNow(await readTeam(teamPath(process.env)), previous.startedFor)
   if (startedFor) Object.assign(process.env, callerEnv(startedFor))
   // The profile the record names, as it stands now: its accounts on this computer. The session's picks are the record's (`run.ts` optionsOf).
-  const profile = await runProfile(previous?.profile, createHooks(modules).settings, log)
+  const profile = await runProfile(previous?.profile, createPlugins(modules).settings, log)
   const accounts = accountsOn(profile, agent)
   // It goes on with the account it was on, else the one its profile starts on.
   const first = card?.account ?? accountOn(profile, agent)
@@ -425,7 +425,7 @@ export async function resumeProject(
 
 /**
  * The modules a run of this process goes through: those of the distribution that started it, which
- * hands itself down to every process it starts (`@openagt/hooks`' {@link DISTRIBUTION_ENV}). A run
+ * hands itself down to every process it starts (`@openagt/plugins`' {@link DISTRIBUTION_ENV}). A run
  * started with none handed down is refused before anything is written: without its distribution's
  * modules a run has no checkout to work in.
  */

@@ -1,4 +1,4 @@
-import { defineSetting } from '@openagt/hooks'
+import { defineSetting } from '@openagt/plugins'
 
 /** How long the person's command may be. */
 export const COMMAND_MAX = 4000

@@ -3,7 +3,7 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { PROFILES } from './profiles-setting.js'
 import type { Profile, ProfileOptions } from './profiles.js'
-import { memorySettings } from '@openagt/hooks/testing'
+import { memorySettings } from '@openagt/plugins/testing'
 import { defaultFirst, defaultsFor, profileAgent, renameInProfiles } from './profile-agent.js'
 import { testLogins } from './accounts/test-logins.js'
 

@@ -1,7 +1,7 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { createHooks, type HandlerError, type ProjectRef } from '@openagt/hooks'
+import { createPlugins, type PluginError, type ProjectRef } from '@openagt/plugins'
 import { memoryStore } from '@openagt/local-data/testing'
 import { skillsOf, type RunSkills } from './plugin.js'
 
@@ -14,9 +14,9 @@ const P2: ProjectRef = { id: 'p2', name: 'Two', dir: '/projects/two' }
 const giving = (name: string, skills: RunSkills, plugin = false) => ({ module: { name, ...(plugin ? { plugin: { scope: 'project' as const } } : {}), skills: { runSkills: skills } } })
 
 test("a session gets every core module's skills, and those of the plugins on for it; a clean-up asks every module's", async () => {
-  const hooks = createHooks([giving('github', () => [{ name: 'github', dir: '/skills/github', command: 'github' }]), giving('browser', async () => [{ name: 'browser', dir: '/skills/browser' }], true)], { store: memoryStore() })
-  await hooks.setEnabled('browser', true, P1)
-  const names = async (...asked: Parameters<typeof skillsOf> extends [unknown, ...infer Rest] ? Rest : never) => (await skillsOf(hooks, ...asked)).map(skill => `${skill.module}: ${skill.name}`)
+  const plugins = createPlugins([giving('github', () => [{ name: 'github', dir: '/skills/github', command: 'github' }]), giving('browser', async () => [{ name: 'browser', dir: '/skills/browser' }], true)], { store: memoryStore() })
+  await plugins.setEnabled('browser', true, P1)
+  const names = async (...asked: Parameters<typeof skillsOf> extends [unknown, ...infer Rest] ? Rest : never) => (await skillsOf(plugins, ...asked)).map(skill => `${skill.module}: ${skill.name}`)
   assert.deepEqual(await names({ project: P1 }), ['github: github', 'browser: browser'])
   assert.deepEqual(await names({ project: P1, options: { plugins: { without: ['browser', 'github'] } } }), ['github: github'], 'a core module is never left out')
   assert.deepEqual(await names({ project: P2 }), ['github: github'])
@@ -26,8 +26,8 @@ test("a session gets every core module's skills, and those of the plugins on for
 
 test('a second skill of one name is left out and told; a module that throws is told, and the others are still asked', async () => {
   const said: string[] = []
-  const onError = ({ module, hook, error }: HandlerError) => void said.push(`${module} ${hook}: ${(error as Error).message}`)
-  const hooks = createHooks(
+  const onError = ({ module, call, error }: PluginError) => void said.push(`${module} ${call}: ${(error as Error).message}`)
+  const plugins = createPlugins(
     [
       giving('first', () => [{ name: 'shared', dir: '/a' }]),
       giving('broken', () => {
@@ -37,6 +37,6 @@ test('a second skill of one name is left out and told; a module that throws is t
     ],
     { store: memoryStore(), onError },
   )
-  assert.deepEqual(await skillsOf(hooks, {}), [{ name: 'shared', dir: '/a', module: 'first' }, { name: 'own', dir: '/c', module: 'copycat' }])
+  assert.deepEqual(await skillsOf(plugins, {}), [{ name: 'shared', dir: '/a', module: 'first' }, { name: 'own', dir: '/c', module: 'copycat' }])
   assert.deepEqual(said, ['broken skills.runSkills: no skills today', 'copycat skills.runSkills: first gives a skill named shared already'])
 })

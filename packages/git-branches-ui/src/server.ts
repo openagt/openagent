@@ -140,10 +140,10 @@ export const push = act(async (host: RpcHost, { agentId, repo }: { agentId: stri
   if ('refused' in ended) return ended.refused
   const at = await workAt(host.root, agentId, ended.run, repo)
   if (at?.branch === undefined) return { ok: false, error: 'This session recorded no branch to push.' }
-  const git = await originGit(at.cwd, gitAccountsOf(host.hooks).git)
+  const git = await originGit(at.cwd, gitAccountsOf(host.plugins).git)
   if (!git) return { ok: false, error: 'OpenAgent has no account to push this branch as: add one in Settings › Accounts.' }
   const act = repo !== undefined ? `${repo}'s branch pushed` : 'Branch pushed'
-  const byHost = await gitAccountsOf(host.hooks).push(at.cwd, at.branch)
+  const byHost = await gitAccountsOf(host.plugins).push(at.cwd, at.branch)
   if (byHost !== undefined) return noted(host, agentId, act, byHost.ok ? { ok: true, said: byHost.fork !== undefined ? `Pushed to ${byHost.fork}.` : 'Pushed.' } : { ok: false, error: `Could not push the branch: ${byHost.error}` })
   const pushed = await pushBranchByName(at.cwd, at.branch, git)
   return noted(host, agentId, act, pushed.ok ? { ok: true, said: 'Pushed.' } : { ok: false, error: `Could not push the branch: ${pushRefusalLine(at.branch, pushed)}` })
@@ -293,7 +293,7 @@ export const startPlaces = read(async (host: RpcHost, _input: object): Promise<S
  * first. `branches` is absent where origin could not be read.
  */
 export const startBranches = read(async (host: RpcHost, _input: object): Promise<{ branches?: string[]; local?: string[] }> => {
-  const git = await originGit(host.root, gitAccountsOf(host.hooks).git)
+  const git = await originGit(host.root, gitAccountsOf(host.plugins).git)
   const [listed, main, own] = await Promise.all([git ? branchesOnOrigin(host.root, git) : undefined, originDefaultBranch(host.root), localBranches(host.root)])
   const branches = listed?.filter(branch => `origin/${branch}` !== main)
   // The folder's own branches that origin lacks: one never pushed is one to start from too.
@@ -326,7 +326,7 @@ export const repoBranches = read(async (host: RpcHost, { folder }: { folder: str
   const top = await checkoutRoot(folder).catch(() => undefined)
   if (top === undefined || (await realpath(top).catch(() => top)) !== (await realpath(folder).catch(() => folder))) return {}
   const main = (await originDefaultBranch(folder).catch(() => undefined))?.slice('origin/'.length)
-  const git = await originGit(folder, gitAccountsOf(host.hooks).git)
+  const git = await originGit(folder, gitAccountsOf(host.plugins).git)
   const listed = git ? await branchesOnOrigin(folder, git) : undefined
   return { ...(main !== undefined ? { main } : {}), ...(listed ? { branches: listed.filter(branch => branch !== main) } : {}) }
 })

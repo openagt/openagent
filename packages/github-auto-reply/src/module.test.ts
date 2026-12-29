@@ -13,7 +13,7 @@ import { EDITED_TEXT, MAYBE_NOT_FOR_YOU } from './replies.js'
 import { USAGE } from './cli.js'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createHooks, type ProjectRef } from '@openagt/hooks'
+import { createPlugins, type ProjectRef } from '@openagt/plugins'
 import type { AppContext } from '@openagt/ui/plugin'
 import { memoryStore } from '@openagt/local-data/testing'
 import { skillsOf } from '@openagt/skills/plugin'
@@ -194,17 +194,17 @@ test("the watcher's start spawns the real agent-runner, which reads its line and
 })
 
 test("#2770: a run woken by the reply row of another project, in its own project where GitHub replies is off, still gets the command and its owed list, to clear what it answers", async () => {
-  const hooks = createHooks([{ module: replies }], { store: memoryStore() })
+  const plugins = createPlugins([{ module: replies }], { store: memoryStore() })
   const app: ProjectRef = { id: 'vike-app', name: 'vike-app', dir: '/projects/vike-app' }
   const id = '2026-12-13T12-30-59-325Z'
-  assert.equal(await hooks.enabled(replies.name, app), false, 'off in its project')
-  assert.deepEqual(await hooks.on(app), [], 'a leg of its own gets nothing of it')
+  assert.equal(await plugins.enabled(replies.name, app), false, 'off in its project')
+  assert.deepEqual(await plugins.on(app), [], 'a leg of its own gets nothing of it')
   // The resume of release-me's reply row names the plugin its skill is: the leg goes with it.
   assert.equal(readRunLine(resumeArgs({ id, text: '/reply', row: 'reply', plugin: replies.name }).slice(1)).values.plugin, 'github-auto-reply')
   const options = withPlugin({}, replies.name)
-  assert.deepEqual((await skillsOf(hooks, { project: app, options })).map(skill => [skill.name, skill.command]), [['reply', 'github-auto-reply']], 'its command on the PATH')
+  assert.deepEqual((await skillsOf(plugins, { project: app, options })).map(skill => [skill.name, skill.command]), [['reply', 'github-auto-reply']], 'its command on the PATH')
   const leg = { id, project: app, options, env: {}, context: [], resume: { text: '/reply' } } as unknown as RunContext
-  for (const module of await hooks.on<SessionPlugin>(app, options)) await module.sessions?.beforeAgent?.(leg)
+  for (const module of await plugins.on<SessionPlugin>(app, options)) await module.sessions?.beforeAgent?.(leg)
   assert.equal(leg.env[OWED_ENV], owedPath(app.dir, id), "its owed list, in its own project's, where the check writes it")
   assert.ok(leg.context.some(part => part.text === BRINGS_COMMENTS), 'told how to clear one')
 })

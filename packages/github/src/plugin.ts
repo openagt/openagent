@@ -1,6 +1,6 @@
 // `@openagt/github/plugin`: what a plugin hears of pull requests with, and says who works on an
 // issue with (#3194). It imports nothing of github's own, so a plugin's module stays quick to load.
-import type { Hooks, ProjectRef } from '@openagt/hooks'
+import type { Plugins, ProjectRef } from '@openagt/plugins'
 
 /** A pull request that merged, as GitHub says it: its number, its address, and its body. */
 export interface MergedPullRequest {
@@ -48,16 +48,16 @@ export interface GithubPlugin {
  * an issue once, by its address in any case, its agents each once, in the distribution's order. One that
  * throws names nobody.
  */
-export async function agentsAssigned(hooks: Hooks, project: ProjectRef): Promise<AssignedAgents[]> {
+export async function agentsAssigned(plugins: Plugins, project: ProjectRef): Promise<AssignedAgents[]> {
   const byIssue = new Map<string, AssignedAgents>()
-  for (const module of await hooks.on<GithubPlugin>(project)) {
+  for (const module of await plugins.on<GithubPlugin>(project)) {
     try {
       for (const { issue, agents } of (await module.github?.issueAssignedAgents?.({ project })) ?? []) {
         const kept = byIssue.get(issue.toLowerCase()) ?? { issue, agents: [] }
         byIssue.set(issue.toLowerCase(), { issue: kept.issue, agents: [...new Set([...kept.agents, ...agents])] })
       }
     } catch (error) {
-      hooks.report(module.name, 'github.issueAssignedAgents', error)
+      plugins.report(module.name, 'github.issueAssignedAgents', error)
     }
   }
   return [...byIssue.values()].filter(({ agents }) => agents.length > 0)

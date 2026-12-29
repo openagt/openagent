@@ -1,7 +1,7 @@
-import { defineSetting } from '@openagt/hooks'
+import { defineSetting } from '@openagt/plugins'
 
 /** Every tip, by its id, in the order the card and the page list them. */
-export const TIPS = ['team', 'agent-account', 'profiles', 'plugins', 'automations', 'repos', 'notifications', 'hooks'] as const
+export const TIPS = ['team', 'agent-account', 'profiles', 'plugins', 'automations', 'repos', 'notifications', 'plugin-api'] as const
 
 export type TipId = (typeof TIPS)[number]
 

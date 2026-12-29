@@ -14,7 +14,7 @@ import { callModule } from './module-calls.js'
 import { provideTestContext } from './test-context.js'
 import { forgetKept } from '../dashboard/kept-reads.js'
 import { installPackages, pagePackage, withDistribution, type TestPackage } from '../test-distribution.js'
-import { distributionHooks, projectRefAt } from '../distribution-hooks.js'
+import { distributionApp, projectRefAt } from '../distribution-app.js'
 
 // The host's capabilities, wired as the daemon wires them (D3); a test that needs other ones wires its own.
 provideTestContext()
@@ -28,7 +28,7 @@ async function project(dir: string): Promise<void> {
 
 /** Switch the plugin `name` on in the project at `dir`, as Settings › Plugins does. */
 async function switchOn(dir: string, name: string): Promise<void> {
-  await (await distributionHooks()).setEnabled(name, true, await projectRefAt(projectId(dir), dir))
+  await (await distributionApp()).plugins.setEnabled(name, true, await projectRefAt(projectId(dir), dir))
 }
 
 /**

@@ -6,7 +6,7 @@ import { projectStateReader } from './project-state.js'
 import { resolveDashboardBundle } from './dashboard/bundle.js'
 import { readySessionsHome } from './sessions-home.js'
 import type { App } from './app.js'
-import { distributionApp } from './distribution-hooks.js'
+import { distributionApp } from './distribution-app.js'
 import { readCallersWith, teamPath } from '@openagt/team'
 import { sessionsHome } from '@openagt/local-data'
 import type { Sessions } from './sessions.js'
@@ -75,7 +75,7 @@ export interface RunDaemonOptions {
   onProject?: (project: StartedProject | undefined) => void
   /** How long the teardown after Ctrl+C may take; default {@link SHUTDOWN_DEADLINE_MS}, {@link PAUSE_DEADLINE_MS} after a SIGTERM. For tests. */
   shutdownDeadlineMs?: number
-  /** The app the dashboard runs, with its modules; its distribution's when unsaid (`distribution-hooks.ts`). For tests. */
+  /** The app the dashboard runs, with its modules; its distribution's when unsaid (`distribution-app.ts`). For tests. */
   app?: App
   /** Where OpenAgent's updates come from; what it is installed as says when unsaid (`update/install.ts`). The demo's are scripted. */
   updates?: UpdateSource
@@ -179,7 +179,7 @@ export async function runDaemon(opts: RunDaemonOptions): Promise<DaemonEnd> {
   const lifecycle = new AbortController()
   await app.started({ signal: lifecycle.signal, url: dashboard.url })
   // It looks for its updates by itself, and with its owner's switch on, updates itself.
-  if (openAgentUpdate) watchUpdates(openAgentUpdate, app.hooks.settings, lifecycle.signal)
+  if (openAgentUpdate) watchUpdates(openAgentUpdate, app.plugins.settings, lifecycle.signal)
 
   const ended = await waitForShutdown(opts.signal, restart.signal)
   // On a SIGTERM, a service's stop, the runs at work pause where they can go on, and go on once OpenAgent is back

@@ -1,6 +1,6 @@
 import { gitAccountsOf, type GitAccounts } from '@openagt/git-branches/plugin'
 import { sessionsHomeOf } from '@openagt/local-data'
-import { createHooks, DISTRIBUTION_ENV, loadHandedDown } from '@openagt/hooks'
+import { createPlugins, DISTRIBUTION_ENV, loadHandedDown } from '@openagt/plugins'
 
 /**
  * The account a run works as at the project's git host, asked before the run starts: of the
@@ -16,7 +16,7 @@ let read: { file: string; accounts: Promise<GitAccounts | undefined> } | undefin
 /** The handed-down distribution's accounts, read once per distribution; none when none was handed down, or it cannot be read. */
 function handedDownAccounts(env: NodeJS.ProcessEnv = process.env): Promise<GitAccounts | undefined> {
   const file = env[DISTRIBUTION_ENV] ?? ''
-  if (read?.file !== file) read = { file, accounts: loadHandedDown(env).then(modules => (modules ? gitAccountsOf(createHooks(modules)) : undefined)).catch(() => undefined) }
+  if (read?.file !== file) read = { file, accounts: loadHandedDown(env).then(modules => (modules ? gitAccountsOf(createPlugins(modules)) : undefined)).catch(() => undefined) }
   return read.accounts
 }
 

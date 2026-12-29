@@ -1,4 +1,4 @@
-import { defineModule } from '@openagt/hooks'
+import { defineModule } from '@openagt/plugins'
 
 /**
  * discover, a plugin kept per person (Rom's #2450): tips on what OpenAgent can do that is easy to

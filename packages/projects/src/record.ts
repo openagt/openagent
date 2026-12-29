@@ -1,5 +1,5 @@
 import { addressOfRemote } from '@openagt/git'
-import { defineSetting } from '@openagt/hooks'
+import { defineSetting } from '@openagt/plugins'
 import { PROJECT_COLORS, PROJECT_DESCRIPTION_MAX, PROJECT_LABEL_MAX, PROJECT_LOGO_MAX, PROJECT_REPOS_MAX, type ProjectColor } from './look.js'
 
 /** One project on this computer's list, as `projects` keeps it. */
@@ -20,7 +20,7 @@ export interface ProjectRecord {
   logo?: string
   /**
    * The repos added beside the project's own in every session of it (Rom: "1 project can have
-   * multiple repos"), by their addresses as the hooks name a repository (`github.com/vikejs/vike`):
+   * multiple repos"), by their addresses as `ProjectRef.remote` has one (`github.com/vikejs/vike`):
    * at most {@link PROJECT_REPOS_MAX}, each once, never the project's own. The agent starts in the
    * project's folder; each of these is a copy in the session's folder, as a repo ticked in the launcher is.
    */
@@ -53,7 +53,7 @@ export function isProjectLogo(value: unknown): value is string {
 
 /**
  * The repos a project adds beside its own, as a list keeps them: each a repository's address as
- * the hooks name one (`github.com/vikejs/vike`, lower case), once, at most {@link PROJECT_REPOS_MAX};
+ * `ProjectRef.remote` has one (`github.com/vikejs/vike`, lower case), once, at most {@link PROJECT_REPOS_MAX};
  * what is no address is left out.
  */
 export function projectReposOf(value: unknown): string[] {

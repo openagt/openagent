@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { nodeGitRunner } from '@openagt/git-branches'
 import { dataDir, writeFileWhole, dataScopeAt } from '@openagt/local-data'
-import type { ProjectRef } from '@openagt/hooks'
+import type { ProjectRef } from '@openagt/plugins'
 import { assignedAtWork } from './assigned.js'
 import { USAGE } from './cli.js'
 

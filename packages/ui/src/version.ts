@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { DISTRIBUTION_ENV } from '@openagt/hooks'
+import { DISTRIBUTION_ENV } from '@openagt/plugins'
 
 /**
  * The package OpenAgent is installed as: the one that holds the distribution this process was

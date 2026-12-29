@@ -5,7 +5,7 @@ import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promi
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { leaveFolder, nodeGitRunner, openInFolder } from '@openagt/git-branches'
-import type { ProjectRef } from '@openagt/hooks'
+import type { ProjectRef } from '@openagt/plugins'
 import { rpcHost } from '@openagt/ui/testing'
 import { runSummary } from '@openagt/sessions/testing'
 import { checkout, COMMIT_IN_FOLDER_ASK, commit, discard, handoff, removeCheckout, worktree } from './server.js'

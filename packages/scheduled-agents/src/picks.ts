@@ -1,5 +1,5 @@
 import { projectId } from '@openagt/projects'
-import { createHooks, loadHandedDown, type Hooks, type Settings } from '@openagt/hooks'
+import { createPlugins, loadHandedDown, type Plugins, type Settings } from '@openagt/plugins'
 import { SCHEDULED_COMMANDS } from './commands-setting.js'
 import type { ScheduledCommands, SwitchedOnBy } from './scheduled-commands.js'
 import { automationRoom } from './automation-room.js'
@@ -25,14 +25,14 @@ export interface Picks {
 /** Where the settings come from: the distribution handed down to this process, read once; a test gives its own. */
 export const picksSettings: { of: () => Promise<Settings | undefined> } = { of: handedDown }
 
-let loaded: Promise<Hooks | undefined> | undefined
+let loaded: Promise<Plugins | undefined> | undefined
 /** The distribution handed down to this process, loaded once; none outside OpenAgent. */
-function handedHooks(): Promise<Hooks | undefined> {
-  loaded ??= loadHandedDown().then(modules => (modules ? createHooks(modules) : undefined))
+function handedPlugins(): Promise<Plugins | undefined> {
+  loaded ??= loadHandedDown().then(modules => (modules ? createPlugins(modules) : undefined))
   return loaded
 }
 function handedDown(): Promise<Settings | undefined> {
-  return handedHooks().then(hooks => hooks?.settings)
+  return handedPlugins().then(plugins => plugins?.settings)
 }
 
 /**
@@ -40,8 +40,8 @@ function handedDown(): Promise<Settings | undefined> {
  * the distribution handed down to this process. Outside OpenAgent there is none, and nothing holds it.
  */
 export async function roomFor(args: Omit<AutomationLimitArgs, 'settings'>): Promise<AutomationRoom> {
-  const hooks = await handedHooks()
-  return hooks !== undefined ? automationRoom(hooks, args) : {}
+  const plugins = await handedPlugins()
+  return plugins !== undefined ? automationRoom(plugins, args) : {}
 }
 
 /** Why a switch or a pace cannot be saved here. */

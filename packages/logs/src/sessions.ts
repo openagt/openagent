@@ -2,7 +2,7 @@ import { hostname } from 'node:os'
 import { resolve } from 'node:path'
 import type { SessionRequest } from '@openagt/github'
 import { worksInFolder } from '@openagt/git-branches'
-import type { ProjectRef } from '@openagt/hooks'
+import type { ProjectRef } from '@openagt/plugins'
 import type { RunSummary, RunsWanted } from '@openagt/sessions'
 
 // The sessions the sidebar's Log and the Logs page list, and the search finds: the sessions package's of one project,

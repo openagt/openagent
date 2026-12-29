@@ -40,7 +40,7 @@
   },
   "dependencies": {
     "@openagt/agent-driver": "workspace:*",
-    "@openagt/hooks": "workspace:*",
+    "@openagt/plugins": "workspace:*",
     "@openagt/sessions": "workspace:*",
     "@openagt/skills": "workspace:*",
     "@openagt/ui": "workspace:*"

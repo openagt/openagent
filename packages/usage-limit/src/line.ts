@@ -1,4 +1,4 @@
-import { defineSetting } from '@openagt/hooks'
+import { defineSetting } from '@openagt/plugins'
 
 /** How far either side of an account's quota boundary the line reaches, in percentage points (#960): what the usage card's handle and the Settings entry hold it to. */
 export const MAX_SPEND_OFFSET = 50

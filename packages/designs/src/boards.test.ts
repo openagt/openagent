@@ -5,7 +5,7 @@ import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promi
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { nodeGitRunner } from '@openagt/git-branches'
-import { memorySettings } from '@openagt/hooks/testing'
+import { memorySettings } from '@openagt/plugins/testing'
 import { rpcHost } from '@openagt/ui/testing'
 import { dataScopeAt, dataDir } from '@openagt/local-data'
 import { duplicated, renamed, without } from './boards.js'

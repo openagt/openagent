@@ -1,4 +1,4 @@
-import { defineSetting } from '@openagt/hooks'
+import { defineSetting } from '@openagt/plugins'
 
 /**
  * The person's name and picture, as OpenAgent shows them: what they set in Settings › Profile,

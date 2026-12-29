@@ -47,8 +47,8 @@
   "dependencies": {
     "@openagt/command": "workspace:*",
     "@openagt/git": "workspace:*",
-    "@openagt/hooks": "workspace:*",
-    "@openagt/local-data": "workspace:*"
+    "@openagt/local-data": "workspace:*",
+    "@openagt/plugins": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^20.0.0",

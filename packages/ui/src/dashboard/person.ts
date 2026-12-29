@@ -1,7 +1,7 @@
 import { homedir, userInfo } from 'node:os'
 import { nodeGitRunner } from '../git.js'
 import { PERSON_INFO, type PersonInfo } from '../person-info.js'
-import { distributionSettings } from '../distribution-hooks.js'
+import { distributionSettings } from '../distribution-app.js'
 
 /**
  * The person at this dashboard, as the foot of its sidebar shows them: their name, and a picture

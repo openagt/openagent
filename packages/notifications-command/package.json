@@ -34,7 +34,7 @@
     "clean": "rm -rf dist dist-test"
   },
   "dependencies": {
-    "@openagt/hooks": "workspace:*",
+    "@openagt/plugins": "workspace:*",
     "@openagt/sessions": "workspace:*",
     "@openagt/ui": "workspace:*"
   },

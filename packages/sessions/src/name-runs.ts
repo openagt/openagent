@@ -1,4 +1,4 @@
-import { defineSetting } from '@openagt/hooks'
+import { defineSetting } from '@openagt/plugins'
 
 /**
  * Each run started on this computer is named by a small model, in a few words; off,

@@ -1,5 +1,5 @@
 import { anyOwner } from '@openagt/team'
-import { distributionSettings } from '../distribution-hooks.js'
+import { distributionSettings } from '../distribution-app.js'
 import { currentCaller } from '../team/caller.js'
 import { UPDATE_AUTOMATICALLY } from '../update/auto-update.js'
 import { contextOpenAgentUpdate } from './context.js'

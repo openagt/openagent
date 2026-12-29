@@ -8,7 +8,7 @@ import { after, before, test } from 'node:test'
 import type { GitBranchesPlugin } from '@openagt/git-branches/plugin'
 import type { RunSummary } from '@openagt/sessions'
 import type { RpcHost } from '@openagt/ui/rpc'
-import { fakeHooks, memorySettings } from '@openagt/hooks/testing'
+import { fakePlugins, memorySettings } from '@openagt/plugins/testing'
 import { rpcHost } from '@openagt/ui/testing'
 import { runSummary } from '@openagt/sessions/testing'
 import { readAgentFileContent, readAgentTree, resolveAgentFiles } from './tree.js'
@@ -46,7 +46,7 @@ function deps(agent: Said, prs: { value?: Pr[]; pending?: boolean } = {}): RpcHo
     settings: SETTINGS,
     root,
     runs: async () => [run(agent)],
-    hooks: fakeHooks<GitBranchesPlugin>({ 'git-branches': { accounts: {
+    plugins: fakePlugins<GitBranchesPlugin>({ 'git-branches': { accounts: {
       mergeCommit: async (_dir, _branch, number) => {
         if (prs.pending && prs.value === undefined) return { pending: true }
         const pr = prs.value?.find(pr => pr.number === number)

@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { lstat, mkdir, mkdtemp, readdir, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { memorySettings } from '@openagt/hooks/testing'
+import { memorySettings } from '@openagt/plugins/testing'
 import { INSTALLED_SKILLS, installedIn, installedInForce, installSkill, PROJECT_SWITCHES, removeSkill, switchSkill, updateSkill, type InstallDeps, type InstalledSkill } from './installed.js'
 import { commitFiles, git, servedAs, skillsRepo } from './testing.js'
 

@@ -9,7 +9,7 @@ import type { ProjectSummary, ProjectionRead } from './projects.js'
 import { pullRequestsRead } from './pr-states.js'
 import { waitingKey } from './keys.js'
 import { runName } from '../run-name.js'
-import { distributionApp, projectRefAt } from '../distribution-hooks.js'
+import { distributionApp, projectRefAt } from '../distribution-app.js'
 import { SESSIONS_ID } from '../project-address.js'
 
 

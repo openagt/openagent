@@ -2,8 +2,8 @@ import { CalendarClock, Bell, Blocks, Code, FolderGit2, IdCard, ShieldCheck, Use
 import { ACCOUNTS_SETTINGS, PLUGINS_SETTINGS, PROJECT_SETTINGS, TEAM_SETTINGS, useModuleHost, useProjects, useViewsAt } from '@openagt/ui/module'
 import { TIPS, type TipId } from '../src/seen.js'
 
-/** The guide to writing a plugin: the hooks package's own words. */
-const HOOKS_GUIDE = 'https://github.com/openagt/openagent/tree/main/packages/hooks#readme'
+/** The guide to writing a plugin: the plugins package's own words. */
+const PLUGIN_GUIDE = 'https://github.com/openagt/openagent/tree/main/packages/plugins#readme'
 
 /** One tip, as the card and the page draw it. */
 export interface Tip {
@@ -30,7 +30,7 @@ const WORDS: Record<TipId, Pick<Tip, 'icon' | 'name' | 'line' | 'about'>> = {
   automations: { icon: CalendarClock, name: 'Automations', line: 'Start agents on a schedule', about: 'Start agents on a schedule: every morning, or whenever there is work.' },
   repos: { icon: FolderGit2, name: 'Several repos in one project', line: 'App and docs in one session', about: 'An agent changes your app and your docs in one session.' },
   notifications: { icon: Bell, name: 'Browser notifications', line: 'Know when an agent asks you', about: 'Know at once when an agent asks you something.' },
-  hooks: { icon: Code, name: 'Hooks API', line: 'Write your own plugin', about: 'Write your own plugin: a page, a card, or a step in every session.' },
+  'plugin-api': { icon: Code, name: 'Plugin API', line: 'Write your own plugin', about: 'Write your own plugin: a page, a card, or a step in every session.' },
 }
 
 /**
@@ -58,7 +58,7 @@ export function useTips(projectId: string | undefined): Tip[] {
     automations: automationsOn ? { press: 'Open Automations', href: host.pageHref('automations'), go: () => host.openPage('automations') } : settings('Switch on', PLUGINS_SETTINGS),
     repos: project === undefined ? undefined : settings('Pick repos', PROJECT_SETTINGS, project),
     notifications: notificationsOn ? settings('Open Notifications', 'notifications') : settings('Switch on', PLUGINS_SETTINGS),
-    hooks: { press: 'Read the guide', href: HOOKS_GUIDE },
+    'plugin-api': { press: 'Read the guide', href: PLUGIN_GUIDE },
   }
   return TIPS.flatMap(id => {
     const place = places[id]

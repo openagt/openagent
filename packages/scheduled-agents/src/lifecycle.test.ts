@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { createHooks, defineModule, type ProjectRef } from '@openagt/hooks'
+import { createPlugins, defineModule, type ProjectRef } from '@openagt/plugins'
 import { memoryStore } from '@openagt/local-data/testing'
 import type { AppContext, UiPlugin } from '@openagt/ui/plugin'
 import { createApp } from '@openagt/ui/testing'
@@ -126,14 +126,14 @@ test('a project added after a plugin was switched on for every project has the a
     }
     const started: string[] = []
     const lifecycle = schedulersLifecycle({ start: async repo => void started.push(repo), stop: async () => {} })
-    const hooks = createHooks([
+    const plugins = createPlugins([
       { module: defineModule<UiPlugin>({ name: 'scheduled-agents', plugin: { scope: 'project', label: 'Automations', about: 'Automations' }, ui: { lifecycle } }) },
       await plugin('github-auto-reply', { reply: '  every: 1d\n' }),
       await plugin('tickets', { triage: '  every: 1d\n', 'work-queue': '  every: 1d\n  starts-off: true\n' }),
       await plugin('logs', { report: '  every: 1d\n' }),
     ], { store: memoryStore() })
-    picksSettings.of = async () => hooks.settings
-    const app = createApp(hooks)
+    picksSettings.of = async () => plugins.settings
+    const app = createApp(plugins)
     await app.switchPlugin('scheduled-agents', true)
     await app.switchPlugin('github-auto-reply', true)
     await app.switchPlugin('tickets', true)

@@ -1,4 +1,4 @@
-import { defineModule } from '@openagt/hooks'
+import { defineModule } from '@openagt/plugins'
 import type { SkillsPlugin } from '@openagt/skills/plugin'
 import type { UiPlugin } from '@openagt/ui/plugin'
 import { schedulersLifecycle } from './lifecycle.js'

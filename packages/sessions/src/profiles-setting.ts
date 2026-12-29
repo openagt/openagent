@@ -1,6 +1,6 @@
 import type { GitBranchesOptions } from '@openagt/git-branches'
 import { PUBLISH_LEVELS, type Publish } from '@openagt/github'
-import { MODULE_NAME, defineSetting, settingsAs, type Settings } from '@openagt/hooks'
+import { MODULE_NAME, defineSetting, settingsAs, type Settings } from '@openagt/plugins'
 import { installedPicksOf } from '@openagt/skills'
 import { isProfileId, profileOf, type Profile, type ProfileOptions } from './profiles.js'
 import type { TeamCaller } from '@openagt/team'

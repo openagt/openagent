@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { DISTRIBUTION_ENV, type PluginInfo } from '@openagt/hooks'
+import { DISTRIBUTION_ENV, type PluginInfo } from '@openagt/plugins'
 import type { DashboardDistribution, DashboardPackage } from './distribution-packages.js'
 
 /**

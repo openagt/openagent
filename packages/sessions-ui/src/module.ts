@@ -1,7 +1,7 @@
 import { cleanupRuns, codingAgents, detachResume, handedDownSettings, modelsOf, pauseRuns, projectFolders, resumePaused, runsAlive, type spawnResume } from '@openagt/sessions'
 import { liftSkillRules, skillLink } from '@openagt/git-branches'
 import { sessionsHome } from '@openagt/local-data'
-import { defineModule, type ProjectRef } from '@openagt/hooks'
+import { defineModule, type ProjectRef } from '@openagt/plugins'
 import type { ProjectCleanup } from '@openagt/projects'
 import type { AppContext, UiPlugin } from '@openagt/ui/plugin'
 import { skillsOf } from '@openagt/skills/plugin'
@@ -69,7 +69,7 @@ async function runFolders(): Promise<string[]> {
 async function removeOwnFiles(project: ProjectRef, app: AppContext): Promise<ProjectCleanup> {
   const outcome = await cleanupRuns(project.dir)
   if (!outcome.ok) throw new Error(`a run is still working here (${outcome.runs.join(', ')}): stop it first`)
-  const given = await skillsOf(app.hooks, { project }, { every: true })
+  const given = await skillsOf(app.plugins, { project }, { every: true })
   await liftSkillRules(project.dir, await Promise.all(given.map(skillLink)))
   return { removed: outcome.removed, kept: outcome.kept }
 }

@@ -1,4 +1,4 @@
-import { DISTRIBUTION_ENV } from '@openagt/hooks'
+import { DISTRIBUTION_ENV } from '@openagt/plugins'
 
 /**
  * Hand the distribution down in `env`, under {@link DISTRIBUTION_ENV}: `file`, the path of the file

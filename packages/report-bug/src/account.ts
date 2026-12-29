@@ -32,10 +32,10 @@ async function personOf(host: RpcComputerHost): Promise<Reporter> {
 export async function postsAs(host: RpcComputerHost): Promise<PostsAs | undefined> {
   const person = await personOf(host)
   // The accounts the person may use: on a machine shared by a team, theirs and the shared ones.
-  const logins = (await gitAccountsOf(host.hooks).hosts()).find(each => each.host === HOST)?.logins ?? []
+  const logins = (await gitAccountsOf(host.plugins).hosts()).find(each => each.host === HOST)?.logins ?? []
   const theirs = person.login === undefined ? undefined : logins.find(login => sameLogin(login, person.login!))
   // In no project: a report is about OpenAgent, whatever page it is written on.
-  const account = await gitAccountsOf(host.hooks).runAs(undefined, theirs)
+  const account = await gitAccountsOf(host.plugins).runAs(undefined, theirs)
   if (!account?.ok || account.login === '') return undefined
   const own = person.login !== undefined && sameLogin(account.login, person.login)
   return { login: account.login, env: account.env, ...(!own && (person.name !== undefined || person.login !== undefined) ? { reporter: person } : {}) }

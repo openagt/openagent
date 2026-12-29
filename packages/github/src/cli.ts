@@ -1,6 +1,6 @@
 import { Refused, UsageError, parseCommandArgs, runCommandLine, helpRows, helpText, type Command, type Failure } from '@openagt/command'
 import { errorMessage, followMerge, nodeGitRunner, projectRoot, worktreePath } from '@openagt/git-branches'
-import { createHooks, loadHandedDown } from '@openagt/hooks'
+import { createPlugins, loadHandedDown } from '@openagt/plugins'
 import { projectNameOf, repositoryAddress, type GitRunner } from '@openagt/git'
 import { sessionsHomeOf } from '@openagt/local-data'
 import { projectId } from '@openagt/projects'
@@ -134,7 +134,7 @@ function realServices(): Services {
     fetch,
     merged: async args => {
       const modules = await loadHandedDown()
-      return modules !== undefined ? tellPullRequestMerged(createHooks(modules), args) : []
+      return modules !== undefined ? tellPullRequestMerged(createPlugins(modules), args) : []
     },
   }
 }

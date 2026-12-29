@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { DISTRIBUTION_ENV } from '@openagt/hooks'
+import { DISTRIBUTION_ENV } from '@openagt/plugins'
 import { pluginSkills } from './plugin-skills.js'
 
 test("the plugins' skills are read off the distribution handed down, as a run's process reads them: none without one, and what could not be read is said", async () => {

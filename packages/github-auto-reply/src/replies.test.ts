@@ -1484,7 +1484,7 @@ test('words written to a person come as context with what wakes the run next: al
 test('who words are written to: the login they begin with, after a quote too; a call of the agent, a name further on, a team and a package are no person they are written to', () => {
   const wakes = (body: string, login?: string) => onIts('pull request', [body], {}, login).filter(answer => !answer.eyesOnly).length === 1
   for (const body of ['@brillout: landing it?', '  @Suleimansh what do you think?', '> Which one?\n> A or B?\n\n@suleimansh B I think', '@rom-agent rename it.']) assert.equal(wakes(body), false, body)
-  for (const body of ['Please rename it.', 'Thanks @brillout, landing it.', '@suleimansh-agent rename it.', '@Suleimansh-Agent: rename it.', '@suleimansh I let @suleimansh-agent fix it.', '@suleimansh fine. /agent fix it', '@openagt/hooks does not build.', '> @suleimansh B?\n\nYes, do B.']) assert.equal(wakes(body), true, body)
+  for (const body of ['Please rename it.', 'Thanks @brillout, landing it.', '@suleimansh-agent rename it.', '@Suleimansh-Agent: rename it.', '@suleimansh I let @suleimansh-agent fix it.', '@suleimansh fine. /agent fix it', '@openagt/plugins does not build.', '> @suleimansh B?\n\nYes, do B.']) assert.equal(wakes(body), true, body)
   // A run that works as the person's own account: an @ of it names the person all the same (#2665).
   assert.equal(wakes('@suleimansh what do you think?', 'suleimansh'), false)
 })

@@ -1,4 +1,4 @@
-import type { ProjectRef } from '@openagt/hooks'
+import type { ProjectRef } from '@openagt/plugins'
 
 /**
  * How the module that keeps the list of projects tells every module that it changed, through the

@@ -1,5 +1,5 @@
 import { PROFILES, type RunOptions, profileOptions } from '@openagt/sessions'
-import type { Settings } from '@openagt/hooks'
+import type { Settings } from '@openagt/plugins'
 import type { WorksIn } from '@openagt/git-branches'
 import type { RpcHost } from '@openagt/ui/rpc'
 import { takesBranch, type PublishPick } from './publish-levels.js'

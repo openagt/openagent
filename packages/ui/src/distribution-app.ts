@@ -1,6 +1,6 @@
 import { stat } from 'node:fs/promises'
 import { projectNameOf, repositoryAddress } from '@openagt/git'
-import { createHooks, DISTRIBUTION_ENV, loadHandedDown, type Hooks, type ProjectRef, type Settings } from '@openagt/hooks'
+import { createPlugins, DISTRIBUTION_ENV, loadHandedDown, type ProjectRef, type Settings } from '@openagt/plugins'
 import { PROJECTS, type ProjectRecord } from '@openagt/projects'
 import { SESSIONS_ID } from './project-address.js'
 import type { RunRef } from './sessions.js'
@@ -15,7 +15,7 @@ import { createApp, type App } from './app.js'
 async function loadApp(env: NodeJS.ProcessEnv): Promise<App> {
   const modules = await loadHandedDown(env)
   if (!modules) throw new Error(`the dashboard runs the modules of a distribution, and none was handed to it (${DISTRIBUTION_ENV}): start it with a distribution's openagent command, such as @openagt/dashboard's`)
-  return createApp(createHooks(modules), { projects: () => listedProjects(env), runs: project => contextSessions().list(project) })
+  return createApp(createPlugins(modules), { projects: () => listedProjects(env), runs: project => contextSessions().list(project) })
 }
 
 /** The projects on this computer's list, as `projects` keeps it (`PROJECTS`): read through the distribution's settings. */
@@ -49,14 +49,9 @@ export function distributionApp(env: NodeJS.ProcessEnv = process.env): Promise<A
   return app
 }
 
-/** The modules of the distribution handed down to this process, and which are on. */
-export async function distributionHooks(env: NodeJS.ProcessEnv = process.env): Promise<Hooks> {
-  return (await distributionApp(env)).hooks
-}
-
 /** The settings of the distribution handed down to this process: read and saved through its store. */
 export async function distributionSettings(env: NodeJS.ProcessEnv = process.env): Promise<Settings> {
-  return (await distributionHooks(env)).settings
+  return (await distributionApp(env)).plugins.settings
 }
 
 /** The project at `dir`, as a module is given it: its name and its repository's address read off its clone. */

@@ -17,35 +17,35 @@ export interface DistributionEntry {
 }
 
 /** A function a module gives a package that threw: the package went on without what it would have given. */
-export interface HandlerError {
+export interface PluginError {
   module: string
   /** Where it threw: `ui.attention`, `ui.lifecycle.started`… */
-  hook: string
+  call: string
   error: unknown
 }
 
 /** The loader's own slice of a session's options. */
 export interface PluginsOptions {
-  /** The enabled plugins this run goes without, by name: the loader calls none of their run hooks for it, so it gets none of their skills. A core module named here is still on. */
+  /** The enabled plugins this run goes without, by name: it gets none of their skills and none of their steps. A core module named here is still on. */
   without?: string[]
   /**
-   * The plugins this leg goes with, by name, switched on where the run is or not: the loader calls
-   * their run hooks for it, so it gets their skills and their steps. A scheduler's row that resumes
+   * The plugins this leg goes with, by name, switched on where the run is or not: it
+   * gets their skills and their steps. A scheduler's row that resumes
    * a run of another project brings its own plugin so (#2770). One named in `without` too goes without.
    */
   with?: string[]
 }
 
-/** A session's options, as far as they say which plugins it has: what {@link Hooks.on} is asked with. */
+/** A session's options, as far as they say which plugins it has: what {@link Plugins.on} is asked with. */
 export interface RunPlugins {
   plugins?: PluginsOptions
 }
 
-export interface HooksOptions {
+export interface LoadOptions {
   /** Where the settings are kept, for a test: the files on this computer without it. */
   store?: Store
   /** Told of each function that threw. Without it, the error goes to stderr. */
-  onError?: (error: HandlerError) => void
+  onError?: (error: PluginError) => void
 }
 
 /**
@@ -54,10 +54,10 @@ export interface HooksOptions {
  * which is also the one where no project is named, such as a session with no project), and, for a run,
  * not among the plugins the run goes without. A core module is always on.
  *
- * What a module gives a package is that package's to call, on the modules {@link Hooks.on}. A function that
- * throws is told to `onError` ({@link Hooks.report}), and the others go on: one module never takes the app down.
+ * What a module gives a package is that package's to call, on the modules {@link Plugins.on}. A function that
+ * throws is told to `onError` ({@link Plugins.report}), and the others go on: one module never takes the app down.
  */
-export interface Hooks {
+export interface Plugins {
   /** The modules, in the distribution's order. */
   readonly modules: readonly ModuleDefinition[]
   readonly settings: Settings
@@ -81,15 +81,15 @@ export interface Hooks {
    * row alone: the plugins it needs, and its work, are switched with it by the dashboard's switch.
    */
   setEnabled(name: string, on: boolean, project?: ProjectRef): Promise<void>
-  /** Say that a function `module` gives a package threw, `hook` naming it (`github.pullRequestMerged`), as `onError` is told of it: the package that called it goes on without it. */
-  report(module: string, hook: string, error: unknown): void
+  /** Say that a function `module` gives a package threw, `call` naming it (`github.pullRequestMerged`), as `onError` is told of it: the package that called it goes on without it. */
+  report(module: string, call: string, error: unknown): void
 }
 
-/** What a package calls the functions the modules give it through ({@link Hooks.on}): the dashboard hands it to a module's server part and to what a module gives ui. */
-export type PackageHooks = Pick<Hooks, 'modules' | 'on' | 'report'>
+/** What a package calls the functions the modules give it through ({@link Plugins.on}): the dashboard hands it to a module's server part and to what a module gives ui. */
+export type PackagePlugins = Pick<Plugins, 'modules' | 'on' | 'report'>
 
 /** Load a distribution's modules. Throws for a distribution that is wrong: a name that is not one, two modules of one name. */
-export function createHooks(entries: readonly DistributionEntry[], opts: HooksOptions = {}): Hooks {
+export function createPlugins(entries: readonly DistributionEntry[], opts: LoadOptions = {}): Plugins {
   check(entries)
   const modules = entries.map(entry => entry.module)
   const byName = new Map(modules.map(module => [module.name, module]))
@@ -102,9 +102,9 @@ export function createHooks(entries: readonly DistributionEntry[], opts: HooksOp
   }
   const store = opts.store ?? localStore()
   const settings = settingsIn(store)
-  const report = (module: string, hook: string, error: unknown): void => {
-    if (opts.onError) opts.onError({ module, hook, error })
-    else console.error(`${module}: ${hook} failed`, error)
+  const report = (module: string, call: string, error: unknown): void => {
+    if (opts.onError) opts.onError({ module, call, error })
+    else console.error(`${module}: ${call} failed`, error)
   }
 
   /** Whether the module `name` is on, its row read through `rows`. */
@@ -215,8 +215,8 @@ export async function loadModules(
 }
 
 /** Load a distribution's modules from what it lists ({@link loadModules}). */
-export async function loadDistribution(items: readonly DistributionItem[], load: (specifier: string) => Promise<unknown>, opts: HooksOptions = {}): Promise<Hooks> {
-  return createHooks(await loadModules(items, load), opts)
+export async function loadDistribution(items: readonly DistributionItem[], load: (specifier: string) => Promise<unknown>, opts: LoadOptions = {}): Promise<Plugins> {
+  return createPlugins(await loadModules(items, load), opts)
 }
 
 /**

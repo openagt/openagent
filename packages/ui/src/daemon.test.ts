@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import { mkdtemp, writeFile, rm, mkdir, readdir, realpath } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
-import { createHooks, defineModule, OPENAGENT_DIR } from '@openagt/hooks'
+import { createPlugins, defineModule, OPENAGENT_DIR } from '@openagt/plugins'
 import { createApp } from './app.js'
 import type { AppContext, UiPlugin } from './plugin.js'
 import { noSessions } from './test-sessions.js'
@@ -31,7 +31,7 @@ async function startDaemon(opts: Omit<RunDaemonOptions, 'sessions'> & { sessions
     report = resolvePromise
     fail = rejectPromise
   })
-  const done = runDaemon({ sessions: noSessions, app: createApp(createHooks([])), ...opts, onListening: state => report(state) })
+  const done = runDaemon({ sessions: noSessions, app: createApp(createPlugins([])), ...opts, onListening: state => report(state) })
   // runDaemon only settles on shutdown, so it is never awaited here. Settling *before* it binds
   // means it failed to come up: forward that, or `listening` would hang the test forever.
   void done.then(
@@ -40,7 +40,7 @@ async function startDaemon(opts: Omit<RunDaemonOptions, 'sessions'> & { sessions
   )
   return { done, state: await listening }
 }
-import { listProjects } from './distribution-hooks.js'
+import { listProjects } from './distribution-app.js'
 import { projectId } from './project-id.js'
 
 const sleep = (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms))
@@ -105,7 +105,7 @@ test("the modules' own work starts once the dashboard listens, told its address,
       answeredAtStop = (await fetch(url)).status
     },
   }
-  const app = createApp(createHooks([{ module: defineModule<UiPlugin>({ name: 'fake-module', ui: { lifecycle } }) }]))
+  const app = createApp(createPlugins([{ module: defineModule<UiPlugin>({ name: 'fake-module', ui: { lifecycle } }) }]))
   try {
     const { done, state } = await startDaemon({ port: 0, signal: ac.signal, env, app })
     url = state.url
@@ -137,7 +137,7 @@ test("a SIGTERM, a service's stop, stops the modules, the runs pausing, the dash
         told.push({ pause: how?.pause, answered })
       },
     }
-    const app = createApp(createHooks([{ module: defineModule<UiPlugin>({ name: 'fake-module', ui: { lifecycle } }) }]))
+    const app = createApp(createPlugins([{ module: defineModule<UiPlugin>({ name: 'fake-module', ui: { lifecycle } }) }]))
     try {
       const { done, state } = await startDaemon({ port: 0, env, app })
       url = state.url
@@ -176,7 +176,7 @@ test('a stop ends at its deadline however long a step takes, a module\'s own sto
   const original = console.log
   console.log = (...args: unknown[]) => void logged.push(args.map(String).join(' '))
   // A module whose own work takes longer to stop than the stop may take.
-  const app = createApp(createHooks([{ module: defineModule<UiPlugin>({ name: 'fake-module', ui: { lifecycle: { stopping: () => sleep(3_000) } } }) }]))
+  const app = createApp(createPlugins([{ module: defineModule<UiPlugin>({ name: 'fake-module', ui: { lifecycle: { stopping: () => sleep(3_000) } } }) }]))
   const ac = new AbortController()
   try {
     const { done, state } = await startDaemon({ port: 0, signal: ac.signal, env, app, shutdownDeadlineMs: 1_000 })
@@ -238,7 +238,7 @@ test('the repository the caller starts in is added once the dashboard listens, b
     return { project: { id, name: basename(path), dir: path }, added: !there }
   }
   const app = createApp(
-    createHooks([
+    createPlugins([
       { module: defineModule<UiPlugin>({ name: 'fake-projects', ui: { lifecycle: { folderGiven } } }) },
       { module: defineModule<UiPlugin>({ name: 'fake-module', ui: { lifecycle: { projectAdded: project => void added.push(project.dir) } } }) },
     ]),

@@ -11,7 +11,7 @@ export async function readPeopleAhead(app: AppContext): Promise<void> {
   await Promise.allSettled(
     projects.map(async project => {
       const people = new Set((await app.runs(project)).flatMap(run => run.person ?? []))
-      if (people.size > 0) await gitAccountsOf(app.hooks).people(project.dir, [...people])
+      if (people.size > 0) await gitAccountsOf(app.plugins).people(project.dir, [...people])
     }),
   )
 }

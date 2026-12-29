@@ -6,7 +6,7 @@ import { mkdtemp, rm, mkdir, writeFile, readFile, realpath, stat } from 'node:fs
 import { hostname, tmpdir } from 'node:os'
 import { worktreePath, addWorktree, agentBranchName, nodeGitRunner } from '@openagt/git-branches'
 import { dataDir, dataScopeAt } from '@openagt/local-data'
-import { OPENAGENT_DIR } from '@openagt/hooks'
+import { OPENAGENT_DIR } from '@openagt/plugins'
 import { INBOX_FILE, waitingPath, writeRun } from '@openagt/sessions'
 import { RESUMED_FILE, calls, listProject } from './test-support.js'
 

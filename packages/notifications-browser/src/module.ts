@@ -1,4 +1,4 @@
-import { defineModule } from '@openagt/hooks'
+import { defineModule } from '@openagt/plugins'
 
 export { NOTIFY_ACTIVITY, NOTIFY_WAITING } from './kinds.js'
 

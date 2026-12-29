@@ -1,4 +1,4 @@
-import type { Settings } from '@openagt/hooks'
+import type { Settings } from '@openagt/plugins'
 import type { AttentionArgs, AttentionItem } from '@openagt/ui/plugin'
 import { agentStates, type AgentState } from './setup.js'
 import { CONNECT_ITEM, agentItem, loggedOut, notInstalled, updateItem } from './attention-items.js'

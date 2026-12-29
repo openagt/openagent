@@ -3,7 +3,7 @@
 // them: the modules are the ones of the distribution handed down to the process (`OPENAGENT_DISTRIBUTION`).
 // The app of a test's own modules, what a plugin's function is handed of it, and the host a function of a
 // plugin's server part is handed.
-import { fakeHooks, memorySettings } from '@openagt/hooks/testing'
+import { fakePlugins, memorySettings } from '@openagt/plugins/testing'
 import { setDashboardContext } from './dashboard-rpc/context.js'
 import { callRpc, RPCS } from './dashboard-rpc/index.js'
 import { callModule } from './dashboard-rpc/module-calls.js'
@@ -53,7 +53,7 @@ export function dashboardCalls(sessions: Sessions): DashboardCalls {
  * aborted, no module that gives anything and no run, unless `given` says otherwise.
  */
 export function fakeApp(given: Partial<AppContext> = {}): AppContext {
-  return { projects: async () => [], settings: memorySettings(), signal: new AbortController().signal, hooks: fakeHooks(), runs: async () => [], ...given }
+  return { projects: async () => [], settings: memorySettings(), signal: new AbortController().signal, plugins: fakePlugins(), runs: async () => [], ...given }
 }
 
 /**
@@ -65,7 +65,7 @@ export function computerRpcHost(given: Partial<RpcComputerHost> = {}): RpcComput
   return {
     settings: memorySettings(),
     projects: async () => [],
-    hooks: fakeHooks(),
+    plugins: fakePlugins(),
     lifecycle: { added: async () => {}, refusal: async () => undefined, removed: async () => ({ removed: [], kept: [], failed: [] }) },
     ...given,
   }

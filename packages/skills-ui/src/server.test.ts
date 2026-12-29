@@ -8,9 +8,9 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 import type { GitBranchesPlugin } from '@openagt/git-branches/plugin'
-import { createHooks, type PackageHooks } from '@openagt/hooks'
+import { createPlugins, type PackagePlugins } from '@openagt/plugins'
 import { rpcKind } from '@openagt/ui/rpc'
-import { fakeHooks, memorySettings } from '@openagt/hooks/testing'
+import { fakePlugins, memorySettings } from '@openagt/plugins/testing'
 import { memoryStore } from '@openagt/local-data/testing'
 import { rpcHost } from '@openagt/ui/testing'
 import { INSTALLED_SKILLS } from '@openagt/skills'
@@ -47,10 +47,10 @@ async function repository(): Promise<{ root: string; done: () => Promise<void> }
 }
 
 /** The modules of a distribution: github's skill, and plugins that give a skill, only a step, or nothing. All on, but what `off` names. */
-function modulesOf(off: readonly string[] = []): PackageHooks {
+function modulesOf(off: readonly string[] = []): PackagePlugins {
   const giving = (name: string): SkillsPlugin => ({ skills: { runSkills: () => [{ name, dir: `/skills/${name}` }] } })
   const plugin = (name: string, label: string, gives: object) => ({ module: { name, plugin: { scope: 'project' as const, label }, ...gives }, on: !off.includes(name) })
-  return createHooks(
+  return createPlugins(
     [
       { module: { name: 'github', ...giving('github') } },
       { module: { name: 'git-branches' } },
@@ -76,9 +76,9 @@ test("a session picks from the plugins on that give its runs a skill or a step; 
     await git(root, 'commit', '-q', '-m', 'skills')
     await git(root, 'push', '-q', 'origin', 'main')
     const all = [{ name: 'ask', label: 'Ask', skills: ['ask'] }, { name: 'notify', label: 'Notify', skills: [] }]
-    assert.deepEqual(await skillChoices(rpcHost({ root, hooks: modulesOf() }), {}), { core: ['github'], plugins: all, project: ['plan', 'style'], installed: [] })
+    assert.deepEqual(await skillChoices(rpcHost({ root, plugins: modulesOf() }), {}), { core: ['github'], plugins: all, project: ['plan', 'style'], installed: [] })
     // One that is off is no pick, but for a profile's editor, which asks for every plugin.
-    const askOff = rpcHost({ root, hooks: modulesOf(['ask']) })
+    const askOff = rpcHost({ root, plugins: modulesOf(['ask']) })
     assert.deepEqual((await skillChoices(askOff, {})).plugins, all.slice(1))
     assert.deepEqual((await skillChoices(askOff, { every: true })).plugins, all)
     // With no project, no project skills.
@@ -121,7 +121,7 @@ test("installing takes no name of OpenAgent's own skills, a module's on or off o
   const had = process.env.XDG_CONFIG_HOME
   process.env.XDG_CONFIG_HOME = home
   try {
-    const host = rpcHost({ project: async () => undefined, hooks: modulesOf(['ask']) })
+    const host = rpcHost({ project: async () => undefined, plugins: modulesOf(['ask']) })
     const said = async (input: object): Promise<string> => {
       const answer = await installSkill(host, input)
       return answer.ok ? `installed ${answer.skill.name}` : answer.error
@@ -157,7 +157,7 @@ test('where an installed skill stands on its branch is read from GitHub once, an
     // Git as the computer's account has it reaches GitHub at the repository here, or nowhere.
     const host = rpcHost({
       project: async () => undefined,
-      hooks: fakeHooks<GitBranchesPlugin>({ 'git-branches': { accounts: { git: async () => ({ env: { GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: `url.${pathToFileURL(away ? join(base, 'nowhere') : bare).href}.insteadOf`, GIT_CONFIG_VALUE_0: 'https://github.com/me/skills' } }) } } }),
+      plugins: fakePlugins<GitBranchesPlugin>({ 'git-branches': { accounts: { git: async () => ({ env: { GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: `url.${pathToFileURL(away ? join(base, 'nowhere') : bare).href}.insteadOf`, GIT_CONFIG_VALUE_0: 'https://github.com/me/skills' } }) } } }),
     })
     const address = 'https://github.com/me/skills/tree/main/style'
     const first = (await git(work, 'rev-parse', 'HEAD')).trim()

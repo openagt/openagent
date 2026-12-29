@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext } from 'react'
 
 // How the dashboard names a project wherever it lists one or says which is picked (#2142):
-// `projectLabels` of `@openagt/hooks` says the rule, which what an agent is told follows too.
+// `projectLabels` of `@openagt/projects` says the rule, which what an agent is told follows too.
 
 /** The labels of the registered projects, worked out once by the shell. */
 export const ProjectLabelsContext = createContext<ReadonlyMap<string, string>>(new Map())

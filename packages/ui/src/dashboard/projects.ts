@@ -2,7 +2,7 @@ import { basename } from 'node:path'
 import type { ProjectColor, ProjectRecord } from '@openagt/projects'
 import { projectNameOf, repositoryAddress } from '@openagt/git'
 import { sessionsHome } from '@openagt/local-data'
-import { listProjects } from '../distribution-hooks.js'
+import { listProjects } from '../distribution-app.js'
 import { nodeFs } from '../node-fs.js'
 import type { AgentMeta } from '../store/index.js'
 import type { ProjectError, ProjectNote } from '../project-state.js'
@@ -35,7 +35,7 @@ export interface ProjectSummary {
   logo?: string
   /** The repos added beside its own in every session of it, by their addresses (`github.com/vikejs/vike`). */
   repos?: string[]
-  /** Its repository's address, origin's (`git.example.com/me/shop`), as the hooks name it; none for a project with no remote. */
+  /** Its repository's address, origin's (`git.example.com/me/shop`), as `ProjectRef.remote` has it; none for a project with no remote. */
   remote?: string
   /**
    * ISO timestamp of the project's newest activity: its most recent session ({@link lastActivityOf}).

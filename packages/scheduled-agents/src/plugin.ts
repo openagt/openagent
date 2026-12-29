@@ -1,6 +1,6 @@
 // `@openagt/scheduled-agents/plugin`: what a plugin limits automations with (#3194). Types only, so a
 // plugin's module loads nothing of scheduled-agents.
-import type { Settings } from '@openagt/hooks'
+import type { Settings } from '@openagt/plugins'
 import type { AgentAccount } from '@openagt/agent-driver'
 
 /** What an automation asks before it starts a run on its own: the run's coding agent and model, and the accounts it may take. */

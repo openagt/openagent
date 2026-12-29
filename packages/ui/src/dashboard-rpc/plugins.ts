@@ -1,7 +1,7 @@
 import { errorMessage } from '../error-message.js'
-import type { ModuleDefinition, PluginInfo, ProjectRef } from '@openagt/hooks'
+import type { ModuleDefinition, PluginInfo, ProjectRef } from '@openagt/plugins'
 import { distributionPlugins } from '../distribution-packages.js'
-import { distributionApp, distributionHooks, listedProjects, projectRefAt } from '../distribution-hooks.js'
+import { distributionApp, listedProjects, projectRefAt } from '../distribution-app.js'
 import { resolveProjectPath } from './context.js'
 
 // Settings › Plugins (#2394): every plugin of the distribution with its Enabled row, the person's
@@ -52,7 +52,7 @@ const rowOf = ({ module, description }: Plugin, on: ReadonlySet<ModuleDefinition
 
 /** The modules on in `project`; with none, as every project has them. */
 async function modulesOn(project?: ProjectRef): Promise<ReadonlySet<ModuleDefinition>> {
-  return new Set(await (await distributionHooks()).on(project))
+  return new Set(await (await distributionApp()).plugins.on(project))
 }
 
 /** Every plugin, in the distribution's order: what Settings › Plugins lists. */

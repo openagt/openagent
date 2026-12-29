@@ -3,7 +3,7 @@ import { stat } from 'node:fs/promises'
 import type { App } from './app.js'
 import type { StartedInResult } from './dashboard/types.js'
 import { errorMessage } from './error-message.js'
-import { listProjects } from './distribution-hooks.js'
+import { listProjects } from './distribution-app.js'
 import { projectAddresses, SESSIONS_ID } from './project-address.js'
 import type { Sessions } from './sessions.js'
 

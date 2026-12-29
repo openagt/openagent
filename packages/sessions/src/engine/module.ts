@@ -1,7 +1,7 @@
 import type { RunAgent } from '@openagt/agent-driver'
 import { claudeCodeAgent } from '@openagt/agent-driver-claude-code'
 import { codexAgent } from '@openagt/agent-driver-codex'
-import { defineModule } from '@openagt/hooks'
+import { defineModule } from '@openagt/plugins'
 import type { SessionPlugin } from '../plugin.js'
 
 /** What the module works with; the real ones when absent. */
