@@ -4,16 +4,13 @@ import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
 import { hostname, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { FakeDriver, type FakeDriverSession, promptSent, type AgentLogins, type DriverModel, type DriverReadiness, type Question, type RunAgent, type RunAgentOptions, type RunAgentReadyOptions, type Driver, type DriverSession, type DriverStartOptions } from '@openagt/agent-driver'
+import { FakeDriver, promptSent, type FakeDriverSession, type AgentLogins, type DriverModel, type DriverReadiness, type Question, type RunAgent, type RunAgentOptions, type RunAgentReadyOptions, type Driver, type DriverSession, type DriverStartOptions } from '@openagt/agent-driver'
 import { defineModule, type DistributionEntry, type ModuleDefinition, type PullRequest } from '@openagt/hooks'
 import type { GitRunner } from '@openagt/git'
 import type { SessionPlugin } from '../plugin.js'
-import gitBranches from '@openagt/git-branches/module'
 import type { GithubRunDeps } from '@openagt/github'
 import type { RunDeps } from './leg.js'
 import { githubModule } from '@openagt/github/module'
-import skills from '@openagt/skills/module'
-import projects from '@openagt/projects/module'
 import type { SkillsPlugin } from '@openagt/skills/plugin'
 import { sessionsWith } from './module.js'
 import { git } from './test-repo.js'
@@ -222,7 +219,7 @@ const TEST_AGENTS: readonly RunAgent[] = [testAgent('claude-code', { accounts: '
 
 /** The modules of a test's run, as OpenAgent's distribution lists them, with the plugins logs and ask, and any module of the test's own; the run is on one of `agents`. */
 export function testModules(also: readonly ModuleDefinition[] = [], agents: readonly RunAgent[] = TEST_AGENTS): DistributionEntry[] {
-  return [projects, gitBranches, githubModule(noGithub), skills, sessionsWith({ agents })].map((module): DistributionEntry => ({ module })).concat(PLUGINS, also.map(module => ({ module })))
+  return [githubModule(noGithub), sessionsWith({ agents })].map((module): DistributionEntry => ({ module })).concat(PLUGINS, also.map(module => ({ module })))
 }
 
 /** What a test's run goes through (`RunDeps`): its modules, and what the test stands in for: GitHub, its pull requests, git. */

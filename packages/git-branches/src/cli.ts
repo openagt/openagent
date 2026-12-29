@@ -20,7 +20,7 @@ import { bringBranch, type BringOutcome } from './bring.js'
 import { readBranchStates } from './branch-state.js'
 import { readBranchesAhead } from './branch-ahead.js'
 import { isInFolder } from './in-folder.js'
-import { discardAgent, reclaimAgent, refusalLine } from './agent-checkout.js'
+import { discardAgent, reclaimAgent, reclaimRefusalLine } from './agent-checkout.js'
 
 /**
  * The command line over the package (#1725): the same functions a caller's code calls, for an agent
@@ -210,7 +210,7 @@ const COMMANDS: Record<string, Command<[string, GitRunner]>> = {
     const agentId = agentIdArg(positionals[0]!)
     const repo = await project(cwd, git)
     const outcome = values.discard ? await discardAgent(repo, agentId, git) : await reclaimAgent(repo, agentId, git, from)
-    if (!outcome.ok) throw new Refused(outcome, refusalLine(agentId, outcome))
+    if (!outcome.ok) throw new Refused(outcome, reclaimRefusalLine(agentId, outcome))
     // A link named after a branch that just went with its checkout is stale from this moment.
     await reconcileBranchLinks(repo, { git })
     return outcome
@@ -224,7 +224,7 @@ const COMMANDS: Record<string, Command<[string, GitRunner]>> = {
     for (const { agentId } of await worktreeDirEntries(repo)) {
       const outcome = await reclaimAgent(repo, agentId, git)
       if (outcome.ok) removed.push(agentId)
-      else skipped.push({ agentId, reason: outcome.reason, detail: refusalLine(agentId, outcome) })
+      else skipped.push({ agentId, reason: outcome.reason, detail: reclaimRefusalLine(agentId, outcome) })
     }
     // Once for the whole pass: a reconcile reads every checkout that is left.
     if (removed.length) await reconcileBranchLinks(repo, { git })

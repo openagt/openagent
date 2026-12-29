@@ -213,7 +213,7 @@ export function App() {
     setSaidSession(shown)
     if (shown.listed) setAgentStart(prev => (prev.id === shown.agentId && !prev.listed ? { ...prev, listed: true } : prev))
   }
-  // A module changed the list of projects (`projectsChanged`: the projects module's Add project
+  // A module changed the list of projects (`projectsChanged`: `projects-ui`'s Add project
   // and Remove project): it is read again at once. A project removed while its page shows, while
   // every page shows it, or while Settings shows it, leaves for the Overview of every project, since it is gone.
   const listChanged = useRef<(change: ProjectsChange) => void>(() => {})

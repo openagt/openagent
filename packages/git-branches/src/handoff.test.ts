@@ -6,7 +6,7 @@ import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { hostname, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { runSummary } from '@openagt/hooks/testing'
-import { changedNothing, readHandoff, sessionCopies, copyRepos, workAt } from './handoff.js'
+import { changedNothing, readHandoff, sessionCopies, reposOfCopies, workAt } from './handoff.js'
 import { isCopyName } from './repo-names.js'
 
 // A session's copies of repos, read off its folder in a sessions home of the test's own, with real git.
@@ -48,7 +48,7 @@ test("each copy names the repository it is a copy of, as its origin says it; a c
       git(join(folder, name), 'init', '-q', '-b', 'main')
     }
     git(join(folder, 'site'), 'remote', 'add', 'origin', 'git@github.com:Me/Site.git')
-    assert.deepEqual(await copyRepos(ID, { home }), [{ name: 'notes' }, { name: 'site', address: 'github.com/Me/Site' }])
+    assert.deepEqual(await reposOfCopies(ID, { home }), [{ name: 'notes' }, { name: 'site', address: 'github.com/Me/Site' }])
   } finally {
     await rm(home, { recursive: true, force: true })
   }

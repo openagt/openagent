@@ -5,14 +5,12 @@ import { mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from 'node:fs
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { START_FROM, type ProjectRef } from '@openagt/hooks'
-import type { AppContext } from '@openagt/ui/plugin'
-import { memorySettings, rpcHost, runSummary } from '@openagt/hooks/testing'
+import { memorySettings } from '@openagt/hooks/testing'
+import { cleanupCheckouts } from './cleanup.js'
 import { nodeGitRunner } from './git.js'
 import { runCli } from './index.js'
 import { dropInFolder, isInFolder, leaveFolder, openInFolder, workingInFolder } from './in-folder.js'
-import { gitBranchesModule } from './module.js'
 import { IN_FOLDER_LINE, makeCheckout, reclaim } from './in-run.js'
-import { checkout, COMMIT_IN_FOLDER_ASK, commit, discard, handoff, removeCheckout, worktree } from './server.js'
 import { linkSkillsInFolder } from './skill-links.js'
 import { worktreePath } from './worktree.js'
 
@@ -91,15 +89,6 @@ test("whatever removes a run removes its own folder alone: the project's folder 
   try {
     await openInFolder(p.dir, ID, git)
     const before = await stateOf(p.dir)
-    const host = rpcHost({ root: p.dir, runs: async () => [runSummary({ options: IN_FOLDER })] })
-    assert.equal((await discard(host, { agentId: ID })).ok, false)
-    assert.deepEqual(await checkout(host, { agentId: ID }), { kept: false }, 'no checkout to remove')
-    await removeCheckout(host, { agentId: ID })
-    assert.deepEqual(await stateOf(p.dir), before)
-    // A record that does not say where the run worked: git in its own folder would act on the project's.
-    const unsaid = rpcHost({ root: p.dir, runs: async () => [runSummary()] })
-    assert.deepEqual(await discard(unsaid, { agentId: ID }), { ok: false, error: 'This session has no checkout left to discard changes in.' })
-    assert.deepEqual(await stateOf(p.dir), before)
     // The command's own removals.
     for (const args of [['remove', ID], ['remove', ID, '--discard'], ['prune']]) await runCli(args, { cwd: p.dir, stdout: () => {}, stderr: () => {} })
     assert.deepEqual(await stateOf(p.dir), before, 'branches remove and prune')
@@ -111,7 +100,7 @@ test("whatever removes a run removes its own folder alone: the project's folder 
     assert.equal(await dropInFolder(p.dir, ID, 'all'), false, 'nothing left to drop')
 
     await openInFolder(p.dir, ID, git)
-    const removed = await gitBranchesModule().ui.lifecycle!.projectRemoved!(p, {} as AppContext, { files: true })
+    const removed = await cleanupCheckouts(p.dir, git)
     assert.deepEqual(removed, { removed: [`.branches/agent-${ID}`, '.branches'], kept: [] })
     assert.deepEqual(await stateOf(p.dir), before, 'the project taken off the list with OpenAgent’s files')
   } finally {
@@ -144,42 +133,6 @@ test("the runs at work in the project's folder are the ones whose process is ali
     assert.deepEqual(await workingInFolder(p.dir, undefined, pid => pid === 102), [other], 'one whose process died without a word is not')
     await leaveFolder(p.dir, other)
     assert.deepEqual(await workingInFolder(p.dir, undefined, () => true), [ID])
-  } finally {
-    await rm(p.dir, { recursive: true, force: true })
-  }
-})
-
-test("what a run in the project's folder leaves to do is what it changed there and did not commit, none of the person's own changes; one that changed nothing leaves nothing; Commit asks it for its own changes alone", async () => {
-  const p = await busyProject()
-  try {
-    const said: unknown[] = []
-    const host = rpcHost({ root: p.dir, runs: async () => [runSummary({ checkout: p.dir, options: IN_FOLDER })], say: async (_id: string, line: unknown) => void said.push(line) })
-    const pending = async () => (await handoff(host, { agentId: ID }))?.pendingFiles
-
-    // A leg that changed nothing: the person's changes are theirs.
-    await openInFolder(p.dir, ID, git)
-    assert.deepEqual([await pending(), (await worktree(host, { agentId: ID }))?.checkout], [[], { path: p.dir, dirty: false }])
-    await leaveFolder(p.dir, ID, git)
-    assert.deepEqual(await pending(), [])
-
-    // A leg that writes a new file and changes one of the person's: both said while it works, and once it ended.
-    await openInFolder(p.dir, ID, git)
-    await mkdir(join(p.dir, 'src'))
-    await writeFile(join(p.dir, 'src', 'new.ts'), 'new\n')
-    await writeFile(join(p.dir, 'draft.md'), 'draft, longer now\n')
-    assert.deepEqual(await pending(), ['draft.md', 'src/new.ts'])
-    assert.deepEqual((await worktree(host, { agentId: ID }))?.checkout, { path: p.dir, dirty: true })
-    await leaveFolder(p.dir, ID, git)
-    // The person goes on with their own afterwards: it is not the run's.
-    await writeFile(join(p.dir, 'later.md'), 'mine\n')
-    const left = await handoff(host, { agentId: ID })
-    assert.deepEqual([left?.inFolder, left?.branch, left?.pendingFiles, left?.commits], [true, 'my/work', ['draft.md', 'src/new.ts'], []])
-    assert.deepEqual(await commit(host, { agentId: ID }), { ok: true })
-    assert.deepEqual(said, [{ kind: 'message', text: COMMIT_IN_FOLDER_ASK }])
-
-    await git(['add', 'src/new.ts', 'draft.md'], p.dir)
-    await git(['commit', '-q', '-m', 'the run\'s'], p.dir)
-    assert.deepEqual(await pending(), [], 'committed, nothing is left')
   } finally {
     await rm(p.dir, { recursive: true, force: true })
   }

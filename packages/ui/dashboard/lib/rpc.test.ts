@@ -141,8 +141,8 @@ describe('a question the parts of a page each ask at once is asked once', () => 
   const projects = rpc<() => Promise<{ n: number; list: number[] }>>('onProjects')
   const agents = rpc<(projectId: string) => Promise<{ n: number; list: number[] }>>('onRun')
   const stop = rpc<(projectId: string, agentId: string) => Promise<unknown>>('sendStartedAgain')
-  const repos = rpc<(projectId: null, input: object) => Promise<unknown>>(`${encodeURIComponent('@openagt/projects')}/repos`)
-  const addProject = rpc<(projectId: null, input: object) => Promise<unknown>>(`${encodeURIComponent('@openagt/projects')}/addProject`)
+  const repos = rpc<(projectId: null, input: object) => Promise<unknown>>(`${encodeURIComponent('@openagt/projects-ui')}/repos`)
+  const addProject = rpc<(projectId: null, input: object) => Promise<unknown>>(`${encodeURIComponent('@openagt/projects-ui')}/addProject`)
 
   test('a read asked while the same one is on its way waits for its answer, each caller with a copy of its own', async () => {
     const { fetchMock, answerAll } = held()
@@ -170,11 +170,11 @@ describe('a question the parts of a page each ask at once is asked once', () => 
   })
 
   test("a module's function is shared only where the module list says it only reads", async () => {
-    knowModuleReads([{ package: '@openagt/projects', reads: ['repos'] }])
+    knowModuleReads([{ package: '@openagt/projects-ui', reads: ['repos'] }])
     const { fetchMock, answerAll } = held()
     const asked = [repos(null, {}), repos(null, {}), addProject(null, { path: '/a' }), addProject(null, { path: '/a' })]
     answerAll()
     await Promise.all(asked)
-    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(['/_rpc/%40openagt%2Fprojects/repos', '/_rpc/%40openagt%2Fprojects/addProject', '/_rpc/%40openagt%2Fprojects/addProject'])
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(['/_rpc/%40openagt%2Fprojects-ui/repos', '/_rpc/%40openagt%2Fprojects-ui/addProject', '/_rpc/%40openagt%2Fprojects-ui/addProject'])
   })
 })

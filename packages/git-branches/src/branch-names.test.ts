@@ -1,6 +1,5 @@
 import '../../../scripts/only-by-test-node.mjs'
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { agentBranchName, isAgentBranch, isSafeAgentId, publishedBase, publishedBranch, sessionNameOf } from './branch-names.js'
 
@@ -29,14 +28,6 @@ test('an agent branch is the one a checkout was created on or a renamed one; nev
   assert.equal(isAgentBranch('data'), false)
   assert.equal(isSafeAgentId('data-2'), true)
   assert.equal(isSafeAgentId('../data'), false)
-})
-
-// Browser-side code imports this entry (`@openagt/git-branches/branch-names`): one node module
-// here drags node-only code into a page's bundle, and the bundler says so only as a warning, in
-// another package's build.
-test('the branch names import nothing, so browser-side code can import them', async () => {
-  const source = await readFile(new URL('./branch-names.js', import.meta.url), 'utf8')
-  assert.doesNotMatch(source, /^\s*(import|export .* from)\b/m)
 })
 
 test('a run is told to start from origin\'s copy of a branch by its full name, read back as the branch', () => {

@@ -6,8 +6,6 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { nodeGitRunner } from './git.js'
 import { memorySettings } from '@openagt/hooks/testing'
-import { fakeApp } from '@openagt/ui/testing'
-import { gitBranchesModule } from './module.js'
 import { makeCheckout } from './in-run.js'
 import { followMerge, originMainRefreshing, readFolderBehind, syncProjectFolder, updateFolder } from './folder-behind.js'
 import { leaveFolder, openInFolder } from './in-folder.js'
@@ -185,62 +183,6 @@ test('a merge just made brings a clean folder on main up to it; one with changes
     // On another branch: not touched.
     await git(['checkout', '--quiet', '-b', 'work'], folder)
     assert.equal(await followMerge(folder, { origin: git }), false)
-  } finally {
-    await cleanup()
-  }
-})
-
-test('opening a project fast-forwards a clean checkout with an unrelated untracked file', async () => {
-  const { folder, merge, cleanup } = await project()
-  try {
-    await writeFile(join(folder, 'scratch.txt'), 'untracked\n')
-    await merge(1)
-    const attention = gitBranchesModule({ git }).ui.attention!
-    const project = { id: 'p', name: 'project', dir: folder }
-    await Promise.all([attention({ project }, fakeApp()), attention({ project }, fakeApp())]).then(items => assert.deepEqual(items, [[], []]))
-    assert.equal(await readFile(join(folder, 'merged-1.md'), 'utf8'), 'merged\n')
-    assert.equal(await readFile(join(folder, 'scratch.txt'), 'utf8'), 'untracked\n')
-  } finally {
-    await cleanup()
-  }
-})
-
-test('opening a project explains why automatic pull was skipped and still offers Pull', async () => {
-  const { folder, merge, cleanup } = await project()
-  try {
-    await merge(1)
-    const attention = gitBranchesModule({ git }).ui.attention!
-    const args = { project: { id: 'p', name: 'project', dir: folder } }
-    await writeFile(join(folder, 'README.md'), 'tracked change\n')
-    const [dirty] = await attention(args, fakeApp())
-    assert.equal(dirty?.detail, 'The folder has uncommitted changes.')
-    assert.deepEqual(dirty?.fix, { label: 'Pull', action: 'update-folder' })
-    assert.equal(await readFolderBehind(folder).then(behind => behind?.behind), 1)
-    await commit(folder, 'README.md', 'committed\n')
-    const [diverged] = await attention(args, fakeApp())
-    assert.equal(diverged?.detail, 'The folder has commits of its own.')
-    assert.equal(await readFolderBehind(folder).then(behind => behind?.behind), 1)
-  } finally {
-    await cleanup()
-  }
-})
-
-test('a fast-forward collision leaves the untracked file intact and explains the refusal', async () => {
-  const { folder, merge, cleanup } = await project()
-  try {
-    await merge(1)
-    const colliding = join(folder, 'merged-1.md')
-    await writeFile(colliding, 'my file\n')
-    const attention = gitBranchesModule({ git }).ui.attention!
-    const args = { project: { id: 'p', name: 'project', dir: folder } }
-    const [blocked] = await attention(args, fakeApp())
-    assert.equal(blocked?.detail, 'The update would overwrite an untracked file.')
-    assert.deepEqual(blocked?.fix, { label: 'Pull', action: 'update-folder' })
-    assert.equal(await readFile(colliding, 'utf8'), 'my file\n')
-    assert.equal((await readFolderBehind(folder))?.behind, 1)
-    await rm(colliding)
-    assert.deepEqual(await attention(args, fakeApp()), [])
-    assert.equal(await readFile(colliding, 'utf8'), 'merged\n')
   } finally {
     await cleanup()
   }

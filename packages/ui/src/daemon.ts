@@ -66,7 +66,7 @@ export interface RunDaemonOptions {
   onListening?: (state: DaemonState) => void
   /**
    * The folder `openagent` was typed in, made a project once the dashboard listens (`folderGiven`,
-   * the projects module's): the repository it is in, added as Add project adds one. One already
+   * `projects-ui`'s): the repository it is in, added as Add project adds one. One already
    * on the list, or inside one that is, is left as it is. The dashboard adds no folder by itself:
    * this is the caller's.
    */
@@ -108,7 +108,7 @@ export async function runDaemon(opts: RunDaemonOptions): Promise<DaemonEnd> {
   // What the daemon does for a project lives in the runtime, so this body stays about the daemon's own lifecycle.
   const app = opts.app ?? (await distributionApp(env))
   const { sessions } = opts
-  // The folder `openagent` was typed in is made a project by the modules (`ui.lifecycle`): the projects module's.
+  // The folder `openagent` was typed in is made a project by the modules (`ui.lifecycle`): `projects-ui`'s.
   const runtime = createProjectRuntime({ env, sessions, folderGiven: folder => app.folderGiven(folder) })
   // The daemon serves the built dashboard bundle (#405/#426). The runtime's RPCs reach the browser through the
   // dashboard context the mount is wired with. A missing bundle (a broken install) surfaces as a

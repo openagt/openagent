@@ -40,7 +40,7 @@ async function waits(page: Page, call: ReturnType<typeof hold>, press: () => Pro
 
 test('Remove in "Remove project" keeps the keyboard while it waits and takes no second press', needsChrome, async () => {
   await flow('waiting-remove', async page => {
-    const remove = hold(page, '%40openagt%2Fprojects/removeProject')
+    const remove = hold(page, '%40openagt%2Fprojects-ui/removeProject')
     await page.getByRole('button', { name: "shop: the project's menu" }).click()
     await page.getByRole('menuitem', { name: 'Remove project…' }).click()
     await waits(page, remove, () => page.getByRole('alertdialog').getByRole('button', { name: 'Remove', exact: true }).click(), /^Removing…$/)
@@ -61,9 +61,9 @@ test("Save of a new profile's name keeps the keyboard while it waits and takes n
 test('Add in "Add project" keeps the keyboard while it waits and takes no second press', needsChrome, async () => {
   await flow('waiting-add', async page => {
     // The address picked is added as the panel opens: that add is refused, so the form with Add stands.
-    const add = hold(page, '%40openagt%2Fprojects/addFromAddress')
+    const add = hold(page, '%40openagt%2Fprojects-ui/addFromAddress')
     let adds = 0
-    await page.route(url => url.pathname === '/_rpc/%40openagt%2Fprojects/addFromAddress', route =>
+    await page.route(url => url.pathname === '/_rpc/%40openagt%2Fprojects-ui/addFromAddress', route =>
       ++adds === 1 ? route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'not cloned yet' }) }) : route.fallback(),
     )
     await openBoxMenu(page)
@@ -193,8 +193,8 @@ test("a letter typed on the launcher's branch picker starts its search and picks
   await flow('typed-branch-picker', async page => {
     // The demo's project has no origin, so git-branches offers no branch to start from: here it says it has one.
     const answer = (output: unknown) => ({ contentType: 'application/json', body: JSON.stringify({ ret: { ok: true, output } }) })
-    await page.route('**/_rpc/%40openagt%2Fgit-branches/startPlaces', route => route.fulfill(answer({ main: 'main', local: 'main' })))
-    await page.route('**/_rpc/%40openagt%2Fgit-branches/startBranches', route => route.fulfill(answer({ branches: ['black', 'blue'] })))
+    await page.route('**/_rpc/%40openagt%2Fgit-branches-ui/startPlaces', route => route.fulfill(answer({ main: 'main', local: 'main' })))
+    await page.route('**/_rpc/%40openagt%2Fgit-branches-ui/startBranches', route => route.fulfill(answer({ branches: ['black', 'blue'] })))
     // Only a session on a branch of its own starts from one: Commit takes one.
     await pickFinish(page, 'Commit')
     await openBoxMenu(page)

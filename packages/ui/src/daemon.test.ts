@@ -228,7 +228,7 @@ test('the repository the caller starts in is added once the dashboard listens, b
   const told: ({ id: string; path: string; added: boolean; address: string } | undefined)[] = []
   // The modules are told of the project added (`ui.lifecycle`): a scheduler starts with it.
   const added: string[] = []
-  // Stands in for the projects module: the repository the folder is in, put on the list.
+  // Stands in for `projects-ui`: the repository the folder is in, put on the list.
   const folderGiven = async (given: string) => {
     const root = spawnSync('git', ['rev-parse', '--show-toplevel'], { cwd: given, encoding: 'utf8' })
     if (root.status !== 0) return undefined

@@ -41,7 +41,7 @@ export async function discardAgent(repo: string, agentId: string, git: GitRunner
 }
 
 /** Why a checkout stayed, as one line for a person. */
-export function refusalLine(agentId: string, outcome: Extract<ReclaimOutcome, { ok: false }> | RemoveRefusal): string {
+export function reclaimRefusalLine(agentId: string, outcome: Extract<ReclaimOutcome, { ok: false }> | RemoveRefusal): string {
   switch (outcome.reason) {
     case 'no-checkout':
       return `no checkout for agent ${agentId}`

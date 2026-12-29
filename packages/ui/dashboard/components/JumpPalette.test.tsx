@@ -364,8 +364,8 @@ describe('the jump', () => {
     }
     const modules = mountedOf({
       options: {
-        'composer.where': [{ place: 'composer.where', id: 'repos', label: 'Repos', repos, package: '@openagt/projects', module: 'projects', projects: ['shop'] }],
-        'project.add': [{ place: 'project.add', id: 'add', Panel, package: '@openagt/projects', module: 'projects', projects: ['shop'] }],
+        'composer.where': [{ place: 'composer.where', id: 'repos', label: 'Repos', repos, package: '@openagt/projects-ui', module: 'projects', projects: ['shop'] }],
+        'project.add': [{ place: 'project.add', id: 'add', Panel, package: '@openagt/projects-ui', module: 'projects', projects: ['shop'] }],
       },
     })
     const shop = { ...SHOP, remote: 'github.com/me/shop', repos: ['github.com/vikejs/vike'] }
@@ -408,8 +408,8 @@ describe('the jump', () => {
     }
     const modules = mountedOf({
       options: {
-        'composer.where': [{ place: 'composer.where', id: 'repos', label: 'Repos', repos, package: '@openagt/projects', module: 'projects', projects: ['shop'] }],
-        'project.add': [{ place: 'project.add', id: 'add', Panel, package: '@openagt/projects', module: 'projects', projects: ['shop'] }],
+        'composer.where': [{ place: 'composer.where', id: 'repos', label: 'Repos', repos, package: '@openagt/projects-ui', module: 'projects', projects: ['shop'] }],
+        'project.add': [{ place: 'project.add', id: 'add', Panel, package: '@openagt/projects-ui', module: 'projects', projects: ['shop'] }],
       },
     })
     render(
