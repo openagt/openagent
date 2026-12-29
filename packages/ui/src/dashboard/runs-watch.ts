@@ -1,6 +1,6 @@
 import { basename } from 'node:path'
 import { metaOf, type AgentMeta } from '../store/index.js'
-import { contextSessions } from '../dashboard-rpc/context.js'
+import type { LocalSessions } from '@openagt/sessions'
 import { somethingChanged } from './kept-reads.js'
 
 /**
@@ -110,7 +110,7 @@ export class RunsWatch {
   }
 }
 
-/** This computer's own runs, watched for whoever listens: its sessions are asked for the folder's runs (a project's, or the sessions home's). */
-export const ownRunsWatch = new RunsWatch({
-  runs: async cwd => (await contextSessions().list({ id: basename(cwd), dir: cwd })).map(metaOf),
-})
+/** This computer's own runs, watched for whoever listens: `sessions` are asked for the folder's runs (a project's, or the sessions home's). */
+export function watchRuns(sessions: Pick<LocalSessions, 'list'>): RunsWatch {
+  return new RunsWatch({ runs: async cwd => (await sessions.list({ id: basename(cwd), dir: cwd })).map(metaOf) })
+}

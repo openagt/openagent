@@ -18,7 +18,7 @@ async function sent(call: () => Promise<unknown>): Promise<unknown> {
   return JSON.parse(init.body as string)
 }
 
-const check = rpc<(projectId: string, agentId?: string) => Promise<null>>('onRun')
+const check = rpc<(ctx: never, projectId: string, agentId?: string) => Promise<null>>('onRun')
 
 test('a trailing argument left out is not sent', async () => {
   expect(await sent(() => check('p1', undefined))).toEqual(['p1'])
@@ -139,10 +139,10 @@ describe('a question the parts of a page each ask at once is asked once', () => 
     return { fetchMock, answerAll: () => answers.splice(0).forEach(answer => answer()) }
   }
   const projects = rpc<() => Promise<{ n: number; list: number[] }>>('onProjects')
-  const agents = rpc<(projectId: string) => Promise<{ n: number; list: number[] }>>('onRun')
-  const stop = rpc<(projectId: string, agentId: string) => Promise<unknown>>('sendStartedAgain')
-  const repos = rpc<(projectId: null, input: object) => Promise<unknown>>(`${encodeURIComponent('@openagt/projects-ui')}/repos`)
-  const addProject = rpc<(projectId: null, input: object) => Promise<unknown>>(`${encodeURIComponent('@openagt/projects-ui')}/addProject`)
+  const agents = rpc<(ctx: never, projectId: string) => Promise<{ n: number; list: number[] }>>('onRun')
+  const stop = rpc<(ctx: never, projectId: string, agentId: string) => Promise<unknown>>('sendStartedAgain')
+  const repos = rpc<(ctx: never, projectId: null, input: object) => Promise<unknown>>(`${encodeURIComponent('@openagt/projects-ui')}/repos`)
+  const addProject = rpc<(ctx: never, projectId: null, input: object) => Promise<unknown>>(`${encodeURIComponent('@openagt/projects-ui')}/addProject`)
 
   test('a read asked while the same one is on its way waits for its answer, each caller with a copy of its own', async () => {
     const { fetchMock, answerAll } = held()

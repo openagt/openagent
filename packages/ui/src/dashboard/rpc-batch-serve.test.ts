@@ -19,7 +19,7 @@ let release: () => void = () => {}
 before(async () => {
   Object.assign(RPC_HANDLERS, {
     onSlowForTest: () => new Promise(resolve => (release = () => resolve('slow'))),
-    onFastForTest: (n: number) => ({ n }),
+    onFastForTest: (_ctx: unknown, n: number) => ({ n }),
     onThrowsForTest: () => {
       throw new Error('no such project')
     },

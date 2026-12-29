@@ -44,8 +44,11 @@ let diary: string
 let server: Server
 let configHome: string | undefined
 
+/** This computer's sessions, as the dashboard opens them. */
+const sessions = openSessions({ plugins: fakePlugins() })
+
 /** The project the calls are in. */
-const host = rpcHost({ project: async () => ({ id: PROJECT, name: PROJECT, dir }) })
+const host = rpcHost({ sessions, project: async () => ({ id: PROJECT, name: PROJECT, dir }) })
 
 /** A session at work in `folder`: its live card and its log. */
 async function working(folder: string, lines: unknown[]): Promise<string> {
@@ -67,8 +70,7 @@ before(async () => {
   await addWorktree(dir, { agentId: AGENT, branch: agentBranchName(AGENT) }, git)
   diary = await working(worktreePath(dir, AGENT), DIARY)
   assert.ok((await writeRun(dir, CARD, [])).ok, 'the record landed')
-  const app = fakeApp()
-  openSessions({ plugins: fakePlugins() })
+  const app = fakeApp({ sessions })
   await app.settings.set(PROJECTS, [{ id: PROJECT, path: dir, addedAt: CARD.startedAt }])
   server = createServer((req, res) => void eventsRoute.handle(req, res, app))
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))

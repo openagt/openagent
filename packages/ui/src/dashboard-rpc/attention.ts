@@ -5,7 +5,7 @@ import type { AttentionRead } from '../app.js'
 import { refreshLoginShellPath } from '../shell-path.js'
 import { distributionApp, projectRefAt } from '../distribution-app.js'
 import { SESSIONS_ID } from '../project-address.js'
-import { resolveProjectPath } from './context.js'
+import { resolveProjectPath, type DashboardContext } from './context.js'
 import { keptRead } from '../dashboard/kept-reads.js'
 
 // What needs the person (#2394, `ui.attention`), as the shell draws it in its own chrome: the
@@ -15,7 +15,7 @@ import { keptRead } from '../dashboard/kept-reads.js'
  * What every module on says needs the person: about this computer, and with a project, about it,
  * for the run options picked in its launcher. A project not known here is asked about as none.
  */
-export function onAttention(projectId: string | null, options?: RunOptions): Promise<AttentionRead> {
+export function onAttention(_ctx: DashboardContext, projectId: string | null, options?: RunOptions): Promise<AttentionRead> {
   // A page's first read: the last answer stands in while a slow one is read (kept-reads.ts). Each person's own, on a machine shared by a team.
   return keptRead(`onAttention:${callerNow()?.login ?? ''}:${JSON.stringify([projectId, options ?? null])}`, () => readAttention(projectId, options))
 }

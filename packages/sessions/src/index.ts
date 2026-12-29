@@ -16,7 +16,8 @@ export { acquireRunLock, lockHolder, releaseRunLock, runLockPath, runsAlive, run
 export { gitHostEnv } from './engine/git-host.js'
 export { INBOX_FILE } from './engine/live-card.js'
 export { handWhileWorking, startedElsewhere, type Act, type LocalSessions, type RunRef, type SessionRequest } from './engine/host.js'
-export { openSessions, sessionsHere } from './engine/here.js'
+/** Opens this computer's sessions, for the one process that starts, steers and reads them: whoever opens them hands them on. */
+export { localHost as openSessions } from './engine/host.js'
 export { ReadyNaming, type ReadyNamingDeps } from './engine/ready-naming.js'
 export { forgetStartedNames, nameStarted, withStartedNames } from './engine/started-names.js'
 export { NAME_FILE_ENV, givenName, nameHandOver } from './engine/title.js'

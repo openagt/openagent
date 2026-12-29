@@ -2,6 +2,7 @@ import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { beforeEach, test } from 'node:test'
 import { createPlugins, defineModule } from '@openagt/plugins'
+import { fakeSessions } from '@openagt/sessions/testing'
 import type { RunQuestion, RunSummary } from '@openagt/sessions'
 import { memoryStore } from '@openagt/local-data/testing'
 import { createApp, type App } from '../app.js'
@@ -98,7 +99,7 @@ function waitingDeps({ liveAgents, agents, questions, prs, ...deps }: TestDeps):
     return [...live, ...recorded.filter(run => !live.some(other => other.id === run.id))]
   }
   const listed = async (dir: string | undefined): Promise<AgentMeta[]> => runs(dir === undefined ? undefined : { id: dir, name: dir, path: dir, addedAt: '2026-01-01T00:00:00.000Z' })
-  return { ...deps, ...(prs ? { app: withGithub(prs, deps.app, listed) } : {}), agents: runs, ...(questions ? { questions: (project, agentId) => questions(project?.path ?? SESSIONS, agentId) } : {}) }
+  return { ...deps, ...(prs ? { app: withGithub(prs, deps.app, listed) } : {}), agents: runs, questions: async (project, agentId) => (await questions?.(project?.path ?? SESSIONS, agentId)) ?? [] }
 }
 
 /** A run of the test's as the sessions list it, its branch and its pull request among what it says. */
@@ -119,8 +120,8 @@ function summaryOf(meta: AgentMeta): RunSummary {
  * project's runs, as the app lists them to a module (`AppContext.runs`), are the test's, by the
  * project's folder.
  */
-const withGithub = (prs: (cwd: string) => Promise<OpenPr[]>, base: () => Promise<App> = noModules, runs: (dir: string | undefined) => Promise<AgentMeta[]> = async () => []) => async (): Promise<App> =>
-  createApp(
+const withGithub = (prs: (cwd: string) => Promise<OpenPr[]>, base: () => Promise<App> = noModules, runs: (dir: string | undefined) => Promise<AgentMeta[]> = async () => []) => async (): Promise<App> => {
+  const app = createApp(
     createPlugins(
       [
         // A plugin of `base` stays on; github is a core module, on with no row.
@@ -129,8 +130,10 @@ const withGithub = (prs: (cwd: string) => Promise<OpenPr[]>, base: () => Promise
       ],
       { onError: () => {} },
     ),
-    { runs: async project => (await runs(project?.dir)).map(summaryOf) },
   )
+  app.opened(fakeSessions({ list: async project => (await runs(project?.dir)).map(summaryOf) }))
+  return app
+}
 
 /** What waits on the person in `projects`, with the modules of `deps.app`, none unless said, and github's with `deps.prs`. */
 const build = (projects: ProjectSummary[], deps: TestDeps = {}) => buildWaiting(projects, { app: noModules, ...waitingDeps(deps) })
@@ -231,7 +234,7 @@ test("a request said by a session's run (its copy's) and by its own project with
     ]))
   // Either order of the projects: the run's is kept.
   for (const projects of [[project('oa-newuser', '/oa'), project('test-project', '/tp')], [project('test-project', '/tp'), project('oa-newuser', '/oa')]]) {
-    const { items } = await buildWaiting(projects, { app: both, agents: async () => [] })
+    const { items } = await buildWaiting(projects, { app: both, agents: async () => [], questions: async () => [] })
     assert.deepEqual(items.map(item => [item.scope, item.run, item.projectId]), [['run', 'r1', 'test-project']])
   }
 })

@@ -2,7 +2,7 @@ import { errorMessage } from '../error-message.js'
 import type { ModuleDefinition, PluginInfo, ProjectRef } from '@openagt/plugins'
 import { distributionPlugins } from '../distribution-packages.js'
 import { distributionApp, listedProjects, projectRefAt } from '../distribution-app.js'
-import { resolveProjectPath } from './context.js'
+import { resolveProjectPath, type DashboardContext } from './context.js'
 
 // Settings › Plugins (#2394): every plugin of the distribution with its Enabled row, the person's
 // switch. One kept per project is switched for every project, and a project can differ, in its own
@@ -69,7 +69,7 @@ export async function onPlugins(): Promise<Plugins> {
 }
 
 /** The plugins kept per project, each as it is in the project `projectId`; `null` for a project that is not on this computer. */
-export async function onProjectPlugins(projectId: string): Promise<ProjectPluginRow[] | null> {
+export async function onProjectPlugins(_ctx: DashboardContext, projectId: string): Promise<ProjectPluginRow[] | null> {
   const cwd = await resolveProjectPath(projectId)
   if (!cwd) return null
   const [plugins, everywhere, there] = await Promise.all([distributionPlugins(), modulesOn(), projectRefAt(projectId, cwd).then(modulesOn)])
@@ -81,7 +81,7 @@ export async function onProjectPlugins(projectId: string): Promise<ProjectPlugin
  * every project that has none of its own; any other where it is kept. A project switched to what
  * every project has follows them again.
  */
-export async function sendSwitchPlugin(name: string, on: boolean, projectId?: string): Promise<{ ok: true } | { ok: false; error: string }> {
+export async function sendSwitchPlugin(_ctx: DashboardContext, name: string, on: boolean, projectId?: string): Promise<{ ok: true } | { ok: false; error: string }> {
   if (typeof name !== 'string' || typeof on !== 'boolean') return { ok: false, error: 'A plugin is switched on or off by its name.' }
   let project: ProjectRef | undefined
   if (projectId !== undefined) {

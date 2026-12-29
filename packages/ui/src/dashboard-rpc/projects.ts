@@ -1,4 +1,4 @@
-import { contextPreferences, contextProjectState, contextProjects, contextRuns, contextStartedIn, resolveAgentPath, resolveProjectPath } from './context.js'
+import { contextProjects, contextRuns, resolveAgentPath, resolveProjectPath, type DashboardContext } from './context.js'
 import { openInApp, type OpenResult, type OpenTarget } from '../dashboard/open-in-app.js'
 import type { Preferences } from '../registry.js'
 import { openagentVersion } from '../version.js'
@@ -14,11 +14,10 @@ import type { StartedInResult } from '../dashboard/types.js'
 // under its name where nothing is wrong: that it is not activated, say. Both ride this list rather than a read of their own because the
 // list is what every project surface already polls, so an error reaches the sidebar dot and the
 // project's banner with nothing new to subscribe to.
-export async function onProjects(): Promise<ProjectSummary[]> {
-  const state = contextProjectState()
+export async function onProjects(ctx: DashboardContext): Promise<ProjectSummary[]> {
   return Promise.all(
     (await contextProjects().list()).map(async project => {
-      const [{ errors, notes }, lastActivityAt] = await Promise.all([state(project), contextRuns(project).then(lastActivityOf, () => undefined)])
+      const [{ errors, notes }, lastActivityAt] = await Promise.all([ctx.projectState(project), contextRuns(ctx, project).then(lastActivityOf, () => undefined)])
       return { ...project, ...(lastActivityAt !== undefined ? { lastActivityAt } : {}), ...(errors.length > 0 ? { errors } : {}), ...(notes.length > 0 ? { notes } : {}) }
     }),
   )
@@ -31,11 +30,10 @@ export async function onProjects(): Promise<ProjectSummary[]> {
  * project outside a repository. A page's own call is answered the same, and adds no more than Add
  * project.
  */
-export async function sendStartedAgain(folder: string | null): Promise<{ version: string; project?: StartedInResult }> {
-  const startedIn = contextStartedIn()
+export async function sendStartedAgain(ctx: DashboardContext, folder: string | null): Promise<{ version: string; project?: StartedInResult }> {
   const version = openagentVersion()
   if (typeof folder !== 'string' || !folder.trim()) return { version }
-  const project = await startedIn(folder)
+  const project = await ctx.startedIn(folder)
   return project ? { version, project } : { version }
 }
 
@@ -47,11 +45,11 @@ export async function sendStartedAgain(folder: string | null): Promise<{ version
  * With a `agentId` it opens that session's own checkout instead (#798) — the whole point of
  * opening it is to look at what the agent is doing, which is not in the project's tree.
  */
-export async function sendOpenInApp(projectId: string, target: OpenTarget, agentId?: string): Promise<OpenResult> {
-  const cwd = agentId ? await resolveAgentPath(projectId, agentId) : await resolveProjectPath(projectId)
+export async function sendOpenInApp(ctx: DashboardContext, projectId: string, target: OpenTarget, agentId?: string): Promise<OpenResult> {
+  const cwd = agentId ? await resolveAgentPath(ctx, projectId, agentId) : await resolveProjectPath(projectId)
   if (!cwd) return { ok: false, error: 'this project has no local path on this server' }
   // #727: honour the stored editor preference; absent falls back to $OPENAGENT_EDITOR, then `code`.
   const editor =
-    target === 'editor' ? (await contextPreferences().read().catch((): Preferences => ({}))).editor : undefined
+    target === 'editor' ? (await ctx.preferences.read().catch((): Preferences => ({}))).editor : undefined
   return openInApp(cwd, target, undefined, editor)
 }

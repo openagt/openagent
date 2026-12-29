@@ -10,13 +10,13 @@ import { fileURLToPath } from 'node:url'
 import { DISTRIBUTION_ENV } from '@openagt/plugins'
 import { parseArgs, printStartupFooter, runCli, type CliIO } from './cli.js'
 import { openagentPackage, openagentVersion } from '../version.js'
-import { noSessions } from '../test-sessions.js'
+import { fakeSessions } from '@openagt/sessions/testing'
 
 /** The distribution these tests serve the dashboard with, which lists no package. The package its file is in is this one. */
 const DISTRIBUTION = fileURLToPath(new URL('../test-distribution.js', import.meta.url))
 process.env[DISTRIBUTION_ENV] = DISTRIBUTION
 
-const sessions = async () => noSessions
+const sessions = async () => fakeSessions()
 
 /** `openagent`, as a distribution runs it. */
 const cli = (argv: string[], io: CliIO): Promise<number> => runCli(argv, { distribution: DISTRIBUTION, sessions, io })

@@ -1,3 +1,4 @@
+import type { RpcCall } from '../../src/dashboard-rpc/context.js'
 import { signedOutByServer } from './team.js'
 import { BUILD_HEADER } from '../../src/build-header.js'
 import { heardBuild } from './build-watch.js'
@@ -11,7 +12,8 @@ const RPC_PREFIX = '/_rpc'
 type RpcResponse = { ret?: unknown; error?: string }
 
 /**
- * A typed stub for one RPC. `F` is the implementation's own signature, so the call is checked
+ * A typed stub for one RPC. `F` is the implementation's own signature, called without what it acts
+ * through (its first parameter, the dashboard's to give), so the call is checked
  * against the real thing and a rename that misses a caller is a type error rather than a 404.
  *
  * Arguments and return value go through JSON, which is what they always did — the wire has no
@@ -75,7 +77,7 @@ export function heardSoFar(): number {
 export function rpc<F extends (...args: never[]) => unknown>(
   name: string,
   { signal }: { signal?: AbortSignal } = {},
-): (...args: Parameters<F>) => Promise<Awaited<ReturnType<F>>> {
+): (...args: Parameters<RpcCall<F>>) => Promise<Awaited<ReturnType<F>>> {
   const call = async (...args: unknown[]): Promise<unknown> => {
     // An optional argument left out must arrive left out: JSON writes a trailing `undefined` as
     // `null`, which the implementation reads as a value (`--driver null`).
@@ -96,7 +98,7 @@ export function rpc<F extends (...args: never[]) => unknown>(
     if (!ok) throw new Error(answer.error ?? notAnswered(status))
     return answer.ret
   }
-  return call as (...args: Parameters<F>) => Promise<Awaited<ReturnType<F>>>
+  return call as (...args: Parameters<RpcCall<F>>) => Promise<Awaited<ReturnType<F>>>
 }
 
 /**

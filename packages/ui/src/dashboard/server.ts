@@ -7,6 +7,7 @@ import { BUILD_HEADER } from '../build-header.js'
 import { buildOf } from './build-id.js'
 import { makeRpcMount, RPC_PREFIX, isSameOriginRequest, isExpectedHost } from './rpc-serve.js'
 import type { DashboardContext } from '../dashboard-rpc/context.js'
+import { moduleLiveRoom } from '../dashboard-rpc/module-calls.js'
 import { requestPathname } from '../request-path.js'
 import { BROUGHT_MODULES_PREFIX, COMPUTER_MODULES_PREFIX, MODULES_PREFIX, PAGE_SHEET_PATH, serveModuleFile, servePageSheet } from './module-serve.js'
 import { handleScreenRequest, kept, SCREEN_PREFIX, type ScreenOf } from './screen.js'
@@ -76,8 +77,6 @@ export async function startDashboard(opts: DashboardOptions): Promise<Dashboard>
   const port = opts.port ?? 4200
   const clientBundleDir = opts.clientBundleDir
 
-  // What the RPCs act through is wired first: the daemon's own callers of them need it
-  // whether or not a page is served.
   const { context } = opts
   const rpcMount = makeRpcMount(context)
 
@@ -178,7 +177,7 @@ export async function startDashboard(opts: DashboardOptions): Promise<Dashboard>
   const server = createServer(handle)
   const secureServer = opts.secure ? createSecureServer({ key: opts.secure.key, cert: opts.secure.cert }, handle) : undefined
   // The live rooms (live-serve.ts): a page's request turned into a WebSocket.
-  const live = makeLiveMount(team)
+  const live = makeLiveMount(team, (...room) => moduleLiveRoom(context, ...room))
   server.on('upgrade', live.upgrade)
   secureServer?.on('upgrade', live.upgrade)
   const close = async () => {
