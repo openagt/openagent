@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ArrowUp, Bot, CirclePause, Clock, Ticket, type LucideIcon } from 'lucide-react'
-import { Button, ButtonLink, Card, Facts, LinkActions, PageLink, Panel, PanelGroup, PanelNote, Skeleton, Slot, cn, inPlace, usePolled, useModuleHost, useOpenAgentDown, type UiCardProps, type UiProject, type ReadState } from '@openagt/ui/module'
+import { Button, ButtonLink, Card, Facts, PageLink, Panel, PanelGroup, PanelNote, Skeleton, Slot, cn, inPlace, usePolled, useModuleHost, useOpenAgentDown, type UiCardProps, type UiProject, type ReadState } from '@openagt/ui/module'
+import { AddToQueue } from './queue/AddToQueue.js'
 import { runSaid } from '@openagt/sessions-ui/parts'
 import { claimState, heldBack, holderAgent, hotLane, ticketLink, withHolder, type ClaimState, type HotLane } from '../src/module.js'
 import { holdingRun } from './lib/holding-run.js'
@@ -208,7 +209,7 @@ function Row({ hot, showProject, reload }: { hot: HotTicket; showProject: boolea
       </Button>
     </>
   ) : lane !== 'working' && !heldBack(ticket) ? (
-    <LinkActions projects={[project.id]} targets={[{ projectId: project.id, links: [ticketLink(ticket)] }]} resetKey={`${project.id}:${ticket.file}`} size="sm" variant="ghost" />
+    <AddToQueue targets={[{ projectId: project.id, links: [ticketLink(ticket)] }]} resetKey={`${project.id}:${ticket.file}`} />
   ) : null
   const { Icon, says, tone } = stateOf(hot)
   // The short fact at the row's end, in grey.

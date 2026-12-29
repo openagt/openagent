@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { ChatNote, ChatPane, ChatParts, ImageFiles, IssueLinks, needState, OpenChanges, runPrs, useLoaded, useMountedModules, useOptionsAt, useProjects, useWaiting, type AgentMeta, type StartPicks } from '@openagt/ui/module'
+import { ChatParts, ImageFiles, IssueLinks, needState, runPrs, useLoaded, useOptionsAt, useProjects, useWaiting, type AgentMeta } from '@openagt/ui/module'
+import { ChatNote, ChatPane, OpenChanges, useMountedModules, type StartPicks } from '@openagt/ui/module/sessions'
 import { isPrompt, NO_WINDOW, pendingChoices } from '@openagt/sessions/browser'
 import type { LogWindow, RunEvent, ContextPick, RunOptions } from '@openagt/sessions'
 import { agentOf, cappedWindow, modelContextWindow, runState, useAgents } from '@openagt/sessions-ui/parts'

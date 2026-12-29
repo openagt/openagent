@@ -1,4 +1,5 @@
-import { readAhead, usePolled } from '@openagt/ui/module'
+import { usePolled } from '@openagt/ui/module'
+import { readAhead } from '@openagt/ui/module/sessions'
 import type { SessionMenuFacts } from '../../src/log/reads.js'
 import { projectSessions } from './server.js'
 

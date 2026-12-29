@@ -25,6 +25,7 @@ import { files } from './files.js'
 import { SessionPages } from './pages/components/SessionPages.js'
 import { OverviewStart } from './pages/components/OverviewStart.js'
 import { projectSessions } from './parts/server.js'
+import { panesPage, setPaneOpen } from './pages/lib/panes.js'
 
 export default defineUiModule({
   name: 'sessions',
@@ -49,6 +50,7 @@ export default defineUiModule({
       OverviewStart,
       start: (projectId, start) => projectSessions.start(projectId, start),
       stop: (projectId, agentId) => projectSessions.stop(projectId, { agentId }).catch((err: unknown) => ({ ok: false as const, error: err instanceof Error ? err.message : String(err) })),
+      openPane: (projectId, agentId, pane) => setPaneOpen(panesPage(projectId, agentId), pane, true),
     },
   },
 })

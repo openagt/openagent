@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { HashLink } from './hash-link.js'
+import { HashLink } from './HashLink.js'
 
 // jsdom lays nothing out, so it has no `scrollIntoView`.
 const intoView = vi.fn()

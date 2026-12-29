@@ -1,6 +1,5 @@
 import type { ComponentProps, ReactNode } from 'react'
-import { cn } from '../../lib/utils.js'
-import { inPlace } from '../../lib/in-place.js'
+import { cn, inPlace } from '@openagt/ui/module'
 
 /**
  * Rows on the page, no line around them and none between them: each row reaches 12px past the

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { onRun, readAhead, runsAgain, usePolled, useRunsPace, type AgentMeta, type ReadState } from '@openagt/ui/module'
+import { runsAgain, usePolled, type AgentMeta, type ReadState } from '@openagt/ui/module'
+import { onRun, readAhead, useRunsPace } from '@openagt/ui/module/sessions'
 import { STARTING_AT_MOST_MS } from '@openagt/sessions/browser'
 import { readAgentLogAhead } from './agent-log.js'
 import { awaitingName } from './agent-label.js'

@@ -1,11 +1,18 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { forgetRemembered } from '@openagt/ui/module'
-import { mountedOf, type MountedModules } from '@openagt/ui/module/testing'
 import { workOnTicketPrompt } from '../src/module.js'
 import { configureFirst, fakeHost, renderWithHost, type Answers, type FakeHost } from './test-host.js'
 import { TicketsPage } from './TicketsPage.js'
 import { TicketDetailPage } from './TicketDetailPage.js'
+
+// "Add to queue"'s two calls, spies: what is put on the queue, and what is on it already (nothing, unless a test says).
+const queueing = vi.hoisted(() => ({ queueLinks: vi.fn(), queuedLinks: vi.fn() }))
+vi.mock('./queue/add-to-queue.js', () => queueing)
+beforeEach(() => {
+  queueing.queueLinks.mockReset().mockResolvedValue({ ok: true })
+  queueing.queuedLinks.mockReset().mockResolvedValue(() => false)
+})
 
 // The page reads every project's tickets with the server part's `list` through the host, and its
 // sections read the last-import stamp with its `meta`. `groups` is what those answer, per
@@ -15,17 +22,13 @@ let groups: Group[] = []
 let host: FakeHost
 const onAllTickets = { mockResolvedValue: (value: Group[]) => (groups = value) }
 
-// The one link action offered here (#1774): this package's own "Add to queue",
-// present in every project of these stories. Its `run` is the spy the selection's adds are read by:
-// one call per project, the links in the shown order.
-const addToQueue = vi.fn()
-const modules = (projects: string[] = ['p1', 'p2']): MountedModules =>
-  mountedOf({ actions: { 'link.menu': [{ place: 'link.menu', id: 'add-to-queue', label: 'Add to queue', doneLabel: 'Queued', run: addToQueue, package: '@x/queue', projects }] } })
-const render = (mounted: MountedModules = modules()) => {
+/** What the selection's adds are read by: one call per project, the links in the shown order. */
+const addToQueue = queueing.queueLinks
+const render = () => {
   const answers: Answers = {}
   for (const g of groups) answers[g.projectId] = { list: g.tickets, meta: {} }
   host = fakeHost(answers)
-  return renderWithHost(<TicketsPage projects={groups.map(g => ({ id: g.projectId, name: g.projectName, remote: 'github.com/me/project' }))} />, host, mounted)
+  return renderWithHost(<TicketsPage projects={groups.map(g => ({ id: g.projectId, name: g.projectName, remote: 'github.com/me/project' }))} />, host)
 }
 /** The starts the host was asked for: `[projectId, prompt]` each. */
 const started = () => host.startRun.mock.calls.map(([projectId, prompt]) => [projectId, prompt])
@@ -126,7 +129,7 @@ describe('TicketsPage (#1144)', () => {
     expect(host.openPage).toHaveBeenCalledWith('tickets', ['t.md'], 'p1')
     cleanup()
     const page = fakeHost({ p1: { 'show t.md': { ticket: { ...ticket(), content: '# Do the thing' } } } })
-    renderWithHost(<TicketDetailPage projectId="p1" slug="t.md" />, page, modules())
+    renderWithHost(<TicketDetailPage projectId="p1" slug="t.md" />, page)
     fireEvent.click(await screen.findByRole('link', { name: /tickets/i }))
     expect(page.backToPage).toHaveBeenCalledWith('tickets')
   })
@@ -142,7 +145,7 @@ describe('TicketsPage (#1144)', () => {
     const reads: (() => void)[] = []
     slow.call.mockImplementation(() => new Promise(resolve => reads.push(() => resolve({ ok: false, error: 'read too late' }))))
     try {
-      renderWithHost(<TicketsPage projects={[{ id: 'p1', name: 'Alpha', remote: 'github.com/me/project' }]} />, slow, modules())
+      renderWithHost(<TicketsPage projects={[{ id: 'p1', name: 'Alpha', remote: 'github.com/me/project' }]} />, slow)
       const row = screen.getByText('Do the thing')
       expect(row.closest('[data-stale]')).toBeNull()
       await waitFor(() => expect(row.closest('[data-stale]')).not.toBeNull(), { timeout: 2000 })
@@ -198,7 +201,7 @@ describe('TicketsPage (#1144)', () => {
   test("a claim naming one of the project's runs reads as its session name and opens the run (#1748)", async () => {
     const run = { id: '2026-08-30T10-00-00-000Z', name: 'login-page', status: 'running' as const, startedAt: '2026-08-30T10:00:00.000Z' }
     host = fakeHost({ p1: { list: [ticket({ locked: true, lockedBy: run.id })], meta: {} } }, { p1: [run] })
-    renderWithHost(<TicketsPage projects={[{ id: 'p1', name: 'Alpha', remote: 'github.com/me/project' }]} />, host, modules())
+    renderWithHost(<TicketsPage projects={[{ id: 'p1', name: 'Alpha', remote: 'github.com/me/project' }]} />, host)
     // Named as its run, and how that run stands.
     fireEvent.click(await screen.findByRole('link', { name: 'Claimed by login-page: working' }))
     expect(host.openAgent).toHaveBeenCalledWith('p1', run.id)
@@ -546,9 +549,8 @@ describe("TicketsPage queues the selection", () => {
 
   test('every ticked ticket on the queue already: the ticket add rests as Queued, and their plans are not offered beside it', async () => {
     twoTickets()
-    const mounted = modules()
-    mounted.actions['link.menu'] = [{ ...mounted.actions['link.menu'][0]!, done: async () => () => true }]
-    render(mounted)
+    queueing.queuedLinks.mockResolvedValue(() => true)
+    render()
     await screen.findByText('First')
     tick('First', 'Second')
     await screen.findByRole('button', { name: 'Queued: 2 tickets' })
@@ -568,9 +570,8 @@ describe("TicketsPage queues the selection", () => {
 
   test('one ticked ticket not on the queue yet: both adds are offered', async () => {
     twoTickets()
-    const mounted = modules()
-    mounted.actions['link.menu'] = [{ ...mounted.actions['link.menu'][0]!, done: async () => link => link.href === 'tickets/a.md' }]
-    render(mounted)
+    queueing.queuedLinks.mockResolvedValue((link: { href?: string }) => link.href === 'tickets/a.md')
+    render()
     await screen.findByText('First')
     tick('First', 'Second')
     expect(await screen.findByRole('button', { name: 'Add to queue: 2 plans' })).toBeTruthy()
@@ -588,9 +589,8 @@ describe("TicketsPage queues the selection", () => {
     ])
     await controls()
     // The queue reads b's plan as on it already.
-    const queued = modules()
-    queued.actions['link.menu'][0]!.done = async () => link => link.text === plan('b.md').text
-    render(queued)
+    queueing.queuedLinks.mockResolvedValue((link: { text: string }) => link.text === plan('b.md').text)
+    render()
     await screen.findByText('First')
     tick('First', 'Second', 'Third')
     fireEvent.click(await screen.findByRole('button', { name: 'Add to queue: 2 plans' }))
@@ -598,27 +598,19 @@ describe("TicketsPage queues the selection", () => {
     expect((await screen.findByRole('button', { name: 'Queued: 3 plans' })).getAttribute('aria-disabled')).toBe('true')
   })
 
-  test.each(['ticket', 'plan'])('across projects, the %s add done counts what it added, on the projects with a queue alone', async kind => {
+  test.each(['ticket', 'plan'])('across projects, the %s add done counts what it added, one call a project', async kind => {
     onAllTickets.mockResolvedValue([
       { projectId: 'p1', projectName: 'Alpha', tickets: [ticket({ file: 'a.md', title: 'First' })] },
       { projectId: 'p2', projectName: 'Beta', tickets: [ticket({ file: 'b.md', title: 'Second' })] },
     ])
     await controls()
-    render(modules(['p1']))
+    render()
     await screen.findByText('First')
     tick('First', 'Second')
-    fireEvent.click(await screen.findByRole('button', { name: `Add to queue: 1 ${kind}` }))
-    await waitFor(() => expect(addToQueue).toHaveBeenCalledTimes(1))
-    expect([handed('p1'), handed('p2')]).toEqual([[[kind === 'plan' ? plan('a.md') : link('First', 'a.md')]], []])
-    expect(await screen.findByRole('button', { name: `Queued: 1 ${kind}` })).toBeTruthy()
-  })
-
-  test('no module offering an action on links, no adds at all (#1774)', async () => {
-    twoTickets()
-    render(modules([]))
-    await screen.findByText('First')
-    tick('First')
-    expect(screen.queryByRole('button', { name: /^Add to queue:/ })).toBeNull()
+    fireEvent.click(await screen.findByRole('button', { name: `Add to queue: 2 ${kind}s` }))
+    await waitFor(() => expect(addToQueue).toHaveBeenCalledTimes(2))
+    expect([handed('p1'), handed('p2')]).toEqual([[[kind === 'plan' ? plan('a.md') : link('First', 'a.md')]], [[kind === 'plan' ? plan('b.md') : link('Second', 'b.md')]]])
+    expect(await screen.findByRole('button', { name: `Queued: 2 ${kind}s` })).toBeTruthy()
   })
 
   test('after one tick, Select all ticks every shown ticket, and is gone once they all are', async () => {

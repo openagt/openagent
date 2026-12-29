@@ -1,5 +1,5 @@
 import { PaneToggles } from './Panes.js'
-import { ShowSidebarButton, TopBar } from '@openagt/ui/module'
+import { ShowSidebarButton, TopBar } from '@openagt/ui/module/sessions'
 
 // The bar at the top of the "New agent session" page: the page's name, where a session's bar has the
 // session's name (AgentActionBar), and at the end of the row the icons of the page's panes (Panes).

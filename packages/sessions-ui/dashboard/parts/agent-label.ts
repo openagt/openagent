@@ -1,4 +1,5 @@
-import { formatDateTimeShort, runName, type AgentMeta } from '@openagt/ui/module'
+import { runName, type AgentMeta } from '@openagt/ui/module'
+import { formatDateTimeShort } from '@openagt/ui/module/sessions'
 
 // What to call a session in a list, and when a list should wait for that name rather than show the
 // person's prompt and swap it a second later ({@link awaitingName}).

@@ -1,10 +1,10 @@
 import type { ComponentProps } from 'react'
 import { Plus } from 'lucide-react'
-import { cn } from '../../lib/utils.js'
+import { cn } from '@openagt/ui/module'
 
 /**
  * What is typed and the controls that send it, as one control: a card holding its text
- * ({@link ComposedFieldInput}) and under it a foot ({@link ComposedFieldFoot}) of what qualifies the
+ * ({@link ComposedFieldInput}) and under it a foot of what qualifies the
  * text, a line of what the press does, and the press. While the text has the keyboard the card's
  * edge is a field's focus, 2 wide in the focus colour, as the message box's is.
  */
@@ -24,7 +24,3 @@ export function ComposedFieldInput({ className, ...props }: ComponentProps<'inpu
   )
 }
 
-/** The row under a {@link ComposedField}'s text: its controls, a line of what the press does, the press. */
-export function ComposedFieldFoot({ className, ...props }: ComponentProps<'div'>) {
-  return <div className={cn('flex flex-wrap items-center gap-2', className)} {...props} />
-}

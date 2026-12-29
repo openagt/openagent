@@ -11,6 +11,14 @@ import type { TicketsLayout } from './lib/ticket-filter.js'
 import { configureFirst, fakeHost, renderWithHost, type FakeHost } from './test-host.js'
 import { ProjectTicketsPresses, TicketsPanel, type ListedTicket } from './TicketsPanel.js'
 
+// "Add to queue"'s two calls, spies: what is put on the queue, and what is on it already (nothing, unless a test says).
+const queueing = vi.hoisted(() => ({ queueLinks: vi.fn(), queuedLinks: vi.fn() }))
+vi.mock('./queue/add-to-queue.js', () => queueing)
+beforeEach(() => {
+  queueing.queueLinks.mockReset().mockResolvedValue({ ok: true })
+  queueing.queuedLinks.mockReset().mockResolvedValue(() => false)
+})
+
 // The panel reaches the dashboard through the host: a run started with `startRun` (which lands
 // on the run itself), a launcher opened with `configureRun`, and the last-update stamp read with
 // the server part's `meta`.
@@ -284,9 +292,8 @@ describe('the tickets list', () => {
   })
 
   test("a row queues its next step from the start button's menu: the plan's ask with no plan, the ticket with one", async () => {
-    const addToQueue = vi.fn(async () => ({ ok: true as const }))
-    const mounted = mountedOf({ actions: { 'link.menu': [{ place: 'link.menu', id: 'add-to-queue', label: 'Add to queue', doneLabel: 'Queued', run: addToQueue, package: '@x/queue', projects: ['p1'] }] } })
-    render(<Rows tickets={[ticket({ planned: false, priority: '8' })]} />, mounted)
+    const addToQueue = queueing.queueLinks
+    render(<Rows tickets={[ticket({ planned: false, priority: '8' })]} />)
     await openMenu(await screen.findByRole('button', { name: 'Other ways to plan Do the thing' }))
     fireEvent.click(await screen.findByText('Add to queue'))
     await waitFor(() => expect(addToQueue).toHaveBeenCalledWith(expect.anything(), { projectId: 'p1', links: [{ text: planTicketPrompt('2026-07-20_do-the-thing.md') }] }))
@@ -295,16 +302,15 @@ describe('the tickets list', () => {
     expect(host.startRun).not.toHaveBeenCalled()
     cleanup()
     addToQueue.mockClear()
-    render(<Rows tickets={[ticket({ planned: true })]} />, mounted)
+    render(<Rows tickets={[ticket({ planned: true })]} />)
     await openMenu(await screen.findByRole('button', { name: 'Other ways to work on Do the thing' }))
     fireEvent.click(await screen.findByText('Add to queue'))
     await waitFor(() => expect(addToQueue).toHaveBeenCalledWith(expect.anything(), { projectId: 'p1', links: [{ text: 'Do the thing', href: 'tickets/2026-07-20_do-the-thing.md' }] }))
   })
 
   test('a claimed row still says its plan is queued, and offers no start', async () => {
-    const queuedPlan = { place: 'link.menu' as const, id: 'add-to-queue', label: 'Add to queue', doneLabel: 'Queued', run: vi.fn(), done: async () => () => true, package: '@x/queue', projects: ['p1'] }
-    const mounted = mountedOf({ actions: { 'link.menu': [queuedPlan] } })
-    render(<Rows tickets={[ticket({ locked: true, lockedBy: 'agent-1' })]} />, mounted)
+    queueing.queuedLinks.mockResolvedValue(() => true)
+    render(<Rows tickets={[ticket({ locked: true, lockedBy: 'agent-1' })]} />)
     expect(await screen.findByText('Queued')).toBeTruthy()
     expect(screen.queryByRole('button', { name: /^Plan/ })).toBeNull()
   })
@@ -312,9 +318,8 @@ describe('the tickets list', () => {
   test('on a phone, where a row offers no menu, every queued row says so on its second line, after its stage where the row says it', async () => {
     const wide = phoneScreen()
     try {
-      const queuedPlan = { place: 'link.menu' as const, id: 'add-to-queue', label: 'Add to queue', doneLabel: 'Queued', run: vi.fn(), done: async () => (link: { text: string }) => link.text !== planTicketPrompt('c.md'), package: '@x/queue', projects: ['p1'] }
-      const mounted = mountedOf({ actions: { 'link.menu': [queuedPlan] } })
-      render(<Rows tickets={[ticket({ locked: true, lockedBy: 'agent-1' }), ticket({ file: 'b.md', title: 'Offered' }), ticket({ file: 'c.md', title: 'Not queued' })]} />, mounted)
+      queueing.queuedLinks.mockResolvedValue((link: { text: string }) => link.text !== planTicketPrompt('c.md'))
+      render(<Rows tickets={[ticket({ locked: true, lockedBy: 'agent-1' }), ticket({ file: 'b.md', title: 'Offered' }), ticket({ file: 'c.md', title: 'Not queued' })]} />)
       await waitFor(() => expect(screen.getAllByText('Queued')).toHaveLength(2))
       const line = (title: string) => screen.getByText(title).closest('li')!.textContent
       expect(line('Do the thing')).toMatch(/agent-1·\s*Queued$/)

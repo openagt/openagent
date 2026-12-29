@@ -1,5 +1,6 @@
 import { useMemo, useSyncExternalStore } from 'react'
-import { panesPage, useMountedModules } from '@openagt/ui/module'
+import { useMountedModules } from '@openagt/ui/module/sessions'
+import { panesPage } from './panes.js'
 
 // What a row of the chat asks the page's panes to show. A changed file: an edit's "Open diff" opens
 // the pane that lists what the agent changed, with that file picked. A file: a step's file name

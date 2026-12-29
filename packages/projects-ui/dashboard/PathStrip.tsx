@@ -1,6 +1,4 @@
-import { cn } from '../lib/utils.js'
-import { Code } from './Code.js'
-import { MiddleCut } from './MiddleCut.js'
+import { Code, MiddleCut, cn } from '@openagt/ui/module'
 
 /**
  * A path in a muted mono strip, cut to fit: its folders first, then its last part, the one that

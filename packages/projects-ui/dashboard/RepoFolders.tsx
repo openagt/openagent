@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { FolderPlus, X } from 'lucide-react'
-import { Linked, Button, PathStrip, Section, SettingsItem, SettingsItems, SettingsRowShapes, SettingsSection, Slot, useAction, useLoaded, useModuleHost } from '@openagt/ui/module'
+import { Linked, Button, Section, SettingsItem, SettingsItems, SettingsRowShapes, SettingsSection, Slot, useAction, useLoaded, useModuleHost } from '@openagt/ui/module'
+import { PathStrip } from './PathStrip.js'
 import { readRepoFolders, removeFolderToSearch } from './calls.js'
 import { SearchFolderDialog } from './FolderBrowser.js'
 

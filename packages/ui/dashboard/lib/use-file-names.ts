@@ -1,5 +1,5 @@
 import { useContext } from 'react'
-import { moduleHost } from '../module/index.js'
+import { moduleHost } from './module-host.js'
 import { HostServicesContext, INERT_HOST_SERVICES } from './host-services.js'
 import { dataLinkParts } from './data-link.js'
 import { useMountedModules } from './use-modules.js'

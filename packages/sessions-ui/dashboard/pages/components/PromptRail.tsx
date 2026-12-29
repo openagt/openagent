@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type RefObject } from 'react'
 import { ChevronDown, ChevronUp } from 'lucide-react'
-import { cn, formatAge, formatClock, MENU_SURFACE_CLASS, Tooltip, TooltipContent, TooltipTrigger } from '@openagt/ui/module'
+import { cn, formatAge, MENU_SURFACE_CLASS, Tooltip, TooltipContent, TooltipTrigger } from '@openagt/ui/module'
+import { formatClock } from '@openagt/ui/module/sessions'
 import { JUMP_OFFSET, RAIL_MIN_ITEMS, currentItem, dashTop, dashesHeight, itemAt, plainText, plainWords, scrolledTo, turnInView, type RailItem } from '../lib/prompt-rail.js'
 import { SentBy } from './ChatMessages.js'
 import { useMessageScroller } from './ui/message-scroller.js'

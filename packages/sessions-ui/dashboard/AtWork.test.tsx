@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, screen } from '@testing-library/react'
-import { forgetRemembered, type ActiveAgent } from '@openagt/ui/module'
+import { forgetRemembered } from '@openagt/ui/module'
+import type { ActiveAgent } from '@openagt/ui/module/sessions'
 import { fakeHost, renderWithHost, SessionsContext } from '@openagt/ui/module/testing'
 import { SAMPLE_CALLS } from '../../ui/dashboard/test-utils.js'
 

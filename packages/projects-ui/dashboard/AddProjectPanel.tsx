@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
-import { Linked, BACKDROP_CLASS, Button, cn, DIALOG_POPUP_CLASS, DIALOG_PRESSES_CLASS, Input, PathStrip, projectsChanged, useAction, useModuleHost, useProjects } from '@openagt/ui/module'
+import { Linked, BACKDROP_CLASS, Button, cn, DIALOG_POPUP_CLASS, DIALOG_PRESSES_CLASS, Input, projectsChanged, useAction, useModuleHost, useProjects } from '@openagt/ui/module'
+import { PathStrip } from './PathStrip.js'
 import { addFromAddress, addProject } from './calls.js'
 
 /** The dialog's title, as every dialog's. */

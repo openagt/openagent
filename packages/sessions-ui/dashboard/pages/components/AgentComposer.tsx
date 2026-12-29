@@ -1,4 +1,5 @@
-import { Linked, Button, cn, DaemonDown, keepDraft, keepDraftAttachments, keptDraft, keptDraftAttachments, overlayOpen, pressed, SESSIONS_ID, shortcut, Tooltip, TooltipContent, TooltipTrigger, untilReached, useAction, useIsMobile, type ControlBox } from '@openagt/ui/module'
+import { Linked, Button, cn, overlayOpen, pressed, Tooltip, TooltipContent, TooltipTrigger, useAction, useIsMobile, type ControlBox } from '@openagt/ui/module'
+import { DaemonDown, keepDraft, keepDraftAttachments, keptDraft, keptDraftAttachments, SESSIONS_ID, shortcut, untilReached } from '@openagt/ui/module/sessions'
 import { AutoMenu, autoSaid, IN_FOLDER, useAutoLevels, useStop } from '@openagt/sessions-ui/parts'
 import { useContext, useEffect, useRef, useState, type MutableRefObject, type ReactNode } from 'react'
 import { Loader2 } from 'lucide-react'

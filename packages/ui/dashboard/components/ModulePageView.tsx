@@ -1,6 +1,7 @@
 import { Component, useMemo, type ReactNode } from 'react'
 import type { ProjectSummary } from '../../src/index.js'
-import { ModuleHostContext, moduleHost, type UiProject } from '../module/index.js'
+import { ModuleHostContext, type UiProject } from '../module/index.js'
+import { moduleHost } from '../lib/module-host.js'
 import type { MountedView } from '../lib/use-modules.js'
 import { useHostServices } from '../lib/host-services.js'
 import { useProjectLabel } from '../lib/project-labels.js'

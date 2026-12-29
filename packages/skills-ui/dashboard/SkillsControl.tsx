@@ -20,13 +20,13 @@ import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-  inWords,
   pluginsAgain,
   useModuleHost,
   usePolled,
   type ModuleHost,
   type UiComposerControlProps,
 } from '@openagt/ui/module'
+import { inWords } from './in-words.js'
 import type { RunOptions } from '@openagt/sessions'
 import type { SkillsOptions } from '@openagt/skills'
 import { readSkillChoices, SKILLS_SETTINGS, type SkillChoices } from './calls.js'

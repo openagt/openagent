@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { X } from 'lucide-react'
-import { Button, Empty, LinkActions, Page, PanelShape, Section, Slot, cn, runsAgain, usePolled, useAction, useIsMobile, useLinkActions, useModuleHost, type ProjectLinks, type UiLink, type UiProject, type LinkActionOffer } from '@openagt/ui/module'
-import { heldBack, holderAgent, planLink, ticketLink, withHolder } from '../src/module.js'
+import { Button, Empty, Page, PanelShape, Section, Slot, cn, runsAgain, usePolled, useAction, useIsMobile, useModuleHost, type UiProject } from '@openagt/ui/module'
+import { AddToQueue, useAddToQueue, type ProjectLinks, type QueueStand } from './queue/AddToQueue.js'
+import { heldBack, holderAgent, planLink, ticketLink, withHolder, type TicketAsLink } from '../src/module.js'
 import { holdingRun } from './lib/holding-run.js'
 import type { ProjectTickets, WorkspaceTicket } from './lib/types.js'
 import { listTickets } from './lib/list.js'
@@ -258,47 +259,39 @@ function SelectionBar({ leaving, count, onSelectAll, onClear, children }: { leav
   )
 }
 
-/** The ticked tickets, or the asks for their plans, handed as links to the actions modules offer on links. */
+/** The ticked tickets, or the asks for their plans, put on the queue. */
 function QueueAdds({ rows, disabled }: { rows: readonly TicketRow[]; disabled: boolean }) {
   // Not a ticket an agent holds, nor one in review or waiting; a plan only for a ticket that has none.
   const targets = rows.filter(r => !heldBack(r.ticket) && !r.ticket.locked)
   const planTargets = targets.filter(r => !r.ticket.planned)
   const queueKey = targets.map(keyOf).join('\n')
   const planKey = planTargets.map(keyOf).join('\n')
-  const projectsShown = [...new Set(rows.map(r => r.projectId))]
   const ticketLinks = linksByProject(targets, ticketLink)
   // Once every ticket of the set is on the queue, its plan is not asked for beside it.
-  const queuedAlready = useLinkActions(projectsShown, ticketLinks).actions
+  const { done: queuedAlready } = useAddToQueue(ticketLinks)
   const [addedHere, setAddedHere] = useState<string | null>(null)
-  const ticketsQueued = addedHere === queueKey || (queuedAlready.length > 0 && queuedAlready.every(action => action.done))
+  const ticketsQueued = addedHere === queueKey || queuedAlready
   const left = rows.length - targets.length
-  // Each the object of the module's own verb, "Add to queue: 2 tickets", counting what a press adds, never a
+  // Each says what it adds, "Add to queue: 2 tickets", counting what a press adds, never a
   // ticket it skips or one already on the queue; done, what the set now has on the queue: "Queued: 3 plans".
-  const label = (noun: string) => (action: LinkActionOffer, done: boolean) =>
-    done ? `${action.doneLabel ?? action.label}: ${counted(action.total, noun)}` : `${action.label}: ${counted(action.left, noun)}`
+  const label = (noun: string) => (done: boolean, { left, total }: QueueStand) => (done ? `Queued: ${counted(total, noun)}` : `Add to queue: ${counted(left, noun)}`)
   return (
     <>
       {targets.length > 0 && (
-        <LinkActions
-          projects={projectsShown}
+        <AddToQueue
           targets={ticketLinks}
           resetKey={`tickets\n${queueKey}`}
           onDone={() => setAddedHere(queueKey)}
           label={label('ticket')}
-          variant="ghost"
-          size="sm"
           disabled={disabled}
           tooltip={`Each ticket joins the queue, worked highest priority first.${left > 0 ? ` ${counted(left, 'ticket')} an agent holds, in review or waiting ${left === 1 ? 'is' : 'are'} left out.` : ''}`}
         />
       )}
       {planTargets.length > 0 && !ticketsQueued && (
-        <LinkActions
-          projects={projectsShown}
+        <AddToQueue
           targets={linksByProject(planTargets, planLink)}
           resetKey={`plans\n${planKey}`}
           label={label('plan')}
-          variant="ghost"
-          size="sm"
           disabled={disabled}
           tooltip="Each ticket with no plan gets its plan asked for on the queue, the entry the plan-tickets command queues."
         />
@@ -308,7 +301,7 @@ function QueueAdds({ rows, disabled }: { rows: readonly TicketRow[]; disabled: b
 }
 
 /** Each ticket as a link (the ticket, or the ask for its plan), grouped by project in the shown order. */
-function linksByProject(rows: readonly { projectId: string; ticket: WorkspaceTicket }[], asLink: (ticket: WorkspaceTicket) => UiLink): ProjectLinks[] {
+function linksByProject(rows: readonly { projectId: string; ticket: WorkspaceTicket }[], asLink: (ticket: WorkspaceTicket) => TicketAsLink): ProjectLinks[] {
   const groups: ProjectLinks[] = []
   for (const { projectId, ticket } of rows) {
     const group = groups.find(g => g.projectId === projectId)

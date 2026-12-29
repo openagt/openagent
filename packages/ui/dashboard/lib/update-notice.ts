@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, u
 import type { Attention } from '../../src/index.js'
 import { onOpenAgentUpdate, type OpenAgentUpdate } from '../rpc/update.js'
 import { useOutdatedPage } from './build-watch.js'
-import { moduleHost } from '../module/index.js'
+import { moduleHost } from './module-host.js'
 import type { HostServices } from './host-services.js'
 import { usePolled } from './use-async.js'
 import { useAttention } from './use-attention.js'

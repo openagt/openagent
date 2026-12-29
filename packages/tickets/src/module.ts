@@ -237,7 +237,7 @@ export function unlistedOf(paths: readonly string[], tickets: readonly { file: s
   return [...new Set(files)].filter(file => !listed.has(file))
 }
 
-/** A link as the module hands it to the dashboard's link actions: OpenAgent's `UiLink`, by structure. */
+/** A ticket, or the ask for its plan, as a link: what "Add to queue" puts on the queue. */
 export interface TicketAsLink {
   text: string
   href?: string

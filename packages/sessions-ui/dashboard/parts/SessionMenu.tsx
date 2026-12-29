@@ -10,15 +10,13 @@ import {
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
-  PreferredEditorItems,
-  sendOpenInApp,
   Skeleton,
   useAction,
-  useMenuActions,
   useModuleHost,
   useOpenAgentDown,
   useSkeleton,
 } from '@openagt/ui/module'
+import { PreferredEditorItems, sendOpenInApp, useMenuActions } from '@openagt/ui/module/sessions'
 import type { SessionInfo } from '../../src/log/facts.js'
 import { usePin } from './pinned-runs.js'
 import { describeSessionLink } from './session-link.js'

@@ -1,4 +1,5 @@
-import { usePolled, type ActiveAgent } from '@openagt/ui/module'
+import { usePolled } from '@openagt/ui/module'
+import type { ActiveAgent } from '@openagt/ui/module/sessions'
 import type { AgentDoing } from '../src/log/doing.js'
 import { projectSessions } from './parts/server.js'
 

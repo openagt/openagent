@@ -104,7 +104,7 @@ export function entryLabel(entry: string): EntryLabel {
   return /^https?:\/\//.test(target) ? { text, url: target } : { text }
 }
 
-/** A link to queue: OpenAgent's `UiLink`, by structure, and the priority it is queued at. */
+/** A link to queue: its text, where it points, and the priority it is queued at. */
 export interface LinkToQueue {
   text: string
   href?: string

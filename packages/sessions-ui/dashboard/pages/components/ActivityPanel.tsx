@@ -1,5 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { ActivityPart as Part, Button, ChatParts, cn, EnvironmentRow, formatResetMoment, HoverDetails, Popover, PopoverContent, PopoverTrigger, quotaLeft, repoPath, RowsOfRun, setActivityShown, Sheet, SheetContent, SheetTitle, Tooltip, TooltipContent, TooltipTrigger, useActivityAsked, useActivityShown, useIsMobile, useNow, type UiChatPartProps } from '@openagt/ui/module'
+import { ActivityPart as Part, Button, ChatParts, cn, EnvironmentRow, formatResetMoment, HoverDetails, Popover, PopoverContent, PopoverTrigger, quotaLeft, repoPath, Tooltip, TooltipContent, TooltipTrigger, useIsMobile, type UiChatPartProps } from '@openagt/ui/module'
+import { RowsOfRun, Sheet, SheetContent, SheetTitle, useNow } from '@openagt/ui/module/sessions'
+import { setActivityShown, useActivityAsked, useActivityShown } from '../lib/panes.js'
 import { Bot, Folder, GitBranch, Laptop, List as ListIcon, SquareTerminal } from 'lucide-react'
 import type { BackgroundTask } from '@openagt/agent-driver/browser'
 import { lasted } from './BackgroundTasksPane.js'

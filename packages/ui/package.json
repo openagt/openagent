@@ -32,6 +32,9 @@
     "./module": {
       "types": "./dist/module-types/dashboard/module/index.d.ts"
     },
+    "./module/sessions": {
+      "types": "./dist/module-types/dashboard/module/sessions.d.ts"
+    },
     "./module/testing": {
       "types": "./dist/module-types/dashboard/module/testing.d.ts"
     },

@@ -1,13 +1,12 @@
-// What the dashboard lends the pages of sessions (`@openagt/sessions-ui`, the place `ui.sessions`), beside
-// what `index.ts` offers every module: parts the shell draws too, and a session's row, which is still
-// this package's. Nothing else should use them: what is here goes to
-// `@openagt/sessions-ui` as the shell stops using it (#3194).
+// `@openagt/ui/module/sessions`: what the dashboard lends the pages of sessions (`@openagt/sessions-ui`, the
+// place `ui.sessions`), beside what `index.ts` offers every module: parts the shell draws too. Nothing
+// else should use them: what is here goes to `@openagt/sessions-ui` as the shell stops using it (#3194).
+// As `index.ts` is, it is an entry of the dashboard's build, sharing every chunk with the dashboard itself.
 export type * from './session-pages.js'
 export type { Attention } from '../../src/index.js'
 export { attentionKey, ProjectItemsLine, RunSetupSteps } from '../components/Attention.js'
 export { BoxMenu } from '../components/BoxMenu.js'
 export { ChatNote, ChatPane } from '../components/ChatPane.js'
-export { Code } from '../components/Code.js'
 export { BoxNotes } from '../components/ComposerFrame.js'
 export { ImageTiles } from '../components/ImageTiles.js'
 export { LauncherFrame } from '../components/LauncherFrame.js'
@@ -29,12 +28,11 @@ export { TooltipsPastBox } from '../components/ui/tooltip.js'
 export { keepDraft, keepDraftAttachments, keepSending, keepWaiting, keptDraft, keptDraftAttachments, keptSending, keptWaiting, onKeptDraft, onKeptWaiting, stashPendingDraft, takePendingDraft } from '../lib/draft-handoff.js'
 export { formatClock, formatDateTimeShort, formatElapsed } from '../lib/format-date.js'
 export { languageOf } from '../lib/highlight.js'
-export { askActivity, closePanes, paneSizes, paneSizesOwner, panesPage, setActivePane, setActivityShown, setPanelExpanded, setPanelShown, setPaneOpen, setPaneSizes, useActivePane, useActivityAsked, useActivityShown, useOpenPanes, usePanelExpanded, usePanelShown } from '../lib/panes.js'
 export { pinRun, useActiveProjectId } from '../lib/preferences.js'
 export { heard, untilReached } from '../lib/rpc.js'
 export { useRunsPace } from '../lib/runs-changed.js'
 export { shortcut, shortcutKeys, useModHeld } from '../lib/shortcut.js'
-export type { OnStarted, StartedRun, StartPicks } from '../lib/started-from.js'
+export type { StartPicks } from '../lib/started-from.js'
 export { readAhead, rememberedUnder, rememberUnder } from '../lib/use-async.js'
 export { useAttention } from '../lib/use-attention.js'
 export { DaemonDown } from '../lib/use-daemon-health.js'

@@ -13,7 +13,7 @@ import { compileStyles, type ModuleRules } from '../../src/dashboard/page-styles
 // the module's `dashboard/` folder.
 
 /** What is no module's own, each a bare import: the page's import map supplies its one copy, React's, the dashboard's, and of what a package shares with the others' (`@openagt/sessions-ui/parts`), that package's own dashboard part too. */
-const SHARED = ['react', 'react/jsx-runtime', 'react-dom', 'react-dom/client', '@openagt/ui/module', /^@[^/]+\/[^/]+\/parts$/]
+const SHARED = ['react', 'react/jsx-runtime', 'react-dom', 'react-dom/client', '@openagt/ui/module', '@openagt/ui/module/sessions', /^@[^/]+\/[^/]+\/parts$/]
 
 /**
  * The module's build: one browser module, `dist/dashboard/dashboard.js`, plus its class list
@@ -101,7 +101,7 @@ function classList(dir: string): Plugin {
 }
 
 /**
- * The module's unit tests: the JSX transform, a DOM, and `@openagt/ui/module` with its test
+ * The module's unit tests: the JSX transform, a DOM, and `@openagt/ui/module` with what it lends the pages of sessions and its test
  * kit, `@openagt/ui/module/testing`, and what a package shares, resolved to OpenAgent's own source,
  * since the tests render the module inside a fake host and never load the dashboard.
  */
@@ -113,6 +113,7 @@ export function moduleTests(configUrl: string): ViteUserConfig {
     resolve: {
       alias: [
         { find: /^@openagt\/ui\/module$/, replacement: here('./index.ts') },
+        { find: /^@openagt\/ui\/module\/sessions$/, replacement: here('./sessions.ts') },
         { find: /^@openagt\/ui\/module\/testing$/, replacement: here('./testing.tsx') },
         { find: /^@openagt\/([^/]+)\/parts$/, replacement: here('../../../$1/dashboard/parts/index.ts') },
       ],

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { formatBytes, isUnreachable, keepDraftAttachments, keptDraftAttachments, UNREACHABLE_SAID, useOptionsAt, type ModuleHost, type OptionPlaces } from '@openagt/ui/module'
+import { formatBytes, isUnreachable, UNREACHABLE_SAID, useOptionsAt, type ModuleHost, type OptionPlaces } from '@openagt/ui/module'
+import { keepDraftAttachments, keptDraftAttachments } from '@openagt/ui/module/sessions'
 import { isKeptFile, keptFileName } from './attachments.js'
 
 // What a message goes with: the images and the files dropped, pasted or picked into the box, each

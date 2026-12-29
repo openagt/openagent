@@ -34,9 +34,7 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-  RangeSlider,
   Segmented,
-  Separator,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuCheckboxItem,
@@ -44,6 +42,8 @@ import {
   DropdownMenuTrigger,
   useIsMobile,
 } from '@openagt/ui/module'
+import { Separator } from './ui/separator.js'
+import { RangeSlider } from './ui/slider.js'
 
 // The /tickets toolbar (#1144): search, faceted filters, sort, grouping — the page's whole viewing
 // state in one row. All state lives in the caller's TicketsView (mirrored to the URL there); this

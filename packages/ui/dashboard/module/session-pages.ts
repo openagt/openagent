@@ -16,6 +16,8 @@ export interface UiSessions {
   start(projectId: string, start: { prompt: string; title?: string; options?: RunOptions }): Promise<{ ok: true; agentId: string } | { ok: false; error: string }>
   /** Stop a session, as its page's own Stop does, for a module that asks the dashboard to (`ModuleHost.stopRun`): done, or why not. */
   stop(projectId: string, agentId: string): Promise<{ ok: true } | { ok: false; error: string }>
+  /** Open a pane beside a session's chat, by its name (`<package>/<id>`), for a module that asks the dashboard to (`ModuleHost.openPane`): its tab opened and shown, the side panel open. */
+  openPane(projectId: string, agentId: string, pane: string): void
 }
 
 export interface UiSessionPagesProps {

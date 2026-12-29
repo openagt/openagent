@@ -1,4 +1,5 @@
-import { formatDateTimeShort, PackageLogo, type AgentMeta } from '@openagt/ui/module'
+import { PackageLogo, type AgentMeta } from '@openagt/ui/module'
+import { formatDateTimeShort } from '@openagt/ui/module/sessions'
 import { agentOf, modelName, useAgents } from '@openagt/sessions-ui/parts'
 import type { RunEvent } from '@openagt/sessions'
 

@@ -1,5 +1,5 @@
 import { useContextFiles } from '../lib/use-context-files.js'
-import type { UiOverviewStartProps } from '@openagt/ui/module'
+import type { UiOverviewStartProps } from '@openagt/ui/module/sessions'
 import { StartAgentForm } from './StartAgentForm.js'
 
 /** The Overview's box that starts a session: in the picked project, else in none (`SESSIONS_ID`). */
