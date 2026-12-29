@@ -46,12 +46,12 @@ test("a package's own command and its server's functions answer, this computer's
     await calls.sendSwitchPlugin('scheduled-agents', true, id)
     for (const name of ['tickets', 'scheduled-agents', 'logs']) assert.ok((await calls.onModules()).find(module => module.package === `@openagt/${name}`)!.reads.length > 0, name)
 
-    // sessions' own command, answering what it keeps for this computer: no sign-in under way,
+    // sessions' accounts, as this computer keeps them: no sign-in under way,
     // and, on Linux with no display, no browser to sign in with.
     const where = process.platform === 'linux' && !process.env['DISPLAY'] && !process.env['WAYLAND_DISPLAY'] ? { noBrowser: true } : {}
-    assert.deepEqual(await calls.runComputerCommand('@openagt/sessions', ['adding'], 'account-rotation'), { ok: true, output: { claude: where, codex: where } })
-    // A command that reads standard input is handed it, and answers: here a code, with no sign-in waiting for one.
-    assert.deepEqual(await calls.runComputerCommand('@openagt/sessions', ['add-code', 'claude'], 'account-rotation', 'KQ7M-4XPD'), { ok: false, error: 'No login waits for a code: start it again.' })
+    assert.deepEqual(await calls.callModule(null, '@openagt/sessions', 'adding', {}), { ok: true, output: { claude: where, codex: where } })
+    // A change of them answers: here a sign-in's code, with no sign-in waiting for one.
+    assert.deepEqual(await calls.callModule(null, '@openagt/sessions', 'changeAccounts', { args: ['add-code', 'claude'], code: 'KQ7M-4XPD' }), { ok: false, error: 'No login waits for a code: start it again.' })
 
     // The Files pane reads the project's own files: none that git sees, in a folder that is no repository.
     await writeFile(join(shop, 'hello.txt'), 'hi')

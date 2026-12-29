@@ -18,6 +18,7 @@ import { codingAgents } from './agents.js'
 import { IMAGE_CALL_INPUT } from './image-address.js'
 import { keepImage as keepImageHere, isRunId, type AgentCalls } from '@openagt/agent-driver'
 import { modelsAccountOf, modelsOf, type AgentModels, type ModelsAccount } from './models.js'
+import { accountRotation } from './accounts/answer.js'
 import { addingAll, listing } from './accounts/reads.js'
 import { takeReading, usageNow } from './accounts/usage.js'
 import { loginWiring } from './accounts/wiring.js'
@@ -35,8 +36,8 @@ import { updatesHere, type AgentUpdate, type AgentUpdateResult } from './updates
 // pages do to a session (start, message, stop, delete: `start.ts`, `acts.ts`), what they read of one
 // (its log, its folder, what it is doing: `log/reads.ts`; its log as it is written is a stream of its
 // own, `events-route.ts`), and whether one was stopped by its usage limit. In no project, since what it reads is this computer's: the coding agents
-// with their models, the accounts each agent's runs take (what the command's reads answer: the accounts
-// card changes them through the command, as an agent does), how full the account is against its
+// with their models, the accounts each agent's runs take (read and changed as the
+// `account-rotation` command does it for an agent), how full the account is against its
 // boundary, what each agent needs to run here, and its newer versions; the images a message box keeps
 // for its message; what sessions left running here, and a disk almost full (#2608).
 
@@ -115,10 +116,26 @@ function callerKey(host: RpcComputerHost): string {
   return JSON.stringify(host.caller ?? null)
 }
 
+/** The environment of the caller, on a machine shared by a team: what is listed and changed in it is theirs. */
+function envFor(host: RpcComputerHost): NodeJS.ProcessEnv {
+  return { ...process.env, ...callerEnv(host.caller) }
+}
+
 /** The logins as the caller has them: on a machine shared by a team, theirs and the shared ones. */
 function wiringFor(host: RpcComputerHost) {
-  return loginWiring({ ...process.env, ...callerEnv(host.caller) })
+  return loginWiring(envFor(host))
 }
+
+/** The commands of `account-rotation` that a press on the accounts card runs. */
+const ACCOUNT_CHANGES = new Set(['add', 'add-code', 'add-cancel', 'remove', 'logout', 'rename', 'share'])
+
+/** Change the accounts as `account-rotation` does, such as `['rename', 'claude', 'work', 'home']`; `code` is the sign-in's, which `add-code` hands over: `changeAccounts`. */
+export const changeAccounts = act(async (host: RpcComputerHost, input: { args: string[]; code?: string }): Promise<unknown> => {
+  if (!Array.isArray(input?.args) || !input.args.every(arg => typeof arg === 'string') || !ACCOUNT_CHANGES.has(input.args[0] ?? '')) throw new Error('No such change of the accounts.')
+  const answer = await accountRotation(input.args, { env: envFor(host), ...(typeof input.code === 'string' ? { input: input.code } : {}) })
+  if (!answer.ok) throw new Error(answer.error)
+  return answer.output
+})
 
 /** How adding stands for each list, where to sign in and why the last one did not go through: `adding`. */
 export const adding = read((_host: RpcComputerHost, _input: object) => addingAll(loginWiring()))

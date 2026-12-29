@@ -8,7 +8,7 @@ import { projectId } from '../project-id.js'
 import { sessionsHome } from '@openagt/local-data'
 import { SESSIONS_ID } from '../project-address.js'
 import { listTestProject } from '../test-projects.js'
-import { onModules, runComputerCommand, runModuleCommand } from './modules.js'
+import { onModules, runModuleCommand } from './modules.js'
 import { callModule } from './module-calls.js'
 
 import { provideTestContext } from './test-context.js'
@@ -100,7 +100,7 @@ test('the dashboard\'s modules are every registered project\'s, one per package,
   }
 })
 
-test("with no project added, the computer's modules are there and run their own commands, and the sessions with no project have theirs, OpenAgent's own copy; no other package runs so, and none of the computer's runs in a project", async () => {
+test("with no project added, the computer's modules are there, and the sessions with no project have theirs, OpenAgent's own copy; a command of the computer's modules runs in no project", async () => {
   const dir = await realpath(await mkdtemp(join(tmpdir(), 'openagent-modules-rpc-')))
   const previous = process.env.XDG_CONFIG_HOME
   process.env.XDG_CONFIG_HOME = join(dir, 'cfg')
@@ -114,16 +114,10 @@ test("with no project added, the computer's modules are there and run their own 
       ])
       // Which of a module's server functions only read: a page asks each once at a time. An act is no read, and one with no server part has none.
       assert.deepEqual(await readsListed(), { accounts: ['usage'], files: [] })
-      assert.deepEqual(await runComputerCommand('accounts', ['a', 'b'], 'list'), { ok: true, output: ['a', 'b'] })
-      assert.deepEqual(await runComputerCommand('accounts', [], 'servers'), { ok: false, error: 'accounts has no command servers' })
-      // A command that reads standard input is handed it.
-      assert.deepEqual(await runComputerCommand('accounts', [], 'keep', 'KQ7M-4XPD'), { ok: true, output: 'KQ7M-4XPD' })
-      assert.deepEqual(await runComputerCommand('files', []), { ok: false, error: "files is not this computer's" })
 
       const a = join(dir, 'a')
       await project(a)
       await listTestProject(a, '2026-09-19T00:00:00.000Z')
-      assert.deepEqual(await runComputerCommand('files', []), { ok: false, error: "files is not this computer's" })
       assert.deepEqual(await runModuleCommand(projectId(a), 'accounts', [], 'list'), { ok: false, error: 'accounts brings no module to this project' })
     })
   } finally {

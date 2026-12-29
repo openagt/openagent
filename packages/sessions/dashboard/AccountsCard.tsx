@@ -108,8 +108,8 @@ interface AddingNow {
 /** What a read answered: its output for each agent, and what it says beside them, or why there is none. A browser keeps this between visits, so a new version reads what an old one kept. */
 type Read<T, Beside = object> = { ok: true; accounts: Record<AgentId, T[]> & Beside } | { ok: false; error: string }
 
-/** The package's command the card changes the accounts with: the one an agent is taught (`SKILL.md`). */
-const COMMAND = 'account-rotation'
+/** Change the accounts, by the words of the command an agent is taught (`account-rotation`, `SKILL.md`); `code` is the one a sign-in waits for. */
+const change = (host: ModuleHost, args: string[], code?: string) => host.callComputer('changeAccounts', { args, ...(code !== undefined ? { code } : {}) })
 
 /** One of the server part's reads, `list` or `usage`, as the card keeps it. */
 async function read<T, Beside = object>(host: ModuleHost, word: 'list' | 'usage'): Promise<Read<T, Beside>> {
@@ -262,7 +262,7 @@ function SigningIn({ agent, adding, noBrowser, onChanged }: { agent: (typeof AGE
   const down = useOpenAgentDown()
   const send = async (): Promise<void> => {
     setError(undefined)
-    const done = await host.runComputerCommand(['add-code', agent.id], COMMAND, code)
+    const done = await change(host, ['add-code', agent.id], code)
     if (!done.ok) setError(done.error)
     onChanged()
   }
@@ -360,7 +360,7 @@ function AddAccount({ agent, now, failed, suggested, field, onChanged, onClose }
     begunOver.current = undefined
     setBusy(true)
     setError(undefined)
-    const done = await host.runComputerCommand(['add', agent.id, name], COMMAND)
+    const done = await change(host, ['add', agent.id, name])
     if (done.ok) begunOver.current = shown.current
     else {
       setBusy(false)
@@ -701,7 +701,7 @@ export function useAddAccount({ adopt, onEnded, taken }: { adopt: boolean; /** A
     setNaming(undefined)
     if (agent === undefined) return
     setDismissed(adding?.[agent]?.failed)
-    if (adding?.[agent]?.adding || adding?.[agent]?.failed !== undefined) void host.runComputerCommand(['add-cancel', agent], COMMAND).then(changed)
+    if (adding?.[agent]?.adding || adding?.[agent]?.failed !== undefined) void change(host, ['add-cancel', agent]).then(changed)
   }
   const namingAgent = AGENTS.find(agent => agent.id === naming)
   const namingNow = (naming !== undefined ? adding?.[naming] : undefined) ?? {}
@@ -835,8 +835,7 @@ export function AccountsCard({ quiet = false }: { /** No press of the card is th
   const press = (args: string[]): void => {
     setBusy(true)
     setFailed(undefined)
-    void host
-      .runComputerCommand(args, COMMAND)
+    void change(host, args)
       .then(answer => {
         if (!answer.ok) setFailed(answer.error)
         // A renamed account's usage goes by its new name.

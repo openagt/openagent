@@ -100,8 +100,7 @@ const MAX_ARG_LENGTH = 4096
  * (`npx @openagt/logs@0.1`), so the module and the agent see the same thing and OpenAgent knows neither.
  *
  * `command` picks one of the package's commands; a package with exactly one needs none. The
- * command runs with Node (a package's commands are Node scripts), in `root` (the project's, or
- * the person's home folder for a module of the computer's), never
+ * command runs with Node (a package's commands are Node scripts), in `root`, the project's, never
  * through a shell, bounded in time and output. Refused: a command the package does not have, too
  * many or too long arguments. A command that exits non-zero answers its last stderr line; one that
  * prints no JSON says so.

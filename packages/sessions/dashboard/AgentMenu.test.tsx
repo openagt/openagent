@@ -345,7 +345,7 @@ describe('the control under the message box', () => {
   })
 
   test("the agent's Account row has its accounts in view, one press each with how full each is, the one the session starts on lit, and opens no list (#2797); a press picks another for this session (#3072), Add account opens Settings › Accounts", async () => {
-    const { host } = hostFor()
+    const { host, callComputer } = hostFor()
     const seen = vi.fn()
     const say = vi.fn()
     renderWithHost(<Box box="launcher" seen={seen} say={say} />, host)
@@ -356,8 +356,8 @@ describe('the control under the message box', () => {
     expect(seen).toHaveBeenLastCalledWith({ 'agent-driver': { driver: 'claude-code', account: 'Dani' } })
     await waitFor(() => expect(pickedIn('Account')).toBe('Dani, 39% left'))
     expect(say.mock.lastCall?.[0]?.words).toContain('Account: Dani, 39% left')
-    // This computer's order is left as it is: nothing is run.
-    expect(host.runComputerCommand).not.toHaveBeenCalled()
+    // This computer's order is left as it is: no change is asked.
+    expect(callComputer.mock.calls.some(([name]) => name === 'changeAccounts')).toBe(false)
     const add = screen.getByRole('link', { name: 'Add account' })
     expect(add.getAttribute('href')).toBe('/settings/accounts')
     fireEvent.click(add)

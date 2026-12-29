@@ -54,7 +54,7 @@ export const COMMAND_MAX_OUTPUT = 16 * 1024 * 1024
  * package's commands are Node scripts), in the project root, never through a shell, bounded in
  * time and output. A command that exits non-zero answers its last stderr line; one that prints no
  * JSON says so. `more` is what the command is started with beside what this process itself has.
- * `input` is what it reads on standard input: a login handed to it there is on no command line.
+ * `input` is what it reads on standard input.
  */
 export async function runPackageCommand(root: string, command: { name: string; bin: string }, args: readonly string[], more?: NodeJS.ProcessEnv, input?: string): Promise<PackageCommandResult> {
   const { name, bin } = command

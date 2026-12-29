@@ -47,7 +47,7 @@ export function loginWiring(env: NodeJS.ProcessEnv = process.env): LoginWiring {
     env,
     headless: () => process.platform === 'linux' && !env['DISPLAY'] && !env['WAYLAND_DISPLAY'],
     addingPath: list => addingPath(list, env),
-    startAdding: startAddingProcess,
+    startAdding: (list, name) => startAddingProcess(list, name, env),
     ownPid: () => process.pid,
     isRunning: pid => {
       try {

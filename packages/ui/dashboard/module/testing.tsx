@@ -35,7 +35,6 @@ export function fakeHost(pkg: string, services: Partial<Omit<ModuleHost, 'packag
   const host: Omit<ModuleHost, 'package'> = {
     runCommand: nothing,
     act: nothing,
-    runComputerCommand: nothing,
     call: nothing,
     callComputer: nothing,
     live: () => offlineRoom(),

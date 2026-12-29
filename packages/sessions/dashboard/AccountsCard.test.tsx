@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { forgetRemembered, type ModuleCommandResult } from '@openagt/ui/module'
+import { forgetRemembered, type ModuleCallResult } from '@openagt/ui/module'
 import { fakeHost, renderWithHost } from '@openagt/ui/module/testing'
 import { AccountsCard, ConnectAgent, OverviewAccounts } from './AccountsCard.js'
 
@@ -15,26 +15,31 @@ function stubClipboard() {
 
 type Agents = { claude: unknown[]; codex: unknown[] }
 
-/**
- * The card on a host whose server part and command answer by their words, a read by its name: the
- * card reads through the one, in no project, and changes the accounts through the other. What it
- * ran through the command is answered.
- */
-function hostFor(answer: (args: string[], input?: string) => Promise<ModuleCommandResult>) {
-  const runComputerCommand = vi.fn(async (args: string[], _command?: string, input?: string) => answer(args, input))
-  // What each agent needs to run here, read by an agent's row with no account: every agent can run, unless the test answers `states` itself.
-  const callComputer = vi.fn(async (name: string, _input: object) => (name === 'states' ? answer([name]).then(said => (said.ok && Array.isArray(said.output) ? said : { ok: true as const, output: [] })) : answer([name])))
-  return { host: fakeHost('@openagt/sessions', { runComputerCommand, callComputer }), runComputerCommand, callComputer }
+/** The words of a change of the accounts, with the sign-in's code where it hands one over. */
+function changeOf(input: object): [args: string[], code?: string] {
+  const { args, code } = input as { args: string[]; code?: string }
+  return code !== undefined ? [args, code] : [args]
 }
 
-function renderCard(list: (args: string[]) => ModuleCommandResult, usage: Agents | Promise<Agents> = { claude: [], codex: [] }) {
-  const { host, runComputerCommand } = hostFor(async args => (args[0] === 'usage' ? { ok: true, output: await usage } : list(args)))
+/**
+ * The card on a host whose server part answers a read by its name, and a change of the accounts by its words
+ * (`changeAccounts`). The changes the card asked for are answered.
+ */
+function hostFor(answer: (args: string[], input?: string) => Promise<ModuleCallResult>) {
+  const change = vi.fn(async (args: string[], code?: string) => answer(args, code))
+  // What each agent needs to run here, read by an agent's row with no account: every agent can run, unless the test answers `states` itself.
+  const callComputer = vi.fn(async (name: string, input: object) => (name === 'changeAccounts' ? change(...changeOf(input)) : name === 'states' ? answer([name]).then(said => (said.ok && Array.isArray(said.output) ? said : { ok: true as const, output: [] })) : answer([name])))
+  return { host: fakeHost('@openagt/sessions', { callComputer }), change, callComputer }
+}
+
+function renderCard(list: (args: string[]) => ModuleCallResult, usage: Agents | Promise<Agents> = { claude: [], codex: [] }) {
+  const { host, change } = hostFor(async args => (args[0] === 'usage' ? { ok: true, output: await usage } : list(args)))
   renderWithHost(<AccountsCard />, host)
-  return runComputerCommand
+  return change
 }
 
 /** A card with one account each on a computer where `adding` answers what the test says, recording what was asked. */
-function renderAdding(addingNow: () => Record<string, unknown>, more: (args: string[], input: string | undefined) => ModuleCommandResult = () => ({ ok: true, output: {} }), list: Agents = { claude: [{ name: 'This computer', who: 'Ada', own: true }], codex: [] }) {
+function renderAdding(addingNow: () => Record<string, unknown>, more: (args: string[], input: string | undefined) => ModuleCallResult = () => ({ ok: true, output: {} }), list: Agents = { claude: [{ name: 'This computer', who: 'Ada', own: true }], codex: [] }) {
   const calls: { args: string[]; input: string | undefined }[] = []
   const { host } = hostFor(async (args, input) => {
     calls.push({ args, input })
@@ -61,7 +66,7 @@ const add = async (agent: 'Claude Code' | 'Codex'): Promise<HTMLElement> => {
 /** Open an account's row, where what can be done with it is. */
 const openRow = async (name: string): Promise<void> => void fireEvent.click(await screen.findByRole('button', { name: `Details of ${name}` }))
 
-const listed = (claude: unknown[], codex: unknown[] = []) => (): ModuleCommandResult => ({ ok: true, output: { claude, codex } })
+const listed = (claude: unknown[], codex: unknown[] = []) => (): ModuleCallResult => ({ ok: true, output: { claude, codex } })
 
 describe('AccountsCard', () => {
   test('with one account an agent, nothing rotates: no word of what happens at a limit', async () => {
@@ -353,8 +358,8 @@ describe('AccountsCard', () => {
     let now: Record<string, unknown> = { claude: {}, codex: {} }
     let reads = 0
     let adds = 0
-    let answer: ((done: ModuleCommandResult) => void) | undefined
-    const { host } = hostFor(async (args): Promise<ModuleCommandResult> => {
+    let answer: ((done: ModuleCallResult) => void) | undefined
+    const { host } = hostFor(async (args): Promise<ModuleCallResult> => {
       if (args[0] === 'list') return { ok: true, output: { claude: [{ name: 'This computer', who: 'Ada', own: true }], codex: [] } }
       if (args[0] === 'usage') return { ok: true, output: { claude: [], codex: [] } }
       // Each read a new answer, as one over the wire is.
@@ -465,7 +470,7 @@ describe('AccountsCard', () => {
     expect((screen.getByRole('button', { name: 'Rename' }) as HTMLButtonElement).disabled).toBe(true)
     fireEvent.change(field, { target: { value: ' Ada at work ' } })
     fireEvent.click(screen.getByRole('button', { name: 'Rename' }))
-    await waitFor(() => expect(run).toHaveBeenCalledWith(['rename', 'claude', 'This computer', 'Ada at work'], 'account-rotation'))
+    await waitFor(() => expect(run).toHaveBeenCalledWith(['rename', 'claude', 'This computer', 'Ada at work']))
     await openRow('Rom')
     expect(screen.getByRole('button', { name: 'Details of Rom' }).closest('li')!.querySelector('dl')!.textContent).toContain("Signed in asrom@example.comFromAddedWhose@rom's · shared with the team")
     expect(screen.queryByRole('textbox', { name: 'Account name' })).toBeNull()
@@ -493,9 +498,9 @@ describe('AccountsCard', () => {
     await openRow('Here')
     fireEvent.click(screen.getByRole('button', { name: "Remove Here's account" }))
     expect(screen.getAllByText(/its login is taken off this computer/).length).toBeGreaterThan(0)
-    expect(run).not.toHaveBeenCalledWith(['remove', 'claude', 'Here'], 'account-rotation')
+    expect(run).not.toHaveBeenCalledWith(['remove', 'claude', 'Here'])
     fireEvent.click(within(screen.getByRole('group', { name: "Remove Here's account" })).getByRole('button', { name: 'Remove' }))
-    await waitFor(() => expect(run).toHaveBeenCalledWith(['remove', 'claude', 'Here'], 'account-rotation'))
+    await waitFor(() => expect(run).toHaveBeenCalledWith(['remove', 'claude', 'Here']))
   })
 
   test('the question takes the place of the press that asked it, and the keyboard goes to its Cancel; cancelled, back among the row\'s presses', async () => {
@@ -515,13 +520,13 @@ describe('AccountsCard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Log out Ada' }))
     const asked = screen.getByRole('group', { name: 'Log out Ada' })
     expect(screen.getByText('Logs Claude Code out on Mac, your terminal too.')).toBeTruthy()
-    expect(run).not.toHaveBeenCalledWith(['logout', 'claude'], 'account-rotation')
+    expect(run).not.toHaveBeenCalledWith(['logout', 'claude'])
     fireEvent.click(within(asked).getByRole('button', { name: 'Cancel' }))
     expect(screen.queryByRole('group', { name: 'Log out Ada' })).toBeNull()
-    expect(run).not.toHaveBeenCalledWith(['logout', 'claude'], 'account-rotation')
+    expect(run).not.toHaveBeenCalledWith(['logout', 'claude'])
     fireEvent.click(screen.getByRole('button', { name: 'Log out Ada' }))
     fireEvent.click(within(screen.getByRole('group', { name: 'Log out Ada' })).getByRole('button', { name: 'Log out' }))
-    await waitFor(() => expect(run).toHaveBeenCalledWith(['logout', 'claude'], 'account-rotation'))
+    await waitFor(() => expect(run).toHaveBeenCalledWith(['logout', 'claude']))
     expect(screen.queryByRole('button', { name: "Remove Ada's account" })).toBeNull()
   })
 
