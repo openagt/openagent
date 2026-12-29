@@ -16,7 +16,7 @@ import type { PublishPick } from './publish-levels.js'
 import { IMAGE_CALL_INPUT } from './image-address.js'
 import { keepImage as keepImageHere, type AgentCalls } from '@openagt/agent-driver'
 import { lowDisks, type LowDisk } from './disk.js'
-import { checkoutsOf } from '@openagt/projects'
+import { checkoutsOf } from '@openagt/git-branches'
 import { agentStates, installAgent, type AgentState } from './setup.js'
 import { updatesHere, type AgentUpdate, type AgentUpdateResult } from './updates.js'
 

@@ -1,6 +1,6 @@
 {
   "name": "@openagt/projects",
-  "description": "The projects of OpenAgent: the list of projects on this computer, a project added by its folder, by its repository's address (cloned) or from the folder the openagent command was typed in, and removed with what each module kept for it; and the run's steps that tell the agent where its repos are and which projects it may bring in.",
+  "description": "The projects of OpenAgent: the list of projects on this computer, a project added by its folder, by its repository's address (cloned) or from the folder the openagent command was typed in, and removed with what each module kept for it; and what a session takes from it: the repos its project adds, and the projects it may bring in.",
   "license": "MIT",
   "repository": {
     "type": "git",

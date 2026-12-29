@@ -11,7 +11,7 @@ import { findRun, readDiary } from '../record-store.js'
 import { defineModule } from '@openagt/plugins'
 import { sessionsHome, dataDir, SESSIONS } from '@openagt/local-data'
 import type { SkillsPlugin } from '@openagt/skills/plugin'
-import { addSessionRepos, sessionFolder, SESSION_FOLDER_STAYS, sessionRepos, worktreePath } from '@openagt/git-branches'
+import { copiesLine, addSessionRepos, sessionFolder, SESSION_FOLDER_STAYS, sessionRepos, worktreePath } from '@openagt/git-branches'
 import { inboxPath, readLiveCard } from './live-card.js'
 import { resumeRun, runCommand } from './run.js'
 import { addedLine, PUBLISH_LINES } from './session.js'
@@ -19,7 +19,6 @@ import { markerCard, runnerMark, writeMarker } from './records.js'
 import { sweep } from './sweep.js'
 import { runCli } from './cli.js'
 import { resumeArgs, runArgs } from './runner.js'
-import { copiesLine } from '@openagt/projects'
 import { testRun, wrap } from './run-test-support.js'
 import type { SessionPlugin } from '../plugin.js'
 import { git, removeRepo, testRepo } from './test-repo.js'
@@ -253,7 +252,7 @@ test('the repos its project adds beside the picked ones are on the run\'s record
   const beside = await repoWithoutOrigin()
   try {
     const repos = await sessionRepos([picked])
-    const adds = defineModule<SessionPlugin>({ name: 'adds', sessions: { start: ctx => void (ctx.facts.projects = { ...ctx.facts.projects, beside: [beside] }) } })
+    const adds = defineModule<SessionPlugin>({ name: 'adds', sessions: { beforeFolder: ctx => void ctx.repos.push(beside) } })
     const run = await runCommand(project, { prompt: 'Compare them', publish: 'commit', driver: new FakeDriver({ turns: [{ text: 'Done.' }], sessionId: 's-1' }), host: 'this-box', pid: 4242, now: () => NOW, ...testRun({ also: [adds] }), repos })
     assert.equal(run.status, 'done')
     const all = [...repos, { name: 'repo-2', from: beside }]

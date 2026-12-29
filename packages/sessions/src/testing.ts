@@ -14,6 +14,8 @@ export function fakeRun(given: Partial<RunContext> = {}): RunContext {
     id: 'run-1',
     prompt: '',
     options: {},
+    repos: [],
+    projects: [],
     context: [],
     env: {},
     facts: {},

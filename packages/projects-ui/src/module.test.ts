@@ -8,10 +8,11 @@ import { join } from 'node:path'
 import { PROJECTS } from '@openagt/plugins'
 import { gitignorePath, openagentGitignore } from '@openagt/projects'
 import { memorySettings } from '@openagt/plugins/testing'
+import { fakeRun } from '@openagt/sessions/testing'
 import { fakeApp } from '@openagt/ui/testing'
 import projectsModule from './module.js'
 
-// The module's "No project yet", "Not activated", and the folder `openagent` was typed in.
+// The module's "No project yet", "Not activated", the folder `openagent` was typed in, and its part in a session.
 
 test('"Add your first project" is asked about this computer while the list is empty, and not on a project\'s page', async () => {
   const app = fakeApp({ settings: memorySettings() })
@@ -54,6 +55,34 @@ test('the repository `openagent` was typed in is put on the list, and the app to
     assert.deepEqual([(await typed())?.added, (await typed())?.added], [true, false])
     assert.deepEqual((await app.settings.get(PROJECTS)).map(project => project.path), [dir])
     assert.deepEqual(added, [dir])
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test("before a session's folder is made: in a project, its repository must be here and the repos it adds are copied too; with no project, the ones on the list are offered", async () => {
+  const dir = await realpath(await mkdtemp(join(tmpdir(), 'projects-session-')))
+  try {
+    const [shop, lib] = [join(dir, 'shop'), join(dir, 'lib')]
+    await mkdir(shop)
+    await mkdir(lib)
+    const settings = memorySettings()
+    await settings.set(PROJECTS, [
+      { id: 'shop-1', path: shop, addedAt: '2026-11-01T00:00:00.000Z', repos: ['github.com/me/lib'] },
+      { id: 'lib-1', path: lib, addedAt: '2026-11-01T00:00:00.000Z' },
+    ])
+    const project = { id: 'shop-1', name: 'shop', dir: shop }
+    const { beforeFolder } = projectsModule.sessions
+    await assert.rejects(async () => beforeFolder!(fakeRun({ project, settings })), /shop is not cloned on this computer yet/)
+    for (const one of [shop, lib]) execFileSync('git', ['init', '-q'], { cwd: one })
+    execFileSync('git', ['remote', 'add', 'origin', 'https://github.com/me/lib.git'], { cwd: lib })
+
+    const inProject = fakeRun({ project, settings })
+    await beforeFolder!(inProject)
+    assert.deepEqual([inProject.repos, inProject.projects], [[lib], []])
+    const alone = fakeRun({ settings })
+    await beforeFolder!(alone)
+    assert.deepEqual([alone.repos, alone.projects], [[], [{ name: 'shop', dir: shop }, { name: 'lib', dir: lib }]])
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

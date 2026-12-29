@@ -1177,6 +1177,9 @@ importers:
       '@openagt/projects':
         specifier: workspace:*
         version: link:../projects
+      '@openagt/sessions':
+        specifier: workspace:*
+        version: link:../sessions
       '@openagt/sessions-ui':
         specifier: workspace:*
         version: link:../sessions-ui
@@ -1527,9 +1530,6 @@ importers:
       '@openagt/plugins':
         specifier: workspace:*
         version: link:../plugins
-      '@openagt/projects':
-        specifier: workspace:*
-        version: link:../projects
       '@openagt/skills':
         specifier: workspace:*
         version: link:../skills
@@ -1564,9 +1564,6 @@ importers:
       '@openagt/plugins':
         specifier: workspace:*
         version: link:../plugins
-      '@openagt/projects':
-        specifier: workspace:*
-        version: link:../projects
       '@openagt/sessions':
         specifier: workspace:*
         version: link:../sessions

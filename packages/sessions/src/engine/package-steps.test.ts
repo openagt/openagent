@@ -52,7 +52,7 @@ test('where a session works is on its context as soon as it is made, with its sc
     await makePlace(resumed, git)
     assert.deepEqual([resumed.workspace, resumed.facts['git-branches']], [ctx.workspace, { branch: 'agent-run1', baseCommit: main }])
 
-    const failing = fakeRun({ id: 'run2', project, facts: { projects: { beside: [join(home, 'gone')] } } })
+    const failing = fakeRun({ id: 'run2', project, repos: [join(home, 'gone')] })
     await assert.rejects(makePlace(failing, git), /gone is not a git repository/)
     assert.equal(failing.workspace, worktreePath(dir, 'run2'))
     failing.outcome = { status: 'failed', error: 'make the checkout: no' }

@@ -10,7 +10,7 @@ import type { ModuleDefinition } from '@openagt/plugins'
 import type { RunSkill } from '@openagt/skills/plugin'
 import { checkoutOf } from './host.js'
 import type { EarlierLeg, Leg } from './leg.js'
-import { checkRepository, findProjectRepos, linkItsSkills, makePlace, readBranchBack, reclaimCheckout, tellCopies, tellProjects } from './package-steps.js'
+import { linkItsSkills, makePlace, readBranchBack, reclaimCheckout, tellCopies, tellProjects } from './package-steps.js'
 import { hideLiveDir, inboxPath, liveDir, readLiveCard, readLiveDiary } from './live-card.js'
 import { agentAsked, forReaders, markerCard, recordBranchGone, recordRun, writeMarker } from './records.js'
 import { detailOf, effortOf, modelOf, sessionTurns } from './session.js'
@@ -21,7 +21,7 @@ import type { RunContext, RunOutcome, SessionPlugin } from '../plugin.js'
 type SessionPart = Exclude<keyof SessionPlugin['sessions'], 'agents' | 'open' | 'requests'>
 
 /** When a plugin's functions run, as a failed session and the log say it. */
-const WHEN = { start: 'as the session starts', beforeAgent: 'before the agent starts', afterAgent: 'after the agent', end: 'at the end of the session' } as const satisfies Record<SessionPart, string>
+const WHEN = { start: 'as the session starts', beforeFolder: 'before its folder is made', beforeAgent: 'before the agent starts', afterAgent: 'after the agent', end: 'at the end of the session' } as const satisfies Record<SessionPart, string>
 
 /** A module on for a run, with what it does in it, and its package when the distribution lists it by one. */
 export interface OnModule {
@@ -46,8 +46,7 @@ export function stepsOf(leg: Leg, on: readonly OnModule[], skills: readonly RunS
       // First of all, the account it works as, a git host's module's: everything of the run that reaches a remote goes as it, from its checkout's fetch on.
       ...plugins('start'),
       { name: "work in the run's environment", run: ctx => workInEnvironment(ctx, leg) },
-      { name: "make sure the project's repository is here", run: ctx => checkRepository(ctx, git) },
-      { name: 'find the repos the project adds beside its own', run: findProjectRepos },
+      ...plugins('beforeFolder'),
       { name: 'make the checkout', run: ctx => makePlace(ctx, git) },
       { name: 'link the skills', run: ctx => linkItsSkills(ctx, skills, git) },
       { name: 'tell the agent where its repos are', run: tellCopies },

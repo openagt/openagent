@@ -10,9 +10,9 @@ import { nodeGitRunner } from '@openagt/git'
 import { PROJECTS } from '@openagt/plugins'
 import { memorySettings } from '@openagt/plugins/testing'
 import { findBeside } from './beside.js'
-import { copiesLine, listedProjects, repositoryHere } from './in-run.js'
+import { listedProjects, repositoryHere } from './in-run.js'
 
-// The package's part of a run, which sessions calls.
+// The package's part of a session.
 
 test("a run's project must hold its repository: one listed and not cloned yet says so, and a folder with none says it holds none", async () => {
   const dir = await realpath(await mkdtemp(join(tmpdir(), 'projects-clone-')))
@@ -52,12 +52,6 @@ test("a session of a project is handed the folders of the repos the project adds
   const refused = { ...beside, clone: async () => ({ ok: false as const, error: 'no account can read it' }) }
   await assert.rejects(findBeside(project, { settings, env: {} }, refused), { message: 'github.com/vikejs/vike, a repo this project adds beside its own, could not be cloned to this computer: no account can read it' })
   assert.deepEqual(await findBeside({ id: 'lib-1', dir: '/work/lib' }, { settings, env: {} }, beside), [])
-})
-
-test('what the agent is told of the copies of its repos: where each is, on which branch, and where it came from', () => {
-  const lib = { name: 'lib', from: '/repos/lib' }
-  assert.equal(copiesLine({ folder: '/sessions/s1', branch: 'agent-s1', made: [lib] }), 'Context: this session has its own copy of a repo, on the branch agent-s1: /sessions/s1/lib (copied from /repos/lib). Read and change it there, not in the folder copied from.')
-  assert.match(copiesLine({ folder: '/s', branch: 'agent-x', made: [lib, { name: 'web', from: '/repos/web' }] }), /copies of repos, on the branch agent-x: \/s\/lib \(copied from \/repos\/lib\), \/s\/web \(copied from \/repos\/web\)\. Read and change them there, not in the folders copied from\.$/)
 })
 
 test('with "Any projects", two projects of one name are offered as the dashboard names them, by their owner, each name leading to its own folder; the bare name leads to neither (#3080)', async () => {

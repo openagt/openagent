@@ -1,12 +1,11 @@
-import { copyRepos, makeCheckout, openScratch, projectsToAdd, readBranch, reclaim, worksInFolder, type GitBranchesFacts } from '@openagt/git-branches'
+import { copiesLine, copyRepos, makeCheckout, openScratch, projectsToAdd, readBranch, reclaim, worksInFolder, type GitBranchesFacts } from '@openagt/git-branches'
 import { sessionsHome } from '@openagt/local-data'
 import { nodeGitRunner, type GitRunner } from '@openagt/git'
-import { copiesLine, findBeside, listedProjects, repositoryHere } from '@openagt/projects'
 import { linkSkills } from '@openagt/skills'
 import type { RunSkill } from '@openagt/skills/plugin'
 import type { RunContext } from '../plugin.js'
 
-// The steps of a session that the packages under this one do: git-branches, projects and skills.
+// The steps of a session that the packages under this one do: git-branches and skills.
 // They know no session: each function of theirs is handed what it asks for, and what it
 // answers is put on the session's context here, for the steps after it.
 
@@ -18,15 +17,6 @@ function tell(ctx: RunContext, line: string | undefined): void {
 /** What git-branches found out, over what was known. */
 function found(ctx: RunContext, facts: GitBranchesFacts | undefined): void {
   if (facts !== undefined) ctx.facts['git-branches'] = { ...ctx.facts['git-branches'], ...facts }
-}
-
-export async function checkRepository(ctx: RunContext, git?: GitRunner): Promise<void> {
-  if (ctx.project) await repositoryHere(ctx.project, ctx.settings, git)
-}
-
-export async function findProjectRepos(ctx: RunContext): Promise<void> {
-  const beside = ctx.project ? await findBeside(ctx.project, ctx) : []
-  if (beside.length > 0) ctx.facts.projects = { ...ctx.facts.projects, beside }
 }
 
 /**
@@ -41,7 +31,7 @@ export async function makePlace(ctx: RunContext, git: GitRunner = nodeGitRunner(
   ctx.workspace = checkout.workspace
   found(ctx, checkout.facts)
   tell(ctx, checkout.tell)
-  if (project) found(ctx, await copyRepos(id, { repos: options?.repos, beside: ctx.facts.projects?.beside }, git))
+  if (project) found(ctx, await copyRepos(id, { repos: options?.repos, beside: ctx.repos }, git))
   ctx.env['TMPDIR'] = await openScratch(sessionsHome(), id)
 }
 
@@ -61,11 +51,10 @@ export function tellCopies(ctx: RunContext): void {
   if (copies && copies.made.length > 0 && (ctx.project || ctx.resume)) tell(ctx, copiesLine(copies))
 }
 
-export async function tellProjects(ctx: RunContext): Promise<void> {
+export function tellProjects(ctx: RunContext): void {
   const { projects: picked, repos } = ctx.options['git-branches'] ?? {}
-  // A session with no project is handed the person's projects (Any projects): the ones its options
-  // name, else the ones on this computer's list.
-  const projects = picked ?? (ctx.project ? [] : await listedProjects(ctx.settings))
+  // The person's projects it may bring in (Any projects): the ones its options name, else the ones a module says.
+  const projects = picked ?? ctx.projects
   const added = projectsToAdd(ctx.id, { inProject: ctx.project !== undefined, projects, repos, resumed: ctx.resume !== undefined })
   Object.assign(ctx.env, added.env)
   tell(ctx, added.tell)
