@@ -108,7 +108,7 @@ export async function runDaemon(opts: RunDaemonOptions): Promise<DaemonEnd> {
   // What the daemon does for a project lives in the runtime, so this body stays about the daemon's own lifecycle.
   const app = opts.app ?? (await distributionApp(env))
   const sessions = sessionsOf(app.plugins)
-  const runtime = createProjectRuntime({ env, sessions, folderGiven: folder => app.folderGiven(folder) })
+  const runtime = createProjectRuntime({ env, folderGiven: folder => app.folderGiven(folder) })
   // The daemon serves the built dashboard bundle (#405/#426). The runtime's RPCs reach the browser through the
   // context the mount is given. A missing bundle (a broken install) surfaces as a
   // 503 from the server.
@@ -135,7 +135,6 @@ export async function runDaemon(opts: RunDaemonOptions): Promise<DaemonEnd> {
   const dashboard: Dashboard = await startDashboard({
     port,
     context,
-    screen: runtime.screenOf,
     // Team mode (a machine shared by a team): off until its owner turns it on in Settings › Team.
     team: teamGate(team, githubSignIn()),
     // What the modules on answer on the dashboard's address (`ui.routes`).

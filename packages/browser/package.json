@@ -44,6 +44,7 @@
   "dependencies": {
     "@openagt/command": "workspace:*",
     "@openagt/plugins": "workspace:*",
+    "@openagt/sessions-ui": "workspace:*",
     "@openagt/skills": "workspace:*",
     "@openagt/ui": "workspace:*",
     "@openagt/util-chrome": "workspace:*"

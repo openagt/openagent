@@ -140,6 +140,9 @@ importers:
       '@openagt/plugins':
         specifier: workspace:*
         version: link:../plugins
+      '@openagt/sessions-ui':
+        specifier: workspace:*
+        version: link:../sessions-ui
       '@openagt/skills':
         specifier: workspace:*
         version: link:../skills

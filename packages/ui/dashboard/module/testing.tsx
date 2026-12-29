@@ -51,8 +51,6 @@ export function fakeHost(pkg: string, services: Partial<Omit<ModuleHost, 'packag
     startRun: nothing,
     stopRun: nothing,
     configureRun: () => {},
-    watchScreen: async () => undefined,
-    sendToScreen: async () => false,
     openPane: () => {},
     ...services,
   }

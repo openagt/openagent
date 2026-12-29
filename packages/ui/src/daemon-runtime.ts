@@ -4,12 +4,11 @@ import type { App } from './app.js'
 import type { StartedInResult } from './dashboard/types.js'
 import { errorMessage } from './error-message.js'
 import { listProjects } from './distribution-app.js'
-import { projectAddresses, SESSIONS_ID } from './project-address.js'
-import type { LocalSessions } from '@openagt/sessions'
+import { projectAddresses } from './project-address.js'
 
 /**
  * What the daemon does for a project (#393): find the project the folder `openagent` was typed in
- * is, and where a session's screen answers. Split from daemon.ts so that file reads as the daemon's
+ * is. Split from daemon.ts so that file reads as the daemon's
  * lifecycle (ports, boot, shutdown). Adding and removing a project is `projects-ui`'s; starting
  * a session, the sessions module's.
  */
@@ -18,8 +17,6 @@ import type { LocalSessions } from '@openagt/sessions'
 export interface ProjectRuntimeOptions {
   /** Env for the registry lookups (#393). */
   env: NodeJS.ProcessEnv
-  /** This computer's sessions. */
-  sessions: Pick<LocalSessions, 'screen'>
   /** What makes the folder `openagent` was typed in a project. */
   folderGiven?: App['folderGiven']
 }
@@ -32,12 +29,10 @@ export interface ProjectRuntime {
    * (`sendStartedAgain`) by a second `openagent` that finds the dashboard running already.
    */
   onStartedIn: (folder: string) => Promise<StartedInResult | undefined>
-  /** Where the live screen of a run on this computer answers; nothing when the run has none. */
-  screenOf: (projectId: string, agentId: string) => Promise<string | undefined>
 }
 
 /** The daemon's per-project runtime (#393). */
-export function createProjectRuntime({ env, sessions, folderGiven = async () => undefined }: ProjectRuntimeOptions): ProjectRuntime {
+export function createProjectRuntime({ env, folderGiven = async () => undefined }: ProjectRuntimeOptions): ProjectRuntime {
   const onStartedIn = async (folder: string): Promise<StartedInResult | undefined> => {
     const given = await folderGiven(resolve(folder)).then(
       found => found,
@@ -54,11 +49,5 @@ export function createProjectRuntime({ env, sessions, folderGiven = async () => 
     return { ok: true, id: project.id, path: project.dir, added, address: projectAddresses(present.flat(), []).addressOf(project.id) }
   }
 
-  const screenOf = async (project: string, agentId: string): Promise<string | undefined> => {
-    if (project === SESSIONS_ID) return sessions.screen({ id: agentId })
-    const dir = (await listProjects(env)).find(record => record.id === project)?.path
-    return dir === undefined ? undefined : sessions.screen({ id: agentId, project: { id: project, dir } })
-  }
-
-  return { onStartedIn, screenOf }
+  return { onStartedIn }
 }

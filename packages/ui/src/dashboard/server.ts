@@ -10,7 +10,6 @@ import type { DashboardContext } from '../dashboard-rpc/context.js'
 import { moduleLiveRoom } from '../dashboard-rpc/module-calls.js'
 import { requestPathname } from '../request-path.js'
 import { BROUGHT_MODULES_PREFIX, COMPUTER_MODULES_PREFIX, MODULES_PREFIX, PAGE_SHEET_PATH, serveModuleFile, servePageSheet } from './module-serve.js'
-import { handleScreenRequest, kept, SCREEN_PREFIX, type ScreenOf } from './screen.js'
 import { SECURE_PORT, type SecureAddress } from '@openagt/local-data/secure-address'
 import { TEAM_PREFIX, type TeamGate } from '../team/team-gate.js'
 import { asCaller } from '../team/caller.js'
@@ -32,11 +31,6 @@ export interface DashboardOptions {
    */
   clientBundleDir?: string
   /**
-   * Where the live screen of a run on this computer answers (screen.ts): what the `/_screen/*`
-   * routes pass a watcher's calls on to. Absent leaves every screen route 404.
-   */
-  screen?: ScreenOf
-  /**
    * The routes the modules on this computer answer (`ui.routes`, #2394): a path `/_<name>` and every
    * path below it, after the dashboard's own, which no module's shadows. Asked for on each call, so
    * a plugin switched on or off answers, or stops, at once. Each answers this dashboard's own pages only.
@@ -48,7 +42,7 @@ export interface DashboardOptions {
    */
   secure?: SecureAddress & { port: number }
   /**
-   * Team mode's door (team/team-gate.ts): with it on, the calls, a run's screen and a module's
+   * Team mode's door (team/team-gate.ts): with it on, the calls and a module's
    * route answer only a browser signed in, or a program of this computer's with its key. Absent,
    * as in a test, every caller is let by.
    */
@@ -90,7 +84,6 @@ export async function startDashboard(opts: DashboardOptions): Promise<Dashboard>
     return listenDashboard(server, port, () => closeServer(server))
   }
 
-  const screenOf = opts.screen ? kept(opts.screen) : undefined
   const build = await buildOf(clientBundleDir)
   const team = opts.team
 
@@ -117,19 +110,6 @@ export async function startDashboard(opts: DashboardOptions): Promise<Dashboard>
         .catch(() => {
           if (!res.headersSent) res.writeHead(500, { 'content-type': 'text/plain' }).end('the team failed')
         })
-    }
-    // A run's live screen (screen.ts): a click on it acts in the agent's browser, so it carries
-    // the same guard as the RPC mount.
-    if (pathname === SCREEN_PREFIX || pathname.startsWith(`${SCREEN_PREFIX}/`)) {
-      if (!guardBrowserOrigin(req, res) || !guardOwnPageFetch(req, res)) return
-      signedIn(
-        () =>
-          void handleScreenRequest(req, res, pathname, screenOf).catch(() => {
-            if (!res.headersSent) res.writeHead(500, { 'content-type': 'text/plain' }).end('the screen failed')
-            else res.destroy()
-          }),
-      )
-      return
     }
     if (pathname === RPC_PREFIX || pathname.startsWith(`${RPC_PREFIX}/`)) {
       if (build) res.setHeader(BUILD_HEADER, build)
@@ -160,7 +140,7 @@ export async function startDashboard(opts: DashboardOptions): Promise<Dashboard>
         .then(known => {
           const route = known.find(one => pathname === one.path || pathname.startsWith(`${one.path}/`))
           if (!route) return void serveClientBundle(req, res, clientBundleDir)
-          if (!guardOwnPages(req, res)) return
+          if (!(route.pageOnly ? guardOwnPageFetch(req, res) && guardBrowserOrigin(req, res) : guardOwnPages(req, res))) return
           signedIn(() => void Promise.resolve(route.handle(req, res)).catch(() => (res.headersSent ? res.destroy() : res.writeHead(500).end())))
         })
         .catch(() => {
@@ -243,11 +223,10 @@ function guardOwnPages(req: IncomingMessage, res: ServerResponse): boolean {
 }
 
 /**
- * A watched screen makes the run's computer draw pictures, and watching is a plain GET, which a
- * browser sends with no `Origin`. So a screen's routes also read what a browser says of where a
- * request comes from: one another site's page made, and one that is the address bar's own (a
- * download with no end), is turned away. A browser that says nothing is let by, as before.
- * Returns true to admit; on rejection it has answered 403.
+ * What keeps a route for the page's own calls alone (`AppRoute.pageOnly`): a plain GET, which a browser
+ * sends with no `Origin`, is read by what the browser says of where it comes from. One another site's
+ * page made, and one that is the address bar's own, is turned away. A browser that says nothing is
+ * let by. Returns true to admit; on rejection it has answered 403.
  */
 function guardOwnPageFetch(req: IncomingMessage, res: ServerResponse): boolean {
   const site = req.headers['sec-fetch-site']
@@ -258,7 +237,7 @@ function guardOwnPageFetch(req: IncomingMessage, res: ServerResponse): boolean {
 
 /**
  * The CSRF + DNS-rebinding guard the RPC mount applies, lifted to what is served outside it: a
- * run's screen, a module's route. A click on a screen acts in the agent's browser, so without this a page the user
+ * module's route. A click on a session's live screen acts in the agent's browser, so without this a page the user
  * merely visited reaches it. Returns true to admit the request; on rejection it has already
  * answered 403.
  */
