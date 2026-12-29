@@ -31,12 +31,6 @@ export const INERT_HOST_SERVICES: HostServices = {
     return { ok: false, error: 'no dashboard to stop a run from' }
   },
   configureRun() {},
-  async watchScreen() {
-    return undefined
-  },
-  async sendToScreen() {
-    return false
-  },
   openPane() {},
 }
 

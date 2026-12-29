@@ -1,4 +1,3 @@
-import { DAEMON_SERVICES } from '../lib/daemon-services.js'
 import { stashPendingDraft } from '../lib/draft-handoff.js'
 import { useSteadyServices, type HostServices } from '../lib/host-services.js'
 import { parseRoute } from '../lib/route.js'
@@ -15,10 +14,7 @@ const NO_SESSIONS = { ok: false as const, error: 'The part of OpenAgent that run
 export function useShellServices({ route, addresses, adjust, go, hrefOf, pageRoute, openProject }: Address, { showSettings }: ShellSettings, agentStarted: OnStarted, sessionsModule: UiSessions | undefined): HostServices {
   // The shell's services for modules (#1774): what a module page may ask of the
   // dashboard, none of it naming a skill. Bound to each module's package where its host is built.
-  // The daemon's questions are the same on every page (`daemon-services.ts`); what navigates is
-  // the shell's own.
   return useSteadyServices({
-    ...DAEMON_SERVICES,
     openAgent: (inProject, id) => go({ projectId: inProject, agentId: id }),
     agentHref: (inProject, id) => hrefOf({ projectId: inProject, agentId: id }),
     openPage: (segment, path, inProject, options) => go(pageRoute(segment, path, inProject), options),

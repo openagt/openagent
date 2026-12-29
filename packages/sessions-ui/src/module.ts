@@ -8,6 +8,7 @@ import { skillsOf } from '@openagt/skills/plugin'
 import { attentionRuns } from './attention-runs.js'
 import { atWorkHere, projectsAtWork } from './at-work.js'
 import { lastActive } from './last-active.js'
+import { screenRoute } from './screen-route.js'
 import { SessionsWatch } from './sessions-watch.js'
 import { sweepSessions } from './sessions-sweep.js'
 import { imagesRoute } from './images-route.js'
@@ -25,7 +26,7 @@ export interface SessionsUiDeps {
 /**
  * sessions-ui, the module: what the coding agents need of the person (`attention.ts`), with the installs a press started
  * ended as the app stops; what the list of what waits on the person has to know of a session (`attention-runs.ts`); the projects a session is at work in (`at-work.ts`), and when each was last active (`last-active.ts`); the pages told when a session changes (`sessions-watch.ts`), or a pull request; the sessions with no project swept while the app runs (`sessions-sweep.ts`); and the
- * images a person's messages go with, served to the page (`images-route.ts`). The runs at work are
+ * images a person's messages go with, served to the page (`images-route.ts`), and a session's live screen (`screen-route.ts`). The runs at work are
  * paused as the app's service stops, and go on once it is back; an update leaves them at work. A project is not
  * taken off the list while a run's process is alive there, and one taken off with its files loses
  * what sessions left in it. A demo scripts the processes its paused runs go on in (`deps`).
@@ -60,7 +61,7 @@ export function sessionsUiWith({ spawnResume }: SessionsUiDeps = {}) {
         },
         projectRemoved: (project, app, { files }) => (files ? removeOwnFiles(project, app) : undefined),
       },
-      routes: [imagesRoute, filesRoute, eventsRoute],
+      routes: [imagesRoute, filesRoute, eventsRoute, screenRoute()],
     },
   })
 }

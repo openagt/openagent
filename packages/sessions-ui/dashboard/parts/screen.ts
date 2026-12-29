@@ -1,0 +1,21 @@
+import { screenAddress } from '../../src/screen-address.js'
+
+// A session's live screen, for a pane that shows one: what it shows, as the screen's own stream of
+// bytes, and what the person did on it. OpenAgent passes both on (`screen-route.ts`).
+
+/**
+ * What the session's live screen shows, until `signal` ends it; nothing when the session has no live
+ * screen, or it cannot be reached. The bytes are the screen's, to read as data and never to run.
+ */
+export async function watchScreen(projectId: string, agentId: string, signal: AbortSignal): Promise<ReadableStream<Uint8Array> | undefined> {
+  const answer = await fetch(screenAddress('stream', projectId, agentId), { signal }).catch(() => undefined)
+  return answer?.ok && answer.body ? answer.body : undefined
+}
+
+/** Send the session's live screen what the person did on it, as JSON; whether the screen took it. */
+export function sendToScreen(projectId: string, agentId: string, input: unknown): Promise<boolean> {
+  return fetch(screenAddress('input', projectId, agentId), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(input) }).then(
+    answer => answer.ok,
+    () => false,
+  )
+}

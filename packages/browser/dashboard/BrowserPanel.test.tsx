@@ -1,11 +1,13 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { ModuleHostContext, type ModuleHost } from '@openagt/ui/module'
-import { fakeHost } from '@openagt/ui/module/testing'
 import { ACTED, CONSOLE, CURSOR, FRAME, PULSE, SELECTED, STATE, streamPart, type ConsoleLine } from '../src/stream.js'
-import { BrowserPanel } from './BrowserPanel.js'
 
-// The Browser pane inside a faked dashboard: `watchScreen` answers a stream the test writes to,
+/** The session's live screen, as sessions' shared part reaches it: the last {@link dashboard} answers. */
+const live = vi.hoisted(() => ({ watchScreen: vi.fn(), sendToScreen: vi.fn() }))
+vi.mock('@openagt/sessions-ui/parts', () => live)
+const { BrowserPanel } = await import('./BrowserPanel.js')
+
+// The Browser pane over a faked live screen: `watchScreen` answers a stream the test writes to,
 // `sendToScreen` records what the person did. jsdom draws nothing, so a picture is a stub of the
 // size the test says, and the canvas is given a place on the page.
 
@@ -17,19 +19,16 @@ function dashboard() {
   const sent: unknown[] = []
   let open = true
   let cancelled = 0
-  const host = fakeHost('@openagt/browser', {
-    watchScreen: async (_project: string, _agent: string, signal: AbortSignal) => {
-      watched.push(signal)
-      if (!open) return undefined
-      return new ReadableStream<Uint8Array>({ start: controller => void (feed = controller), cancel: () => void cancelled++ })
-    },
-    sendToScreen: async (_project: string, _agent: string, input: unknown) => {
-      sent.push(input)
-      return true
-    },
+  live.watchScreen.mockReset().mockImplementation(async (_project: string, _agent: string, signal: AbortSignal) => {
+    watched.push(signal)
+    if (!open) return undefined
+    return new ReadableStream<Uint8Array>({ start: controller => void (feed = controller), cancel: () => void cancelled++ })
+  })
+  live.sendToScreen.mockReset().mockImplementation(async (_project: string, _agent: string, input: unknown) => {
+    sent.push(input)
+    return true
   })
   return {
-    host,
     watched,
     sent,
     browser(isOpen: boolean) {
@@ -68,11 +67,7 @@ function clipboardEvent(type: 'copy' | 'paste', text = ''): Event & { clipboardD
 const jpeg = (width = 1280, height = 800) => new Uint8Array([0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08, height >> 8, height & 0xff, width >> 8, width & 0xff, 0x03])
 const state = (url: string) => new TextEncoder().encode(JSON.stringify({ url, title: 'A page' }))
 const line = (n: number, level: ConsoleLine['level'], text: string, where?: string, errors?: number) => new TextEncoder().encode(JSON.stringify({ n, at: 1_767_322_245_000, level, text, where, errors }))
-const show = (host: ModuleHost, props: { agentId?: string; activity?: number } = { agentId: 'run-1' }) => (
-  <ModuleHostContext.Provider value={host}>
-    <BrowserPanel projectId="p" context={context} {...props} />
-  </ModuleHostContext.Provider>
-)
+const show = (props: { agentId?: string; activity?: number } = { agentId: 'run-1' }) => <BrowserPanel projectId="p" context={context} {...props} />
 
 beforeEach(() => {
   vi.stubGlobal('createImageBitmap', vi.fn(async () => ({ width: 1280, height: 800, close() {} })))
@@ -90,8 +85,8 @@ afterEach(() => {
 
 test('with no browser yet, the pane shows a globe, "No browser yet" and its sentence in grey under it; the address box hints "Search or enter URL"', async () => {
   const world = dashboard()
-  render(show(world.host))
-  await waitFor(() => expect(world.host.watchScreen).toHaveBeenCalled())
+  render(show())
+  await waitFor(() => expect(live.watchScreen).toHaveBeenCalled())
   const title = screen.getByText('No browser yet')
   const sentence = screen.getByText('No browser is open in this session. When the agent opens one, it shows here, live.')
   expect(title.previousElementSibling!.tagName.toLowerCase()).toBe('svg')
@@ -104,8 +99,8 @@ test('with no browser yet, the pane shows a globe, "No browser yet" and its sent
 
 test('the pane shows the browser live: the address, the picture, and the mouse goes to the page where it was moved', async () => {
   const world = dashboard()
-  render(show(world.host))
-  await waitFor(() => expect(world.host.watchScreen).toHaveBeenCalledWith('p', 'run-1', expect.any(AbortSignal)))
+  render(show())
+  await waitFor(() => expect(live.watchScreen).toHaveBeenCalledWith('p', 'run-1', expect.any(AbortSignal)))
   expect(screen.getByText(/No browser is open/)).toBeTruthy()
 
   await world.says(STATE, state('http://localhost:3000/'))
@@ -133,8 +128,8 @@ test('the pane shows the browser live: the address, the picture, and the mouse g
 
 test('the mouse hovers, drags and leaves, and the pointer takes the shape the page gives it', async () => {
   const world = dashboard()
-  render(show(world.host))
-  await waitFor(() => expect(world.host.watchScreen).toHaveBeenCalled())
+  render(show())
+  await waitFor(() => expect(live.watchScreen).toHaveBeenCalled())
   await world.says(FRAME, jpeg())
   const view = await screen.findByRole('img', { name: "The agent's browser" })
 
@@ -170,8 +165,8 @@ test('the mouse hovers, drags and leaves, and the pointer takes the shape the pa
 
 test('what the page has selected is copied out, what is pasted goes in, and select-all is a command', async () => {
   const world = dashboard()
-  render(show(world.host))
-  await waitFor(() => expect(world.host.watchScreen).toHaveBeenCalled())
+  render(show())
+  await waitFor(() => expect(live.watchScreen).toHaveBeenCalled())
   await world.says(FRAME, jpeg())
   const view = await screen.findByRole('img', { name: "The agent's browser" })
 
@@ -203,8 +198,8 @@ test('what the page has selected is copied out, what is pasted goes in, and sele
 
 test("the agent's own pointer is drawn where it last acted, and goes with the page", async () => {
   const world = dashboard()
-  render(show(world.host))
-  await waitFor(() => expect(world.host.watchScreen).toHaveBeenCalled())
+  render(show())
+  await waitFor(() => expect(live.watchScreen).toHaveBeenCalled())
   await world.says(STATE, state('http://a.test/'))
   await world.says(FRAME, jpeg())
   await screen.findByRole('img', { name: "The agent's browser" })
@@ -225,8 +220,8 @@ test("the agent's own pointer is drawn where it last acted, and goes with the pa
 
 test('the address bar goes where the person says, and is not overwritten while they type', async () => {
   const world = dashboard()
-  render(show(world.host))
-  await waitFor(() => expect(world.host.watchScreen).toHaveBeenCalled())
+  render(show())
+  await waitFor(() => expect(live.watchScreen).toHaveBeenCalled())
   await world.says(STATE, state('http://a.test/'))
   await world.says(FRAME, jpeg())
 
@@ -246,8 +241,8 @@ test('the address bar goes where the person says, and is not overwritten while t
 
 test('a picture too large to be a browser\'s is not drawn, and bytes that are no screen drop the stream', async () => {
   const world = dashboard()
-  render(show(world.host))
-  await waitFor(() => expect(world.host.watchScreen).toHaveBeenCalledTimes(1))
+  render(show())
+  await waitFor(() => expect(live.watchScreen).toHaveBeenCalledTimes(1))
   // Its size is read off its header: a picture that says it is too large, and bytes that are no
   // JPEG, are never handed to the decoder.
   await world.says(FRAME, jpeg(50_000, 800))
@@ -268,49 +263,49 @@ test('with no browser open the pane says so and asks again; a closed pane stops 
   vi.useFakeTimers()
   const world = dashboard()
   world.browser(false)
-  const { unmount, rerender } = render(show(world.host))
+  const { unmount, rerender } = render(show())
   await act(async () => void (await vi.advanceTimersByTimeAsync(0)))
-  expect(world.host.watchScreen).toHaveBeenCalledTimes(1)
+  expect(live.watchScreen).toHaveBeenCalledTimes(1)
   expect(screen.getByText(/No browser is open/)).toBeTruthy()
   expect((screen.getByLabelText('Address') as HTMLInputElement).disabled).toBe(true)
 
   await act(async () => void (await vi.advanceTimersByTimeAsync(3_000)))
-  expect(world.host.watchScreen).toHaveBeenCalledTimes(2)
+  expect(live.watchScreen).toHaveBeenCalledTimes(2)
 
   // The agent did something: it is asked at once, not at the next turn of the clock.
-  rerender(show(world.host, { agentId: 'run-1', activity: 5 }))
+  rerender(show({ agentId: 'run-1', activity: 5 }))
   await act(async () => void (await vi.advanceTimersByTimeAsync(0)))
-  expect(world.host.watchScreen).toHaveBeenCalledTimes(3)
+  expect(live.watchScreen).toHaveBeenCalledTimes(3)
 
   world.browser(true)
   await act(async () => void (await vi.advanceTimersByTimeAsync(3_000)))
-  expect(world.host.watchScreen).toHaveBeenCalledTimes(4)
+  expect(live.watchScreen).toHaveBeenCalledTimes(4)
   expect(world.watched.at(-1)!.aborted).toBe(false)
   unmount()
   expect(world.watched.at(-1)!.aborted).toBe(true)
   await act(async () => void (await vi.advanceTimersByTimeAsync(10_000)))
-  expect(world.host.watchScreen).toHaveBeenCalledTimes(4)
+  expect(live.watchScreen).toHaveBeenCalledTimes(4)
 })
 
 test('a browser that closes leaves the pane saying so; a page with no session has no browser', async () => {
   const world = dashboard()
-  const { rerender } = render(show(world.host))
-  await waitFor(() => expect(world.host.watchScreen).toHaveBeenCalled())
+  const { rerender } = render(show())
+  await waitFor(() => expect(live.watchScreen).toHaveBeenCalled())
   await world.says(FRAME, jpeg())
   await screen.findByRole('img', { name: "The agent's browser" })
   world.browser(false)
   await world.ends()
   expect(screen.getByText(/No browser is open/)).toBeTruthy()
 
-  rerender(show(world.host, {}))
+  rerender(show({}))
   expect(screen.getByText('Open a session to see its browser.')).toBeTruthy()
 })
 
 test('where the pointer is a finger, a field takes the typing and a drag scrolls the page', async () => {
   vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(pointer: coarse)' }))
   const world = dashboard()
-  render(show(world.host))
-  await waitFor(() => expect(world.host.watchScreen).toHaveBeenCalled())
+  render(show())
+  await waitFor(() => expect(live.watchScreen).toHaveBeenCalled())
   expect(screen.queryByLabelText('Type into the page')).toBeNull()
   await world.says(FRAME, jpeg())
 
@@ -342,8 +337,8 @@ test('where the pointer is a finger, a field takes the typing and a drag scrolls
 
 test('the console is under the picture, behind a bar that is closed at first and counts the page\'s errors', async () => {
   const world = dashboard()
-  const { unmount } = render(show(world.host))
-  await waitFor(() => expect(world.host.watchScreen).toHaveBeenCalled())
+  const { unmount } = render(show())
+  await waitFor(() => expect(live.watchScreen).toHaveBeenCalled())
   expect(screen.queryByRole('button', { name: /Console/ })).toBeNull()
 
   await world.says(FRAME, jpeg())
@@ -388,15 +383,15 @@ test('the console is under the picture, behind a bar that is closed at first and
   // Left open, it is open the next time the tab is; closed again, it is closed.
   unmount()
   const again = dashboard()
-  const second = render(show(again.host))
-  await waitFor(() => expect(again.host.watchScreen).toHaveBeenCalled())
+  const second = render(show())
+  await waitFor(() => expect(live.watchScreen).toHaveBeenCalled())
   await again.says(FRAME, jpeg())
   expect(await screen.findByText('The page has said nothing.')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Console' }))
   second.unmount()
   const third = dashboard()
-  render(show(third.host))
-  await waitFor(() => expect(third.host.watchScreen).toHaveBeenCalled())
+  render(show())
+  await waitFor(() => expect(live.watchScreen).toHaveBeenCalled())
   await third.says(FRAME, jpeg())
   expect((await screen.findByRole('button', { name: 'Console' })).getAttribute('aria-expanded')).toBe('false')
 })
@@ -404,8 +399,8 @@ test('the console is under the picture, behind a bar that is closed at first and
 test('a console line is shown once, in its order; what is no line is not shown; a new stream begins the console again', async () => {
   localStorage.setItem('oa.browser-console', '1')
   const world = dashboard()
-  const { rerender } = render(show(world.host))
-  await waitFor(() => expect(world.host.watchScreen).toHaveBeenCalled())
+  const { rerender } = render(show())
+  await waitFor(() => expect(live.watchScreen).toHaveBeenCalled())
   await world.says(FRAME, jpeg())
   const rows = () => [...screen.getByRole('log').children].map(row => row.textContent!.replace(/^\d\d:\d\d:\d\d/, ''))
 
@@ -426,8 +421,8 @@ test('a console line is shown once, in its order; what is no line is not shown; 
 
   // The stream ends and another begins, the browser's kept lines first: numbers start where that browser's do.
   await world.ends()
-  rerender(show(world.host, { agentId: 'run-1', activity: 5 }))
-  await waitFor(() => expect(world.host.watchScreen).toHaveBeenCalledTimes(2))
+  rerender(show({ agentId: 'run-1', activity: 5 }))
+  await waitFor(() => expect(live.watchScreen).toHaveBeenCalledTimes(2))
   await world.says(FRAME, jpeg())
   await world.says(CONSOLE, line(1, 'log', 'a new browser'))
   expect(rows()).toEqual(['a new browser'])

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from 'react'
 import { ArrowLeft, ArrowRight, ChevronDown, ChevronUp, CornerDownRight, Globe, MousePointer2, RotateCw } from 'lucide-react'
-import { Button, Input, PaneNote, useModuleHost, type UiPaneProps } from '@openagt/ui/module'
+import { Button, Input, PaneNote, type UiPaneProps } from '@openagt/ui/module'
+import { sendToScreen, watchScreen } from '@openagt/sessions-ui/parts'
 import { KEPT_LINES } from '../src/console.js'
 import type { ScreenInput } from '../src/screen.js'
 import { ACTED, CONSOLE, CURSOR, FRAME, jpegSize, MAX_SELECTION, readActed, readConsoleLine, readCursor, readSelection, readState, SELECTED, STATE, streamReader, type ActedPoint, type ConsoleLevel, type ConsoleLine, type Cursor } from '../src/stream.js'
@@ -41,13 +42,12 @@ function NoBrowser() {
  * closed pane, or a page in the background asks the session's computer for nothing.
  */
 export function BrowserPanel({ projectId, agentId, activity }: UiPaneProps) {
-  const host = useModuleHost()
   const canvas = useRef<HTMLCanvasElement>(null)
   const { live, address, setAddress, editing, lines, cursor, agent, picture, selected } = useScreen(projectId, agentId, activity, canvas)
 
   if (!agentId) return <PaneNote>Open a session to see its browser.</PaneNote>
 
-  const send = (input: ScreenInput): void => void host.sendToScreen(projectId, agentId, input)
+  const send = (input: ScreenInput): void => void sendToScreen(projectId, agentId, input)
   const onKey = (e: KeyboardEvent): void => {
     // Copy and paste are the browser's own events, below; select-all is not, so it is sent as
     // the command it stands for. Every other key with a hold on it belongs to the dashboard.
@@ -142,11 +142,6 @@ export function BrowserPanel({ projectId, agentId, activity }: UiPaneProps) {
  * few seconds, and at once when the agent does something (`activity`).
  */
 function useScreen(projectId: string, agentId: string | undefined, activity: number | undefined, canvas: RefObject<HTMLCanvasElement | null>) {
-  const host = useModuleHost()
-  // The host is a new object on every render, with the same services: the effects read the newest.
-  const services = useRef(host)
-  services.current = host
-
   const [live, setLive] = useState(false)
   const [address, setAddress] = useState('')
   const [lines, setLines] = useState<ConsoleLine[]>([])
@@ -179,7 +174,7 @@ function useScreen(projectId: string, agentId: string | undefined, activity: num
     }
     const watch = async (): Promise<void> => {
       askNow.current = undefined
-      const stream = await services.current.watchScreen(projectId, agentId, gone.signal)
+      const stream = await watchScreen(projectId, agentId, gone.signal)
       if (stopped) return
       if (!stream) return later()
       const parts = streamReader()

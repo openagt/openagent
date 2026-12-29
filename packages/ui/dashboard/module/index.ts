@@ -129,14 +129,6 @@ export interface ModuleHost {
   /** Open the project's launcher with this prompt drafted in, to set it up before sending: "Configure first, then run". */
   configureRun(projectId: string, prompt: string): void
   /**
-   * What the live screen of a run shows, as the screen's own stream of bytes, until `signal` ends
-   * it; nothing when the run has no live screen. The bytes are the screen's, to read as data and
-   * never to run.
-   */
-  watchScreen(projectId: string, agentId: string, signal: AbortSignal): Promise<ReadableStream<Uint8Array> | undefined>
-  /** Send the live screen of a run what the person did on it, as JSON; whether the screen took it. */
-  sendToScreen(projectId: string, agentId: string, input: unknown): Promise<boolean>
-  /**
    * Open one of the module's own panes (`chat.pane`, by its id) beside a run's chat: its tab opened
    * and shown, the side panel open, kept for the run's page as a person's own pick is. A card in the
    * chat opens its pane by itself when the turn going on made what the pane shows (`UiCallProps.live`).

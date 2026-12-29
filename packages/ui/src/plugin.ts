@@ -105,6 +105,8 @@ export interface AppLifecycle {
 export interface AppRoute {
   /** Where it answers: `/_` and a name (`/_bridge`), and every path below that. */
   path: string
+  /** Only a page's own call is answered (`fetch`), not the address bar nor a link either: for what is no page or file to open, such as a stream with no end. */
+  pageOnly?: true
   /** Answer a request at the path or below it. */
   handle(req: IncomingMessage, res: ServerResponse, app: AppContext): void | Promise<void>
 }

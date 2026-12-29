@@ -34,7 +34,7 @@ export interface RunsRead {
 }
 
 /** A route of a module's (`AppRoute`), as the dashboard's server has it answer: its module is handed the app. */
-export interface AnsweredRoute extends Pick<AppRoute, 'path'> {
+export interface AnsweredRoute extends Pick<AppRoute, 'path' | 'pageOnly'> {
   handle(req: IncomingMessage, res: ServerResponse): void | Promise<void>
 }
 

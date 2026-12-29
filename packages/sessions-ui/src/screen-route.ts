@@ -1,11 +1,14 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { Readable } from 'node:stream'
-import { isRunId } from '@openagt/sessions'
-import { end, readJsonBody } from './http.js'
+import { PROJECTS } from '@openagt/projects'
+import { isRunId, sessionsOf } from '@openagt/sessions'
+import type { AppContext, AppRoute } from '@openagt/ui/plugin'
+import { NO_PROJECT } from './module-agents.js'
+import { SCREEN_ROUTE, type ScreenCall } from './screen-address.js'
 
 /**
- * A run's live screen, for whoever watches the run on this computer's dashboard. A `screen` line
- * in the run's diary names where the screen answers, on this computer's loopback. That address is
+ * A session's live screen, for whoever watches the session on this computer's dashboard. A `screen` line
+ * in the session's diary names where the screen answers, on this computer's loopback. That address is
  * reached by nothing but this OpenAgent, which passes on two calls and no other:
  *
  * - `GET  /_screen/stream?project=<id>&run=<id>`: what the screen shows, as the screen's own bytes.
@@ -14,14 +17,34 @@ import { end, readJsonBody } from './http.js'
  * What a screen answers is written by whatever the agent ran. So it is never a page here: the bytes are answered as bytes no
  * browser renders or runs, and the answer to an input is its status alone. What draws the screen
  * is this OpenAgent's own.
+ *
+ * Only the dashboard's own page may ask, not the address bar either: a watched screen makes the
+ * computer draw pictures, and one opened there is a download with no end.
  */
-export const SCREEN_PREFIX = '/_screen'
+export function screenRoute(now: () => number = Date.now): AppRoute {
+  const known = keptScreens(now)
+  return {
+    path: SCREEN_ROUTE,
+    pageOnly: true,
+    async handle(req, res, app) {
+      const { pathname, searchParams } = new URL(req.url ?? '/', 'http://localhost')
+      const call = screenCallOf(pathname)
+      if (!call) return end(res, 404, 'not found')
+      const projectId = searchParams.get('project')
+      const agentId = searchParams.get('run')
+      if (!projectId || !agentId) return end(res, 400, 'missing project or run')
+      if (!isRunId(agentId)) return end(res, 400, 'not a run')
+      return passToScreen(req, res, call, await known(`${projectId}\n${agentId}`, () => screenOf(app, projectId, agentId)).catch(() => undefined))
+    },
+  }
+}
 
-/** The two calls a screen takes. */
-type ScreenCall = 'stream' | 'input'
-
-/** Where the live screen of a run on this computer answers; nothing when the run has none. */
-export type ScreenOf = (projectId: string, agentId: string) => Promise<string | undefined>
+/** Where the live screen of a session on this computer answers; nothing when it has none, or its project is not on the list. */
+async function screenOf({ plugins, settings }: Pick<AppContext, 'plugins' | 'settings'>, projectId: string, agentId: string): Promise<string | undefined> {
+  if (projectId === NO_PROJECT) return sessionsOf(plugins).screen({ id: agentId })
+  const project = (await settings.get(PROJECTS)).find(record => record.id === projectId)
+  return project && sessionsOf(plugins).screen({ id: agentId, project: { id: project.id, dir: project.path } })
+}
 
 /** A person's click or a few typed letters, generously. */
 const MAX_INPUT = 16 * 1024
@@ -38,8 +61,8 @@ const INERT = {
 
 /** The call a path names, when it names one. */
 function screenCallOf(pathname: string): ScreenCall | undefined {
-  const rest = pathname.slice(SCREEN_PREFIX.length + 1)
-  return pathname.startsWith(`${SCREEN_PREFIX}/`) && (rest === 'stream' || rest === 'input') ? rest : undefined
+  const rest = pathname.slice(SCREEN_ROUTE.length + 1)
+  return pathname.startsWith(`${SCREEN_ROUTE}/`) && (rest === 'stream' || rest === 'input') ? rest : undefined
 }
 
 /**
@@ -57,45 +80,28 @@ export function screenCallAddress(screen: string, call: ScreenCall): string | un
   return `http://127.0.0.1:${at.port}/${call}${at.search}`
 }
 
-/** How long an answer of {@link kept} is good for: a person's clicks come in bursts, and each would read the whole diary. */
+/** How long a screen found is kept: a person's clicks come in bursts, and each would read the whole diary. */
 const KEPT_MS = 2_000
 
 /**
- * `find`, asked at most once in a while for the same run, and once for all who ask at the same
- * moment: where a screen answers changes only when a browser opens or closes. Only a run's own
- * screen is kept: an ask that found none is asked again, and keeps nothing.
+ * Where each session's screen answers, looked for at most once in a while, and once for all who ask
+ * at the same moment: it changes only when a browser opens or closes. Only a screen that is there is
+ * kept: an ask that found none is asked again, and keeps nothing.
  */
-export function kept(find: ScreenOf, now: () => number = Date.now): ScreenOf {
+function keptScreens(now: () => number): (run: string, find: () => Promise<string | undefined>) => Promise<string | undefined> {
   const answers = new Map<string, { screen: Promise<string | undefined>; until: number }>()
-  return (projectId, agentId) => {
-    const key = `${projectId}\n${agentId}`
-    const answer = answers.get(key)
+  return (run, find) => {
+    const answer = answers.get(run)
     if (answer && answer.until > now()) return answer.screen
     for (const [old, { until }] of answers) if (until <= now()) answers.delete(old)
-    const screen = find(projectId, agentId)
-    answers.set(key, { screen, until: now() + KEPT_MS })
-    void screen.then(
-      found => {
-        if (found === undefined && answers.get(key)?.screen === screen) answers.delete(key)
-      },
-      () => {
-        if (answers.get(key)?.screen === screen) answers.delete(key)
-      },
-    )
+    const screen = find()
+    answers.set(run, { screen, until: now() + KEPT_MS })
+    const drop = (): void => {
+      if (answers.get(run)?.screen === screen) answers.delete(run)
+    }
+    void screen.then(found => (found === undefined ? drop() : undefined), drop)
     return screen
   }
-}
-
-/** Route a `/_screen/*` request of this computer's own dashboard. */
-export async function handleScreenRequest(req: IncomingMessage, res: ServerResponse, pathname: string, screenOf: ScreenOf | undefined): Promise<void> {
-  const call = screenCallOf(pathname)
-  if (!screenOf || !call) return end(res, 404, 'not found')
-  const query = new URL(req.url ?? '/', 'http://localhost').searchParams
-  const projectId = query.get('project')
-  const agentId = query.get('run')
-  if (!projectId || !agentId) return end(res, 400, 'missing project or run')
-  if (!isRunId(agentId)) return end(res, 400, 'not a run')
-  return passToScreen(req, res, call, await screenOf(projectId, agentId).catch(() => undefined))
 }
 
 /** Pass one call on to the screen at `screen`, on this computer; a 404 when there is none. */
@@ -152,4 +158,35 @@ async function pass(req: IncomingMessage, res: ServerResponse, call: ScreenCall,
   // A screen that went away mid-stream ends the answer, so the watcher asks again instead of waiting for ever.
   bytes.once('error', () => res.destroy())
   bytes.pipe(res)
+}
+
+/** Answer with a plain-text status line. */
+function end(res: ServerResponse, status: number, message: string, headers: Record<string, string> = {}): void {
+  res.writeHead(status, { 'content-type': 'text/plain', ...headers })
+  res.end(message)
+}
+
+/** Read a JSON body, refusing anything past the cap rather than buffering it. Rejects for one past it, or that is no JSON. */
+function readJsonBody(req: IncomingMessage, maxBytes: number): Promise<unknown> {
+  return new Promise((resolve, reject) => {
+    let size = 0
+    const chunks: Buffer[] = []
+    req.on('data', (chunk: Buffer) => {
+      size += chunk.length
+      if (size > maxBytes) {
+        reject(new Error('body too large'))
+        req.destroy()
+        return
+      }
+      chunks.push(chunk)
+    })
+    req.on('end', () => {
+      try {
+        resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')))
+      } catch {
+        reject(new Error('body must be JSON'))
+      }
+    })
+    req.on('error', () => reject(new Error('read failed')))
+  })
 }
