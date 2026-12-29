@@ -1,4 +1,4 @@
-import { basename, resolve } from 'node:path'
+import { resolve } from 'node:path'
 import { stat } from 'node:fs/promises'
 import type { App } from './app.js'
 import type { StartedInResult } from './dashboard/types.js'
