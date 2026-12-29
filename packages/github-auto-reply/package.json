@@ -46,6 +46,7 @@
     "@openagt/github": "workspace:*",
     "@openagt/hooks": "workspace:*",
     "@openagt/local-data": "workspace:*",
+    "@openagt/projects": "workspace:*",
     "@openagt/sessions": "workspace:*",
     "@openagt/skills": "workspace:*",
     "@openagt/team": "workspace:*",

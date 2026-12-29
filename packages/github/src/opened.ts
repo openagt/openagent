@@ -1,6 +1,7 @@
 import { appendFile, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { OPENAGENT_DIR, type CopyPullRequest } from '@openagt/hooks'
+import { OPENAGENT_DIR } from '@openagt/hooks'
+import type { CopyPullRequest } from './pull-request.js'
 
 /**
  * The pull requests a run's agent opened with `github open`, noted beside the run's log as it opens

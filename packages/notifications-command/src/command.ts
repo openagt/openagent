@@ -11,7 +11,7 @@ export function isCommandLine(value: unknown): value is string {
 /**
  * The person's command, a shell line, run when a run needs them (`notify.ts`). Kept per computer:
  * where to post is set per machine, and a teammate's machine should not post to your channel.
- * Only this package reads it, so it is its own and not the catalog's. Empty, nothing runs.
+ * Empty, nothing runs.
  */
 export const NOTIFY_COMMAND = defineSetting<string>({
   key: 'notifications-command.command',

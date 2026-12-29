@@ -1,5 +1,6 @@
 import type { RunCard, DriverReadiness, AgentAccount } from '@openagt/agent-driver'
-import { freesIn, isLimited, markerCard, runnerMark, type Publish, type RunnerMark } from '@openagt/sessions'
+import { freesIn, isLimited, markerCard, runnerMark, type RunnerMark } from '@openagt/sessions'
+import type { Publish } from '@openagt/github'
 import type { TeamCaller } from '@openagt/team'
 import type { DataWrite } from '@openagt/local-data'
 import type { AutomationLimitArgs, AutomationRoom } from './plugin.js'

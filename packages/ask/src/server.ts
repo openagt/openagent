@@ -1,8 +1,8 @@
 import { answersPrompt, type Question, type QuestionAnswered, type InboxLine } from '@openagt/agent-driver'
-import { act, type RpcHost } from '@openagt/hooks/rpc'
+import { act, type RpcHost } from '@openagt/ui/rpc'
 import { saidOf } from './said.js'
 
-// ask's server part (`@openagt/hooks/rpc`): the answer the question's card sends, in the project of
+// ask's server part (`@openagt/ui/rpc`): the answer the question's card sends, in the project of
 // the run that asks. The answer is said to the run through its host, which hands it to the run
 // while it works and resumes it with it once it has ended: the picked options' labels, read off
 // the question as the run holds it, so only what the agent offered is picked; the person's own

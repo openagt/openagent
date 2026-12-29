@@ -29,7 +29,8 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
-    "@openagt/sessions-ui": "workspace:*"
+    "@openagt/sessions-ui": "workspace:*",
+    "@openagt/ui": "workspace:*"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.0.0",

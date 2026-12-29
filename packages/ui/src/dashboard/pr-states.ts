@@ -1,4 +1,4 @@
-import type { PullRequestCheck, PullRequestDiff, PullRequestRead, PullRequestState } from '@openagt/hooks'
+import type { PullRequestCheck, PullRequestDiff, PullRequestRead, PullRequestState } from '@openagt/github'
 import { somethingChanged } from './kept-reads.js'
 
 // How pull requests stand, as the modules last read them at their git host (`pullRequestsRead`):

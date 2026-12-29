@@ -1,9 +1,10 @@
 import { isAbsolute } from 'node:path'
 import { UsageError, parseCommandArgs, type ParsedArgs } from '@openagt/command'
-import { contextPickOf, LEAST_CONTEXT_CAP, type ContextPick } from '@openagt/hooks'
+import { contextPickOf, LEAST_CONTEXT_CAP, type ContextPick } from '../run-options.js'
 import type { SessionProject } from '@openagt/git-branches'
 import { isAgentImage, isFileName, byOf } from '@openagt/agent-driver'
-import { isPublish, NO_PUBLISH, PUBLISH_LEVELS, type Publish } from './records.js'
+import { NO_PUBLISH } from './records.js'
+import { isPublish, PUBLISH_LEVELS, type Publish } from '@openagt/github'
 
 /**
  * `agent-runner run`'s command line as it reads it, and what it refuses in it before it does

@@ -3,11 +3,11 @@ import { strict as assert } from 'node:assert'
 import { hostname } from 'node:os'
 import { mock, test } from 'node:test'
 import type { By, InboxLine } from '@openagt/agent-driver'
-import type { RunSummary } from '@openagt/hooks'
-import type { RpcHost } from '@openagt/hooks/rpc'
-import { rpcHost, runSummary } from '@openagt/hooks/testing'
+import type { RunSummary, Act, RunRef } from '@openagt/sessions'
+import type { RpcHost } from '@openagt/ui/rpc'
+import { rpcHost } from '@openagt/ui/testing'
+import { runSummary } from '@openagt/sessions/testing'
 import { deleteSession, messageSession, sendMessageNow, stopSession, stopSessionTask, withdrawMessage, type SessionMessage } from './acts.js'
-import type { Act, RunRef } from '@openagt/sessions'
 
 // What a person does to a session on its page: what this computer's sessions are told, and what the page is answered.
 

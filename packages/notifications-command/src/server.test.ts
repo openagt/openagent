@@ -1,8 +1,8 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { rpcKind, type RpcComputerHost } from '@openagt/hooks/rpc'
-import { computerRpcHost } from '@openagt/hooks/testing'
+import { rpcKind, type RpcComputerHost } from '@openagt/ui/rpc'
+import { computerRpcHost } from '@openagt/ui/testing'
 import { NOTIFY_COMMAND } from './command.js'
 import { command, saveCommand } from './server.js'
 

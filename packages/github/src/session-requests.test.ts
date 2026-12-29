@@ -1,12 +1,12 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import type { PullRequestRead, RunSummary } from '@openagt/hooks'
+import type { PullRequestRead, SessionWithRequests } from './pull-request.js'
 import { keepOwners, requestsOfSessions } from './session-requests.js'
 
 const at = (number: number, repo = 'r') => `https://github.com/o/${repo}/pull/${number}`
 const named = (number: number) => ({ number, url: at(number) })
-const session = (id: string, over: Partial<RunSummary> = {}): RunSummary => ({ id, status: 'done', startedAt: '2026-01-01T00:00:00Z', prompt: 'fix it', ...over })
+const session = (id: string, over: Partial<SessionWithRequests> = {}): SessionWithRequests => ({ id, status: 'done', ...over })
 
 test("a session's requests: the earlier ones, its own, its copies', each once and as last read; none for a session with none", () => {
   const read: PullRequestRead[] = [{ url: at(1), number: 1, state: 'merged', title: 'Add a cart' }, { url: at(2), number: 2, state: 'open', checks: [{ name: 'test', state: 'failed' } as never], conflictsWith: 'main' }]
@@ -24,7 +24,7 @@ test('while it works, the requests a read found to be its own are its, before it
   keepOwners(read)
   // A later read of the same requests, which says nothing of whose they are.
   const later = read.map(({ run: _run, repo: _repo, ...pr }) => pr)
-  const of = (more: Partial<RunSummary> = {}) => requestsOfSessions([session('w', { status: 'working', branch: 'agent-now', ...more })], later).get('w')!.map(pr => [pr.number, pr.repo, pr.state])
+  const of = (more: Partial<SessionWithRequests> = {}) => requestsOfSessions([session('w', { status: 'working', branch: 'agent-now', ...more })], later).get('w')!.map(pr => [pr.number, pr.repo, pr.state])
   assert.deepEqual(of(), [[20, undefined, 'merged'], [21, undefined, 'open'], [22, 'site', 'open']])
   // Once its record names them, each is there once.
   assert.deepEqual(of({ pr: named(21), earlierPrs: [named(20)] }), [[20, undefined, 'merged'], [21, undefined, 'open'], [22, 'site', 'open']])

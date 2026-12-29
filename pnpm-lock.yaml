@@ -143,6 +143,9 @@ importers:
       '@openagt/skills':
         specifier: workspace:*
         version: link:../skills
+      '@openagt/ui':
+        specifier: workspace:*
+        version: link:../ui
       '@openagt/util-chrome':
         specifier: workspace:*
         version: link:../util-chrome
@@ -371,6 +374,9 @@ importers:
       '@openagt/team':
         specifier: workspace:*
         version: link:../team
+      '@openagt/ui':
+        specifier: workspace:*
+        version: link:../ui
       '@openagt/util-chrome':
         specifier: workspace:*
         version: link:../util-chrome
@@ -381,6 +387,9 @@ importers:
         specifier: ^8.0.1
         version: 8.0.1
     devDependencies:
+      '@openagt/sessions':
+        specifier: workspace:*
+        version: link:../sessions
       '@tailwindcss/vite':
         specifier: ^4.0.0
         version: 4.3.2(vite@8.1.4(@types/node@20.19.43)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.22.4)(yaml@2.9.0))
@@ -448,6 +457,9 @@ importers:
       '@openagt/hooks':
         specifier: workspace:*
         version: link:../hooks
+      '@openagt/ui':
+        specifier: workspace:*
+        version: link:../ui
     devDependencies:
       '@tailwindcss/vite':
         specifier: ^4.0.0
@@ -537,6 +549,9 @@ importers:
       '@openagt/local-data':
         specifier: workspace:*
         version: link:../local-data
+      '@openagt/sessions':
+        specifier: workspace:*
+        version: link:../sessions
       '@openagt/ui':
         specifier: workspace:*
         version: link:../ui
@@ -641,6 +656,9 @@ importers:
       '@openagt/local-data':
         specifier: workspace:*
         version: link:../local-data
+      '@openagt/projects':
+        specifier: workspace:*
+        version: link:../projects
       '@openagt/sessions':
         specifier: workspace:*
         version: link:../sessions
@@ -720,6 +738,9 @@ importers:
       '@openagt/projects':
         specifier: workspace:*
         version: link:../projects
+      '@openagt/sessions':
+        specifier: workspace:*
+        version: link:../sessions
       '@openagt/team':
         specifier: workspace:*
         version: link:../team
@@ -775,12 +796,6 @@ importers:
 
   packages/hooks:
     dependencies:
-      '@openagt/agent-driver':
-        specifier: workspace:*
-        version: link:../agent-driver/core
-      '@openagt/git':
-        specifier: workspace:*
-        version: link:../git
       '@openagt/local-data':
         specifier: workspace:*
         version: link:../local-data
@@ -800,9 +815,9 @@ importers:
       '@openagt/command':
         specifier: workspace:*
         version: link:../command
-      '@openagt/hooks':
+      '@openagt/local-data':
         specifier: workspace:*
-        version: link:../hooks
+        version: link:../local-data
       '@openagt/ui':
         specifier: workspace:*
         version: link:../ui
@@ -866,6 +881,9 @@ importers:
         specifier: workspace:*
         version: link:../ui
     devDependencies:
+      '@openagt/projects':
+        specifier: workspace:*
+        version: link:../projects
       '@tailwindcss/vite':
         specifier: ^4.0.0
         version: 4.3.2(vite@8.1.4(@types/node@20.19.43)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.22.4)(yaml@2.9.0))
@@ -914,7 +932,13 @@ importers:
       '@openagt/hooks':
         specifier: workspace:*
         version: link:../hooks
+      '@openagt/ui':
+        specifier: workspace:*
+        version: link:../ui
     devDependencies:
+      '@openagt/local-data':
+        specifier: workspace:*
+        version: link:../local-data
       '@tailwindcss/vite':
         specifier: ^4.0.0
         version: 4.3.2(vite@8.1.4(@types/node@20.19.43)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.22.4)(yaml@2.9.0))
@@ -966,7 +990,16 @@ importers:
       '@openagt/sessions':
         specifier: workspace:*
         version: link:../sessions
+      '@openagt/ui':
+        specifier: workspace:*
+        version: link:../ui
     devDependencies:
+      '@openagt/github':
+        specifier: workspace:*
+        version: link:../github
+      '@openagt/local-data':
+        specifier: workspace:*
+        version: link:../local-data
       '@tailwindcss/vite':
         specifier: ^4.0.0
         version: 4.3.2(vite@8.1.4(@types/node@20.19.43)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.22.4)(yaml@2.9.0))
@@ -1055,9 +1088,15 @@ importers:
       '@openagt/hooks':
         specifier: workspace:*
         version: link:../hooks
+      '@openagt/sessions':
+        specifier: workspace:*
+        version: link:../sessions
       '@openagt/sessions-ui':
         specifier: workspace:*
         version: link:../sessions-ui
+      '@openagt/ui':
+        specifier: workspace:*
+        version: link:../ui
     devDependencies:
       '@tailwindcss/vite':
         specifier: ^4.0.0
@@ -1145,6 +1184,9 @@ importers:
         specifier: workspace:*
         version: link:../ui
     devDependencies:
+      '@openagt/local-data':
+        specifier: workspace:*
+        version: link:../local-data
       '@tailwindcss/vite':
         specifier: ^4.0.0
         version: 4.3.2(vite@8.1.4(@types/node@20.19.43)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.22.4)(yaml@2.9.0))
@@ -1327,6 +1369,9 @@ importers:
       '@openagt/hooks':
         specifier: workspace:*
         version: link:../hooks
+      '@openagt/ui':
+        specifier: workspace:*
+        version: link:../ui
     devDependencies:
       '@tailwindcss/vite':
         specifier: ^4.0.0
@@ -1385,6 +1430,9 @@ importers:
       '@openagt/git-branches':
         specifier: workspace:*
         version: link:../git-branches
+      '@openagt/github':
+        specifier: workspace:*
+        version: link:../github
       '@openagt/hooks':
         specifier: workspace:*
         version: link:../hooks
@@ -1516,6 +1564,9 @@ importers:
       '@openagt/git-branches':
         specifier: workspace:*
         version: link:../git-branches
+      '@openagt/github':
+        specifier: workspace:*
+        version: link:../github
       '@openagt/hooks':
         specifier: workspace:*
         version: link:../hooks
@@ -1650,6 +1701,9 @@ importers:
       '@openagt/hooks':
         specifier: workspace:*
         version: link:../hooks
+      '@openagt/sessions':
+        specifier: workspace:*
+        version: link:../sessions
       '@openagt/skills':
         specifier: workspace:*
         version: link:../skills
@@ -1657,6 +1711,9 @@ importers:
         specifier: workspace:*
         version: link:../ui
     devDependencies:
+      '@openagt/local-data':
+        specifier: workspace:*
+        version: link:../local-data
       '@tailwindcss/vite':
         specifier: ^4.0.0
         version: 4.3.2(vite@8.1.4(@types/node@20.19.43)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.22.4)(yaml@2.9.0))
@@ -1732,6 +1789,9 @@ importers:
       '@openagt/projects':
         specifier: workspace:*
         version: link:../projects
+      '@openagt/scheduled-agents':
+        specifier: workspace:*
+        version: link:../scheduled-agents
       '@openagt/sessions-ui':
         specifier: workspace:*
         version: link:../sessions-ui
@@ -1805,12 +1865,24 @@ importers:
       '@openagt/git':
         specifier: workspace:*
         version: link:../git
+      '@openagt/git-branches':
+        specifier: workspace:*
+        version: link:../git-branches
+      '@openagt/github':
+        specifier: workspace:*
+        version: link:../github
       '@openagt/hooks':
         specifier: workspace:*
         version: link:../hooks
       '@openagt/local-data':
         specifier: workspace:*
         version: link:../local-data
+      '@openagt/projects':
+        specifier: workspace:*
+        version: link:../projects
+      '@openagt/sessions':
+        specifier: workspace:*
+        version: link:../sessions
       '@openagt/team':
         specifier: workspace:*
         version: link:../team
@@ -1947,6 +2019,9 @@ importers:
       '@openagt/sessions-ui':
         specifier: workspace:*
         version: link:../sessions-ui
+      '@openagt/ui':
+        specifier: workspace:*
+        version: link:../ui
     devDependencies:
       '@tailwindcss/vite':
         specifier: ^4.0.0
@@ -1999,13 +2074,19 @@ importers:
       '@openagt/git-branches':
         specifier: workspace:*
         version: link:../git-branches
-      '@openagt/hooks':
-        specifier: workspace:*
-        version: link:../hooks
       '@openagt/local-data':
         specifier: workspace:*
         version: link:../local-data
+      '@openagt/ui':
+        specifier: workspace:*
+        version: link:../ui
     devDependencies:
+      '@openagt/hooks':
+        specifier: workspace:*
+        version: link:../hooks
+      '@openagt/sessions':
+        specifier: workspace:*
+        version: link:../sessions
       '@tailwindcss/vite':
         specifier: ^4.0.0
         version: 4.3.2(vite@8.1.4(@types/node@20.19.43)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.22.4)(yaml@2.9.0))
@@ -2057,13 +2138,19 @@ importers:
       '@openagt/git-branches':
         specifier: workspace:*
         version: link:../git-branches
-      '@openagt/hooks':
-        specifier: workspace:*
-        version: link:../hooks
       '@openagt/local-data':
         specifier: workspace:*
         version: link:../local-data
+      '@openagt/ui':
+        specifier: workspace:*
+        version: link:../ui
     devDependencies:
+      '@openagt/hooks':
+        specifier: workspace:*
+        version: link:../hooks
+      '@openagt/sessions':
+        specifier: workspace:*
+        version: link:../sessions
       '@openagt/ui-renderer-markdown':
         specifier: workspace:*
         version: link:../ui-renderer-markdown
@@ -2111,6 +2198,10 @@ importers:
         version: 4.1.10(@types/node@20.19.43)(jsdom@29.1.1)(vite@8.1.4(@types/node@20.19.43)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.22.4)(yaml@2.9.0))
 
   packages/ui-renderer-markdown:
+    dependencies:
+      '@openagt/ui':
+        specifier: workspace:*
+        version: link:../ui
     devDependencies:
       '@tailwindcss/vite':
         specifier: ^4.0.0
@@ -2160,10 +2251,16 @@ importers:
       '@openagt/hooks':
         specifier: workspace:*
         version: link:../hooks
+      '@openagt/ui':
+        specifier: workspace:*
+        version: link:../ui
       mermaid:
         specifier: ^12.3.0
         version: 12.3.0
     devDependencies:
+      '@openagt/local-data':
+        specifier: workspace:*
+        version: link:../local-data
       '@tailwindcss/vite':
         specifier: ^4.0.0
         version: 4.3.2(vite@8.1.4(@types/node@20.19.43)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.22.4)(yaml@2.9.0))
@@ -2224,7 +2321,13 @@ importers:
       '@openagt/scheduled-agents':
         specifier: workspace:*
         version: link:../scheduled-agents
+      '@openagt/ui':
+        specifier: workspace:*
+        version: link:../ui
     devDependencies:
+      '@openagt/local-data':
+        specifier: workspace:*
+        version: link:../local-data
       '@tailwindcss/vite':
         specifier: ^4.0.0
         version: 4.3.2(vite@8.1.4(@types/node@20.19.43)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.22.4)(yaml@2.9.0))
@@ -2273,9 +2376,9 @@ importers:
       '@openagt/github':
         specifier: workspace:*
         version: link:../github
-      '@openagt/hooks':
+      '@openagt/ui':
         specifier: workspace:*
-        version: link:../hooks
+        version: link:../ui
     devDependencies:
       '@tailwindcss/vite':
         specifier: ^4.0.0

@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process'
 import { mkdir, readdir, readFile, readlink, realpath, rm, rmdir, stat, writeFile } from 'node:fs/promises'
 import { join, relative } from 'node:path'
-import { AGENT_ID_ENV } from '@openagt/hooks'
+import { AGENT_ID_ENV } from './agent-id.js'
 import { isSafeAgentId } from './branch-names.js'
 import { SCRATCH_DIR } from './repo-names.js'
 import { listSessionFolders, sessionFolder } from './sessions.js'

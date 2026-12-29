@@ -43,5 +43,8 @@
     "typescript": "^7.0.2",
     "vite": "^8.0.0",
     "vitest": "^4.1.10"
+  },
+  "dependencies": {
+    "@openagt/ui": "workspace:*"
   }
 }

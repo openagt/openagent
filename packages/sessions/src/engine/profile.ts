@@ -1,10 +1,12 @@
-import { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV, isSkillName } from './names.js'
-import { DEFAULT_PROFILE, DISTRIBUTION_ENV, MODULE_NAME, PROFILES, createHooks, isProfileId, loadHandedDown, profileOf, type Profile, type Settings, type SkillsOptions } from '@openagt/hooks'
+import { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV } from './names.js'
+import { isSkillName, type SkillsOptions } from '@openagt/skills'
+import { DEFAULT_PROFILE, isProfileId, profileOf, type Profile } from '../profiles.js'
+import { DISTRIBUTION_ENV, MODULE_NAME, createHooks, loadHandedDown, type Settings } from '@openagt/hooks'
+import { PROFILES } from '../profiles-setting.js'
 import { profileOptions } from '../profile-options.js'
 
 /**
- * The profile a run is on (#2394): a name and a saved set of run options, kept with the person (the
- * catalog's `profiles.saved`). Whoever starts the run names it in the environment
+ * The profile a run is on (#2394): a name and a saved set of run options, kept with the person ({@link PROFILES}). Whoever starts the run names it in the environment
  * ({@link PROFILE_ENV}); a resumed run goes on with the one its record names. None named, or one
  * this computer does not have (a profile deleted since), is Default, said on `log`.
  */

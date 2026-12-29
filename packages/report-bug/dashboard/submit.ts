@@ -1,4 +1,4 @@
-import type { ComputerRpcClient } from '@openagt/hooks/rpc'
+import type { ComputerRpcClient } from '@openagt/ui/rpc'
 import { PART_MAX } from '../src/limits.js'
 import { REPOSITORY } from '../src/repository.js'
 import type { Outcome, Report } from '../src/server.js'

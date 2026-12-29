@@ -2,7 +2,7 @@ import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { createHooks, type HandlerError, type ProjectRef } from '@openagt/hooks'
-import { memoryStore } from '@openagt/hooks/testing'
+import { memoryStore } from '@openagt/local-data/testing'
 import { skillsOf, type RunSkills } from './plugin.js'
 
 // The skills the modules give a session: a plugin's only where it is on, one of each name, and a

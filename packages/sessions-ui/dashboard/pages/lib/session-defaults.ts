@@ -1,4 +1,5 @@
-import { DEFAULT_PROFILE, type ProfileOptions, type RunOptions } from '@openagt/hooks'
+import { DEFAULT_PROFILE } from '@openagt/sessions/browser'
+import type { ProfileOptions, RunOptions } from '@openagt/sessions'
 import { usePolled } from '@openagt/ui/module'
 import type { PublishPick } from '../../../src/publish-levels.js'
 import { sessionsServer } from '../../parts/server.js'

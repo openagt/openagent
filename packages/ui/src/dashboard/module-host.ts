@@ -2,13 +2,14 @@ import { pathToFileURL } from 'node:url'
 import { callerPerson, currentCaller } from '../team/caller.js'
 import { isRunId } from '../store/index.js'
 import { pullRequestsRead } from './pr-states.js'
-import type { Hooks, PackageHooks, ProjectRef, RunFacts, RunQuestion, RunSummary, RunsWanted } from '@openagt/hooks'
+import type { Hooks, PackageHooks, ProjectRef } from '@openagt/hooks'
+import type { RunFacts, RunQuestion, RunSummary, RunsWanted } from '@openagt/sessions'
 import { byField, type By, type InboxLine } from '@openagt/agent-driver'
-import { isLive, rpcKind, type LiveRoom, type RpcComputerHost, type RpcFunction, type RpcHost, type RpcKind } from '@openagt/hooks/rpc'
+import { isLive, rpcKind, type LiveRoom, type RpcComputerHost, type RpcFunction, type RpcHost, type RpcKind } from '../rpc.js'
 import { somethingChanged } from './kept-reads.js'
 import type { App } from '../app.js'
 
-// The daemon's side of a module's server part (`@openagt/hooks/rpc`): the host a function is given
+// The daemon's side of a module's server part (`@openagt/ui/rpc`): the host a function is given
 // (the settings, the registered projects, the modules on and the app's word to the modules; for a
 // project's module, the project's folder and the project, its runs, the questions they wait on, a line
 // said to one, what a press did written down on one's record and in its log, and how pull requests
@@ -117,7 +118,7 @@ async function load(file: string): Promise<Map<string, ServerFunction> | undefin
 
 /**
  * Where room `room` of the server part at `file` is kept, as its live function `name` answers
- * (`@openagt/hooks/rpc`'s `live`): none for a part that does not load, a name that is no live
+ * (`@openagt/ui/rpc`'s `live`): none for a part that does not load, a name that is no live
  * function of it, a room it does not have, or one it fails on.
  */
 export async function liveRoomOf(file: string, name: string, host: RpcHost, room: string): Promise<LiveRoom | undefined> {

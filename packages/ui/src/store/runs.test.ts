@@ -1,7 +1,7 @@
 import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import type { RunSummary } from '@openagt/hooks'
+import type { RunSummary } from '@openagt/sessions'
 import { metaOf, readRun, readRuns } from './runs.js'
 import { agentIdFromStartedAt, startedAtFromAgentId } from '../agent-id.js'
 

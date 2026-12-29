@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react'
-import type { RunOptions } from '@openagt/hooks'
+import type { RunOptions } from '@openagt/sessions'
 import type { ProjectSummary } from '../../src/index.js'
 import type { OnStarted, StartedRun } from '../lib/started-from.js'
 

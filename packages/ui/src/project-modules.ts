@@ -25,7 +25,7 @@ export interface ProjectModule {
   bins: Record<string, string>
   /**
    * The module's server part, an absolute path inside the package, when it has one: the functions
-   * its pages read through, each a `read` or an `act` (`@openagt/hooks/rpc`), the reads alone what
+   * its pages read through, each a `read` or an `act` (`@openagt/ui/rpc`), the reads alone what
    * a computer that lets its server only watch answers of the module.
    */
   server?: string

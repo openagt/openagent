@@ -15,7 +15,7 @@ import { createContext, useContext } from 'react'
 import type { Activity as ActivityItem, AgentStatus, ProjectionRead, Waiting as WaitingItem } from '../../src/index.js'
 import type { ModuleAgent, ModuleAgentsWanted } from '../../src/dashboard/module-agents.js'
 import { callModule, runModuleCommand, type ModuleCallResult, type ModuleCommandResult } from '../rpc/modules.js'
-import type { ComputerRpcClient, RpcClient } from '@openagt/hooks/rpc'
+import type { ComputerRpcClient, RpcClient } from '../../src/rpc.js'
 import { DaemonDown } from '../lib/use-daemon-health.js'
 import { joinLive, type LiveConnection, type LivePerson } from '../lib/live.js'
 import { panesPage, setPaneOpen } from '../lib/panes.js'
@@ -58,7 +58,7 @@ export interface ModuleHost {
   act(projectId: string, args: string[], command?: string, input?: string): Promise<ModuleCommandResult>
   /**
    * Call one of the functions of the module's own server part (its package's `./server`, each a
-   * `read` or an `act` of `@openagt/hooks/rpc`) in one project, with `input`, a JSON object;
+   * `read` or an `act` of `@openagt/ui/rpc`) in one project, with `input`, a JSON object;
    * `input.agentId` names the run the call is about, when it is about one. Answered in the
    * daemon's own process, so it suits a read made every few seconds. {@link rpcClient} types it by
    * the server file.
@@ -72,7 +72,7 @@ export interface ModuleHost {
   callComputer(name: string, input: object): Promise<ModuleCallResult>
   /**
    * Join room `room` of the live function `name` of the module's own server part (`live` of
-   * `@openagt/hooks/rpc`), in one project: a document every page open on the same thing shares as
+   * `@openagt/ui/rpc`), in one project: a document every page open on the same thing shares as
    * it changes, and who else is there and where (Yjs's awareness), in Team mode by their sign-in.
    * The caller closes it when done.
    */

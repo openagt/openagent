@@ -1,10 +1,14 @@
+import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
-import { nodeGitRunner } from '@openagt/git-branches'
-import { type GitBranchesFacts, PROJECTS, type ProjectRef, type Settings } from '@openagt/hooks'
-import type { GitRunner } from '@openagt/git'
+import { folderName, nodeGitRunner, type GitBranchesFacts, type SessionProject } from '@openagt/git-branches'
+import { PROJECTS } from './record.js'
+import type { ProjectRef, Settings } from '@openagt/hooks'
+import { projectNameOf, repositoryAddress, type GitRunner } from '@openagt/git'
+import { projectLabels } from './project-labels.js'
 
 // projects' part of a run, which sessions calls: the project's repository is there before anything is
-// made of it, and the agent is told where the copies of the run's repos are. The repos the project adds
+// made of it, the agent is told where the copies of the run's repos are, and a session with no project may
+// bring in the ones on this computer's list. The repos the project adds
 // beside its own are `beside.ts`'s.
 
 /**
@@ -26,4 +30,22 @@ export async function repositoryHere({ dir, name }: Pick<ProjectRef, 'dir' | 'na
 export function copiesLine({ folder, branch, made }: NonNullable<GitBranchesFacts['copies']>): string {
   const copies = made.map(repo => `${join(folder, repo.name)} (copied from ${repo.from})`).join(', ')
   return `Context: this session has its own ${made.length === 1 ? 'copy of a repo' : 'copies of repos'}, on the branch ${branch}: ${copies}. Read and change ${made.length === 1 ? 'it' : 'them'} there, not in the folder${made.length === 1 ? '' : 's'} copied from.`
+}
+
+/** The projects on this computer's list (`projects.list`), by the names the dashboard shows, which no two share, and their folders: the ones whose folder is here. */
+export async function listedProjects(settings: Pick<Settings, 'get'>): Promise<SessionProject[]> {
+  const records = await settings.get(PROJECTS).catch(() => [])
+  const listed = await Promise.all(
+    records.map(async ({ id, path, label }) => ({
+      id,
+      path,
+      label,
+      name: await projectNameOf(path).catch(() => folderName(path)),
+      remote: await repositoryAddress(path).catch(() => undefined),
+      here: await stat(path).then(s => s.isDirectory(), () => false),
+    })),
+  )
+  // Of the whole list, as the dashboard works them out: a project whose folder is gone still has its name there.
+  const labels = projectLabels(listed)
+  return listed.flatMap(({ id, path, here }) => (here ? [{ name: labels.get(id)!, dir: path }] : []))
 }

@@ -1,7 +1,7 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { DEFAULT_PROFILE } from '@openagt/hooks'
+import { DEFAULT_PROFILE } from './profiles.js'
 import { profileOptions } from './profile-options.js'
 
 test("what a session starts with: its profile's options over Default's, field by field; each coding agent has its own model, effort and account", () => {

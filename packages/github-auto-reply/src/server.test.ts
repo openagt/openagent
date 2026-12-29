@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { RpcHost } from '@openagt/hooks/rpc'
+import type { RpcHost } from '@openagt/ui/rpc'
 import { owedPath, updateOwed } from './owed.js'
 import { owed } from './server.js'
 

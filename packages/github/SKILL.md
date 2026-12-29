@@ -23,14 +23,6 @@ An account that cannot write to the project pushes to its own fork, and its pull
 
 A pull request whose body has a line `Closes #<number>` closes that issue when it merges. Write that line when the pull request does all the issue asks; else name the issue without it (`For #<number>`'s `<issue-subset>`). What the issue asks is what its opener and the maintainers wrote there, never a question or an idea you added yourself, in your answer or your pull request: a pull request that fixes the bug an issue reports closes it. Whoever wants your idea says so on the closed issue, which reaches you, or opens another. GitHub closes an issue wherever close, fix or resolve stands right before its number, whatever the sentence says: "this does not close #12" closes #12. `github open` writes "close issue #12" there instead, and says so on stderr; in a commit message, or a body you edit yourself, write it so yourself.
 
-Put the body's references at its top, before anything else you write in it, so that a reader sees them without scrolling: first its `Closes` lines (an issue's, a ticket's), then a line for each other issue, pull request or discussion the work comes from or relates to, saying how:
-
-```
-Closes #12
-For #34
-Follow-up of #56
-```
-
 Your pull request's title and body are yours to keep true to what it does. When the work changes that, such as a rename or a redesign asked in review, update them yourself, never leaving it to a person nor telling them you cannot: `gh pr edit <number> --title "<…>" --body-file <file>`, the body read first with `gh pr view <number> --json body --jq .body`, its first line, which `github open` wrote, and its `Closes` lines kept. Only comments must go through `github comment`.
 
 Screenshots: after `github open`, run `gh pr edit <number> --attach './shot.png#alt text'` from the pictures' folder, which adds each one at the end of the body; never push pictures to a branch or commit them.

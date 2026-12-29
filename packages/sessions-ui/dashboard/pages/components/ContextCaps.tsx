@@ -1,5 +1,5 @@
 import { ChevronDown } from 'lucide-react'
-import type { ContextPick } from '@openagt/hooks'
+import type { ContextPick } from '@openagt/sessions'
 import { DEFAULT_CONTEXT_CAP, capWords, capsUnder, holdsFullWindow } from '@openagt/sessions/browser'
 import { buttonVariants, cn, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, MenuTick } from '@openagt/ui/module'
 import { tokenWords } from './ContextCircle.js'

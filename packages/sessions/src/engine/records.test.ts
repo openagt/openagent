@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { findRun, listRuns, readDiary } from '../record-store.js'
 import { lasting, markerCard, recordRun, runnerMark, withdrawMarker, writeMarker } from './records.js'
 import { removeRepo, testRepo } from './test-repo.js'
-import type { RunOptions } from '@openagt/hooks'
+import type { RunOptions } from '../run-options.js'
 
 // The marker is the logs skill's record: written before the agent exists,
 // read by every process, written again at the end over the same file.

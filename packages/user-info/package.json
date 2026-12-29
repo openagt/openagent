@@ -30,8 +30,8 @@
     "clean": "rm -rf dist dist-test"
   },
   "dependencies": {
-    "@openagt/hooks": "workspace:*",
-    "@openagt/github": "workspace:*"
+    "@openagt/github": "workspace:*",
+    "@openagt/ui": "workspace:*"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.0.0",

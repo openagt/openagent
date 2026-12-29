@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { forgetRemembered, type ModuleCallResult, type UiComposerControlProps, type UiControlSaid } from '@openagt/ui/module'
 import { GearMenu, fakeHost, gear, linePress, loadingLines, openMenu, openSetupLine, renderWithHost, setupLine } from '@openagt/ui/module/testing'
-import type { RunOptions } from '@openagt/hooks'
+import type { RunOptions } from '@openagt/sessions'
 import type { AccountsRead } from './calls.js'
 import { AccountControl } from './AccountControl.js'
 

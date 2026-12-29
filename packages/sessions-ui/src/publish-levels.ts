@@ -1,4 +1,5 @@
-import type { Publish, WorksIn } from '@openagt/hooks'
+import type { Publish } from '@openagt/github'
+import type { WorksIn } from '@openagt/git-branches'
 
 /**
  * "When it finishes": how far a session takes its work when its agent finishes, node-free so the

@@ -3,7 +3,7 @@ import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { useState } from 'react'
 import { forgetRemembered, type ModuleCallResult, type UiComposerControlProps, type UiControlSaid } from '@openagt/ui/module'
 import { GearMenu, fakeHost, gear, openMenu, openSetupLine, renderWithHost, setupLine } from '@openagt/ui/module/testing'
-import type { RunOptions } from '@openagt/hooks'
+import type { RunOptions } from '@openagt/sessions'
 import { PrBaseControl } from './PrBaseControl.js'
 
 // The branch a run's pull request goes into, a line of the gear's menu under the message box, its

@@ -1,9 +1,8 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import type { RunSummary } from '@openagt/hooks'
-import type { GitHostFor } from './pulls.js'
-import { runRequestsOpen } from './pulls.js'
+import type { SessionWithRequests } from './pull-request.js'
+import { type GitHostFor, runRequestsOpen } from './pulls.js'
 import type { Request } from './requests.js'
 
 // A request a session just opened is on its record, and its page reads it by its branch at once:
@@ -15,8 +14,8 @@ function request(number: number, branch: string, state: Request['state'] = 'open
   return { number, url: `https://github.com/acme/tickets/pull/${number}`, state, title: `PR ${number}`, draft: false, branch, head: 'abc', createdAt: '2026-12-04T02:59:00Z' }
 }
 
-function run(id: string, number: number, more: Partial<RunSummary> = {}): RunSummary {
-  return { id, status: 'done', startedAt: '2026-12-04T02:00:00Z', endedAt: '2026-12-04T02:59:30Z', prompt: 'fix it', branch: `agent-${id}`, pr: { number, url: `https://github.com/acme/tickets/pull/${number}` }, ...more }
+function run(id: string, number: number, more: Partial<SessionWithRequests> = {}): SessionWithRequests {
+  return { id, status: 'done', endedAt: '2026-12-04T02:59:30Z', branch: `agent-${id}`, pr: { number, url: `https://github.com/acme/tickets/pull/${number}` }, ...more }
 }
 
 function scripted(byBranch: Record<string, Request[]>): { gitHost: GitHostFor; asked: string[] } {

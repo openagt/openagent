@@ -1,9 +1,9 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { PERSON_INFO } from '@openagt/hooks'
-import { act, rpcKind, type RpcComputerHost } from '@openagt/hooks/rpc'
-import { computerRpcHost } from '@openagt/hooks/testing'
+import { PERSON_INFO } from '@openagt/ui/person-info'
+import { act, rpcKind, type RpcComputerHost } from '@openagt/ui/rpc'
+import { computerRpcHost } from '@openagt/ui/testing'
 import type { ProfileOutcome } from '@openagt/github'
 import { copyFromGitHub, copyingFrom, removePicture, saveName } from './server.js'
 

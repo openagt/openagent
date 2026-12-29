@@ -1,7 +1,10 @@
 // `@openagt/ui/plugin`: what a plugin gives the dashboard and the `openagent` command (#3194). Types only,
 // so a plugin's module loads nothing of ui.
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import type { PackageHooks, ProjectCleanup, ProjectRef, ProjectRemoval, PullRequestRead, RunOptions, RunQuestion, RunSummary, Settings } from '@openagt/hooks'
+import type { PackageHooks, ProjectRef, Settings } from '@openagt/hooks'
+import type { ProjectCleanup, ProjectRemoval } from '@openagt/projects'
+import type { PullRequestRead } from '@openagt/github'
+import type { RunOptions, RunQuestion, RunSummary } from '@openagt/sessions'
 
 /**
  * What a plugin gives ui (#3220): `defineModule<UiPlugin>({ ..., ui: { attention } })`. The dashboard calls

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Bot, ChevronDown, Gauge, Shrink, Sparkles, UserRound, Users } from 'lucide-react'
-import type { AgentDriverOptions, AgentPicks, ContextPick, ProfileAgentOptions, RunOptions } from '@openagt/hooks'
+import type { AgentDriverOptions, AgentPicks, ContextPick, ProfileAgentOptions, RunOptions, AgentDefaults } from '@openagt/sessions'
 import { DEFAULT_CONTEXT_CAP, capWords, capsUnder, holdsFullWindow, agentOver, profileAgentOver, inForce } from '@openagt/sessions/browser'
 import type { DriverEffort } from '@openagt/agent-driver/browser'
 import {
@@ -31,7 +31,6 @@ import {
   ACCOUNTS_SETTINGS,
 } from '@openagt/ui/module'
 import { effortLabel } from '@openagt/sessions-ui/parts'
-import type { AgentDefaults } from '@openagt/sessions'
 import { AccountRing, AgentAccountsRow, standingWords } from './AgentAccounts.js'
 import { accountUse, firstAccount, runAccounts, startingOn, useAccounts, useAllAccounts, type AccountRow } from './accounts.js'
 import { agentOptions, listedId, modelEfforts, modelName, modelWindow, newestAndMore, sharedStart, type AgentOption, type ModelOption } from './models.js'

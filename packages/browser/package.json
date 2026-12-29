@@ -45,6 +45,7 @@
     "@openagt/command": "workspace:*",
     "@openagt/hooks": "workspace:*",
     "@openagt/skills": "workspace:*",
+    "@openagt/ui": "workspace:*",
     "@openagt/util-chrome": "workspace:*"
   },
   "devDependencies": {

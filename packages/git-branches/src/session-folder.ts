@@ -2,7 +2,7 @@ import { mkdir, readdir, realpath, rename, rm, rmdir, stat } from 'node:fs/promi
 import { isAbsolute, join, resolve } from 'node:path'
 import { checkoutRoot, nodeGitRunner, originDefaultBranch } from './git.js'
 import { type GitRunner, originUrl } from '@openagt/git'
-import { isBranchName } from '@openagt/hooks'
+import { isBranchName } from './branch-name.js'
 import { sessionFolder } from './sessions.js'
 import { agentBranchName } from './branch-names.js'
 import { isCopyName, nameRepos, type SessionRepo } from './repo-names.js'

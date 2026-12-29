@@ -3,15 +3,12 @@ import { useSyncExternalStore } from 'react'
 /**
  * An open page and the OpenAgent it talks to, across an update (#2452), as Vike's deployment
  * synchronization (https://vike.dev/deploy-sync, #2637): every answer of OpenAgent's says the build
- * it serves (`BUILD_HEADER`, `src/dashboard/build-id.ts`); the first the page hears, as it loads, is
+ * it serves (`BUILD_HEADER`, `src/build-header.ts`); the first the page hears, as it loads, is
  * its own. One that says another marks the page out of sync, and nothing more: the page goes on as
  * it is, and its next move to another page is a full page load into the new build (`use-route.ts`).
  * A file of the old build the page loads late and finds gone reloads it too (`missingFile`).
  * Settings › Updates, the page about the update, loads the new build at once (#2810).
  */
-
-/** The header that carries the build OpenAgent serves. */
-export const BUILD_HEADER = 'x-openagent-build'
 
 let mine: string | undefined
 let served: string | undefined

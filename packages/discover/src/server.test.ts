@@ -1,8 +1,9 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { rpcKind, type RpcComputerHost } from '@openagt/hooks/rpc'
-import { computerRpcHost, memorySettings } from '@openagt/hooks/testing'
+import { rpcKind, type RpcComputerHost } from '@openagt/ui/rpc'
+import { computerRpcHost } from '@openagt/ui/testing'
+import { memorySettings } from '@openagt/hooks/testing'
 import { OPENED, VISITED } from './seen.js'
 import { openTip, seen, visitPage } from './server.js'
 

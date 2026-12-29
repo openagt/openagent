@@ -1,6 +1,6 @@
 import { rpcClient, type ModuleCommandResult, type ModuleHost, type UiProject } from '@openagt/ui/module'
 import { effortLabel } from '@openagt/sessions-ui/parts'
-import { switchedOnByOf, type SwitchedOnBy } from '@openagt/hooks'
+import { switchedOnByOf, type SwitchedOnBy } from '../src/scheduled-commands.js'
 import type { DriverEffort } from '@openagt/agent-driver/browser'
 import type { PublishPick, TickDecision } from '../src/state.js'
 import { AGENTS, AGENT_LABELS, AGENT_SKILLS_DIR, DEFAULT_AGENT, DEFAULT_PUBLISH, isAgent, isAgents, isTime, type AgentName } from '../src/names.js'

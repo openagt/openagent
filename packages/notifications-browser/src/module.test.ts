@@ -2,7 +2,7 @@ import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { createHooks } from '@openagt/hooks'
-import { memoryStore } from '@openagt/hooks/testing'
+import { memoryStore } from '@openagt/local-data/testing'
 import notificationsBrowser from './module.js'
 
 test("a plugin kept per person: on where the person's row says, starting as the distribution starts it", async () => {

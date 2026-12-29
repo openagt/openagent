@@ -1,7 +1,7 @@
 import { gitAccountsOf } from '@openagt/git-branches/plugin'
-import { PERSON_INFO } from '@openagt/hooks'
+import { PERSON_INFO } from '@openagt/ui/person-info'
 import { sameLogin } from '@openagt/team'
-import type { RpcComputerHost } from '@openagt/hooks/rpc'
+import type { RpcComputerHost } from '@openagt/ui/rpc'
 import type { Reporter } from './body.js'
 
 // The account a report goes out as (#2768): one of OpenAgent's GitHub accounts, never the person's

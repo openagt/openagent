@@ -1,4 +1,4 @@
-import { imageDataUrl } from '@openagt/hooks'
+import { imageDataUrl } from '@openagt/ui/image-file'
 
 // Reading one file out of a checkout, for the Files pane (#828). The path comes from the
 // browser, so the guard and the confined read live here, once, and every caller goes through them.

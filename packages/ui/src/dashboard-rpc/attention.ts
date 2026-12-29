@@ -1,5 +1,6 @@
 import { callerNow } from '@openagt/team'
-import type { ProjectRef, RunOptions } from '@openagt/hooks'
+import type { ProjectRef } from '@openagt/hooks'
+import type { RunOptions } from '@openagt/sessions'
 import type { AttentionRead } from '../app.js'
 import { refreshLoginShellPath } from '../shell-path.js'
 import { distributionApp, projectRefAt } from '../distribution-hooks.js'

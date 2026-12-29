@@ -1,12 +1,12 @@
 import { listSessions } from '@openagt/sessions'
 import { requestsOfSessions } from '@openagt/github'
 import { readTeam, teamPath } from '@openagt/team'
-import { read, type RpcHost } from '@openagt/hooks/rpc'
+import { read, type RpcHost } from '@openagt/ui/rpc'
 import { gitAccountsOf, type HostPerson } from '@openagt/git-branches/plugin'
 import { teamMembers, type Member } from './members.js'
 import { findSessions, readSessions, type FoundSession, type SessionsAsked, type SessionsDeps, type SessionsRead } from './sessions.js'
 
-// The logs' server part (`@openagt/hooks/rpc`): the sessions their lists show and the search finds
+// The logs' server part (`@openagt/ui/rpc`): the sessions their lists show and the search finds
 // (`sessions.ts`), and the team their Overview card lists (`members.ts`). What a caller sends is
 // checked here, whatever its type says: it comes from a page.
 

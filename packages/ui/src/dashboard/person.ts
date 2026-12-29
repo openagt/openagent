@@ -1,13 +1,12 @@
 import { homedir, userInfo } from 'node:os'
 import { nodeGitRunner } from '../git.js'
-import { PERSON_INFO, type PersonInfo } from '@openagt/hooks'
+import { PERSON_INFO, type PersonInfo } from '../person-info.js'
 import { distributionSettings } from '../distribution-hooks.js'
 
 /**
  * The person at this dashboard, as the foot of its sidebar shows them: their name, and a picture
- * when they have one. Both are the person's own (the catalog's `user-info.person`, saved with the
- * person): what they typed in Settings › Profile, or copied
- * once from a profile at a git host. With no name set, the name is git's own `user.name`, else this
+ * when they have one. Both are the person's own ({@link PERSON_INFO}, saved with the person): what
+ * they typed in Settings › Profile, or copied once from a profile at a git host. With no name set, the name is git's own `user.name`, else this
  * computer's user; with no picture, none. No git host is ever asked.
  */
 export interface Person {

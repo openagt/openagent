@@ -2,7 +2,7 @@ import { cachedRead, invalidate, type Cached } from './cache.js'
 import { homeUrlFor } from './home.js'
 import { cliAnswer } from './host-accounts.js'
 import { sameLogin } from '@openagt/team'
-import type { PullRequestCheck, PullRequestRead, RunSummary } from '@openagt/hooks'
+import type { PullRequestCheck, PullRequestRead, SessionWithRequests } from './pull-request.js'
 import { isRequestOf } from './opened.js'
 import { checksGoing, type RequestChecks } from './checks.js'
 import { nodeGitRunner } from '@openagt/git-branches'
@@ -810,9 +810,9 @@ const runRequestAsked = new Map<string, number>()
  * the session's page does. A request no read has yet, of a run working or ended in the last
  * {@link RUN_REQUEST_RECENT_MS}, is read by its branch now.
  */
-export async function runRequestsOpen(cwd: string, runs: readonly RunSummary[], listed: readonly OpenPr[], gitHost: GitHostFor = projectGitHost, now: number = Date.now()): Promise<OpenPr[]> {
+export async function runRequestsOpen(cwd: string, runs: readonly SessionWithRequests[], listed: readonly OpenPr[], gitHost: GitHostFor = projectGitHost, now: number = Date.now()): Promise<OpenPr[]> {
   const have = new Set(listed.map(pr => pr.url))
-  const recent = (run: RunSummary) => run.status === 'working' || (run.endedAt !== undefined && now - Date.parse(run.endedAt) < RUN_REQUEST_RECENT_MS)
+  const recent = (run: SessionWithRequests) => run.status === 'working' || (run.endedAt !== undefined && now - Date.parse(run.endedAt) < RUN_REQUEST_RECENT_MS)
   const found = await Promise.all(
     runs.map(async (run): Promise<OpenPr[]> => {
       const url = run.pr?.url

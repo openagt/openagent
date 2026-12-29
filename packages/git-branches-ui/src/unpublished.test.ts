@@ -1,7 +1,7 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import type { RunSummary } from '@openagt/hooks'
+import type { RunSummary } from '@openagt/sessions'
 import type { BranchAhead } from '@openagt/git-branches'
 import { unpublishedItems, unpublishedRuns, withCopies, type AheadOf, type CopyWork } from './unpublished.js'
 

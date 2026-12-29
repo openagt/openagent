@@ -1,4 +1,7 @@
-import { PROFILES, type AgentPicks, type Profile, type ProfileAgentOptions, type Settings } from '@openagt/hooks'
+import { PROFILES } from './profiles-setting.js'
+import type { AgentPicks, ProfileAgentOptions } from './run-options.js'
+import type { Profile } from './profiles.js'
+import type { Settings } from '@openagt/hooks'
 import { profileOptions } from './profile-options.js'
 import type { RunAgent } from '@openagt/agent-driver'
 

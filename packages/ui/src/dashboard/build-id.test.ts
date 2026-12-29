@@ -5,7 +5,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { testDashboardOptions } from '../dashboard-rpc/test-context.js'
-import { BUILD_HEADER, buildOf } from './build-id.js'
+import { BUILD_HEADER } from '../build-header.js'
+import { buildOf } from './build-id.js'
 import { startDashboard } from './server.js'
 
 // The build a dashboard serves, said on every answer of its calls (#2452): an open page compares it with its own.

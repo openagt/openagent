@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type CSSProperties } from 'react'
-import { projectLabels } from '@openagt/hooks'
+import { projectLabels } from '@openagt/projects/browser'
 import type { ProjectionRead, ProjectSummary, Waiting } from '../src/index.js'
 import { onWaiting } from './rpc/reads.js'
 import { unpinDeleted } from './rpc/preferences.js'

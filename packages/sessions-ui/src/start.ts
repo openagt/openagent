@@ -1,8 +1,9 @@
 import type { DriverReadiness } from '@openagt/agent-driver'
-import { MODULE_NAME, PROFILES, worksInFolder, type ProfileOptions, type RunOptions, type WorksIn } from '@openagt/hooks'
+import { MODULE_NAME } from '@openagt/hooks'
+import { PROFILES, type ProfileOptions, type RunOptions, profileOptions, type LocalSessions } from '@openagt/sessions'
+import { worksInFolder, type WorksIn } from '@openagt/git-branches'
 import { originUrl, repositoryAddress } from '@openagt/git'
-import { profileOptions, type LocalSessions } from '@openagt/sessions'
-import type { RpcComputerHost, RpcHost } from '@openagt/hooks/rpc'
+import type { RpcComputerHost, RpcHost } from '@openagt/ui/rpc'
 import { isPublishPick, pickWhere, publishLevelOf, type PublishPick } from './publish-levels.js'
 import { worksInOf, type WorkPlace } from './works-in.js'
 

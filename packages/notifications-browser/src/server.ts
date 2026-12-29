@@ -1,7 +1,7 @@
-import { act, read, type RpcComputerHost } from '@openagt/hooks/rpc'
+import { act, read, type RpcComputerHost } from '@openagt/ui/rpc'
 import { isKind, readKinds, saveKind as save, type Kind, type Kinds } from './kinds.js'
 
-// notifications-browser's server part (`@openagt/hooks/rpc`): what its notifier and its Settings
+// notifications-browser's server part (`@openagt/ui/rpc`): what its notifier and its Settings
 // entry read and save, in no project, since the switches are the person's. What a caller sends is
 // checked here, whatever its type says: it comes from a page.
 

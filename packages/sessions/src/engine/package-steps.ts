@@ -1,12 +1,12 @@
-import { copyRepos, makeCheckout, nodeGitRunner, openScratch, projectsToAdd, readBranch, reclaim } from '@openagt/git-branches'
+import { copyRepos, makeCheckout, nodeGitRunner, openScratch, projectsToAdd, readBranch, reclaim, worksInFolder, type GitBranchesFacts } from '@openagt/git-branches'
 import { HEADER_LINE, humansLine, pushToFork, readRequest, workAsAccount, type GithubRunDeps } from '@openagt/github'
 import { sessionsHome } from '@openagt/local-data'
-import { worksInFolder, type GitBranchesFacts } from '@openagt/hooks'
 import type { GitRunner } from '@openagt/git'
-import { copiesLine, findBeside, repositoryHere } from '@openagt/projects'
+import { copiesLine, findBeside, listedProjects, repositoryHere } from '@openagt/projects'
 import { linkSkills } from '@openagt/skills'
 import type { RunSkill } from '@openagt/skills/plugin'
 import type { RunContext } from '../plugin.js'
+import { defaultLogin } from '../profiles-setting.js'
 
 // The steps of a session that the packages under this one do: git-branches, github, projects and
 // skills. They know no session: each function of theirs is handed what it asks for, and what it
@@ -27,7 +27,7 @@ const worksAsAccount = (ctx: RunContext): boolean => ctx.facts.github?.account !
 
 /** The account the session works as on GitHub: its environment gets what the account needs, and its record names it. */
 export async function takeAccount(ctx: RunContext, deps?: GithubRunDeps): Promise<void> {
-  const account = await workAsAccount({ id: ctx.id, project: ctx.project, options: ctx.options.github, caller: ctx.options.caller, inFolder: worksInFolder(ctx.options), settings: ctx.settings }, deps)
+  const account = await workAsAccount({ id: ctx.id, project: ctx.project, options: ctx.options.github, caller: ctx.options.caller, inFolder: worksInFolder(ctx.options), defaultLogin: await defaultLogin(ctx.settings) }, deps)
   if (account === undefined) return
   Object.assign(ctx.env, account.env)
   ctx.facts.github = { ...ctx.facts.github, account: account.login }
@@ -81,9 +81,13 @@ export function tellCopies(ctx: RunContext): void {
 }
 
 export async function tellProjects(ctx: RunContext): Promise<void> {
-  const projects = await projectsToAdd(ctx.id, { inProject: ctx.project !== undefined, options: ctx.options['git-branches'], resumed: ctx.resume !== undefined, settings: ctx.settings })
-  Object.assign(ctx.env, projects.env)
-  tell(ctx, projects.tell)
+  const { projects: picked, repos } = ctx.options['git-branches'] ?? {}
+  // A session with no project is handed the person's projects (Any projects): the ones its options
+  // name, else the ones on this computer's list.
+  const projects = picked ?? (ctx.project ? [] : await listedProjects(ctx.settings))
+  const added = projectsToAdd(ctx.id, { inProject: ctx.project !== undefined, projects, repos, resumed: ctx.resume !== undefined })
+  Object.assign(ctx.env, added.env)
+  tell(ctx, added.tell)
 }
 
 export async function tellHumans(ctx: RunContext): Promise<void> {

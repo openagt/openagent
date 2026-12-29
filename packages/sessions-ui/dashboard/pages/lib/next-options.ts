@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react'
-import type { RunOptions } from '@openagt/hooks'
+import type { RunOptions } from '@openagt/sessions'
 
 // What a session's controls changed for its next message (a repo to copy in, its Context, its model, its account), by the
 // session: its box sends them with that message, and its Context meter changes them too (#2598),

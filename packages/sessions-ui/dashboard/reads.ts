@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { computerRpcClient, useAskOn, usePolled, type ModuleHost } from '@openagt/ui/module'
-import type { AgentDriverOptions } from '@openagt/hooks'
-import type { AgentDefaults } from '@openagt/sessions'
+import type { AgentDriverOptions, AgentDefaults } from '@openagt/sessions'
 import type { AgentOffered, AgentState } from '../src/server.js'
 
 // The package's server part, which every piece here reads through: what it reads is this

@@ -1,5 +1,5 @@
 import { COMPUTER, PERSON, projectScope, type Scope, type Store } from '@openagt/local-data'
-import type { ProjectRef } from './project.js'
+import type { ProjectRef } from './project-ref.js'
 import { callerNow, type TeamCaller } from '@openagt/team'
 
 /** Where a setting is kept: with the person, on this computer, or in one project. */
@@ -9,7 +9,7 @@ export const SETTING_SCOPES: readonly SettingScope[] = ['person', 'computer', 'p
 
 /**
  * A fact a module owns and other modules may read: a module's default account, a plugin's
- * Enabled row, the scheduler's pace. Declared here, in the catalog, beside the hooks; saved
+ * Enabled row, the scheduler's pace. Declared by the package it is of; saved
  * through the store, in its scope.
  */
 export interface Setting<T> {
@@ -29,7 +29,7 @@ export interface Setting<T> {
 
 const SETTING_KEY = /^[a-z][a-z0-9-]*(\.[a-z][a-zA-Z0-9-]*)+$/
 
-/** A setting of the catalog, its key checked: the module's name, a dot, then the setting's own name. */
+/** A setting, its key checked: the module's name, a dot, then the setting's own name. */
 export function defineSetting<T>(setting: Setting<T>): Setting<T> {
   if (!SETTING_KEY.test(setting.key)) throw new Error(`${setting.key} is no setting key: the module's name, a dot, then the setting's name`)
   return setting

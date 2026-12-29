@@ -7,7 +7,9 @@
 // (`ui.render`). Each place's props are typed here, so a new place needs no new hook. A fifth has no
 // place: the pages of sessions (`ui.sessions`), which one module has.
 import type { ComponentType, RefObject } from 'react'
-import type { PullRequest, PullRequestCheck, PullRequestDiff, PullRequestState, RunOptions, WorksIn } from '@openagt/hooks'
+import type { PullRequest, PullRequestCheck, PullRequestDiff, PullRequestState } from '@openagt/github'
+import type { RunOptions } from '@openagt/sessions'
+import type { WorksIn } from '@openagt/git-branches'
 import type { ModuleHost } from './index.js'
 import type { UiSessions } from './session-pages.js'
 

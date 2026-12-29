@@ -1,7 +1,7 @@
 // A session of OpenAgent (#3194): what turns a coding agent, run by @openagt/agent-driver, into a session
 // in its own checkout, on this computer, and what the scheduler and the dashboard share of it: the
 // session's mark and record, its lock, its name.
-export { markerCard, writeMarker, withdrawMarker, recordRun, runnerMark, isPublish, PUBLISH_LEVELS, type Publish, type RunnerMark } from './engine/records.js'
+export { markerCard, writeMarker, withdrawMarker, recordRun, runnerMark, type RunnerMark } from './engine/records.js'
 export { projectFolders } from './engine/records.js'
 export { runIdFrom, projectOf, withPlugin } from './engine/run.js'
 export { machineBooted, sweep, type SweepDeps, type SweepResult } from './engine/sweep.js'
@@ -27,7 +27,7 @@ export { handedDownSettings } from './engine/profile.js'
 export { OWN_SETUP, readPersonal } from './engine/config.js'
 export { NAME_RUNS } from './name-runs.js'
 // The environment a session is started with: a module's tool in the session names it, its profile and its picks by it.
-export { AGENT_ID_ENV, INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV, isSkillName } from './engine/names.js'
+export { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV } from './engine/names.js'
 // The sessions' records in a project's data, how they are read and written.
 export { runIdsOf, runEntries, findEntry, readCard, readRunDiary, type RecordsReader, type RunEntry } from './records.js'
 export { listRuns, listCopiedRuns, findCopiedRun, copyHome, keptRuns, findRun, runFiles, readDiary, writeRun, patchRun, deleteRun, runsPath, recordFunnel, resolveRecordDeps, type RecordDeps, type RecordFiles, type RecordFunnel } from './record-store.js'
@@ -51,3 +51,10 @@ export type { AddingNow } from './accounts/adding.js'
 export { takeReading, usageNow, type AccountUsage, type UsageAnswer } from './accounts/usage.js'
 export { removeAdded } from './accounts/login.js'
 export { loginWiring, type LoginWiring } from './accounts/wiring.js'
+// What a session is started with, and what is known of it.
+export { contextPickOf, LEAST_CONTEXT_CAP, type AgentDriverOptions, type AgentPicks, type ContextPick, type ProfileAgentOptions, type ProfilesOptions, type RunOptions } from './run-options.js'
+export type { RunFacts, RunQuestion, RunStatus, RunSummary, RunsWanted } from './run-summary.js'
+export { runName } from './run-name.js'
+// The agent profiles.
+export { builtInDefault, DEFAULT_PROFILE, isProfileId, isProfileName, profileIdOf, profileOf, profilesIn, type Profile, type ProfileOptions } from './profiles.js'
+export { defaultLogin, isPublishChoice, PROFILES } from './profiles-setting.js'

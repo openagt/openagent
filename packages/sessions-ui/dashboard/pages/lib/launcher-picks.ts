@@ -1,5 +1,5 @@
 import { useCallback, useSyncExternalStore } from 'react'
-import type { RunOptions } from '@openagt/hooks'
+import type { RunOptions } from '@openagt/sessions'
 import type { PublishPick } from '../../../src/publish-levels.js'
 
 // What was picked under the launcher's box for the session about to start, over what its profile

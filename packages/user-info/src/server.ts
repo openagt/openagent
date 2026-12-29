@@ -1,12 +1,11 @@
-import { PERSON_INFO, isPersonName, isPictureAddress, type PersonInfo } from '@openagt/hooks'
-import { act, type RpcComputerHost } from '@openagt/hooks/rpc'
+import { PERSON_INFO, isPersonName, isPictureAddress, type PersonInfo } from '@openagt/ui/person-info'
+import { act, type RpcComputerHost } from '@openagt/ui/rpc'
 import { publicProfile, type ProfileOutcome } from '@openagt/github'
 
-// user-info's server part: the functions Settings › Profile calls (`@openagt/hooks/rpc`), in no
-// project, since the person's name and picture are theirs. Each saves the
-// catalog's `user-info.person` through the store; the
-// shell reads it there for the foot of its sidebar. What a caller sends is checked here, whatever
-// its type says: it comes from a page.
+// user-info's server part: the functions Settings › Profile calls (`@openagt/ui/rpc`), in no
+// project, since the person's name and picture are theirs. Each saves ui's
+// `PERSON_INFO` through the store; ui reads it there for the foot of its sidebar. What a caller sends
+// is checked here, whatever its type says: it comes from a page.
 
 /** Call the person `name` in OpenAgent: the picture stays as it was. */
 export const saveName = act(async (host: RpcComputerHost, input: { name: string }): Promise<void> => {

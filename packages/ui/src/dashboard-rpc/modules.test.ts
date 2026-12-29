@@ -39,7 +39,7 @@ const ACCOUNTS: TestPackage = {
   manifest: { type: 'module', exports: { './dashboard': './dist/dashboard.js', './server': './server.js' }, bin: { keep: 'bin/keep', list: 'bin/list' } },
   files: {
     'dist/dashboard.js': 'export default {}\n',
-    'server.js': `import { act, read } from ${JSON.stringify(import.meta.resolve('@openagt/hooks/rpc'))}\nexport const usage = read(async () => 1)\nexport const recheck = act(async () => 2)\n`,
+    'server.js': `import { act, read } from ${JSON.stringify(import.meta.resolve('@openagt/ui/rpc'))}\nexport const usage = read(async () => 1)\nexport const recheck = act(async () => 2)\n`,
     'bin/keep': "import { text } from 'node:stream/consumers'\nconsole.log(JSON.stringify(await text(process.stdin)))\n",
     'bin/list': 'console.log(JSON.stringify(process.argv.slice(2)))\n',
   },
@@ -136,7 +136,7 @@ test("a module calls its own server part's functions, in its own project, which 
     await installPackages(dir, {
       reader: {
         manifest: { exports: { './dashboard': './w.js', './server': './s.mjs' } },
-        files: { 'w.js': 'export default {}', 's.mjs': `import { read } from ${JSON.stringify(import.meta.resolve('@openagt/hooks/rpc'))}\nexport const where = read(async (host, input) => ({ root: host.root, project: await host.project(), input }))\n` },
+        files: { 'w.js': 'export default {}', 's.mjs': `import { read } from ${JSON.stringify(import.meta.resolve('@openagt/ui/rpc'))}\nexport const where = read(async (host, input) => ({ root: host.root, project: await host.project(), input }))\n` },
       },
       logs: pagePackage('logs'),
     })

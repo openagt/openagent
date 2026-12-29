@@ -2,12 +2,12 @@ import { existsSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { readScratch, SCRATCH_DIR, scratchFolder, sessionCopies, type Scratch } from '@openagt/git-branches'
 import { sessionsHome } from '@openagt/local-data'
-import { read, type RpcHost } from '@openagt/hooks/rpc'
+import { read, type RpcHost } from '@openagt/ui/rpc'
 import { listFiles } from './list.js'
 import { readFileContent, type FileContent } from './read.js'
 import { readAgentFileContent, readAgentTree, resolveAgentFiles, type AgentTree } from './tree.js'
 
-// The Files module's server part: the functions its browser part calls (`@openagt/hooks/rpc`), all
+// The Files module's server part: the functions its browser part calls (`@openagt/ui/rpc`), all
 // reads. One about a run takes the run's id (`agentId`) and reads wherever the run's files are now
 // (`tree.ts`); one without it is about the project's own folder. What a caller sends is checked
 // here, whatever its type says: it comes from a page. A run's copies of other repositories, each

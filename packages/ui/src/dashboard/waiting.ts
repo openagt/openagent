@@ -1,6 +1,6 @@
 import { projectsUnder } from './projects-under.js'
 import { callerNow, sameLogin, type TeamCaller } from '@openagt/team'
-import type { RunQuestion } from '@openagt/hooks'
+import type { RunQuestion } from '@openagt/sessions'
 import type { App, Attention } from '../app.js'
 import type { WaitingRun } from '../plugin.js'
 import type { AgentMeta } from '../store/index.js'

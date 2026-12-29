@@ -5,9 +5,8 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { PullRequestRead } from '@openagt/hooks'
-import { CHECKS_ENDED_MS, CHECKS_GOING_MS, cachedChecks, checksRead, pushedHead, requestsRead, cachedOpenPrs, cachedPrStates, cachedPrView, cachedPrsForBranch, forgetBranchPrs, forgetPr, linkedPrOf, onPrMerged, onPrMoved, openPrOf, openPrs, prStates, prView, prsForBranch, prsForBranchOrThrow, type OpenPr } from './pulls.js'
-import type { GitHostFor, GitHostRequest, RequestsOutcome } from './pulls.js'
+import type { PullRequestRead } from './pull-request.js'
+import { CHECKS_ENDED_MS, CHECKS_GOING_MS, cachedChecks, checksRead, pushedHead, requestsRead, cachedOpenPrs, cachedPrStates, cachedPrView, cachedPrsForBranch, forgetBranchPrs, forgetPr, linkedPrOf, onPrMerged, onPrMoved, openPrOf, openPrs, prStates, prView, prsForBranch, prsForBranchOrThrow, type OpenPr, type GitHostFor, type GitHostRequest, type RequestsOutcome } from './pulls.js'
 
 // The dashboard's pull request reads (#1820), all through `github requests`: what is asked of it,
 // what is kept of the answer, and which reads forgive a git host that could not answer and which

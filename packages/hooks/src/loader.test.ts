@@ -5,11 +5,10 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Store } from '@openagt/local-data'
-import { createHooks, DISTRIBUTION_ENV, loadDistribution, loadHandedDown, type DistributionEntry, type HandlerError } from './loader.js'
+import { createHooks, DISTRIBUTION_ENV, loadDistribution, loadHandedDown, type DistributionEntry, type HandlerError, type RunPlugins } from './loader.js'
 import { defineModule, type ModuleDefinition } from './module.js'
-import type { ProjectRef } from './project.js'
-import type { RunOptions } from './run.js'
-import { memoryStore } from './testing.js'
+import type { ProjectRef } from './project-ref.js'
+import { memoryStore } from '@openagt/local-data/testing'
 
 // The loader: a distribution checked, and its modules, a plugin only where it is on.
 
@@ -128,7 +127,7 @@ test("a question of every module's rows reads each scope's settings once", async
 test('a run goes without the plugins its options name; a core module named there stays on', async () => {
   const hooks = hooksOf([{ module: defineModule({ name: 'github' }) }, { module: defineModule({ name: 'browser', plugin: { scope: 'project' } }) }])
   await hooks.setEnabled('browser', true, P1)
-  const names = async (project: ProjectRef, options: RunOptions) => (await hooks.on(project, options)).map(module => module.name)
+  const names = async (project: ProjectRef, options: RunPlugins) => (await hooks.on(project, options)).map(module => module.name)
   assert.deepEqual(await names(P1, {}), ['github', 'browser'])
   assert.deepEqual(await names(P1, { plugins: { without: ['browser', 'github'] } }), ['github'])
   assert.deepEqual(await names(P2, {}), ['github'], 'the browser is off in p2')
@@ -145,7 +144,7 @@ test("a leg goes with the plugins its options name, switched off where it runs: 
   ])
   const off = { project: P1, options: {} }
   const going = { project: P1, options: { plugins: { with: ['replies'] } } }
-  const names = async (options: RunOptions) => (await hooks.on(P1, options)).map(module => module.name)
+  const names = async (options: RunPlugins) => (await hooks.on(P1, options)).map(module => module.name)
   assert.deepEqual(await names(off.options), [], 'off in p1')
   assert.deepEqual(await names(going.options), ['replies'])
   assert.deepEqual(await names({ plugins: { with: ['replies'], without: ['replies'] } }), [])
@@ -207,4 +206,3 @@ test('where the settings cannot be read, a plugin is off, and why is told', asyn
   assert.equal(await hooks.enabled('notifications-command'), false)
   assert.deepEqual(messages(errors), ['notifications-command enabled: EACCES'])
 })
-

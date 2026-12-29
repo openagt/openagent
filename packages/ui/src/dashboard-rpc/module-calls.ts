@@ -4,19 +4,20 @@ import { callModuleFunction, computerHost, liveRoomOf, serverHost, type Computer
 import { distributionApp, projectRefAt, runRefAt } from '../distribution-hooks.js'
 import { SESSIONS_ID } from '../project-address.js'
 
-import type { ProjectRef, RunFacts } from '@openagt/hooks'
+import type { ProjectRef } from '@openagt/hooks'
+import type { RunFacts } from '@openagt/sessions'
 import { byField, type InboxLine } from '@openagt/agent-driver'
-import type { LiveRoom, RpcHost } from '@openagt/hooks/rpc'
+import type { LiveRoom, RpcHost } from '../rpc.js'
 import { ownRunsWatch } from '../dashboard/runs-watch.js'
 import { callerPerson } from '../team/caller.js'
 
-// A module's functions (`@openagt/hooks/rpc`), which the page calls at `/_rpc/<module>/<name>`
+// A module's functions (`@openagt/ui/rpc`), which the page calls at `/_rpc/<module>/<name>`
 // (rpc-serve.ts) and no other way: this file is none of the RPCs the page calls by name.
 
 export type { ModuleCallResult } from '../dashboard/module-host.js'
 
 /**
- * Call function `name` of a module's server part in one project (`@openagt/hooks/rpc`): how a
+ * Call function `name` of a module's server part in one project (`@openagt/ui/rpc`): how a
  * module's browser part reads, or changes, what a command cannot answer fast enough. Refused for
  * an unknown project, a package that is neither a module of that project nor this computer's, and a
  * module with no server part. With `null` for the project, it is a call of a package that is this
@@ -31,7 +32,7 @@ export async function callModule(projectId: string | null, pkg: string, name: st
 }
 
 /**
- * Where room `room` of a module's live function `name` is kept, in one project (`@openagt/hooks/rpc`'s
+ * Where room `room` of a module's live function `name` is kept, in one project (`@openagt/ui/rpc`'s
  * `live`): none for an unknown project, a package that is no module of it, or a room the module
  * does not have.
  */

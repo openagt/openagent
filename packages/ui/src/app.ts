@@ -1,4 +1,6 @@
-import type { CleanupReport, Hooks, ModuleDefinition, ProjectRef, ProjectRemoval, ProjectsLifecycle, RunSummary } from '@openagt/hooks'
+import type { CleanupReport, ProjectRemoval, ProjectsLifecycle } from '@openagt/projects'
+import type { Hooks, ModuleDefinition, ProjectRef } from '@openagt/hooks'
+import type { RunSummary } from '@openagt/sessions'
 import type { AppContext, AppRoute, AppStopping, AttentionArgs, AttentionItem, GivenFolder, UiPlugin } from './plugin.js'
 
 /** What the app says of itself as it starts its modules ({@link AppContext}). */

@@ -1,7 +1,7 @@
-import { act, read, type RpcComputerHost } from '@openagt/hooks/rpc'
+import { act, read, type RpcComputerHost } from '@openagt/ui/rpc'
 import { LINE } from './line.js'
 
-// usage-limit's server part (`@openagt/hooks/rpc`): the line the usage card's handle and the
+// usage-limit's server part (`@openagt/ui/rpc`): the line the usage card's handle and the
 // plugin's Settings entry read and move, in no project, since it is this computer's.
 
 /** Where automations stop on every account of this computer, in points from each account's quota boundary. */

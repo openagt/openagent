@@ -2,7 +2,9 @@ import { errorMessage, moreRepos, type SessionProject, type SessionRepo } from '
 import { projectId } from '@openagt/projects'
 import { projectNameOf, repositoryAddress, type GitRunner } from '@openagt/git'
 import { sessionsHome, sessionsHomeOf } from '@openagt/local-data'
-import { type ContextPick, createHooks, type DistributionEntry, type ProjectRef, type RunFacts, type RunOptions as ModuleOptions } from '@openagt/hooks'
+import type { ContextPick, RunOptions } from '../run-options.js'
+import { createHooks, type DistributionEntry, type ProjectRef } from '@openagt/hooks'
+import type { RunFacts } from '../run-summary.js'
 import { type TeamCaller, personOf } from '@openagt/team'
 import { startingContext } from '../context-cap.js'
 import { skillsOf } from '@openagt/skills/plugin'
@@ -13,7 +15,8 @@ import { runProcess, type Leg, type RunDeps } from './leg.js'
 import { runPipeline } from './pipeline.js'
 import { stepsOf } from './steps.js'
 import type { RunContext, RunInput, SessionPlugin } from '../plugin.js'
-import { earlierPrs, isPublish, lasting, markOptions, markerCard, NO_PUBLISH, projectFolders, runnerMark, type Publish, type RunnerMark } from './records.js'
+import { earlierPrs, lasting, markOptions, markerCard, NO_PUBLISH, projectFolders, runnerMark, type RunnerMark } from './records.js'
+import { isPublish, type Publish } from '@openagt/github'
 import type { InstalledSkillsPick, ProjectSkillsPick } from './profile.js'
 import { waitingPath, withRunLock } from './run-lock.js'
 import { askName, namesNoWork, type AskedName } from './title.js'
@@ -115,10 +118,10 @@ export interface RunRequest {
 /** What the profile a run is on brings each of its legs. */
 interface OnProfile {
   /** The profile's run options, as it stands at this leg: the ones the run's record keeps go over them. None when absent. */
-  profileOptions?: ModuleOptions
+  profileOptions?: RunOptions
 }
 
-export interface RunOptions extends RunRequest, RunDeps, OnProfile {
+export interface RunCommandOptions extends RunRequest, RunDeps, OnProfile {
   /**
    * The run's name, already being asked for by whoever starts the run, from before it could make
    * this run's driver ({@link namedAtStart}); asked for here as the run begins when absent.
@@ -171,7 +174,7 @@ export function namedAtStart(opts: { prompt: string; marked?: boolean }): boolea
   return process.env.OPENAGENT_NAME_RUN !== '0' && !opts.marked && !namesNoWork(opts.prompt)
 }
 
-export async function runCommand(repo: string, opts: RunOptions): Promise<RunResult> {
+export async function runCommand(repo: string, opts: RunCommandOptions): Promise<RunResult> {
   const here = runProcess(opts)
   const startedAt = opts.startedAt ?? here.clock()
   const id = opts.id ?? runIdFrom(startedAt)
@@ -418,7 +421,7 @@ function recordedFacts(card: RunCard, mark: RunnerMark): RunFacts {
  * over its profile's, slice by slice: within a module's slice, what the run was asked wins, and the
  * profile gives the rest (the plugins it goes without, the project's skills it gets, its accounts).
  */
-function optionsOf(mark: RunnerMark, branch: string | undefined, profile: ModuleOptions = {}): ModuleOptions {
+function optionsOf(mark: RunnerMark, branch: string | undefined, profile: RunOptions = {}): RunOptions {
   const options = overProfile(markOptions(mark), profile)
   return branch !== undefined ? { ...options, 'git-branches': { ...options['git-branches'], branch } } : options
 }
@@ -429,19 +432,19 @@ function optionsOf(mark: RunnerMark, branch: string | undefined, profile: Module
  * of another project opened a pull request in wakes it in its own project, which may have GitHub
  * replies off: the leg still gets the plugin's skill and its owed list, to clear what it answers (#2770).
  */
-export function withPlugin(options: ModuleOptions, plugin: string | undefined): ModuleOptions {
+export function withPlugin(options: RunOptions, plugin: string | undefined): RunOptions {
   if (plugin === undefined) return options
   return { ...options, plugins: { ...options.plugins, with: [...(options.plugins?.with ?? []), plugin] } }
 }
 
 /** `asked` over `profile`, one level deep: a slice both have is the profile's with the asked fields over it. */
-function overProfile(asked: ModuleOptions, profile: ModuleOptions): ModuleOptions {
+function overProfile(asked: RunOptions, profile: RunOptions): RunOptions {
   const merged: Record<string, unknown> = { ...profile, ...asked }
   for (const [module, slice] of Object.entries(profile)) {
     const own: unknown = (asked as Record<string, unknown>)[module]
     if (isSlice(slice) && isSlice(own)) merged[module] = { ...slice, ...own }
   }
-  return merged as ModuleOptions
+  return merged as RunOptions
 }
 
 function isSlice(value: unknown): value is Record<string, unknown> {
@@ -465,7 +468,7 @@ interface LegStart {
   /** The branch a fresh run was told to work on (`run --branch`). */
   branch?: string
   /** The run options of the profile the run is on, as it stands at this leg. */
-  profile?: ModuleOptions
+  profile?: RunOptions
 }
 
 /**

@@ -1,7 +1,7 @@
 import { basename, resolve } from 'node:path'
 import { realpath, stat } from 'node:fs/promises'
 import { GIT_FAILED, checkoutRoot, nodeGitRunner } from './git.js'
-import { AGENT_ID_ENV } from '@openagt/hooks'
+import { AGENT_ID_ENV } from './agent-id.js'
 import { sessionsHome } from '@openagt/local-data'
 import type { GitRunner } from '@openagt/git'
 import { Refused, UsageError, inRepo, parseCommandArgs, runCommandLine, helpRows, helpText, type Command } from '@openagt/command'

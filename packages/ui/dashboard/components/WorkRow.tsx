@@ -1,6 +1,6 @@
 import { createContext, useContext, type ReactNode } from 'react'
 import { FileDiff, GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft } from 'lucide-react'
-import type { PullRequestCheck, PullRequestState } from '@openagt/hooks'
+import type { PullRequestCheck, PullRequestState } from '@openagt/github'
 import { Linked } from './Logins.js'
 import { cn } from '../lib/utils.js'
 import { prTone } from './EnvironmentRow.js'
