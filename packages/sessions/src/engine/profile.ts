@@ -20,7 +20,7 @@ export function profileNamed(env: NodeJS.ProcessEnv = process.env): string | und
 /**
  * The profile `id` names, as `settings` keep it, or Default when it names none, or none of them; a
  * store that cannot be read has only Default. Its options are what a run on it starts with, Default's
- * for what it leaves unset, but for Default's GitHub account: the github module reads it itself, as
+ * for what it leaves unset, but for Default's GitHub account: github reads it itself, as
  * it gives way where this computer no longer has it, and one a profile of its own names does not.
  */
 export async function runProfile(id: string | undefined, settings: Settings, log: (line: string) => void = () => {}): Promise<Profile> {

@@ -2,11 +2,11 @@ import { useEffect, useState } from 'react'
 import { NO_PROJECT, rpcClient, useAskOn, useModuleHost, usePolled, type ModuleHost, type ReadState } from '@openagt/ui/module'
 import type { AccountsRead } from '../src/server.js'
 
-// The module's calls of its own server part (`../src/server.ts`), typed by it. OpenAgent's GitHub
+// The package's calls of its own server part (`../src/server.ts`), typed by it. OpenAgent's GitHub
 // accounts are this computer's, so they are read in no project of the dashboard's (`NO_PROJECT`).
 // Each call throws the reason it failed, so a polled read keeps the last answer it had.
 
-export type { AccountsRead, Carries, GithubAccount, PrHandoff, Pressed } from '../src/server.js'
+export type { AccountsRead, Carries, PrHandoff, Pressed } from '../src/server.js'
 
 /** The client of the server part, for a host that calls in a project. */
 export const server = (host: Pick<ModuleHost, 'call'>) => rpcClient<typeof import('../src/server.js')>(host)

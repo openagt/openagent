@@ -7,8 +7,8 @@ import { join } from 'node:path'
 import { excludeFromGit, nodeGitRunner } from '@openagt/git-branches'
 import type { GitBranchesPlugin } from '@openagt/git-branches/plugin'
 import { fakeHooks, rpcHost, runSummary } from '@openagt/hooks/testing'
-import type { GhRunner } from './gh.js'
-import { cliWiring } from './host-accounts.js'
+import type { GhRunner } from '@openagt/github'
+import { cliWiring } from '@openagt/github/testing'
 import { mergePr, pullRequest } from './server.js'
 
 // The session page's Merge PR, pressed as the dashboard presses it: the server's `mergePr`, which runs

@@ -232,6 +232,9 @@ importers:
       '@openagt/github-auto-reply':
         specifier: workspace:*
         version: link:../github-auto-reply
+      '@openagt/github-ui':
+        specifier: workspace:*
+        version: link:../github-ui
       '@openagt/hooks':
         specifier: workspace:*
         version: link:../hooks
@@ -604,13 +607,53 @@ importers:
       '@openagt/team':
         specifier: workspace:*
         version: link:../team
+    devDependencies:
+      '@types/node':
+        specifier: ^20.0.0
+        version: 20.19.43
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+
+  packages/github-auto-reply:
+    dependencies:
+      '@openagt/agent-driver':
+        specifier: workspace:*
+        version: link:../agent-driver/core
+      '@openagt/command':
+        specifier: workspace:*
+        version: link:../command
+      '@openagt/git':
+        specifier: workspace:*
+        version: link:../git
+      '@openagt/git-branches':
+        specifier: workspace:*
+        version: link:../git-branches
+      '@openagt/github':
+        specifier: workspace:*
+        version: link:../github
+      '@openagt/hooks':
+        specifier: workspace:*
+        version: link:../hooks
+      '@openagt/local-data':
+        specifier: workspace:*
+        version: link:../local-data
+      '@openagt/sessions':
+        specifier: workspace:*
+        version: link:../sessions
+      '@openagt/skills':
+        specifier: workspace:*
+        version: link:../skills
+      '@openagt/team':
+        specifier: workspace:*
+        version: link:../team
       '@openagt/ui':
         specifier: workspace:*
         version: link:../ui
     devDependencies:
-      '@openagt/agent-driver':
+      '@openagt/report-bug':
         specifier: workspace:*
-        version: link:../agent-driver/core
+        version: link:../report-bug
       '@tailwindcss/vite':
         specifier: ^4.0.0
         version: 4.3.2(vite@8.1.4(@types/node@20.19.43)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.22.4)(yaml@2.9.0))
@@ -654,14 +697,8 @@ importers:
         specifier: ^4.1.10
         version: 4.1.10(@types/node@20.19.43)(jsdom@29.1.1)(vite@8.1.4(@types/node@20.19.43)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.22.4)(yaml@2.9.0))
 
-  packages/github-auto-reply:
+  packages/github-ui:
     dependencies:
-      '@openagt/agent-driver':
-        specifier: workspace:*
-        version: link:../agent-driver/core
-      '@openagt/command':
-        specifier: workspace:*
-        version: link:../command
       '@openagt/git':
         specifier: workspace:*
         version: link:../git
@@ -677,12 +714,9 @@ importers:
       '@openagt/local-data':
         specifier: workspace:*
         version: link:../local-data
-      '@openagt/sessions':
+      '@openagt/projects':
         specifier: workspace:*
-        version: link:../sessions
-      '@openagt/skills':
-        specifier: workspace:*
-        version: link:../skills
+        version: link:../projects
       '@openagt/team':
         specifier: workspace:*
         version: link:../team
@@ -690,9 +724,9 @@ importers:
         specifier: workspace:*
         version: link:../ui
     devDependencies:
-      '@openagt/report-bug':
+      '@openagt/agent-driver':
         specifier: workspace:*
-        version: link:../report-bug
+        version: link:../agent-driver/core
       '@tailwindcss/vite':
         specifier: ^4.0.0
         version: 4.3.2(vite@8.1.4(@types/node@20.19.43)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.22.4)(yaml@2.9.0))

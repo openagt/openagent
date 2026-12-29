@@ -8,9 +8,9 @@ import { nodeGitRunner } from '@openagt/git-branches'
 import { COMPUTER } from '@openagt/local-data'
 import { memoryStore } from '@openagt/hooks/testing'
 import { fakeApp } from '@openagt/ui/testing'
-import { MERGED_REQUESTS, githubModule } from './module.js'
-import { NAMED_AGAIN_MS, readNamed, requestsRead, type GitHostFor, type GitHostRequest } from './pulls.js'
-import type { RequestsQuery } from './requests.js'
+import { readNamed, requestsRead, type GitHostFor, type GitHostRequest, type RequestsQuery } from '@openagt/github'
+import { NAMED_AGAIN_MS } from '@openagt/github/testing'
+import { MERGED_REQUESTS, githubUiModule } from './module.js'
 
 // A session's request older than its repository's newest 50 is read by its number, so it stands on
 // its row and its page as it does on GitHub (#3166); merged, it is kept, and never asked again.
@@ -47,7 +47,7 @@ function github(listed: GitHostRequest[], older: () => GitHostRequest[]): { gitH
 
 test('the requests sessions name that the listing does not have are read in one read by their numbers; one not merged is read again a minute later, a merged one never; a merged one is still merged after a restart', async () => {
   const store = memoryStore()
-  const lifecycle = githubModule({ merges: () => () => {}, store }).ui.lifecycle!
+  const lifecycle = githubUiModule({ merges: () => () => {}, store }).ui.lifecycle!
   await lifecycle.started!(fakeApp())
   let state: GitHostRequest['state'] = 'open'
   const { gitHost, asked } = github([request(90, 'open')], () => [request(12, 'merged'), request(13, state)])
@@ -78,7 +78,7 @@ test('the requests sessions name that the listing does not have are read in one 
   // Another process: its store has a request this one has not read.
   const other = memoryStore()
   await other.save(COMPUTER, { [MERGED_REQUESTS]: JSON.stringify({ [url(14)]: request(14, 'merged') }) })
-  const again = githubModule({ merges: () => () => {}, store: other }).ui.lifecycle!
+  const again = githubUiModule({ merges: () => () => {}, store: other }).ui.lifecycle!
   await again.started!(fakeApp())
   assert.equal(stateOf(14), 'merged')
   await readNamed([url(14)], { cwd, gitHost })
@@ -88,7 +88,7 @@ test('the requests sessions name that the listing does not have are read in one 
 
 test("the project's read of what waits asks for every request its sessions name, and tells the lists again once they are read", async () => {
   const named: string[][] = []
-  const attention = githubModule({
+  const attention = githubUiModule({
     onGithub: async () => true,
     openRequests: async () => [],
     runRequests: async () => [],

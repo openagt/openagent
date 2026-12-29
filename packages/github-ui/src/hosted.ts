@@ -3,11 +3,7 @@ import { readdir } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname } from 'node:path'
 import { readTeam, sameLogin, teamPath, type TeamCaller } from '@openagt/team'
-import { HOST, isGithubLogin } from './accounts.js'
-import { nodeGhRunner } from './gh.js'
-import { cliAnswer, hostAccounts } from './host-accounts.js'
-import { listPublicRepos } from './repos.js'
-import { isTeammate, loginsFor, readTeammateOwners, teammateFolder, writeTeammateOwners } from './team.js'
+import { HOST, isGithubLogin, nodeGhRunner, cliAnswer, hostAccounts, listPublicRepos, isTeammate, loginsFor, readTeammateOwners, teammateFolder, writeTeammateOwners } from '@openagt/github'
 
 // The repositories on GitHub the project picker lists beside the ones on this computer (Rom's
 // design: "GitHub users/orgs, and the OA accounts' repos", `composer.where`): each of OpenAgent's
