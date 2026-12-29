@@ -1,5 +1,6 @@
 import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
+import { fakePlugins } from '@openagt/plugins/testing'
 import { test } from 'node:test'
 import { mkdir, mkdtemp, realpath, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -9,7 +10,7 @@ import { sessionsHome } from '@openagt/local-data'
 import type { ProjectRef } from '@openagt/plugins'
 import { findRun, runFiles, writeRun } from '../record-store.js'
 import { type RunCard, logCardFile } from '@openagt/agent-driver'
-import { listSessions, localHost } from './host.js'
+import { localHost } from './host.js'
 import { liveDir } from './live-card.js'
 import { git, removeRepo, testRepo } from './test-repo.js'
 
@@ -17,7 +18,7 @@ import { git, removeRepo, testRepo } from './test-repo.js'
 // a module found out once the run's process was gone, and refusing images it does not keep. Against real git: "was the work
 // actually gone, and the branch kept" is not a question a fake answers.
 
-const here = localHost({ host: 'this-box' })
+const here = localHost({ plugins: fakePlugins(), host: 'this-box' })
 const projectAt = (dir: string): ProjectRef => ({ id: 'shop', name: 'shop', dir })
 
 /** Record a run the way a run's process does: the two files that put its row in a list. */
@@ -117,7 +118,7 @@ test("a run's record takes the pull request a press opened, and the work a press
 test('a Start and a message naming an image this computer does not keep are refused before anything is spawned or said', async () => {
   const repo = await testRepo()
   const spawned: string[] = []
-  const strict = localHost({ host: 'this-box', spawnRun: async () => void spawned.push('run'), spawnResume: async () => void spawned.push('resume'), ready: async () => ({ problems: [], warnings: [] }), loginFor: async () => undefined, naming: { names: () => false, name: async () => undefined, prepare: async () => {} } })
+  const strict = localHost({ plugins: fakePlugins(), host: 'this-box', spawnRun: async () => void spawned.push('run'), spawnResume: async () => void spawned.push('resume'), ready: async () => ({ problems: [], warnings: [] }), loginFor: async () => undefined, naming: { names: () => false, name: async () => undefined, prepare: async () => {} } })
   const missing = `${'f'.repeat(64)}.png`
   try {
     const project = projectAt(repo)
@@ -137,7 +138,7 @@ test('deleting a run stops what it left running first, and nothing of another ru
     const at = (pid: number, runId: string) => ({ pid, ppid: 1, pgid: pid, startTicks: pid, startedAt: '2026-01-01T00:00:00.000Z', command: 'python3 -m http.server', runId, ports: [], ownNetwork: false })
     const processes = [at(500, 'run-y'), at(600, 'run-z')]
     const signals: [number, string][] = []
-    const deleting = localHost({ host: 'this-box', leftovers: { scan: async () => processes, kill: (pid, signal) => void signals.push([pid, signal]), wait: async () => {} } })
+    const deleting = localHost({ plugins: fakePlugins(), host: 'this-box', leftovers: { scan: async () => processes, kill: (pid, signal) => void signals.push([pid, signal]), wait: async () => {} } })
     await deleting.delete!({ id: 'run-y', project: projectAt(repo) })
     assert.deepEqual(signals, [
       [-500, 'SIGTERM'],
@@ -153,9 +154,9 @@ test("a project's sessions as a list reads them: its own, as their records say t
   const repo = await testRepo()
   try {
     await recordRun(repo, '2026-01-01T00-00-00-000Z', 'done')
-    const [session, ...others] = await listSessions(projectAt(repo))
+    const [session, ...others] = await here.list(projectAt(repo))
     assert.deepEqual([session?.id, session?.status, session?.project, others.length], ['2026-01-01T00-00-00-000Z', 'done', 'shop', 0])
-    assert.equal((await listSessions(undefined)).some(({ id }) => id === session!.id), false)
+    assert.equal((await here.list(undefined)).some(({ id }) => id === session!.id), false)
   } finally {
     await removeRepo(repo)
   }

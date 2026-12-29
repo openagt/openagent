@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process'
 import type { RunAgent } from '@openagt/agent-driver'
+import type { PackagePlugins } from '@openagt/plugins'
 import { codingAgents, agentModels } from '@openagt/sessions'
 
 // The version of each coding agent on this computer, and whether it is behind its newest: the
@@ -40,8 +41,8 @@ export type AgentUpdateResult = { ok: true; version: string } | { ok: false; err
 export type RunProgram = (bin: string, args: string[], timeoutMs: number) => Promise<string>
 
 export interface AgentUpdatesOptions {
-  /** The coding agents of the distribution; an agent updated is asked for its models again, since a new version can offer others. */
-  agents?: () => Promise<readonly RunAgent[]>
+  /** The coding agents; an agent updated is asked for its models again, since a new version can offer others. */
+  agents: () => Promise<readonly RunAgent[]>
   run?: RunProgram
   /** The version npm's `latest` names for `pkg`. */
   latest?: (pkg: string) => Promise<string>
@@ -93,8 +94,8 @@ function lastLine(err: unknown): string {
   return line ?? (err instanceof Error ? err.message : String(err))
 }
 
-export function agentUpdates(opts: AgentUpdatesOptions = {}): AgentUpdates {
-  const agents = opts.agents ?? (() => codingAgents())
+export function agentUpdates(opts: AgentUpdatesOptions): AgentUpdates {
+  const { agents } = opts
   const run = opts.run ?? runProgram
   const latest = opts.latest ?? npmLatest
   const now = opts.now ?? Date.now
@@ -148,9 +149,12 @@ export function agentUpdates(opts: AgentUpdatesOptions = {}): AgentUpdates {
   }
 }
 
-/** This computer's updates, made at their first read and kept for the process's life. */
-let here: AgentUpdates | undefined
+/** This computer's updates, by the plugins whose coding agents they are of. */
+const here = new WeakMap<PackagePlugins, AgentUpdates>()
 
-export function updatesHere(): AgentUpdates {
-  return (here ??= agentUpdates())
+/** The updates of the coding agents of `plugins` on this computer, made at their first read and kept for the process's life. */
+export function updatesHere(plugins: PackagePlugins): AgentUpdates {
+  let updates = here.get(plugins)
+  if (!updates) here.set(plugins, (updates = agentUpdates({ agents: () => codingAgents(plugins) })))
+  return updates
 }

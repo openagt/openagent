@@ -1,4 +1,4 @@
-import { runDaemon, DEFAULT_DAEMON_PORT } from '../daemon.js'
+import { runDaemon, DEFAULT_DAEMON_PORT, type RunDaemonOptions } from '../daemon.js'
 import { joinRunningDashboard } from '../join-dashboard.js'
 import type { StartedProject } from '../dashboard/types.js'
 import { handDownDistribution } from './distribution.js'
@@ -12,7 +12,6 @@ import { launchedOf } from '../update/install.js'
 import type { UpdateSource } from '../update/source.js'
 import { launch, LAUNCHER_ENV, RESTART_CODE } from '../update/launcher.js'
 import { runUpdateCommand } from '../update/update-command.js'
-import type { Sessions } from '../sessions.js'
 
 export type { DashboardDistribution, DashboardPackage } from '../distribution-packages.js'
 export { openInBrowser } from './browser.js'
@@ -124,8 +123,8 @@ export interface CliOptions {
    * Absent, it serves in this process.
    */
   launch?: string
-  /** This computer's sessions, asked for as the dashboard comes up; `@openagt/sessions`' when unsaid. The demo's are scripted. */
-  sessions?: () => Promise<Sessions>
+  /** This computer's sessions, opened with the distribution's plugins as the dashboard comes up; `@openagt/sessions`' when unsaid. The demo's are scripted. */
+  sessions?: RunDaemonOptions['sessions']
   /** Where OpenAgent's updates come from; what it is installed as says when unsaid (`update/install.ts`). The demo's are scripted. */
   updates?: UpdateSource
   io?: CliIO
@@ -172,7 +171,7 @@ export async function runCli(argv: string[], opts: CliOptions): Promise<number> 
  * server-thrown errors are visible and Ctrl+C stops it. Blocks until the server is signalled
  * (SIGINT/SIGTERM).
  */
-async function runForegroundDaemonCmd(args: CliArgs, io: CliIO, { sessions = async () => (await import('@openagt/sessions')).sessionsHere(), updates }: Pick<CliOptions, 'sessions' | 'updates'>): Promise<number> {
+async function runForegroundDaemonCmd(args: CliArgs, io: CliIO, { sessions = async plugins => (await import('@openagt/sessions')).openSessions({ plugins }), updates }: Pick<CliOptions, 'sessions' | 'updates'>): Promise<number> {
   const port = args.port ?? DEFAULT_DAEMON_PORT
   // The folder this was typed in, handed over: the modules make it a project when it is in a repository.
   const project = process.cwd()
@@ -181,7 +180,7 @@ async function runForegroundDaemonCmd(args: CliArgs, io: CliIO, { sessions = asy
     let url = ''
     ended = await runDaemon({
       port,
-      sessions: await sessions(),
+      sessions,
       ...(updates ? { updates } : {}),
       onListening: state => {
         url = state.url
@@ -255,8 +254,8 @@ export function printStartupFooter(io: CliIO): void {
 }
 
 /** The distribution's modules, every one: a plugin's too, on or off, as what it put on this computer is there either way. */
-async function modules(): Promise<(ModuleDefinition & Partial<UiPlugin>)[]> {
-  return ((await loadHandedDown(process.env)) ?? []).map(entry => entry.module)
+async function modules(): Promise<readonly (ModuleDefinition & Partial<UiPlugin>)[]> {
+  return (await loadHandedDown())?.modules ?? []
 }
 
 /** The words the modules add to the command, in the distribution's order; a second one of a word is left out. */

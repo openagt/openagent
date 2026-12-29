@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import { commandDirs, nodeGitRunner, skillLink } from '@openagt/git-branches'
 import type { GitRunner } from '@openagt/git'
-import { createPlugins, loadHandedDown } from '@openagt/plugins'
+import { loadHandedDown } from '@openagt/plugins'
 import { projectOf } from '@openagt/sessions'
 import { skillsOf } from '@openagt/skills/plugin'
 import type { Unlisted } from './schedule.js'
@@ -32,9 +32,8 @@ export async function pluginSkills(repo: string, git: GitRunner = nodeGitRunner(
   const unreadable: Unlisted[] = []
   const said = (err: unknown): string => (err instanceof Error ? err.message : String(err))
   try {
-    const modules = await loadHandedDown(env)
-    if (!modules) return { skills: [], unreadable }
-    const plugins = createPlugins(modules, { onError: ({ module, error }) => void unreadable.push({ skill: `the ${module} plugin's skills`, reason: said(error) }) })
+    const plugins = await loadHandedDown(env, { onError: ({ module, error }) => void unreadable.push({ skill: `the ${module} plugin's skills`, reason: said(error) }) })
+    if (!plugins) return { skills: [], unreadable }
     const project = await projectOf(repo, git)
     const skills = await skillsOf(plugins, { ...(project ? { project } : {}), options: {} })
     const listed = await Promise.all(

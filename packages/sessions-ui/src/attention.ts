@@ -1,6 +1,6 @@
-import type { Settings } from '@openagt/plugins'
+import type { PackagePlugins, Settings } from '@openagt/plugins'
 import type { AttentionArgs, AttentionItem } from '@openagt/ui/plugin'
-import { agentStates, type AgentState } from './setup.js'
+import type { AgentState } from './setup.js'
 import { CONNECT_ITEM, agentItem, loggedOut, notInstalled, updateItem } from './attention-items.js'
 import { profileAgent } from '@openagt/sessions'
 import { updatesHere, type AgentUpdate } from './updates.js'
@@ -18,11 +18,11 @@ import { updatesHere, type AgentUpdate } from './updates.js'
 const UPDATES_WAIT_MS = 2_000
 
 /** The agents on this computer with their versions, as far as they are read within {@link UPDATES_WAIT_MS}. */
-function updatesSoon(): Promise<AgentUpdate[]> {
+export function updatesSoon(plugins: PackagePlugins): Promise<AgentUpdate[]> {
   return new Promise(resolve => {
     const timer = setTimeout(() => resolve([]), UPDATES_WAIT_MS)
     timer.unref()
-    updatesHere()
+    updatesHere(plugins)
       .read()
       .then(resolve, () => resolve([]))
       .finally(() => clearTimeout(timer))
@@ -68,7 +68,7 @@ function runItem(state: AgentState): AttentionItem {
  * would run on: the one they name, else their profile's, else the first. Asked
  * about this computer alone, a note for each agent with a newer version out.
  */
-export async function agentAttention(args: AttentionArgs, settings: Pick<Settings, 'get'>, states: () => Promise<AgentState[]> = agentStates, updates: () => Promise<AgentUpdate[]> = updatesSoon): Promise<AttentionItem[]> {
+export async function agentAttention(args: AttentionArgs, settings: Pick<Settings, 'get'>, states: () => Promise<AgentState[]>, updates: () => Promise<AgentUpdate[]>): Promise<AttentionItem[]> {
   // Asked about this computer alone (no project, no run to start): its agents' newer versions.
   const [all, versions] = await Promise.all([states(), args.project === undefined && args.options === undefined ? updates() : []])
   const items: AttentionItem[] = versions.filter(update => update.behind).map(updateNote)

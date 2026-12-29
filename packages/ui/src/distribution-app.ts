@@ -1,6 +1,6 @@
 import { stat } from 'node:fs/promises'
 import { projectNameOf, repositoryAddress } from '@openagt/git'
-import { createPlugins, DISTRIBUTION_ENV, loadHandedDown, type ProjectRef, type Settings } from '@openagt/plugins'
+import { DISTRIBUTION_ENV, loadHandedDown, type ProjectRef, type Settings } from '@openagt/plugins'
 import { PROJECTS, type ProjectRecord } from '@openagt/projects'
 import { SESSIONS_ID } from './project-address.js'
 import type { RunRef } from '@openagt/sessions'
@@ -13,9 +13,9 @@ import { createApp, type App } from './app.js'
  * install. `ui` has none of its own.
  */
 async function loadApp(env: NodeJS.ProcessEnv): Promise<App> {
-  const modules = await loadHandedDown(env)
-  if (!modules) throw new Error(`the dashboard runs the modules of a distribution, and none was handed to it (${DISTRIBUTION_ENV}): start it with a distribution's openagent command, such as @openagt/dashboard's`)
-  return createApp(createPlugins(modules), { projects: () => listedProjects(env), runs: project => contextSessions().list(project) })
+  const plugins = await loadHandedDown(env)
+  if (!plugins) throw new Error(`the dashboard runs the modules of a distribution, and none was handed to it (${DISTRIBUTION_ENV}): start it with a distribution's openagent command, such as @openagt/dashboard's`)
+  return createApp(plugins, { projects: () => listedProjects(env), runs: project => contextSessions().list(project) })
 }
 
 /** The projects on this computer's list, as `projects` keeps it (`PROJECTS`): read through the distribution's settings. */

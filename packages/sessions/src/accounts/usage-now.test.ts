@@ -1,5 +1,6 @@
 import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
+import { fakePlugins } from '@openagt/plugins/testing'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -34,7 +35,7 @@ test("a page is answered at once: first with what each account's last run saw, t
         return [{ window: 'five_hour', percentUsed: percent }] satisfies UsageWindow[]
       },
     })
-    const wiring = { ...loginWiring(env), now: () => now, logins: () => Promise.resolve([codex]) }
+    const wiring = { ...loginWiring(fakePlugins(), env), now: () => now, logins: () => Promise.resolve([codex]) }
     const dani = (answer: Record<string, unknown>) => (answer['codex'] as { name: string; windows: UsageWindow[]; at?: number }[]).find(account => account.name === 'Dani')
     const key = 'test-a'
 
@@ -74,7 +75,7 @@ test('an account renamed since the last reading is what its last run saw, under 
     addAccount('Dani', 'codex-dani', path)
     noteWindows('Dani', [{ window: 'five_hour', percentUsed: 10, resetsAt: NOW + 3_600_000 }], NOW - 60_000, path)
     const codex = testLogins('codex', { usage: async account => (account.login === undefined ? undefined : [{ window: 'five_hour', percentUsed: 20 }]) })
-    const wiring = { ...loginWiring(env), now: () => NOW, logins: () => Promise.resolve([codex]) }
+    const wiring = { ...loginWiring(fakePlugins(), env), now: () => NOW, logins: () => Promise.resolve([codex]) }
     const key = 'test-renamed'
     await usageNow(wiring, key)
     await new Promise(resolve => setImmediate(resolve))
@@ -100,7 +101,7 @@ test('an account added since a fresh reading is said unread and read at once, no
         return [{ window: 'five_hour', percentUsed: account.name === 'Rom' ? 40 : 20 }] satisfies UsageWindow[]
       },
     })
-    const wiring = { ...loginWiring(env), now: () => NOW, logins: () => Promise.resolve([codex]) }
+    const wiring = { ...loginWiring(fakePlugins(), env), now: () => NOW, logins: () => Promise.resolve([codex]) }
     const rom = (answer: Record<string, unknown>) => (answer['codex'] as { name: string; windows: UsageWindow[]; unread?: true }[]).find(account => account.name === 'Rom')
     const key = 'test-added'
     await usageNow(wiring, key)

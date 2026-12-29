@@ -81,14 +81,14 @@ export function unheardDeps(app: AppContext): UnheardDeps {
     people: () => peopleLogins(),
     covered: () => coveredBy(app),
     ghAs: login => ghAs(login, { gh, cwd: homedir(), env: process.env }),
-    calledAs: calledHere,
+    calledAs: (writer, named) => calledHere(app.settings, writer, named),
     runs: () => everyRun(app),
     diary: run => wholeDiary(run.home, run.card.id),
     dashboard: () => dashboardUrl(process.env),
-    runsAs: runsHere,
+    runsAs: () => runsHere(app.settings),
     host: hostname(),
     notReady: async account => {
-      const ready = await readyToRun(home, undefined, { login: account })
+      const ready = await readyToRun(app.plugins, home, undefined, { login: account })
       return ready.problems.length > 0 ? ready.problems.join(' ') : undefined
     },
     // As the reply row starts a run for a thread: for it, for its caller, as the account; the run marks itself, as a person's does.

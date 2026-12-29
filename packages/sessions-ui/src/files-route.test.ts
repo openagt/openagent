@@ -6,6 +6,7 @@ import type { AddressInfo } from 'node:net'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fakeApp } from '@openagt/ui/testing'
 import { FILE_NAME_HEADER, FILES_ROUTE, fileAddress } from './file-address.js'
 import { filesRoute } from './files-route.js'
 import { keptFilePath } from '@openagt/agent-driver'
@@ -17,7 +18,7 @@ test('a file sent to the route is kept and downloads as an attachment; no name, 
   const dir = await mkdtemp(join(tmpdir(), 'agent-driver-files-route-'))
   const before = process.env['XDG_CONFIG_HOME']
   process.env['XDG_CONFIG_HOME'] = dir
-  const server = createServer((req, res) => void filesRoute.handle(req, res))
+  const server = createServer((req, res) => void filesRoute.handle(req, res, fakeApp()))
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
   const at = (path: string) => `http://127.0.0.1:${(server.address() as AddressInfo).port}${path}`
   const send = (body: string, headers: Record<string, string>) => fetch(at(FILES_ROUTE), { method: 'POST', body, headers })

@@ -6,7 +6,7 @@ import { actedSince, copyHome, handWhileWorking, listCopiedRuns, listRuns, proje
 import type { AnyDiaryLine, RunCard, InboxLine } from '@openagt/agent-driver'
 import { MISSED_WAKES, open, owe, owedForPath, owedPath, readOwed, updateOwed, type OwedLine } from './owed.js'
 import { errorMessage, nodeGitRunner } from '@openagt/git-branches'
-import { createPlugins, loadHandedDown } from '@openagt/plugins'
+import type { Plugins } from '@openagt/plugins'
 import { sameLogin } from '@openagt/team'
 import type { GitRunner } from '@openagt/git'
 import { agentsAssigned, type AssignedAgents } from '@openagt/github/plugin'
@@ -1841,12 +1841,12 @@ async function workedOn(card: RunCard, folder: string | undefined): Promise<stri
 }
 
 /**
- * The agents assigned to each issue of the project at `repo`, as the plugins on there say (`issueAssignedAgents`),
- * through the distribution handed down to this process: nobody outside OpenAgent, nor in the sessions home.
+ * The agents assigned to each issue of the project at `repo`, as the plugins on there say (`issueAssignedAgents`):
+ * nobody in the sessions home.
  */
-async function assignedAgentsOf(repo: string, git: GitRunner): Promise<AssignedAgents[]> {
-  const [modules, project] = await Promise.all([loadHandedDown(), projectOf(repo, git)])
-  return modules !== undefined && project !== undefined ? agentsAssigned(createPlugins(modules), project) : []
+async function assignedAgentsOf(plugins: Plugins, repo: string, git: GitRunner): Promise<AssignedAgents[]> {
+  const project = await projectOf(repo, git)
+  return project !== undefined ? agentsAssigned(plugins, project) : []
 }
 
 /**
@@ -1864,6 +1864,7 @@ async function assignedAgentsOf(repo: string, git: GitRunner): Promise<AssignedA
  */
 export async function listReplies(
   repo: string,
+  plugins: Plugins,
   deps: {
     gh?: GhRunner
     actAs?: (login: string | undefined) => Promise<GhRunner>
@@ -1994,7 +1995,7 @@ export async function listReplies(
   const fork = await pushFork(repo, deps.git)
   const people = await (deps.people ?? (() => peopleLogins()))()
   // The agents assigned to an issue, as the project's plugins say: a session from Start work or the work queue hears its maintainers' words.
-  const assigned = await (deps.assignedAgents ?? (() => assignedAgentsOf(repo, deps.git ?? nodeGitRunner())))().catch((): AssignedAgents[] => [])
+  const assigned = await (deps.assignedAgents ?? (() => assignedAgentsOf(plugins, repo, deps.git ?? nodeGitRunner())))().catch((): AssignedAgents[] => [])
   const agents = (deps.agents ?? (() => accountLogins(accountsRoot())))()
   const parsing = { ...(fork !== undefined ? { fork } : {}), agents, people }
   const withAssignedAgents = (thread: Thread): Thread => {
@@ -2026,7 +2027,7 @@ export async function listReplies(
   const alone = wanted.size > 0 ? await readAlone(gh, repo, [...wanted.values()]) : { read: [], gone: [], failed: [] }
   const parsed = parseThreads(withAlone(whole, alone.read), parsing).map(withAssignedAgents)
   // The account runs use: a run whose record names none worked as it.
-  const runsAs = await (deps.runsAs ?? runsHere)()
+  const runsAs = await (deps.runsAs ?? (() => runsHere(plugins.settings)))()
   const dashboard = deps.dashboard ?? (() => dashboardUrl(process.env))
   const placing = { now, agents: callable(agents, people), runsAs, diary: deps.diary ?? ((card: RunCard) => wholeDiary(dirOf(card.id), card.id)), dashboard }
   // A merge from before the first look, or over a day old, as while the machine was away, wakes nobody.
@@ -2048,7 +2049,7 @@ export async function listReplies(
   const asked = new Map<string, Promise<string | undefined>>()
   const askCalledAs = (writer: string, named?: string): Promise<string | undefined> => {
     const key = `${writer.toLowerCase()} ${named?.toLowerCase() ?? ''}`
-    if (!asked.has(key)) asked.set(key, (deps.calledAs ?? calledHere)(writer, named))
+    if (!asked.has(key)) asked.set(key, (deps.calledAs ?? ((...call) => calledHere(plugins.settings, ...call)))(writer, named))
     return asked.get(key)!
   }
   // A call naming an account the caller cannot work as goes to the project's agent: its run there, or a new one as it.

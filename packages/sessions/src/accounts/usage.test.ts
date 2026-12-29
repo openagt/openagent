@@ -1,5 +1,6 @@
 import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
+import { fakePlugins } from '@openagt/plugins/testing'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -30,7 +31,7 @@ type Said = Record<string, { name: string; windows: { window: string; percentUse
 
 async function usage(env: NodeJS.ProcessEnv, ...logins: AgentLogins[]): Promise<Said> {
   const out: string[] = []
-  const code = await runCli(['usage'], { stdout: line => out.push(line), stderr: () => {}, env, wiring: { ...loginWiring(env), now: () => NOW, logins: () => Promise.resolve(logins) } })
+  const code = await runCli(['usage'], { stdout: line => out.push(line), stderr: () => {}, env, wiring: { ...loginWiring(fakePlugins(), env), now: () => NOW, logins: () => Promise.resolve(logins) } })
   assert.equal(code, 0)
   return JSON.parse(out[0]!) as Said
 }
@@ -107,7 +108,7 @@ test('checked again by hand, an account a limit keeps out is read anew, no readi
     markLimited('Dani', NOW + 3 * HOUR, NOW - HOUR, path)
     const asked: [string, number | undefined][] = []
     const claude = testLogins('claude', { usage: (account, _env, since) => (asked.push([account.name, since]), Promise.resolve(undefined)) })
-    await readUsage({ ...loginWiring(env), now: () => NOW, logins: () => Promise.resolve([claude]) }, true)
+    await readUsage({ ...loginWiring(fakePlugins(), env), now: () => NOW, logins: () => Promise.resolve([claude]) }, true)
     assert.deepEqual(asked, [
       ['This computer', undefined],
       ['Dani', NOW],

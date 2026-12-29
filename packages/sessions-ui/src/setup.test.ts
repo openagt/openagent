@@ -6,7 +6,10 @@ import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { DriverReadiness, RunAgent, RunAgentReadyOptions } from '@openagt/agent-driver'
+import type { Plugins } from '@openagt/plugins'
+import { fakePlugins } from '@openagt/plugins/testing'
 import { accountsPath, addAccount } from '@openagt/sessions'
+import type { SessionPlugin } from '@openagt/sessions/plugin'
 import { agentState, agentStates, endInstalls, forgetSetup, installAgent, setupWiring } from './setup.js'
 
 /** The real way an install runs, before a test swaps it. */
@@ -23,14 +26,14 @@ function agent(id: string, ready: () => DriverReadiness, asked: RunAgentReadyOpt
   }
 }
 
-/** Run `body` with the agents and the install swapped, every state forgotten before and after. */
-async function withSetup(agents: RunAgent[], install: (command: string) => Promise<void>, body: () => Promise<void>): Promise<void> {
+/** Run `body` with the plugins that give the agents, the install swapped, every state forgotten before and after. */
+async function withSetup(agents: RunAgent[], install: (command: string) => Promise<void>, body: (plugins: Plugins) => Promise<void>): Promise<void> {
   const before = { ...setupWiring }
   let now = 0
-  Object.assign(setupWiring, { agents: async () => agents, install, now: () => (now += 10_000) })
+  Object.assign(setupWiring, { install, now: () => (now += 10_000) })
   forgetSetup()
   try {
-    await body()
+    await body(fakePlugins<SessionPlugin>({ sessions: { agents } }))
   } finally {
     Object.assign(setupWiring, before)
     forgetSetup()
@@ -49,19 +52,19 @@ test('the agent: what is in the way and the fix its package declared; a press ru
       finish = err => (err ? reject(err) : resolve())
     })
   }
-  await withSetup([claude], install, async () => {
+  await withSetup([claude], install, async plugins => {
     assert.deepEqual(await agentState(claude), { agent: 'claude-code', label: 'Claude Code', list: 'claude', ready: false, problem: '`claude` not found', fix: INSTALL })
-    assert.equal((await installAgent('claude-code')).ok, true)
+    assert.equal((await installAgent(plugins, 'claude-code')).ok, true)
     assert.equal((await agentState(claude)).fixing, 'install')
-    assert.equal((await installAgent('claude-code')).ok, false, 'one at a time')
+    assert.equal((await installAgent(plugins, 'claude-code')).ok, false, 'one at a time')
     finish(new Error('curl: (6) Could not resolve host: claude.ai'))
     await new Promise(resolve => setImmediate(resolve))
     assert.equal((await agentState(claude)).failed, 'curl: (6) Could not resolve host: claude.ai')
     assert.deepEqual(ran, [INSTALL.command])
     ready = true
-    assert.deepEqual(await agentStates(), [{ agent: 'claude-code', label: 'Claude Code', list: 'claude', ready: true }])
-    assert.deepEqual(await installAgent('claude-code'), { ok: false, error: 'Nothing to install: see the line it says.' })
-    assert.equal((await installAgent('rm -rf')).ok, false)
+    assert.deepEqual(await agentStates(plugins), [{ agent: 'claude-code', label: 'Claude Code', list: 'claude', ready: true }])
+    assert.deepEqual(await installAgent(plugins, 'claude-code'), { ok: false, error: 'Nothing to install: see the line it says.' })
+    assert.equal((await installAgent(plugins, 'rm -rf')).ok, false)
   })
 })
 
@@ -69,9 +72,9 @@ test('an agent that is installed and has no account is no press here: its log-in
   const ran: string[] = []
   const fix = { kind: 'log-in' as const, command: 'codex login', problem: '`codex` is not logged in.' }
   const codex = agent('codex', () => ({ problems: ['`codex` is not logged in.'], warnings: [], fix }))
-  await withSetup([codex], async command => void ran.push(command), async () => {
+  await withSetup([codex], async command => void ran.push(command), async plugins => {
     assert.deepEqual(await agentState(codex), { agent: 'codex', label: 'Codex', list: 'codex', ready: false, problem: '`codex` is not logged in.', fix })
-    assert.deepEqual(await installAgent('codex'), { ok: false, error: 'Nothing to install: see the line it says.' })
+    assert.deepEqual(await installAgent(plugins, 'codex'), { ok: false, error: 'Nothing to install: see the line it says.' })
     assert.deepEqual(ran, [])
   })
 })

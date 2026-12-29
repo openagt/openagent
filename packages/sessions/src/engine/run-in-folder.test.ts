@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { sessionsHome } from '@openagt/local-data'
 import type { ProjectRef } from '@openagt/plugins'
 import { sessionFolder, worktreePath } from '@openagt/git-branches'
-import { memorySettings } from '@openagt/plugins/testing'
+import { fakePlugins } from '@openagt/plugins/testing'
 import { FakeDriver, appendInbox, type Driver, type DriverSession, type DriverStartOptions } from '@openagt/agent-driver'
 import { findRun } from '../record-store.js'
 import { localHost } from './host.js'
@@ -70,7 +70,7 @@ test("a run in the project's folder edits it where the person left it, commits n
     const card = await findRun(repo, outcome.id)
     assert.equal(card?.branch, undefined, "the person's branch is not the run's")
     assert.equal((card?.caller?.['runner'] as Record<string, unknown>)['baseCommit'], undefined)
-    const host = localHost({ ready: async () => ({ problems: [], warnings: [] }), loginFor: async () => undefined })
+    const host = localHost({ plugins: fakePlugins(), ready: async () => ({ problems: [], warnings: [] }), loginFor: async () => undefined })
     const ref = { id: outcome.id, project: projectAt(repo) }
     assert.equal((await host.list(ref.project, { ids: [ref.id] }))[0]?.checkout, repo)
     const start = (await readUntimedDiary(repo, outcome.id)).find(line => line.kind === 'start')
@@ -164,10 +164,10 @@ test("the start of a run in the project's folder: handed to its process as --in-
     const spawned: SpawnedRun[] = []
     const published: (boolean | undefined)[] = []
     const host = localHost({
+      plugins: fakePlugins(),
       spawnRun: async (_repo, run) => void spawned.push(run),
       ready: async (_dir, _driver, _login, publishes) => (published.push(publishes), { problems: [], warnings: [] }),
       loginFor: async () => undefined,
-      settings: async () => memorySettings(),
       naming: { names: () => false, name: async () => undefined, prepare: async () => {} },
     })
     const project = projectAt(repo)

@@ -2,10 +2,10 @@ import { appendFile, mkdir, mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { DISTRIBUTION_ENV, settingsIn } from '@openagt/plugins'
+import { DISTRIBUTION_ENV, loadHandedDown, settingsIn } from '@openagt/plugins'
 import { PROJECTS, type ProjectRecord, projectId } from '@openagt/projects'
 import { localStore } from '@openagt/local-data'
-import { sessionsHere } from '@openagt/sessions'
+import { openSessions } from '@openagt/sessions'
 import { dashboardCalls, type DashboardCalls } from '@openagt/ui/testing'
 
 // What the tests of the dashboard's calls share: the packages OpenAgent ships, handed down to this
@@ -24,7 +24,8 @@ export const RESUMED_FILE = 'resumed.txt'
  * {@link RESUMED_FILE}, `<id>|<text>|<answer>|<inbox>`, once the run's record is found.
  */
 export const calls: DashboardCalls = dashboardCalls(
-  sessionsHere({
+  openSessions({
+    plugins: (await loadHandedDown())!,
     spawnRun: async () => {
       throw new Error('not wired in this test')
     },

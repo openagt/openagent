@@ -5,7 +5,8 @@ import { hostname, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { FakeDriver, promptSent, type FakeDriverSession, type AgentLogins, type DriverModel, type DriverReadiness, type Question, type RunAgent, type RunAgentOptions, type RunAgentReadyOptions, type Driver, type DriverSession, type DriverStartOptions } from '@openagt/agent-driver'
-import { defineModule, type DistributionEntry, type ModuleDefinition } from '@openagt/plugins'
+import { createPlugins, defineModule, type DistributionEntry, type ModuleDefinition } from '@openagt/plugins'
+import { fakePlugins } from '@openagt/plugins/testing'
 import type { PullRequest, GithubRunDeps } from '@openagt/github'
 import type { GitRunner } from '@openagt/git'
 import type { SessionPlugin } from '../plugin.js'
@@ -93,7 +94,7 @@ export function committingDriver(): Driver {
  * Counted from the real clock: a run's end is written by it, whatever clock the run was given.
  */
 export async function sweptWhenKeptOut(repo: string, host: string = hostname()): Promise<void> {
-  await sweep(repo, { host, isAlive: () => false, now: () => new Date(Date.now() + EMPTY_KEPT_MS) })
+  await sweep(repo, { plugins: fakePlugins(), host, isAlive: () => false, now: () => new Date(Date.now() + EMPTY_KEPT_MS) })
 }
 
 /** A clock a minute on at every reading: two runs of one process get two ids. */
@@ -223,10 +224,10 @@ export function testModules(also: readonly ModuleDefinition[] = [], agents: read
 }
 
 /** What a test's run goes through (`RunDeps`): its modules, and what the test stands in for: GitHub, its pull requests, git. */
-export function testRun(deps: { gitHost?: GitHost; git?: GitRunner; github?: GithubAccounts; also?: readonly ModuleDefinition[] } = {}): Pick<RunDeps, 'modules' | 'git' | 'github'> {
+export function testRun(deps: { gitHost?: GitHost; git?: GitRunner; github?: GithubAccounts; also?: readonly ModuleDefinition[] } = {}): Pick<RunDeps, 'plugins' | 'git' | 'github'> {
   const gitHost = deps.gitHost ?? noGitHost
   return {
-    modules: testModules(deps.also),
+    plugins: createPlugins(testModules(deps.also)),
     ...(deps.git ? { git: deps.git } : {}),
     github: { ...(deps.github ?? noGithub), requestOfBranch: (dir, branch) => gitHost.requestOfBranch(dir, branch) },
   }

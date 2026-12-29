@@ -7,7 +7,7 @@ import { loginWiring, type LoginWiring } from './wiring.js'
 import { readUsage } from './usage.js'
 import { unknownWord, usageError, wrongArguments, helpRows } from '@openagt/command'
 import { UnknownAgent, codingAgents } from '../agents.js'
-import { handedDownSettings } from '../engine/profile.js'
+import { createPlugins, loadHandedDown, type PackagePlugins, type Plugins } from '@openagt/plugins'
 import { renameInProfiles } from '../profile-agent.js'
 
 /**
@@ -31,11 +31,16 @@ ${helpRows([
   ['share <claude|codex> <name> <on|off>', "on a machine shared by a team, let everyone's runs use your account, or stop"],
 ])}`
 
+/** What the command asks of the distribution's plugins. */
+export type AccountPlugins = PackagePlugins & Pick<Plugins, 'settings'>
+
 export interface CliIo {
   stdout: (line: string) => void
   stderr: (line: string) => void
   /** The user's environment. Default `process.env`. */
   env?: NodeJS.ProcessEnv
+  /** The distribution's plugins, of a process that has them loaded: their coding agents' accounts, and the settings that name an account. Default the ones handed down in {@link env}. */
+  plugins?: AccountPlugins
   /** What adding and removing reach for, for tests. Default the logins of {@link env}. */
   wiring?: LoginWiring
   /** What was handed to the command on standard input; the process's own when unsaid. */
@@ -54,7 +59,6 @@ const COMMANDS = new Set(['list', 'usage', 'add', 'adding', 'add-code', 'add-can
 
 export async function runCli(argv: readonly string[], io: CliIo): Promise<number> {
   const env = io.env ?? process.env
-  const wiring = io.wiring ?? loginWiring(env)
   const [command, agent, name] = argv
   const refuse = (why: string): number => {
     io.stderr(why)
@@ -73,6 +77,8 @@ export async function runCli(argv: readonly string[], io: CliIo): Promise<number
     return 0
   }
   // The lists are the coding agents' of the OpenAgent that started this command: with none handed down, there is none.
+  const plugins = io.plugins ?? (await loadHandedDown(env)) ?? createPlugins([])
+  const wiring = io.wiring ?? loginWiring(plugins, env)
   if (COMMANDS.has(command ?? '') && (await wiring.logins()).length === 0) return refuse(new UnknownAgent(undefined, []).message)
   if (command === 'list' && argv.length === 1) return answer(await listing(wiring))
   if (command === 'usage' && argv.length === 1) return answer(await readUsage(wiring))
@@ -105,8 +111,8 @@ export async function runCli(argv: readonly string[], io: CliIo): Promise<number
       return refuse(err instanceof Error ? err.message : String(err))
     }
     // The person's profiles that name it name it still.
-    const driver = (await codingAgents().catch(() => [])).find(one => one.accounts?.list === list)
-    if (driver) await renameInProfiles(await handedDownSettings(env), driver, name, argv[3]!.trim())
+    const driver = (await codingAgents(plugins).catch(() => [])).find(one => one.accounts?.list === list)
+    if (driver) await renameInProfiles(plugins.settings, driver, name, argv[3]!.trim())
     return answer(await listed(logins, wiring))
   }
   if (command === 'add-code' && argv.length === 2) {

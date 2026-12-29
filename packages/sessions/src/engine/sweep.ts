@@ -3,6 +3,7 @@ import { uptime } from 'node:os'
 import { dropInFolder, isInFolder, listSessionFolders, nodeGitRunner, sessionFolder, agentBranchName, reclaimWorktree, SESSION_FOLDER_STAYS, worktreeDirEntries, worktreePath } from '@openagt/git-branches'
 import { sessionsHomeOf } from '@openagt/local-data'
 import type { GitRunner } from '@openagt/git'
+import type { PackagePlugins } from '@openagt/plugins'
 import { listRuns, type RecordDeps } from '../record-store.js'
 import type { AnyDiaryLine, RunCard } from '@openagt/agent-driver'
 import { endLiveCard, readLiveCard, readLiveDiary } from './live-card.js'
@@ -40,6 +41,8 @@ import { PAUSED_DETAIL } from './session.js'
  */
 
 export interface SweepDeps {
+  /** The modules, which know the project's git host: whether a finished run's pull request was merged there. */
+  plugins: PackagePlugins
   host: string
   isAlive: (pid: number) => boolean
   now?: () => Date
@@ -50,8 +53,6 @@ export interface SweepDeps {
   bootedAt?: Date
   /** Resume a run that went down with the machine, in a process of its own; {@link detachResume} when absent. */
   resume?: typeof detachResume
-  /** Whether pull request `number` of `branch` was merged at the project's git host with `tip` as the branch's last commit; the handed-down distribution's answer when absent. */
-  requestMerged?: (repo: string, branch: string, number: number, tip: string) => Promise<boolean>
 }
 
 export interface SweepResult {
@@ -126,7 +127,7 @@ export async function sweep(repo: string, deps: SweepDeps): Promise<SweepResult>
       birthBranch: agentBranchName(entry.agentId),
       ...startOf(card),
       // The record's request is its branch's: a checkout left on another branch has none to ask about.
-      keepWork: { empty: endedLately(card, now()), merged: async (branch, tip) => pr !== undefined && branch === card.branch && askedNow(repo, card.id, now()) && (deps.requestMerged ?? requestMerged)(repo, branch, pr.number, tip) },
+      keepWork: { empty: endedLately(card, now()), merged: async (branch, tip) => pr !== undefined && branch === card.branch && askedNow(repo, card.id, now()) && requestMerged(deps.plugins, repo, branch, pr.number, tip) },
       git,
     })
     if (reclaimed.ok) {

@@ -8,7 +8,7 @@ import { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_
 import { isSkillName } from '@openagt/skills'
 import { callerEnv, callerNow } from '@openagt/team'
 import { originUrl } from '@openagt/git'
-import { MODULE_NAME, type ProjectRef, type Settings, OPENAGENT_DIR } from '@openagt/plugins'
+import { MODULE_NAME, type Plugins, type ProjectRef, type Settings, OPENAGENT_DIR } from '@openagt/plugins'
 import { isBranchName, worksInFolder, dropInFolder, dropScratch, sessionFolder, discardWorktree, worktreePath } from '@openagt/git-branches'
 import { PROFILES } from '../profiles-setting.js'
 import { isProfileId, type Profile } from '../profiles.js'
@@ -20,7 +20,7 @@ import { agentOver } from '../picks-over.js'
 import { profileOptions } from '../profile-options.js'
 import type { RunEvent } from '../log/run-event.js'
 import { copyPullRequests, listedRuns, liveCard, ownFolder, runEvents, runsChangedHere, type RunReadsDeps } from '../reads/run-reads.js'
-import { handedDownSettings, installedSkillsWords, runProfile } from './profile.js'
+import { installedSkillsWords, runProfile } from './profile.js'
 import { inboxPath, liveDir } from './live-card.js'
 import { NO_PUBLISH, projectFolders } from './records.js'
 import { isPublish, PUBLISH_LEVELS } from '@openagt/github'
@@ -35,7 +35,7 @@ import { nameHandOver, type StartName } from './title.js'
 import { eventsSoFar, type RunFeedEvent } from '../log/stream.js'
 import { pendingChoices, runQuestion } from '../log/open-choices.js'
 import { liveScreen } from '../log/screens.js'
-import { ReadyNaming } from './ready-naming.js'
+import { ReadyNaming, namingSetup } from './ready-naming.js'
 import { nameStarted, withStartedNames } from './started-names.js'
 import { codingAgents } from '../agents.js'
 import { startsOn } from '../starts-on.js'
@@ -56,8 +56,10 @@ export interface RunRef {
   project?: Pick<ProjectRef, 'id' | 'dir'>
 }
 
-/** What this computer's host works with; the real one when absent. A demo scripts the runs' processes (`spawnRun`, `spawnResume`). */
+/** What this computer's host works with: the distribution's plugins, and the real one of all else when absent. A demo scripts the runs' processes (`spawnRun`, `spawnResume`). */
 export interface LocalHostDeps {
+  /** The distribution's: the coding agents and the accounts at git hosts its modules give, and the settings a run's profile is read from. */
+  plugins: Plugins
   spawnRun?: typeof spawnRun
   spawnResume?: typeof spawnResume
   /** Whether a run on the coding agent `driver` (the distribution's first when none is named) can start here, working as `login` at the git host when one is named; one that `publishes` nothing needs no account there. */
@@ -69,16 +71,10 @@ export interface LocalHostDeps {
   host?: string
   /** How long a Stop waits for a run that is starting to name its process. */
   startingMs?: number
-  /** The settings a run's profile is read from: the distribution's. */
-  settings?: () => Promise<Settings>
   /** Where a run's name is asked as it starts: the naming sessions this process keeps waiting. */
   naming?: Pick<ReadyNaming, 'names' | 'name' | 'prepare'>
-  /** The coding agents, which list their models and say how one of their sessions is picked back up: the distribution's. */
-  agents?: () => Promise<readonly RunAgent[]>
   /** How what a deleted run left running is found and stopped: this computer's processes. */
   leftovers?: StopLeftDeps
-  /** Whether a pull request can be opened at the host of `remote`, a repository's address, as one of OpenAgent's accounts there: the modules' (`GitBranchesPlugin`). */
-  takesRequests?: (remote: string) => Promise<boolean>
   /** Whether the project's folder has an `origin` remote, the one every push goes to: its git's. */
   hasOrigin?: (dir: string) => Promise<boolean>
 }
@@ -109,17 +105,18 @@ export interface Act {
 /** This computer's sessions, as whoever starts, steers and reads them has them. */
 export type LocalSessions = ReturnType<typeof localHost>
 
-export function localHost(deps: LocalHostDeps = {}) {
-  const ready = deps.ready ?? ((dir, driver, login, publishes) => readyToRun(dir, driver, { ...(login !== undefined ? { login } : {}), ...(publishes === false ? { publishes } : {}) }))
-  const loginFor = deps.loginFor ?? (async (dir, profile) => profileLoginFor(dir, await runProfile(profile, await handedDownSettings())))
+export function localHost(deps: LocalHostDeps) {
+  const { plugins } = deps
+  const ready = deps.ready ?? ((dir, driver, login, publishes) => readyToRun(plugins, dir, driver, { ...(login !== undefined ? { login } : {}), ...(publishes === false ? { publishes } : {}) }))
+  const loginFor = deps.loginFor ?? (async (dir, profile) => profileLoginFor(plugins, dir, await runProfile(profile, plugins.settings)))
   const isAlive = deps.isAlive ?? isPidAlive
   const here = deps.host ?? hostname()
   const startingMs = deps.startingMs ?? STARTING_AT_MOST_MS
-  const settings = deps.settings ?? (() => handedDownSettings())
   // A session with no project is recorded in the projects it has copies of too: a delete or a late fact goes to each.
-  const logs = { projects: projectFolders(settings) }
-  const naming = (): Pick<ReadyNaming, 'names' | 'name' | 'prepare'> => deps.naming ?? (readyNaming ??= new ReadyNaming())
-  const requestsAt = deps.takesRequests ?? (remote => takesRequests(remote))
+  const logs = { projects: projectFolders(plugins.settings) }
+  /** The naming sessions this process keeps waiting for the runs it starts, made at the first that is named. */
+  let readyNaming: ReadyNaming | undefined
+  const naming = (): Pick<ReadyNaming, 'names' | 'name' | 'prepare'> => deps.naming ?? (readyNaming ??= new ReadyNaming({ setup: (repo, driver) => namingSetup(plugins, repo, driver) }))
   const hasOrigin = deps.hasOrigin ?? (async dir => (await originUrl(dir)) !== undefined)
 
   /**
@@ -156,14 +153,14 @@ export function localHost(deps: LocalHostDeps = {}) {
     const level = PUBLISH_LEVELS.indexOf(options.publish)
     if (level <= PUBLISH_LEVELS.indexOf('commit')) return options
     if (!(await hasOrigin(project.dir))) return { ...options, publish: 'commit' }
-    return level <= PUBLISH_LEVELS.indexOf('branch') || (project.remote !== undefined && (await requestsAt(project.remote))) ? options : { ...options, publish: 'branch' }
+    return level <= PUBLISH_LEVELS.indexOf('branch') || (project.remote !== undefined && (await takesRequests(plugins, project.remote))) ? options : { ...options, publish: 'branch' }
   }
   /** The coding agent a run that names none is on: the distribution's first. */
-  const firstAgent = async (): Promise<string | undefined> => (await codingAgents().catch(() => []))[0]?.id
+  const firstAgent = async (): Promise<string | undefined> => (await codingAgents(plugins).catch(() => []))[0]?.id
   /** How this host's runs are read: each coding agent says how its sessions are picked back up. */
-  const reads: RunReadsDeps = { here, isAlive, agents: () => deps.agents?.() ?? codingAgents() }
+  const reads: RunReadsDeps = { here, isAlive, agents: () => codingAgents(plugins) }
   /** Whether runs started here are named: the person's setting, read as each run starts; a store that cannot be read names them. */
-  const namesRuns = (): Promise<boolean> => settings().then(read => read.get(NAME_RUNS), () => true)
+  const namesRuns = (): Promise<boolean> => plugins.settings.get(NAME_RUNS).catch(() => true)
 
   /**
    * A run's name, asked as the run is started rather than once its process is up: of a naming
@@ -219,7 +216,7 @@ export function localHost(deps: LocalHostDeps = {}) {
      */
     async check({ project, options: given }: Pick<SessionRequest, 'project' | 'options'>): Promise<DriverReadiness> {
       const dir = placeOf(project)
-      const driver = (await onProfile(given, settings, reads.agents))['agent-driver']?.driver
+      const driver = (await onProfile(given, plugins.settings, reads.agents))['agent-driver']?.driver
       void (async () => {
         const agent = driver ?? (await firstAgent())
         if (agent !== undefined && (await namesRuns())) await naming().prepare(dir, agent)
@@ -236,7 +233,7 @@ export function localHost(deps: LocalHostDeps = {}) {
       // The sessions home made ready, also when it was removed since OpenAgent started.
       if (project === undefined) await mkdir(join(dir, OPENAGENT_DIR), { recursive: true })
       // A run whose options name no coding agent is on its profile's.
-      const options = await withDefaults(await onProfile(given, settings, reads.agents), dir, reads.agents)
+      const options = await withDefaults(await onProfile(given, plugins.settings, reads.agents), dir, reads.agents)
       const driver = options['agent-driver']?.driver
       // A run is refused before it spends a checkout when its coding agent cannot start, or the account it works as cannot be used here.
       const login = options.github?.account ?? (await loginFor(dir, options.profiles?.profile))
@@ -427,18 +424,6 @@ export async function handWhileWorking(dir: string, id: string, message: Extract
   return false
 }
 
-/** What a list of this computer's runs is read with, asked outside its host. */
-const OWN_READS: RunReadsDeps = { here: hostname(), isAlive: isPidAlive, agents: codingAgents }
-
-/**
- * This computer's sessions in `project`, or with none the sessions with no project, newest first: a
- * working one as it stands now. What a module that lists sessions reads, in the project of its
- * choice. Throws where they cannot be read, so "no sessions" is never a guess.
- */
-export async function listSessions(project: ProjectRef | undefined, wanted: RunsWanted = {}): Promise<RunSummary[]> {
-  return withStartedNames(await listedRuns(placeOf(project), project?.id, wanted, OWN_READS))
-}
-
 /**
  * Why a session is not continued from `here`, when `computer`, the one it runs or ran on, is another:
  * its record came through the project's shared records, and is only read. Continued here it would
@@ -592,16 +577,14 @@ function picks(options: RunOptions): Record<string, string> {
 }
 
 
-/** The naming sessions this process keeps waiting for the runs it starts, made at the first that is named. */
-let readyNaming: ReadyNaming | undefined
 
 /**
  * The run's options with its coding agent's part whole: what they pick over its profile's, or
  * Default's where they name no profile. The run's own process takes the rest from the profile. A
  * store that cannot be read has no profile.
  */
-async function onProfile(options: RunOptions, settings: () => Promise<Settings>, agents: () => Promise<readonly RunAgent[]>): Promise<RunOptions> {
-  const saved = await settings().then(read => read.get(PROFILES)).catch((): Profile[] => [])
+async function onProfile(options: RunOptions, settings: Settings, agents: () => Promise<readonly RunAgent[]>): Promise<RunOptions> {
+  const saved = await settings.get(PROFILES).catch((): Profile[] => [])
   const own = options['agent-driver'] ?? {}
   const held = profileOptions(saved, options.profiles?.profile)['agent-driver'] ?? {}
   // Neither names an agent: it is on this computer's first, and on what the profile has that one start on.

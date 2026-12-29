@@ -3,6 +3,7 @@ import { codingAgent } from '../agents.js'
 import { driverFor } from './runner.js'
 import { namesNoWork, startNaming, titleOf, titlePrompt, type NamingSession } from './title.js'
 import type { Driver, ReadyPrompt } from '@openagt/agent-driver'
+import type { PackagePlugins } from '@openagt/plugins'
 
 // A run's name, ready the moment the run is started: what keeps a session's row from waiting
 // seconds for it, as Claude Code on the web has its name in about a second and a half.
@@ -58,10 +59,10 @@ export interface NamingSetup {
   driver: Driver
 }
 
-/** The setup a run on the coding agent `driver` in `repo` names with: the project's setup parts. */
-export async function namingSetup(repo: string, driver: string): Promise<NamingSetup> {
+/** The setup a run on the coding agent `driver` of `plugins` in `repo` names with: the project's setup parts. */
+export async function namingSetup(plugins: PackagePlugins, repo: string, driver: string): Promise<NamingSetup> {
   const personal = await readPersonal(repo, () => {})
-  return { key: JSON.stringify([driver, personal]), driver: driverFor(await codingAgent(driver), undefined, personal) }
+  return { key: JSON.stringify([driver, personal]), driver: driverFor(await codingAgent(plugins, driver), undefined, personal) }
 }
 
 interface Waiting {
@@ -71,7 +72,8 @@ interface Waiting {
 }
 
 export interface ReadyNamingDeps {
-  setup?: (repo: string, driver: string) => Promise<NamingSetup>
+  /** What a run on `driver` in `repo` names with: {@link namingSetup}. */
+  setup: (repo: string, driver: string) => Promise<NamingSetup>
   now?: () => number
   maxWaitMs?: number
   maxWaiting?: number
@@ -88,7 +90,7 @@ export class ReadyNaming {
   private readonly timer: ReturnType<typeof setInterval>
   private closed = false
 
-  constructor(private readonly deps: ReadyNamingDeps = {}) {
+  constructor(private readonly deps: ReadyNamingDeps) {
     this.timer = setInterval(() => this.lookOver(), LOOK_OVER_EVERY_MS)
     this.timer.unref()
   }
@@ -148,7 +150,7 @@ export class ReadyNaming {
   }
 
   private async setupOf(repo: string, driver: string): Promise<NamingSetup | undefined> {
-    return (this.deps.setup ?? namingSetup)(repo, driver).catch(() => undefined)
+    return this.deps.setup(repo, driver).catch(() => undefined)
   }
 
   private now(): number {

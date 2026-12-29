@@ -24,14 +24,14 @@ handDownTestDistribution()
  * The daemon's own promise comes back too — it resolves on shutdown, so abort the signal and
  * await it before the test removes the workspace underneath it.
  */
-async function startDaemon(opts: Omit<RunDaemonOptions, 'sessions'> & { sessions?: Sessions }): Promise<{ done: Promise<unknown>; state: DaemonState }> {
+async function startDaemon({ sessions = noSessions, ...opts }: Omit<RunDaemonOptions, 'sessions'> & { sessions?: Sessions }): Promise<{ done: Promise<unknown>; state: DaemonState }> {
   let report!: (state: DaemonState) => void
   let fail!: (err: unknown) => void
   const listening = new Promise<DaemonState>((resolvePromise, rejectPromise) => {
     report = resolvePromise
     fail = rejectPromise
   })
-  const done = runDaemon({ sessions: noSessions, app: createApp(createPlugins([])), ...opts, onListening: state => report(state) })
+  const done = runDaemon({ sessions: () => sessions, app: createApp(createPlugins([])), ...opts, onListening: state => report(state) })
   // runDaemon only settles on shutdown, so it is never awaited here. Settling *before* it binds
   // means it failed to come up: forward that, or `listening` would hang the test forever.
   void done.then(

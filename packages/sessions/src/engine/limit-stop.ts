@@ -1,3 +1,4 @@
+import type { PackagePlugins } from '@openagt/plugins'
 import type { TeamCaller } from '@openagt/team'
 import type { AnyDiaryLine, AgentAccount, AgentLogins } from '@openagt/agent-driver'
 import { accountsFor, accountsPath, isLimited, readAccounts, withLogin } from '../accounts/accounts.js'
@@ -65,25 +66,23 @@ export function accountWithRoom(logins: Pick<AgentLogins, 'list' | 'ownLoginTher
   return accounts.find(account => hasRoom(account, now))?.name
 }
 
-/** What {@link limitStopOf} reads with: swapped in tests. */
+/** What {@link limitStopOf} reads with. */
 export interface LimitStopDeps {
   now?: () => number
-  /** The coding agent's accounts, by the driver's id; none for an agent with no list. */
-  logins?: (driver: string | undefined) => Promise<Pick<AgentLogins, 'list' | 'service' | 'ownLoginThere' | 'addedLoginThere'> | undefined>
   caller?: TeamCaller
   /** The environment the accounts file is found by. */
   env?: NodeJS.ProcessEnv
 }
 
-/** The run `id` of the project at `root`, when its usage limit stopped it and nothing came after; none otherwise. */
-export async function limitStopOf(root: string, id: string, deps: LimitStopDeps = {}): Promise<LimitStop | undefined> {
+/** The run `id` of the project at `root`, when its usage limit stopped it and nothing came after; none otherwise. Its accounts are those of its coding agent, one of `plugins`'. */
+export async function limitStopOf(plugins: PackagePlugins, root: string, id: string, deps: LimitStopDeps = {}): Promise<LimitStop | undefined> {
   const card = await findRun(root, id).catch(() => undefined)
   if (card?.status !== 'failed') return undefined
   const lines = await diaryEnd(root, id)
   const stop = lines === undefined ? undefined : limitStopIn(lines)
   if (!stop) return undefined
   const now = (deps.now ?? Date.now)()
-  const logins = await (deps.logins ?? (async driver => (await codingAgent(driver).catch(() => undefined))?.accounts))(card.driver).catch(() => undefined)
+  const logins = (await codingAgent(plugins, card.driver).catch(() => undefined))?.accounts
   const roomOn = logins ? accountWithRoom(logins, now, deps.caller, deps.env) : undefined
   return { ...stop, ...(logins ? { agent: logins.service } : {}), ...(roomOn !== undefined ? { roomOn } : {}) }
 }

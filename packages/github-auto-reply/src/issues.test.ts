@@ -1,5 +1,6 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
+import { memorySettings } from '@openagt/plugins/testing'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -111,7 +112,7 @@ test("a report posted from the dashboard as an agent's account for a person is t
 test("a report posted for a person starts a run, theirs, only when GitHub says they can write to the project; asked once a look for each (#2973)", async () => {
   const report = (number: number, login: string) => issue(number, { author: { login: 'suleimansh-agent' }, body: `_Reported by @${login}, from OpenAgent's dashboard._\n\nIt breaks.` })
   const asked: string[][] = []
-  const found = await listNewIssues('/repo', {
+  const found = await listNewIssues('/repo', memorySettings(), {
     since: SINCE,
     gh: async args => {
       asked.push(args)
@@ -139,7 +140,7 @@ test('new issues that wait for a run are told oldest first, though GitHub lists 
 
 test('listNewIssues asks whether an issue changed, then reads the issues opened last, newest first, in one gh call from the project, and the runs of its records', async () => {
   const asked: { args: string[]; cwd: string }[] = []
-  const found = await listNewIssues('/repo', {
+  const found = await listNewIssues('/repo', memorySettings(), {
     since: SINCE,
     gh: async (args, cwd) => (asked.push({ args, cwd }), args[1] === 'graphql' ? JSON.stringify(answer([issue(2), issue(1)])) : 'HTTP/2.0 200 OK\n\n[]'),
     runs: async () => [forIssue(1)],
@@ -166,7 +167,7 @@ test('when no issue changed since a read that found no new issue, a look reads n
       return 'HTTP/2.0 200 OK\nEtag: W/"e1"\n\n[]'
     }
     let now = 1_000_000
-    const look = () => listNewIssues(dir, { since: SINCE, gh, runs: async () => [], agents: () => [], people: async () => [], calledAs: async () => undefined, now: () => now, cache: join(dir, 'issues.json') })
+    const look = () => listNewIssues(dir, memorySettings(), { since: SINCE, gh, runs: async () => [], agents: () => [], people: async () => [], calledAs: async () => undefined, now: () => now, cache: join(dir, 'issues.json') })
     assert.deepEqual(numbers(await look()), [1])
     // Its run not started yet (the row's cap is held): read again, though nothing changed, as an agent elsewhere may take it.
     changed = false
@@ -210,7 +211,7 @@ test("a new issue gets 👀 as it is first told, as its run's account, and is to
     }
     const gh = async (args: string[]) => (args[1] === 'graphql' ? JSON.stringify(answer(open)) : 'HTTP/2.0 200 OK\n\n[]')
     const look = () =>
-      listNewIssues(dir, { since: SINCE, gh, actAs, runs: async () => cards, agents: () => ['brillout-agent'], people: async () => ['brillout'], runsAs: () => runsAs, calledAs: async opener => (opener === 'brillout' ? 'brillout-agent' : undefined), cache: join(dir, 'issues.json') })
+      listNewIssues(dir, memorySettings(), { since: SINCE, gh, actAs, runs: async () => cards, agents: () => ['brillout-agent'], people: async () => ['brillout'], runsAs: () => runsAs, calledAs: async opener => (opener === 'brillout' ? 'brillout-agent' : undefined), cache: join(dir, 'issues.json') })
     assert.deepEqual(numbers(await look()), [2, 1])
     assert.deepEqual(put, ['brillout-agent repos/o/r/issues/2/reactions -f content=eyes', 'runs repos/o/r/issues/1/reactions -f content=eyes'])
     // Both wait for a run (the row's cap is held), the check's 👀 on them, whatever account runs use by then; a third, with an
@@ -247,7 +248,7 @@ test("whoever opened an issue adding to it in comments gets 👀 on each, with t
     const actAs = async (login: string | undefined) => async (args: string[]) => (put.push(`${login ?? 'runs'} ${args[1] === 'graphql' ? [...args.at(-1)!.matchAll(/subjectId: "(\w+)", content: (\w+)/g)].map(m => `${m[1]} ${m[2]}`).join(', ') : args.slice(5).join(' ')}`), '{}')
     const gh = async (args: string[]) => (args[1] === 'graphql' ? JSON.stringify(answer(open)) : 'HTTP/2.0 200 OK\n\n[]')
     const look = () =>
-      listNewIssues(dir, { since: SINCE, gh, actAs, runs: async () => [], agents: () => ['brillout-agent'], people: async () => ['brillout'], runsAs: () => 'octo-agent', calledAs: async () => 'brillout-agent', cache: join(dir, 'issues.json') })
+      listNewIssues(dir, memorySettings(), { since: SINCE, gh, actAs, runs: async () => [], agents: () => ['brillout-agent'], people: async () => ['brillout'], runsAs: () => 'octo-agent', calledAs: async () => 'brillout-agent', cache: join(dir, 'issues.json') })
     assert.deepEqual(numbers(await look()), [1])
     assert.deepEqual(put, ['brillout-agent repos/o/r/issues/1/reactions -f content=eyes'])
     // Its run waits for a free one; meanwhile he adds two comments, and an outsider one.
@@ -276,7 +277,7 @@ test("a new issue's run owes it, as a call, and the comments its opener wrote in
     let open = [issue(1, { id: 'I_1', title: 'Dark mode', author: { login: 'brillout' }, authorAssociation: 'MEMBER', comments: { nodes: [said('c1', 'It is\non Linux.')] } })]
     const gh = async (args: string[]) => (args[1] === 'graphql' ? JSON.stringify(answer(open)) : 'HTTP/2.0 200 OK\n\n[]')
     const owedFor = (thread: string, account?: string) => join(dir, `${thread.split('/').at(-1)}-${account ?? 'runs'}.json`)
-    const look = () => listNewIssues(dir, { since: SINCE, gh, actAs: async () => async () => '{}', runs: async () => [], agents: () => ['brillout-agent'], people: async () => ['brillout', 'suleimansh'], runsAs: () => 'octo-agent', calledAs: async () => 'brillout-agent', cache: join(dir, 'issues.json'), owedFor, now: () => Date.parse(LATER) })
+    const look = () => listNewIssues(dir, memorySettings(), { since: SINCE, gh, actAs: async () => async () => '{}', runs: async () => [], agents: () => ['brillout-agent'], people: async () => ['brillout', 'suleimansh'], runsAs: () => 'octo-agent', calledAs: async () => 'brillout-agent', cache: join(dir, 'issues.json'), owedFor, now: () => Date.parse(LATER) })
     const owed = async () => (await readOwed(owedFor(url, 'brillout-agent'))).map(({ url, said, id }) => ({ url, said, id }))
     // Its run is told each it owes by its address, as a call's is: #3080's, told the issue alone, put no 🚀 on its two comments (#3084).
     const head = `A new issue: #1, "Dark mode" (${url}), opened by @brillout, who can write to the project.`
@@ -299,7 +300,7 @@ test("where the check could not tell its own 👀 at the next look, with nowhere
   const dir = await mkdtemp(join(tmpdir(), 'issues-unseen-'))
   const asked: string[][] = []
   const gh = async (args: string[]) => (asked.push(args), args[1] === 'graphql' ? JSON.stringify(answer([issue(1)])) : 'HTTP/2.0 200 OK\n\n[]')
-  const look = (over: { runsAs: () => string | undefined; cache?: string }) => listNewIssues('/repo', { since: SINCE, gh, runs: async () => [], agents: () => [], people: async () => [], calledAs: async () => undefined, ...over })
+  const look = (over: { runsAs: () => string | undefined; cache?: string }) => listNewIssues('/repo', memorySettings(), { since: SINCE, gh, runs: async () => [], agents: () => [], people: async () => [], calledAs: async () => undefined, ...over })
   try {
     assert.deepEqual(numbers(await look({ runsAs: () => 'octo-agent' })), [1])
     assert.deepEqual(numbers(await look({ runsAs: () => undefined, cache: join(dir, 'issues.json') })), [1])
@@ -324,7 +325,7 @@ test("whoever opened an issue is its run's caller, and the run theirs: a teammat
     issue(5, { author: null }),
   ]
   const look = (as: (opener: string) => Promise<string | undefined>, people: string[]) =>
-    listNewIssues('/repo', { since: SINCE, gh: async () => JSON.stringify(answer(issues)), runs: async () => [], agents: () => [], people: async () => people, calledAs: as })
+    listNewIssues('/repo', memorySettings(), { since: SINCE, gh: async () => JSON.stringify(answer(issues)), runs: async () => [], agents: () => [], people: async () => people, calledAs: as })
   const found = await look(calledAs, ['suleimansh', 'brillout', 'eve'])
   assert.deepEqual(
     found.map(({ text: _text, ...item }) => ({ ...item, for: Number(item.for.split('/').at(-1)) })),
@@ -358,7 +359,7 @@ test('a run started for an issue is assigned to it while it works, a new issue i
 
 test("an issue an agent's account opened starts a run as that account, whoever's added it (#3093, #3199); nobody's when nobody is known; one of an account among the people is that person's", async () => {
   const look = async (adder: { person?: string } | undefined, people = ['brillout']) => {
-    const found = await listNewIssues('/repo', {
+    const found = await listNewIssues('/repo', memorySettings(), {
       since: SINCE,
       gh: async args => (args[1] === 'graphql' ? JSON.stringify(answer([issue(1, { author: { login: 'Brillout-Agent' } })])) : 'HTTP/2.0 200 OK\n\n[]'),
       runs: async () => [],

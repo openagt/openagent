@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { request } from 'node:http'
 import { readTeam, type TeamPerson } from '@openagt/team'
-import type { AppRoute } from '../plugin.js'
+import type { AnsweredRoute } from '../app.js'
 import { startDashboard, type Dashboard } from '../dashboard/server.js'
 import { testDashboardOptions } from '../dashboard-rpc/test-context.js'
 import type { GitHubSignIn, Poll } from './github-sign-in.js'
@@ -39,7 +39,7 @@ async function rig() {
       return [DANI, SULEIMAN, JO].find(person => person.login === token)!
     },
   }
-  const routes: AppRoute[] = [
+  const routes: AnsweredRoute[] = [
     { path: '/_images', handle: (_req, res) => void res.writeHead(200).end('image') },
     { path: '/_bridge', callers: 'own', handle: (_req, res) => void res.writeHead(200).end('bridge') },
   ]

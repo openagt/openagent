@@ -5,13 +5,13 @@ import { spawn } from 'node:child_process'
 import { mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { logCardFile, appendInbox, takeInbox, type InboxLine, type DriverReadiness } from '@openagt/agent-driver'
+import { logCardFile, appendInbox, takeInbox, type InboxLine, type DriverReadiness, type RunAgent } from '@openagt/agent-driver'
 import { patchRun, readDiary } from '../record-store.js'
 import { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV } from './names.js'
 import { publishedBase, sessionFolder, worktreePath } from '@openagt/git-branches'
 import { sessionsHome } from '@openagt/local-data'
 import { PROFILES } from '../profiles-setting.js'
-import type { ProjectRef } from '@openagt/plugins'
+import type { Plugins, ProjectRef } from '@openagt/plugins'
 import type { RunSummary } from '../run-summary.js'
 import { NAME_RUNS } from '../name-runs.js'
 import { localHost, handWhileWorking, type LocalHostDeps } from './host.js'
@@ -22,7 +22,9 @@ import { ACCOUNT_ENV, GIT_ACCOUNT_ENV, runArgs, type SpawnedResume, type Spawned
 import { NAME_FILE_ENV } from './title.js'
 import { git, removeRepo, testRepo } from './test-repo.js'
 import { NOW, testAgent } from './run-test-support.js'
-import { memorySettings } from '@openagt/plugins/testing'
+import { fakePlugins } from '@openagt/plugins/testing'
+import type { GitBranchesPlugin, HostAccounts } from '@openagt/git-branches/plugin'
+import type { SessionPlugin } from '../plugin.js'
 
 // This computer's host, with the runs' processes stood in for: what each is spawned with, what a
 // person says to a run reaching it or resuming it, a Stop's signal, the runs it lists, and where a
@@ -31,18 +33,22 @@ import { memorySettings } from '@openagt/plugins/testing'
 const NOTHING_WRONG: DriverReadiness = { problems: [], warnings: [] }
 const HERE = 'this-box'
 
-function host(deps: LocalHostDeps = {}): { host: ReturnType<typeof localHost>; runs: SpawnedRun[]; resumes: SpawnedResume[] } {
+/** The modules: an account at `git.example.com`, where the projects are, and the coding agents a test gives. */
+const pluginsWith = ({ agents = [], hosts = async () => [{ host: 'git.example.com', logins: ['shop-agent'] }] }: { agents?: readonly RunAgent[]; hosts?: () => Promise<HostAccounts[]> } = {}): Plugins =>
+  fakePlugins<SessionPlugin & GitBranchesPlugin>({ sessions: { agents }, 'git-branches': { accounts: { hosts } } })
+
+function host(deps: Partial<LocalHostDeps> = {}): { host: ReturnType<typeof localHost>; runs: SpawnedRun[]; resumes: SpawnedResume[] } {
   const runs: SpawnedRun[] = []
   const resumes: SpawnedResume[] = []
   return {
     runs,
     resumes,
     host: localHost({
+      plugins: pluginsWith(),
       spawnRun: async (_repo, run) => void runs.push(run),
       spawnResume: async (_repo, run) => void resumes.push(run),
       ready: async () => NOTHING_WRONG,
       loginFor: async () => undefined,
-      takesRequests: async () => true,
       hasOrigin: async () => true,
       host: HERE,
       startingMs: 0,
@@ -145,13 +151,14 @@ test("a run whose Start brings its name goes by it from the start, and no naming
 test('a run whose options name no coding agent is on its profile\'s, Default\'s where they name no profile, with that agent\'s model, effort, context and account', async () => {
   const repo = await testRepo()
   try {
-    const settings = memorySettings()
+    const plugins = pluginsWith()
+    const { settings } = plugins
     await settings.set(PROFILES, [
       { id: 'default', name: 'Default', options: { 'agent-driver': { driver: 'codex', context: 'full', agents: { codex: { model: 'gpt-5', effort: 'high', account: 'Work' }, 'claude-code': { model: 'sonnet' } } } } },
       { id: 'opus', name: 'Opus', options: { 'agent-driver': { driver: 'claude-code', agents: { 'claude-code': { model: 'opus' } } } } },
     ])
     const checked: (string | undefined)[] = []
-    const { host: here, runs } = host({ settings: async () => settings, ready: async (_dir, driver) => (checked.push(driver), NOTHING_WRONG) })
+    const { host: here, runs } = host({ plugins, ready: async (_dir, driver) => (checked.push(driver), NOTHING_WRONG) })
     const project = projectAt(repo)
     await here.start({ project, prompt: 'x', options: {}, title: false })
     await here.start({ project, prompt: 'x', options: { 'agent-driver': { driver: 'claude-code' } }, title: false })
@@ -168,7 +175,7 @@ test('a run whose options name no coding agent is on its profile\'s, Default\'s 
     )
     // No profile says which agent: it is the computer's first, on what the profile has that one start on.
     await settings.set(PROFILES, [{ id: 'default', name: 'Default', options: { 'agent-driver': { agents: { codex: { model: 'gpt-5' }, 'claude-code': { model: 'haiku' } } } } }])
-    const { host: first, runs: started } = host({ settings: async () => settings, agents: async () => [testAgent('claude-code'), testAgent('codex')] })
+    const { host: first, runs: started } = host({ plugins: { ...pluginsWith({ agents: [testAgent('claude-code'), testAgent('codex')] }), settings } })
     await first.start({ project, prompt: 'x', options: {}, title: false })
     assert.deepEqual([started[0]?.driver, started[0]?.model], ['claude-code', 'haiku'])
     await settings.set(PROFILES, [{ id: 'default', name: 'Default', options: { 'agent-driver': { driver: 'codex' } } }])
@@ -184,7 +191,7 @@ test('a run with no model picked, or no effort, is started on what its agent run
   try {
     const claude = testAgent('claude-code', { models: async () => [{ id: 'opus', name: 'Opus 5.5', efforts: [{ id: 'low' }, { id: 'high' }], defaultEffort: 'high', recommended: true as const }, { id: 'sonnet', name: 'Sonnet 5.5', efforts: [{ id: 'low' }], defaultEffort: 'low' }] })
     const codex = testAgent('codex', { models: async () => Promise.reject(new Error('not logged in')) })
-    const { host: here, runs } = host({ agents: async () => [claude, codex], settings: async () => memorySettings() })
+    const { host: here, runs } = host({ plugins: pluginsWith({ agents: [claude, codex] }) })
     const project = projectAt(repo)
     const start = (agent: Record<string, string>) => here.start({ project, prompt: 'x', options: { 'agent-driver': agent }, title: false })
     await here.start({ project, prompt: 'x', options: {}, title: false })
@@ -208,12 +215,13 @@ test('a run with no model picked, or no effort, is started on what its agent run
 test('a run whose Start brings no name is named as it starts, where the person names runs, and listed by that name until the record has it', async () => {
   const repo = await testRepo()
   try {
-    const settings = memorySettings()
+    const plugins = pluginsWith()
+    const { settings } = plugins
     const asked: string[] = []
     const prepared: string[] = []
     const naming = { names: () => true, name: async (_dir: string, prompt: string, driver: string) => (asked.push(`${driver}: ${prompt}`), 'Login fix'), prepare: async (_dir: string, driver: string) => void prepared.push(driver) }
     await settings.set(PROFILES, [{ id: 'default', name: 'Default', options: { 'agent-driver': { driver: 'codex' } } }])
-    const { host: here, runs } = host({ settings: async () => settings, naming })
+    const { host: here, runs } = host({ plugins, naming })
     const project = projectAt(repo)
     const { id } = await here.start({ project, prompt: 'fix the login', options: {} })
     assert.deepEqual(asked, ['codex: fix the login'])
@@ -253,9 +261,9 @@ test('a start that cannot make a run is refused before anything is spawned: a pi
 test("a run goes no further than its project can reach: with no remote the commit, the branch where no module has an account of OpenAgent's at the remote's host; with no project the pick as made", async () => {
   const repo = await testRepo()
   try {
-    const asked: string[] = []
+    let asked = 0
     let origin = false
-    const { host: here, runs } = host({ takesRequests: async remote => (asked.push(remote), remote.startsWith('git.example.com/')), hasOrigin: async () => origin, settings: async () => memorySettings() })
+    const { host: here, runs } = host({ plugins: pluginsWith({ hosts: async () => (asked++, [{ host: 'git.example.com', logins: ['shop-agent'] }]) }), hasOrigin: async () => origin })
     const level = async (project: ProjectRef | undefined, publish: 'commit' | 'branch' | 'pr' | 'merge'): Promise<string | undefined> => {
       await here.start({ ...(project ? { project } : {}), prompt: 'x', options: { publish, 'git-branches': { repos: [{ name: 'app', from: '/me/app' }] } }, title: false })
       return runs.at(-1)?.publish
@@ -269,7 +277,7 @@ test("a run goes no further than its project can reach: with no remote the commi
     assert.equal(await level(local, 'merge'), 'branch', 'an origin with no address a host answers for: the branch')
     assert.equal(await level(projectAt(repo), 'merge'), 'merge')
     assert.equal(await level(undefined, 'merge'), 'merge')
-    assert.deepEqual(asked, ['elsewhere.dev/me/shop', 'git.example.com/me/shop'], 'a level that is reached anyway asks nothing')
+    assert.equal(asked, 2, 'a level that is reached anyway asks nothing')
   } finally {
     await removeRepo(repo)
   }
@@ -277,7 +285,7 @@ test("a run goes no further than its project can reach: with no remote the commi
 
 test("a session with no project keeps its Auto level as the dashboard starts it: the level alone, the projects it may bring in handed by git-branches' step", async () => {
   // The Home launcher's Start with "Any projects": no repo picked, no projects named; the copies it brings in are made ready by the level.
-  const { host: here, runs } = host({ settings: async () => memorySettings() })
+  const { host: here, runs } = host()
   await here.start({ prompt: 'x', options: { publish: 'pr' } })
   assert.equal(runs[0]?.publish, 'pr')
   await here.start({ prompt: 'x', options: { publish: 'pr', 'git-branches': { repos: [{ name: 'app', from: '/me/app' }] } } })
@@ -445,8 +453,8 @@ test("the runs it lists are the project's records and its runs at work, newest f
   const repo = await testRepo()
   try {
     const project = projectAt(repo)
-    const agents = async () => [{ id: 'claude-code', label: 'Claude Code', ready: async () => NOTHING_WRONG, driver: () => { throw new Error('no driver here') }, resumeCommand: ({ id }: { id: string }) => `claude --resume ${id}` }]
-    const { host: here } = host({ agents, isAlive: pid => pid === 4242 })
+    const agents: RunAgent[] = [{ id: 'claude-code', label: 'Claude Code', ready: async () => NOTHING_WRONG, driver: () => { throw new Error('no driver here') }, resumeCommand: ({ id }) => `claude --resume ${id}` }]
+    const { host: here } = host({ plugins: pluginsWith({ agents }), isAlive: pid => pid === 4242 })
     const first = '2026-09-16T14-01-00-000Z'
     const second = '2026-09-16T14-05-00-000Z'
     await writeMarker(repo, { ...markerCard({ id: first, startedAt: '2026-09-16T14:01:00.000Z', prompt: 'first', driver: 'claude-code', model: 'opus', mark: { host: HERE, publish: 'pr' } }), status: 'done', endedAt: '2026-09-16T14:02:00.000Z', cost: 0.5 })

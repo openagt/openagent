@@ -1,5 +1,6 @@
 import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
+import { fakePlugins } from '@openagt/plugins/testing'
 import { test } from 'node:test'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -94,7 +95,7 @@ test('the command, run for a person, lists theirs and changes only theirs', () =
       const out: string[] = []
       const err: string[] = []
       const asThem = { ...env, ...callerEnv(caller) }
-      const wiring = { ...loginWiring(asThem), logins: () => Promise.resolve([testLogins('claude'), testLogins('codex')]) }
+      const wiring = { ...loginWiring(fakePlugins(), asThem), logins: () => Promise.resolve([testLogins('claude'), testLogins('codex')]) }
       const code = await runCli(argv, { stdout: line => out.push(line), stderr: line => err.push(line), env: asThem, wiring })
       return { code, out, err }
     }
@@ -120,7 +121,7 @@ test("the account each teammate's sessions start on is theirs alone: listed firs
     shareAccount('Suleiman', true, SULEIMAN, path)
     const logins = testLogins('claude')
     for (const [caller, picked, first] of [[DANI, 'Dani 2', 'Dani 2'], [SULEIMAN, 'This computer', 'This computer'], [SULEIMAN, 'Dani 2', 'Suleiman']] as const) {
-      const wiring = { ...loginWiring({ ...env, ...callerEnv(caller) }), logins: async () => [logins] }
+      const wiring = { ...loginWiring(fakePlugins(), { ...env, ...callerEnv(caller) }), logins: async () => [logins] }
       assert.equal(((await listing(wiring, { claude: picked }))['claude'] as { name: string }[])[0]?.name, first)
       assert.equal(accountRotation(logins, { path, caller, prefer: picked }).first(env)?.name, first)
     }
@@ -137,7 +138,7 @@ test("only an account's owner renames it, to a name no other account has", () =>
       const out: string[] = []
       const err: string[] = []
       const asThem = { ...env, ...callerEnv(caller) }
-      const code = await runCli(args, { stdout: line => out.push(line), stderr: line => err.push(line), env: asThem, wiring: { ...loginWiring(asThem), logins: async () => [logins] } })
+      const code = await runCli(args, { stdout: line => out.push(line), stderr: line => err.push(line), env: asThem, wiring: { ...loginWiring(fakePlugins(), asThem), logins: async () => [logins] } })
       return { code, out, err }
     }
     const refused = await run(DANI, 'rename', 'claude', 'Suleiman', 'Sul')

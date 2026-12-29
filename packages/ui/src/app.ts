@@ -1,6 +1,7 @@
 import type { CleanupReport, ProjectRemoval, ProjectsLifecycle } from '@openagt/projects'
 import type { Plugins, ModuleDefinition, ProjectRef } from '@openagt/plugins'
 import type { RunSummary } from '@openagt/sessions'
+import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { AppContext, AppRoute, AppStopping, AttentionArgs, AttentionItem, GivenFolder, UiPlugin } from './plugin.js'
 
 /** What the app says of itself as it starts its modules ({@link AppContext}). */
@@ -25,6 +26,11 @@ export interface AttentionRead {
   whole: boolean
 }
 
+/** A route of a module's (`AppRoute`), as the dashboard's server has it answer: its module is handed the app. */
+export interface AnsweredRoute extends Pick<AppRoute, 'path' | 'callers'> {
+  handle(req: IncomingMessage, res: ServerResponse): void | Promise<void>
+}
+
 /** What the app tells its modules of beside themselves. */
 export interface AppOptions {
   /** Every registered project, for a module's {@link AppContext.projects}; none when unsaid. */
@@ -42,7 +48,7 @@ export interface App {
   /** The modules, which are on, and their settings. */
   readonly plugins: Plugins
   /** The addresses the modules on answer for callers that are no page of the app's; a second route at a path is left out. */
-  routes(): Promise<AppRoute[]>
+  routes(): Promise<AnsweredRoute[]>
   /**
    * What needs the person, every module's items in the distribution's order, and whether every module answered.
    * With no project, a plugin kept per project is asked where it is on in every project, or in one (`AppAttention`).
@@ -171,7 +177,7 @@ export function createApp(plugins: Plugins, opts: AppOptions = {}): App {
     live.delete(module)
     stop.abort()
     try {
-      await module.ui?.lifecycle?.stopping?.(how)
+      await module.ui?.lifecycle?.stopping?.(how, contextOf(module))
     } catch (error) {
       report(module.name, 'ui.lifecycle.stopping', error)
     }
@@ -192,12 +198,12 @@ export function createApp(plugins: Plugins, opts: AppOptions = {}): App {
   return {
     plugins,
     async routes() {
-      const kept = new Map<string, { module: string; route: AppRoute }>()
+      const kept = new Map<string, { module: string; route: AnsweredRoute }>()
       for (const module of await plugins.on<UiPlugin>()) {
         for (const route of module.ui?.routes ?? []) {
           const first = kept.get(route.path)
           if (first) report(module.name, 'ui.routes', new Error(`${first.module} gives a route at ${route.path} already`))
-          else kept.set(route.path, { module: module.name, route })
+          else kept.set(route.path, { module: module.name, route: { ...route, handle: (req, res) => route.handle(req, res, contextOf(module)) } })
         }
       }
       return [...kept.values()].map(({ route }) => route)

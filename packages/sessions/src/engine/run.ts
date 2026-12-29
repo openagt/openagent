@@ -3,7 +3,7 @@ import { projectId } from '@openagt/projects'
 import { projectNameOf, repositoryAddress, type GitRunner } from '@openagt/git'
 import { sessionsHome, sessionsHomeOf } from '@openagt/local-data'
 import type { ContextPick, RunOptions } from '../run-options.js'
-import { createPlugins, type DistributionEntry, type ProjectRef } from '@openagt/plugins'
+import type { Plugins, ProjectRef } from '@openagt/plugins'
 import type { RunFacts } from '../run-summary.js'
 import { type TeamCaller, personOf } from '@openagt/team'
 import { startingContext } from '../context-cap.js'
@@ -215,7 +215,7 @@ export async function runCommand(repo: string, opts: RunCommandOptions): Promise
         mark,
         card,
       },
-      { modules: opts.modules, facts: {}, ...(opts.branch !== undefined ? { branch: opts.branch } : {}), ...(opts.profileOptions ? { profile: opts.profileOptions } : {}) },
+      { plugins: opts.plugins, facts: {}, ...(opts.branch !== undefined ? { branch: opts.branch } : {}), ...(opts.profileOptions ? { profile: opts.profileOptions } : {}) },
     )
   })
 }
@@ -388,7 +388,7 @@ export async function resumeRun(repo: string, opts: ResumeOptions): Promise<RunR
         mark,
         card,
       },
-      { modules: opts.modules, resume, facts: recordedFacts(card, previous), ...(opts.profileOptions ? { profile: opts.profileOptions } : {}) },
+      { plugins: opts.plugins, resume, facts: recordedFacts(card, previous), ...(opts.profileOptions ? { profile: opts.profileOptions } : {}) },
     )
   })
 }
@@ -460,7 +460,7 @@ export async function projectOf(dir: string, git: GitRunner): Promise<ProjectRef
 
 /** What a leg starts from beside what its steps share: the run's modules, and what the run brings them. */
 interface LegStart {
-  modules: readonly DistributionEntry[]
+  plugins: Plugins
   /** What a resume brings; none for a fresh run. */
   resume?: RunInput
   /** What the run's modules found out on its earlier legs. */
@@ -489,9 +489,9 @@ async function runLeg(given: Omit<Leg, 'killed'>, start: LegStart): Promise<RunR
   // OpenAgent stopping to start again pauses the leg (`restart.ts`): its stop, aborted for a restart.
   const unpause = pausable(stop)
   try {
-    const plugins = createPlugins(start.modules)
+    const { plugins } = start
     // A run is recorded in the other projects it has copies of too, the ones on this computer's list: a session with no project, or a run of a project.
-    leg.here.logs = { projects: projectFolders(async () => plugins.settings), ...leg.here.logs }
+    leg.here.logs = { projects: projectFolders(plugins.settings), ...leg.here.logs }
     const project = await projectOf(leg.repo, leg.here.git)
     const options = withPlugin(optionsOf(leg.mark, start.branch, start.profile), leg.mark.resumed?.plugin)
     // The skills the modules on for this run give it, for the agent it is on: linked where it works.
@@ -510,8 +510,7 @@ async function runLeg(given: Omit<Leg, 'killed'>, start: LegStart): Promise<RunR
       signal: stop.signal,
       settings: plugins.settings,
     }
-    const packages = new Map(start.modules.map(entry => [entry.module, entry.package]))
-    const on = (await plugins.on<SessionPlugin>(project, options)).map(module => ({ module, package: packages.get(module) }))
+    const on = (await plugins.on<SessionPlugin>(project, options)).map(module => ({ module, package: plugins.packageOf(module.name) }))
     const { outcome, errors } = await runPipeline(stepsOf(leg, on, skills), ctx)
     for (const { step, error } of errors) leg.here.log(`[agent-runner] could not ${step.name}: ${errorMessage(error)}`)
     // Paused: what its agent had not read waits for it, after the line that says OpenAgent restarted and what that cut off;

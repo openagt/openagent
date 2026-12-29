@@ -51,7 +51,7 @@ export interface AgentOffered {
  */
 export const agents = read(async (host: RpcComputerHost, input: { driver?: string; account?: string }): Promise<AgentOffered[]> =>
   Promise.all(
-    (await codingAgents()).map(async agent => {
+    (await codingAgents(host.plugins)).map(async agent => {
       const on = { ...(host.caller ? { caller: host.caller } : {}), ...(agent.id === input?.driver && typeof input.account === 'string' ? { account: input.account } : {}) }
       const [models, account] = await Promise.all([modelsOf(agent, on), agent.accounts ? modelsAccountOf(agent.accounts, on) : undefined])
       return {
@@ -75,7 +75,7 @@ export const defaults = read(async (host: RpcComputerHost, input: { projectId?: 
   const project = typeof input?.projectId === 'string' ? (await host.projects()).find(one => one.id === input.projectId) : undefined
   const cwd = project?.dir ?? sessionsHome()
   const personal = await readPersonal(cwd, () => {})
-  return Object.fromEntries(await Promise.all((await codingAgents()).map(async agent => [agent.id, await agentDefaults(agent, { cwd, personal })] as const)))
+  return Object.fromEntries(await Promise.all((await codingAgents(host.plugins)).map(async agent => [agent.id, await agentDefaults(agent, { cwd, personal })] as const)))
 })
 
 /** Whether each run started on this computer is named by a small model: `naming`. */
@@ -88,7 +88,7 @@ export const setNaming = act(async (host: RpcComputerHost, input: { on: boolean 
 })
 
 /** Each list's accounts in the order sessions try them, the Default profile's first, never a login, and the lists whose agent is not installed: `list`. */
-export const list = read(async (host: RpcComputerHost, _input: object) => listing(wiringFor(host), await defaultFirst(host.settings, await codingAgents())))
+export const list = read(async (host: RpcComputerHost, _input: object) => listing(wiringFor(host), await defaultFirst(host.settings, await codingAgents(host.plugins))))
 
 /** How full each account is: the last reading at once, a new one taken behind it (`usageNow`), with `reading` while it is: `usage`. */
 export const usage = read((host: RpcComputerHost, _input: object) => usageNow(wiringFor(host), callerKey(host)))
@@ -108,7 +108,7 @@ function envFor(host: RpcComputerHost): NodeJS.ProcessEnv {
 
 /** The logins as the caller has them: on a machine shared by a team, theirs and the shared ones. */
 function wiringFor(host: RpcComputerHost) {
-  return loginWiring(envFor(host))
+  return loginWiring(host.plugins, envFor(host))
 }
 
 /** The commands of `account-rotation` that a press on the accounts card runs. */
@@ -117,25 +117,25 @@ const ACCOUNT_CHANGES = new Set(['add', 'add-code', 'add-cancel', 'remove', 'log
 /** Change the accounts as `account-rotation` does, such as `['rename', 'claude', 'work', 'home']`; `code` is the sign-in's, which `add-code` hands over: `changeAccounts`. */
 export const changeAccounts = act(async (host: RpcComputerHost, input: { args: string[]; code?: string }): Promise<unknown> => {
   if (!Array.isArray(input?.args) || !input.args.every(arg => typeof arg === 'string') || !ACCOUNT_CHANGES.has(input.args[0] ?? '')) throw new Error('No such change of the accounts.')
-  const answer = await accountRotation(input.args, { env: envFor(host), ...(typeof input.code === 'string' ? { input: input.code } : {}) })
+  const answer = await accountRotation(input.args, { plugins: { ...host.plugins, settings: host.settings }, env: envFor(host), ...(typeof input.code === 'string' ? { input: input.code } : {}) })
   if (!answer.ok) throw new Error(answer.error)
   return answer.output
 })
 
 /** How adding stands for each list, where to sign in and why the last one did not go through: `adding`. */
-export const adding = read((_host: RpcComputerHost, _input: object) => addingAll(loginWiring()))
+export const adding = read((host: RpcComputerHost, _input: object) => addingAll(loginWiring(host.plugins)))
 
 /** Whether each coding agent can run here, and what a press does about what is missing: `states`. */
-export const states = read((_host: RpcComputerHost, _input: object): Promise<AgentState[]> => agentStates())
+export const states = read((host: RpcComputerHost, _input: object): Promise<AgentState[]> => agentStates(host.plugins))
 
 /** Install a coding agent's program, with the command its package declared: answered at once, followed in `states`. */
-export const install = act((_host: RpcComputerHost, input: { agent: string }) => installAgent(String(input.agent)))
+export const install = act((host: RpcComputerHost, input: { agent: string }) => installAgent(host.plugins, String(input.agent)))
 
 /** The coding agents on this computer, each with its version and whether a newer one is out: `updates`. */
-export const updates = read((_host: RpcComputerHost, _input: object): Promise<AgentUpdate[]> => updatesHere().read())
+export const updates = read((host: RpcComputerHost, _input: object): Promise<AgentUpdate[]> => updatesHere(host.plugins).read())
 
 /** Update a coding agent on this computer, by its own `update` command: `update`. */
-export const update = act((_host: RpcComputerHost, input: { agent: string }): Promise<AgentUpdateResult> => updatesHere().update(String(input.agent)))
+export const update = act((host: RpcComputerHost, input: { agent: string }): Promise<AgentUpdateResult> => updatesHere(host.plugins).update(String(input.agent)))
 
 /**
  * Keep an image dropped or pasted into a message box on this computer (`images.ts`), its bytes sent
@@ -216,7 +216,7 @@ export const files = read(async (host: RpcHost, input: { agentId?: string }): Pr
 /** Whether the run `agentId` of the project was stopped by its coding agent's usage limit, when the limit resets, and the account with room now: `limitStop`. */
 export const limitStop = read(async (host: RpcHost, input: { agentId: string }): Promise<LimitStop | null> => {
   if (typeof input?.agentId !== 'string' || !isRunId(input.agentId)) return null
-  return (await limitStopOf(host.root, input.agentId, host.caller ? { caller: host.caller } : {})) ?? null
+  return (await limitStopOf(host.plugins, host.root, input.agentId, host.caller ? { caller: host.caller } : {})) ?? null
 })
 
 /** Have a run its usage limit stopped go on from where it stopped, once there is room: `goOn`. */

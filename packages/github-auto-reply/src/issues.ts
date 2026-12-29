@@ -4,6 +4,7 @@ import { listCopiedRuns, listRuns } from '@openagt/sessions'
 import type { RunCard } from '@openagt/agent-driver'
 import type { AssignedAgents } from '@openagt/github/plugin'
 import { COMMENT_MARK, accountLogins, accountsRoot, adderOf, nodeGhRunner, peopleLogins, type GhRunner } from '@openagt/github'
+import type { Settings } from '@openagt/plugins'
 import { calledHere, runsHere } from './accounts-here.js'
 import { AGENT_MARK, MAINTAINERS, callIn, callable, changedSince, issueEyesArgs, issueOpener, lookedPath, seenArgs, toSomeoneElse, type Owing } from './replies.js'
 import { owe, owedForPath, updateOwed } from './owed.js'
@@ -267,6 +268,7 @@ export async function listRunsOnIssues(repo: string, runs: () => Promise<RunCard
  */
 export async function listNewIssues(
   repo: string,
+  settings: Settings,
   deps: {
     since: string
     gh?: GhRunner
@@ -311,12 +313,12 @@ export async function listNewIssues(
   }
   const kept = await Promise.all(candidates.map(async issue => !issue.reported || (issue.by !== undefined && (await mayWrite(issue.by)))))
   const found = candidates.filter((_, i) => kept[i]).map(({ reported: _, ...issue }) => issue)
-  const runsAs = await (deps.runsAs ?? runsHere)()
+  const runsAs = await (deps.runsAs ?? (() => runsHere(settings)))()
   // Asked once per opener: a teammate's issue is their agent's; anyone else's, one with no agent account here too, the project's;
   // an agent's own, that account's. Whoever opened it is its run's: its guest when they are none of this OpenAgent's people. An
   // agent's own is whoever's added its account (#3199); an account among the people is a person's own, as anyone's.
   const asked = new Map<string, Promise<string | undefined>>()
-  const askCalledAs = deps.calledAs ?? (opener => calledHere(opener))
+  const askCalledAs = deps.calledAs ?? (opener => calledHere(settings, opener))
   const told = await Promise.all(
     found.map(async ({ by, comments, call, ...issue }): Promise<{ issue: NewIssue; comments: OpenerComment[]; call: Owing | undefined }> => {
       if (by === undefined) return { issue, comments, call }

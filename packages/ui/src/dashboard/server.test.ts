@@ -11,7 +11,7 @@ import { isExpectedHost, isSameOriginRequest } from './rpc-serve.js'
 import { handDownDistribution, installPackages, pagePackage } from '../test-distribution.js'
 import { testDashboardOptions } from '../dashboard-rpc/test-context.js'
 import type { IncomingMessage } from 'node:http'
-import type { AppRoute } from '../plugin.js'
+import type { AnsweredRoute } from '../app.js'
 
 /** Start a dashboard the way the daemon does (D3), with only the parts a test cares about overridden. */
 function dashboard(over: Partial<DashboardOptions> = {}): Promise<Dashboard> {
@@ -251,8 +251,8 @@ test('isExpectedHost: only a loopback Host passes (DNS rebinding)', () => {
 // another origin calls a module on, a browser extension's calls, say.
 test("a module's route answers its path and every path below it, after the dashboard's own, while the module is on (#2394)", async () => {
   const bundle = await fakeBundle()
-  const answering = (name: string): AppRoute['handle'] => (req, res) => void res.writeHead(200, { 'content-type': 'text/plain' }).end(`${name} ${req.url}`)
-  let routes: AppRoute[] = [
+  const answering = (name: string): AnsweredRoute['handle'] => (req, res) => void res.writeHead(200, { 'content-type': 'text/plain' }).end(`${name} ${req.url}`)
+  let routes: AnsweredRoute[] = [
     { path: '/_bridge', handle: answering('bridge') },
     { path: '/_rpc', handle: answering('copycat') },
   ]
@@ -275,8 +275,8 @@ test("a module's route answers its path and every path below it, after the dashb
 
 test("a module's route answers this dashboard's own pages only, unless it checks its callers itself", async () => {
   const bundle = await fakeBundle()
-  const answered: AppRoute['handle'] = (_req, res) => void res.writeHead(200, { 'content-type': 'text/plain' }).end('answered')
-  const routes: AppRoute[] = [
+  const answered: AnsweredRoute['handle'] = (_req, res) => void res.writeHead(200, { 'content-type': 'text/plain' }).end('answered')
+  const routes: AnsweredRoute[] = [
     { path: '/_images', handle: answered },
     { path: '/_bridge', handle: answered, callers: 'own' },
   ]

@@ -35,10 +35,11 @@ test('usage errors exit 2 with what was wrong on stderr and nothing on stdout; o
       assert.equal(bad.out, undefined)
       assert.match(bad.err, argv.length ? /\nRun `agent-runner --help` for usage\.$/ : /^usage: agent-runner/)
     }
+    // Started by no OpenAgent, there are no modules to run with: refused, before anything is written.
+    const byHand = await run(repo, 'run', 'Read the docs', '--driver', 'codex')
+    assert.equal(byHand.code, 1)
+    assert.match(byHand.err, /no distribution was handed down to this process/)
     // A driver the distribution has no coding agent for, and a driver named for a run that already has one.
-    const noAgents = await run(repo, 'run', 'Read the docs', '--driver', 'codex')
-    assert.equal(noAgents.code, 2)
-    assert.match(noAgents.err, /No coding agent was handed down to this process/)
     const handBack = await handDownAgents(elsewhere)
     try {
       const unknown = await run(repo, 'run', 'Read the docs', '--driver', 'pi')

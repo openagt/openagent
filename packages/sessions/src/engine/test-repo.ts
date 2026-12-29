@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { strict as assert } from 'node:assert'
@@ -16,27 +16,6 @@ export const git = nodeGitRunner()
 
 /** How many distributions this process's tests handed down: each is a file of its own, since a distribution is read once per file. */
 let handedDown = 0
-
-/**
- * Hand down to this process a distribution of the packages in `packages`, by name, each the folder
- * given, installed under `dir`'s `node_modules`: as OpenAgent hands its own down to a run's
- * process. Answers what hands back the distribution handed down before.
- */
-export async function handDownDistribution(dir: string, packages: Record<string, string>): Promise<() => void> {
-  for (const [name, from] of Object.entries(packages)) {
-    const at = join(dir, 'node_modules', name)
-    await mkdir(dirname(at), { recursive: true })
-    await symlink(from, at)
-  }
-  const file = join(dir, `distribution-${++handedDown}.mjs`)
-  await writeFile(file, `export default ${JSON.stringify(Object.keys(packages).map(name => ({ package: name })))}\n`)
-  const before = process.env[DISTRIBUTION_ENV]
-  process.env[DISTRIBUTION_ENV] = file
-  return () => {
-    if (before === undefined) delete process.env[DISTRIBUTION_ENV]
-    else process.env[DISTRIBUTION_ENV] = before
-  }
-}
 
 /**
  * Hand down to this process a distribution whose one module brings coding agents of Claude Code's

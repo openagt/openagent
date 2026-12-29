@@ -11,6 +11,7 @@ import { addAutomation, editAutomation, removeAutomation, shownAutomation, whyRe
 import { tryCheck } from './check.js'
 import type { NewAutomation } from './automation-file.js'
 import { lineContext, writeLine } from './write-line.js'
+import { pluginsHere } from './picks.js'
 
 /**
  * The command line: JSON on stdout, one line for a person on stderr, and the exit code says how
@@ -191,7 +192,7 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
     if (!isAgent(agent)) throw new UsageError(`--agent is one of ${AGENTS.join(', ')}`)
     const repo = await project(io.cwd, git)
     // None of the person's own setup: the session answers in words, and what it would load is only cost.
-    const driver = driverFor(await codingAgent(agent), 'write-line', { memory: false, connectors: false, skills: false })
+    const driver = driverFor(await codingAgent(await pluginsHere(), agent), 'write-line', { memory: false, connectors: false, skills: false })
     const written = await writeLine(driver, words, await lineContext(repo, git))
     if ('failed' in written) throw new Refused({ ok: false, reason: 'not-written', detail: written.failed }, `the line was not written: ${written.failed}`)
     return { ok: true, ...written }
