@@ -8,7 +8,7 @@ import { keptRead } from '../dashboard/kept-reads.js'
 import type { ProjectionRead, ProjectSummary } from '../dashboard/projects.js'
 import { buildActivity, type Activity } from '../dashboard/activity.js'
 import { buildDashboard, type DashboardData } from '../dashboard/dashboard.js'
-import { contextProject, contextProjects, contextSessions, resolveProjectPath } from './context.js'
+import { contextProject, contextProjects, contextRuns, resolveProjectPath, type DashboardContext } from './context.js'
 import { callerNow } from '@openagt/team'
 import type { ProjectRef } from '@openagt/plugins'
 import { markOtherHost, withPrStates } from '../dashboard/run-rows.js'
@@ -26,9 +26,9 @@ async function withProjects<T>(build: (projects: ProjectSummary[]) => Promise<T>
 }
 
 /** One session of a project, whole, as its page shows it; null for one that is not there. */
-export async function onRun(projectId: string, agentId: string): Promise<AgentMeta | null> {
+export async function onRun(ctx: DashboardContext, projectId: string, agentId: string): Promise<AgentMeta | null> {
   const at = isRunId(agentId) ? await contextProject(projectId) : undefined
-  const run = at && (await readRun(contextSessions(), at.project, agentId))
+  const run = at && (await readRun(ctx.sessions, at.project, agentId))
   if (!run) return null
   const [row] = withPrStates([markOtherHost(run)])
   if (at.project) return row!
@@ -40,26 +40,26 @@ export async function onRun(projectId: string, agentId: string): Promise<AgentMe
  * run as it stands now, the moment it starts, and every recorded one, with what the modules read
  * of each marked on it. The sessions with no project are a project of their own here.
  */
-async function projectRuns(projectId: string): Promise<AgentMeta[]> {
-  if (projectId === SESSIONS_ID) return sessionRows()
+async function projectRuns(ctx: DashboardContext, projectId: string): Promise<AgentMeta[]> {
+  if (projectId === SESSIONS_ID) return sessionRows(ctx)
   const at = await contextProject(projectId)
   const cwd = await resolveProjectPath(projectId)
-  const [own, sessions] = await Promise.all([at && cwd ? runRows(at.project) : [], sessionRows().catch((): AgentMeta[] => [])])
+  const [own, sessions] = await Promise.all([at && cwd ? runRows(ctx, at.project) : [], sessionRows(ctx).catch((): AgentMeta[] => [])])
   // A session with no project that has a copy of this one is listed here too.
   return [...own, ...sessions.filter(agent => agent.under?.some(project => project.id === projectId))]
 }
 
 /** The sessions with no project, as their list shows them, each with the projects it is listed under. */
-async function sessionRows(): Promise<AgentMeta[]> {
+async function sessionRows(ctx: DashboardContext): Promise<AgentMeta[]> {
   const home = await resolveProjectPath(SESSIONS_ID)
   if (!home) return []
-  const [rows, projects] = await Promise.all([runRows(undefined), contextProjects().list().catch(() => [])])
+  const [rows, projects] = await Promise.all([runRows(ctx, undefined), contextProjects().list().catch(() => [])])
   return withProjectsUnder(rows, projects)
 }
 
 /** A project's runs as its list shows them, marked with what the modules read of them. */
-async function runRows(project: ProjectRef | undefined): Promise<AgentMeta[]> {
-  return withPrStates((await readRuns(contextSessions(), project)).map(agent => markOtherHost(agent)))
+async function runRows(ctx: DashboardContext, project: ProjectRef | undefined): Promise<AgentMeta[]> {
+  return withPrStates((await readRuns(ctx.sessions, project)).map(agent => markOtherHost(agent)))
 }
 
 /**
@@ -67,14 +67,14 @@ async function runRows(project: ProjectRef | undefined): Promise<AgentMeta[]> {
  * shows a few of the hundreds a project keeps, and each run in the few fields a module reads, so
  * what the page reads for it is that much smaller.
  */
-export async function onModuleAgents(projectId: string, wanted: ModuleAgentsWanted = {}): Promise<ModuleAgent[]> {
-  return moduleAgents(await projectRuns(projectId), wanted)
+export async function onModuleAgents(ctx: DashboardContext, projectId: string, wanted: ModuleAgentsWanted = {}): Promise<ModuleAgent[]> {
+  return moduleAgents(await projectRuns(ctx, projectId), wanted)
 }
 
 /** The cross-project Overview (#437): what is running now, and recent projects. */
-export function onOverview(): Promise<Overview> {
+export function onOverview(ctx: DashboardContext): Promise<Overview> {
   // A page's first read: the last answer stands in while a slow one is read (kept-reads.ts).
-  return keptRead(`onOverview:${callerNow()?.login ?? ''}`, () => withProjects(projects => buildOverview(projects, { sessions: sessionRows })))
+  return keptRead(`onOverview:${callerNow()?.login ?? ''}`, () => withProjects(projects => buildOverview(projects, { agents: project => contextRuns(ctx, project), sessions: () => sessionRows(ctx) })))
 }
 
 /**
@@ -87,10 +87,10 @@ export function onOverview(): Promise<Overview> {
  * empty because the git host was unreachable is not a baseline — taking it for one announces the whole
  * backlog the moment the git host answers.
  */
-export function onWaiting(): Promise<ProjectionRead<Waiting>> {
+export function onWaiting(ctx: DashboardContext): Promise<ProjectionRead<Waiting>> {
   // A page's first read: the last answer stands in while a slow one is read (kept-reads.ts). Each person's own: who waits is said by whom it is for.
   return keptRead(`onWaiting:${callerNow()?.login ?? ''}`, () =>
-    withProjects(async projects => buildWaiting(projects, {}, await resolveProjectPath(SESSIONS_ID).catch(() => undefined))),
+    withProjects(async projects => buildWaiting(projects, { agents: project => contextRuns(ctx, project), questions: (project, id) => ctx.sessions.questions({ id, ...(project ? { project: { id: project.id, dir: project.path } } : {}) }) }, await resolveProjectPath(SESSIONS_ID).catch(() => undefined))),
   )
 }
 
@@ -98,15 +98,15 @@ export function onWaiting(): Promise<ProjectionRead<Waiting>> {
  * The cross-project "New activity" feed (#627): recent run started/finished transitions, newest
  * first, with the projects that were read whole beside them (#1625) — see {@link onWaiting}.
  */
-export async function onActivity(): Promise<ProjectionRead<Activity>> {
-  return withProjects(projects => buildActivity(projects, { readAgents: project => readRuns(contextSessions(), { id: project.id, name: project.name, dir: project.path }) }))
+export async function onActivity(ctx: DashboardContext): Promise<ProjectionRead<Activity>> {
+  return withProjects(projects => buildActivity(projects, { readAgents: project => contextRuns(ctx, project) }))
 }
 
 /** The Overview dashboard page (#471): the {@link onOverview} rollup, and how many projects there are. */
-export async function onDashboard(): Promise<DashboardData> {
+export async function onDashboard(ctx: DashboardContext): Promise<DashboardData> {
   const projects = await contextProjects().list().catch(() => [])
   const of = projects.map(project => project.path).join('\n')
-  const building = (buildingDashboard ??= buildDashboard(projects, { sessions: sessionRows })
+  const building = (buildingDashboard ??= buildDashboard(projects, { agents: project => contextRuns(ctx, project), sessions: () => sessionRows(ctx) })
     .then(view => ((lastDashboard = { of, view }), view))
     .finally(() => (buildingDashboard = undefined)))
   if (lastDashboard?.of !== of) return building

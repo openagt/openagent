@@ -1,4 +1,4 @@
-import { contextProjects, resolveProjectPath } from './context.js'
+import { contextProjects, resolveProjectPath, type DashboardContext } from './context.js'
 import { SESSIONS_ID } from '../project-address.js'
 import { findProjectModule, readComputerModules, readProjectModules, runModuleCommand as runCommand, type ModuleCommandResult } from '../project-modules.js'
 import { broughtModuleUrl, computerModuleUrl, moduleUrl, versionedModuleUrl } from '../dashboard/module-serve.js'
@@ -78,7 +78,7 @@ function readsOfModule(module: { server?: string }): Promise<string[]> {
  *
  * `input` is what the command reads on standard input: a whole file an action writes, a ticket say.
  */
-export async function runModuleCommand(projectId: string, pkg: string, args: string[], command?: string | null, input?: string | null): Promise<ModuleCommandResult> {
+export async function runModuleCommand(_ctx: DashboardContext, projectId: string, pkg: string, args: string[], command?: string | null, input?: string | null): Promise<ModuleCommandResult> {
   const root = await resolveProjectPath(projectId)
   if (!root) return { ok: false, error: 'unknown project' }
   if (!Array.isArray(args)) return { ok: false, error: 'arguments must be a list' }

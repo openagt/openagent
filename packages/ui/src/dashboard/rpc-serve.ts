@@ -2,7 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { TLSSocket } from 'node:tls'
 import { hostnameFromHostHeader, isLoopbackHost } from '../loopback-host.js'
 import { certificateNames } from '@openagt/local-data/secure-address'
-import { setDashboardContext, type DashboardContext } from '../dashboard-rpc/context.js'
+import type { DashboardContext } from '../dashboard-rpc/context.js'
 import { RPC_HANDLERS, callRpc } from '../dashboard-rpc/index.js'
 import { followRunsChanged } from '../dashboard-rpc/runs-changed.js'
 import { callModule } from '../dashboard-rpc/module-calls.js'
@@ -114,7 +114,7 @@ function sendJson(req: IncomingMessage, res: ServerResponse, status: number, bod
  * until it goes away: it reads them again at once. A
  * comment line now and then keeps whatever passes the page's request on from taking it for idle.
  */
-function serveChangesStream(req: IncomingMessage, res: ServerResponse): void {
+function serveChangesStream(ctx: DashboardContext, req: IncomingMessage, res: ServerResponse): void {
   res.writeHead(200, {
     'content-type': 'text/event-stream',
     'cache-control': 'no-store',
@@ -123,7 +123,7 @@ function serveChangesStream(req: IncomingMessage, res: ServerResponse): void {
   })
   // Said at once: the page knows it is told from here on.
   res.write(': listening\n\n')
-  const stop = followRunsChanged(change => void res.write(`data: ${JSON.stringify(change)}\n\n`))
+  const stop = followRunsChanged(ctx.runsWatch, change => void res.write(`data: ${JSON.stringify(change)}\n\n`))
   const alive = setInterval(() => void res.write(': still\n\n'), STREAM_ALIVE_MS)
   const finish = (): void => {
     clearInterval(alive)
@@ -142,12 +142,12 @@ function isCall(name: string): boolean {
 }
 
 /** What the call `name` answers with `args`, as the status and body of a request of its own: its return value, or why there is none. */
-async function answer(name: string, args: unknown[]): Promise<{ status: number; body: { ret?: unknown; error?: string } }> {
+async function answer(ctx: DashboardContext, name: string, args: unknown[]): Promise<{ status: number; body: { ret?: unknown; error?: string } }> {
   const moduleCall = moduleCallOf(name)
   if (!moduleCall && !RPC_HANDLERS[name]) return { status: 404, body: { error: `no such RPC: ${name}` } }
   try {
     // A module's function, with the module and the function the path says, in the project sent first.
-    const ret = moduleCall ? await callModule(args[0] as string | null, moduleCall.pkg, moduleCall.name, args[1]) : await callRpc(name, args)
+    const ret = moduleCall ? await callModule(ctx, args[0] as string | null, moduleCall.pkg, moduleCall.name, args[1]) : await callRpc(ctx, name, args)
     return { status: 200, body: { ret } }
   } catch (err) {
     // An RPC that throws is a failed call, not a dead daemon: answered, and the daemon stays up.
@@ -161,7 +161,7 @@ async function answer(name: string, args: unknown[]): Promise<{ status: number; 
  * gzipped for a browser that takes it and flushed line by line, so the page has each answer as soon
  * as one sent alone would have come.
  */
-async function serveBatch(req: IncomingMessage, res: ServerResponse): Promise<void> {
+async function serveBatch(ctx: DashboardContext, req: IncomingMessage, res: ServerResponse): Promise<void> {
   if (!isJsonRequest(req)) return sendJson(req, res, 415, { error: 'a call is sent as application/json' })
   const sent = JSON.parse((await readBody(req)) || '[]') as unknown
   const calls = Array.isArray(sent) ? sent : []
@@ -189,7 +189,7 @@ async function serveBatch(req: IncomingMessage, res: ServerResponse): Promise<vo
   const asked = performance.now()
   await Promise.all(
     calls.map(async ([name, args], at) => {
-      const { status, body } = await answer(name, args)
+      const { status, body } = await answer(ctx, name, args)
       write(batchLine({ at, status, ms: Math.round(performance.now() - asked), body: JSON.stringify(body) }))
     }),
   )
@@ -201,8 +201,8 @@ async function serveBatch(req: IncomingMessage, res: ServerResponse): Promise<vo
  * Mount the dashboard's RPC surface (#405) on the daemon's `node:http` server: `POST /_rpc/<name>`
  * for the calls, `POST /_rpc/<module>/<name>` for a module's functions (`@openagt/ui/rpc`), sent
  * `[projectId, input]`, `GET /_rpc/changes` for when to
- * read the runs again. It runs in the daemon process, and acts through the wired
- * {@link DashboardContext}.
+ * read the runs again. It runs in the daemon process, and acts through
+ * `context`.
  *
  * Cross-origin POSTs are rejected (CSRF: a page on evil.com must not steer or start a session), as
  * are requests carrying someone else's `Host` (DNS rebinding: the same page must not reach us by
@@ -214,7 +214,6 @@ async function serveBatch(req: IncomingMessage, res: ServerResponse): Promise<vo
  * per request. What it bought over this was type-safety across a package boundary that A7 removed.
  */
 export function makeRpcMount(context: DashboardContext): (req: IncomingMessage, res: ServerResponse) => Promise<boolean> {
-  setDashboardContext(context)
   return async (req, res) => {
     // A fixed base, like every other request parse here: only the path and the query are read,
     // and a request carrying an empty or malformed `Host` made this throw — outside the handler's
@@ -235,11 +234,11 @@ export function makeRpcMount(context: DashboardContext): (req: IncomingMessage, 
     const name = url.pathname.slice(RPC_PREFIX.length + 1)
     try {
       if (req.method === 'GET' && name === 'changes') {
-        serveChangesStream(req, res)
+        serveChangesStream(context, req, res)
         return true
       }
       if (req.method === 'POST' && name === RPC_BATCH) {
-        await serveBatch(req, res)
+        await serveBatch(context, req, res)
         return true
       }
       if (req.method !== 'POST' || !isCall(name)) {
@@ -256,7 +255,7 @@ export function makeRpcMount(context: DashboardContext): (req: IncomingMessage, 
         await sendJson(req, res, 400, { error: 'the request body must be a JSON array of arguments' })
         return true
       }
-      const { status, body } = await answer(name, args)
+      const { status, body } = await answer(context, name, args)
       await sendJson(req, res, status, body)
     } catch (err) {
       // An RPC that throws is a failed call, not a dead daemon: answer it and stay up. Without

@@ -5,7 +5,7 @@ import type { StartedInResult } from './dashboard/types.js'
 import { errorMessage } from './error-message.js'
 import { listProjects } from './distribution-app.js'
 import { projectAddresses, SESSIONS_ID } from './project-address.js'
-import type { Sessions } from './sessions.js'
+import type { LocalSessions } from '@openagt/sessions'
 
 /**
  * What the daemon does for a project (#393): find the project the folder `openagent` was typed in
@@ -19,7 +19,7 @@ export interface ProjectRuntimeOptions {
   /** Env for the registry lookups (#393). */
   env: NodeJS.ProcessEnv
   /** This computer's sessions. */
-  sessions: Pick<Sessions, 'screen'>
+  sessions: Pick<LocalSessions, 'screen'>
   /** What makes the folder `openagent` was typed in a project: the distribution's modules (`ui.lifecycle`). */
   folderGiven?: App['folderGiven']
 }

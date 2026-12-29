@@ -10,10 +10,12 @@ import { distributionApp } from './distribution-app.js'
 import { readCallersWith, teamPath } from '@openagt/team'
 import { sessionsHome } from '@openagt/local-data'
 import type { Plugins } from '@openagt/plugins'
-import type { Sessions } from './sessions.js'
+import type { LocalSessions } from '@openagt/sessions'
 import { readSecureAddress, SECURE_PORT, type SecureAddress } from '@openagt/local-data/secure-address'
 import type { StartedProject } from './dashboard/types.js'
 import { pageCallers, teamGate } from './team/team-gate.js'
+import type { DashboardContext } from './dashboard-rpc/context.js'
+import { watchRuns } from './dashboard/runs-watch.js'
 import { readAhead } from './dashboard-rpc/read-ahead.js'
 import { teamPreferencesStore } from './team/preferences.js'
 import { currentCaller } from './team/caller.js'
@@ -56,7 +58,7 @@ export interface DaemonState {
 /** Options for {@link runDaemon}. */
 export interface RunDaemonOptions {
   /** Open this computer's sessions, which the dashboard reads, with the app's plugins. */
-  sessions: (plugins: Plugins) => Sessions | Promise<Sessions>
+  sessions: (plugins: Plugins) => LocalSessions | Promise<LocalSessions>
   /** Port to bind. Default {@link DEFAULT_DAEMON_PORT}; pass `0` for an ephemeral port. */
   port?: number
   /** Shut the daemon down when this aborts (in addition to SIGINT/SIGTERM). For tests. */
@@ -109,10 +111,11 @@ export async function runDaemon(opts: RunDaemonOptions): Promise<DaemonEnd> {
   // What the daemon does for a project lives in the runtime, so this body stays about the daemon's own lifecycle.
   const app = opts.app ?? (await distributionApp(env))
   const sessions = await opts.sessions(app.plugins)
+  app.opened(sessions)
   // The folder `openagent` was typed in is made a project by the modules (`ui.lifecycle`): `projects-ui`'s.
   const runtime = createProjectRuntime({ env, sessions, folderGiven: folder => app.folderGiven(folder) })
   // The daemon serves the built dashboard bundle (#405/#426). The runtime's RPCs reach the browser through the
-  // dashboard context the mount is wired with. A missing bundle (a broken install) surfaces as a
+  // context the mount is given. A missing bundle (a broken install) surfaces as a
   // 503 from the server.
   const clientBundleDir = await resolveDashboardBundle()
   // A secure address that cannot be read is said, and the dashboard comes up on its plain one.
@@ -124,17 +127,19 @@ export async function runDaemon(opts: RunDaemonOptions): Promise<DaemonEnd> {
   const restart = new AbortController()
   const openAgentUpdate = updaterOf(env, opts.updates, () => restart.abort())
   const team = teamStore(teamPath(env))
+  const context: DashboardContext = {
+    startedIn: runtime.onStartedIn,
+    sessions,
+    runsWatch: watchRuns(sessions),
+    // Each person's own, on a machine shared by a team (team/preferences.ts).
+    preferences: teamPreferencesStore(env),
+    openAgentUpdate,
+    // What a project's page and row say of it beside its runs: the modules on in it say what needs setting up.
+    projectState: projectStateReader({ app: async () => app }),
+  }
   const dashboard: Dashboard = await startDashboard({
     port,
-    context: {
-      startedIn: runtime.onStartedIn,
-      sessions,
-      // Each person's own, on a machine shared by a team (team/preferences.ts).
-      preferences: teamPreferencesStore(env),
-      openAgentUpdate,
-      // What a project's page and row say of it beside its runs: the modules on in it say what needs setting up.
-      projectState: projectStateReader({ app: async () => app }),
-    },
+    context,
     screen: runtime.screenOf,
     // Team mode (a machine shared by a team): off until its owner turns it on in Settings › Team.
     team: teamGate(team, githubSignIn()),
@@ -159,7 +164,7 @@ export async function runDaemon(opts: RunDaemonOptions): Promise<DaemonEnd> {
 
   // What a page asks first is read now, for each person who may open one: the first page after a
   // start, and so after every update, finds it read (`read-ahead.ts`). Not waited for.
-  void pageCallers(team).then(readAhead, () => undefined)
+  void pageCallers(team).then(people => readAhead(context, people), () => undefined)
 
   // The folder the caller named comes first, so its page opens before the modules start their
   // work: adding it tells the modules on in it (`projectAdded`).

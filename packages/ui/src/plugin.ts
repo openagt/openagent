@@ -4,7 +4,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { PackagePlugins, ProjectRef, Settings } from '@openagt/plugins'
 import type { ProjectCleanup, ProjectRemoval } from '@openagt/projects'
 import type { PullRequestRead } from '@openagt/github'
-import type { RunOptions, RunQuestion, RunSummary } from '@openagt/sessions'
+import type { LocalSessions, RunOptions, RunQuestion, RunSummary } from '@openagt/sessions'
 
 /**
  * What a plugin gives ui (#3220): `defineModule<UiPlugin>({ ..., ui: { attention } })`. The dashboard calls
@@ -42,6 +42,8 @@ export interface AppContext {
   readonly url?: string
   /** The modules on, for a package to call the functions they give it. */
   readonly plugins: PackagePlugins
+  /** This computer's sessions, those of every project: started, steered and read through these. */
+  readonly sessions: LocalSessions
   /**
    * The runs of `project`, or with none the sessions with no project's: a working run as it stands
    * now. Throws where they cannot be listed, so "no runs" is never a guess.

@@ -4,7 +4,6 @@ import type { RunQuestion } from '@openagt/sessions'
 import type { App, Attention } from '../app.js'
 import type { WaitingRun } from '../plugin.js'
 import type { AgentMeta } from '../store/index.js'
-import { contextRuns, contextSessions } from '../dashboard-rpc/context.js'
 import type { ProjectSummary, ProjectionRead } from './projects.js'
 import { pullRequestsRead } from './pr-states.js'
 import { waitingKey } from './keys.js'
@@ -36,10 +35,10 @@ export interface Waiting extends Attention {
 
 /** Injectable seam so {@link buildWaiting} is unit-testable off disk. */
 export interface WaitingDeps {
-  /** A project's runs, or with none the sessions with no project's, as their hosts say them (default {@link contextRuns}): the runs the modules are asked about (#636). */
-  agents?: (project: ProjectSummary | undefined) => Promise<AgentMeta[]>
-  /** The questions a waiting run still waits on (default: as this computer's sessions say them). */
-  questions?: (project: ProjectSummary | undefined, agentId: string) => Promise<RunQuestion[]>
+  /** A project's runs, or with none the sessions with no project's, as their hosts say them: the runs the modules are asked about (#636). */
+  agents: (project: ProjectSummary | undefined) => Promise<AgentMeta[]>
+  /** The questions a waiting run still waits on. */
+  questions: (project: ProjectSummary | undefined, agentId: string) => Promise<RunQuestion[]>
   /** The modules whose `ui.attention` is asked (default the distribution's). */
   app?: () => Promise<Pick<App, 'attention'>>
   /** Who the list is read for (default {@link callerNow}): none on a machine of one person. */
@@ -55,7 +54,7 @@ export interface WaitingDeps {
  * whole backlog announce itself as new the moment it came back. The lists ignore this; the
  * notification watcher is the caller that cannot.
  */
-export async function buildWaiting(projects: ProjectSummary[], deps: WaitingDeps = {}, sessions?: string): Promise<ProjectionRead<Waiting>> {
+export async function buildWaiting(projects: ProjectSummary[], deps: WaitingDeps, sessions?: string): Promise<ProjectionRead<Waiting>> {
   // Every project at once, and each one's sources at once: what a module reads may be a git host's,
   // and asking them one project after the other kept the list waiting seconds.
   const app = await (deps.app ?? distributionApp)()
@@ -110,7 +109,7 @@ async function projectWaiting(project: ProjectSummary, deps: WaitingDeps, app: P
   }
   const inProject = { projectId: project.id, projectName: project.name }
   // The project's runs, read once for every source that asks.
-  const runsRead = (deps.agents ?? contextRuns)(project).catch(() => undefined)
+  const runsRead = deps.agents(project).catch(() => undefined)
   const [recorded, modules] = await Promise.all([runsRead, modulesWaiting(project, app, () => waitingRuns(project, runsRead, deps.questions))])
   if (!modules.whole) unread()
   const whose = whoseWords(recorded ?? [], (deps.caller ?? callerNow)())
@@ -125,7 +124,7 @@ async function projectWaiting(project: ProjectSummary, deps: WaitingDeps, app: P
  * said they waited: not "Waiting on human", not its count, not a notification.
  */
 async function sessionsWaiting(home: string, projects: readonly ProjectSummary[], deps: WaitingDeps, app: Pick<App, 'attention'>): Promise<{ id: string; items: Waiting[]; whole: boolean }> {
-  const live = (deps.agents ?? contextRuns)(undefined).catch(() => undefined)
+  const live = deps.agents(undefined).catch(() => undefined)
   const sessions = { id: SESSIONS_ID, name: 'the sessions with no project', path: home }
   const modules = await modulesWaiting(undefined, app, () => waitingRuns(undefined, live, deps.questions, sessions.name))
   // A session that has a copy of a project waits in that project's list too.
@@ -181,16 +180,11 @@ async function modulesWaiting(project: ProjectSummary | undefined, app: Pick<App
   }
 }
 
-/** The questions one run still waits on, as this computer's sessions say them. */
-function questionsOf(project: ProjectSummary | undefined, agentId: string): Promise<RunQuestion[]> {
-  return contextSessions().questions({ id: agentId, ...(project ? { project: { id: project.id, dir: project.path } } : {}) })
-}
-
 /**
  * The project's runs that ended waiting, newest first, each with the questions it still waits on
  * (#636). A run whose questions cannot be read waits on none it can be asked. Throws when the runs could not be read at all.
  */
-async function waitingRuns(project: ProjectSummary | undefined, read: Promise<AgentMeta[] | undefined>, questions: NonNullable<WaitingDeps['questions']> = questionsOf, name: string = project?.name ?? ''): Promise<WaitingRun[]> {
+async function waitingRuns(project: ProjectSummary | undefined, read: Promise<AgentMeta[] | undefined>, questions: WaitingDeps['questions'], name: string = project?.name ?? ''): Promise<WaitingRun[]> {
   const runs = await read
   if (runs === undefined) throw new Error(`the runs of ${name} could not be read`)
   const waiting = runs.filter(meta => meta.status === 'waiting').sort((a, b) => b.startedAt.localeCompare(a.startedAt))

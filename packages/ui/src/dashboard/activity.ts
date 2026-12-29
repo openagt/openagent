@@ -1,5 +1,4 @@
 import type { AgentMeta, AgentStatus } from '../store/index.js'
-import { contextRuns } from '../dashboard-rpc/context.js'
 import type { ProjectSummary, ProjectionRead } from './projects.js'
 
 // The "New activity" feed (#627): the cross-project stream of run lifecycle transitions that
@@ -36,8 +35,8 @@ export interface Activity {
 
 /** Injectable seam so {@link buildActivity} is unit-testable off disk. */
 export interface ActivityDeps {
-  /** A project's runs, live prepended to the archived history, newest-first: off its folder by default, as its computer says them for another computer's. */
-  readAgents?: (project: ProjectSummary) => Promise<AgentMeta[]>
+  /** A project's runs, live prepended to the archived history, newest-first. */
+  readAgents: (project: ProjectSummary) => Promise<AgentMeta[]>
 }
 
 /** Map one agent to its current activity item: `started` while running, else `finished`. */
@@ -68,9 +67,9 @@ function activityFor(project: ProjectSummary, agent: AgentMeta): Activity {
  */
 export async function buildActivity(
   projects: ProjectSummary[],
-  deps: ActivityDeps = {},
+  deps: ActivityDeps,
 ): Promise<ProjectionRead<Activity>> {
-  const readAgents = deps.readAgents ?? contextRuns
+  const readAgents = deps.readAgents
   const items: Activity[] = []
   const whole: string[] = []
   for (const project of projects) {

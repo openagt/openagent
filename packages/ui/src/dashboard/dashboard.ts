@@ -28,7 +28,7 @@ export type DashboardDeps = OverviewDeps
  * Build the Overview dashboard: the {@link buildOverview} rollup (working now) and how many projects
  * there are. Forgiving — a project whose state cannot be read simply contributes nothing.
  */
-export async function buildDashboard(projects: ProjectSummary[], deps: DashboardDeps = {}): Promise<DashboardData> {
+export async function buildDashboard(projects: ProjectSummary[], deps: DashboardDeps): Promise<DashboardData> {
   const overview = await buildOverview(projects, deps)
   return { totals: { projects: projects.length }, active: overview.active }
 }

@@ -2,7 +2,6 @@ import type { IncomingMessage } from 'node:http'
 import type { Duplex } from 'node:stream'
 import { WebSocketServer } from 'ws'
 import type { LiveRoom } from '../rpc.js'
-import { moduleLiveRoom } from '../dashboard-rpc/module-calls.js'
 import { liveRooms } from '../live/rooms.js'
 import { liveRoomAt, type LivePerson } from '../live/protocol.js'
 import { asCaller } from '../team/caller.js'
@@ -26,7 +25,7 @@ export interface LiveMount {
   close(): Promise<void>
 }
 
-export function makeLiveMount(team: TeamGate | undefined, roomOf: RoomOf = moduleLiveRoom): LiveMount {
+export function makeLiveMount(team: TeamGate | undefined, roomOf: RoomOf): LiveMount {
   const sockets = new WebSocketServer({ noServer: true, maxPayload: MESSAGE_MOST })
   const rooms = liveRooms()
   const refuse = (socket: Duplex, status: string): void => {

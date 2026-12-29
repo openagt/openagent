@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { listTestProject } from '../test-projects.js'
 import type { ProjectState } from '../project-state.js'
-import { provideTestContext } from './test-context.js'
+import { testDashboardContext } from './test-context.js'
 import { onProjects } from './projects.js'
 
 // Against the real registry, pointed at a temp $XDG_CONFIG_HOME so the user's own is never touched.
@@ -33,22 +33,22 @@ test('onProjects carries what each project’s state says: its errors, and nothi
   try {
     let state: ProjectState = { errors: [], notes: [] }
     const asked: string[] = []
-    provideTestContext({ projectState: async project => (asked.push(project.path), state) })
+    const ctx = testDashboardContext({ projectState: async project => (asked.push(project.path), state) })
 
-    const clean = await onProjects()
+    const clean = await onProjects(ctx)
     assert.equal(clean.length, 1)
     assert.equal('errors' in clean[0]!, false, 'a healthy project has no errors field at all')
     assert.deepEqual(asked, [dir], "each project's state is asked by its folder")
 
     const stranded = { id: 'github:unreachable', title: 'The remote is unreachable', message: 'origin could not be reached: permission denied', since: '2026-08-20T10:00:00.000Z' }
     state = { errors: [stranded], notes: [] }
-    const [listed] = await onProjects()
+    const [listed] = await onProjects(ctx)
     assert.deepEqual(listed?.errors, [stranded])
     assert.equal('notes' in listed!, false, 'a project nothing notes carries no notes field')
 
     const here = { id: 'projects:not-activated', words: 'Folder not on this disk' }
     state = { errors: [], notes: [here] }
-    assert.deepEqual((await onProjects())[0]?.notes, [here])
+    assert.deepEqual((await onProjects(ctx))[0]?.notes, [here])
   } finally {
     await restore()
   }

@@ -4,7 +4,6 @@ import { DISTRIBUTION_ENV, loadHandedDown, type ProjectRef, type Settings } from
 import { PROJECTS, type ProjectRecord } from '@openagt/projects'
 import { SESSIONS_ID } from './project-address.js'
 import type { RunRef } from '@openagt/sessions'
-import { contextSessions } from './dashboard-rpc/context.js'
 import { createApp, type App } from './app.js'
 
 /**
@@ -15,7 +14,7 @@ import { createApp, type App } from './app.js'
 async function loadApp(env: NodeJS.ProcessEnv): Promise<App> {
   const plugins = await loadHandedDown(env)
   if (!plugins) throw new Error(`the dashboard runs the modules of a distribution, and none was handed to it (${DISTRIBUTION_ENV}): start it with a distribution's openagent command, such as @openagt/dashboard's`)
-  return createApp(plugins, { projects: () => listedProjects(env), runs: project => contextSessions().list(project) })
+  return createApp(plugins, { projects: () => listedProjects(env) })
 }
 
 /** The projects on this computer's list, as `projects` keeps it (`PROJECTS`): read through the distribution's settings. */

@@ -1,5 +1,4 @@
 import type { AgentMeta, AgentStatus } from '../store/index.js'
-import { contextRuns } from '../dashboard-rpc/context.js'
 import { lastActivityOf, type ProjectSummary } from './projects.js'
 import { hostname } from 'node:os'
 import { SESSIONS_ID } from '../project-address.js'
@@ -51,8 +50,8 @@ const RECENT_LIMIT = 5
 
 /** Injectable readers so {@link buildOverview} is unit-testable off disk. */
 export interface OverviewDeps {
-  /** Every run of a project (default {@link contextRuns}). */
-  agents?: (project: ProjectSummary) => Promise<AgentMeta[]>
+  /** Every run of a project. */
+  agents: (project: ProjectSummary) => Promise<AgentMeta[]>
   /** This machine's hostname; `node:os` in production. */
   host?: string
   /** The sessions with no project, each with the projects it is listed under; none when absent. */
@@ -65,8 +64,8 @@ export interface OverviewDeps {
  * active projects (by their newest session, {@link lastActivityOf}). Forgiving — a project with no run
  * at work simply contributes nothing to `active`.
  */
-export async function buildOverview(projects: ProjectSummary[], deps: OverviewDeps = {}): Promise<Overview> {
-  const agents = deps.agents ?? contextRuns
+export async function buildOverview(projects: ProjectSummary[], deps: OverviewDeps): Promise<Overview> {
+  const agents = deps.agents
   const thisHost = deps.host ?? hostname()
 
   const active: ActiveAgent[] = []

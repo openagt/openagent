@@ -1,7 +1,8 @@
 import { readRuns, type AgentMeta } from '../store/index.js'
-import type { Sessions } from '../sessions.js'
+import type { LocalSessions } from '@openagt/sessions'
 import { SESSIONS_ID } from '../project-address.js'
 import { defaultProjectsProvider, type ProjectsProvider } from '../dashboard/projects.js'
+import type { RunsWatch } from '../dashboard/runs-watch.js'
 import type { PreferencesStore } from '../registry.js'
 import type { Updater } from '../update/updater.js'
 import type { ProjectStateReader } from '../project-state.js'
@@ -13,7 +14,7 @@ export type StartedInHandler = (folder: string) => StartedInResult | undefined |
 
 
 /**
- * What every RPC acts through.
+ * What every RPC acts through, its first parameter: the daemon's own, made once as it comes up.
  *
  * Every field is required (D3). These used to be optional because three hosts served this same
  * surface — the daemon, a per-session foreground dashboard, and a public relay — each wiring a
@@ -22,8 +23,10 @@ export type StartedInHandler = (folder: string) => StartedInResult | undefined |
  */
 export interface DashboardContext {
   startedIn: StartedInHandler
-  /** This computer's sessions, as the dashboard reads them, and a module's press says a line to one. */
-  sessions: Sessions
+  /** This computer's sessions, as the dashboard reads them, and as it hands them to its modules. */
+  sessions: LocalSessions
+  /** Those sessions, watched for the pages that list them. */
+  runsWatch: RunsWatch
   /** The user-preferences store (#410), over the registry file. */
   preferences: PreferencesStore
   /** OpenAgent's own update (#2452), from GitHub main or npm's releases as it is installed; null when it runs with no distribution. */
@@ -32,35 +35,8 @@ export interface DashboardContext {
   projectState: ProjectStateReader
 }
 
-/**
- * What the dashboard's RPCs act through: the daemon's own closures, set once when it comes up.
- *
- * A module-level value, not a per-request one. It used to ride Telefunc's request context, read
- * back through `getContext()` inside an AsyncLocalStorage — machinery for a per-caller context
- * that never varied per caller. Two rounds of simplification got it here: three hosts wired
- * different subsets, so every accessor returned `T | undefined` and every RPC branched on the
- * absent case (D3 left one host, which wires all of it); and the request scoping itself was only
- * ever carrying process-wide wiring (F3). What is left is what it always was — the daemon's
- * capabilities, set at boot.
- */
-let wired: DashboardContext | undefined
-
-/** Wire the dashboard's capabilities. The daemon calls this once at start-up; a test calls it per case. */
-export function setDashboardContext(context: DashboardContext): void {
-  wired = context
-}
-
-/**
- * Read one capability.
- *
- * Unwired is a bug rather than a degraded host, so it throws and names the field instead of
- * silently answering as if nothing were configured.
- */
-function fromContext<K extends keyof DashboardContext>(key: K): DashboardContext[K] {
-  const value = wired?.[key]
-  if (value === undefined) throw new Error(`the dashboard's RPC context has no ${String(key)}`)
-  return value
-}
+/** An RPC as whoever calls it sees it: without what it acts through, which the dashboard gives. */
+export type RpcCall<F extends (...args: never[]) => unknown> = (...args: Parameters<F> extends [unknown, ...infer A] ? A : []) => ReturnType<F>
 
 /** The projects every RPC resolves a project id against: the global registry. */
 export function contextProjects(): ProjectsProvider {
@@ -87,43 +63,16 @@ export async function contextProject(projectId: string): Promise<{ project: Proj
  * the project's folder. A run reads and writes inside its checkout, so anything addressed at a
  * run resolves here; once the checkout is gone, the project's own state is the sane thing to act on.
  */
-export async function resolveAgentPath(projectId: string, agentId?: string): Promise<string | undefined> {
+export async function resolveAgentPath({ sessions }: Pick<DashboardContext, 'sessions'>, projectId: string, agentId?: string): Promise<string | undefined> {
   const cwd = await resolveProjectPath(projectId)
   if (!cwd || !agentId) return cwd
   const at = await contextProject(projectId)
   if (!at) return cwd
-  const [run] = await contextSessions().list(at.project, { ids: [agentId] }).catch(() => [])
+  const [run] = await sessions.list(at.project, { ids: [agentId] }).catch(() => [])
   return run?.checkout ?? cwd
 }
 
 /** A listed project's runs, or with none the sessions with no project. */
-export function contextRuns(project: { id: string; name: string; path: string } | undefined): Promise<AgentMeta[]> {
-  return readRuns(contextSessions(), project ? { id: project.id, name: project.name, dir: project.path } : undefined)
+export function contextRuns({ sessions }: Pick<DashboardContext, 'sessions'>, project: { id: string; name: string; path: string } | undefined): Promise<AgentMeta[]> {
+  return readRuns(sessions, project ? { id: project.id, name: project.name, dir: project.path } : undefined)
 }
-
-/** This computer's sessions. */
-export function contextSessions(): Sessions {
-  return fromContext('sessions')
-}
-
-/** The user-preferences store (#410), over the registry file. */
-export function contextPreferences(): PreferencesStore {
-  return fromContext('preferences')
-}
-
-/** OpenAgent's own update; null when it runs with no distribution. */
-export function contextOpenAgentUpdate(): Updater | null {
-  return fromContext('openAgentUpdate')
-}
-
-/** What a project's page and row say of it beside its runs (#1500). */
-export function contextProjectState(): ProjectStateReader {
-  return fromContext('projectState')
-}
-
-
-/** Find or add the project a second `openagent` was started in (#2141), which only the daemon can do. */
-export function contextStartedIn(): DashboardContext['startedIn'] {
-  return fromContext('startedIn')
-}
-

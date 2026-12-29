@@ -3,6 +3,7 @@
 // `POST /_rpc/<name>`; the dashboard's `rpc/` modules are typed stubs against their signatures, so
 // a rename that misses one is a type error rather than a 404 at runtime.
 
+import type { DashboardContext } from './context.js'
 import { somethingChanged } from '../dashboard/kept-reads.js'
 import * as reads from './reads.js'
 import * as projects from './projects.js'
@@ -18,8 +19,8 @@ import * as attention from './attention.js'
 /** Every RPC, by name, as its module types it. */
 export const RPCS = { ...reads, ...projects, ...preferences, ...update, ...modules, ...person, ...plugins, ...attention }
 
-/** One RPC: called with whatever the browser sent, answering with whatever JSON.stringify keeps. */
-export type RpcHandler = (...args: never[]) => unknown
+/** One RPC: called with what it acts through, then whatever the browser sent, answering with whatever JSON.stringify keeps. */
+export type RpcHandler = (ctx: DashboardContext, ...args: never[]) => unknown
 
 /**
  * Every RPC the mount will answer, by name.
@@ -39,14 +40,14 @@ export const RPC_HANDLERS: Record<string, RpcHandler> = Object.assign(
 )
 
 /**
- * Call the RPC `name`. One that changes something, which is any but an `on…`: no answer read before it
+ * Call the RPC `name`, acting through `ctx`. One that changes something, which is any but an `on…`: no answer read before it
  * stands in for a fresh one, while it works nor after (`kept-reads.ts`).
  */
-export async function callRpc(name: string, args: unknown[]): Promise<unknown> {
+export async function callRpc(ctx: DashboardContext, name: string, args: unknown[]): Promise<unknown> {
   const changes = !/^on[A-Z]/.test(name)
   if (changes) somethingChanged()
   try {
-    return await RPC_HANDLERS[name]!(...(args as never[]))
+    return await RPC_HANDLERS[name]!(ctx, ...(args as never[]))
   } finally {
     if (changes) somethingChanged()
   }

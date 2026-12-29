@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { DISTRIBUTION_ENV, loadHandedDown } from '@openagt/plugins'
-import { type RunEvent, type LogWindow, findRun, sessionsHere } from '@openagt/sessions'
+import { type RunEvent, type LogWindow, findRun } from '@openagt/sessions'
 import { projectId } from '@openagt/projects'
 import type { Done, SessionStart, SessionStarted } from '@openagt/sessions-ui/server'
 import { worktreePath } from '@openagt/git-branches'
@@ -118,7 +118,8 @@ export async function makeWorld(): Promise<StoryWorld> {
   // The demo's distribution, as its openagent hands it down: the packages the dashboard reads.
   process.env[DISTRIBUTION_ENV] = fileURLToPath(new URL('./distribution.js', import.meta.url))
 
-  const rpc = dashboardCalls(scriptedSessions((await loadHandedDown())!))
+  const sessions = scriptedSessions((await loadHandedDown())!)
+  const rpc = dashboardCalls(sessions)
 
   const repos: string[] = []
   const tails: AgentTail[] = []
@@ -202,7 +203,7 @@ export async function makeWorld(): Promise<StoryWorld> {
       // their fs.watch signal was lost.
       const stop = new AbortController()
       void (async () => {
-        for await (const event of sessionsHere().events({ id: agentId, project: { id: project.id, dir: project.cwd } }, stop.signal)) if (event.kind !== 'stream-sync' && event.kind !== 'partial') events.push(event)
+        for await (const event of sessions.events({ id: agentId, project: { id: project.id, dir: project.cwd } }, stop.signal)) if (event.kind !== 'stream-sync' && event.kind !== 'partial') events.push(event)
       })()
       const tail = { events, stop: () => stop.abort() }
       tails.push(tail)

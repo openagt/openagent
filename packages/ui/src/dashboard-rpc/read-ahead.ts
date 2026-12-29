@@ -4,7 +4,7 @@ import { onAttention } from './attention.js'
 import { onModules } from './modules.js'
 import { onProjects } from './projects.js'
 import { onModuleAgents, onOverview, onWaiting } from './reads.js'
-import { contextProjects } from './context.js'
+import { contextProjects, type DashboardContext } from './context.js'
 
 // An OpenAgent just started has read nothing yet, and every update starts it again: the first page
 // then waited for all of it, 1.5 to 1.9 s on the daemon against 0.2 s once it was read (the pull
@@ -13,18 +13,18 @@ import { contextProjects } from './context.js'
 // their answers are kept (`kept-reads.ts`), and what is read beneath them is read.
 
 /** The reads of a page's first batch that are slow before anything was read, the slowest first: each took 0.3 to 1.5 s alone. */
-const FIRST_READS: readonly (() => Promise<unknown>)[] = [onWaiting, () => onAttention(null), onProjects, onModules, onOverview]
+const FIRST_READS: readonly ((ctx: DashboardContext) => Promise<unknown>)[] = [onWaiting, ctx => onAttention(ctx, null), onProjects, onModules, onOverview]
 
 /**
  * Ask what a page asks first, for each of `people` in turn, as their page will (none: the one
  * person of a machine no team shares). The first reads what all of them share; a read that fails
  * is the page's to ask again. Never throws.
  */
-export async function readAhead(people: readonly (TeamCaller | undefined)[]): Promise<void> {
-  for (const person of people) await asCaller(person, () => Promise.allSettled([...FIRST_READS.map(async read => read()), runsOfEachProject()]))
+export async function readAhead(ctx: DashboardContext, people: readonly (TeamCaller | undefined)[]): Promise<void> {
+  for (const person of people) await asCaller(person, () => Promise.allSettled([...FIRST_READS.map(async read => read(ctx)), runsOfEachProject(ctx)]))
 }
 
 /** Each project's runs: what a list of its sessions shows. */
-async function runsOfEachProject(): Promise<void> {
-  await Promise.allSettled((await contextProjects().list()).map(project => onModuleAgents(project.id)))
+async function runsOfEachProject(ctx: DashboardContext): Promise<void> {
+  await Promise.allSettled((await contextProjects().list()).map(project => onModuleAgents(ctx, project.id)))
 }

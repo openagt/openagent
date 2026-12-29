@@ -2,7 +2,7 @@ import { anyOwner } from '@openagt/team'
 import { distributionSettings } from '../distribution-app.js'
 import { currentCaller } from '../team/caller.js'
 import { UPDATE_AUTOMATICALLY } from '../update/auto-update.js'
-import { contextOpenAgentUpdate } from './context.js'
+import type { DashboardContext } from './context.js'
 import type { UpdateChange } from '../update/source.js'
 import type { OpenAgentUpdate, UpdateList, UpdateStep } from '../update/updater.js'
 
@@ -13,44 +13,44 @@ import type { OpenAgentUpdate, UpdateList, UpdateStep } from '../update/updater.
 // distribution, which has nothing to update.
 
 /** What it follows, what runs, and where an update stands. */
-export async function onOpenAgentUpdate(): Promise<OpenAgentUpdate | null> {
-  return (await contextOpenAgentUpdate()?.read()) ?? null
+export async function onOpenAgentUpdate(ctx: DashboardContext): Promise<OpenAgentUpdate | null> {
+  return (await ctx.openAgentUpdate?.read()) ?? null
 }
 
 /**
  * Look at the newest without making it ready, for Settings as it opens and its Check again: whether
  * what runs is up to date, or a newer one is out. Anyone who may see the dashboard asks it: it only looks.
  */
-export async function checkOpenAgentUpdate(): Promise<OpenAgentUpdate | null> {
-  const update = contextOpenAgentUpdate()
+export async function checkOpenAgentUpdate(ctx: DashboardContext): Promise<OpenAgentUpdate | null> {
+  const update = ctx.openAgentUpdate
   if (!update) return null
   await update.check()
   return update.read()
 }
 
 /** What Settings lists: what is coming in the update out, else the last updates up to what runs. */
-export async function onUpdateList(): Promise<UpdateList | null> {
-  return (await contextOpenAgentUpdate()?.list()) ?? null
+export async function onUpdateList(ctx: DashboardContext): Promise<UpdateList | null> {
+  return (await ctx.openAgentUpdate?.list()) ?? null
 }
 
 /** The updates from `from` to `to`, for "What changed" on the gear. */
-export async function updateChanges(from: string, to: string): Promise<UpdateChange[] | null> {
-  return (await contextOpenAgentUpdate()?.changes(String(from), String(to))) ?? null
+export async function updateChanges(ctx: DashboardContext, from: string, to: string): Promise<UpdateChange[] | null> {
+  return (await ctx.openAgentUpdate?.changes(String(from), String(to))) ?? null
 }
 
 /** Start an update unless one is under way, answered at once with its step. */
-export async function startOpenAgentUpdate(): Promise<UpdateStep | null> {
+export async function startOpenAgentUpdate(ctx: DashboardContext): Promise<UpdateStep | null> {
   ownerOnly()
-  const update = contextOpenAgentUpdate()
+  const update = ctx.openAgentUpdate
   if (!update) return null
   void update.update()
   return (await update.read()).state
 }
 
 /** A checkout follows `branch` of origin from now on, or main again, and updates to it at once: the machine owner's alone. Answered with the update's step. */
-export async function followUpdateBranch(branch: string): Promise<UpdateStep | null> {
+export async function followUpdateBranch(ctx: DashboardContext, branch: string): Promise<UpdateStep | null> {
   ownerOnly()
-  const update = contextOpenAgentUpdate()
+  const update = ctx.openAgentUpdate
   if (!update) return null
   await update.follow(String(branch).trim())
   void update.update()
@@ -58,13 +58,13 @@ export async function followUpdateBranch(branch: string): Promise<UpdateStep | n
 }
 
 /** Whether this machine updates OpenAgent by itself (`update/auto-update.ts`). */
-export async function onUpdateAutomatically(): Promise<boolean | null> {
-  if (!contextOpenAgentUpdate()) return null
+export async function onUpdateAutomatically(ctx: DashboardContext): Promise<boolean | null> {
+  if (!ctx.openAgentUpdate) return null
   return (await distributionSettings()).get(UPDATE_AUTOMATICALLY)
 }
 
 /** Switch updating automatically, the owners' alone. */
-export async function setUpdateAutomatically(on: boolean): Promise<void> {
+export async function setUpdateAutomatically(_ctx: DashboardContext, on: boolean): Promise<void> {
   ownerOnly()
   await (await distributionSettings()).set(UPDATE_AUTOMATICALLY, on === true)
 }

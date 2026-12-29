@@ -8,17 +8,19 @@ import type { InboxLine } from '@openagt/agent-driver'
 import type { PullRequestRead } from '@openagt/github'
 import type { PackagePlugins, ProjectRef, Settings } from '@openagt/plugins'
 import type { ProjectsLifecycle } from '@openagt/projects'
-import type { RunFacts, RunQuestion, RunSummary, RunsWanted } from '@openagt/sessions'
+import type { LocalSessions, RunFacts, RunQuestion, RunSummary, RunsWanted } from '@openagt/sessions'
 import type { TeamCaller } from '@openagt/team'
 
 /**
  * What every function is handed: the settings, read and saved through the store, the registered
- * projects, the modules on, and the app's word to the modules.
+ * projects, this computer's sessions, the modules on, and the app's word to the modules.
  */
 export interface RpcComputerHost {
   readonly settings: Settings
   /** The projects of this computer's registry, in its order. */
   projects(): Promise<ProjectRef[]>
+  /** This computer's sessions, those of every project: started, steered and read through these. */
+  readonly sessions: LocalSessions
   /** The modules on, for a package to call the functions they give it. */
   readonly plugins: PackagePlugins
   /** Tell the modules the list of projects changed: what the module that keeps the list does. */
