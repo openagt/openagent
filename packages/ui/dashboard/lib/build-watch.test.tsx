@@ -1,16 +1,11 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { BUILD_HEADER as SERVED_HEADER } from '../../src/dashboard/build-id.js'
-import { BUILD_HEADER, heardBuild, isOutdated, missingFile, reloadWith, resetBuildWatch, useOutdatedPage } from './build-watch.js'
+import { heardBuild, isOutdated, missingFile, reloadWith, resetBuildWatch, useOutdatedPage } from './build-watch.js'
 
 // An open page across an OpenAgent update (#2452), as Vike's deployment synchronization (#2637): it
 // notices the build changed and goes on as it is; only a file of the old build found gone reloads it.
 
 afterEach(() => resetBuildWatch())
-
-test('the build is read from the header the server sends', () => {
-  expect(BUILD_HEADER).toBe(SERVED_HEADER)
-})
 
 describe('a new build heard', () => {
   test("the first heard is the page's own; the same again or none: in sync; another: out of sync, with no reload", () => {

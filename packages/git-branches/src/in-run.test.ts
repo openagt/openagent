@@ -11,7 +11,7 @@ import { memorySettings } from '@openagt/hooks/testing'
 import { copyRepos, makeCheckout, projectsToAdd, readBranch, reclaim } from './in-run.js'
 import { dropLeftScratches, openScratch } from './scratch.js'
 import { SESSION_FOLDER_STAYS } from './session-folder.js'
-import { addProject, PROJECTS_ENV, projectsLine, projectsOf, SESSION_ENV } from './add.js'
+import { PROJECTS_ENV, projectsLine, SESSION_ENV } from './add.js'
 import { worktreePath } from './worktree.js'
 
 // git-branches' part of a run, on a real repository: what one step answers, the next is given, as

@@ -1,6 +1,6 @@
 {
   "name": "@openagt/hooks",
-  "description": "What OpenAgent's modules share: what a module is, the loader that says which are on, a module's server functions, read or act, the run options, and the settings catalog. What a module gives a package is that package's to say, in its own ./plugin entry. No features of its own.",
+  "description": "What OpenAgent's modules share: what a module is, the loader that says which are on, and how a package defines a setting and reads it. What a module gives a package is that package's to say, in its own ./plugin entry. No features of its own.",
   "license": "MIT",
   "repository": {
     "type": "git",

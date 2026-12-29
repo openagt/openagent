@@ -6,8 +6,8 @@ import { isProjectColor, isProjectLogo, projectDescriptionOf, projectLabelOf, PR
 import { PROJECT_DESCRIPTION_MAX, PROJECT_LABEL_MAX, PROJECT_LOGO_MAX, PROJECT_REPOS_MAX, type ProjectColor } from './look.js'
 import { projectNameOf, repositoryAddress, typedRepository } from '@openagt/git'
 
-// The list of projects on this computer (#390, #2394): the PROJECTS setting of the catalog, which
-// only this module writes and the shell reads, for its sidebar, its routes and every read that
+// The list of projects on this computer (#390, #2394): the PROJECTS setting, which only
+// this module writes and the shell reads, for its sidebar, its routes and every read that
 // finds a project's folder by its id. Each write reads the list as the store has it then, so a
 // project added while another is removed keeps both changes.
 

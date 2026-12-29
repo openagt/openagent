@@ -6,8 +6,7 @@ import { PROFILES } from '../profiles-setting.js'
 import { profileOptions } from '../profile-options.js'
 
 /**
- * The profile a run is on (#2394): a name and a saved set of run options, kept with the person (the
- * catalog's `profiles.saved`). Whoever starts the run names it in the environment
+ * The profile a run is on (#2394): a name and a saved set of run options, kept with the person ({@link PROFILES}). Whoever starts the run names it in the environment
  * ({@link PROFILE_ENV}); a resumed run goes on with the one its record names. None named, or one
  * this computer does not have (a profile deleted since), is Default, said on `log`.
  */

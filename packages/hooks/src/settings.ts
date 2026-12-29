@@ -29,7 +29,7 @@ export interface Setting<T> {
 
 const SETTING_KEY = /^[a-z][a-z0-9-]*(\.[a-z][a-zA-Z0-9-]*)+$/
 
-/** A setting of the catalog, its key checked: the module's name, a dot, then the setting's own name. */
+/** A setting, its key checked: the module's name, a dot, then the setting's own name. */
 export function defineSetting<T>(setting: Setting<T>): Setting<T> {
   if (!SETTING_KEY.test(setting.key)) throw new Error(`${setting.key} is no setting key: the module's name, a dot, then the setting's name`)
   return setting

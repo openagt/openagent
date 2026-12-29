@@ -1,5 +1,6 @@
 import { signedOutByServer } from './team.js'
-import { BUILD_HEADER, heardBuild } from './build-watch.js'
+import { BUILD_HEADER } from '../../src/build-header.js'
+import { heardBuild } from './build-watch.js'
 import { BATCH_MOST, RPC_BATCH, parseBatchLine } from '../../src/rpc-batch.js'
 
 // The dashboard's calls (F3): `POST /_rpc/<name>`. Same-origin, so there is nothing to configure.

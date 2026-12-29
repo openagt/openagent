@@ -15,8 +15,8 @@ export const DASHBOARD_DIR = OPENAGENT_DIR
 export const RUNNER_CONFIG = 'config.yml'
 
 /**
- * The environment variable that names the profile a run is on, by its id (the catalog's
- * `profiles.saved`): set by whoever starts the run, for that run; unset, the run is on Default. A
+ * The environment variable that names the profile a run is on, by its id (the `PROFILES`
+ * setting): set by whoever starts the run, for that run; unset, the run is on Default. A
  * scheduler's runs name none.
  */
 export const PROFILE_ENV = 'OPENAGENT_PROFILE'
