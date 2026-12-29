@@ -12,7 +12,8 @@ import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 import { foldersOf } from '@openagt/local-data'
 import { projectId } from '@openagt/projects'
-import type { AgentMeta, AgentStatus, ModuleAgent } from '@openagt/ui/testing'
+import type { AgentMeta, AgentStatus } from '@openagt/sessions'
+import type { ModuleAgent } from '@openagt/ui/testing'
 import { DEMO_UPDATES_ENV } from './fake-updates.js'
 import { FIXTURE_PLUGINS, makeFixtureRepo } from './fixture.js'
 import { designFiles, SHOP_DESIGNS } from './demo-designs.js'
@@ -192,7 +193,9 @@ export async function startDemo(options: DemoOptions = {}): Promise<Demo> {
     const deadline = Date.now() + timeoutMs
     let last: AgentMeta | undefined
     for (;;) {
-      last = (await call<AgentMeta | null>('onRun', id, agentId)) ?? undefined
+      const read = await callPart<AgentMeta | null>('@openagt/sessions-ui', 'session', id, { agentId })
+      if (read && 'error' in read) throw new Error(`run ${agentId} was not read: ${read.error}`)
+      last = read ?? undefined
       if (last && states.includes(last.status)) return last
       if (Date.now() > deadline) throw new Error(`run ${agentId} did not get to ${states.join('/')} (last seen: ${last?.status})`)
       await new Promise(r => setTimeout(r, 200))

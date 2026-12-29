@@ -1,4 +1,4 @@
-import type { AgentMeta, AgentStatus } from '../store/index.js'
+import type { AgentMeta, AgentStatus } from '@openagt/sessions'
 import type { ProjectSummary, ProjectionRead } from './projects.js'
 
 // The "New activity" feed (#627): the cross-project stream of run lifecycle transitions that

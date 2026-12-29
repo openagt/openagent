@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { runsAgain, usePolled, type AgentMeta, type ReadState } from '@openagt/ui/module'
-import { onRun, readAhead, useRunsPace } from '@openagt/ui/module/sessions'
+import { readAhead, useRunsPace } from '@openagt/ui/module/sessions'
 import { STARTING_AT_MOST_MS } from '@openagt/sessions/browser'
 import { readAgentLogAhead } from './agent-log.js'
 import { awaitingName } from './agent-label.js'
+import { projectSessions } from './server.js'
 import { useNamesRuns } from './agents.js'
 
 // The session whose page is shown, polled: its page reads how it stands here, live or as it ended.
@@ -19,7 +20,7 @@ const keyOf = (projectId: string, agentId: string): string => `run:${projectId}:
 
 /** Read a session, and an ended one's log, before its page is opened: the page then shows them in its first frame. A working one's page reads no saved log. */
 export function readSessionAhead(projectId: string, agentId: string, ended: boolean): void {
-  readAhead(keyOf(projectId, agentId), () => onRun(projectId, agentId))
+  readAhead(keyOf(projectId, agentId), () => projectSessions.session(projectId, { agentId }))
   if (ended) readAgentLogAhead(projectId, agentId)
 }
 
@@ -34,7 +35,7 @@ export function useRun(projectId: string | null, agentId: string | null, startin
   const [settingUp, setSettingUp] = useState(starting)
   const pace = useRunsPace(EVERY_MS)
   const { value: run, reload, state } = usePolled<AgentMeta | null>(
-    projectId !== null && agentId !== null ? () => onRun(projectId, agentId) : null,
+    projectId !== null && agentId !== null ? () => projectSessions.session(projectId, { agentId }) : null,
     null,
     settingUp ? STARTING_EVERY_MS : pace,
     [projectId, agentId],

@@ -1,11 +1,9 @@
 import { hostname } from 'node:os'
-import type { AgentMeta } from '../store/index.js'
-import type { OwnedRequest } from '@openagt/sessions'
+import type { OwnedRequest } from '../pull-request.js'
+import type { AgentMeta } from './row.js'
 
-// A run's row, as the dashboard's lists show it (dashboard-rpc/reads.ts): the run as the sessions say
-// it, with what its git host's module read of it beside marked on it (its pull request's state), and whether
-// it is another computer's. Kept apart from the RPCs that serve
-// the rows, since every function an RPC module exports is a call the page can make.
+// What a row is marked with beside what the session says of itself: what its git host's module read of its pull
+// requests, and whether it is another computer's.
 
 /** How a request stands, as its git host's module last read it, and the ones that module found to be a run's. */
 type PrStates = {

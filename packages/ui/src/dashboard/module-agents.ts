@@ -1,5 +1,5 @@
 import { SESSIONS_ID } from '../project-address.js'
-import type { AgentMeta, AgentStatus } from '../store/index.js'
+import type { AgentMeta, AgentStatus } from '@openagt/sessions'
 
 /** One run of a project, as a module sees it: what a page or a card shows of a run, and no more. */
 export interface ModuleAgent {
@@ -37,7 +37,7 @@ export interface ModuleAgent {
   prs?: { number: number; url: string; state?: AgentMeta['prState']; repo?: string }[]
   /**
    * The project the run is in, by id, when it is not the one its list was asked of: a session with
-   * no project listed under a project it has a copy of (`projects-under.ts`). Opened as that one's.
+   * no project listed under a project it has a copy of (`projectsUnder`). Opened as that one's.
    */
   in?: string
 }

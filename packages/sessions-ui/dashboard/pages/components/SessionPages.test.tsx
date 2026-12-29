@@ -64,7 +64,7 @@ afterEach(() => {
 
 test('a run just started holds its name’s place in the header, and shows the name once a read has it, which the shell is told', async () => {
   let run: unknown = null
-  answers.set('onRun', () => run)
+  answers.set(`${SESSIONS}/session`, () => ({ ok: true, output: run }))
   const props = given({ agentId: 'r2', started: started('r2') })
   show(props)
   expect(await screen.findByTestId('title-placeholder')).toBeTruthy()
@@ -76,7 +76,7 @@ test('a run just started holds its name’s place in the header, and shows the n
 })
 
 test('a session no read has is gone, with the way back to its project; one just started is not, until a read has had it', async () => {
-  answers.set('onRun', () => null)
+  answers.set(`${SESSIONS}/session`, () => ({ ok: true, output: null }))
   const props = given({ started: started(RUN.id) })
   const { rerender } = show(props)
   await waitFor(() => expect(screen.getByTestId('chat-pane')).toBeTruthy())
@@ -92,7 +92,7 @@ test('a session no read has is gone, with the way back to its project; one just 
 })
 
 test('a file picked while an ended run’s continuation went keeps its Context once it lands', async () => {
-  answers.set('onRun', () => RUN)
+  answers.set(`${SESSIONS}/session`, () => ({ ok: true, output: RUN }))
   agentView.standIn = ({ contextSet, onContinued }: { contextSet: { context: Set<string>; add: (path: string) => void }; onContinued: (intent: string) => void }) => (
     <div>
       <p>Context: {[...contextSet.context].join(', ')}</p>

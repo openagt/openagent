@@ -1,9 +1,7 @@
-import { projectsUnder } from './projects-under.js'
 import { callerNow, sameLogin, type TeamCaller } from '@openagt/team'
-import type { RunQuestion } from '@openagt/sessions'
+import { projectsUnder, type AgentMeta, type RunQuestion } from '@openagt/sessions'
 import type { App, Attention } from '../app.js'
 import type { WaitingRun } from '../plugin.js'
-import type { AgentMeta } from '../store/index.js'
 import type { ProjectSummary, ProjectionRead } from './projects.js'
 import { waitingKey } from './keys.js'
 import { runName } from '../run-name.js'
@@ -28,7 +26,7 @@ export interface Waiting extends Attention {
   kind: 'waiting'
   projectId: string
   projectName: string
-  /** A session with no project's: the projects it is listed under (`projects-under.ts`), by id, whose "Waiting on human" says it too. */
+  /** A session with no project's: the projects it is listed under (`projectsUnder`), by id, whose "Waiting on human" says it too. */
   under?: string[]
 }
 
@@ -128,7 +126,7 @@ async function sessionsWaiting(home: string, projects: readonly ProjectSummary[]
   const modules = await modulesWaiting(undefined, app, () => waitingRuns(undefined, live, deps.questions, sessions.name))
   // A session that has a copy of a project waits in that project's list too.
   const runs = (await live) ?? []
-  const underOf = (run: string | undefined): string[] => projectsUnder(runs.find(agent => agent.id === run), projects).map(project => project.id)
+  const underOf = (run: string | undefined): string[] => projectsUnder(runs.find(agent => agent.id === run), projects.map(({ id, name, path }) => ({ id, name, dir: path }))).map(project => project.id)
   const whose = whoseWords(runs, (deps.caller ?? callerNow)())
   return {
     id: SESSIONS_ID,

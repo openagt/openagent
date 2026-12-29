@@ -61,6 +61,9 @@ export { isPublish, PUBLISH_LEVELS, type GitHostFacts, type GitHostOptions, type
 export { onRequestMoved, requestsOfSessions, requestsReadBy, type SessionPullRequest } from './requests.js'
 export type { CopyPullRequest, OwnedRequest, PullRequest, PullRequestCheck, PullRequestCheckState, PullRequestDiff, PullRequestRead, PullRequestState, SessionWithRequests } from './pull-request.js'
 export type { RunFacts, RunQuestion, RunStatus, RunSummary, RunsWanted } from './run-summary.js'
+export { metaOf, readRows, type AgentMeta, type AgentStatus } from './rows/row.js'
+export { projectsUnder } from './rows/projects-under.js'
+export { sessionRow, sessionRows, type RowsOf } from './rows/rows.js'
 export { runName } from './run-name.js'
 // The agent profiles.
 export { builtInDefault, DEFAULT_PROFILE, isProfileId, isProfileName, profileIdOf, profileOf, profilesIn, type Profile, type ProfileOptions } from './profiles.js'

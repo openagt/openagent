@@ -8,7 +8,7 @@ import { worktreePath, addWorktree, agentBranchName } from '@openagt/git-branche
 import { nodeGitRunner } from '@openagt/git'
 import { dataDir, dataScopeAt } from '@openagt/local-data'
 import { OPENAGENT_DIR } from '@openagt/plugins'
-import { INBOX_FILE, waitingPath, writeRun } from '@openagt/sessions'
+import { INBOX_FILE, waitingPath, writeRun, type AgentMeta } from '@openagt/sessions'
 import { RESUMED_FILE, calls, listProject } from './test-support.js'
 
 // #749, #1774: what is addressed at a RUN has to resolve the run's own checkout, not the project:
@@ -36,6 +36,13 @@ const answer = (run: { projectId: string; agentId: string }, question: string, p
 
 /** The Stop button, and a message sent from the page's box: sessions' own server part. */
 const stop = (projectId: string, agentId: string): Promise<Done> => press(projectId, '@openagt/sessions-ui', 'stop', { agentId })
+/** A session as its page reads it. */
+async function session(projectId: string, agentId: string): Promise<AgentMeta | null> {
+  const called = await calls.callModule(projectId, '@openagt/sessions-ui', 'session', { agentId })
+  if (!called.ok) throw new Error(called.error)
+  return called.output as AgentMeta | null
+}
+
 const message = (projectId: string, text: string, agentId?: string): Promise<Done> => press(projectId, '@openagt/sessions-ui', 'message', { agentId, text })
 
 /** A project with one run in a checkout of its own, and its record unless `record` is false. Returns its ids and the two candidate inbox paths. */
@@ -276,12 +283,12 @@ test('the run a page opens is read whole, by its id: its prompt and its options;
     const prompt = 'Make the list smaller. '.repeat(40)
     const options = { 'git-branches': { base: 'dev' } }
     await writeFile(join(recorded, `${id}.json`), JSON.stringify({ id, startedAt: '2026-07-18T10:00:00.000Z', status: 'done', intent: prompt, caller: { options } }))
-    const run = await calls.onRun(ctx.projectId, id)
+    const run = await session(ctx.projectId, id)
     assert.equal(run?.intent, prompt)
     assert.equal(run?.base, 'dev')
     assert.deepEqual(run?.options, options)
-    assert.equal(await calls.onRun(ctx.projectId, '2026-07-18T10-00-00-001Z'), null)
-    assert.equal(await calls.onRun(ctx.projectId, '../card'), null)
+    assert.equal(await session(ctx.projectId, '2026-07-18T10-00-00-001Z'), null)
+    assert.equal(await session(ctx.projectId, '../card'), null)
   } finally {
     ctx.restore()
     await rm(ctx.dir, { recursive: true, force: true })

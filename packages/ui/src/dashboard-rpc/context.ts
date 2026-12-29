@@ -1,5 +1,4 @@
-import { readRuns, type AgentMeta } from '../store/index.js'
-import type { LocalSessions } from '@openagt/sessions'
+import { readRows, type AgentMeta, type LocalSessions } from '@openagt/sessions'
 import { SESSIONS_ID } from '../project-address.js'
 import { defaultProjectsProvider, type ProjectsProvider } from '../dashboard/projects.js'
 import type { RunsWatch } from '../dashboard/runs-watch.js'
@@ -76,5 +75,5 @@ export async function resolveAgentPath({ sessions }: Pick<DashboardContext, 'ses
 
 /** A listed project's runs, or with none the sessions with no project. */
 export function contextRuns({ sessions }: Pick<DashboardContext, 'sessions'>, project: { id: string; name: string; path: string } | undefined): Promise<AgentMeta[]> {
-  return readRuns(sessions, project ? { id: project.id, name: project.name, dir: project.path } : undefined)
+  return readRows(sessions, project ? { id: project.id, name: project.name, dir: project.path } : undefined)
 }

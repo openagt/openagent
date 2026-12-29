@@ -5,10 +5,13 @@ import { openMenu, phoneScreen } from './test-utils.js'
 import { defineUiModule, useModuleHost, useOpenAgentDown, usePolled, usePreferences, useSessionsAt, useWaiting, runName, type AgentMeta, type UiBannerProps, type UiCardProps, type UiPageProps, type UiView, type UiModuleDefinition } from './module/index.js'
 import type { UiOverviewStartProps, UiSessionPagesProps, UiSessions } from './module/session-pages.js'
 import { projectsChanged } from './lib/shell-projects.js'
-import { onRun } from './rpc/reads.js'
 import { forgetRemembered } from './lib/use-async.js'
 import { inPlace } from './lib/in-place.js'
+import { rpc } from './lib/rpc.js'
 import { HostServicesContext } from './lib/host-services.js'
+
+/** What the tests' own page of a session reads it by ({@link SessionPages}), as sessions' does with its server part. */
+const onRun = (projectId: string, id: string) => rpc<(ctx: never, projectId: string, id: string) => Promise<AgentMeta | null>>('onRun')(projectId, id)
 
 /** vitest's own, to open the page at another address. */
 declare const jsdom: { reconfigure: (to: { url: string }) => void }

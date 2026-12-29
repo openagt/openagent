@@ -1,7 +1,7 @@
 import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import type { AgentMeta } from '../store/index.js'
+import type { AgentMeta } from '@openagt/sessions'
 import { moduleAgents } from './module-agents.js'
 
 const run = (id: string, startedAt: string, more: Partial<AgentMeta> = {}): AgentMeta => ({ id, status: 'done', startedAt, updatedAt: startedAt, cwd: `/work/${id}`, ...more }) as AgentMeta
@@ -40,3 +40,8 @@ test("every pull request of a run reaches a module, as its row in the sidebar ma
   assert.equal(moduleAgents([run('none', '2026-12-06T02:39:14.231Z')])[0]!.prs, undefined)
 })
 
+
+test("a session with no project, listed under a project it has a copy of, is said to be the sessions': it opens there", () => {
+  const [listed, own] = moduleAgents([run('listed', '2026-11-24T00:00:00.000Z', { under: [{ id: 'blog-1', name: 'blog' }] }), run('own', '2026-11-24T00:00:00.000Z')])
+  assert.deepEqual([listed!.in, own!.in], ['session', undefined])
+})

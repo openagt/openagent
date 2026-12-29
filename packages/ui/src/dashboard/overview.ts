@@ -1,4 +1,4 @@
-import type { AgentMeta, AgentStatus } from '../store/index.js'
+import type { AgentMeta, AgentStatus } from '@openagt/sessions'
 import { lastActivityOf, type ProjectSummary } from './projects.js'
 import { hostname } from 'node:os'
 import { SESSIONS_ID } from '../project-address.js'
@@ -26,7 +26,7 @@ export interface ActiveAgent {
   scope?: string
   /** ISO timestamp of the agent's last event. */
   updatedAt?: string
-  /** A session with no project ({@link SESSIONS_ID}): the projects it has a copy of, whose Overview lists it too (`projects-under.ts`). */
+  /** A session with no project ({@link SESSIONS_ID}): the projects it has a copy of, whose Overview lists it too (`projectsUnder`). */
   under?: { id: string; name: string }[]
 }
 

@@ -1,5 +1,5 @@
 import { runName as named } from '@openagt/sessions/browser'
-import type { AgentMeta } from './store/index.js'
+import type { AgentMeta } from '@openagt/sessions'
 
 /**
  * What every list calls a run (the sidebar's Log, the Overview's "Waiting on human"), by

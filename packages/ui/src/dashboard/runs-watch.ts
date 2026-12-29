@@ -1,6 +1,5 @@
 import { basename } from 'node:path'
-import { metaOf, type AgentMeta } from '../store/index.js'
-import type { LocalSessions } from '@openagt/sessions'
+import { metaOf, type AgentMeta, type LocalSessions } from '@openagt/sessions'
 import { somethingChanged } from './kept-reads.js'
 
 /**
