@@ -48,6 +48,12 @@ test("its skill says an agent updates its own pull request's title and body itse
   assert.match(skill, /its first line, which `github open` wrote, and its `Closes` lines kept\. Only comments must go through `github comment`\./)
 })
 
+test("its skill has an agent put a pull request's references at the top of its body, the Closes lines first (#3269)", () => {
+  // #3227's `Closes #3225` was its last line, and the maintainer reading it missed it.
+  const skill = readFileSync(new URL('../SKILL.md', import.meta.url), 'utf8')
+  assert.match(skill, /Put the body's references at its top, before anything else you write in it, .*: first its `Closes` lines/)
+})
+
 /** Work as a run's account, with the repositories that are on GitHub and the accounts OpenAgent has; what it was asked goes in `asked`. */
 function accountOf(onGithub: string[], accounts: Record<string, string>, runs: string | undefined, asked: string[] = []) {
   const deps: GithubRunDeps = {
