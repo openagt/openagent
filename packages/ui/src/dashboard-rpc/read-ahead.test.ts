@@ -11,7 +11,7 @@ import { listTestProject } from '../test-projects.js'
 import { currentCaller } from '../team/caller.js'
 import { readAhead } from './read-ahead.js'
 import { onProjects } from './projects.js'
-import { provideTestContext } from './test-context.js'
+import { testDashboardContext } from './test-context.js'
 
 // What a page asks first is asked as the dashboard comes up, for each person who may open one: the
 // first page after a start finds it read.
@@ -31,7 +31,7 @@ test("a page's first reads are asked ahead for each person in turn, as their pag
     // What a project's row says of it is one of those reads: who it was asked for, each time.
     const askedFor: (string | undefined)[] = []
     let fails = false
-    provideTestContext({
+    const ctx = testDashboardContext({
       projectState: async () => {
         askedFor.push(callerNow()?.login)
         if (fails) throw new Error('unreadable')
@@ -39,14 +39,14 @@ test("a page's first reads are asked ahead for each person in turn, as their pag
       },
     })
     forgetKept()
-    await readAhead([OWNER, MATE])
+    await readAhead(ctx, [OWNER, MATE])
     assert.deepEqual(askedFor, ['nitedani', 'suleimansh'])
     // On a machine no team shares, as nobody.
-    await readAhead([undefined])
+    await readAhead(ctx, [undefined])
     assert.deepEqual(askedFor, ['nitedani', 'suleimansh', undefined])
-    assert.equal((await onProjects()).length, 1)
+    assert.equal((await onProjects(ctx)).length, 1)
     fails = true
-    await readAhead([undefined])
+    await readAhead(ctx, [undefined])
     assert.equal(askedFor.length, 5)
   } finally {
     readCallersWith(() => undefined)

@@ -11,13 +11,13 @@ import { listTestProject } from '../test-projects.js'
 import { onModules, runModuleCommand } from './modules.js'
 import { callModule } from './module-calls.js'
 
-import { provideTestContext } from './test-context.js'
+import { testDashboardContext } from './test-context.js'
 import { forgetKept } from '../dashboard/kept-reads.js'
 import { installPackages, pagePackage, withDistribution, type TestPackage } from '../test-distribution.js'
 import { distributionApp, projectRefAt } from '../distribution-app.js'
 
 // The host's capabilities, wired as the daemon wires them (D3); a test that needs other ones wires its own.
-provideTestContext()
+const ctx = testDashboardContext()
 // On a busy computer a slow read is answered by the last one: the test's before.
 beforeEach(() => forgetKept())
 
@@ -87,11 +87,11 @@ test('the dashboard\'s modules are every registered project\'s, one per package,
         { package: 'queue', url: `/_modules/${projectId(b)}/queue/dashboard.js`, projects: [projectId(b)] },
       ])
 
-      assert.deepEqual(await runModuleCommand(projectId(b), 'queue', []), { ok: true, output: 'queue' })
+      assert.deepEqual(await runModuleCommand(ctx, projectId(b), 'queue', []), { ok: true, output: 'queue' })
       // A package the project has but that brings no module, a module of another project, an unknown project: refused.
-      assert.deepEqual(await runModuleCommand(projectId(a), 'plain', []), { ok: false, error: 'plain brings no module to this project' })
-      assert.deepEqual(await runModuleCommand(projectId(a), 'queue', []), { ok: false, error: 'queue brings no module to this project' })
-      assert.deepEqual(await runModuleCommand('nowhere-1', 'logs', []), { ok: false, error: 'unknown project' })
+      assert.deepEqual(await runModuleCommand(ctx, projectId(a), 'plain', []), { ok: false, error: 'plain brings no module to this project' })
+      assert.deepEqual(await runModuleCommand(ctx, projectId(a), 'queue', []), { ok: false, error: 'queue brings no module to this project' })
+      assert.deepEqual(await runModuleCommand(ctx, 'nowhere-1', 'logs', []), { ok: false, error: 'unknown project' })
     })
   } finally {
     if (previous === undefined) delete process.env.XDG_CONFIG_HOME
@@ -118,7 +118,7 @@ test("with no project added, the computer's modules are there, and the sessions 
       const a = join(dir, 'a')
       await project(a)
       await listTestProject(a, '2026-09-19T00:00:00.000Z')
-      assert.deepEqual(await runModuleCommand(projectId(a), 'accounts', [], 'list'), { ok: false, error: 'accounts brings no module to this project' })
+      assert.deepEqual(await runModuleCommand(ctx, projectId(a), 'accounts', [], 'list'), { ok: false, error: 'accounts brings no module to this project' })
     })
   } finally {
     if (previous === undefined) delete process.env.XDG_CONFIG_HOME
@@ -145,11 +145,11 @@ test("a module calls its own server part's functions, in its own project, which 
     await listTestProject(a, '2026-09-19T00:00:00.000Z')
 
     await withDistribution(dir, ['reader', 'logs'], async () => {
-      assert.deepEqual(await callModule(projectId(a), 'reader', 'where', { path: 'x' }), { ok: true, output: { root: a, project: { id: projectId(a), name: 'a', dir: a }, input: { path: 'x' } } })
-      assert.deepEqual(await callModule(SESSIONS_ID, 'reader', 'where', {}), { ok: true, output: { root: sessionsHome(), project: undefined, input: {} } })
-      assert.deepEqual(await callModule(projectId(a), 'logs', 'where', {}), { ok: false, error: 'logs has no server part' })
-      assert.deepEqual(await callModule(projectId(a), 'nothing', 'where', {}), { ok: false, error: 'nothing is no module of this project' })
-      assert.deepEqual(await callModule('nowhere-1', 'reader', 'where', {}), { ok: false, error: 'unknown project' })
+      assert.deepEqual(await callModule(ctx, projectId(a), 'reader', 'where', { path: 'x' }), { ok: true, output: { root: a, project: { id: projectId(a), name: 'a', dir: a }, input: { path: 'x' } } })
+      assert.deepEqual(await callModule(ctx, SESSIONS_ID, 'reader', 'where', {}), { ok: true, output: { root: sessionsHome(), project: undefined, input: {} } })
+      assert.deepEqual(await callModule(ctx, projectId(a), 'logs', 'where', {}), { ok: false, error: 'logs has no server part' })
+      assert.deepEqual(await callModule(ctx, projectId(a), 'nothing', 'where', {}), { ok: false, error: 'nothing is no module of this project' })
+      assert.deepEqual(await callModule(ctx, 'nowhere-1', 'reader', 'where', {}), { ok: false, error: 'unknown project' })
     })
   } finally {
     if (previous === undefined) delete process.env.XDG_CONFIG_HOME

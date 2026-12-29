@@ -3,7 +3,7 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { savePreferences, patchPreferences, pinSession } from './preferences.js'
 import type { PreferencesStore } from '../registry.js'
-import { provideTestContext } from './test-context.js'
+import { testDashboardContext } from './test-context.js'
 
 /** A store whose every method works, with only the ones a test cares about overridden. */
 function store(over: Partial<PreferencesStore> = {}): PreferencesStore {
@@ -22,52 +22,52 @@ function store(over: Partial<PreferencesStore> = {}): PreferencesStore {
 // typed error rather than rejecting the RPC, so the client renders it instead of losing the save.
 
 test('savePreferences returns the typed error when the store write fails, not a rejection', async () => {
-  provideTestContext({
+  const ctx = testDashboardContext({
     preferences: store({
       save: async () => {
         throw new Error('disk full')
       },
     }),
   })
-  const result = await savePreferences({ showThinking: true })
+  const result = await savePreferences(ctx, { showThinking: true })
   assert.deepEqual(result, { ok: false, error: 'failed to save preferences' })
 })
 
 test('patchPreferences hands back what the store merged (#1148)', async () => {
-  provideTestContext({
+  const ctx = testDashboardContext({
     preferences: store({
       patch: async patch => ({ theme: 'dark', ...patch }),
     }),
   })
 
   // The merged result is the point: the caller adopts it, which is how a stale tab converges.
-  assert.deepEqual(await patchPreferences({ recentsSort: 'name' }), {
+  assert.deepEqual(await patchPreferences(ctx, { recentsSort: 'name' }), {
     ok: true,
     preferences: { theme: 'dark', recentsSort: 'name' },
   })
 })
 
 test('patchPreferences returns the typed error when the merge write fails (#1148)', async () => {
-  provideTestContext({
+  const ctx = testDashboardContext({
     preferences: store({
       patch: async () => {
         throw new Error('disk full')
       },
     }),
   })
-  assert.deepEqual(await patchPreferences({ theme: 'dark' }), { ok: false, error: 'failed to save preferences' })
+  assert.deepEqual(await patchPreferences(ctx, { theme: 'dark' }), { ok: false, error: 'failed to save preferences' })
 })
 
 test('pinSession answers with what is stored, refuses what names no run, and says a failed write', async () => {
-  provideTestContext({ preferences: store({ pin: async (run, pinned) => ({ pinnedRuns: pinned ? ['a', run] : ['a'] }) }) })
-  assert.deepEqual(await pinSession('b', true), { ok: true, preferences: { pinnedRuns: ['a', 'b'] } })
-  assert.deepEqual(await pinSession('../../etc', true), { ok: false, error: 'unknown session' })
-  provideTestContext({
+  const ctx = testDashboardContext({ preferences: store({ pin: async (run, pinned) => ({ pinnedRuns: pinned ? ['a', run] : ['a'] }) }) })
+  assert.deepEqual(await pinSession(ctx, 'b', true), { ok: true, preferences: { pinnedRuns: ['a', 'b'] } })
+  assert.deepEqual(await pinSession(ctx, '../../etc', true), { ok: false, error: 'unknown session' })
+  const full = testDashboardContext({
     preferences: store({
       pin: async () => {
         throw new Error('disk full')
       },
     }),
   })
-  assert.deepEqual(await pinSession('b', true), { ok: false, error: 'failed to save preferences' })
+  assert.deepEqual(await pinSession(full, 'b', true), { ok: false, error: 'failed to save preferences' })
 })

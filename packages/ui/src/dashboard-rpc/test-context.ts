@@ -1,8 +1,9 @@
-import { setDashboardContext, type DashboardContext } from './context.js'
+import type { DashboardContext } from './context.js'
 import { registryPreferencesStore } from '../registry.js'
 import type { DashboardOptions } from '../dashboard/server.js'
 import { handDownTestDistribution } from '../test-distribution.js'
-import { noSessions } from '../test-sessions.js'
+import { fakeSessions } from '@openagt/sessions/testing'
+import { watchRuns } from '../dashboard/runs-watch.js'
 
 handDownTestDistribution()
 
@@ -14,9 +15,11 @@ handDownTestDistribution()
  * the parts it cares about overridden.
  */
 export function testDashboardContext(over: Partial<DashboardContext> = {}): DashboardContext {
+  const sessions = over.sessions ?? fakeSessions()
   return {
     startedIn: () => ({ ok: false, error: 'not wired in this test' }),
-    sessions: noSessions,
+    sessions,
+    runsWatch: watchRuns(sessions),
     preferences: registryPreferencesStore(),
     openAgentUpdate: null,
     projectState: async () => ({ errors: [], notes: [] }),
@@ -30,14 +33,4 @@ export function testDashboardContext(over: Partial<DashboardContext> = {}): Dash
  */
 export function testDashboardOptions(over: Partial<DashboardOptions> = {}): DashboardOptions {
   return { port: 0, context: testDashboardContext(), ...over }
-}
-
-/**
- * Wire the dashboard's capabilities for a test that calls an RPC directly.
- *
- * It sticks until the next call, where Telefunc's request context used to evaporate at the next
- * macrotask (F3) — so a test no longer has to call this immediately before the RPC under test.
- */
-export function provideTestContext(over: Partial<DashboardContext> = {}): void {
-  setDashboardContext(testDashboardContext(over))
 }

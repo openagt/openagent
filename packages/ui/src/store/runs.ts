@@ -1,11 +1,10 @@
 import type { ProjectRef } from '@openagt/plugins'
 import type { PullRequestCheck } from '@openagt/github'
-import type { RunOptions, RunSummary, RunsWanted } from '@openagt/sessions'
-import type { Sessions } from '../sessions.js'
+import type { LocalSessions, RunOptions, RunSummary, RunsWanted } from '@openagt/sessions'
 
 /**
  * The runs, as the shell reads them (#2394, decision 14): this computer's sessions say them
- * (`sessions.ts`), and the shell reads no run's files itself. A run here is the shell's page shape,
+ * (`@openagt/sessions`), and the shell reads no run's files itself. A run here is the shell's page shape,
  * {@link AgentMeta}, made from what they say ({@link metaOf}); what a module adds to a run's row (how
  * its pull request stands, the work it left on this machine) is that module's read, marked on it beside.
  */
@@ -140,11 +139,11 @@ export function metaOf(run: RunSummary): AgentMeta {
 }
 
 /** A project's runs, or the sessions with no project, newest first, one row per run; none where they cannot be read. */
-export async function readRuns(sessions: Pick<Sessions, 'list'>, project: ProjectRef | undefined, wanted: RunsWanted = {}): Promise<AgentMeta[]> {
+export async function readRuns(sessions: Pick<LocalSessions, 'list'>, project: ProjectRef | undefined, wanted: RunsWanted = {}): Promise<AgentMeta[]> {
   return (await sessions.list(project, wanted).catch((): RunSummary[] => [])).map(metaOf)
 }
 
 /** One run; none when it is not there. */
-export async function readRun(sessions: Pick<Sessions, 'list'>, project: ProjectRef | undefined, id: string): Promise<AgentMeta | undefined> {
+export async function readRun(sessions: Pick<LocalSessions, 'list'>, project: ProjectRef | undefined, id: string): Promise<AgentMeta | undefined> {
   return (await readRuns(sessions, project, { ids: [id] }))[0]
 }

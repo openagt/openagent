@@ -3,7 +3,7 @@ import { callerPerson, currentCaller } from '../team/caller.js'
 import { isRunId } from '@openagt/sessions'
 import { pullRequestsRead } from './pr-states.js'
 import type { Plugins, PackagePlugins, ProjectRef } from '@openagt/plugins'
-import { byField, type RunFacts, type RunQuestion, type RunSummary, type RunsWanted, type By } from '@openagt/sessions'
+import { byField, type LocalSessions, type RunFacts, type RunQuestion, type RunSummary, type RunsWanted, type By } from '@openagt/sessions'
 import { type InboxLine } from '@openagt/agent-driver'
 import { isLive, rpcKind, type LiveRoom, type RpcComputerHost, type RpcFunction, type RpcHost, type RpcKind } from '../rpc.js'
 import { somethingChanged } from './kept-reads.js'
@@ -19,6 +19,8 @@ import type { App } from '../app.js'
 export interface ComputerHostDeps {
   /** The registered projects, as a module is given them. */
   projects: () => Promise<ProjectRef[]>
+  /** This computer's sessions. */
+  sessions: LocalSessions
 }
 
 /** What {@link serverHost} reads and says through. */
@@ -48,6 +50,7 @@ export function computerHost(app: AppOfHost, deps: ComputerHostDeps): RpcCompute
   return {
     settings: app.plugins.settings,
     projects: deps.projects,
+    sessions: deps.sessions,
     plugins: app.plugins,
     // Who the call is for, on a machine shared by a team (team/caller.ts).
     ...(currentCaller() ? { caller: currentCaller()! } : {}),

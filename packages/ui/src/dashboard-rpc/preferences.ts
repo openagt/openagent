@@ -1,5 +1,5 @@
 import { isRunId } from '@openagt/sessions'
-import { contextPreferences } from './context.js'
+import type { DashboardContext } from './context.js'
 import { detectEditors, type EditorInfo } from '../dashboard/open-in-app.js'
 import type { Preferences } from '../registry.js'
 
@@ -13,16 +13,16 @@ import type { Preferences } from '../registry.js'
 export type SavePreferencesResult = { ok: true } | { ok: false; error: string }
 
 /** The user's stored dashboard preferences, or `{}` when the read fails. */
-export async function onPreferences(): Promise<Preferences> {
-  return contextPreferences().read().catch(() => ({}))
+export async function onPreferences(ctx: DashboardContext): Promise<Preferences> {
+  return ctx.preferences.read().catch(() => ({}))
 }
 
 /** Persist the dashboard preferences (sanitized in the store). */
-export async function savePreferences(preferences: Preferences): Promise<SavePreferencesResult> {
+export async function savePreferences(ctx: DashboardContext, preferences: Preferences): Promise<SavePreferencesResult> {
   // A failed write returns the advertised typed error rather than rejecting the RPC, so the
   // client renders it instead of losing the save to an exception it cannot read.
   try {
-    await contextPreferences().save(preferences)
+    await ctx.preferences.save(preferences)
     return { ok: true }
   } catch {
     return { ok: false, error: 'failed to save preferences' }
@@ -39,28 +39,28 @@ export type PatchPreferencesResult<T> = { ok: true; preferences: T } | { ok: fal
  * anyone else had changed since it loaded. Returning the merged result also lets the caller
  * adopt the truth it just wrote against, so a tab converges instead of staying stale.
  */
-export async function patchPreferences(patch: Preferences): Promise<PatchPreferencesResult<Preferences>> {
+export async function patchPreferences(ctx: DashboardContext, patch: Preferences): Promise<PatchPreferencesResult<Preferences>> {
   // Typed error rather than a rejection, like `savePreferences` — one shape for every failure.
   try {
-    return { ok: true, preferences: await contextPreferences().patch(patch) }
+    return { ok: true, preferences: await ctx.preferences.patch(patch) }
   } catch {
     return { ok: false, error: 'failed to save preferences' }
   }
 }
 
 /** Pin a session, or take its pin off, among the ones the caller has stored; answers as {@link patchPreferences} does. */
-export async function pinSession(agentId: string, pinned: boolean): Promise<PatchPreferencesResult<Preferences>> {
+export async function pinSession(ctx: DashboardContext, agentId: string, pinned: boolean): Promise<PatchPreferencesResult<Preferences>> {
   if (typeof agentId !== 'string' || !isRunId(agentId)) return { ok: false, error: 'unknown session' }
   try {
-    return { ok: true, preferences: await contextPreferences().pin(agentId, pinned === true) }
+    return { ok: true, preferences: await ctx.preferences.pin(agentId, pinned === true) }
   } catch {
     return { ok: false, error: 'failed to save preferences' }
   }
 }
 
 /** Take a deleted session's pin off, whoever pinned it. */
-export async function unpinDeleted(agentId: string): Promise<void> {
-  if (typeof agentId === 'string' && isRunId(agentId)) await contextPreferences().unpinDeleted(agentId)
+export async function unpinDeleted(ctx: DashboardContext, agentId: string): Promise<void> {
+  if (typeof agentId === 'string' && isRunId(agentId)) await ctx.preferences.unpinDeleted(agentId)
 }
 
 /** The editors installed on this server (#727), for the "Preferred editor" picker. */

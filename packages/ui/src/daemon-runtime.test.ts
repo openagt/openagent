@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { OPENAGENT_DIR } from '@openagt/plugins'
 import type { App } from './app.js'
 import { createProjectRuntime } from './daemon-runtime.js'
-import { noSessions } from './test-sessions.js'
+import { fakeSessions } from '@openagt/sessions/testing'
 import { listTestProject } from './test-projects.js'
 import { projectId } from '@openagt/projects'
 import { SESSIONS_ID } from './project-address.js'
@@ -37,7 +37,7 @@ test('starting inside a folder asks the modules to make it a project, and answer
     const record = await listTestProject(given)
     return { project: { id: record.id, dir: record.path, name: 'app' }, added: true }
   }
-  const runtime = createProjectRuntime({ env, sessions: noSessions, folderGiven })
+  const runtime = createProjectRuntime({ env, sessions: fakeSessions(), folderGiven })
   try {
     const started = await runtime.onStartedIn(join(folder, '.', OPENAGENT_DIR, '..'))
     assert.deepEqual(asked, [folder], 'the folder is handed over resolved')

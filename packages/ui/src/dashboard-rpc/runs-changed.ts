@@ -1,4 +1,4 @@
-import { ownRunsWatch } from '../dashboard/runs-watch.js'
+import type { RunsWatch } from '../dashboard/runs-watch.js'
 import { onPrMoved } from '../dashboard/pr-states.js'
 import { contextProjects } from './context.js'
 import { SESSIONS_ID } from '../project-address.js'
@@ -17,8 +17,8 @@ const PROJECTS_EVERY_MS = 30_000
 /** Changes that come together are told once: a run that ends changes its card, then its record. */
 const TOGETHER_MS = 200
 
-/** Tell `send` each time the runs of a project on the list change, until the answer is called. */
-export function followRunsChanged(send: (change: RunsChanged) => void): () => void {
+/** Tell `send` each time the runs of a project on the list change, as `watch` sees them, until the answer is called. */
+export function followRunsChanged(watch: Pick<RunsWatch, 'follow'>, send: (change: RunsChanged) => void): () => void {
   const followed = new Map<string, { path: string; stop: () => void }>()
   const told = new Map<string, ReturnType<typeof setTimeout>>()
   let stopped = false
@@ -54,7 +54,7 @@ export function followRunsChanged(send: (change: RunsChanged) => void): () => vo
     }
     for (const project of projects) {
       if (followed.has(project.id)) continue
-      followed.set(project.id, { path: project.path, stop: ownRunsWatch.follow(project.path, () => tell(project.id)) })
+      followed.set(project.id, { path: project.path, stop: watch.follow(project.path, () => tell(project.id)) })
     }
   }
   void follow()

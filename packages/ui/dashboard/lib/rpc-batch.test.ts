@@ -9,7 +9,7 @@ afterEach(() => {
   localStorage.clear()
 })
 
-const read = (name: string) => rpc<(...args: unknown[]) => Promise<unknown>>(name)
+const read = (name: string) => rpc<(ctx: never, ...args: unknown[]) => Promise<unknown>>(name)
 
 /** A body whose pieces are sent one at a time, as the test says. */
 function lines(): { body: ReadableStream<Uint8Array>; send: (line: string) => void; end: () => void } {

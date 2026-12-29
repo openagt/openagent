@@ -1,4 +1,5 @@
 import '../../../../scripts/only-by-test-node.mjs'
+import { fakeSessions } from '@openagt/sessions/testing'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
@@ -16,6 +17,7 @@ const SETTINGS: AppOfHost = { plugins: { ...fakePlugins(), settings: memorySetti
 
 /** A project whose runs' host knows nothing of any run: what a call about none is given. */
 const NO_RUNS: ServerHostDeps = {
+  sessions: fakeSessions(),
   projects: async () => [{ id: 'p', name: 'p', dir: '/p' }],
   project: async () => ({ id: 'p', name: 'p', dir: '/p' }),
   runs: async () => [],

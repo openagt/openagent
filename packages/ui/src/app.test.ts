@@ -3,7 +3,7 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { createPlugins, defineModule, type DistributionEntry, type PluginError, type ProjectRef } from '@openagt/plugins'
 import { memoryStore } from '@openagt/local-data/testing'
-import { runSummary } from '@openagt/sessions/testing'
+import { fakeSessions, runSummary } from '@openagt/sessions/testing'
 import { createApp } from './app.js'
 import type { AppContext, AppLifecycle, UiPlugin } from './plugin.js'
 
@@ -265,16 +265,18 @@ test('a project may not go while a module refuses it: the first refusal is said,
   assert.deepEqual(errors.map(error => `${error.module} ${error.call}`), ['runs ui.lifecycle.refuseRemoval'])
 })
 
-test("a module's app lists the runs of a project, or of no project, as the process that loaded the modules reads them; none where it reads none", async () => {
+test("a module's app lists the runs of a project, or of no project, as the sessions handed to the app list them; asked before any were handed over, it says so", async () => {
   const apps: AppContext[] = []
   const watching: DistributionEntry[] = [{ module: defineModule<UiPlugin>({ name: 'git-branches', ui: { attention: (_args, app) => (apps.push(app), []) } }) }]
-  const runs = async (project?: ProjectRef) => [runSummary({ prompt: project ? `in ${project.name}` : 'none' })]
-  await createApp(createPlugins(watching, { store: memoryStore() }), { runs }).attention({ project: P1 })
+  const runs = async (project?: { id: string; name?: string }) => [runSummary({ prompt: project ? `in ${project.name}` : 'none' })]
+  const app = createApp(createPlugins(watching, { store: memoryStore() }))
+  app.opened(fakeSessions({ list: runs }))
+  await app.attention({ project: P1 })
   await appOf(watching).attention({ project: P1 })
   const [reading, not] = apps
   assert.deepEqual((await reading!.runs(P1)).map(run => run.prompt), ['in One'])
   assert.deepEqual((await reading!.runs()).map(run => run.prompt), ['none'])
-  assert.deepEqual(await not!.runs(P1), [])
+  await assert.rejects(not!.runs(P1), /sessions were not handed to the app/)
 })
 
 test('a plugin switched on brings the plugins it needs on with it, where it is, and the modules on there are told it came on', async () => {
