@@ -40,6 +40,7 @@
   "dependencies": {
     "@openagt/git-branches": "workspace:*",
     "@openagt/hooks": "workspace:*",
+    "@openagt/ui": "workspace:*",
     "modern-screenshot": "^4.7.0"
   },
   "devDependencies": {

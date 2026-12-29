@@ -3,7 +3,7 @@ import { strict as assert } from 'node:assert'
 import { beforeEach, test } from 'node:test'
 import { existsSync } from 'node:fs'
 import { changeSafety, safetyPath } from './safety.js'
-import { fakeApp } from '@openagt/hooks/testing'
+import { fakeApp } from '@openagt/ui/testing'
 import { fakeRun } from '@openagt/sessions/testing'
 import { VM_LINKS, module, uninstallRefusal } from './module.js'
 
@@ -20,7 +20,7 @@ test("it holds no automation: it says, in Settings › Safe, to switch them off 
 })
 
 test('`openagent vm` is its word of the openagent command', () => {
-  assert.deepEqual(module.hooks['cli.command']?.map(command => command.name), ['vm'])
+  assert.deepEqual(module.ui.commands?.map(command => command.name), ['vm'])
 })
 
 test('`openagent --uninstall` waits while the computer has a VM, then takes off its safety file', async () => {
@@ -28,10 +28,10 @@ test('`openagent --uninstall` waits while the computer has a VM, then takes off 
   assert.equal(uninstallRefusal({ vm: 'deleted' }), undefined)
   for (const vm of ['on', 'off'] as const) assert.match(uninstallRefusal({ vm })!, /Delete it first: `openagent vm delete`/)
   changeSafety({ vm: 'on' })
-  assert.match((await module.hooks['app.uninstall']!.check!())!, /has a VM/)
+  assert.match((await module.ui.uninstall!.check!())!, /has a VM/)
   changeSafety({ vm: 'deleted' })
-  assert.equal(await module.hooks['app.uninstall']!.check!(), undefined)
-  await module.hooks['app.uninstall']!.remove!()
+  assert.equal(await module.ui.uninstall!.check!(), undefined)
+  await module.ui.uninstall!.remove!()
   assert.equal(existsSync(safetyPath()), false)
 })
 
@@ -50,7 +50,7 @@ test("in the VM, each run's agent is told the address the person opens what it r
 })
 
 test('a first step leads to Settings › Safe, until it was looked at, Safe Mode is on, or there is a VM', async () => {
-  const attention = (args: Parameters<NonNullable<typeof module.hooks['app.attention']>>[0]) => module.hooks['app.attention']!(args, fakeApp())
+  const attention = (args: Parameters<NonNullable<typeof module.ui.attention>>[0]) => module.ui.attention!(args, fakeApp())
   const steps = async () => (await attention({})).map(item => item.fix)
   assert.deepEqual(await steps(), [{ label: 'Open Safe', settings: 'safe' }])
   assert.deepEqual(await attention({ project: { id: 'shop', name: 'Shop', dir: '/projects/shop' } }), [], "it is the computer's, in no project")

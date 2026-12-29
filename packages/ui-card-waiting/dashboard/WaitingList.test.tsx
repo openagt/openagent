@@ -6,7 +6,7 @@ import { WaitingList, holdsBack } from './WaitingList.js'
 
 afterEach(cleanup)
 
-// What waits on the person, as the modules say it (`app.attention`'s `waiting` items), in the project p1.
+// What waits on the person, as the modules say it (`ui.attention`'s `waiting` items), in the project p1.
 const item = (over: Partial<WaitingItem>): WaitingItem => ({ kind: 'waiting', module: 'github', scope: 'project', words: 'Needs merge', projectId: 'p1', projectName: 'test-project', title: 't', ...over })
 const asks = (run: string, title: string, question: string, over: Partial<WaitingItem> = {}) => item({ module: 'ask', scope: 'run', run, id: `${run}:q`, words: 'Needs answer', title, detail: question, mark: 'question', ...over })
 const uncommitted = (run: string, title = 't', files?: number) => item({ module: 'git-branches', scope: 'run', run, id: `uncommitted:${run}`, words: 'Needs commit', title, ...(files ? { detail: files === 1 ? '1 file' : `${files} files` } : {}), mark: 'changes' })

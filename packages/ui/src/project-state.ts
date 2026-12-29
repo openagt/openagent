@@ -1,12 +1,12 @@
-import type { Hooks } from '@openagt/hooks'
+import type { App } from './app.js'
 import { cachedRead } from './dashboard/cache.js'
-import { distributionHooks, projectRefAt } from './distribution-hooks.js'
+import { distributionApp, projectRefAt } from './distribution-hooks.js'
 
 /**
  * What a project's page and its row in the picker say of it beside its runs (#1500): what the
  * person has to fix there, and how it stands where nothing is wrong. Read as the projects are,
  * from what knows it: the modules on in the project say what needs setting up (the `setup` items
- * of `app.attention`: a shared project whose data does not converge with its remote is one,
+ * of `ui.attention`: a shared project whose data does not converge with its remote is one,
  * #1599) and what to note under its name (its `note` items: why its data stays on this computer).
  * ui keeps none of it and runs no clock for it (#2394, decision 17): a module's own timer finds
  * what it says.
@@ -44,13 +44,13 @@ export type ProjectStateReader = (project: { id: string; path: string }) => Prom
 
 /** Where {@link readProjectState} reads, replaceable in a test. */
 export interface ProjectStateDeps {
-  hooks?: () => Promise<Hooks>
+  app?: () => Promise<Pick<App, 'attention'>>
 }
 
 /** A project's state as it is now, as the modules on in it say it, asked about it. Never throws: what cannot be read says nothing. */
 export async function readProjectState(project: { id: string; path: string }, deps: ProjectStateDeps = {}): Promise<ProjectState> {
   try {
-    const { items } = await (await (deps.hooks ?? (() => distributionHooks()))()).attention({ project: await projectRefAt(project.id, project.path) })
+    const { items } = await (await (deps.app ?? (() => distributionApp()))()).attention({ project: await projectRefAt(project.id, project.path) })
     const idOf = (item: (typeof items)[number]) => `${item.module}:${item.id ?? item.words}`
     return {
       errors: items.flatMap(item =>

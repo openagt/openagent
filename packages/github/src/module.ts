@@ -1,7 +1,8 @@
 import { homedir } from 'node:os'
 import { nodeGitRunner } from '@openagt/git-branches'
 import type { GitAccess, GitBranchesPlugin, RunAccount } from '@openagt/git-branches/plugin'
-import { callerNow, sameLogin, remoteHostOf, defineModule, runName, worksInFolder, type AppContext, type AttentionItem, type ModuleDefinition, type PullRequestCheck, type PullRequestRead, type RunSummary } from '@openagt/hooks'
+import { callerNow, sameLogin, remoteHostOf, defineModule, runName, worksInFolder, type ModuleDefinition, type PullRequestCheck, type PullRequestRead, type RunSummary } from '@openagt/hooks'
+import type { AppContext, AttentionItem, UiPlugin } from '@openagt/ui/plugin'
 import { COMPUTER, localStore, type Store } from '@openagt/local-data'
 import type { SkillsPlugin } from '@openagt/skills/plugin'
 import { cachedChecks, cachedOpenPrs, cachedPrStates, checksRead, keepMerged, mergeLookup, onPrMerged, openedByAccount, readNamed, requestsRead, runRequestsOpen, type GitHostRequest, type OpenPr } from './pulls.js'
@@ -117,7 +118,7 @@ const githubPeople = keptPeople(async (dir, emails) => {
   return said.output as GitHubPerson[]
 })
 
-export function githubModule(deps: GithubDeps = {}): ModuleDefinition & GitBranchesPlugin & SkillsPlugin {
+export function githubModule(deps: GithubDeps = {}): ModuleDefinition & GitBranchesPlugin & SkillsPlugin & UiPlugin {
   const leftOf = deps.branchesWorked ?? branchesWorked
   const onGithub = deps.onGithub ?? isOnGithub
   const forkFor = deps.pushTarget ?? pushTargetAs
@@ -161,14 +162,14 @@ export function githubModule(deps: GithubDeps = {}): ModuleDefinition & GitBranc
     await keepWatched(store, to)
     kept.caughtUp = true
   }
-  return defineModule<GitBranchesPlugin & SkillsPlugin>({
+  return defineModule<GitBranchesPlugin & SkillsPlugin & UiPlugin>({
     name: 'github',
-    hooks: {
+    ui: {
       // A pull request merged on GitHub, not by a press here (GitHub's auto-merge, which Merge PR arms, a person there): the plugins
       // are told the moment a read here sees it (`pullRequestMerged`), as Merge PR tells them, and close what it closes.
       // One merged while the app was off is told as it starts, from the time it kept as it stopped; one merged before that
       // is not, or every pull request the first listing finds merged would be told again.
-      'app.lifecycle': {
+      lifecycle: {
         started: async app => {
           const since = now()
           stopMerges?.()
@@ -190,7 +191,7 @@ export function githubModule(deps: GithubDeps = {}): ModuleDefinition & GitBranc
           if (stopped?.caughtUp) await keepWatched(store, now()).catch(() => {})
         },
       },
-      'app.attention': async (args, app) => {
+      attention: async (args, app) => {
         // No project: the sessions that have none. A request one opened from its copy of a project waits as that session's, as a project's session's does.
         if (args.project === undefined) {
           const [missing, runs] = await Promise.all([accounts(), app.runs().catch(() => [])])

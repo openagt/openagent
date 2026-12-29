@@ -1,4 +1,5 @@
-import { defineModule, type AppAttention, type AttentionItem } from '@openagt/hooks'
+import { defineModule } from '@openagt/hooks'
+import type { AppAttention, AttentionItem, UiPlugin } from '@openagt/ui/plugin'
 import type { RunContext } from '@openagt/sessions/plugin'
 import type { SessionPlugin } from '@openagt/sessions/plugin'
 import type { SkillsPlugin } from '@openagt/skills/plugin'
@@ -56,10 +57,10 @@ const needsAnswer: AppAttention = async ({ waiting }) => {
   })
 }
 
-export default defineModule<SessionPlugin & SkillsPlugin>({
+export default defineModule<SessionPlugin & SkillsPlugin & UiPlugin>({
   name: 'ask',
   plugin: { scope: 'project', label: 'Ask', about: 'An agent asks you a question in the chat and waits for your answer.' },
-  hooks: { 'app.attention': needsAnswer },
   sessions: { beforeAgent: asks },
+  ui: { attention: needsAnswer },
   skills: { runSkills: ({ agent }) => (agent?.ownQuestionTool ? [] : [{ name: 'ask', dir: new URL('../', import.meta.url) }]) },
 })

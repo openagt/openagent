@@ -2,7 +2,7 @@
 // column of the menu under the launcher's box, with the repos on this computer among every module's (`composer.where`), and the
 // same list as the sidebar's project select (`sidebar.project`); the panel that makes a repo a
 // project, for another module's menu (`project.add`); "Remove
-// project…" in a project's menu; what fixes "Add your first project" (`app.attention`);
+// project…" in a project's menu; what fixes "Add your first project" (`ui.attention`);
 // Settings › Repos, the folders searched for repos; Settings › Project › General, a project's
 // name, description, logo and repos (`PROJECT_SETTINGS`); and the Overview's Projects card, what
 // each project is and where it lives (#2536). Its reads and writes are its own server part's

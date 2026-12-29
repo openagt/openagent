@@ -10,7 +10,7 @@ import { readPicks, savePicks } from './picks.js'
 
 /**
  * What this tool left in a project, removed, for a person who takes the project off the list and
- * asks for the tools' files to go too (`app.lifecycle`'s `projectRemoved`, `lifecycle.ts`). The
+ * asks for the tools' files to go too (`ui.lifecycle`'s `projectRemoved`, `lifecycle.ts`). The
  * tool removes its own and nothing else: the projects module holds no list of this tool's files.
  *
  * What goes is this machine's switches and paces of the project's commands, the state file and the

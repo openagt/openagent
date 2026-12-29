@@ -5,7 +5,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { nodeGitRunner } from './git.js'
-import { fakeApp, memorySettings } from '@openagt/hooks/testing'
+import { memorySettings } from '@openagt/hooks/testing'
+import { fakeApp } from '@openagt/ui/testing'
 import { gitBranchesModule } from './module.js'
 import { makeCheckout } from './in-run.js'
 import { followMerge, originMainRefreshing, readFolderBehind, syncProjectFolder, updateFolder } from './folder-behind.js'
@@ -194,9 +195,9 @@ test('opening a project fast-forwards a clean checkout with an unrelated untrack
   try {
     await writeFile(join(folder, 'scratch.txt'), 'untracked\n')
     await merge(1)
-    const hooks = gitBranchesModule({ git }).hooks
+    const attention = gitBranchesModule({ git }).ui.attention!
     const project = { id: 'p', name: 'project', dir: folder }
-    await Promise.all([hooks['app.attention']!({ project }, fakeApp()), hooks['app.attention']!({ project }, fakeApp())]).then(items => assert.deepEqual(items, [[], []]))
+    await Promise.all([attention({ project }, fakeApp()), attention({ project }, fakeApp())]).then(items => assert.deepEqual(items, [[], []]))
     assert.equal(await readFile(join(folder, 'merged-1.md'), 'utf8'), 'merged\n')
     assert.equal(await readFile(join(folder, 'scratch.txt'), 'utf8'), 'untracked\n')
   } finally {
@@ -208,7 +209,7 @@ test('opening a project explains why automatic pull was skipped and still offers
   const { folder, merge, cleanup } = await project()
   try {
     await merge(1)
-    const attention = gitBranchesModule({ git }).hooks['app.attention']!
+    const attention = gitBranchesModule({ git }).ui.attention!
     const args = { project: { id: 'p', name: 'project', dir: folder } }
     await writeFile(join(folder, 'README.md'), 'tracked change\n')
     const [dirty] = await attention(args, fakeApp())
@@ -230,7 +231,7 @@ test('a fast-forward collision leaves the untracked file intact and explains the
     await merge(1)
     const colliding = join(folder, 'merged-1.md')
     await writeFile(colliding, 'my file\n')
-    const attention = gitBranchesModule({ git }).hooks['app.attention']!
+    const attention = gitBranchesModule({ git }).ui.attention!
     const args = { project: { id: 'p', name: 'project', dir: folder } }
     const [blocked] = await attention(args, fakeApp())
     assert.equal(blocked?.detail, 'The update would overwrite an untracked file.')

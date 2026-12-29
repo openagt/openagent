@@ -1,5 +1,6 @@
 import { defineModule } from '@openagt/hooks'
 import type { SkillsPlugin } from '@openagt/skills/plugin'
+import type { UiPlugin } from '@openagt/ui/plugin'
 import { readPeopleAhead } from './people-ahead.js'
 
 /**
@@ -8,10 +9,10 @@ import { readPeopleAhead } from './people-ahead.js'
  * runs get its skill and the command the skill teaches.
  * The runs' records are kept whatever it says: they are sessions', which this package reads.
  */
-export default defineModule<SkillsPlugin>({
+export default defineModule<SkillsPlugin & UiPlugin>({
   name: 'logs',
   plugin: { scope: 'project', label: 'Logs', about: 'Your sessions in the sidebar and on the Logs page, and agents look back at earlier ones.' },
   // Not waited for: the app starts without it.
-  hooks: { 'app.lifecycle': { started: app => void readPeopleAhead(app) } },
+  ui: { lifecycle: { started: app => void readPeopleAhead(app) } },
   skills: { runSkills: () => [{ name: 'logs', dir: new URL('../', import.meta.url), command: 'logs' }] },
 })

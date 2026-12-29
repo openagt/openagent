@@ -1,6 +1,7 @@
 import { basename, join } from 'node:path'
 import { nodeGitRunner } from './git.js'
-import { type GitRunner, START_FROM, defineModule, type AppContext, type AttentionArgs, type AttentionItem, type ModuleDefinition, type ProjectRef, sessionsHome, repositoryStamp, runName, type RunSummary } from '@openagt/hooks'
+import { type GitRunner, START_FROM, defineModule, type ModuleDefinition, type ProjectRef, sessionsHome, repositoryStamp, runName, type RunSummary } from '@openagt/hooks'
+import type { AppContext, AttentionArgs, AttentionItem, UiPlugin } from '@openagt/ui/plugin'
 import { agentIdFromWorktreeDir } from './branch-names.js'
 import { readBranchesAhead, uncommittedNow } from './branch-ahead.js'
 import { checkoutStamp } from './branch-state.js'
@@ -17,7 +18,7 @@ import { keptRead, type Kept } from './kept-read.js'
 
 /**
  * git-branches, the module (#2394): the agents' checkouts of a project taken back as it is removed
- * with its files (`cleanup.ts`); and what needs the person (`app.attention`): a run's work left
+ * with its files (`cleanup.ts`); and what needs the person (`ui.attention`): a run's work left
  * uncommitted or never pushed, a project's folder behind its remote, and a branch picked to start
  * from that origin no longer has. What a run does with git is `in-run.ts`'s, which sessions calls.
  */
@@ -27,14 +28,14 @@ export interface GitBranchesDeps {
   git?: GitRunner
 }
 
-export function gitBranchesModule(deps: GitBranchesDeps = {}): ModuleDefinition {
+export function gitBranchesModule(deps: GitBranchesDeps = {}): ModuleDefinition & UiPlugin {
   const git = deps.git ?? nodeGitRunner()
-  return defineModule({
+  return defineModule<UiPlugin>({
     name: 'git-branches',
-    hooks: {
-      'app.attention': (args, app) => attention(args, app, git),
+    ui: {
+      attention: (args, app) => attention(args, app, git),
       // A project taken off the list with its files: the agents' checkouts go, under the reclaim rule.
-      'app.lifecycle': { projectRemoved: (project, _app, { files }) => (files ? cleanup(project.dir, git) : undefined) },
+      lifecycle: { projectRemoved: (project, _app, { files }) => (files ? cleanup(project.dir, git) : undefined) },
     },
   })
 }

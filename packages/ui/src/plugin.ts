@@ -1,8 +1,28 @@
+// `@openagt/ui/plugin`: what a plugin gives the dashboard and the `openagent` command (#3194). Types only,
+// so a plugin's module loads nothing of ui.
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import type { PackageHooks } from './loader.js'
-import type { ProjectRef } from './project.js'
-import type { PullRequestRead, RunOptions, RunQuestion, RunSummary } from './run.js'
-import type { Settings } from './settings.js'
+import type { PackageHooks, ProjectCleanup, ProjectRef, ProjectRemoval, PullRequestRead, RunOptions, RunQuestion, RunSummary, Settings } from '@openagt/hooks'
+
+/**
+ * What a plugin gives ui (#3220): `defineModule<UiPlugin>({ ..., ui: { attention } })`. The dashboard calls
+ * it where the plugin is on, but for a project's removal, which every module is asked about and told of. The
+ * `openagent` command takes `commands` and `uninstall` from every plugin, on or off: what one put on the
+ * computer is there either way.
+ */
+export interface UiPlugin {
+  ui: {
+    /** Its part in the app's life. */
+    lifecycle?: AppLifecycle
+    /** What it says needs the person. */
+    attention?: AppAttention
+    /** The addresses it answers for callers that are no page of the app's. */
+    routes?: readonly AppRoute[]
+    /** The words it adds to the `openagent` command. */
+    commands?: readonly CliCommand[]
+    /** Its part in `openagent --uninstall`. */
+    uninstall?: AppUninstall
+  }
+}
 
 /** What a module's life in the app is given. */
 export interface AppContext {
@@ -19,8 +39,6 @@ export interface AppContext {
   readonly url?: string
   /** The modules on, for a package to call the functions they give it. */
   readonly hooks: PackageHooks
-  /** Tell the other modules the list of projects changed: what the module that keeps the list does. */
-  readonly lifecycle: ProjectsLifecycle
   /**
    * The runs of `project`, or with none the sessions with no project's: a working run as it stands
    * now. Throws where they cannot be listed, so "no runs" is never a guess.
@@ -28,46 +46,10 @@ export interface AppContext {
   runs(project?: ProjectRef): Promise<RunSummary[]>
 }
 
-/**
- * How the module that keeps the list of projects tells every module that it changed, through the
- * app: the others start their work in a project added, and clean up after one removed.
- */
-export interface ProjectsLifecycle {
-  /** `project` was added to the list: the modules on in it are told (`AppLifecycle.projectAdded`), and of each plugin on in it (`AppLifecycle.pluginSwitchedOn`). */
-  added(project: ProjectRef): Promise<void>
-  /** Why `project` may not be taken off the list now, in words, as the first module that refuses it says (`AppLifecycle.refuseRemoval`: an agent at work in it); nothing when it may. */
-  refusal(project: ProjectRef): Promise<string | undefined>
-  /** `project` was taken off the list: every module is told, each cleaning up its own data (`AppLifecycle.projectRemoved`), and what they removed and kept is answered. */
-  removed(project: ProjectRef, removal: ProjectRemoval): Promise<CleanupReport>
-}
-
-/** How a project is removed: off the list alone, or with what OpenAgent left in its folder (`files`), a person's box in the Remove dialog. */
-export interface ProjectRemoval {
-  files: boolean
-}
-
-/** What one module removed of what it left in a removed project's folder, and what it left there, each with why, by its path from the project's root. */
-export interface ProjectCleanup {
-  removed: string[]
-  kept: { path: string; reason: string }[]
-}
-
-/** What every module removed and kept, and, in words, what could not be cleaned up: one line for each module that refused or failed. */
-export interface CleanupReport extends ProjectCleanup {
-  failed: string[]
-}
-
 /** A project, and whether it was added to the list just now. */
 export interface GivenFolder {
   project: ProjectRef
   added: boolean
-}
-
-/** What the app says of itself as it starts its modules ({@link AppContext}). */
-export interface AppStart {
-  /** Aborted when the app stops. */
-  signal: AbortSignal
-  url: string
 }
 
 /** How the app stops. */
@@ -137,9 +119,6 @@ export interface AppRoute {
    */
   callers?: 'own'
 }
-
-/** What a route's path may be: `/_`, then a name of lower-case words joined by dashes. */
-export const ROUTE_PATH = /^\/_[a-z][a-z0-9]*(-[a-z0-9]+)*$/
 
 /** What fixes an item: one of the module's own `ui.action`s, by its id, a page to open, or an entry of Settings to open, by its id (`/settings/<id>`). */
 export type AttentionFix = { label: string; action: string } | { label: string; href: string } | { label: string; settings: string }
@@ -237,17 +216,27 @@ export interface WaitingRun {
  */
 export type AppAttention = (args: AttentionArgs, app: AppContext) => AttentionItem[] | Promise<AttentionItem[]>
 
-/** An item, with the module that said it: the one whose `ui.action` its fix names. */
-export interface Attention extends AttentionItem {
-  module: string
+/** A word a module adds to the `openagent` command: `openagent <name> …`. */
+export interface CliCommand {
+  /** The word typed after `openagent`: `vm`. */
+  name: string
+  /** One line for `openagent --help`: what it does. */
+  about: string
+  /** Run it with the words typed after its name: its exit code. */
+  run(argv: string[]): Promise<number>
 }
 
-/**
- * What every module on said needs the person, in the distribution's order, and whether each one
- * answered: one that threw gave nothing, so its items are not known to be gone, and a reader that
- * tells new items from old ones takes none of them as gone.
- */
-export interface AttentionRead {
-  items: Attention[]
-  whole: boolean
+/** A module's part in `openagent --uninstall`, which takes OpenAgent off this computer. */
+export interface AppUninstall {
+  /**
+   * Why OpenAgent may not be taken off yet, in words for a terminal that say what to do first; none
+   * when it may. Every module is asked before anything is touched.
+   */
+  check?(): Promise<string | undefined>
+  /**
+   * Take off what the module put on this computer, once every module said OpenAgent may go, before
+   * the install takes off OpenAgent itself. Throwing stops the uninstall there, with OpenAgent still
+   * on the computer, so that it can run again: what was taken off stays off.
+   */
+  remove?(): Promise<void>
 }

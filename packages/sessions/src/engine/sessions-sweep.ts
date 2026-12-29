@@ -1,6 +1,7 @@
 import { hostname } from 'node:os'
 import { dropLeftScratches, errorMessage } from '@openagt/git-branches'
-import { sessionsHome, type AppContext } from '@openagt/hooks'
+import { sessionsHome } from '@openagt/hooks'
+import type { AppContext } from '@openagt/ui/plugin'
 import { isPidAlive } from '@openagt/agent-driver'
 import { machineBooted, sweep } from './sweep.js'
 import { projectFolders } from './records.js'
@@ -14,7 +15,7 @@ import { projectFolders } from './records.js'
 /** How often the sessions home is swept for a session whose process died. */
 const SWEEP_EVERY_MS = 60_000
 
-/** Sweep the sessions home now and every minute after, and the scratch folders waiting to go, until the app stops (`app.lifecycle`'s `started`). */
+/** Sweep the sessions home now and every minute after, and the scratch folders waiting to go, until the app stops (`ui.lifecycle`'s `started`). */
 export function sweepSessions(app: Pick<AppContext, 'signal' | 'settings'>, log: (line: string) => void = console.log): void {
   const home = sessionsHome()
   // A session's record goes to the projects it has copies of too, as its own process writes it.

@@ -18,7 +18,7 @@ type PrStates = {
  * together: each run that has a pull request, marked with how the request stands, so its row can
  * show it, and with its title, so the jump finds the run by it, as the modules last read the
  * requests at their git host. The work it left on this machine is a waiting item of the module
- * that says it (`app.attention`), which the row shows from there.
+ * that says it (`ui.attention`), which the row shows from there.
  */
 export function withPrStates(agents: AgentMeta[], known: PrStates = { get: pullRequestState, ofRun: requestsOfRun }): AgentMeta[] {
   const withRead = agents.map(agent => withRunsRequests(agent, known.ofRun?.(agent.id) ?? []))

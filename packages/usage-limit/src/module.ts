@@ -14,7 +14,6 @@ export function usageLimitModule(deps: LimitDeps = {}): ModuleDefinition & Sched
   return defineModule<ScheduledAgentsPlugin>({
     name: 'usage-limit',
     plugin: { scope: 'computer', label: 'Usage limit', about: 'Beta. Automations stop at a line on each account’s week, which you drag on the Usage card.' },
-    hooks: {},
     'scheduled-agents': { automationLimit: usageLimit(deps) },
   })
 }

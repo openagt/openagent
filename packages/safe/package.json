@@ -41,7 +41,8 @@
     "@openagt/git-branches": "workspace:*",
     "@openagt/hooks": "workspace:*",
     "@openagt/install": "workspace:*",
-    "@openagt/sessions": "workspace:*"
+    "@openagt/sessions": "workspace:*",
+    "@openagt/ui": "workspace:*"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.0.0",

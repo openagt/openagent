@@ -324,7 +324,7 @@ export type UiSettingsPart = UiSettingsNamed &
         /**
          * Updates, under OpenAgent's own card: what the module keeps up to date on this computer (the
          * coding agents), each with its version and, behind, its press. The ones behind are counted on
-         * Settings' Updates row by the module's notes that are an `update` (`app.attention`). A module
+         * Settings' Updates row by the module's notes that are an `update` (`ui.attention`). A module
          * of this computer's alone.
          */
         in: typeof UPDATES_SETTINGS

@@ -13,7 +13,7 @@ import { useAttention } from '../lib/use-attention.js'
 import { FixPress, attentionDetail, attentionKey, useAttentionFixes } from './Attention.js'
 
 // "Set up OpenAgent", the Overview's first steps (#958): what a new install can set up, as the
-// modules say it needs setting up on this computer (`app.attention`: a git host account to connect, a
+// modules say it needs setting up on this computer (`ui.attention`: a git host account to connect, a
 // first project to add, the tickets to populate, say). Each is there until it is done,
 // as its module tells: it cannot be ticked by clicking it, and a step done outside the dashboard
 // leaves the card all the same. Numbered, not boxes: a box invites a click that can tick nothing.
@@ -50,7 +50,7 @@ export function OnboardingChecklist() {
   const fixes = useAttentionFixes(undefined, () => void reload())
 
 
-  // What the modules say needs setting up on this computer (`app.attention`), each a step with its fix.
+  // What the modules say needs setting up on this computer (`ui.attention`), each a step with its fix.
   const moduleSteps: Step[] = setupItems.map(item => {
     const fix = fixes.fixOf(item)
     const detail = attentionDetail(item)

@@ -44,7 +44,8 @@
     "@openagt/github": "workspace:*",
     "@openagt/hooks": "workspace:*",
     "@openagt/sessions": "workspace:*",
-    "@openagt/skills": "workspace:*"
+    "@openagt/skills": "workspace:*",
+    "@openagt/ui": "workspace:*"
   },
   "devDependencies": {
     "@openagt/report-bug": "workspace:*",

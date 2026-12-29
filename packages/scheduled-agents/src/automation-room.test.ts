@@ -12,7 +12,7 @@ const ARGS = { dir: '/project', agent: 'codex', accounts: [{ name: 'This compute
 
 /** The room as `limits` give it, each a plugin's of its own, in that order. */
 function roomOf(limits: AutomationLimit[], errors: HandlerError[] = []) {
-  const modules = limits.map((limit, i) => ({ module: defineModule<ScheduledAgentsPlugin>({ name: `limit-${i + 1}`, plugin: { scope: 'computer' }, hooks: {}, 'scheduled-agents': { automationLimit: limit } }), on: true }))
+  const modules = limits.map((limit, i) => ({ module: defineModule<ScheduledAgentsPlugin>({ name: `limit-${i + 1}`, plugin: { scope: 'computer' }, 'scheduled-agents': { automationLimit: limit } }), on: true }))
   return automationRoom(createHooks(modules, { store: memoryStore(), onError: error => errors.push(error) }), ARGS)
 }
 

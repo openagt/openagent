@@ -238,7 +238,7 @@ test('an update leaves a run at work: its process and the command its agent wait
     assert.equal(alive, id)
     const pid = (await lockHolder(repo, id, isPidAlive))!
 
-    await sessions.hooks['app.lifecycle']!.stopping!({ pause: false })
+    await sessions.ui.lifecycle!.stopping!({ pause: false })
     assert.deepEqual(await resumePaused([repo]), [])
     assert.ok(isPidAlive(pid) && isPidAlive(background))
     assert.equal((await findRun(repo, id))?.status, 'running')

@@ -1,6 +1,6 @@
 import { basename, resolve } from 'node:path'
 import { stat } from 'node:fs/promises'
-import type { Hooks } from '@openagt/hooks'
+import type { App } from './app.js'
 import type { StartedInResult } from './dashboard/types.js'
 import { errorMessage } from './error-message.js'
 import { listProjects } from './distribution-hooks.js'
@@ -20,8 +20,8 @@ export interface ProjectRuntimeOptions {
   env: NodeJS.ProcessEnv
   /** This computer's sessions. */
   sessions: Pick<Sessions, 'screen'>
-  /** What makes the folder `openagent` was typed in a project: the distribution's modules (`app.lifecycle`). */
-  folderGiven?: Hooks['folderGiven']
+  /** What makes the folder `openagent` was typed in a project: the distribution's modules (`ui.lifecycle`). */
+  folderGiven?: App['folderGiven']
 }
 
 /** The per-project surface the dashboard drives, plus its teardown. */

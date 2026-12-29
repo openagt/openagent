@@ -1,12 +1,16 @@
 // `@openagt/ui/testing`: the dashboard without its server, for the tests of a distribution
-// (`@openagt/dashboard`'s): its calls, made in the test's own process as its page makes them. The
-// modules are the ones of the distribution handed down to the process (`OPENAGENT_DISTRIBUTION`).
+// (`@openagt/dashboard`'s) and of a plugin. Its calls, made in the test's own process as its page makes
+// them: the modules are the ones of the distribution handed down to the process (`OPENAGENT_DISTRIBUTION`).
+// The app of a test's own modules, and what a plugin's function is handed of it.
+import { fakeHooks, memorySettings } from '@openagt/hooks/testing'
 import { setDashboardContext } from './dashboard-rpc/context.js'
 import { callRpc, RPCS } from './dashboard-rpc/index.js'
 import { callModule } from './dashboard-rpc/module-calls.js'
 import { registryPreferencesStore } from './registry.js'
+import type { AppContext } from './plugin.js'
 import type { Sessions } from './sessions.js'
 
+export { createApp } from './app.js'
 export type { ModuleAgent } from './dashboard/module-agents.js'
 export type { AgentMeta, AgentStatus } from './store/index.js'
 
@@ -40,4 +44,12 @@ export function dashboardCalls(sessions: Sessions): DashboardCalls {
       return callModule(...args)
     },
   }
+}
+
+/**
+ * The app a module takes part in ({@link AppContext}), for its tests: no project, settings in memory, never
+ * aborted, no module that gives anything and no run, unless `given` says otherwise.
+ */
+export function fakeApp(given: Partial<AppContext> = {}): AppContext {
+  return { projects: async () => [], settings: memorySettings(), signal: new AbortController().signal, hooks: fakeHooks(), runs: async () => [], ...given }
 }

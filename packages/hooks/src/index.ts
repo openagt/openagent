@@ -1,11 +1,12 @@
-// `@openagt/hooks`: every contract a module plugs into OpenAgent through, and the loader that
-// calls them. A module's Node part default-exports `defineModule({ name, hooks })` from its
-// package's `./module` entry; a distribution lists the modules, and `loadDistribution` loads them.
-// Its UI part's hooks, the places of the dashboard they fill, are the dashboard's (`@openagt/ui/module`).
+// `@openagt/hooks`: what a module is, and the loader that says which modules are on. A module's Node part
+// default-exports `defineModule({ name })` from its package's `./module` entry; a distribution lists
+// the modules, and `loadDistribution` loads them. A package that calls what the modules give it says what
+// that may be in its own `./plugin` entry (#3194): `@openagt/ui/plugin`, `@openagt/sessions/plugin`. The places
+// of the dashboard a module's UI part fills are the dashboard's (`@openagt/ui/module`).
 // Its server part's functions, which the UI part calls, are `@openagt/hooks/rpc` (`./rpc.ts`). The
 // conventions every module's command keeps are `@openagt/hooks/command` (`./command.ts`), and a
 // repository's address, read without git for browser-side code too, `@openagt/hooks/repository-address`.
-export { OPENAGENT_DIR, type ProjectRef } from './project.js'
+export { OPENAGENT_DIR, type ProjectRef, type ProjectsLifecycle, type ProjectRemoval, type ProjectCleanup, type CleanupReport } from './project.js'
 export { sessionsHome, sessionsHomeOf } from './sessions-home.js'
 export { CALLER_ENV, callerEnv, callerFromEnv, callerNow, readCallersWith, guestOf, noreplyEmail, anyOwner, inTurnFor, ownedFor, ownsIt, whoseIs, sameLogin, personOf, teamCallerOf, type TeamCaller } from './team.js'
 export { TEAM_FILE, mayEnter, ownersOf, readTeam, teamPath, teammateOf, withRoleNow, type Team, type TeamMember, type TeamPerson, type TeamSession } from './team-file.js'
@@ -52,7 +53,5 @@ export { AGENT_ID_ENV, runName } from './run-name.js'
 export { dataScopeAt } from './data-scope.js'
 export { SETTING_SCOPES, SETTINGS_FILE, defineSetting, settingsIn, settingsAs, enabledSetting, ownEnabledSetting, type Setting, type SettingScope, type Settings } from './settings.js'
 export { PERSON_INFO, isPersonName, isPictureAddress, type PersonInfo, PROFILES, DEFAULT_PROFILE, builtInDefault, isProfileId, isProfileName, profileIdOf, profileOf, profilesIn, isPublishChoice, type Profile, type ProfileOptions, SCHEDULED_COMMANDS, SCHEDULED_COMMANDS_PAGE, type ScheduledCommands, type ScheduledCommandPicks, type SwitchedOnBy, switchedOnByOf, type SchedulePace, isBranchName, START_FROM, type StartFrom, PROJECTS, type ProjectRecord, PROJECT_COLORS, type ProjectColor, PROJECT_LABEL_MAX, PROJECT_DESCRIPTION_MAX, PROJECT_LOGO_MAX, PROJECT_REPOS_MAX, projectLabelOf, projectDescriptionOf, isProjectColor, isProjectLogo, projectReposOf, projectColorOf, projectColorsOf, projectInitials } from './catalog.js'
-export { ROUTE_PATH, type AppContext, type AppLifecycle, type AppStopping, type ProjectsLifecycle, type ProjectRemoval, type ProjectCleanup, type CleanupReport, type GivenFolder, type AppRoute, type AppStart, type AttentionFix, type AttentionMark, type AttentionItem, type AttentionArgs, type WaitingRun, type AppAttention, type Attention, type AttentionRead } from './app.js'
-export { COMMAND_NAME, type AppUninstall, type CliCommand } from './cli.js'
-export { HOOK_NAMES, MODULE_NAME, defineModule, type NodeHooks, type HookName, type PluginInfo, type ModuleDefinition } from './module.js'
+export { MODULE_NAME, defineModule, type PluginInfo, type ModuleDefinition } from './module.js'
 export { createHooks, loadModules, loadDistribution, loadHandedDown, distributionItems, packageDirOf, DISTRIBUTION_ENV, type DistributionEntry, type DistributionPackage, type DistributionItem, type HandlerError, type HooksOptions, type Hooks, type PackageHooks } from './loader.js'

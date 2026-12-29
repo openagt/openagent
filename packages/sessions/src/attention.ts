@@ -1,10 +1,11 @@
-import { type AttentionArgs, type AttentionItem, type Settings } from '@openagt/hooks'
+import type { Settings } from '@openagt/hooks'
+import type { AttentionArgs, AttentionItem } from '@openagt/ui/plugin'
 import { agentStates, type AgentState } from './setup.js'
 import { CONNECT_ITEM, agentItem, loggedOut, notInstalled, updateItem } from './attention-items.js'
 import { profileAgent } from './profile-agent.js'
 import { updatesHere, type AgentUpdate } from './updates.js'
 
-// What the coding agents need of the person (`app.attention`, #2394): on this computer, a coding
+// What the coding agents need of the person (`ui.attention`, #2394): on this computer, a coding
 // agent to run sessions on, as long as none can run; and above the box that would start a run,
 // what stops the agent its picks would run on, with the press that fixes it. Each is fixed by one
 // of sessions' own actions (`attention.fix`): `connect` opens the window an account is added

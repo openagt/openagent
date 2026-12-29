@@ -10,7 +10,7 @@ import { pullRequestState } from './pr-states.js'
 import { asCaller } from '../team/caller.js'
 
 /** The app a host is made of in a test: settings in memory, no module that gives anything, and a lifecycle that tells nobody. */
-const SETTINGS: AppOfHost = { ...fakeHooks(), settings: memorySettings(), lifecycle: computerRpcHost().lifecycle }
+const SETTINGS: AppOfHost = { hooks: { ...fakeHooks(), settings: memorySettings() }, lifecycle: computerRpcHost().lifecycle }
 
 /** A project whose runs' host knows nothing of any run: what a call about none is given. */
 const NO_RUNS: ServerHostDeps = {
@@ -135,8 +135,7 @@ test("a host passes the app's word on: what the modules on give a package, and a
   const told: string[] = []
   const project = { id: 'p', name: 'p', dir: '/p' }
   const host = computerHost({
-    settings: memorySettings(),
-    ...fakeHooks({ greetings: { hello: () => 'hello' } }),
+    hooks: { ...fakeHooks({ greetings: { hello: () => 'hello' } }), settings: memorySettings() },
     lifecycle: {
       added: async added => void told.push(`added ${added.id}`),
       refusal: async () => 'An agent is working in this project.',

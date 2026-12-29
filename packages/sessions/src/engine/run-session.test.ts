@@ -68,7 +68,7 @@ test('a run in the sessions home works in its own folder, keeps it, and is recor
   await mkdir(skill, { recursive: true })
   await writeFile(join(skill, 'SKILL.md'), '---\nname: a-skill\n---\n')
   const seen: { cwd?: string } = {}
-  const outcome = await runCommand(home, { prompt: 'Read the news', driver: writingDriver(seen), host: 'this-box', pid: 4242, now: () => NOW, ...testRun({ also: [defineModule<SkillsPlugin>({ name: 'a-module', hooks: {}, skills: { runSkills: () => [{ name: 'a-skill', dir: skill }] } })] }) })
+  const outcome = await runCommand(home, { prompt: 'Read the news', driver: writingDriver(seen), host: 'this-box', pid: 4242, now: () => NOW, ...testRun({ also: [defineModule<SkillsPlugin>({ name: 'a-module', skills: { runSkills: () => [{ name: 'a-skill', dir: skill }] } })] }) })
 
   assert.equal(seen.cwd, sessionFolder(home, ID), 'the agent works in the session folder')
   assert.equal(outcome.status, 'done')
@@ -252,7 +252,7 @@ test('the repos its project adds beside the picked ones are on the run\'s record
   const beside = await repoWithoutOrigin()
   try {
     const repos = await sessionRepos([picked])
-    const adds = defineModule<SessionPlugin>({ name: 'adds', hooks: {}, sessions: { start: ctx => void (ctx.facts.projects = { ...ctx.facts.projects, beside: [beside] }) } })
+    const adds = defineModule<SessionPlugin>({ name: 'adds', sessions: { start: ctx => void (ctx.facts.projects = { ...ctx.facts.projects, beside: [beside] }) } })
     const run = await runCommand(project, { prompt: 'Compare them', publish: 'commit', driver: new FakeDriver({ turns: [{ text: 'Done.' }], sessionId: 's-1' }), host: 'this-box', pid: 4242, now: () => NOW, ...testRun({ also: [adds] }), repos })
     assert.equal(run.status, 'done')
     const all = [...repos, { name: 'repo-2', from: beside }]

@@ -1,7 +1,7 @@
 import { createReadStream } from 'node:fs'
 import { stat } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import type { AppRoute } from '@openagt/hooks'
+import type { AppRoute } from '@openagt/ui/plugin'
 import { fileNameOf, isFileName, keepFile, keptFilePath } from '@openagt/agent-driver'
 import { FILE_MAX_BYTES, FILE_MAX_SIZE } from '@openagt/agent-driver/browser'
 import { FILE_NAME_HEADER, FILES_ROUTE } from './file-address.js'

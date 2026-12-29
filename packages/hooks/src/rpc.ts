@@ -1,14 +1,12 @@
-// RPC (#2394), a utility and not a hook: nothing is ordered, and there are never two
-// implementations. A module's server part (its package's `./server` entry) exports functions,
+// RPC (#2394). A module's server part (its package's `./server` entry) exports functions,
 // each wrapped as `read(fn)` or `act(fn)`, and `ui` serves each one at `/_rpc/<module>/<name>`.
 // Its UI part calls them through a client typed with `typeof import('./server')` ({@link RpcClient},
 // {@link ComputerRpcClient}), so renaming a function on one side is a type error on the other.
 // Whether a function only reads is its own word: after one that changes something, the project's
 // data is taken in from origin again, and what was read of it is read anew.
 import type { InboxLine } from '@openagt/agent-driver'
-import type { ProjectsLifecycle } from './app.js'
 import type { PackageHooks } from './loader.js'
-import type { ProjectRef } from './project.js'
+import type { ProjectRef, ProjectsLifecycle } from './project.js'
 import type { PullRequestRead, RunFacts, RunQuestion, RunSummary, RunsWanted } from './run.js'
 import type { Settings } from './settings.js'
 import type { TeamCaller } from './team.js'
@@ -34,7 +32,7 @@ export interface RpcHost extends RpcComputerHost {
   /** The project's folder: an absolute path. */
   root: string
   /**
-   * The project the call is in, as a hook is given it: what a setting kept per project is read
+   * The project the call is in, as a module is given it: what a setting kept per project is read
    * and saved for. None for a session with no project, whose folder is no project's.
    */
   project(): Promise<ProjectRef | undefined>

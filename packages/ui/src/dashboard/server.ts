@@ -1,5 +1,5 @@
 import { createServer, type Server, type IncomingMessage, type ServerResponse } from 'node:http'
-import type { AppRoute } from '@openagt/hooks'
+import type { AppRoute } from '../plugin.js'
 import { createServer as createSecureServer } from 'node:https'
 import type { AddressInfo } from 'node:net'
 import { serveClientBundle } from './static.js'
@@ -35,7 +35,7 @@ export interface DashboardOptions {
    */
   screen?: ScreenOf
   /**
-   * The routes the modules on this computer answer (`app.route`, #2394): a path `/_<name>` and every
+   * The routes the modules on this computer answer (`ui.routes`, #2394): a path `/_<name>` and every
    * path below it, after the dashboard's own, which no module's shadows. Asked for on each call, so
    * a plugin switched on or off answers, or stops, at once. One that does not check its callers
    * itself (`AppRoute.callers`) answers this dashboard's own pages only.
@@ -154,7 +154,7 @@ export async function startDashboard(opts: DashboardOptions): Promise<Dashboard>
       })
       return
     }
-    // A module's route (`app.route`): a path of the dashboard's own was answered above.
+    // A module's route (`ui.routes`): a path of the dashboard's own was answered above.
     const routes = opts.routes
     if (routes && pathname.startsWith('/_')) {
       void routes()

@@ -1,6 +1,6 @@
 {
   "name": "@openagt/hooks",
-  "description": "OpenAgent's hooks: the contracts every module plugs in through (the app's life, what needs the person, addresses, and commands), a module's server functions, read or act, the run options, the settings catalog, and the loader that calls them in order. Beside them the conventions the app and its modules share: a repository's address, the .openagent folder, the sessions home, and what every module's command keeps (./command). No features of its own.",
+  "description": "What OpenAgent's modules share: what a module is, the loader that says which are on, a module's server functions, read or act, the run options, and the settings catalog. What a module gives a package is that package's to say, in its own ./plugin entry. Beside them the conventions the app and its modules share: a repository's address, the .openagent folder, the sessions home, and what every module's command keeps (./command). No features of its own.",
   "license": "MIT",
   "repository": {
     "type": "git",

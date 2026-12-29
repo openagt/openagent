@@ -5,8 +5,10 @@ import { execFileSync } from 'node:child_process'
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createHooks, PROJECTS } from '@openagt/hooks'
-import { fakeApp, memorySettings, memoryStore } from '@openagt/hooks/testing'
+import { createHooks, defineModule, PROJECTS } from '@openagt/hooks'
+import { memorySettings, memoryStore } from '@openagt/hooks/testing'
+import type { UiPlugin } from '@openagt/ui/plugin'
+import { createApp, fakeApp } from '@openagt/ui/testing'
 import { findBeside } from './beside.js'
 import { copiesLine, repositoryHere } from './in-run.js'
 import projectsModule from './module.js'
@@ -63,7 +65,7 @@ test('what the agent is told of the copies of its repos: where each is, on which
 
 test('"Add your first project" is asked about this computer while the list is empty, and not on a project\'s page', async () => {
   const app = fakeApp({ settings: memorySettings() })
-  const attention = projectsModule.hooks['app.attention']!
+  const attention = projectsModule.ui.attention!
   const [item, ...more] = await attention({}, app)
   assert.deepEqual(more, [])
   assert.equal(item?.id, 'no-project')
@@ -79,7 +81,7 @@ test("a listed project whose folder lacks the ignore file adding it writes is no
   const dir = await realpath(await mkdtemp(join(tmpdir(), 'projects-activated-')))
   try {
     const app = fakeApp({ settings: memorySettings() })
-    const attention = projectsModule.hooks['app.attention']!
+    const attention = projectsModule.ui.attention!
     const project = { id: 'app-1', name: 'app', dir }
     assert.deepEqual(await attention({ project }, app), [{ kind: 'note', scope: 'project', id: 'not-activated', words: 'Not activated' }])
     await mkdir(join(dir, '.openagent'), { recursive: true })
@@ -94,14 +96,15 @@ test("a listed project whose folder lacks the ignore file adding it writes is no
 test('the folder openagent was typed in is the module\'s to make a project, and the app tells the other modules of one it added', async () => {
   const dir = await realpath(await mkdtemp(join(tmpdir(), 'projects-typed-in-')))
   const added: string[] = []
-  const hooks = createHooks([{ module: projectsModule }, { module: { name: 'told', hooks: { 'app.lifecycle': { projectAdded: project => void added.push(project.dir) } } } }], { projects: async () => [], store: memoryStore() })
+  const told = defineModule<UiPlugin>({ name: 'told', ui: { lifecycle: { projectAdded: project => void added.push(project.dir) } } })
+  const app = createApp(createHooks([{ module: projectsModule }, { module: told }], { store: memoryStore() }))
   try {
     execFileSync('git', ['init', '-q'], { cwd: dir })
     execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'first'], { cwd: dir })
-    const given = await hooks.folderGiven(dir)
+    const given = await app.folderGiven(dir)
     assert.equal(given?.added, true)
     assert.deepEqual(added, [dir])
-    assert.equal((await hooks.folderGiven(dir))?.added, false)
+    assert.equal((await app.folderGiven(dir))?.added, false)
     assert.deepEqual(added, [dir], 'told once')
   } finally {
     await rm(dir, { recursive: true, force: true })

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { CircleAlert, TriangleAlert } from 'lucide-react'
-import type { Attention, RunOptions } from '@openagt/hooks'
-import { attentionKey, Button, cn, InlineMarkdown, keepDraft, keepDraftAttachments, RunSetupSteps, SESSIONS_ID, shortcut, stashPendingDraft, useAttention, useIsMobile, useLoaded, usePreferences, type ProjectSummary, type StartPicks } from '@openagt/ui/module'
+import type { RunOptions } from '@openagt/hooks'
+import { attentionKey, Button, cn, InlineMarkdown, keepDraft, keepDraftAttachments, RunSetupSteps, SESSIONS_ID, shortcut, stashPendingDraft, useAttention, useIsMobile, useLoaded, usePreferences, type Attention, type ProjectSummary, type StartPicks } from '@openagt/ui/module'
 import { AutoMenu, autoPickIn, autoSaid, levelsWithFolder, useAutoLevels } from '@openagt/sessions/parts'
 import type { PublishPick } from '../../../src/publish-levels.js'
 import { projectSessions } from '../../parts/server.js'
@@ -101,7 +101,7 @@ export function StartAgentForm({
     onPickProject(id)
   }
 
-  // What would stop a run these picks start, as the modules say it (`app.attention`): said above the box, each with its fix.
+  // What would stop a run these picks start, as the modules say it (`ui.attention`): said above the box, each with its fix.
   // Asked again at once when one of their presses ran (an account added), not at the next poll.
   const [fixed, setFixed] = useState(0)
   // Where the run would work, as the daemon will decide it: read again as a pick changes it. Not known yet (`undefined`), nothing

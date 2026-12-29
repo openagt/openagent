@@ -5,7 +5,8 @@ import { handDownDistribution } from './distribution.js'
 import { openInBrowser } from './browser.js'
 import { NEW_SEGMENT } from '../project-address.js'
 import { openagentPackage, openagentVersion } from '../version.js'
-import { loadHandedDown, type CliCommand, type ModuleDefinition } from '@openagt/hooks'
+import { loadHandedDown, type ModuleDefinition } from '@openagt/hooks'
+import type { CliCommand, UiPlugin } from '../plugin.js'
 import { helpRows, helpText, unknownWord, usageError } from '@openagt/hooks/command'
 import { launchedOf } from '../update/install.js'
 import type { UpdateSource } from '../update/source.js'
@@ -29,7 +30,7 @@ const defaultIO: CliIO = {
   err: line => process.stderr.write(line + '\n'),
 }
 
-/** The command's help: with the words its modules add (`cli.command`), and `--uninstall` where the distribution takes OpenAgent off the computer. */
+/** The command's help: with the words its modules add (`ui.commands`), and `--uninstall` where the distribution takes OpenAgent off the computer. */
 const helpOf = (uninstall: boolean, commands: readonly CliCommand[]): string => `OpenAgent — autonomous AI programming, with a coding agent.
 
 ${helpRows([
@@ -117,7 +118,7 @@ export interface CliOptions {
   /**
    * What `openagent --uninstall` runs, handed the words typed with it: the distribution's install,
    * taking OpenAgent off this computer (#2394, decision 39), once every module said it may and took
-   * off its own (`app.uninstall`). Absent, the command has no `--uninstall`.
+   * off its own (`ui.uninstall`). Absent, the command has no `--uninstall`.
    */
   uninstall?: (argv: string[]) => Promise<number>
   /**
@@ -142,7 +143,7 @@ export async function runCli(argv: string[], opts: CliOptions): Promise<number> 
   handDownDistribution(process.env, opts.distribution)
   const at = argv.indexOf('--uninstall')
   if (at !== -1 && opts.uninstall) return uninstall(argv.filter((_, i) => i !== at), opts.uninstall, io)
-  // A word, not an option: one a module adds (`cli.command`), else told as unknown.
+  // A word, not an option: one a module adds (`ui.commands`), else told as unknown.
   const word = argv[0]
   const command = word !== undefined && !word.startsWith('-') ? (await commandsOf(await modules())).find(one => one.name === word) : undefined
   if (command) return command.run(argv.slice(1))
@@ -255,19 +256,19 @@ export function printStartupFooter(io: CliIO): void {
 }
 
 /** The distribution's modules, every one: a plugin's too, on or off, as what it put on this computer is there either way. */
-async function modules(): Promise<ModuleDefinition[]> {
+async function modules(): Promise<(ModuleDefinition & Partial<UiPlugin>)[]> {
   return ((await loadHandedDown(process.env)) ?? []).map(entry => entry.module)
 }
 
 /** The words the modules add to the command, in the distribution's order; a second one of a word is left out. */
-function commandsOf(modules: readonly ModuleDefinition[]): CliCommand[] {
+function commandsOf(modules: readonly Partial<UiPlugin>[]): CliCommand[] {
   const commands = new Map<string, CliCommand>()
-  for (const command of modules.flatMap(module => module.hooks['cli.command'] ?? [])) if (!commands.has(command.name)) commands.set(command.name, command)
+  for (const command of modules.flatMap(module => module.ui?.commands ?? [])) if (!commands.has(command.name)) commands.set(command.name, command)
   return [...commands.values()]
 }
 
 /**
- * `openagent --uninstall`: every module is asked first whether OpenAgent may go (`app.uninstall`),
+ * `openagent --uninstall`: every module is asked first whether OpenAgent may go (`ui.uninstall`),
  * and a module's reason not to stops it before anything is touched. Then each module takes off what
  * it put here, while OpenAgent's files, its own among them, are still there; one that fails stops
  * it, so that it can run again. The install takes OpenAgent off last. Its help is the install's alone.
@@ -278,7 +279,7 @@ async function uninstall(argv: string[], install: (argv: string[]) => Promise<nu
   const refused = (
     await Promise.all(
       all.map(async module => {
-        const check = module.hooks['app.uninstall']?.check
+        const check = module.ui?.uninstall?.check
         return check ? check().catch((err: unknown) => `${module.name} could not say whether OpenAgent may go: ${err instanceof Error ? err.message : String(err)}`) : undefined
       }),
     )
@@ -288,7 +289,7 @@ async function uninstall(argv: string[], install: (argv: string[]) => Promise<nu
     return 1
   }
   for (const module of all) {
-    const failed = await module.hooks['app.uninstall']?.remove?.().then(
+    const failed = await module.ui?.uninstall?.remove?.().then(
       () => undefined,
       (err: unknown) => (err instanceof Error ? err.message : String(err)),
     )

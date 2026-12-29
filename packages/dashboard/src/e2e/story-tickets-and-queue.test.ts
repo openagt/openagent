@@ -7,7 +7,7 @@ import { makeWorld } from './harness.js'
 // the propose -> decide half of the loop the Tickets page and the AI Queue card drive. Both are one
 // project package's (#1774, #2394, #3149): OpenAgent reads neither, and writes neither; the package's own
 // module reads them through its server part and changes them in the browser through its commands,
-// and says the onboarding's step of it (`app.attention`). Working the queue is the scheduler's:
+// and says the onboarding's step of it (`ui.attention`). Working the queue is the scheduler's:
 // it starts an agent when the queue moves, and that agent reads the skills itself.
 
 const TICKET_FILE = '2026-08-01_login-page.md'

@@ -5,21 +5,19 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Store } from '@openagt/local-data'
-import type { AppContext, AppLifecycle, AttentionItem } from './app.js'
 import { createHooks, DISTRIBUTION_ENV, loadDistribution, loadHandedDown, type DistributionEntry, type HandlerError } from './loader.js'
 import { defineModule, type ModuleDefinition } from './module.js'
 import type { ProjectRef } from './project.js'
 import type { RunOptions } from './run.js'
-import { memoryStore, runSummary } from './testing.js'
+import { memoryStore } from './testing.js'
 
-// The loader: a distribution checked, its modules' hooks called in order, a plugin's only where it
-// is on, and a handler that throws told and gone past.
+// The loader: a distribution checked, and its modules, a plugin only where it is on.
 
 const P1: ProjectRef = { id: 'p1', name: 'One', dir: '/projects/one' }
 const P2: ProjectRef = { id: 'p2', name: 'Two', dir: '/projects/two' }
 
 function hooksOf(entries: DistributionEntry[], errors: HandlerError[] = []) {
-  return createHooks(entries, { store: memoryStore(), onError: error => errors.push(error), projects: async () => [P1, P2] })
+  return createHooks(entries, { store: memoryStore(), onError: error => errors.push(error) })
 }
 
 /** The functions a package takes from the modules, as it says them: `sessions`' `SessionPlugin`, for example. */
@@ -31,22 +29,18 @@ const messages = (errors: HandlerError[]): string[] => errors.map(error => `${er
 
 test('a distribution that is wrong is refused, saying what is wrong', () => {
   const refused = (entries: DistributionEntry[], said: RegExp) => assert.throws(() => createHooks(entries), said)
-  refused([{ module: defineModule({ name: 'Git', hooks: {} }) }], /"Git" is no module name/)
-  refused([{ module: defineModule({ name: 'github', hooks: {} }) }, { module: defineModule({ name: 'github', hooks: {} }) }], /Two modules are named github/)
-  refused([{ module: { name: 'github', hooks: { 'run.steps': [] } } as unknown as ModuleDefinition }], /github fills run.steps, which is no hook/)
-  refused([{ module: defineModule({ name: 'github', hooks: {} }), on: true }], /github is a core module, always on/)
-  refused([{ module: { name: 'notifications-command', plugin: { scope: 'machine' }, hooks: {} } as unknown as ModuleDefinition }], /notifications-command keeps its Enabled row nowhere/)
-  refused([{ module: defineModule({ name: 'bridge-elsewhere', hooks: { 'app.route': [{ path: '/bridge', handle: () => {} }] } }) }], /bridge-elsewhere's route "\/bridge" is no route's path/)
-  refused([{ module: defineModule({ name: 'bridge-elsewhere', hooks: { 'app.route': [{ path: '/_bridge/start', handle: () => {} }] } }) }], /bridge-elsewhere's route "\/_bridge\/start" is no route's path/)
-  refused([{ module: defineModule({ name: 'safe', hooks: { 'cli.command': [{ name: '--vm', about: 'The VM.', run: async () => 0 }] } }) }], /safe's command "--vm" is no word of the openagent command/)
+  refused([{ module: defineModule({ name: 'Git' }) }], /"Git" is no module name/)
+  refused([{ module: defineModule({ name: 'github' }) }, { module: defineModule({ name: 'github' }) }], /Two modules are named github/)
+  refused([{ module: defineModule({ name: 'github' }), on: true }], /github is a core module, always on/)
+  refused([{ module: { name: 'notifications-command', plugin: { scope: 'machine' } } as unknown as ModuleDefinition }], /notifications-command keeps its Enabled row nowhere/)
 })
 
 test("a package calls the functions the modules on give it, in the distribution's order; a plugin that is off, and a module that gives it none, are not called (#3220)", async () => {
   const hooks = hooksOf([
-    { module: defineModule<BoardPlugin>({ name: 'github', hooks: {}, board: { card: title => `github: ${title}` } }) },
-    { module: defineModule({ name: 'skills', hooks: {} }) },
-    { module: defineModule<BoardPlugin>({ name: 'ask', plugin: { scope: 'project' }, hooks: {}, board: { card: title => `ask: ${title}` } }), on: true },
-    { module: defineModule<BoardPlugin>({ name: 'tickets', plugin: { scope: 'project' }, hooks: {}, board: { card: title => `tickets: ${title}` } }) },
+    { module: defineModule<BoardPlugin>({ name: 'github', board: { card: title => `github: ${title}` } }) },
+    { module: defineModule({ name: 'skills' }) },
+    { module: defineModule<BoardPlugin>({ name: 'ask', plugin: { scope: 'project' }, board: { card: title => `ask: ${title}` } }), on: true },
+    { module: defineModule<BoardPlugin>({ name: 'tickets', plugin: { scope: 'project' }, board: { card: title => `tickets: ${title}` } }) },
   ])
   const cards = (await hooks.on<BoardPlugin>()).flatMap(module => module.board?.card?.('Ship it') ?? [])
   assert.deepEqual(cards, ['github: Ship it', 'ask: Ship it'])
@@ -54,14 +48,14 @@ test("a package calls the functions the modules on give it, in the distribution'
 
 test('a key or a function no package takes is a type error, also where the module names no type', () => {
   // @ts-expect-error a misspelled function
-  defineModule<BoardPlugin>({ name: 'tickets', hooks: {}, board: { crad: () => '' } })
+  defineModule<BoardPlugin>({ name: 'tickets', board: { crad: () => '' } })
   // @ts-expect-error a misspelled key
-  defineModule<BoardPlugin>({ name: 'tickets', hooks: {}, baord: { card: () => '' } })
+  defineModule<BoardPlugin>({ name: 'tickets', baord: { card: () => '' } })
   // @ts-expect-error the type is not named
-  defineModule({ name: 'tickets', hooks: {}, board: { card: () => '' } })
+  defineModule({ name: 'tickets', board: { card: () => '' } })
 })
 
-test('a package that calls what a module gives it says what threw, as the loader says it of a handler', () => {
+test('a package that calls what a module gives it says what threw', () => {
   const errors: HandlerError[] = []
   hooksOf([], errors).report('tickets', 'board.card', new Error('the disk is full'))
   assert.deepEqual(messages(errors), ['tickets board.card: the disk is full'])
@@ -69,11 +63,11 @@ test('a package that calls what a module gives it says what threw, as the loader
 
 test('a plugin is off until its Enabled row is on, in the scope it keeps the row; a core module is always on', async () => {
   const hooks = hooksOf([
-    { module: defineModule({ name: 'tickets', plugin: { scope: 'project' }, hooks: {} }) },
-    { module: defineModule({ name: 'queue', plugin: { scope: 'project' }, hooks: {} }), on: true },
-    { module: defineModule({ name: 'notifications-command', plugin: { scope: 'computer' }, hooks: {} }) },
-    { module: defineModule({ name: 'ask', plugin: { scope: 'computer' }, hooks: {} }), on: true },
-    { module: defineModule({ name: 'github', hooks: {} }) },
+    { module: defineModule({ name: 'tickets', plugin: { scope: 'project' } }) },
+    { module: defineModule({ name: 'queue', plugin: { scope: 'project' } }), on: true },
+    { module: defineModule({ name: 'notifications-command', plugin: { scope: 'computer' } }) },
+    { module: defineModule({ name: 'ask', plugin: { scope: 'computer' } }), on: true },
+    { module: defineModule({ name: 'github' }) },
   ])
   assert.equal(await hooks.enabled('github'), true)
   assert.equal(await hooks.enabled('ask'), true, 'the distribution starts ask on')
@@ -97,7 +91,7 @@ test('a plugin is off until its Enabled row is on, in the scope it keeps the row
 })
 
 test('a plugin kept per project is switched for every project, and a project switched there keeps its own until it follows again', async () => {
-  const hooks = hooksOf([{ module: defineModule({ name: 'tickets', plugin: { scope: 'project' }, hooks: {} }) }])
+  const hooks = hooksOf([{ module: defineModule({ name: 'tickets', plugin: { scope: 'project' } }) }])
   const on = async (): Promise<boolean[]> => [await hooks.enabled('tickets'), await hooks.enabled('tickets', P1), await hooks.enabled('tickets', P2)]
   await hooks.setEnabled('tickets', true)
   assert.deepEqual(await on(), [true, true, true], 'every project, and a session with no project')
@@ -113,54 +107,30 @@ test('a plugin kept per project is switched for every project, and a project swi
   assert.deepEqual(await on(), [false, false, true], 'switched to what every project has, it follows again; one that came to say the same is still its own')
 })
 
-test("a question of every module's rows reads each scope's settings once, and only the rows of the modules that fill the hook asked; the modules on are every one's", async () => {
+test("a question of every module's rows reads each scope's settings once", async () => {
   const store = memoryStore()
   const reads: string[] = []
   const counting: Store = { ...store, read: (scope, path) => (reads.push(`${scope.kind} ${path}`), store.read(scope, path)) }
-  const says = (words: string) => (): AttentionItem[] => [{ kind: 'note', scope: 'project', words }]
   const hooks = createHooks(
     [
-      { module: defineModule({ name: 'tickets', plugin: { scope: 'project' }, hooks: { 'app.attention': says('tickets') } }), on: true },
-      { module: defineModule({ name: 'queue', plugin: { scope: 'project' }, hooks: { 'app.attention': says('queue') } }), on: true },
-      { module: defineModule({ name: 'browser', plugin: { scope: 'project' }, hooks: { 'app.attention': says('browser') } }) },
-      { module: defineModule({ name: 'notifications-command', plugin: { scope: 'computer' }, hooks: { 'app.attention': says('notify') } }), on: true },
-      { module: defineModule({ name: 'discord', plugin: { scope: 'person' }, hooks: {} }), on: true },
+      { module: defineModule({ name: 'tickets', plugin: { scope: 'project' } }), on: true },
+      { module: defineModule({ name: 'queue', plugin: { scope: 'project' } }), on: true },
+      { module: defineModule({ name: 'browser', plugin: { scope: 'project' } }) },
+      { module: defineModule({ name: 'notifications-command', plugin: { scope: 'computer' } }), on: true },
+      { module: defineModule({ name: 'discord', plugin: { scope: 'person' } }), on: true },
     ],
     { store: counting, onError: () => {} },
   )
-  assert.deepEqual((await hooks.attention({ project: P1 })).items.map(item => item.words), ['tickets', 'queue', 'notify'])
-  assert.deepEqual(reads.sort(), ['computer settings.json', 'project settings.json'], "discord's row is not read: it says nothing")
-  reads.length = 0
   assert.deepEqual((await hooks.on(P1)).map(module => module.name), ['tickets', 'queue', 'notifications-command', 'discord'])
   assert.deepEqual(reads.sort(), ['computer settings.json', 'person settings.json', 'project settings.json'])
 })
 
-test('a run goes without the plugins its options name: none of their functions or items; a core module named there stays on', async () => {
-  const hooks = hooksOf([
-    {
-      module: defineModule({
-        name: 'github',
-        hooks: {},
-      }),
-    },
-    {
-      module: defineModule({
-        name: 'browser',
-        plugin: { scope: 'project' },
-        hooks: {
-          'app.attention': () => [{ kind: 'setup', scope: 'project', words: 'Chrome is missing' }],
-        },
-      }),
-    },
-  ])
+test('a run goes without the plugins its options name; a core module named there stays on', async () => {
+  const hooks = hooksOf([{ module: defineModule({ name: 'github' }) }, { module: defineModule({ name: 'browser', plugin: { scope: 'project' } }) }])
   await hooks.setEnabled('browser', true, P1)
-  const every = { project: P1, options: {} }
-  const without = { project: P1, options: { plugins: { without: ['browser', 'github'] } } }
   const names = async (project: ProjectRef, options: RunOptions) => (await hooks.on(project, options)).map(module => module.name)
-  assert.deepEqual(await names(P1, every.options), ['github', 'browser'])
-  assert.deepEqual(await names(P1, without.options), ['github'])
-  assert.deepEqual(await hooks.attention(every), { items: [{ kind: 'setup', scope: 'project', words: 'Chrome is missing', module: 'browser' }], whole: true })
-  assert.deepEqual(await hooks.attention(without), { items: [], whole: true })
+  assert.deepEqual(await names(P1, {}), ['github', 'browser'])
+  assert.deepEqual(await names(P1, { plugins: { without: ['browser', 'github'] } }), ['github'])
   assert.deepEqual(await names(P2, {}), ['github'], 'the browser is off in p2')
 })
 
@@ -170,7 +140,6 @@ test("a leg goes with the plugins its options name, switched off where it runs: 
       module: defineModule({
         name: 'replies',
         plugin: { scope: 'project' },
-        hooks: {},
       }),
     },
   ])
@@ -182,181 +151,10 @@ test("a leg goes with the plugins its options name, switched off where it runs: 
   assert.deepEqual(await names({ plugins: { with: ['replies'], without: ['replies'] } }), [])
 })
 
-test('asked about this computer, a plugin kept per project is asked where it is on in a project, and handed the projects it is on in', async () => {
-  const told: string[][] = []
-  const hooks = hooksOf([
-    {
-      module: defineModule({
-        name: 'tickets',
-        plugin: { scope: 'project' },
-        hooks: {
-          'app.attention': async (_args, app) => {
-            const projects = await app.projects()
-            told.push(projects.map(project => project.id))
-            return [{ kind: 'setup', scope: 'computer', words: 'Populate the tickets' }]
-          },
-        },
-      }),
-    },
-  ])
-  assert.deepEqual(await hooks.attention({}), { items: [], whole: true }, 'on in no project, nothing is asked')
-  await hooks.setEnabled('tickets', true, P2)
-  assert.deepEqual(await hooks.attention({}), { items: [{ kind: 'setup', scope: 'computer', words: 'Populate the tickets', module: 'tickets' }], whole: true })
-  assert.deepEqual(await hooks.attention({ options: { plugins: { without: ['tickets'] } } }), { items: [], whole: true }, 'nor where the options go without it')
-  assert.deepEqual(told, [['p2']])
-})
-
-test('asked about this computer, a plugin kept per project that the distribution starts on is asked, as on in no project yet', async () => {
-  const hooks = hooksOf([{ module: defineModule({ name: 'ask', plugin: { scope: 'project' }, hooks: { 'app.attention': () => [{ kind: 'waiting', scope: 'run', run: 's1', words: 'Needs answer' }] } }), on: true }])
-  assert.deepEqual(await hooks.attention({}), { items: [{ kind: 'waiting', scope: 'run', run: 's1', words: 'Needs answer', module: 'ask' }], whole: true })
-})
-
-test('a handler that throws is told, and the others are still asked', async () => {
-  const errors: HandlerError[] = []
-  const hooks = hooksOf(
-    [
-      {
-        module: defineModule({
-          name: 'broken',
-          hooks: {
-            'app.attention': async () => {
-              throw new Error('no idea')
-            },
-          },
-        }),
-      },
-      {
-        module: defineModule({
-          name: 'notifications-command',
-          hooks: {
-            'app.attention': () => [{ kind: 'waiting', scope: 'run', run: 'r1', words: 'Needs an answer', fix: { label: 'Answer', action: 'answer' } }],
-          },
-        }),
-      },
-    ],
-    errors,
-  )
-  // The module that threw gave nothing, and says the read is not whole: its items are not known to be gone.
-  assert.deepEqual(await hooks.attention({}), { items: [{ kind: 'waiting', scope: 'run', run: 'r1', words: 'Needs an answer', fix: { label: 'Answer', action: 'answer' }, module: 'notifications-command' }], whole: false })
-  assert.deepEqual(messages(errors), ['broken app.attention: no idea'])
-})
-
-test("the routes are the modules' on, a plugin's only while it is: a second route at a path is left out and told", async () => {
-  const errors: HandlerError[] = []
-  const bridge = { path: '/_bridge', handle: () => {} }
-  const copied = { path: '/_bridge', handle: () => {} }
-  const copy = { path: '/_copy', handle: () => {} }
-  const hooks = hooksOf(
-    [
-      { module: defineModule({ name: 'bridge-elsewhere', plugin: { scope: 'computer' }, hooks: { 'app.route': [bridge] } }) },
-      { module: defineModule({ name: 'copycat', hooks: { 'app.route': [copied, copy] } }) },
-    ],
-    errors,
-  )
-  assert.deepEqual(await hooks.routes(), [copied, copy])
-  assert.deepEqual(messages(errors), [])
-  await hooks.setEnabled('bridge-elsewhere', true)
-  assert.deepEqual(await hooks.routes(), [bridge, copy])
-  assert.deepEqual(messages(errors), ['copycat app.route: bridge-elsewhere gives a route at /_bridge already'])
-})
-
-test("the app's life: modules start where they are on, and stop the last first; a project added reaches the modules on in it, a removed one every module", async () => {
-  const seen: string[] = []
-  const errors: HandlerError[] = []
-  const lifecycle = (name: string): AppLifecycle => ({
-    started: async (app: AppContext) => void seen.push(`${name} started in ${(await app.projects()).map(project => project.id).join(',') || 'none'}`),
-    stopping: how => void seen.push(`${name} stopping${how?.pause ? ' to pause' : ''}`),
-    projectAdded: project => void seen.push(`${name} added ${project.id}`),
-    projectRemoved: project => void seen.push(`${name} removed ${project.id}`),
-  })
-  const hooks = hooksOf(
-    [
-      { module: defineModule({ name: 'projects', hooks: { 'app.lifecycle': lifecycle('projects') } }) },
-      { module: defineModule({ name: 'github-auto-reply', plugin: { scope: 'project' }, hooks: { 'app.lifecycle': lifecycle('auto-reply') } }) },
-      { module: defineModule({ name: 'notifications-command', plugin: { scope: 'computer' }, hooks: { 'app.lifecycle': lifecycle('notifications-command') } }) },
-      {
-        module: defineModule({
-          name: 'scheduled-agents',
-          plugin: { scope: 'computer' },
-          hooks: {
-            'app.lifecycle': {
-              ...lifecycle('scheduler'),
-              started: () => {
-                throw new Error('no clock')
-              },
-            },
-          },
-        }),
-        on: true,
-      },
-    ],
-    errors,
-  )
-  await hooks.setEnabled('github-auto-reply', true, P2)
-  await hooks.started({ signal: new AbortController().signal, url: 'http://127.0.0.1:4200' })
-  await hooks.projectAdded({ id: 'p3', name: 'Three', dir: '/projects/three' })
-  await hooks.projectRemoved(P1)
-  await hooks.stopping({ pause: true })
-  assert.deepEqual(seen, [
-    'projects started in p1,p2',
-    'auto-reply started in p2',
-    'projects added p3',
-    'scheduler added p3',
-    'projects removed p1',
-    'auto-reply removed p1',
-    'notifications-command removed p1',
-    'scheduler removed p1',
-    'scheduler stopping to pause',
-    'auto-reply stopping to pause',
-    'projects stopping to pause',
-  ])
-  assert.deepEqual(messages(errors), ['scheduled-agents app.lifecycle.started: no clock'])
-})
-
-test('once the app started, a plugin kept per person or per computer starts and stops with its switch, its signal aborted as it stops; one kept per project does not', async () => {
-  const seen: string[] = []
-  const signals: AbortSignal[] = []
-  const lifecycle = (name: string): AppLifecycle => ({
-    started: app => {
-      signals.push(app.signal)
-      seen.push(`${name} started at ${app.url}`)
-    },
-    stopping: () => void seen.push(`${name} stopping`),
-  })
-  const hooks = hooksOf([
-    { module: defineModule({ name: 'projects', hooks: { 'app.lifecycle': lifecycle('projects') } }) },
-    { module: defineModule({ name: 'notifications-command', plugin: { scope: 'computer' }, hooks: { 'app.lifecycle': lifecycle('notifications-command') } }) },
-    { module: defineModule({ name: 'discord', plugin: { scope: 'person' }, hooks: { 'app.lifecycle': lifecycle('discord') } }), on: true },
-    { module: defineModule({ name: 'tickets', plugin: { scope: 'project' }, hooks: { 'app.lifecycle': lifecycle('tickets') } }) },
-  ])
-  await hooks.setEnabled('notifications-command', false)
-  const app = new AbortController()
-  await hooks.started({ signal: app.signal, url: 'http://127.0.0.1:4200' })
-  await hooks.setEnabled('notifications-command', true)
-  await hooks.setEnabled('notifications-command', true)
-  await hooks.setEnabled('tickets', true, P1)
-  await hooks.setEnabled('discord', false)
-  assert.deepEqual(seen.splice(0), [
-    'projects started at http://127.0.0.1:4200',
-    'discord started at http://127.0.0.1:4200',
-    'tickets started at http://127.0.0.1:4200',
-    'notifications-command started at http://127.0.0.1:4200',
-    'discord stopping',
-  ])
-  assert.deepEqual(signals.map(signal => signal.aborted), [false, true, false, false], "discord's signal is aborted: it was switched off")
-  app.abort()
-  await hooks.stopping()
-  assert.deepEqual(seen, ['notifications-command stopping', 'tickets stopping', 'projects stopping'], 'the last started stops first')
-  assert.deepEqual(signals.map(signal => signal.aborted), [true, true, true, true])
-  await hooks.setEnabled('notifications-command', false)
-  await hooks.setEnabled('notifications-command', true)
-  assert.deepEqual(seen, ['notifications-command stopping', 'tickets stopping', 'projects stopping'], 'nothing starts once the app stopped')
-})
-
 test("a distribution is loaded from its packages' ./module entries, through the import it passes", async () => {
   const packages: Record<string, unknown> = {
-    '@openagt/github/module': { default: defineModule({ name: 'github', hooks: {} }) },
-    '@openagt/tickets/module': { default: defineModule({ name: 'tickets', plugin: { scope: 'project' }, hooks: {} }) },
+    '@openagt/github/module': { default: defineModule({ name: 'github' }) },
+    '@openagt/tickets/module': { default: defineModule({ name: 'tickets', plugin: { scope: 'project' } }) },
   }
   const load = async (specifier: string): Promise<unknown> => {
     if (!(specifier in packages)) throw new Error(`Cannot find ${specifier}`)
@@ -380,7 +178,7 @@ test("a distribution handed down is loaded from its file, each package resolved 
     const thing = join(dir, 'node_modules', '@openagt', 'thing')
     await mkdir(thing, { recursive: true })
     await writeFile(join(thing, 'package.json'), JSON.stringify({ name: '@openagt/thing', type: 'module', exports: { './module': './module.js' } }))
-    await writeFile(join(thing, 'module.js'), "export default { name: 'thing', hooks: {} }\n")
+    await writeFile(join(thing, 'module.js'), "export default { name: 'thing' }\n")
     // A package with a UI part alone, and one with a skill's text alone: no Node part to load.
     const pane = join(dir, 'node_modules', '@openagt', 'pane')
     await mkdir(pane, { recursive: true })
@@ -389,7 +187,7 @@ test("a distribution handed down is loaded from its file, each package resolved 
     await mkdir(skill, { recursive: true })
     await writeFile(join(skill, 'package.json'), JSON.stringify({ name: '@openagt/skill' }))
     const file = join(dir, 'distribution.mjs')
-    await writeFile(file, "export default [{ package: '@openagt/thing' }, { package: '@openagt/pane' }, { package: '@openagt/skill' }, { module: { name: 'fake-runs', hooks: {} } }]\n")
+    await writeFile(file, "export default [{ package: '@openagt/thing' }, { package: '@openagt/pane' }, { package: '@openagt/skill' }, { module: { name: 'fake-runs' } }]\n")
     assert.deepEqual((await loadHandedDown({ [DISTRIBUTION_ENV]: file }))?.map(entry => entry.module.name), ['thing', 'fake-runs'])
     assert.equal(await loadHandedDown({}), undefined, 'none handed down')
     const wrong = join(dir, 'wrong.mjs')
@@ -405,116 +203,8 @@ test("a distribution handed down is loaded from its file, each package resolved 
 
 test('where the settings cannot be read, a plugin is off, and why is told', async () => {
   const errors: HandlerError[] = []
-  const hooks = createHooks([{ module: defineModule({ name: 'notifications-command', plugin: { scope: 'computer' }, hooks: {} }), on: true }], { store: { ...memoryStore(), read: () => Promise.reject(new Error('EACCES')) }, onError: error => errors.push(error) })
+  const hooks = createHooks([{ module: defineModule({ name: 'notifications-command', plugin: { scope: 'computer' } }), on: true }], { store: { ...memoryStore(), read: () => Promise.reject(new Error('EACCES')) }, onError: error => errors.push(error) })
   assert.equal(await hooks.enabled('notifications-command'), false)
   assert.deepEqual(messages(errors), ['notifications-command enabled: EACCES'])
 })
 
-test('a project removed with its files: each module answers what it removed and kept there, one that refuses is a line of what failed, and the others still clean up', async () => {
-  const errors: HandlerError[] = []
-  const said: boolean[] = []
-  const hooks = hooksOf(
-    [
-      { module: defineModule({ name: 'git-branches', hooks: { 'app.lifecycle': { projectRemoved: (_project, _app, { files }) => (said.push(files), files ? { removed: ['.branches'], kept: [{ path: '.branches/agent-1', reason: 'uncommitted work' }] } : undefined) } } }) },
-      {
-        module: defineModule({
-          name: 'sessions',
-          hooks: {
-            'app.lifecycle': {
-              projectRemoved: () => {
-                throw new Error('a run is still working here')
-              },
-            },
-          },
-        }),
-      },
-      { module: defineModule({ name: 'scheduled-agents', hooks: { 'app.lifecycle': { projectRemoved: () => ({ removed: ['.scheduler'], kept: [] }) } } }) },
-    ],
-    errors,
-  )
-  assert.deepEqual(await hooks.projectRemoved(P1, { files: true }), {
-    removed: ['.branches', '.scheduler'],
-    kept: [{ path: '.branches/agent-1', reason: 'uncommitted work' }],
-    failed: ['sessions: a run is still working here'],
-  })
-  assert.deepEqual(await hooks.projectRemoved(P1), { removed: ['.scheduler'], kept: [], failed: ['sessions: a run is still working here'] })
-  assert.deepEqual(said, [true, false])
-})
-
-test("the folder the command was typed in: the first module that answers makes it a project, and the modules on in it are told when it was added just now", async () => {
-  const added: string[] = []
-  const hooks = hooksOf([
-    { module: defineModule({ name: 'other', hooks: { 'app.lifecycle': { folderGiven: async () => undefined, projectAdded: project => void added.push(`other ${project.id}`) } } }) },
-    { module: defineModule({ name: 'projects', hooks: { 'app.lifecycle': { folderGiven: async folder => ({ project: { ...P2, dir: folder }, added: folder === '/projects/two' }) } } }) },
-  ])
-  assert.deepEqual(await hooks.folderGiven('/projects/two'), { project: P2, added: true })
-  assert.deepEqual(await hooks.folderGiven('/projects/two/src').then(given => given?.added), false)
-  assert.deepEqual(added, ['other p2'])
-})
-
-test('a project may not go while a module refuses it: the first refusal is said, one that cannot tell refuses in its words, and with none refusing it may', async () => {
-  const errors: HandlerError[] = []
-  const asked: string[] = []
-  const refusing = (name: string, reason: (project: ProjectRef) => string | undefined): DistributionEntry => ({
-    module: defineModule({ name, hooks: { 'app.lifecycle': { refuseRemoval: project => (asked.push(name), reason(project)) } } }),
-  })
-  const quiet = hooksOf([refusing('free', () => undefined)])
-  assert.equal(await quiet.lifecycle.refusal(P1), undefined)
-  const busy = hooksOf([refusing('free', () => undefined), refusing('runs', project => `An agent is working in ${project.name}.`), refusing('later', () => 'not asked')])
-  asked.length = 0
-  assert.equal(await busy.lifecycle.refusal(P1), 'An agent is working in One.')
-  assert.deepEqual(asked, ['free', 'runs'], 'the first refusal is the answer')
-  const broken = hooksOf([refusing('runs', () => { throw new Error('the locks could not be read') })], errors)
-  assert.equal(await broken.lifecycle.refusal(P1), 'runs could not tell whether the project may go: the locks could not be read')
-  assert.deepEqual(errors.map(error => `${error.module} ${error.hook}`), ['runs app.lifecycle.refuseRemoval'])
-})
-
-test("a module's app lists the runs of a project, or of no project, as the process that loaded the modules reads them; none where it reads none", async () => {
-  const apps: AppContext[] = []
-  const watching: DistributionEntry[] = [{ module: defineModule({ name: 'git-branches', hooks: { 'app.attention': (_args, app) => (apps.push(app), []) } }) }]
-  const runs = async (project?: ProjectRef) => [runSummary({ prompt: project ? `in ${project.name}` : 'none' })]
-  await createHooks(watching, { store: memoryStore(), runs }).attention({ project: P1 })
-  await hooksOf(watching).attention({ project: P1 })
-  const [reading, not] = apps
-  assert.deepEqual((await reading!.runs(P1)).map(run => run.prompt), ['in One'])
-  assert.deepEqual((await reading!.runs()).map(run => run.prompt), ['none'])
-  assert.deepEqual(await not!.runs(P1), [])
-})
-
-test('a plugin switched on brings the plugins it needs on with it, where it is, and the modules on there are told it came on', async () => {
-  const told: string[] = []
-  const hooks = hooksOf([
-    { module: defineModule({ name: 'scheduled-agents', plugin: { scope: 'project' }, hooks: { 'app.lifecycle': { pluginSwitchedOn: (name, project) => void told.push(`${name} in ${project?.id ?? 'every project'}`) } } }) },
-    { module: defineModule({ name: 'github-auto-reply', plugin: { scope: 'project', needs: ['scheduled-agents'] }, hooks: {} }) },
-  ])
-  await hooks.setEnabled('github-auto-reply', true, P1)
-  assert.equal(await hooks.enabled('github-auto-reply', P1), true)
-  assert.equal(await hooks.enabled('scheduled-agents', P1), true, 'one switch is enough: what it works through came on with it')
-  assert.equal(await hooks.enabled('scheduled-agents', P2), false, 'where it is alone')
-  assert.deepEqual(told, ['github-auto-reply in p1'])
-  // Switched off, what it needed stays as it is: other plugins may need it too.
-  await hooks.setEnabled('github-auto-reply', false, P1)
-  assert.equal(await hooks.enabled('scheduled-agents', P1), true)
-})
-
-test('a project added tells the modules on in it of each plugin on there, as its switch does, after the project itself; a plugin that is off is not told of', async () => {
-  const told: string[] = []
-  const P3: ProjectRef = { id: 'p3', name: 'Three', dir: '/projects/three' }
-  const hooks = hooksOf([
-    {
-      module: defineModule({
-        name: 'scheduled-agents',
-        plugin: { scope: 'project' },
-        hooks: { 'app.lifecycle': { projectAdded: project => void told.push(`added ${project.id}`), pluginSwitchedOn: (name, project) => void told.push(`${name} in ${project?.id ?? 'every project'}`) } },
-      }),
-    },
-    { module: defineModule({ name: 'github-auto-reply', plugin: { scope: 'project', needs: ['scheduled-agents'] }, hooks: {} }) },
-    { module: defineModule({ name: 'tickets', plugin: { scope: 'project' }, hooks: {} }) },
-    { module: defineModule({ name: 'github', hooks: {} }) },
-  ])
-  await hooks.setEnabled('github-auto-reply', true)
-  await hooks.setEnabled('tickets', true, P1)
-  told.length = 0
-  await hooks.projectAdded(P3)
-  assert.deepEqual(told, ['added p3', 'github-auto-reply in p3'])
-})

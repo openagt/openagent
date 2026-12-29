@@ -169,7 +169,7 @@ export async function isFolder(path: string): Promise<boolean> {
   return stat(path).then(s => s.isDirectory(), () => false)
 }
 
-/** The project at `dir`, as a hook is given it: its name and its repository's address read off its clone. */
+/** The project at `dir`, as a module is given it: its name and its repository's address read off its clone. */
 export async function projectRefAt(id: string, dir: string): Promise<ProjectRef> {
   const remote = await repositoryAddress(dir)
   return { id, name: await projectNameOf(dir), dir, ...(remote !== undefined ? { remote } : {}) }

@@ -2,7 +2,8 @@ import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import type { GitBranchesPlugin } from '@openagt/git-branches/plugin'
-import { fakeApp, fakeHooks, runSummary } from '@openagt/hooks/testing'
+import { fakeHooks, runSummary } from '@openagt/hooks/testing'
+import { fakeApp } from '@openagt/ui/testing'
 import { readPeopleAhead } from './people-ahead.js'
 
 test("as the app starts, each project's git host is asked once who the people of its sessions are; a project whose sessions cannot be listed stops no other", async () => {

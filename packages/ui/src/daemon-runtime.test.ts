@@ -4,8 +4,9 @@ import { test } from 'node:test'
 import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
+import { OPENAGENT_DIR } from '@openagt/hooks'
+import type { App } from './app.js'
 import { createProjectRuntime } from './daemon-runtime.js'
-import { type Hooks, OPENAGENT_DIR } from '@openagt/hooks'
 import { noSessions } from './test-sessions.js'
 import { listTestProject } from './test-projects.js'
 import { projectId } from './project-id.js'
@@ -29,7 +30,7 @@ test('starting inside a folder asks the modules to make it a project, and answer
   const folder = await project()
   const asked: string[] = []
   let answer: 'project' | 'none' | 'broken' = 'project'
-  const folderGiven: Hooks['folderGiven'] = async given => {
+  const folderGiven: App['folderGiven'] = async given => {
     asked.push(given)
     if (answer === 'broken') throw new Error('the folder could not be read')
     if (answer === 'none') return undefined

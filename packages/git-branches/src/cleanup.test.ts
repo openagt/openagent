@@ -5,11 +5,12 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { mkdir, mkdtemp, readFile, readlink, realpath, rm, stat, writeFile } from 'node:fs/promises'
 import { nodeGitRunner } from './git.js'
-import type { AppContext, ProjectRef } from '@openagt/hooks'
+import type { ProjectRef } from '@openagt/hooks'
+import type { AppContext } from '@openagt/ui/plugin'
 import { gitBranchesModule } from './module.js'
 import { runCli, worktreePath } from './index.js'
 
-// A project removed with its files (`app.lifecycle`'s `projectRemoved`), on a real repository with a
+// A project removed with its files (`ui.lifecycle`'s `projectRemoved`), on a real repository with a
 // real remote: the tool's own checkouts, directory and rules go; work, branches, the remote and
 // other tools' files stay.
 
@@ -39,7 +40,7 @@ async function run(cwd: string, ...argv: string[]): Promise<{ code: number; out:
   return { code, out: lines.length ? JSON.parse(lines.join('\n')) : undefined }
 }
 
-const removed = gitBranchesModule().hooks['app.lifecycle']!.projectRemoved!
+const removed = gitBranchesModule().ui.lifecycle!.projectRemoved!
 const app = {} as AppContext
 
 /** The project at `repo` taken off the list with its files, as the projects module tells this one. */

@@ -1,6 +1,6 @@
 import type { AgentState } from './setup.js'
 
-// The ids of the coding agents' items (`app.attention`) and what a state says, with no Node in
+// The ids of the coding agents' items (`ui.attention`) and what a state says, with no Node in
 // them: the server's items and the dashboard's fixes read the same ids.
 
 /** The item about this computer: no coding agent can run yet. */

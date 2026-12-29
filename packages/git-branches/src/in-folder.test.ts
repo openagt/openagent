@@ -4,7 +4,8 @@ import { test } from 'node:test'
 import { mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { START_FROM, type AppContext, type ProjectRef } from '@openagt/hooks'
+import { START_FROM, type ProjectRef } from '@openagt/hooks'
+import type { AppContext } from '@openagt/ui/plugin'
 import { memorySettings, rpcHost, runSummary } from '@openagt/hooks/testing'
 import { nodeGitRunner } from './git.js'
 import { runCli } from './index.js'
@@ -110,7 +111,7 @@ test("whatever removes a run removes its own folder alone: the project's folder 
     assert.equal(await dropInFolder(p.dir, ID, 'all'), false, 'nothing left to drop')
 
     await openInFolder(p.dir, ID, git)
-    const removed = await gitBranchesModule().hooks['app.lifecycle']!.projectRemoved!(p, {} as AppContext, { files: true })
+    const removed = await gitBranchesModule().ui.lifecycle!.projectRemoved!(p, {} as AppContext, { files: true })
     assert.deepEqual(removed, { removed: [`.branches/agent-${ID}`, '.branches'], kept: [] })
     assert.deepEqual(await stateOf(p.dir), before, 'the project taken off the list with OpenAgent’s files')
   } finally {

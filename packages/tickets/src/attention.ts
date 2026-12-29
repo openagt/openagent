@@ -1,6 +1,7 @@
 import { commandReader } from '@openagt/hooks/command'
 import { nodeGitRunner } from '@openagt/git-branches'
-import type { AppContext, AttentionArgs, AttentionItem, ProjectRef } from '@openagt/hooks'
+import type { ProjectRef } from '@openagt/hooks'
+import type { AppContext, AttentionArgs, AttentionItem } from '@openagt/ui/plugin'
 import { POPULATE_ACTION, populateId } from './module.js'
 import { TICKETS_DIR } from './names.js'
 import { readTickets } from './tickets.js'

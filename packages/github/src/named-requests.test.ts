@@ -6,7 +6,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { nodeGitRunner } from '@openagt/git-branches'
 import { COMPUTER } from '@openagt/local-data'
-import { fakeApp, memoryStore } from '@openagt/hooks/testing'
+import { memoryStore } from '@openagt/hooks/testing'
+import { fakeApp } from '@openagt/ui/testing'
 import { MERGED_REQUESTS, githubModule } from './module.js'
 import { NAMED_AGAIN_MS, readNamed, requestsRead, type GitHostFor, type GitHostRequest } from './pulls.js'
 import type { RequestsQuery } from './requests.js'
@@ -46,7 +47,7 @@ function github(listed: GitHostRequest[], older: () => GitHostRequest[]): { gitH
 
 test('the requests sessions name that the listing does not have are read in one read by their numbers; one not merged is read again a minute later, a merged one never; a merged one is still merged after a restart', async () => {
   const store = memoryStore()
-  const lifecycle = githubModule({ merges: () => () => {}, store }).hooks['app.lifecycle']!
+  const lifecycle = githubModule({ merges: () => () => {}, store }).ui.lifecycle!
   await lifecycle.started!(fakeApp())
   let state: GitHostRequest['state'] = 'open'
   const { gitHost, asked } = github([request(90, 'open')], () => [request(12, 'merged'), request(13, state)])
@@ -77,7 +78,7 @@ test('the requests sessions name that the listing does not have are read in one 
   // Another process: its store has a request this one has not read.
   const other = memoryStore()
   await other.save(COMPUTER, { [MERGED_REQUESTS]: JSON.stringify({ [url(14)]: request(14, 'merged') }) })
-  const again = githubModule({ merges: () => () => {}, store: other }).hooks['app.lifecycle']!
+  const again = githubModule({ merges: () => () => {}, store: other }).ui.lifecycle!
   await again.started!(fakeApp())
   assert.equal(stateOf(14), 'merged')
   await readNamed([url(14)], { cwd, gitHost })
@@ -98,7 +99,7 @@ test("the project's read of what waits asks for every request its sessions name,
       named.push([...urls])
       told()
     },
-  }).hooks['app.attention'] as (args: unknown, app: unknown) => Promise<unknown>
+  }).ui.attention as (args: unknown, app: unknown) => Promise<unknown>
   let told = 0
   const runs = [{ id: 'a', status: 'done', pr: { number: 12, url: url(12) }, earlierPrs: [{ number: 13, url: url(13) }] }, { id: 'b', status: 'done' }]
   await attention({ project: { id: 'named', name: 'named', dir: cwd }, pullRequestsRead: () => told++ }, fakeApp({ runs: async () => runs as never }))

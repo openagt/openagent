@@ -5,12 +5,12 @@ import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { GitRunner, ProjectRef, RunSummary } from '@openagt/hooks'
-import { fakeApp } from '@openagt/hooks/testing'
+import { fakeApp } from '@openagt/ui/testing'
 import { createCheckout } from './checkout.js'
 import { nodeGitRunner } from './git.js'
 import { gitBranchesModule } from './module.js'
 
-// What the runs left on this machine (`app.attention`), read again only once the runs or their
+// What the runs left on this machine (`ui.attention`), read again only once the runs or their
 // repositories changed: every list of what waits asks it every few seconds.
 
 const git = nodeGitRunner()
@@ -48,7 +48,7 @@ test("what the runs left is read once while neither the runs nor the repository 
     }
     const done: RunSummary = { id: 'run1', status: 'done', startedAt: '2026-07-16T00:00:00Z', endedAt: '2026-07-16T01:00:00Z', prompt: 'add the cart', branch: 'agent-run1' }
     let runs = [done]
-    const attention = gitBranchesModule({ git: countedGit }).hooks['app.attention']!
+    const attention = gitBranchesModule({ git: countedGit }).ui.attention!
     const app = fakeApp({ runs: async () => runs })
     const waiting = async () => (await attention({ project }, app)).filter(item => item.kind === 'waiting').map(item => [item.id, item.detail])
 
@@ -88,7 +88,7 @@ test("once a minute old with nothing changed, what the runs left is answered as 
       return git(args, cwd)
     }
     const done: RunSummary = { id: 'run1', status: 'done', startedAt: '2026-07-16T00:00:00Z', endedAt: '2026-07-16T01:00:00Z', prompt: 'add the cart', branch: 'agent-run1' }
-    const attention = gitBranchesModule({ git: countedGit }).hooks['app.attention']!
+    const attention = gitBranchesModule({ git: countedGit }).ui.attention!
     const app = fakeApp({ runs: async () => [done] })
     const waiting = async () => (await attention({ project }, app)).filter(item => item.kind === 'waiting').map(item => item.id)
     assert.deepEqual(await waiting(), ['unpushed:run1'])
@@ -126,7 +126,7 @@ test("what a finished run's checkout left uncommitted is asked of git once while
     }
     const run2: RunSummary = { id: 'run2', status: 'done', startedAt: '2026-07-16T00:00:00Z', endedAt: '2026-07-16T01:00:00Z', prompt: 'look at the cart', branch: 'agent-run2' }
     let runs: RunSummary[] = [run2, { ...run2, id: 'run3', branch: 'agent-run3' }]
-    const attention = gitBranchesModule({ git: countedGit }).hooks['app.attention']!
+    const attention = gitBranchesModule({ git: countedGit }).ui.attention!
     const app = fakeApp({ runs: async () => runs })
     const uncommitted = async () => (await attention({ project }, app)).filter(item => item.kind === 'waiting' && item.id?.startsWith('uncommitted:')).map(item => item.id)
     const askedSince = () => asked.splice(0).length

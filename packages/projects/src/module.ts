@@ -1,4 +1,5 @@
 import { defineModule, PROJECTS } from '@openagt/hooks'
+import type { UiPlugin } from '@openagt/ui/plugin'
 import { givenFolder } from './add.js'
 import { noProjectYet } from './attention.js'
 import { notActivated } from './not-activated.js'
@@ -9,14 +10,14 @@ import { notActivated } from './not-activated.js'
  * typed in) and removed, each module cleaning up its own data. Its server part (`server.ts`) is what
  * the dashboard's picker, Add project, Remove project and Settings › Repos call.
  */
-export default defineModule({
+export default defineModule<UiPlugin>({
   name: 'projects',
-  hooks: {
-    'app.lifecycle': {
+  ui: {
+    lifecycle: {
       folderGiven: (folder, app) => givenFolder(app.settings, folder),
     },
     // About this computer, asked with no project: a project's own pages have one already. Asked
     // with one, whether its folder is still made ready for OpenAgent.
-    'app.attention': async ({ project }, app) => (project === undefined ? noProjectYet((await app.settings.get(PROJECTS)).length) : notActivated(project)),
+    attention: async ({ project }, app) => (project === undefined ? noProjectYet((await app.settings.get(PROJECTS)).length) : notActivated(project)),
   },
 })
