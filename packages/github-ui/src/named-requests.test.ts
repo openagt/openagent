@@ -8,9 +8,9 @@ import { nodeGitRunner } from '@openagt/git'
 import { COMPUTER } from '@openagt/local-data'
 import { memoryStore } from '@openagt/local-data/testing'
 import { fakeApp } from '@openagt/ui/testing'
-import { readNamed, requestsRead, type GitHostFor, type GitHostRequest, type RequestsQuery } from '@openagt/github'
-import { NAMED_AGAIN_MS } from '@openagt/github/testing'
-import { MERGED_REQUESTS, githubUiModule } from './module.js'
+import { onPrMoved, readNamed, requestsRead, type GitHostFor, type GitHostRequest, type RequestsQuery } from '@openagt/github'
+import { MERGED_REQUESTS, NAMED_AGAIN_MS } from '@openagt/github/testing'
+import { githubUiModule } from './module.js'
 
 // A session's request older than its repository's newest 50 is read by its number, so it stands on
 // its row and its page as it does on GitHub (#3166); merged, it is kept, and never asked again.
@@ -47,17 +47,16 @@ function github(listed: GitHostRequest[], older: () => GitHostRequest[]): { gitH
 
 test('the requests sessions name that the listing does not have are read in one read by their numbers; one not merged is read again a minute later, a merged one never; a merged one is still merged after a restart', async () => {
   const store = memoryStore()
-  const lifecycle = githubUiModule({ merges: () => () => {}, store }).ui.lifecycle!
-  await lifecycle.started!(fakeApp())
   let state: GitHostRequest['state'] = 'open'
   const { gitHost, asked } = github([request(90, 'open')], () => [request(12, 'merged'), request(13, state)])
   let told = 0
+  const stop = onPrMoved(() => told++)
   let clock = 1_000_000
-  const read = () => readNamed([url(12), url(13), url(90), url(12), 'https://github.com/o/other/pull/4'], { cwd, gitHost }, () => told++, () => clock)
+  const read = () => readNamed([url(12), url(13), url(90), url(12), 'https://github.com/o/other/pull/4'], { cwd, gitHost, store }, () => clock)
 
   await read()
   assert.deepEqual(asked, [[12, 13]], "not the listed one, nor another repository's")
-  assert.deepEqual([stateOf(12), stateOf(13), told], ['merged', 'open', 1])
+  assert.deepEqual([stateOf(12), stateOf(13), told], ['merged', 'open', 2], 'the lists are told of the listing, then of the ones read by their numbers')
   assert.deepEqual(requestsRead().find(pr => pr.url === url(12))?.additions, 12)
 
   await read()
@@ -73,20 +72,17 @@ test('the requests sessions name that the listing does not have are read in one 
 
   const kept = JSON.parse((await store.read(COMPUTER, MERGED_REQUESTS))!) as Record<string, GitHostRequest>
   assert.deepEqual(Object.keys(kept).sort(), [url(12), url(13)])
-  await lifecycle.stopping!({ pause: false }, fakeApp())
+  stop()
 
   // Another process: its store has a request this one has not read.
   const other = memoryStore()
   await other.save(COMPUTER, { [MERGED_REQUESTS]: JSON.stringify({ [url(14)]: request(14, 'merged') }) })
-  const again = githubUiModule({ merges: () => () => {}, store: other }).ui.lifecycle!
-  await again.started!(fakeApp())
+  await readNamed([url(14)], { cwd, gitHost, store: other })
   assert.equal(stateOf(14), 'merged')
-  await readNamed([url(14)], { cwd, gitHost })
   assert.equal(asked.length, 2, 'kept merged: not asked')
-  await again.stopping!({ pause: false }, fakeApp())
 })
 
-test("the project's read of what waits asks for every request its sessions name, and tells the lists again once they are read", async () => {
+test("the project's read of what waits asks for every request its sessions name", async () => {
   const named: string[][] = []
   const attention = githubUiModule({
     onGithub: async () => true,
@@ -95,14 +91,9 @@ test("the project's read of what waits asks for every request its sessions name,
     requestStates: async () => undefined,
     requestChecks: async () => undefined,
     agentLogins: async () => [],
-    namedRequests: async (urls, _where, told) => {
-      named.push([...urls])
-      told()
-    },
+    namedRequests: async urls => void named.push([...urls]),
   }).ui.attention as (args: unknown, app: unknown) => Promise<unknown>
-  let told = 0
   const runs = [{ id: 'a', status: 'done', pr: { number: 12, url: url(12) }, earlierPrs: [{ number: 13, url: url(13) }] }, { id: 'b', status: 'done' }]
-  await attention({ project: { id: 'named', name: 'named', dir: cwd }, pullRequestsRead: () => told++ }, fakeApp({ runs: async () => runs as never }))
+  await attention({ project: { id: 'named', name: 'named', dir: cwd } }, fakeApp({ runs: async () => runs as never }))
   assert.deepEqual(named, [[url(12), url(13)]])
-  assert.equal(told, 2)
 })

@@ -47,14 +47,6 @@ export interface PullRequestRead {
   checks?: PullRequestCheck[]
   /** The branch it goes into, when it conflicts with it: GitHub cannot merge it. Said with its checks, in the same read; unsaid with them, it does not conflict. */
   conflictsWith?: string
-  /**
-   * The run whose work it is, by its id, where the module that read it knows: a request a working
-   * run opened, which its record names only once the run ends. The lists of runs mark it on the
-   * run's row from then on: its page, its Changes and its row in the sidebar show it at once.
-   */
-  run?: string
-  /** The run's copy of another repository it is from, by the copy's name, for a request of the run's that is a copy's (`run`): one of its `copyPrs`, not the project's. */
-  repo?: string
 }
 
 /** A session, as far as its pull requests are read: how it stands, the branch its work is on, and the requests its record names. */

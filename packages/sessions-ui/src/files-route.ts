@@ -7,7 +7,7 @@ import { FILE_MAX_BYTES, FILE_MAX_SIZE } from '@openagt/agent-driver/browser'
 import { FILE_NAME_HEADER, FILES_ROUTE } from './file-address.js'
 
 /**
- * The files a message goes with (`composer.attachments`): `POST /_files` keeps the file its body is, its
+ * The files a message goes with: `POST /_files` keeps the file its body is, its
  * own name in the {@link FILE_NAME_HEADER} header, streamed to the store rather than sent whole in a
  * call, and answers the name it is kept under; `GET /_files/<name>` downloads one, for a chip in the
  * chat. A file downloaded is never shown in the dashboard's origin: it comes

@@ -1,6 +1,6 @@
 import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
-import { beforeEach, test } from 'node:test'
+import { test } from 'node:test'
 import { createPlugins, defineModule } from '@openagt/plugins'
 import { fakeSessions } from '@openagt/sessions/testing'
 import type { RunQuestion, RunSummary } from '@openagt/sessions'
@@ -8,14 +8,10 @@ import { memoryStore } from '@openagt/local-data/testing'
 import { createApp, type App } from '../app.js'
 import type { AttentionItem, UiPlugin, WaitingRun } from '../plugin.js'
 import { buildWaiting, waitingKey, type Waiting, type WaitingDeps } from './waiting.js'
-import { forgetPullRequestStates } from './pr-states.js'
 import type { ProjectSummary } from './projects.js'
 import type { AgentMeta } from '../store/index.js'
 
 const project = (id: string, path: string): ProjectSummary => ({ id, path, addedAt: '2026-01-01T00:00:00.000Z', name: id })
-
-// What a test's modules read of pull requests is that test's alone.
-beforeEach(forgetPullRequestStates)
 
 /** A distribution with no module that says anything waits: only the shell's own sources. */
 const noModules = async (): Promise<App> => createApp(createPlugins([]))

@@ -29,43 +29,6 @@ export const SAMPLE_CALLS: AgentCalls = {
 }
 
 /**
- * A module that keeps the images a message goes with (`composer.attachments`), as sessions' does:
- * `keep` stands in for its server part, and a kept image is shown from `/_images/<name>`.
- */
-export function imageStore(keep: MountedOption<'composer.attachments'>['keep'] = async () => ({ ok: false, error: 'not kept' })): MountedOption<'composer.attachments'> {
-  return {
-    place: 'composer.attachments',
-    id: 'images',
-    package: '@acme/images',
-    projects: [],
-    computer: true,
-    images: { types: ['image/png', 'image/jpeg', 'image/gif', 'image/webp'], kinds: 'PNG, JPEG, GIF or WebP', maxEdge: 8000 },
-    maxBytes: 3.75 * 1024 * 1024,
-    perMessage: 20,
-    keep,
-    src: name => `/_images/${name}`,
-  }
-}
-
-/**
- * A module that keeps the files a message goes with (`composer.attachments`), as sessions' does:
- * `keep` stands in for its route, and a kept file downloads from `/_files/<name>`.
- */
-export function fileStore(keep: MountedOption<'composer.attachments'>['keep'] = async () => ({ ok: false, error: 'not kept' }), maxBytes = 100 * 1024 * 1024): MountedOption<'composer.attachments'> {
-  return {
-    place: 'composer.attachments',
-    id: 'files',
-    package: '@acme/files',
-    projects: [],
-    computer: true,
-    maxBytes,
-    perMessage: 20,
-    keep,
-    src: name => `/_files/${name}`,
-  }
-}
-
-/**
  * Make the test's screen a phone's until the returned undo is called. jsdom has no `matchMedia`, so
  * the dashboard reads a wide screen there; this answers the one question it asks of it, whether the
  * screen is narrower than a width. The undo tells whoever watches the screen that it grew wide.

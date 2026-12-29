@@ -39,8 +39,7 @@ export interface DashboardOptions {
   /**
    * The routes the modules on this computer answer (`ui.routes`, #2394): a path `/_<name>` and every
    * path below it, after the dashboard's own, which no module's shadows. Asked for on each call, so
-   * a plugin switched on or off answers, or stops, at once. One that does not check its callers
-   * itself (`AppRoute.callers`) answers this dashboard's own pages only.
+   * a plugin switched on or off answers, or stops, at once. Each answers this dashboard's own pages only.
    */
   routes?: () => Promise<readonly AnsweredRoute[]>
   /**
@@ -158,11 +157,9 @@ export async function startDashboard(opts: DashboardOptions): Promise<Dashboard>
     const routes = opts.routes
     if (routes && pathname.startsWith('/_')) {
       void routes()
-        .then(async known => {
+        .then(known => {
           const route = known.find(one => pathname === one.path || pathname.startsWith(`${one.path}/`))
           if (!route) return void serveClientBundle(req, res, clientBundleDir)
-          // A route that checks every caller itself (a token it gave out) is reached from anywhere, signed in or not.
-          if (route.callers === 'own') return void (await route.handle(req, res))
           if (!guardOwnPages(req, res)) return
           signedIn(() => void Promise.resolve(route.handle(req, res)).catch(() => (res.headersSent ? res.destroy() : res.writeHead(500).end())))
         })

@@ -1,7 +1,6 @@
 import { pathToFileURL } from 'node:url'
 import { callerPerson, currentCaller } from '../team/caller.js'
 import { isRunId } from '@openagt/sessions'
-import { pullRequestsRead } from './pr-states.js'
 import type { Plugins, PackagePlugins, ProjectRef } from '@openagt/plugins'
 import { byField, type LocalSessions, type RunFacts, type RunQuestion, type RunSummary, type RunsWanted, type By } from '@openagt/sessions'
 import { type InboxLine } from '@openagt/agent-driver'
@@ -91,7 +90,6 @@ export function serverHost(root: string, app: AppOfHost, deps: ServerHostDeps): 
       if (typeof agentId !== 'string' || !isRunId(agentId) || typeof act !== 'string' || act.trim() === '') return
       await deps.note(agentId, { act, ...byField(callerPerson()) })
     },
-    pullRequestsRead: prs => pullRequestsRead(Array.isArray(prs) ? prs : []),
   }
 }
 

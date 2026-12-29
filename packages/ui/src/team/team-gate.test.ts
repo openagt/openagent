@@ -41,7 +41,6 @@ async function rig() {
   }
   const routes: AnsweredRoute[] = [
     { path: '/_images', handle: (_req, res) => void res.writeHead(200).end('image') },
-    { path: '/_bridge', callers: 'own', handle: (_req, res) => void res.writeHead(200).end('bridge') },
   ]
   const dashboard: Dashboard = await startDashboard(
     testDashboardOptions({ clientBundleDir: dir, team: teamGate(teamStore(file), github, () => clock), routes: async () => routes }),
@@ -138,10 +137,9 @@ test('Team mode on: what the dashboard knows answers only a browser signed in, o
     assert.equal((await r.call('/_rpc/changes')).status, 401)
     // The page itself is no secret: it shows the sign-in.
     assert.equal((await r.call('/')).status, 200)
-    // A module's route answers those signed in, unless it checks its callers itself.
+    // A module's route answers those signed in.
     assert.equal((await r.call('/_images/a.png')).status, 401)
     assert.equal((await r.call('/_images/a.png', { cookie: cookie! })).status, 200)
-    assert.equal((await r.call('/_bridge/x')).status, 200)
     // Who is not signed in sees only that it is on, and whose it is.
     assert.deepEqual((await r.call('/_team/me')).json, { on: true, name: computerName(), owners: [DANI] })
     // A program of this computer's shows the file's key.

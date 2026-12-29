@@ -9,7 +9,6 @@ import { computerRpcHost } from '../testing.js'
 import { fakePlugins, memorySettings } from '@openagt/plugins/testing'
 import { runSummary } from '@openagt/sessions/testing'
 import { callModuleFunction, computerHost, serverHost, MAX_CALL_INPUT, type AppOfHost, type ServerHostDeps } from './module-host.js'
-import { pullRequestState } from './pr-states.js'
 import { asCaller } from '../team/caller.js'
 
 /** The app a host is made of in a test: settings in memory, no module that gives anything, and a lifecycle that tells nobody. */
@@ -63,21 +62,13 @@ test("a run's open questions and a line said to it go by the run's id; a string 
   assert.deepEqual(said, [[run, { kind: 'answer', question: 'Which one?', answer: 'A' }]])
 })
 
-test("what a press did is written down on a run by its id alone, as a module's facts, and how pull requests stand is kept for the lists of runs", async () => {
+test("what a press did is written down on a run by its id alone, as a module's facts", async () => {
   const written: unknown[][] = []
   const host = serverHost('/p', SETTINGS, { ...NO_RUNS, record: async (...args) => void written.push(args) })
   await host.record('r1', { github: { pr: { number: 5, url: 'https://github.com/o/r/pull/5' } } })
   await assert.rejects(host.record('../etc', { github: { pr: { number: 5, url: 'u' } } }), /unknown session/)
   await assert.rejects(host.record('r1', null as never), /one slice per module/)
   assert.deepEqual(written, [['r1', { github: { pr: { number: 5, url: 'https://github.com/o/r/pull/5' } } }]])
-  host.pullRequestsRead([{ url: 'https://github.com/o/r/pull/5', state: 'merged', title: 'A fix' }])
-  assert.deepEqual(pullRequestState('https://github.com/o/r/pull/5'), { state: 'merged', title: 'A fix' })
-  // Its branch and its own lines added and taken out, where the read said them.
-  host.pullRequestsRead([{ url: 'https://github.com/o/r/pull/6', state: 'open', branch: 'agent-b', additions: 12, deletions: 3 }])
-  assert.deepEqual(pullRequestState('https://github.com/o/r/pull/6'), { state: 'open', branch: 'agent-b', diff: { additions: 12, deletions: 3 } })
-  // A later read that does not say them (the list of what waits on the person) leaves them as they were, its branch too.
-  host.pullRequestsRead([{ url: 'https://github.com/o/r/pull/6', state: 'open', title: 'B' }])
-  assert.deepEqual(pullRequestState('https://github.com/o/r/pull/6'), { state: 'open', title: 'B', branch: 'agent-b', diff: { additions: 12, deletions: 3 } })
 })
 
 test("what a press did goes in the run's log by whoever pressed it, the call's caller; a string that is no run's id, or no words, writes nothing", async () => {

@@ -1,21 +1,18 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render as rendered, screen, waitFor } from '@testing-library/react'
 import { forgetRemembered } from '@openagt/ui/module'
-import { fakeHost, renderWithHost } from '@openagt/ui/module/testing'
 import { LimitNotice } from './LimitNotice.js'
 
 // The strip on a session its usage limit stopped: which limit, when it resets, and the press that
 // has it go on from where it stopped, at the reset or at once on an account with room.
 
-const calls = { limitStop: vi.fn(), goOn: vi.fn() }
+const calls = vi.hoisted(() => ({ limitStop: vi.fn(), goOn: vi.fn() }))
+vi.mock('./parts/server.js', () => ({
+  projectSessions: { limitStop: (_projectId: string, input: object) => calls.limitStop(input), goOn: (_projectId: string, input: object) => calls.goOn(input) },
+}))
 
 function render(working = false) {
-  const call = vi.fn(async (_projectId: string, name: string, input: object) => {
-    if (name === 'limitStop') return { ok: true as const, output: await calls.limitStop(input) }
-    if (name === 'goOn') return { ok: true as const, output: await calls.goOn(input) }
-    return { ok: false as const, error: `no ${name}` }
-  })
-  return renderWithHost(<LimitNotice projectId="p" agentId="2026-12-03T02-38-28-716Z" working={working} ended={!working} saving={false} />, fakeHost('@openagt/sessions-ui', { call }))
+  return rendered(<LimitNotice projectId="p" agentId="2026-12-03T02-38-28-716Z" ended={!working} />)
 }
 
 afterEach(() => {

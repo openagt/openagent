@@ -1,44 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
-import { formatBytes, isUnreachable, UNREACHABLE_SAID, useOptionsAt, type ModuleHost, type OptionPlaces } from '@openagt/ui/module'
+import { formatBytes, isUnreachable, UNREACHABLE_SAID } from '@openagt/ui/module'
 import { keepDraftAttachments, keptDraftAttachments } from '@openagt/ui/module/sessions'
+import { files } from '../../files.js'
+import { images } from '../../images.js'
 import { isKeptFile, keptFileName } from './attachments.js'
 
 // What a message goes with: the images and the files dropped, pasted or picked into the box, each
-// kept as soon as it is in the box by the module that keeps its kind (`composer.attachments`),
-// and named in the message by the name it was kept under. An image the agent
-// reads goes as an image; any other file, a PDF, a Zip, a picture of a kind it does not read, as a
-// file. The box shows each at once, an image from the file itself while it goes, a file by its name
-// and size. With no module that keeps files, a box takes images only; with none for images either, nothing.
-
-type Attachments = OptionPlaces['composer.attachments']
-
-/** Where a box's images are kept: the first module's of `composer.attachments` that keeps images, with its host. */
-export interface ImageStore {
-  option: Attachments & Required<Pick<Attachments, 'images'>>
-  host: ModuleHost
-}
-
-/** Where a box's files are kept: the first module's of `composer.attachments` that keeps files, with its host. */
-export interface FileStore {
-  option: Attachments
-  host: ModuleHost
-}
-
-/** The keepers of a box's images and files, either absent where no module keeps that kind. */
-export interface AttachmentStores {
-  images: ImageStore | undefined
-  files: FileStore | undefined
-}
-
-/** The images' keeper, wherever a box is drawn; none when no module keeps them. */
-export function useImageStore(): ImageStore | undefined {
-  return useOptionsAt('composer.attachments', undefined).find((store): store is typeof store & ImageStore => store.option.images !== undefined)
-}
-
-/** The files' keeper, wherever a box is drawn; none when no module keeps them. */
-export function useFileStore(): FileStore | undefined {
-  return useOptionsAt('composer.attachments', undefined).find(store => store.option.images === undefined)
-}
+// kept as soon as it is in the box (`images.ts`, `files.ts`), and named in the message by the name it
+// was kept under. An image the agent reads goes as an image; any other file, a PDF, a Zip, a picture
+// of a kind it does not read, as a file. The box shows each at once, an image from the file itself
+// while it goes, a file by its name and size.
 
 /** An image or a file in the box. */
 export interface BoxAttachment {
@@ -54,11 +25,6 @@ export interface BoxAttachment {
   error?: string | undefined
 }
 
-/** Whether `file` is an image the store keeps. */
-export function isBoxImage(file: File, store: ImageStore): boolean {
-  return store.option.images.types.includes(file.type)
-}
-
 /**
  * The files among what was dropped or pasted. A paste that carries words too (a copied page or
  * document, with a picture of itself beside them) is the words': only a paste of files alone is taken.
@@ -72,10 +38,10 @@ export function droppedFiles(data: DataTransfer | null, { pasted = false }: { pa
 let made = 0
 const freshKey = (): string => `attachment-${(made += 1)}`
 
-/** An image or a file the box holds again, kept already: shown from the store's copy. None when no module keeps its kind. */
-export function keptAttachment(name: string, stores: AttachmentStores): BoxAttachment | undefined {
-  if (isKeptFile(name)) return stores.files ? { key: freshKey(), src: stores.files.option.src(name), name, file: { name: keptFileName(name) } } : undefined
-  return stores.images ? { key: freshKey(), src: stores.images.option.src(name), name } : undefined
+/** An image or a file the box holds again, kept already: shown from the kept copy. */
+export function keptAttachment(name: string): BoxAttachment {
+  if (isKeptFile(name)) return { key: freshKey(), src: files.src(name), name, file: { name: keptFileName(name) } }
+  return { key: freshKey(), src: images.src(name), name }
 }
 
 /** The names a box's images and files were kept under, in their order. */
@@ -90,19 +56,12 @@ export function attachmentsHold(attachments: readonly BoxAttachment[]): string |
   return undefined
 }
 
-/** Whether a box takes `file`, and as what: an image its store keeps, else any file where a store keeps files, else an image to refuse in words. */
-function takenAs(file: File, stores: AttachmentStores): 'image' | 'file' | undefined {
-  if (stores.images && isBoxImage(file, stores.images)) return 'image'
-  if (stores.files) return 'file'
-  return stores.images && file.type.startsWith('image/') ? 'image' : undefined
-}
-
 /**
  * The images and files of the box `draftKey` names: those it was left with, kept with its draft
  * across a reload; what drops, pastes and picks add, each kept at once; and what takes them out.
  */
-export function useBoxAttachments(draftKey: string | undefined, stores: AttachmentStores) {
-  const [attachments, setAttachments] = useState<BoxAttachment[]>(() => (draftKey !== undefined ? keptDraftAttachments(draftKey).flatMap(name => keptAttachment(name, stores) ?? []) : []))
+export function useBoxAttachments(draftKey: string | undefined) {
+  const [attachments, setAttachments] = useState<BoxAttachment[]>(() => (draftKey !== undefined ? keptDraftAttachments(draftKey).map(keptAttachment) : []))
   const latest = useRef(attachments)
   latest.current = attachments
   // The kept ones go with the draft, so a reload brings them back.
@@ -115,20 +74,15 @@ export function useBoxAttachments(draftKey: string | undefined, stores: Attachme
   const update = (key: string, change: Partial<BoxAttachment>) => setAttachments(current => current.map(one => (one.key === key ? { ...one, ...change } : one)))
   return {
     attachments,
-    /**
-     * Add `files`, as many of each kind as one message goes with: answers how many were left out
-     * for that, and how many no module here keeps.
-     */
-    add(files: File[]): { past: number; refused: number } {
+    /** Add `added`, as many of each kind as one message goes with: answers how many were left out for that. */
+    add(added: File[]): number {
       const count = (kind: 'image' | 'file') => latest.current.filter(one => (one.file !== undefined) === (kind === 'file')).length
-      const room = { image: Math.max(0, (stores.images?.option.perMessage ?? 0) - count('image')), file: Math.max(0, (stores.files?.option.perMessage ?? 0) - count('file')) }
+      const room = { image: Math.max(0, images.perMessage - count('image')), file: Math.max(0, files.perMessage - count('file')) }
       let past = 0
-      let refused = 0
       const taken: { file: File; attachment: BoxAttachment; as: 'image' | 'file' }[] = []
-      for (const file of files) {
-        const as = takenAs(file, stores)
-        if (as === undefined) refused += 1
-        else if (room[as] === 0) past += 1
+      for (const file of added) {
+        const as = images.types.includes(file.type) ? 'image' : 'file'
+        if (room[as] === 0) past += 1
         else {
           room[as] -= 1
           taken.push({ file, as, attachment: as === 'image' ? { key: freshKey(), src: URL.createObjectURL(file) } : { key: freshKey(), src: '', file: { name: file.name, size: file.size } } })
@@ -136,10 +90,10 @@ export function useBoxAttachments(draftKey: string | undefined, stores: Attachme
       }
       setAttachments(current => [...current, ...taken.map(one => one.attachment)])
       for (const { file, as, attachment } of taken) {
-        if (as === 'image') void keepBoxImage(file, stores.images!).then(kept => update(attachment.key, 'name' in kept ? { name: kept.name } : { error: kept.error }))
-        else void keepBoxFile(file, stores.files!).then(kept => update(attachment.key, 'name' in kept ? { name: kept.name, src: stores.files!.option.src(kept.name) } : { error: kept.error }))
+        if (as === 'image') void keepBoxImage(file).then(kept => update(attachment.key, 'name' in kept ? { name: kept.name } : { error: kept.error }))
+        else void keepBoxFile(file).then(kept => update(attachment.key, 'name' in kept ? { name: kept.name, src: files.src(kept.name) } : { error: kept.error }))
       }
-      return { past, refused }
+      return past
     },
     remove(key: string): void {
       const one = latest.current.find(attachment => attachment.key === key)
@@ -157,7 +111,7 @@ export function useBoxAttachments(draftKey: string | undefined, stores: Attachme
     },
     /** Put back images and files {@link clear} took, before those added since. */
     restore(names: readonly string[]): void {
-      setAttachments(current => [...names.flatMap(name => keptAttachment(name, stores) ?? []), ...current])
+      setAttachments(current => [...names.map(keptAttachment), ...current])
     },
   }
 }
@@ -173,12 +127,12 @@ function keepFailed(what: 'image' | 'file', err: unknown): { error: string } {
   return { error: `The ${what} could not be kept: ${err.message}` }
 }
 
-/** Keep `file` in `store` as it is: answers the name it was kept under, or why it was not. One past the store's bound is refused before it goes. */
-async function keepBoxFile(file: File, store: FileStore): Promise<{ name: string } | { error: string }> {
-  if (file.size > store.option.maxBytes) return { error: `The file is larger than ${formatBytes(store.option.maxBytes)}` }
+/** Keep `file` as it is: answers the name it was kept under, or why it was not. One past the bound is refused before it goes. */
+async function keepBoxFile(file: File): Promise<{ name: string } | { error: string }> {
+  if (file.size > files.maxBytes) return { error: `The file is larger than ${formatBytes(files.maxBytes)}` }
   if (file.size === 0) return { error: 'The file is empty' }
   try {
-    const kept = await store.option.keep(store.host, { name: file.name, data: file })
+    const kept = await files.keep({ name: file.name, data: file })
     return kept.ok ? { name: kept.name } : { error: kept.error }
   } catch (err) {
     return keepFailed('file', err)
@@ -186,20 +140,18 @@ async function keepBoxFile(file: File, store: FileStore): Promise<{ name: string
 }
 
 /**
- * Keep `file` in `store`: answers the name it was kept under, or why it was not. An image past the
- * store's bounds (too large, too many pixels) goes smaller first, as it would have to have it; a
- * kind it does not keep at all is refused. A keep refused says why, in the store's words.
+ * Keep the image `file`: answers the name it was kept under, or why it was not. One past the bounds
+ * (too large, too many pixels) goes smaller first, as it would have to have it. A keep refused says why, in its words.
  */
-async function keepBoxImage(file: File, store: ImageStore): Promise<{ name: string } | { error: string }> {
-  if (!isBoxImage(file, store)) return { error: `${file.type.replace('image/', '').toUpperCase() || 'This file'} is not an image the agent reads: ${store.option.images.kinds}` }
+async function keepBoxImage(file: File): Promise<{ name: string } | { error: string }> {
   let fitted: Blob
   try {
-    fitted = await fit(file, store.option)
+    fitted = await fit(file)
   } catch {
     return { error: 'The image could not be read' }
   }
   try {
-    const kept = await store.option.keep(store.host, { name: file.name, data: fitted })
+    const kept = await images.keep(fitted)
     return kept.ok ? { name: kept.name } : { error: kept.error }
   } catch (err) {
     return keepFailed('image', err)
@@ -207,10 +159,11 @@ async function keepBoxImage(file: File, store: ImageStore): Promise<{ name: stri
 }
 
 /**
- * The image as the store keeps it: as it is when it fits its bounds (its bytes, its edges), else
+ * The image as it is kept: as it is when it fits its bounds (its bytes, its edges), else
  * drawn smaller until it does, a PNG while that fits and a JPEG past it.
  */
-async function fit(file: File, { maxBytes, images: { maxEdge } }: ImageStore['option']): Promise<Blob> {
+async function fit(file: File): Promise<Blob> {
+  const { maxBytes, maxEdge } = images
   if (file.size <= maxBytes) {
     const size = await pixels(file).catch(() => undefined)
     if (size === undefined || Math.max(size.width, size.height) <= maxEdge) return file

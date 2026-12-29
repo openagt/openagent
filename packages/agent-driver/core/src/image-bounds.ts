@@ -1,12 +1,9 @@
 // The images a person's messages go with, as the message box and this computer's store both speak
-// of them: browser-safe, no `node:*` (the files themselves are `images.ts`'). What the box offers
-// (`composer.attachments`), the store keeps and the host takes are these bounds.
+// of them: browser-safe, no `node:*` (the files themselves are `images.ts`'). What the box offers,
+// the store keeps and the host takes are these bounds.
 
 /** The kinds of image the coding agents read, by media type. */
 export const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'] as const
-
-/** Those kinds in words. */
-export const IMAGE_KINDS = 'PNG, JPEG, GIF or WebP'
 
 /** The most bytes an image is kept at: what the agents' models take whole (5 MB as base64). */
 export const IMAGE_MAX_BYTES = 3.75 * 1024 * 1024

@@ -3,7 +3,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { PackagePlugins, ProjectRef, Settings } from '@openagt/plugins'
 import type { ProjectCleanup, ProjectRemoval } from '@openagt/projects'
-import type { PullRequestRead } from '@openagt/github'
 import type { LocalSessions, RunOptions, RunQuestion, RunSummary } from '@openagt/sessions'
 
 /**
@@ -18,7 +17,7 @@ export interface UiPlugin {
     lifecycle?: AppLifecycle
     /** What it says needs the person. */
     attention?: AppAttention
-    /** The addresses it answers for callers that are no page of the app's. */
+    /** The addresses it answers. */
     routes?: readonly AppRoute[]
     /** The words it adds to the `openagent` command. */
     commands?: readonly CliCommand[]
@@ -51,12 +50,6 @@ export interface AppContext {
   runs(project?: ProjectRef): Promise<RunSummary[]>
 }
 
-/** A project, and whether it was added to the list just now. */
-export interface GivenFolder {
-  project: ProjectRef
-  added: boolean
-}
-
 /** How the app stops. */
 export interface AppStopping {
   /** What works pauses where it can go on, and goes on once the app is back (#2452): its service stops, maybe with the computer. */
@@ -86,43 +79,25 @@ export interface AppLifecycle {
   /** A project was added: called for the modules that are on in it. */
   projectAdded?(project: ProjectRef, app: AppContext): void | Promise<void>
   /**
-   * A project is to be taken off the list: why the module refuses it now, in words (a run of its
-   * own at work there); nothing when it may go. Asked of every module, on in the project or not,
-   * before any is told it was removed: the first that refuses keeps it on the list.
-   */
-  refuseRemoval?(project: ProjectRef, app: AppContext): string | undefined | Promise<string | undefined>
-  /**
    * A project was removed: called for every module, each cleaning up its own data, and, with
    * `removal.files`, what it left in the project's folder, answering what it removed and kept
    * there. One that may not clean up now (a run of its own is alive there) throws why, in words.
    */
   projectRemoved?(project: ProjectRef, app: AppContext, removal: ProjectRemoval): void | ProjectCleanup | Promise<void | ProjectCleanup>
-  /**
-   * The folder `openagent` was typed in, handed over by the command: the project that holds it,
-   * or the folder made one and added to the list (`added`); nothing when it is no project's to
-   * be, a folder outside any repository. The first module that answers is the one.
-   */
-  folderGiven?(folder: string, app: AppContext): Promise<GivenFolder | undefined>
 }
 
 /**
  * An address the app answers on its computer, beside the calls of a module's server part: what its
- * own pages load by address or follow (an image, a stream), or what a caller that is no page of its
- * own asks (`callers`). Every path at `path` and below it is the route's.
+ * own pages load by address or follow (an image, a stream). Every path at `path` and below it is the
+ * route's. It is for the app's own pages, as the dashboard's own calls are: what a page of another
+ * site asks for is refused before the route is asked, and so is, in Team mode, a caller that is not
+ * signed in.
  */
 export interface AppRoute {
   /** Where it answers: `/_` and a name (`/_bridge`), and every path below that. */
   path: string
   /** Answer a request at the path or below it. */
   handle(req: IncomingMessage, res: ServerResponse, app: AppContext): void | Promise<void>
-  /**
-   * Absent, the route is for the app's own pages, as the dashboard's own calls are: what a page of
-   * another site asks for is refused before the route is asked, and so is, in Team mode, a caller
-   * that is not signed in. `'own'`: for a caller that is no page of the app's, a browser extension
-   * or a module's own process. Every caller reaches it, and it checks each itself, by a token it
-   * gave out.
-   */
-  callers?: 'own'
 }
 
 /** What fixes an item: one of the module's own `ui.action`s, by its id, a page to open, or an entry of Settings to open, by its id (`/settings/<id>`). */
@@ -198,8 +173,6 @@ export interface AttentionArgs {
   options?: RunOptions
   /** The project's runs that ended waiting on the person, newest first, each with what it waits on. */
   waiting?: () => Promise<WaitingRun[]>
-  /** Say how pull requests stand, as the module just read them at its git host: the lists of runs mark each run's requests by it. */
-  pullRequestsRead?(prs: readonly PullRequestRead[]): void
 }
 
 /** A run that ended waiting on the person, as a module that says what needs them reads it. */

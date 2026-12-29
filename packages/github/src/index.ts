@@ -27,7 +27,7 @@ export { listPublicRepos, type ListedRepo } from './repos.js'
 export { isRepoOwner, readRepoOwners, writeRepoOwners } from './repo-owners.js'
 export { cachedRead } from './cache.js'
 export { and, checksArgs, parseChecks, listChecks, checksGoing, redChecksLine, conflictLine, fixText, failedLogTail, actionsJobOf, FIX_CHECK_ASK, FIX_CONFLICT_ASK, FIX_COMMENT_ASK, LOG_TAIL_LINES, type RedCheck, type RequestChecks } from './checks.js'
-export { keepOwners, requestsOfSessions, type SessionRequest } from './session-requests.js'
+export { keepOwner, ownedRequests, requestsOfSessions, type OwnedRequest, type SessionRequest } from './session-requests.js'
 // The pull requests this process read, kept and asked again: a branch's, a session's, a project's.
 export {
   cachedChecks,
@@ -39,9 +39,9 @@ export {
   forgetBranchPrs,
   forgetPr,
   holdRequest,
-  keepMerged,
   linkedPrOf,
   onPrMerged,
+  onPrMoved,
   openedByAccount,
   pickAgentPr,
   projectGitHost,

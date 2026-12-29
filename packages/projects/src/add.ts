@@ -36,20 +36,25 @@ export async function addFolder(ctx: AddContext, path: string): Promise<AddResul
   return { ok: true, path: listed.record.path }
 }
 
+/** A project, and whether it was added to the list just now. */
+export interface GivenFolder {
+  project: ProjectRef
+  added: boolean
+}
+
 /**
  * The folder `openagent` was typed in: the listed project that holds it, so typing it again inside
  * a project, or inside one of its folders, adds nothing; else the repository the folder is in, by
  * its top folder, added as Add project adds one. Nothing outside a repository, where there is nothing to add.
- * The loader tells the modules of a project added here (`folderGiven`).
  */
-export async function givenFolder(settings: Settings, folder: string): Promise<{ project: ProjectRef; added: boolean } | undefined> {
+export async function givenFolder(ctx: AddContext, folder: string): Promise<GivenFolder | undefined> {
+  const { settings } = ctx
   const path = resolve(folder)
   const holding = (await settings.get(PROJECTS)).find(project => path === project.path || path.startsWith(project.path + sep))
   if (holding) return { project: await projectRefAt(holding.id, holding.path), added: false }
   const top = await repositoryOf(path)
   if (top === undefined) return undefined
-  // The app tells the others once this answers: none are told twice.
-  const added = await addFolder({ settings, lifecycle: { added: async () => {} } }, top)
+  const added = await addFolder(ctx, top)
   if (!added.ok) throw new Error(added.error)
   const listed = (await settings.get(PROJECTS)).find(project => project.path === resolve(top))
   if (!listed) throw new Error(`${top} could not be put on the list of projects`)

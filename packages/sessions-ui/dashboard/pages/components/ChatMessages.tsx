@@ -6,7 +6,8 @@ import { CalendarClock, Check, CircleX, Copy, PencilLine, TriangleAlert } from '
 import { Linked, capitalized, cn, Code, Dialog, InlineMarkdown, inPlace, Markdown, pathsIn, useFileNames, type UiPromptCard, type UiPromptCards } from '@openagt/ui/module'
 import { DaemonDown, formatClock, ImageTiles } from '@openagt/ui/module/sessions'
 import { byOpenAgent, whoWords } from '../../../src/log/by-words.js'
-import { useFileStore, useImageStore } from '../lib/box-attachments.js'
+import { files } from '../../files.js'
+import { images as keptImages } from '../../images.js'
 import { isKeptFile, keptFileName } from '../lib/attachments.js'
 import type { Changed, ContextChange, LoadedEvent, SentPrompt } from '../lib/sent-context.js'
 import { AskedQuestion } from './AskedQuestion.js'
@@ -34,8 +35,7 @@ export function Writing({ text }: { text: string }) {
  * computer's copies, each by its address as the message wrote it.
  */
 export function Reply({ text, images }: { text: string; images?: readonly KeptImage[] | undefined }) {
-  const store = useImageStore()
-  const shown = useMemo(() => (store && images !== undefined && images.length > 0 ? Object.fromEntries(images.flatMap(image => (image.path !== undefined ? [[image.path, store.option.src(image.name)]] : []))) : undefined), [store, images])
+  const shown = useMemo(() => (images !== undefined && images.length > 0 ? Object.fromEntries(images.flatMap(image => (image.path !== undefined ? [[image.path, keptImages.src(image.name)]] : []))) : undefined), [images])
   return (
     <div className="min-w-0 flex-1 font-sans text-foreground">
       <Markdown text={text} {...(shown !== undefined ? { images: shown } : {})} />
@@ -131,16 +131,12 @@ function MessageBox({ text, label }: { text: string; label: string }) {
 
 /**
  * The images and files a message of the person's went with, by their names, as tiles in a row over
- * its box, at its right: an image shown, a file by its name, which downloads it, from the module that
- * keeps its kind. One of a kind no module here keeps is left out.
+ * its box, at its right: an image shown, a file by its name, which downloads it.
  */
 function MessageAttachments({ attachments }: { attachments: string[] | undefined }) {
-  const images = useImageStore()
-  const files = useFileStore()
-  const tiles = (attachments ?? []).flatMap((name, at) => {
+  const tiles = (attachments ?? []).map((name, at) => {
     const key = `${at}:${name}`
-    if (isKeptFile(name)) return files ? [{ key, src: files.option.src(name), file: { name: keptFileName(name) } }] : []
-    return images ? [{ key, src: images.option.src(name) }] : []
+    return isKeptFile(name) ? { key, src: files.src(name), file: { name: keptFileName(name) } } : { key, src: keptImages.src(name) }
   })
   return <ImageTiles tiles={tiles} className="mb-2 max-w-[80%] justify-end" />
 }

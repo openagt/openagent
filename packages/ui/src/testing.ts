@@ -97,7 +97,6 @@ export function rpcHost(given: Partial<RpcHost> = {}): RpcHost {
       throw new Error('no run of this test keeps a record')
     },
     note: async () => {},
-    pullRequestsRead: () => {},
     ...given,
   }
 }

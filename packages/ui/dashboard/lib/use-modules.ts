@@ -67,7 +67,7 @@ export interface MountedModules {
 
 const VIEW_PLACES: readonly ViewPlace[] = ['app.page', 'app.sidebar', 'app.overlay', 'app.banner', 'overview.card', 'chat.pane', 'chat.part', 'chat.call', 'chat.message', 'pr.checks', 'composer.control', 'settings.section', 'sidebar.project', 'rail.press']
 const ACTION_PLACES: readonly ActionPlace[] = ['chat.handoff', 'chat.menu', 'project.menu', 'attention.fix']
-const OPTION_PLACES: readonly OptionPlace[] = ['composer.auto', 'composer.where', 'composer.attachments', 'composer.menu', 'chat.references', 'chat.promptCards', 'project.add', 'jump.places', 'usage.line']
+const OPTION_PLACES: readonly OptionPlace[] = ['composer.auto', 'composer.where', 'composer.menu', 'chat.references', 'chat.promptCards', 'project.add', 'jump.places', 'usage.line']
 
 /** Nothing mounted at any place. */
 function nothingAt(loaded: boolean): MountedModules {

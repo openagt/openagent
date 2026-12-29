@@ -1,9 +1,12 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
+import { writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import { createPlugins, defineModule, type DistributionEntry, type PluginError, type ProjectRef } from '@openagt/plugins'
 import { memoryStore } from '@openagt/local-data/testing'
-import { fakeSessions, runSummary } from '@openagt/sessions/testing'
+import { acquireRunLock, releaseRunLock } from '@openagt/sessions'
+import { fakeSessions, removeRepo, runSummary, testRepo } from '@openagt/sessions/testing'
 import { createApp } from './app.js'
 import type { AppContext, AppLifecycle, UiPlugin } from './plugin.js'
 
@@ -237,32 +240,35 @@ test('a project removed with its files: each module answers what it removed and 
   assert.deepEqual(said, [true, false])
 })
 
-test("the folder the command was typed in: the first module that answers makes it a project, and the modules on in it are told when it was added just now", async () => {
+test("the folder the command was typed in: the repository it is in is made a project, and the modules on in it are told when it was added just now", async () => {
+  const dir = await testRepo()
   const added: string[] = []
-  const app = appOf([
-    { module: defineModule<UiPlugin>({ name: 'other', ui: { lifecycle: { folderGiven: async () => undefined, projectAdded: project => void added.push(`other ${project.id}`) } } }) },
-    { module: defineModule<UiPlugin>({ name: 'projects', ui: { lifecycle: { folderGiven: async folder => ({ project: { ...P2, dir: folder }, added: folder === '/projects/two' }) } } }) },
-  ])
-  assert.deepEqual(await app.folderGiven('/projects/two'), { project: P2, added: true })
-  assert.deepEqual(await app.folderGiven('/projects/two/src').then(given => given?.added), false)
-  assert.deepEqual(added, ['other p2'])
+  const app = appOf([{ module: defineModule<UiPlugin>({ name: 'told', ui: { lifecycle: { projectAdded: project => void added.push(project.dir) } } }) }])
+  try {
+    const given = await app.folderGiven(dir)
+    assert.deepEqual([given?.project.dir, given?.added], [dir, true])
+    assert.equal((await app.folderGiven(dir))?.added, false)
+    assert.deepEqual(added, [dir], 'told once')
+  } finally {
+    await removeRepo(dir)
+  }
 })
 
-test('a project may not go while a module refuses it: the first refusal is said, one that cannot tell refuses in its words, and with none refusing it may', async () => {
-  const errors: PluginError[] = []
-  const asked: string[] = []
-  const refusing = (name: string, reason: (project: ProjectRef) => string | undefined): DistributionEntry => ({
-    module: defineModule<UiPlugin>({ name, ui: { lifecycle: { refuseRemoval: project => (asked.push(name), reason(project)) } } }),
-  })
-  const quiet = appOf([refusing('free', () => undefined)])
-  assert.equal(await quiet.lifecycle.refusal(P1), undefined)
-  const busy = appOf([refusing('free', () => undefined), refusing('runs', project => `An agent is working in ${project.name}.`), refusing('later', () => 'not asked')])
-  asked.length = 0
-  assert.equal(await busy.lifecycle.refusal(P1), 'An agent is working in One.')
-  assert.deepEqual(asked, ['free', 'runs'], 'the first refusal is the answer')
-  const broken = appOf([refusing('runs', () => { throw new Error('the locks could not be read') })], errors)
-  assert.equal(await broken.lifecycle.refusal(P1), 'runs could not tell whether the project may go: the locks could not be read')
-  assert.deepEqual(errors.map(error => `${error.module} ${error.call}`), ['runs ui.lifecycle.refuseRemoval'])
+test("a project is not taken off the list while a run's process holds its lock there; a lock a dead process left does not count", async () => {
+  const dir = await testRepo()
+  const project: ProjectRef = { id: 'repo-1', name: 'repo', dir }
+  const { lifecycle } = appOf([])
+  try {
+    assert.equal(await lifecycle.refusal(project), undefined, 'no run ever ran here')
+    await acquireRunLock(dir, 'r2', { pid: process.pid, isAlive: () => true })
+    assert.equal(await lifecycle.refusal(project), 'An agent is working in this project. Stop it, then remove the project.')
+    await releaseRunLock(dir, 'r2', process.pid)
+    assert.equal(await lifecycle.refusal(project), undefined, 'a run that ended holds no lock')
+    await writeFile(join(dir, '.agent-runner', 'runs', 'r3.lock'), `${2 ** 31 - 1}\n`)
+    assert.equal(await lifecycle.refusal(project), undefined)
+  } finally {
+    await removeRepo(dir)
+  }
 })
 
 test("a module's app lists the runs of a project, or of no project, as the sessions handed to the app list them; asked before any were handed over, it says so", async () => {

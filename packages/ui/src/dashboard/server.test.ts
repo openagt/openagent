@@ -273,13 +273,10 @@ test("a module's route answers its path and every path below it, after the dashb
   }
 })
 
-test("a module's route answers this dashboard's own pages only, unless it checks its callers itself", async () => {
+test("a module's route answers this dashboard's own pages only", async () => {
   const bundle = await fakeBundle()
   const answered: AnsweredRoute['handle'] = (_req, res) => void res.writeHead(200, { 'content-type': 'text/plain' }).end('answered')
-  const routes: AnsweredRoute[] = [
-    { path: '/_images', handle: answered },
-    { path: '/_bridge', handle: answered, callers: 'own' },
-  ]
+  const routes: AnsweredRoute[] = [{ path: '/_images', handle: answered }]
   const dash = await dashboard({ clientBundleDir: bundle, routes: async () => routes })
   const ask = (path: string, headers: Record<string, string> = {}): Promise<number> =>
     new Promise((resolvePromise, rejectPromise) => {
@@ -295,10 +292,7 @@ test("a module's route answers this dashboard's own pages only, unless it checks
     assert.equal(await ask('/_images/a.png', { 'sec-fetch-site': 'none', 'sec-fetch-mode': 'navigate' }), 200)
     // Another site's page, a page of another port of this computer, and a name pointed at it.
     const elsewhere: Record<string, string>[] = [{ 'sec-fetch-site': 'cross-site' }, { 'sec-fetch-site': 'same-site' }, { origin: 'http://evil.com' }, { host: 'evil.com' }]
-    for (const headers of elsewhere) {
-      assert.equal(await ask('/_images/a.png', headers), 403, JSON.stringify(headers))
-      assert.equal(await ask('/_bridge/ping', headers), 200, JSON.stringify(headers))
-    }
+    for (const headers of elsewhere) assert.equal(await ask('/_images/a.png', headers), 403, JSON.stringify(headers))
   } finally {
     await dash.close()
     await rm(bundle, { recursive: true, force: true })

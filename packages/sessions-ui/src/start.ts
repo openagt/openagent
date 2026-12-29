@@ -20,9 +20,9 @@ export interface SessionStart {
    * take. What is picked here goes over the picks below.
    */
   options?: RunOptions
-  /** The images the prompt goes with, by the names they were kept under (`composer.attachments`): the agent looks at them with it. */
+  /** The images the prompt goes with, by the names they were kept under: the agent looks at them with it. */
   images?: string[]
-  /** The files the prompt goes with, by the names they were kept under (`composer.attachments`): the agent is told where each is. */
+  /** The files the prompt goes with, by the names they were kept under: the agent is told where each is. */
   files?: string[]
   /** "When it finishes": how far the session takes its work when its agent finishes. Left out, its profile's, else `commit`. One the project is not offered is held to the furthest the project goes with no pull request. */
   publish?: PublishPick

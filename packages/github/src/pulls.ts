@@ -6,6 +6,7 @@ import type { PullRequestCheck, PullRequestRead, SessionWithRequests } from './p
 import { isRequestOf } from './opened.js'
 import { checksGoing, type RequestChecks } from './checks.js'
 import { nodeGitRunner } from '@openagt/git'
+import { COMPUTER, localStore, type Store } from '@openagt/local-data'
 import type { MergeLookup } from './git-accounts.js'
 import { REQUESTS_LIMIT, type Request, type RequestsQuery } from './requests.js'
 
@@ -80,18 +81,29 @@ const newest = new Map<string, { request: GitHostRequest; turn: number }>()
 /** The turn of the last read asked: an answer from a read asked earlier never overwrites a later one's, however late it comes. */
 let turns = 0
 
-/** Who is told each time a read says a request stands otherwise than the read before it said. */
+/** Who is told each time what the lists of sessions mark a request by is otherwise than before. */
 const moveListeners = new Set<() => void>()
 
 /**
- * Call `listener` each time a read finds a request standing otherwise than it was last read (opened,
- * merged, closed, out of draft), until the answer is called: once for each read, however many it
- * found moved. A request read for the first time moved nowhere.
+ * Call `listener` each time the lists of sessions have something new to mark a request by, until the
+ * answer is called: it was read for the first time, or stands otherwise than it was last read (opened,
+ * merged, closed, out of draft, its lines, its last commit, its checks), or is found to be a session's.
+ * Once for each read, however many it found moved.
  */
 export function onPrMoved(listener: () => void): () => void {
   const own = (): void => listener()
   moveListeners.add(own)
   return () => void moveListeners.delete(own)
+}
+
+/** Tell whoever listens ({@link onPrMoved}). */
+export function tellPrMoved(): void {
+  for (const listener of [...moveListeners]) listener()
+}
+
+/** Whether the lists mark `now` otherwise than `before`, the same request as it was last read. */
+function movedFrom(before: GitHostRequest | undefined, now: GitHostRequest): boolean {
+  return before === undefined || listedStateOf(before) !== listedStateOf(now) || before.head !== now.head || before.additions !== now.additions || before.deletions !== now.deletions
 }
 
 /** Who is told of each request a read here finds merged that no read before it found merged, with the folder of the project it was read in. */
@@ -123,18 +135,18 @@ async function readRequests(source: GitHostSource, query: Parameters<GitHostSour
   for (const request of listed.requests) {
     const before = newest.get(request.url)
     if (before && before.turn > turn) continue
-    if (before && listedStateOf(before.request) !== listedStateOf(request)) moved = true
+    if (movedFrom(before?.request, request)) moved = true
     if (request.state === 'merged' && before?.request.state !== 'merged') merged.push(request)
     newest.set(request.url, { request, turn })
   }
-  if (moved) for (const listener of [...moveListeners]) listener()
+  if (moved) tellPrMoved()
   if (cwd !== undefined) for (const request of merged) for (const listener of [...mergeListeners]) listener(cwd, request)
   return listed
 }
 
 /**
  * How every request read here stands, as the newest read of each says, with its checks and its
- * conflict while it is open: what the lists of runs mark each run's requests by (`pullRequestsRead`).
+ * conflict while it is open: what the lists of runs mark each run's requests by.
  * Checks of a commit that is no longer its head are none, never the old ones: a push started new ones.
  */
 export function requestsRead(): PullRequestRead[] {
@@ -251,14 +263,13 @@ export async function pushedHead(cwd: string, branch: string, head: string, now:
   if (key === undefined) return
   awaited.set(key, new Map([...(awaited.get(key) ?? []), [branch, { head, at: now }]]))
   invalidate(key)
+  tellPrMoved()
 }
 
-/** What a read of checks is given beside where: its source, how origin's refs are read, and who is told as soon as it changed something. */
+/** What a read of checks is given beside where: its source, and how origin's refs are read. */
 export interface ChecksOptions {
   read?: ChecksSource
   refs?: OriginRefs
-  /** Told how every request read here stands, the moment a read in the background changed a request's checks: the lists hear it then, not at the next ask. */
-  told?: (prs: PullRequestRead[]) => void
   now?: () => number
 }
 
@@ -268,23 +279,28 @@ export interface ChecksOptions {
  * this machine saw waits for GitHub to say its head (origin's remote-tracking ref moved since the
  * last ask, or {@link pushedHead}), once the last read is {@link CHECKS_GOING_MS} old while a check
  * was going, and {@link CHECKS_ENDED_MS} once all had ended. Each is kept as the newest word on its
- * request ({@link requestsRead}); a read that changed one tells whoever listens for a request moving
- * ({@link onPrMoved}) and `told`. A repository not on GitHub, or a read gh cannot answer, leaves them as they were.
+ * request ({@link requestsRead}); a read that changed one, in the background too, tells whoever listens for a
+ * request moving ({@link onPrMoved}) then, not at the next ask, and so does a push that leaves one with none. A repository not on GitHub, or a read gh cannot answer, leaves them as they were.
  */
 export async function cachedChecks(cwd: string, repo?: string, options: ChecksOptions = {}): Promise<void> {
-  const { read = cliChecks, refs = originRefs, told, now = Date.now } = options
+  const { read = cliChecks, refs = originRefs, now = Date.now } = options
   const key = await checksKey(cwd, repo)
   if (key === undefined) return
   // A branch of origin this machine moved since the last ask: a push from one of its checkouts.
+  let pushedNow = false
   if (repo === undefined) {
     const heads = await refs(cwd).catch(() => undefined)
     const before = originRefsAt.get(key)
     if (heads !== undefined) {
       originRefsAt.set(key, heads)
-      if (before !== undefined) for (const [branch, head] of heads) if (before.get(branch) !== head) awaited.set(key, new Map([...(awaited.get(key) ?? []), [branch, { head, at: now() }]]))
+      if (before !== undefined) for (const [branch, head] of heads) if (before.get(branch) !== head) {
+        awaited.set(key, new Map([...(awaited.get(key) ?? []), [branch, { head, at: now() }]]))
+        pushedNow = true
+      }
     }
   }
   const waiting = [...checksAt].some(([url, kept]) => kept.key === key && staleChecks(url, kept))
+  if (pushedNow && waiting) tellPrMoved()
   const ttlMs = waiting ? 0 : checksGoingAt.get(key) === false ? CHECKS_ENDED_MS : CHECKS_GOING_MS
   await cachedRead(
     key,
@@ -305,10 +321,7 @@ export async function cachedChecks(cwd: string, repo?: string, options: ChecksOp
       }
       // A head GitHub does not say yet, or a new one, whose checks may not have started yet, is read again soon: they start in seconds.
       checksGoingAt.set(key, headMoved || listed.some(request => checksGoing(request.checks) || awaitedHead(key, request.branch, now()) !== undefined))
-      if (moved) {
-        for (const listener of [...moveListeners]) listener()
-        told?.(requestsRead())
-      }
+      if (moved) tellPrMoved()
       return true
     },
     { ttlMs, now },
@@ -590,31 +603,62 @@ export const NAMED_AGAIN_MS = 60_000
 /** When each request a session names was last read by its number, by its address. */
 const namedAsked = new Map<string, number>()
 
-/** What keeps the requests read merged by their number past this process ({@link keepMerged}). */
-let saveMerged: ((merged: readonly GitHostRequest[]) => Promise<void>) | undefined
-
 /**
- * Take in the requests kept merged by an earlier process (`kept`), and have `save` keep each one
- * {@link readNamed} finds merged from now on, until the answer is called: merged is how a request
- * stays, so it is never asked again.
+ * Where this computer keeps, in its own scope, the requests sessions name that it read merged by their number, by
+ * address: they stay merged, so they are not asked again after a restart.
  */
-export function keepMerged(kept: readonly GitHostRequest[], save: (merged: readonly GitHostRequest[]) => Promise<void>): () => void {
-  for (const request of kept) if (!newest.has(request.url)) newest.set(request.url, { request, turn: 0 })
-  saveMerged = save
-  return () => {
-    if (saveMerged === save) saveMerged = undefined
+export const MERGED_REQUESTS = 'github/merged-requests.json'
+
+/** The requests kept merged, by address, off the file's text; none where it cannot be read. */
+function parseKept(text: string | undefined): Record<string, GitHostRequest> {
+  try {
+    const kept = JSON.parse(text ?? '{}') as unknown
+    return typeof kept === 'object' && kept !== null && !Array.isArray(kept) ? (kept as Record<string, GitHostRequest>) : {}
+  } catch {
+    return {}
   }
+}
+
+/** This computer's files, where the merged requests are kept. */
+let computerStore: Store | undefined
+
+/** The stores whose merged requests this process took in, each once. */
+const takenIn = new WeakMap<Store, Promise<void>>()
+
+/** Take in the requests an earlier process kept merged in `store`: each stands so, until a read here says more. */
+function takeInMerged(store: Store): Promise<void> {
+  let taking = takenIn.get(store)
+  if (taking === undefined) {
+    taking = store.read(COMPUTER, MERGED_REQUESTS).then(
+      text => {
+        const fresh = Object.values(parseKept(text)).filter(request => !newest.has(request.url))
+        for (const request of fresh) newest.set(request.url, { request, turn: 0 })
+        if (fresh.length > 0) tellPrMoved()
+      },
+      () => undefined,
+    )
+    takenIn.set(store, taking)
+  }
+  return taking
+}
+
+/** Keep `merged` in `store`, beside the ones kept there. */
+async function keepMerged(store: Store, merged: readonly GitHostRequest[]): Promise<void> {
+  await store.save(COMPUTER, async files => ({
+    [MERGED_REQUESTS]: `${JSON.stringify({ ...parseKept(await files.read(MERGED_REQUESTS)), ...Object.fromEntries(merged.map(request => [request.url, request])) })}\n`,
+  }))
 }
 
 /**
  * Read the requests at `urls`, which sessions name, that the listing of their repository does not
  * have: it has only the newest {@link REQUESTS_LIMIT}, and a session's request is often older. Those of
  * the repository at `cwd`, or of the GitHub repository `slug` (`owner/name`); the rest are left out. All in
- * one read, by their numbers, each again after {@link NAMED_AGAIN_MS} until it is merged. `told` is
- * called once a read answered. Never throws: one GitHub cannot answer is asked again later.
+ * one read, by their numbers, each again after {@link NAMED_AGAIN_MS} until it is merged: from then on it is
+ * kept so in `store`, this computer's files. Never throws: one GitHub cannot answer is asked again later.
  */
-export async function readNamed(urls: readonly string[], where: { cwd: string; slug?: string; gitHost?: GitHostFor }, told?: () => void, now: () => number = Date.now): Promise<void> {
-  const { cwd, slug, gitHost = projectGitHost } = where
+export async function readNamed(urls: readonly string[], where: { cwd: string; slug?: string; gitHost?: GitHostFor; store?: Store }, now: () => number = Date.now): Promise<void> {
+  const { cwd, slug, gitHost = projectGitHost, store = (computerStore ??= localStore()) } = where
+  await takeInMerged(store)
   const home = slug !== undefined ? `https://github.com/${slug}` : await homeUrlFor(cwd).catch(() => undefined)
   if (home === undefined) return
   const unmerged = [...new Set(urls)].filter(url => isRequestOf(url, home) && newest.get(url)?.request.state !== 'merged')
@@ -629,9 +673,8 @@ export async function readNamed(urls: readonly string[], where: { cwd: string; s
   for (const url of due) namedAsked.set(url, at)
   const read = await readRequests(source, { numbers: due.map(url => Number(url.slice(url.lastIndexOf('/') + 1))) }, slug === undefined ? cwd : undefined).catch(() => undefined)
   if (!read?.ok) return
-  told?.()
   const merged = read.requests.filter(request => request.state === 'merged')
-  if (merged.length > 0) await saveMerged?.(merged).catch(() => {})
+  if (merged.length > 0) await keepMerged(store, merged).catch(() => {})
 }
 
 /**

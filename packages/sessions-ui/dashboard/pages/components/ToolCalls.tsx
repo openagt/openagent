@@ -7,7 +7,7 @@ import { formatClock, formatElapsed, languageOf, ModuleSlot, useNow } from '@ope
 import { callOf, callsSummary, summaryWords, writtenWords, type Call, type CallOutput, type ToolCall, type ToolStep } from '../lib/tool-calls.js'
 import { inCheckout, inFilesPane, type ChangedFile } from '../lib/file-edits.js'
 import { LinesPill } from './LinesPill.js'
-import { useImageStore } from '../lib/box-attachments.js'
+import { images as keptImages } from '../../images.js'
 
 /**
  * What a file named in a step does on a click: opens the pane that shows the run's files, on it.
@@ -686,13 +686,11 @@ interface StepImage {
 
 /**
  * The images a call read or made, each once, from this computer's store, as the agent saw them:
- * a file edited since is still the image it was. None where no module keeps images.
+ * a file edited since is still the image it was.
  */
 function useStepImages(images: readonly KeptImage[]): StepImage[] {
-  const store = useImageStore()
   const openFile = useContext(OpenFile)
   const checkout = useContext(Checkout)
-  if (!store) return []
   const seen = new Set<string>()
   return images.flatMap(image => {
     if (seen.has(image.name)) return []
@@ -701,7 +699,7 @@ function useStepImages(images: readonly KeptImage[]): StepImage[] {
     const label = path !== undefined ? path.slice(path.lastIndexOf('/') + 1) : 'Image'
     // A file outside the checkout (a screenshot in /tmp) is none of the files the pane shows.
     const opens = openFile && path !== undefined && inFilesPane(path, checkout) ? { openFile: () => openFile(path) } : {}
-    return [{ name: image.name, src: store.option.src(image.name), label, ...opens }]
+    return [{ name: image.name, src: keptImages.src(image.name), label, ...opens }]
   })
 }
 

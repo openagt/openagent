@@ -2,7 +2,7 @@ import { join } from 'node:path'
 import { act, read, type RpcHost } from '@openagt/ui/rpc'
 import { START_FROM, worksInFolder, currentBranch, followMerge, localBranches, originGit, sessionCopies, sessionFolder, workAt, worktreePath } from '@openagt/git-branches'
 import { nodeGitRunner, originDefaultBranch } from '@openagt/git'
-import { type CopyPullRequest, type PullRequest, type PullRequestRead, type PullRequestState, homeUrlFor, pushAsAccount, cachedChecks, checksRead, requestAt, cachedPrStates, cachedPrsForBranch, cachedRepositoryStates, holdRequest, pickAgentPr, readNamed, repositoryGitHost, requestsRead, requestsReadOn, isRequestOf, openedNoteIn, readOpened, repositoryOf, branchesWorked, keptByCopy, keepOwners, HOST, picksPath, accountsFor, addingFor, mayForget, shareAs, accountsChanged, cliAnswer, githubAccounts, gitAccounts, fixText, type LinkedPr, type GithubAccounts } from '@openagt/github'
+import { type CopyPullRequest, type PullRequest, type PullRequestState, homeUrlFor, pushAsAccount, cachedChecks, checksRead, requestAt, cachedPrStates, cachedPrsForBranch, cachedRepositoryStates, holdRequest, pickAgentPr, readNamed, repositoryGitHost, requestsReadOn, isRequestOf, openedNoteIn, readOpened, repositoryOf, branchesWorked, keptByCopy, keepOwner, HOST, picksPath, accountsFor, addingFor, mayForget, shareAs, accountsChanged, cliAnswer, githubAccounts, gitAccounts, fixText, type LinkedPr, type GithubAccounts } from '@openagt/github'
 import { isRunId, type RunSummary } from '@openagt/sessions'
 import { sessionsHome } from '@openagt/local-data'
 import { earlierPrHandoff, forgetRequests, prHandoffOf, readEarlierPr, readRunPr, requestText, type EarlierPrRead, type PrHandoff } from './handoff.js'
@@ -138,7 +138,6 @@ export const pullRequest = read(async (host: RpcHost, { agentId, repo, pr }: { a
   const read = pr === undefined ? await readRunPr(host.root, agentId, run, repo).catch(() => undefined) : undefined
   const earlier = pr !== undefined ? await earlierPr(host, agentId, run, repo, pr).catch(() => undefined) : undefined
   const offered = pr === undefined ? await prHandoffOf(read) : earlierPrHandoff(earlier)
-  host.pullRequestsRead(requestsRead())
   if (offered.merge && offered.pr && watched.has(offered.pr.url)) return { pr: offered.pr, armed: true }
   if (!offered.merge || !offered.pr) return offered
   // What it needs fixed first, when nothing hands it to the agent yet: the bar's first press asks it.
@@ -382,11 +381,11 @@ async function notedRequests(root: string, checkout: string, agentId: string): P
 }
 
 /** Read how the requests of the repository a request at `url` is in stand, and its open ones' checks, by its name on GitHub: one with no folder here. */
-async function statesOfRepository(url: string, cwd: string, told: (prs: PullRequestRead[]) => void): Promise<void> {
+async function statesOfRepository(url: string, cwd: string): Promise<void> {
   const repository = repositoryOf(url)
   if (repository === undefined) return
-  void readNamed([url], { cwd, slug: repository.slug }, () => told(requestsRead()))
-  await Promise.all([cachedRepositoryStates(repository.slug, repositoryGitHost(repository.slug, cwd)).catch(() => undefined), cachedChecks(cwd, repository.slug, { told })])
+  void readNamed([url], { cwd, slug: repository.slug })
+  await Promise.all([cachedRepositoryStates(repository.slug, repositoryGitHost(repository.slug, cwd)).catch(() => undefined), cachedChecks(cwd, repository.slug)])
 }
 
 /** One of a run's pull requests, and how it stands, as GitHub last said; no state for one it has not said. */
@@ -403,7 +402,7 @@ export interface RunPr {
  * on the branches it left (a session sent one task after another, each on a branch of its own, all
  * in one run), the ones its agent opened from any branch of its copies (`openedInCopies`), and the
  * ones it noted as it opened them from anywhere else, a clone outside its session (`notedRequests`), and
- * said to the lists of runs as its own (`PullRequestRead.run`, with `repo` for a copy's), which mark
+ * kept as its own (`keepOwner`) for the lists of runs, which mark
  * them on its row: its page, its Changes and its row in the sidebar show a request as soon as it is opened.
  * Read every few seconds while the run's page shows (`RunPrs`).
  */
@@ -431,21 +430,20 @@ export const runPrs = read(async (host: RpcHost, { agentId }: { agentId: string 
   // Each copy is its own repository on GitHub: its requests are read where it is, for their states;
   // one with no folder here, opened from a clone gone since, by its repository's name on GitHub (#2664).
   // Their open ones' checks and conflicts too, each repository's in one read, while the page shows: the marks beside their numbers
-  // fill as they end. A read that lands after this answer tells the lists itself (`told`), not at the page's next ask.
-  const told = (prs: PullRequestRead[]) => host.pullRequestsRead(prs)
+  // fill as they end. A read that lands after this answer tells the lists itself (`onPrMoved`), not at the page's next ask.
   // Those older than their repository's listing are read by their numbers, behind this answer.
-  void readNamed([...(run.earlierPrs ?? []), ...noted.own, ...(run.pr ? [run.pr] : [])].map(pr => pr.url), { cwd: host.root }, () => told(requestsRead()))
+  void readNamed([...(run.earlierPrs ?? []), ...noted.own, ...(run.pr ? [run.pr] : [])].map(pr => pr.url), { cwd: host.root })
   const [states] = await Promise.all([
     cachedPrStates(host.root).catch(() => undefined),
-    cachedChecks(host.root, undefined, { told }),
+    cachedChecks(host.root),
     ...copies.map(async pr => {
       const at = await workAt(host.root, agentId, run, pr.repo).catch(() => undefined)
       if (at) {
-        void readNamed([pr.url], { cwd: at.cwd }, () => told(requestsRead()))
-        await Promise.all([cachedPrStates(at.cwd).catch(() => undefined), cachedChecks(at.cwd, undefined, { told })])
-      } else await statesOfRepository(pr.url, host.root, told)
+        void readNamed([pr.url], { cwd: at.cwd })
+        await Promise.all([cachedPrStates(at.cwd).catch(() => undefined), cachedChecks(at.cwd)])
+      } else await statesOfRepository(pr.url, host.root)
     }),
-    ...noted.elsewhere.map(pr => statesOfRepository(pr.url, host.root, told)),
+    ...noted.elsewhere.map(pr => statesOfRepository(pr.url, host.root)),
   ])
   // Only its account's: a request on a branch it moved through to review it is the contributor's (`openedByAccount`), as its record keeps at its end.
   const leftOn = await requestsReadOn(host.root, left, since, account)
@@ -454,11 +452,8 @@ export const runPrs = read(async (host: RpcHost, { agentId }: { agentId: string 
   const listed = [...(run.earlierPrs ?? []), ...leftOn, ...noted.own].filter(pr => pr.url !== own?.url)
   const prs = [...listed.filter((pr, at) => listed.findIndex(other => other.url === pr.url) === at), ...(own ? [own] : []), ...keptByCopy(copies, othersOpened)]
   if (prs.length === 0) return []
-  const ours = new Set([...leftOn, ...noted.own, ...(current ? [current] : [])].map(pr => pr.url))
-  const copyOf = new Map(othersOpened.map(pr => [pr.url, pr.repo]))
-  const owned = requestsRead().map(pr => (ours.has(pr.url) ? { ...pr, run: agentId } : copyOf.has(pr.url) ? { ...pr, run: agentId, repo: copyOf.get(pr.url)! } : pr))
-  keepOwners(owned)
-  host.pullRequestsRead(owned)
+  const ours = [...leftOn, ...noted.own, ...(current ? [current] : [])].map(({ url }) => ({ url }))
+  keepOwner(agentId, [...othersOpened.filter(pr => !ours.some(own => own.url === pr.url)).map(({ url, repo }) => ({ url, repo })), ...ours])
   return prs.map(pr => {
     const state = states?.get(pr.url)?.state
     return { number: pr.number, url: pr.url, ...(state ? { state } : {}) }

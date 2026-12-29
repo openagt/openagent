@@ -5,7 +5,6 @@ import type { App, Attention } from '../app.js'
 import type { WaitingRun } from '../plugin.js'
 import type { AgentMeta } from '../store/index.js'
 import type { ProjectSummary, ProjectionRead } from './projects.js'
-import { pullRequestsRead } from './pr-states.js'
 import { waitingKey } from './keys.js'
 import { runName } from '../run-name.js'
 import { distributionApp, projectRefAt } from '../distribution-app.js'
@@ -173,7 +172,7 @@ function stillWorking<T extends Attention>(items: readonly T[], runs: readonly A
 /** What the modules on in the project say waits on the person there, given its runs that wait. No project: the sessions that have none. */
 async function modulesWaiting(project: ProjectSummary | undefined, app: Pick<App, 'attention'>, waiting: () => Promise<WaitingRun[]>): Promise<{ items: (Attention & { kind: 'waiting' })[]; whole: boolean }> {
   try {
-    const read = await app.attention({ ...(project ? { project: await projectRefAt(project.id, project.path) } : {}), waiting, pullRequestsRead })
+    const read = await app.attention({ ...(project ? { project: await projectRefAt(project.id, project.path) } : {}), waiting })
     return { items: read.items.filter((item): item is Attention & { kind: 'waiting' } => item.kind === 'waiting'), whole: read.whole }
   } catch {
     return { items: [], whole: false }

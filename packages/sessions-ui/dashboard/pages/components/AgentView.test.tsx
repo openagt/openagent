@@ -20,7 +20,8 @@ const { sendMessage, withdrawMessage, sendNow } = vi.hoisted(() => ({
 // context circle has a window to measure against; what is said to a session; and its log and its
 // folder. The read answers the end of the session's log by its place in it (`src/log/log-window.ts`):
 // a log the stub gives as its lines is one that starts at its first.
-vi.mock('../../parts/server.js', () => ({ projectSessions: { log: async (...args: unknown[]) => {
+const limitStop = vi.hoisted(() => vi.fn(async (..._args: unknown[]): Promise<unknown> => null))
+vi.mock('../../parts/server.js', () => ({ projectSessions: { limitStop, log: async (...args: unknown[]) => {
   const lines = await (readLog as (...args: unknown[]) => Promise<unknown>)(...args)
   return Array.isArray(lines) ? { from: 0, turns: 0, earlier: [], sent: [], events: lines } : lines
 }, folder, message: sendMessage, withdraw: withdrawMessage, sendNow, stopTask: vi.fn(async () => ({ ok: true })) }, sessionsServer: {
@@ -410,24 +411,18 @@ describe("an opened edit's \"Open diff\" in the chat", () => {
   })
 })
 
-describe("a strip above the chat, a module's word on the run (#2394)", () => {
-  const Notice = ({ agentId, working }: UiChatPartProps) => <span>notice {agentId} {String(working)}</span>
-  const withNotice = (ui: ReactNode, projects = ['p1']) => {
-    const modules = mountedOf({ views: { 'chat.part': [{ place: 'chat.part', at: 'notice', id: 'actions-run', View: Notice, package: '@acme/actions', projects }] } })
-    return <ModulesContext.Provider value={modules}>{ui}</ModulesContext.Provider>
-  }
-
-  test('each strip of the modules on in the project is drawn, told the run and whether it works', () => {
-    render(withNotice(view({ live: true })))
-    expect(screen.getByText('notice run-1 true')).toBeTruthy()
+describe('the strip on a session its usage limit stopped', () => {
+  test('is above the chat of one that ended there, and never of one at work', async () => {
+    limitStop.mockResolvedValue({ window: 'five_hour', resetsAt: Date.now() + 3_600_000, agent: 'Claude' })
+    render(view({ live: false, events: [] }))
+    expect(await screen.findByText(/Stopped at Claude's five-hour usage limit/)).toBeTruthy()
+    expect(limitStop).toHaveBeenCalledWith('p1', { agentId: 'run-1' })
     cleanup()
-    render(withNotice(view({ live: false, events: [] })))
-    expect(screen.getByText('notice run-1 false')).toBeTruthy()
-  })
-
-  test('a project without the module gets none of it', () => {
-    render(withNotice(view({ live: true }), ['p2']))
-    expect(screen.queryByText(/^notice/)).toBeNull()
+    limitStop.mockClear()
+    render(view({ live: true }))
+    await act(async () => {})
+    expect(limitStop).not.toHaveBeenCalled()
+    limitStop.mockResolvedValue(null)
   })
 })
 

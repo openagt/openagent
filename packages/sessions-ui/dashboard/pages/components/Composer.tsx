@@ -9,7 +9,9 @@ import { useMenuEntries } from '../lib/use-menu-entries.js'
 import { IN_BOX } from '../lib/in-box.js'
 import { rowClass, rowLeftClass } from './ui/row-item.js'
 import { usePageFiles } from '../lib/use-page-files.js'
-import { attachmentNames, attachmentsHold, useBoxAttachments, useFileStore, useImageStore } from '../lib/box-attachments.js'
+import { attachmentNames, attachmentsHold, useBoxAttachments } from '../lib/box-attachments.js'
+import { files as keptFiles } from '../../files.js'
+import { images as keptImages } from '../../images.js'
 
 /**
  * The message box, as Claude Code's (DECISIONS.md, his pick): a thin edge and a wide soft shadow
@@ -149,9 +151,7 @@ export const Composer = forwardRef<ComposerHandle, {
   // OpenAgent is not answering: nothing typed can be sent, and the box keeps it.
   const down = useContext(DaemonDown)
   // The images and files dropped, pasted or picked into the box, kept as they come by the modules that keep them, and with its draft.
-  const imageStore = useImageStore()
-  const fileStore = useFileStore()
-  const attachments = useBoxAttachments(draftKey, { images: imageStore, files: fileStore })
+  const attachments = useBoxAttachments(draftKey)
   // Words about what was dropped or pasted, above the box until the next drop or send.
   const [attachNote, setAttachNote] = useState<string | null>(null)
   // Something to send: words, or an image or a file alone.
@@ -266,14 +266,11 @@ export const Composer = forwardRef<ComposerHandle, {
   }
 
   // An image or any other file dropped or pasted anywhere on the page goes with the message, above the
-  // box's text (`usePageFiles`). A paste of words stays the editor's; the launcher's box takes none while it starts, and no
-  // box takes one where no module keeps it.
-  const takesFiles = (imageStore !== undefined || fileStore !== undefined) && !(busy && !inAgent)
-  const addFiles = (files: File[]) => {
-    const { past, refused } = attachments.add(files)
-    // Refused only where no module keeps files: a box with one takes any.
-    const most = [...(imageStore ? [`${imageStore.option.perMessage} images`] : []), ...(fileStore ? [`${fileStore.option.perMessage} files`] : [])].join(' and ')
-    setAttachNote(refused > 0 ? 'Only images go with a message.' : past > 0 ? `${most} go with one message at most: ${past === 1 ? 'one was' : `${past} were`} left out.` : null)
+  // box's text (`usePageFiles`). A paste of words stays the editor's; the launcher's box takes none while it starts.
+  const takesFiles = !(busy && !inAgent)
+  const addFiles = (added: File[]) => {
+    const past = attachments.add(added)
+    setAttachNote(past > 0 ? `${keptImages.perMessage} images and ${keptFiles.perMessage} files go with one message at most: ${past === 1 ? 'one was' : `${past} were`} left out.` : null)
     editorRef.current?.focus()
   }
   const dragging = usePageFiles(surface, takesFiles ? addFiles : undefined)
@@ -454,7 +451,6 @@ export const Composer = forwardRef<ComposerHandle, {
             <input
               ref={fileInput}
               type="file"
-              {...(fileStore ? {} : { accept: 'image/*' })}
               multiple
               hidden
               onChange={event => {

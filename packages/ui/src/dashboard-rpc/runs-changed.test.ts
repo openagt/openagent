@@ -6,9 +6,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { projectId } from '@openagt/projects'
 import { sessionsHome } from '@openagt/local-data'
-import type { PullRequestState } from '@openagt/github'
+import { prStates, type GitHostRequest } from '@openagt/github'
 import { followRunsChanged, type RunsChanged } from './runs-changed.js'
-import { pullRequestsRead } from '../dashboard/pr-states.js'
 import { listTestProject } from '../test-projects.js'
 import { SESSIONS_ID } from '../project-address.js'
 import { handDownTestDistribution } from '../test-distribution.js'
@@ -57,27 +56,28 @@ test("the page is told when the runs of a project, or of the sessions with no pr
   }
 })
 
-test('the page is told when a module reads a pull request for the first time, or standing otherwise than before, once for the reads that come together', async () => {
+test('the page is told when a pull request is read for the first time, or standing otherwise than before, once for the reads that come together', async () => {
   const dir = await realpath(await mkdtemp(join(tmpdir(), 'openagent-prs-changed-')))
   const previous = process.env.XDG_CONFIG_HOME
   process.env.XDG_CONFIG_HOME = join(dir, 'cfg')
   const watch = { follow: () => () => {} }
-  const read = (state: PullRequestState) => pullRequestsRead([{ url: 'https://github.com/o/r/pull/5', state, title: 'A fix', branch: 'agent-five' }])
+  const request: GitHostRequest = { number: 5, url: 'https://github.com/o/r/pull/5', state: 'open', title: 'A fix', draft: false, branch: 'agent-five', head: 'abc', createdAt: '2026-12-01T10:00:00Z' }
+  const read = (state: GitHostRequest['state']) => prStates('/r', async () => ({ requests: async () => ({ ok: true as const, requests: [{ ...request, state }] }) }))
   try {
     const told: RunsChanged[] = []
     const stop = followRunsChanged(watch, change => told.push(change))
-    read('open')
+    await read('open')
     await new Promise(resolve => setTimeout(resolve, 300))
     assert.deepEqual(told, [{ kind: 'prs' }], 'read for the first time: the rows have its state now')
-    read('open')
+    await read('open')
     await new Promise(resolve => setTimeout(resolve, 300))
     assert.equal(told.length, 1, 'read as it was: nothing moved')
-    read('merged')
-    read('merged')
+    await read('merged')
+    await read('merged')
     await new Promise(resolve => setTimeout(resolve, 300))
     assert.deepEqual(told, [{ kind: 'prs' }, { kind: 'prs' }])
     stop()
-    read('closed')
+    await read('closed')
     await new Promise(resolve => setTimeout(resolve, 300))
     assert.equal(told.length, 2, 'no more once it stops listening')
   } finally {

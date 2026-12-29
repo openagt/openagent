@@ -114,19 +114,19 @@ test("a request merged is merged everywhere at once: the session's own read and 
     assert.equal((await cachedPrStates(cwd, saying('open'))).get(url)?.state, 'open')
     assert.equal((await cachedPrsForBranch(cwd, 'agent-together', saying('open'))).value?.[0]?.state, 'OPEN')
     assert.equal((await cachedOpenPrs(cwd, async () => [openPrOf(request)])).length, 1)
-    assert.equal(moved, 0, 'nothing moved yet')
+    assert.equal(moved, 1, 'read for the first time, and as it was since')
     // Merged on the git host; the session's page reads its branch first. The listing is not read
     // again before its minute is up, yet its row says merged with the header.
     forgetBranchPrs(cwd, 'agent-together')
     assert.equal((await cachedPrsForBranch(cwd, 'agent-together', saying('merged'))).value?.[0]?.state, 'MERGED')
     assert.equal((await cachedPrStates(cwd, saying('open'))).get(url)?.state, 'merged')
     assert.deepEqual(await cachedOpenPrs(cwd, async () => [openPrOf(request)]), [], 'off the queue of open requests too')
-    assert.equal(moved, 1, 'the page is told, so every place reads again together')
+    assert.equal(moved, 2, 'the page is told, so every place reads again together')
     // And the other way: the listing reads it closed first, and the branch's cached read says so too.
     forgetPr(cwd)
     assert.equal((await cachedPrStates(cwd, saying('closed'))).get(url)?.state, 'closed')
     assert.equal((await cachedPrsForBranch(cwd, 'agent-together', saying('merged'))).value?.[0]?.state, 'CLOSED')
-    assert.equal(moved, 2)
+    assert.equal(moved, 3)
   } finally {
     stop()
   }
@@ -226,6 +226,8 @@ const settle = () => new Promise(resolve => setTimeout(resolve, 20))
 
 test('a new head commit never keeps the old green mark: a newer read of the request, a push from a checkout here, or a press that pushed, each says no checks until GitHub says the new head, read again at once', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'checks-heads-'))
+  const told: PullRequestRead[][] = []
+  const stop = onPrMoved(() => told.push(requestsRead()))
   try {
     execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir })
     execFileSync('git', ['remote', 'add', 'origin', 'https://github.com/o/heads.git'], { cwd: dir })
@@ -242,9 +244,8 @@ test('a new head commit never keeps the old green mark: a newer read of the requ
     }
     // origin's remote-tracking refs here, as a push from one of the project's checkouts moves them.
     let origin = new Map([['agent-heads', 'aaa']])
-    const told: PullRequestRead[][] = []
     let clock = Date.now()
-    const options = { read, refs: async () => origin, told: (prs: PullRequestRead[]) => void told.push(prs), now: () => clock }
+    const options = { read, refs: async () => origin, now: () => clock }
     const ask = async () => {
       await cachedChecks(dir, undefined, options)
       await settle()
@@ -302,6 +303,7 @@ test('a new head commit never keeps the old green mark: a newer read of the requ
     await ask()
     assert.deepEqual(mark(), ['running'], 'read again soon while the new head has none: they start in seconds')
   } finally {
+    stop()
     rmSync(dir, { recursive: true, force: true })
   }
 })

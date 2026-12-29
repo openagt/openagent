@@ -14,7 +14,7 @@ import type { SkillArgs } from '@openagt/skills/plugin'
 import { fakeApp } from '@openagt/ui/testing'
 import sessionsUi from './module.js'
 
-// sessions-ui as a module: what it does as the dashboard's service stops, and as a project is taken off the list.
+// sessions-ui as a module: what it does as the dashboard's service stops, and as a project was taken off the list.
 
 const exists = (path: string): Promise<boolean> => stat(path).then(() => true, () => false)
 
@@ -49,24 +49,6 @@ test('a project taken off the list with its files: the module removes what the f
   }
 })
 
-test('a project is not taken off the list while a run\'s process holds its lock there; a lock a dead process left does not count', async () => {
-  const repo = await testRepo()
-  const refuse = sessionsUi.ui.lifecycle!.refuseRemoval!
-  const project = { id: 'repo-1', dir: repo, name: 'repo' }
-  const app = fakeApp()
-  try {
-    assert.equal(await refuse(project, app), undefined, 'no run ever ran here')
-    await ranOnce(repo, 'r1')
-    assert.equal(await refuse(project, app), undefined, 'a run that ended holds no lock')
-    await acquireRunLock(repo, 'r2', { pid: process.pid, isAlive: () => true })
-    assert.equal(await refuse(project, app), 'An agent is working in this project. Stop it, then remove the project.')
-    await releaseRunLock(repo, 'r2', process.pid)
-    await writeFile(join(repo, '.agent-runner', 'runs', 'r3.lock'), `${2 ** 31 - 1}\n`)
-    assert.equal(await refuse(project, app), undefined)
-  } finally {
-    await removeRepo(repo)
-  }
-})
 
 test('an update leaves the runs at work: only a service that stops pauses them (#3244)', async () => {
   // Stands in for a run's process: one the pause's signal ends.

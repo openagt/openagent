@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { ChatParts, ImageFiles, IssueLinks, needState, runPrs, useLoaded, useOptionsAt, useProjects, useWaiting, type AgentMeta } from '@openagt/ui/module'
+import { ImageFiles, IssueLinks, needState, runPrs, useLoaded, useOptionsAt, useProjects, useWaiting, type AgentMeta } from '@openagt/ui/module'
 import { ChatNote, ChatPane, OpenChanges, useMountedModules, type StartPicks } from '@openagt/ui/module/sessions'
 import { isPrompt, NO_WINDOW, pendingChoices } from '@openagt/sessions/browser'
 import type { LogWindow, RunEvent, ContextPick, RunOptions } from '@openagt/sessions'
@@ -30,6 +30,7 @@ import { callSubagents } from '../lib/subagents.js'
 import { sentMessages } from '../lib/sent-messages.js'
 import { CallDetailsOf } from '../lib/call-details.js'
 import { projectSessions } from '../../parts/server.js'
+import { LimitNotice } from '../../LimitNotice.js'
 
 // One session's view, whether it is running or finished (#1026).
 //
@@ -333,8 +334,7 @@ export function AgentView({
           {/* The always-available session-details strip: agent + spend (#322). What the run changed is
               in the Changes pane, not here. */}
           {open && <AgentDetails events={linesRead} card={card} {...(pr ? { pr } : {})} />}
-          {/* A module's word on the run. */}
-          <ChatParts at="notice" run={run} />
+          <LimitNotice {...run} />
           {lost && <LostStreamNotice />}
         </>
       }
