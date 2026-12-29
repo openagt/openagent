@@ -18,7 +18,7 @@ const openPr: MountedAction<'chat.handoff'> = {
   id: 'open-pr',
   label: 'Open PR',
   offer: () => (answer === null ? new Promise<UiOffer>(() => {}) : answer),
-  package: '@openagt/github-ui',
+  package: '@openagt/github',
   module: 'github',
   projects: ['p1'],
 }
@@ -45,7 +45,7 @@ describe('the next step of a session', () => {
   })
 
   test("its arrow lists every choice, the press too, as Claude Code's Create PR does, a line above the first that loses something", async () => {
-    const action = (id: string, label: string, rank: number, offer: UiOffer = {}): MountedAction<'chat.handoff'> => ({ place: 'chat.handoff', id, label, offer: () => ({ rank, ...offer }), package: '@openagt/github-ui', module: 'github', projects: ['p1'] })
+    const action = (id: string, label: string, rank: number, offer: UiOffer = {}): MountedAction<'chat.handoff'> => ({ place: 'chat.handoff', id, label, offer: () => ({ rank, ...offer }), package: '@openagt/github', module: 'github', projects: ['p1'] })
     render(
       <ModulesContext.Provider value={mountedOf({ actions: { 'chat.handoff': [action('close-pr', 'Close PR', 70, { danger: true }), action('merge-pr', 'Merge PR', 20), action('pr-page', 'Open on GitHub', 60)] } })}>
         <HandoffOffers projectId="p1" agentId="r3" />
@@ -60,7 +60,7 @@ describe('the next step of a session', () => {
 
   test("one that cannot be pressed now (Merge PR while its request conflicts): greyed, its hover says why, a press does nothing", async () => {
     let ran = 0
-    const merge: MountedAction<'chat.handoff'> = { place: 'chat.handoff', id: 'merge-pr', label: 'Merge PR', offer: () => ({ disabled: true, title: "Can't merge: conflicts with main", rank: 20 }), run: async () => (ran++, { ok: true }), package: '@openagt/github-ui', module: 'github', projects: ['p1'] }
+    const merge: MountedAction<'chat.handoff'> = { place: 'chat.handoff', id: 'merge-pr', label: 'Merge PR', offer: () => ({ disabled: true, title: "Can't merge: conflicts with main", rank: 20 }), run: async () => (ran++, { ok: true }), package: '@openagt/github', module: 'github', projects: ['p1'] }
     render(
       <ModulesContext.Provider value={mountedOf({ actions: { 'chat.handoff': [merge] } })}>
         <HandoffOffers projectId="p1" agentId="r-conflict" />
@@ -96,7 +96,7 @@ describe('the next step of a session', () => {
 
   test("on a row whose steps are its menu (a pull request's, in the panel): no press, its chevron alone, whose menu lists the next step first, what is said with no press at its top; on the line above the box, the press", async () => {
     let ran = ''
-    const action = (id: string, label: string, offer: UiOffer): MountedAction<'chat.handoff'> => ({ place: 'chat.handoff', id, label, icon: GitMerge, offer: () => offer, run: async () => ((ran = id), { ok: true }), package: '@openagt/github-ui', module: 'github', projects: ['p1'] })
+    const action = (id: string, label: string, offer: UiOffer): MountedAction<'chat.handoff'> => ({ place: 'chat.handoff', id, label, icon: GitMerge, offer: () => offer, run: async () => ((ran = id), { ok: true }), package: '@openagt/github', module: 'github', projects: ['p1'] })
     const steps = [
       action('close-pr', 'Close PR', { danger: true, rank: 70 }),
       action('merge-pr', 'Merge PR', { disabled: true, title: "Can't merge: conflicts with main", note: 'merges as @octo', rank: 20 }),

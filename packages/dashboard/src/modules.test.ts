@@ -17,7 +17,7 @@ test("a new project has the pages of the packages with no switch and of the plug
     const shop = join(dir, 'shop')
     await mkdir(shop)
     const id = await listProject(shop)
-    const always = ['git-branches-ui', 'github-ui', 'saved-prompts', 'scheduled-agents', 'skills', 'ui-pane-changes', 'ui-pane-files']
+    const always = ['git-branches-ui', 'github', 'saved-prompts', 'scheduled-agents', 'skills', 'ui-pane-changes', 'ui-pane-files']
     assert.deepEqual(await pages(id), {
       computer: ['discover', 'notifications-browser', 'profiles', 'projects', 'sessions-ui', 'ui-card-waiting', 'ui-renderer-markdown', 'user-info'],
       project: ['ask', 'logs', ...always].sort(),

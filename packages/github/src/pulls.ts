@@ -13,7 +13,7 @@ import { REQUESTS_LIMIT, type Request, type RequestsQuery } from './requests.js'
 /**
  * The pull requests the dashboard reads (#1820), in one place, each asked of GitHub with this
  * package's own `requests`, as the account runs use: a branch's request, a branch's whole request
- * history, and the project's open requests. Reads only: opening and landing are github-ui's (`handoff.ts`). A
+ * history, and the project's open requests. Reads only: opening and landing are github's (`handoff.ts`). A
  * repository that is not on GitHub has no pull requests here, and every read answers "none" for it.
  *
  * The shapes are the dashboard's own ({@link LinkedPr}, {@link OpenPr}), copied out of what

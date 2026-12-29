@@ -244,7 +244,7 @@ describe('repos only on GitHub', () => {
           { address: 'github.com/me/shop', label: 'me/shop' },
         ],
       }),
-      package: '@openagt/github-ui',
+      package: '@openagt/github',
       projects: [],
       computer: true as const,
     }

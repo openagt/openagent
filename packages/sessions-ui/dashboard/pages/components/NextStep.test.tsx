@@ -45,10 +45,10 @@ const Labels = ({ working, ...run }: UiChatPartProps) => (
     ))}
   </>
 )
-const labels: MountedView<'chat.part'> = { place: 'chat.part', at: 'labels', id: 'prs', View: Labels, package: '@openagt/github-ui', projects: ['p1'] }
+const labels: MountedView<'chat.part'> = { place: 'chat.part', at: 'labels', id: 'prs', View: Labels, package: '@openagt/github', projects: ['p1'] }
 /** Each request's checks as the git host's module marks them, after its number: a link of their own. */
 const Checks = ({ agentId, pr }: UiPrChecksProps) => (pr.checks?.length ? <a href={`${pr.url}/checks`} data-checks-mark="">{`checks of ${agentId}'s #${pr.number}`}</a> : null)
-const checksMarks: MountedView<'pr.checks'> = { place: 'pr.checks', id: 'checks', View: Checks, package: '@openagt/github-ui', projects: ['p1'] }
+const checksMarks: MountedView<'pr.checks'> = { place: 'pr.checks', id: 'checks', View: Checks, package: '@openagt/github', projects: ['p1'] }
 const draw = (props: UiChatPartProps = work, prs: Prs = []) => (
   <ModulesContext.Provider value={mountedOf({ views: { 'chat.part': [rows, labels], 'pr.checks': [checksMarks] } })}>
     <Step {...props} earlierPrs={prs} />
@@ -404,7 +404,7 @@ describe('after a refused press', () => {
     let answer: { ok: true } | { ok: false; error: string } = { ok: false, error: reason }
     const run = vi.fn(async () => answer)
     let reads = 0
-    const open: MountedAction<'chat.handoff'> = { place: 'chat.handoff', id: 'open-pr', label: 'Open PR', run, offer: () => (reads++, {}), package: '@openagt/github-ui', module: 'github', projects: ['p1'] }
+    const open: MountedAction<'chat.handoff'> = { place: 'chat.handoff', id: 'open-pr', label: 'Open PR', run, offer: () => (reads++, {}), package: '@openagt/github', module: 'github', projects: ['p1'] }
     const Row = (props: UiChatPartProps) => <WorkRow name="ticket-platform" branch="agent-x" actions={<HandoffOffers projectId={props.projectId} agentId={props.agentId} again={props.saving} />} />
     const row: MountedView<'chat.part'> = { place: 'chat.part', at: 'work', id: 'row', View: Row, package: '@openagt/git-branches-ui', projects: ['p1'] }
     const modules = mountedOf({ views: { 'chat.part': [row] }, actions: { 'chat.handoff': [open] } })

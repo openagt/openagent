@@ -594,7 +594,7 @@ describe('StartAgentForm (#1774)', () => {
     const line = "OpenAgent has no GitHub account: add one in OpenAgent's Settings › Accounts"
     startCheck.mockResolvedValue({ problems: [line], warnings: [] })
     const run = vi.fn(async () => ({ ok: true as const, said: '@octo-agent is added.' }))
-    const connect: MountedAction<'attention.fix'> = { place: 'attention.fix', id: 'add-account', label: 'Add a GitHub account', run, package: '@openagt/github-ui', module: 'github', projects: [] }
+    const connect: MountedAction<'attention.fix'> = { place: 'attention.fix', id: 'add-account', label: 'Add a GitHub account', run, package: '@openagt/github', module: 'github', projects: [] }
     const item = { module: 'github', kind: 'setup', scope: 'run', id: 'run-account', words: 'Connect GitHub', fix: { label: 'Connect GitHub', action: 'add-account' }, problem: line }
     onAttention.mockResolvedValue({ items: [item], whole: true })
     render(

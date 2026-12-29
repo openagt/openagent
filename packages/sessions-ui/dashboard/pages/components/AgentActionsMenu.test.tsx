@@ -48,7 +48,7 @@ afterEach(cleanup)
 
 describe('AgentActionsMenu (#toolbar-menu)', () => {
   test("the session's menu holds what belongs to the session, and the modules' items after what opens the session's own", async () => {
-    const home: MountedAction<'chat.menu'> = { place: 'chat.menu', id: 'open-on-github', label: 'Open on GitHub', offer: () => ({ href: 'https://github.com/o/r' }), package: '@openagt/github-ui', module: 'github', projects: ['p1'] }
+    const home: MountedAction<'chat.menu'> = { place: 'chat.menu', id: 'open-on-github', label: 'Open on GitHub', offer: () => ({ href: 'https://github.com/o/r' }), package: '@openagt/github', module: 'github', projects: ['p1'] }
     render(
       <ModulesContext.Provider value={mountedOf({ actions: { 'chat.menu': [home] } })}>
         <AgentActionsMenu projectId="p1" agentId="run-1" events={[]} label="my session" onDeleted={vi.fn()} />

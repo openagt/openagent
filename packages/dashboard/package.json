@@ -52,7 +52,6 @@
     "@openagt/git-branches-ui": "workspace:*",
     "@openagt/github": "workspace:*",
     "@openagt/github-auto-reply": "workspace:*",
-    "@openagt/github-ui": "workspace:*",
     "@openagt/install": "workspace:*",
     "@openagt/logs": "workspace:*",
     "@openagt/notifications-browser": "workspace:*",

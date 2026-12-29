@@ -1,7 +1,14 @@
-import { accountLogins, accountsRoot, branchesWorked, cachedChecks, cachedOpenPrs, cachedPrStates, checksRead, cliAnswer, githubAccounts, isOnGithub, mergedSince as mergedSinceOn, NO_ACCOUNT, onPrMerged, openedByAccount, ownLoginsFor, readNamed, requestsRead, runRequestsOpen, type GitHostRequest, type GithubAccounts, type GithubRunDeps, type OpenPr } from '@openagt/github'
+import { accountLogins, accountsRoot } from './accounts.js'
+import { branchesWorked } from './left-branches.js'
+import { cachedChecks, cachedOpenPrs, cachedPrStates, checksRead, onPrMerged, openedByAccount, readNamed, requestsRead, runRequestsOpen, type GitHostRequest, type OpenPr } from './pulls.js'
+import { cliAnswer, githubAccounts } from './host-accounts.js'
+import { isOnGithub, type GithubRunDeps } from './in-run.js'
+import { mergedSince as mergedSinceOn } from './requests.js'
+import { NO_ACCOUNT } from './working-account.js'
+import { ownLoginsFor } from './team.js'
+import type { GithubAccounts } from './cli.js'
 import type { PullRequestCheck } from '@openagt/sessions'
 import { callerNow, sameLogin } from '@openagt/team'
-import { defineModule, type ModuleDefinition } from '@openagt/plugins'
 import { sessionsOf, runName, type RunOptions, type RunSummary } from '@openagt/sessions'
 import { worksInFolder } from '@openagt/git-branches'
 import type { AppContext, AttentionItem, UiPlugin } from '@openagt/ui/plugin'
@@ -9,12 +16,12 @@ import { COMPUTER, localStore, type Store } from '@openagt/local-data'
 import { ADD_ACCOUNT } from './ids.js'
 
 /**
- * github-ui, the module: the pull requests that wait on the person and what runs need on GitHub, as the dashboard lists
+ * What github does in the dashboard (`UiPlugin`): the pull requests that wait on the person and what runs need on GitHub, as it lists
  * them, and the plugins told of each pull request merged while this computer's app runs, or while it was off.
  */
 
-/** What the module works with; the real one when absent. */
-export interface GithubUiDeps extends Pick<GithubRunDeps, 'onGithub' | 'branchesWorked'> {
+/** What it works with; the real one when absent. */
+export interface DashboardDeps extends Pick<GithubRunDeps, 'onGithub' | 'branchesWorked'> {
   /** OpenAgent's GitHub accounts and gh's own state, as the Accounts page lists them. */
   accounts?: () => Promise<Pick<GithubAccounts, 'installed' | 'accounts'>>
   /** The open pull requests of the project at `dir`; throws where GitHub cannot say. */
@@ -65,7 +72,7 @@ async function keepWatched(store: Store, at: number): Promise<void> {
   await store.save(COMPUTER, { [MERGES_WATCHED]: `${JSON.stringify({ until: new Date(at).toISOString() })}\n` })
 }
 
-export function githubUiModule(deps: GithubUiDeps = {}): ModuleDefinition & UiPlugin {
+export function inDashboard(deps: DashboardDeps = {}): UiPlugin['ui'] {
   const leftOf = deps.branchesWorked ?? branchesWorked
   const onGithub = deps.onGithub ?? isOnGithub
   const accounts = deps.accounts ?? githubAccounts
@@ -104,67 +111,62 @@ export function githubUiModule(deps: GithubUiDeps = {}): ModuleDefinition & UiPl
     await keepWatched(store, to)
     kept.caughtUp = true
   }
-  return defineModule<UiPlugin>({
-    name: 'github-ui',
-    ui: {
-      // A pull request merged on GitHub, not by a press here (GitHub's auto-merge, which Merge PR arms, a person there): the plugins
-      // are told the moment a read here sees it (`pullRequestMerged`), as Merge PR tells them, and close what it closes.
-      // One merged while the app was off is told as it starts, from the time it kept as it stopped; one merged before that
-      // is not, or every pull request the first listing finds merged would be told again.
-      lifecycle: {
-        started: async app => {
-          const since = now()
-          stopMerges?.()
-          stopMerges = merges((dir, pullRequest) => {
-            if (pullRequest.mergedAt !== undefined && Date.parse(pullRequest.mergedAt) >= since) void tellMerged(dir, pullRequest.number).catch(() => {})
-          })
-          watching = { caughtUp: false }
-          void catchUp(app, since, watching).catch(() => {})
-        },
-        stopping: async () => {
-          stopMerges?.()
-          stopMerges = undefined
-          const stopped = watching
-          watching = undefined
-          if (stopped?.caughtUp) await keepWatched(store, now()).catch(() => {})
-        },
+  return {
+    // A pull request merged on GitHub, not by a press here (GitHub's auto-merge, which Merge PR arms, a person there): the plugins
+    // are told the moment a read here sees it (`pullRequestMerged`), as Merge PR tells them, and close what it closes.
+    // One merged while the app was off is told as it starts, from the time it kept as it stopped; one merged before that
+    // is not, or every pull request the first listing finds merged would be told again.
+    lifecycle: {
+      started: async app => {
+        const since = now()
+        stopMerges?.()
+        stopMerges = merges((dir, pullRequest) => {
+          if (pullRequest.mergedAt !== undefined && Date.parse(pullRequest.mergedAt) >= since) void tellMerged(dir, pullRequest.number).catch(() => {})
+        })
+        watching = { caughtUp: false }
+        void catchUp(app, since, watching).catch(() => {})
       },
-      attention: async (args, app) => {
-        // No project: the sessions that have none. A request one opened from its copy of a project waits as that session's, as a project's session's does.
-        if (args.project === undefined) {
-          const [missing, runs] = await Promise.all([accounts(), sessionsOf(app.plugins).list().catch(() => [])])
-          return [...accountsMissing(missing), ...copyRequestsWaiting(runs, requestsRead())]
-        }
-        if (!(await onGithub(args.project.dir))) return []
-        // Asked about the run a box would start: with no account of OpenAgent's, what stops it, with its press, and nothing else,
-        // A run that works in the project's folder publishes nothing, and needs none. Nothing else is said then,
-        // since the project's requests are read as one of its accounts: those reads would refuse, and take the step down with them.
-        const options: RunOptions | undefined = args.options
-        const toStart = options === undefined || worksInFolder(options) ? [] : await accounts().then(read => runAccountMissing(options.github?.account, read), (): AttentionItem[] => [])
-        if (toStart.length > 0) return toStart
-        // Every request of the project read with them, whatever its state: the lists mark a run whose request merged.
-        // Runs that cannot be listed tell no request apart: each is still said, as the project's.
-        const [open, runs, agents] = await Promise.all([
-          (deps.openRequests ?? cachedOpenPrs)(args.project.dir),
-          sessionsOf(app.plugins).list(args.project).catch(() => []),
-          agentLogins().catch((): string[] => []),
-          (deps.requestStates ?? cachedPrStates)(args.project.dir).catch(() => undefined),
-          // Every open request's checks and conflicts, in one read, on every page: the marks beside their numbers fill as they end.
-          // A read that lands after this answer (a push moved a branch) tells the lists itself.
-          (deps.requestChecks ?? cachedChecks)(args.project.dir),
-        ])
-        // The runs' requests older than the project's listing are read by their numbers, behind this answer: the lists are told once they are.
-        void (deps.namedRequests ?? readNamed)(runs.flatMap(run => [...(run.pr ? [run.pr] : []), ...(run.earlierPrs ?? [])].map(pr => pr.url)), { cwd: args.project.dir })
-        // A request a run just opened, which the listing does not have yet, is said as its page says it.
-        const opened = await (deps.runRequests ?? runRequestsOpen)(args.project.dir, runs, open).catch((): OpenPr[] => [])
-        const all = [...open, ...opened]
-        return [...requestsWaiting(all, runs, agents, await leftByWorkingRuns(all, runs, leftOf), deps.standing ?? checksRead), ...copyRequestsWaiting(runs, requestsRead())]
+      stopping: async () => {
+        stopMerges?.()
+        stopMerges = undefined
+        const stopped = watching
+        watching = undefined
+        if (stopped?.caughtUp) await keepWatched(store, now()).catch(() => {})
       },
     },
-  })
+    attention: async (args, app) => {
+      // No project: the sessions that have none. A request one opened from its copy of a project waits as that session's, as a project's session's does.
+      if (args.project === undefined) {
+        const [missing, runs] = await Promise.all([accounts(), sessionsOf(app.plugins).list().catch(() => [])])
+        return [...accountsMissing(missing), ...copyRequestsWaiting(runs, requestsRead())]
+      }
+      if (!(await onGithub(args.project.dir))) return []
+      // Asked about the run a box would start: with no account of OpenAgent's, what stops it, with its press, and nothing else,
+      // A run that works in the project's folder publishes nothing, and needs none. Nothing else is said then,
+      // since the project's requests are read as one of its accounts: those reads would refuse, and take the step down with them.
+      const options: RunOptions | undefined = args.options
+      const toStart = options === undefined || worksInFolder(options) ? [] : await accounts().then(read => runAccountMissing(options.github?.account, read), (): AttentionItem[] => [])
+      if (toStart.length > 0) return toStart
+      // Every request of the project read with them, whatever its state: the lists mark a run whose request merged.
+      // Runs that cannot be listed tell no request apart: each is still said, as the project's.
+      const [open, runs, agents] = await Promise.all([
+        (deps.openRequests ?? cachedOpenPrs)(args.project.dir),
+        sessionsOf(app.plugins).list(args.project).catch(() => []),
+        agentLogins().catch((): string[] => []),
+        (deps.requestStates ?? cachedPrStates)(args.project.dir).catch(() => undefined),
+        // Every open request's checks and conflicts, in one read, on every page: the marks beside their numbers fill as they end.
+        // A read that lands after this answer (a push moved a branch) tells the lists itself.
+        (deps.requestChecks ?? cachedChecks)(args.project.dir),
+      ])
+      // The runs' requests older than the project's listing are read by their numbers, behind this answer: the lists are told once they are.
+      void (deps.namedRequests ?? readNamed)(runs.flatMap(run => [...(run.pr ? [run.pr] : []), ...(run.earlierPrs ?? [])].map(pr => pr.url)), { cwd: args.project.dir })
+      // A request a run just opened, which the listing does not have yet, is said as its page says it.
+      const opened = await (deps.runRequests ?? runRequestsOpen)(args.project.dir, runs, open).catch((): OpenPr[] => [])
+      const all = [...open, ...opened]
+      return [...requestsWaiting(all, runs, agents, await leftByWorkingRuns(all, runs, leftOf), deps.standing ?? checksRead), ...copyRequestsWaiting(runs, requestsRead())]
+    },
+  }
 }
-
-export default githubUiModule()
 
 /** The id of the onboarding card's step that connects GitHub: the item about the run to start that says it again names it. */
 const ACCOUNT_STEP = 'no-account'

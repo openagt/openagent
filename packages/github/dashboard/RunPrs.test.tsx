@@ -12,7 +12,7 @@ import { RunPrs } from './RunPrLabels.js'
 
 const OPEN_AT_GITHUB = [{ number: 2479, url: 'https://github.com/o/r/pull/2479', state: 'open' }]
 const call = vi.fn(async (_projectId: string, name: string): Promise<ModuleCallResult> => (name === 'runPrs' ? { ok: true, output: OPEN_AT_GITHUB } : { ok: false, error: `no ${name} here` }))
-const host = fakeHost('@openagt/github-ui', { call })
+const host = fakeHost('@openagt/github', { call })
 
 afterEach(() => {
   cleanup()

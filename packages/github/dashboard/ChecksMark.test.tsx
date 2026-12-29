@@ -92,7 +92,7 @@ describe('the hover', () => {
   /** A host whose server part says who fixes the failed check, and takes the press. */
   const hostSaying = (help: { asked: boolean }, pressed: { ok: boolean; error?: string } = { ok: true }) => {
     const call = vi.fn(async (_projectId: string, name: string) => ({ ok: true as const, output: name === 'checksHelp' ? help : pressed }))
-    return { host: fakeHost('@openagt/github-ui', { call }), call }
+    return { host: fakeHost('@openagt/github', { call }), call }
   }
   const sumOf = (checks: PullRequestCheck[]) => checksSum(checks)!
 

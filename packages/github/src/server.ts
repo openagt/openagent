@@ -2,7 +2,18 @@ import { join } from 'node:path'
 import { act, read, type RpcHost } from '@openagt/ui/rpc'
 import { START_FROM, worksInFolder, currentBranch, gitAccountsOf, followMerge, localBranches, originGit, sessionCopies, sessionFolder, workAt, worktreePath } from '@openagt/git-branches'
 import { nodeGitRunner, originDefaultBranch } from '@openagt/git'
-import { homeUrlFor, pushAsAccount, cachedChecks, checksRead, requestAt, cachedPrStates, cachedPrsForBranch, cachedRepositoryStates, holdRequest, pickAgentPr, readNamed, repositoryGitHost, requestsReadOn, isRequestOf, openedNoteIn, readOpened, repositoryOf, branchesWorked, keptByCopy, keepOwner, HOST, picksPath, accountsFor, addingFor, mayForget, shareAs, accountsChanged, cliAnswer, githubAccounts, fixText, type LinkedPr, type GithubAccounts } from '@openagt/github'
+import { homeUrlFor } from './home.js'
+import { pushAsAccount } from './publish.js'
+import { cachedChecks, checksRead, requestAt, cachedPrStates, cachedPrsForBranch, cachedRepositoryStates, holdRequest, pickAgentPr, readNamed, repositoryGitHost, requestsReadOn, type LinkedPr } from './pulls.js'
+import { isRequestOf, openedNoteIn, readOpened, repositoryOf } from './opened.js'
+import { branchesWorked } from './left-branches.js'
+import { keptByCopy } from './copy-requests.js'
+import { keepOwner } from './session-requests.js'
+import { HOST, picksPath } from './accounts.js'
+import { accountsFor, addingFor, mayForget, shareAs } from './team.js'
+import { accountsChanged, cliAnswer, githubAccounts } from './host-accounts.js'
+import { fixText } from './checks.js'
+import type { GithubAccounts } from './cli.js'
 import type { CopyPullRequest, PullRequest, PullRequestState } from '@openagt/sessions'
 import { projectSessions, isRunId, type RunSummary } from '@openagt/sessions'
 import { sessionsHome } from '@openagt/local-data'
@@ -10,7 +21,7 @@ import { earlierPrHandoff, forgetRequests, prHandoffOf, readEarlierPr, readRunPr
 import { addOwner, readHosted, readOwners, removeOwner, type HostedRead } from './hosted.js'
 import { isAccessRefusal, mergerOf, noMergerWords } from './merger.js'
 
-// github-ui's server part (`@openagt/ui/rpc`): what its places in the dashboard read and do.
+// github's server part (`@openagt/ui/rpc`): what its places in the dashboard read and do.
 // OpenAgent's own GitHub accounts, for the Accounts page and every place that picks one: read,
 // forgotten, added by a login in the browser, and gh installed for them. A press
 // runs this package's own command in this process, never one a page sent. The accounts are this

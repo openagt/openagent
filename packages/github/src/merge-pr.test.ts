@@ -9,8 +9,8 @@ import type { GitBranchesPlugin } from '@openagt/git-branches/plugin'
 import { fakePlugins } from '@openagt/plugins/testing'
 import { rpcHost } from '@openagt/ui/testing'
 import { pluginsWithSessions, runSummary } from '@openagt/sessions/testing'
-import type { GhRunner } from '@openagt/github'
-import { cliWiring } from '@openagt/github/testing'
+import type { GhRunner } from './gh.js'
+import { cliWiring } from './host-accounts.js'
 import { mergePr, pullRequest } from './server.js'
 
 // The session page's Merge PR, pressed as the dashboard presses it: the server's `mergePr`, which runs

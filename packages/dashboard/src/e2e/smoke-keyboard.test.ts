@@ -77,8 +77,8 @@ test('Add in "Add project" keeps the keyboard while it waits and takes no second
 
 test('Escape in a question over a working run closes the question and stops nothing', needsChrome, async () => {
   await flow('escape-question', async page => {
-    // github-ui's offer of a repository for the project, as its server part would answer it.
-    await page.route(`**/_rpc/${encodeURIComponent('@openagt/github-ui')}/repositoryOffer`, route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ ret: { ok: true, output: { repository: 'demo/shop' } } }) }))
+    // github's offer of a repository for the project, as its server part would answer it.
+    await page.route(`**/_rpc/${encodeURIComponent('@openagt/github')}/repositoryOffer`, route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ ret: { ok: true, output: { repository: 'demo/shop' } } }) }))
     let stops = 0
     await page.route('**/_rpc/*/stop', route => (stops++, route.fallback()))
     await start(page, 'hold the escape')
@@ -103,12 +103,12 @@ test("a git account forgotten from its row in Settings › Accounts leaves the k
   await flow('forget-account', async page => {
     let forgotten = false
     const account = (login: string) => ({ login, runs: login === 'alice', ok: true, avatar: '' })
-    // github-ui's own calls, as its server part would answer them.
+    // github's own calls, as its server part would answer them.
     const answer = (output: unknown) => ({ contentType: 'application/json', body: JSON.stringify({ ret: { ok: true, output } }) })
-    await page.route(`**/_rpc/${encodeURIComponent('@openagt/github-ui')}/accounts`, route =>
+    await page.route(`**/_rpc/${encodeURIComponent('@openagt/github')}/accounts`, route =>
       route.fulfill(answer({ host: 'github.com', name: 'GitHub', requestWord: 'pull request', logo: '<svg/>', tool: 'gh', installed: true, install: 'gh', accounts: forgotten ? [account('alice')] : [account('alice'), account('bob')], projects: ['shop'] })),
     )
-    await page.route(`**/_rpc/${encodeURIComponent('@openagt/github-ui')}/forget`, route => ((forgotten = true), route.fulfill(answer({ ok: true }))))
+    await page.route(`**/_rpc/${encodeURIComponent('@openagt/github')}/forget`, route => ((forgotten = true), route.fulfill(answer({ ok: true }))))
     await page.reload()
     await page.goto(`${new URL(page.url()).origin}/settings/accounts`)
     await page.getByRole('button', { name: 'More for @bob' }).click()
