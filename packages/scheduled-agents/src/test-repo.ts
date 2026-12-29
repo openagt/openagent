@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { nodeGitRunner } from '@openagt/git-branches'
+import { nodeGitRunner } from '@openagt/git'
 
 /**
  * A project for the tests: one commit on `main`, a bare `origin`, a tracked

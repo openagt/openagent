@@ -1,5 +1,4 @@
-import { nodeGitRunner } from './git.js'
-import type { GitRunner } from '@openagt/git'
+import { nodeGitRunner, type GitRunner } from '@openagt/git'
 import { isAgentBranch } from './branch-names.js'
 import { commitOf, detectBase, parsePorcelain, soft } from './branch-state.js'
 import { checkoutsByBranch, repoHasRemote } from './worktree.js'

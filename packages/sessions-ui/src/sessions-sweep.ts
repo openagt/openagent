@@ -1,5 +1,6 @@
 import { hostname } from 'node:os'
-import { dropLeftScratches, errorMessage } from '@openagt/git-branches'
+import { dropLeftScratches } from '@openagt/git-branches'
+import { errorMessage } from '@openagt/git'
 import { sessionsHome } from '@openagt/local-data'
 import type { AppContext } from '@openagt/ui/plugin'
 import { isPidAlive } from '@openagt/agent-driver'

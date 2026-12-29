@@ -1,7 +1,7 @@
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { isPidAlive } from '@openagt/agent-driver'
-import { excludeFromGit } from '@openagt/git-branches'
+import { excludeFromGit } from '@openagt/git'
 import { RUNNER_DIR, RUNS_DIR } from './names.js'
 
 /**

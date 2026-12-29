@@ -1,5 +1,4 @@
-import { gitReason, nodeGitRunner } from './git.js'
-import type { GitRunner } from '@openagt/git'
+import { gitReason, nodeGitRunner, type GitRunner } from '@openagt/git'
 import { mergeBranch, type MergeOutcome } from './merge.js'
 import { copiedFrom } from './session-folder.js'
 import { currentBranch } from './worktree.js'

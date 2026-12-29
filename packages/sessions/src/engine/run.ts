@@ -1,6 +1,6 @@
-import { errorMessage, moreRepos, type SessionProject, type SessionRepo } from '@openagt/git-branches'
+import { moreRepos, type SessionProject, type SessionRepo } from '@openagt/git-branches'
 import { projectId } from '@openagt/projects'
-import { projectNameOf, repositoryAddress, type GitRunner } from '@openagt/git'
+import { projectNameOf, repositoryAddress, errorMessage, type GitRunner } from '@openagt/git'
 import { sessionsHome, sessionsHomeOf } from '@openagt/local-data'
 import type { ContextPick, RunOptions } from '../run-options.js'
 import type { Plugins, ProjectRef } from '@openagt/plugins'

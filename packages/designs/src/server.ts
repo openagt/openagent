@@ -1,5 +1,5 @@
 import { keepImage } from '@openagt/agent-driver'
-import { errorMessage, nodeGitRunner } from '@openagt/git-branches'
+import { errorMessage, nodeGitRunner } from '@openagt/git'
 import { gitAccountsOf, type HostPerson } from '@openagt/git-branches/plugin'
 import { act, live, read, type RpcHost } from '@openagt/ui/rpc'
 import { dataScopeAt, dataDir, writeData } from '@openagt/local-data'

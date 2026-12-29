@@ -1,5 +1,4 @@
-import { nodeGitRunner } from './git.js'
-import type { GitRunner } from '@openagt/git'
+import { nodeGitRunner, type GitRunner } from '@openagt/git'
 
 /**
  * A branch a session made beside its own checkout, marked with the session's id in the repository's

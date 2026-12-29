@@ -1,6 +1,6 @@
 import { homedir } from 'node:os'
 import { noreplyEmail, readTeam, teamPath, type TeamCaller } from '@openagt/team'
-import { nodeGitRunner } from '@openagt/git-branches'
+import { nodeGitRunner } from '@openagt/git'
 
 /**
  * The humans behind an agent's commits (#2941): the account the run works as makes them (#2601),

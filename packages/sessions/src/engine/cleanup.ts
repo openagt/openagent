@@ -1,7 +1,6 @@
 import { lstat, readdir, rm, rmdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { nodeGitRunner, repositoryCheckouts, unexcludeFromGit } from '@openagt/git-branches'
-import type { GitRunner } from '@openagt/git'
+import { nodeGitRunner, repositoryCheckouts, unexcludeFromGit, type GitRunner } from '@openagt/git'
 import { RUNNER_CONFIG, RUNNER_DIR, RUNS_DIR } from './names.js'
 import { isPidAlive } from '@openagt/agent-driver'
 import { runsAlive } from './run-lock.js'

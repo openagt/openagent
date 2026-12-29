@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { mkdtemp, realpath, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { nodeGitRunner } from './git.js'
+import { nodeGitRunner } from '@openagt/git'
 import { addSessionRepos, checkedRepos, copiedFrom, dropUntouchedCopies, foundCopies, openSessionFolder, sessionRepos } from './session-folder.js'
 import { readBranchStates } from './branch-state.js'
 

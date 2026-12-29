@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { errorMessage } from '@openagt/git-branches'
+import { errorMessage } from '@openagt/git'
 import { personalFolder, writeFileWhole, type DataWrite } from '@openagt/local-data'
 
 /**

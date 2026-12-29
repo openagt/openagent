@@ -1,6 +1,5 @@
 import { forgetAddressTips } from './branch-state.js'
-import { nodeGitRunner, pushBranch } from './git.js'
-import type { GitRunner } from '@openagt/git'
+import { errorMessage, gitReason, nodeGitRunner, type GitRunner } from '@openagt/git'
 import { mergeLatest } from './latest.js'
 import { checkoutOn, currentBranch, isWorktreeRoot, worktreeClean } from './worktree.js'
 
@@ -95,4 +94,41 @@ async function push(repo: string, branch: string, git: GitRunner): Promise<PushO
   }
   const behind = (await git(['config', '--get', FORK_NEEDS_WORKFLOW_SCOPE], repo).catch(() => '')).trim()
   return { ok: false, reason: 'push-failed', branch, detail: pushed.error, ...(behind ? { forkBehind: behind } : {}) }
+}
+
+/**
+ * Push a branch to `origin`. The failure is why git says it was refused ({@link pushReason}), not a stack. No upstream is set:
+ * that writes the repository's shared `.git/config`, whose lock a coding agent's own `git config`
+ * or `git push -u` in another checkout of the clone would then fail on.
+ */
+export async function pushBranch(
+  repo: string,
+  branch: string,
+  git: GitRunner = nodeGitRunner(),
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    await git(['push', 'origin', branch], repo)
+    return { ok: true }
+  } catch (err) {
+    return { ok: false, error: pushReason(err) }
+  }
+}
+
+/**
+ * Why a push was refused, from git's output: the reason on its `! [rejected]` or
+ * `! [remote rejected]` line ("refusing to allow an OAuth App to create or update workflow …"),
+ * else the first `remote:` line with words in it, else {@link gitReason}. Never git's last line,
+ * "error: failed to push some refs", which says only that it failed. A refusal a person can act on
+ * is said in plain words with what to do.
+ */
+export function pushReason(err: unknown): string {
+  const lines = errorMessage(err).split('\n').map(line => line.trim()).filter(Boolean)
+  const rejected = lines.find(line => /^!\s*\[(?:remote )?rejected\]/.test(line))
+  const why = rejected?.match(/\((.+)\)\s*$/)?.[1] ?? rejected ?? lines.find(line => /^remote:\s*\S/i.test(line) && !/^remote:\s*$/i.test(line))?.replace(/^remote:\s*/i, '')
+  if (why === undefined) return gitReason(err)
+  const workflow = /workflow `([^`]+)` without `workflow` scope/.exec(why)
+  if (workflow) {
+    return `GitHub refused it: the branch changes the workflow file ${workflow[1]}, and the GitHub login OpenAgent pushes with may not change workflows. Give that login the workflow permission (\`gh auth refresh -s workflow\` in a terminal) and press again, or take the change to ${workflow[1]} out of the branch. (${why})`
+  }
+  return why
 }

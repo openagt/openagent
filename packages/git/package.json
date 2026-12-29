@@ -1,6 +1,6 @@
 {
   "name": "@openagt/git",
-  "description": "What OpenAgent reads of a git repository: its address, the same one on every computer, its remotes, and git's answers, kept while the files they are read from stay the same.",
+  "description": "Running git, and what OpenAgent asks of any repository: its address, the same one on every computer, its remotes and default branch, git's answers, kept while the files they are read from stay the same, and the rules that hide a file from git.",
   "license": "MIT",
   "repository": {
     "type": "git",

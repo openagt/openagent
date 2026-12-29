@@ -1,7 +1,7 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { errorMessage } from '@openagt/git-branches'
+import { errorMessage } from '@openagt/git'
 import type { GhRunner } from '@openagt/github'
 import { pickedOption, type Board, type Design } from './design.js'
 

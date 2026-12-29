@@ -1,6 +1,6 @@
 import { Refused, UsageError, inRepo, parseCommandArgs, runCommandLine, helpRows, helpText, type Command } from '@openagt/command'
-import { nodeGitRunner, projectRoot } from '@openagt/git-branches'
-import type { GitRunner } from '@openagt/git'
+import { projectRoot } from '@openagt/git-branches'
+import { nodeGitRunner, type GitRunner } from '@openagt/git'
 import type { PackagePlugins, Settings } from '@openagt/plugins'
 import { codingAgent, driverFor } from '@openagt/sessions'
 import { checkAsRuns, runNow, runScheduler, schedulerStatus, startScheduler, stopScheduler, tickProject } from './scheduler.js'

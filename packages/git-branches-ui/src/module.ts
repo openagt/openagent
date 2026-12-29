@@ -1,6 +1,6 @@
 import { basename, join } from 'node:path'
-import { nodeGitRunner, agentIdFromWorktreeDir, readBranchesAhead, uncommittedNow, checkoutStamp, cleanupCheckouts, syncProjectFolder, originGit, readHandoff, sessionCopies, workAt, worktreeDirEntries, sessionFolder, START_FROM } from '@openagt/git-branches'
-import { repositoryStamp, type GitRunner } from '@openagt/git'
+import { agentIdFromWorktreeDir, readBranchesAhead, uncommittedNow, checkoutStamp, cleanupCheckouts, syncProjectFolder, originGit, readHandoff, sessionCopies, workAt, worktreeDirEntries, sessionFolder, START_FROM } from '@openagt/git-branches'
+import { nodeGitRunner, repositoryStamp, type GitRunner } from '@openagt/git'
 import { defineModule, type ModuleDefinition, type ProjectRef } from '@openagt/plugins'
 import { runName, type RunSummary } from '@openagt/sessions'
 import { sessionsHome } from '@openagt/local-data'

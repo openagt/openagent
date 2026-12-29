@@ -1,7 +1,6 @@
 import { mkdir, readdir, realpath, rename, rm, rmdir, stat } from 'node:fs/promises'
 import { isAbsolute, join, resolve } from 'node:path'
-import { checkoutRoot, nodeGitRunner, originDefaultBranch } from './git.js'
-import { type GitRunner, originUrl } from '@openagt/git'
+import { checkoutRoot, nodeGitRunner, originDefaultBranch, originUrl, type GitRunner } from '@openagt/git'
 import { isBranchName } from './branch-name.js'
 import { sessionFolder } from './sessions.js'
 import { agentBranchName } from './branch-names.js'

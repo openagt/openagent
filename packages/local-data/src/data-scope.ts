@@ -1,5 +1,5 @@
 import { dirname } from 'node:path'
-import { keptGit, readGit, repositoryAddress, type GitRunner } from '@openagt/git'
+import { keptGit, nodeGitRunner, repositoryAddress, type GitRunner } from '@openagt/git'
 import { sessionsHomeOf } from './sessions-home.js'
 import { projectScope, SESSIONS, type Scope } from './store.js'
 
@@ -17,7 +17,7 @@ async function cloneOf(cwd: string, git: GitRunner): Promise<string> {
  * of the clone's worktrees, else, in the sessions home, the sessions' with no project. A folder in
  * no repository is a project of its own. Never rejects.
  */
-export async function dataScopeAt(cwd: string, git: GitRunner = readGit): Promise<Scope> {
+export async function dataScopeAt(cwd: string, git: GitRunner = nodeGitRunner()): Promise<Scope> {
   if ((await sessionsHomeOf(cwd)) !== undefined) return SESSIONS
   const dir = await cloneOf(cwd, git)
   const remote = await repositoryAddress(dir, git)
