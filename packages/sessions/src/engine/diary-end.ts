@@ -1,6 +1,7 @@
 import { open } from 'node:fs/promises'
 import { join } from 'node:path'
-import { parseDiary, type AnyDiaryLine, logDiaryFile } from '@openagt/agent-driver'
+import { logDiaryFile } from '@openagt/agent-driver'
+import { parseDiary, type AnyDiaryLine } from '../record.js'
 import { runFiles } from '../record-store.js'
 import { folderOf } from '../reads/run-reads.js'
 import { liveDir } from './live-card.js'

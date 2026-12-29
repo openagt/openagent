@@ -1,6 +1,6 @@
 import type { ChoiceRequest, RunEvent, LogWindow } from '@openagt/sessions'
-import { STOPPED_ACT, isPrompt, foldScreenRows } from '@openagt/sessions/browser'
-import { type By, type QuestionAnswered, answeredQuestion } from '@openagt/agent-driver/browser'
+import { STOPPED_ACT, isPrompt, foldScreenRows, type By } from '@openagt/sessions/browser'
+import { type QuestionAnswered, answeredQuestion } from '@openagt/agent-driver/browser'
 import { Linked, blocksShownElsewhere, cn, formatAge, useMountedModules, useOptionsAt, usePreferences, useViewsAt, withoutBlocks } from '@openagt/ui/module'
 import { isPerson } from '../../../src/log/by-words.js'
 import { formatRunEvent } from '../../../src/log/event-line.js'

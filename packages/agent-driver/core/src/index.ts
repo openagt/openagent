@@ -8,7 +8,6 @@
 export * from './agent.js'
 export * from './calls.js'
 export * from './told-part.js'
-export * from './by.js'
 export * from './answers.js'
 
 // What an adapter package builds its driver with: the session with the agent's CLI, its event stream,
@@ -27,7 +26,6 @@ export { readSkillFile } from './skill-files.js'
 export { appendInbox, takeInbox, promptOf, promptLines, steeredMessage, finishTurn, attachments, attachmentsOf } from './inbox.js'
 // The log of a session: its card and its diary, how they read and are written.
 export { attachLog, logCardFile, logDiaryFile, logLiveFile, agentEnv, DIARY_ENV } from './session-log.js'
-export { RUNS_DIR, COPIES_DIR, ANONYMOUS_DIR, isRunId, runCardFile, runDiaryFile, runIdOfFile, startOfId, personDir, parseRunCard, formatRunCard, parseDiary, formatDiary, isDiaryLine, agentLines, newestFirst, publicCard, type RunCard, type ListedRun, type RunPatch, type RunStatus, type DiaryLine, type AnyDiaryLine, isCommitId } from './record.js'
 // The images a person's messages go with, kept on this computer only.
 export { imagesDir, isImageName, isAgentImage, imageFile, imageMediaType, readImage, hasImage, keepImage, keepAnyImage, type ImageMediaType, refusedImages } from './images.js'
 // And the files, of any other kind.

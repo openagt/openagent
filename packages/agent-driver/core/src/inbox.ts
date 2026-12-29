@@ -1,6 +1,5 @@
 import { appendFile, mkdir, readFile, rename, rm } from 'node:fs/promises'
 import { dirname } from 'node:path'
-import { byField, byOf } from './by.js'
 import { continuationPrompt } from './answers.js'
 import { joinParts } from './told-part.js'
 import type { DriverPromptOptions, DriverSession, DriverTurn, InboxLine, PromptLine, Question } from './agent.js'
@@ -56,7 +55,7 @@ export async function takeInbox(path: string): Promise<InboxLine[]> {
 function isInboxLine(value: unknown): value is InboxLine {
   if (!value || typeof value !== 'object') return false
   const v = value as Record<string, unknown>
-  if (v['by'] !== undefined && byOf(v['by']) === undefined) return false
+  if (v['by'] !== undefined && (typeof v['by'] !== 'object' || v['by'] === null)) return false
   if (v['kind'] === 'message') return typeof v['text'] === 'string' && (v['text'].trim() !== '' || goesWithSome(v)) && (v['publish'] === undefined || typeof v['publish'] === 'string') && (v['id'] === undefined || typeof v['id'] === 'string') && (v['images'] === undefined || (Array.isArray(v['images']) && v['images'].every(isAgentImage))) && (v['files'] === undefined || (Array.isArray(v['files']) && v['files'].every(isFileName))) && (v['options'] === undefined || (typeof v['options'] === 'object' && v['options'] !== null && !Array.isArray(v['options'])))
   if (v['kind'] === 'answer') return typeof v['question'] === 'string' && typeof v['answer'] === 'string'
   if (v['kind'] === 'cancel') return typeof v['id'] === 'string'
@@ -143,7 +142,7 @@ export async function finishTurn(
     waiting = [...after, ...(await takeInbox(opts.inbox))]
     if (line.kind === 'message' && line.id !== undefined && waiting.some(other => other.kind === 'cancel' && other.id === line.id)) continue
     // Sent as one prompt alone: what comes meanwhile waits behind what waits already, and goes after it, in order.
-    const { held, ...sent } = await session.prompt(promptOf(line), { ...further, ...(attached !== undefined ? { attached } : {}), resume: true, drain: false, ...attachmentsOf(line), ...byField(line.by) })
+    const { held, ...sent } = await session.prompt(promptOf(line), { ...further, ...(attached !== undefined ? { attached } : {}), resume: true, drain: false, ...attachmentsOf(line), ...(line.by !== undefined ? { by: line.by } : {}) })
     last = sent
     if (last.stopped) return last
     waiting = [...waiting, ...(held ?? []), ...(await takeInbox(opts.inbox))]

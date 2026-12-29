@@ -3,8 +3,7 @@ import { killTree, registerChild, unregisterChild } from './child-registry.js'
 import { randomUUID } from 'node:crypto'
 import { promptSent, startEvent, type PromptExtras } from './session-support.js'
 import { appendInbox, attachmentsOf, takeInbox } from './inbox.js'
-import { FOR_RESTART, type DriverEvent, type DriverTurn, type InboxLine, type PromptLine } from './agent.js'
-import { byField, type By } from './by.js'
+import { FOR_RESTART, type DriverEvent, type DriverTurn, type InboxLine, type PromptLine, type Sender } from './agent.js'
 import type { PartLength } from './told-part.js'
 
 // The agent-agnostic core for running one wrapped coding-agent CLI: spawn it in its own
@@ -110,7 +109,7 @@ export interface SteeredMessage {
   attachedParts?: PartLength[]
   added?: string
   /** Who sent it: its `steered` event says so. */
-  by?: By
+  by?: Sender
 }
 
 /**
@@ -264,7 +263,7 @@ export function runCliSession(opts: RunCliSessionOptions): Promise<DriverTurn> {
     let stopTimer: ReturnType<typeof setTimeout> | undefined
     // The turn was ended for a message that needs a turn of its own: it is over, not stopped, and that message goes next.
     let endedForNext = false
-    // What the agent was running as OpenAgent's restart came, before stopping it ends any of it.
+    // What the agent was running as a restart came, before stopping it ends any of it.
     let cutOff: string[] = []
     const onStop = () => {
       if (settled) return
@@ -409,7 +408,7 @@ export function readInbox(
     // Held, as the agent never read it: the turn's end hands it on as the next prompt.
     if (next?.ownTurn(message)) return next.end()
     const sent = steered ? await steered(message) : { words: message.text }
-    if (!over && !cancelled.has(message.id)) parser.steer!({ id: message.id, text: message.text, ...sent, ...attachmentsOf(message), ...byField(message.by) })
+    if (!over && !cancelled.has(message.id)) parser.steer!({ id: message.id, text: message.text, ...sent, ...attachmentsOf(message), ...(message.by !== undefined ? { by: message.by } : {}) })
   }
   /** Whether the message `id` waits held for the turn's end. */
   const queued = (id: string): boolean => taken.some(one => one.kind === 'message' && one.later && one.id === id) && !cancelled.has(id) && !landed.has(id)

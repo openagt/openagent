@@ -1,8 +1,7 @@
 import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import type { AnyDiaryLine } from '@openagt/agent-driver'
-import { eventsOf } from '@openagt/sessions'
+import { eventsOf, type AnyDiaryLine } from '@openagt/sessions'
 import { doingOf } from './doing.js'
 
 test('what a working run is doing, by its events: the last tool it used with what, or the last thing it said, on one line; the call it is at, the last tool, and how many calls it made', () => {

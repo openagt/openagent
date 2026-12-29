@@ -1,5 +1,7 @@
 import { hostname } from 'node:os'
-import { type AnyDiaryLine, type RunCard, isPidAlive, type Driver, type InboxLine, type PromptLine, type SessionLog, type By } from '@openagt/agent-driver'
+import { isPidAlive, type Driver, type InboxLine, type PromptLine, type SessionLog } from '@openagt/agent-driver'
+import type { By } from '../by.js'
+import type { AnyDiaryLine, RunCard } from '../record.js'
 import type { AgentPick } from './given.js'
 import type { RecordDeps } from '../record-store.js'
 import type { GithubRunDeps } from '@openagt/github'

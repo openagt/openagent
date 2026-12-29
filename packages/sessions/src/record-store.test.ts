@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { nodeGitRunner } from '@openagt/git'
 import { dataScopeAt, dataDir, writeData, writeFileWhole } from '@openagt/local-data'
 import { appendDiary, copyHome, deleteRun, findCopiedRun, findRun, listCopiedRuns, listRuns, patchRun, readDiary, runFiles, writeRun } from './record-store.js'
-import { COPIES_DIR, RUNS_DIR } from '@openagt/agent-driver'
+import { COPIES_DIR, RUNS_DIR } from './record.js'
 
 const git = nodeGitRunner()
 const RETRIED_RM = { recursive: true, force: true, maxRetries: 10 } as const

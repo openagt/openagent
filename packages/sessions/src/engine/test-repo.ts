@@ -5,7 +5,7 @@ import { strict as assert } from 'node:assert'
 import { nodeGitRunner } from '@openagt/git'
 import { DISTRIBUTION_ENV } from '@openagt/plugins'
 import { readDiary } from '../record-store.js'
-import type { AnyDiaryLine } from '@openagt/agent-driver'
+import type { AnyDiaryLine } from '../record.js'
 
 /**
  * A project for the tests: one commit on `main`, a bare `origin`, a tracked

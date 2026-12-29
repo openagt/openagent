@@ -44,7 +44,6 @@
     "clean": "rm -rf dist dist-test"
   },
   "dependencies": {
-    "@openagt/agent-driver": "workspace:*",
     "@openagt/command": "workspace:*",
     "@openagt/git": "workspace:*",
     "@openagt/git-branches": "workspace:*",

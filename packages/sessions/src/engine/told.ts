@@ -1,4 +1,5 @@
-import type { AnyDiaryLine, DriverEvent, ToldPart } from '@openagt/agent-driver'
+import type { DriverEvent, ToldPart } from '@openagt/agent-driver'
+import type { AnyDiaryLine } from '../record.js'
 
 /**
  * What the agent's conversation was told besides the person's words (#2527): the texts handed over

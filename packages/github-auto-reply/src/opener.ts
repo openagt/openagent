@@ -1,4 +1,4 @@
-import type { AnyDiaryLine, RunCard } from '@openagt/agent-driver'
+import type { AnyDiaryLine, RunCard } from '@openagt/sessions'
 import { sameLogin } from '@openagt/team'
 import { reportedBy } from './reported-by.js'
 

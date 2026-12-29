@@ -1,8 +1,7 @@
 import { PROJECTS } from '@openagt/projects'
 import type { Settings } from '@openagt/plugins'
 import type { AppRoute } from '@openagt/ui/plugin'
-import { isRunId } from '@openagt/agent-driver'
-import { sessionsHere, pageStream, type RunRef } from '@openagt/sessions'
+import { isRunId, sessionsHere, pageStream, type RunRef } from '@openagt/sessions'
 import { EVENTS_ROUTE, STILL_EVERY_MS } from './events-address.js'
 
 /**

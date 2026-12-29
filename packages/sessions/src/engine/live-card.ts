@@ -1,7 +1,9 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { writeFileWhole } from '@openagt/local-data'
-import { logCardFile, logDiaryFile, formatDiary, parseDiary, parseRunCard, type AnyDiaryLine, type RunCard, type RunStatus, type By } from '@openagt/agent-driver'
+import { logCardFile, logDiaryFile } from '@openagt/agent-driver'
+import type { By } from '../by.js'
+import { formatDiary, parseDiary, parseRunCard, type AnyDiaryLine, type RunCard, type CardStatus } from '../record.js'
 import { DASHBOARD_DIR } from './names.js'
 import { runnerMark } from './records.js'
 
@@ -58,7 +60,7 @@ export async function readLiveDiary(checkout: string, id: string): Promise<AnyDi
  * hard leaves the last lines written before it as NUL bytes or a torn line, and a line appended
  * after them would never read, nor would the record copied from it say how the run ended.
  */
-export async function endLiveCard(checkout: string, card: RunCard, status: Exclude<RunStatus, 'running'>, detail: string, at: string, by?: By): Promise<RunCard> {
+export async function endLiveCard(checkout: string, card: RunCard, status: Exclude<CardStatus, 'running'>, detail: string, at: string, by?: By): Promise<RunCard> {
   const ended: RunCard = { ...card, status, endedAt: at }
   const diary = await readLiveDiary(checkout, card.id)
   await writeFileWhole(join(liveDir(checkout), logDiaryFile(card.id)), formatDiary([...diary, { kind: 'ended', status, detail, ...(by !== undefined ? { by } : {}), at }])).catch(() => {})

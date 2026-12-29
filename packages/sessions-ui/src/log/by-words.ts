@@ -1,4 +1,4 @@
-import type { By } from '@openagt/agent-driver'
+import type { By } from '@openagt/sessions'
 
 // Who did something to a session, as its page says it. Node-free.
 

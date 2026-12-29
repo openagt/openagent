@@ -5,8 +5,8 @@ import { distributionApp, projectRefAt, runRefAt } from '../distribution-app.js'
 import { SESSIONS_ID } from '../project-address.js'
 
 import type { ProjectRef } from '@openagt/plugins'
-import type { RunFacts } from '@openagt/sessions'
-import { byField, type InboxLine } from '@openagt/agent-driver'
+import { byField, byOf, type RunFacts } from '@openagt/sessions'
+import { type InboxLine } from '@openagt/agent-driver'
 import type { LiveRoom, RpcHost } from '../rpc.js'
 import { ownRunsWatch } from '../dashboard/runs-watch.js'
 import { callerPerson } from '../team/caller.js'
@@ -80,7 +80,7 @@ function projectOnce(projectId: string, root: string): () => Promise<ProjectRef 
 
 /** Say one line to run `agentId`, in the project at `root`. A message or an answer a press says is the person's who pressed it: the line says who, unless it does already. */
 async function sayFor(projectId: string, root: string, agentId: string, line: InboxLine): Promise<void> {
-  const by = line.kind === 'message' || line.kind === 'answer' ? byField(line.by ?? callerPerson()) : {}
+  const by = line.kind === 'message' || line.kind === 'answer' ? byField(byOf(line.by) ?? callerPerson()) : {}
   await contextSessions().steer(await runRefAt(projectId, root, agentId), { ...line, ...by })
 }
 

@@ -1,4 +1,4 @@
-import { newestFirst, parseDiary, parseRunCard, runCardFile, runDiaryFile, runIdOfFile, type AnyDiaryLine, type ListedRun, type RunCard } from '@openagt/agent-driver/record'
+import { newestFirst, parseDiary, parseRunCard, runCardFile, runDiaryFile, runIdOfFile, type AnyDiaryLine, type ListedRun, type RunCard } from './record.js'
 
 // Walking the runs of a project's data. A run is two files in the folder of the person it
 // is kept under, `<dir>/<person>/<id>.json` and `<id>.jsonl`; this module is the one place that

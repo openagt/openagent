@@ -9,7 +9,9 @@ import { type TeamCaller, personOf } from '@openagt/team'
 import { startingContext } from '../context-cap.js'
 import { skillsOf } from '@openagt/skills/plugin'
 import { findRun, readDiary } from '../record-store.js'
-import { type RunCard, type RunStatus, appendInbox, attachments, attachmentsOf, promptLines, takeInbox, continuationPrompt, type PromptLine, byField, type By } from '@openagt/agent-driver'
+import { appendInbox, attachments, attachmentsOf, promptLines, takeInbox, continuationPrompt, type PromptLine } from '@openagt/agent-driver'
+import { byField, byOf, type By } from '../by.js'
+import type { RunCard, CardStatus } from '../record.js'
 import { givenAccount, givenAgent, givenContext, givenRepos, type AgentPick } from './given.js'
 import { runProcess, type Leg, type RunDeps } from './leg.js'
 import { runPipeline } from './pipeline.js'
@@ -155,7 +157,7 @@ export interface RunCommandOptions extends RunRequest, RunDeps, OnProfile {
 /** How a run went, as its command answers it. */
 export interface RunResult {
   id: string
-  status: Exclude<RunStatus, 'running'>
+  status: Exclude<CardStatus, 'running'>
   branch?: string
   pr?: { number: number; url: string }
   cost?: number
@@ -334,7 +336,7 @@ export async function resumeRun(repo: string, opts: ResumeOptions): Promise<RunR
       if (waiting === undefined) return { id: opts.id, status: card.status as RunResult['status'], checkout: { reclaimed: false, reason: 'nothing waited for it' } }
       const [first, ...rest] = waiting
       queued = rest
-      opts = { ...opts, ...(first.kind === 'answer' ? { answer: first.answer } : { text: first.text, ...attachmentsOf(first), ...(givenRepos(first).length > 0 ? { repos: givenRepos(first) } : {}) }), ...contextOf(first), ...agentOf(first), ...accountOf(first), ...publishOf(first), ...byField(first.by) }
+      opts = { ...opts, ...(first.kind === 'answer' ? { answer: first.answer } : { text: first.text, ...attachmentsOf(first), ...(givenRepos(first).length > 0 ? { repos: givenRepos(first) } : {}) }), ...contextOf(first), ...agentOf(first), ...accountOf(first), ...publishOf(first), ...byField(byOf(first.by)) }
     }
 
     // A resume its scheduler's row asks for is the scheduler's.

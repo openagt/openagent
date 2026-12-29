@@ -1,6 +1,7 @@
 import { hostname } from 'node:os'
 import { restartedPrompt } from '../log/go-on.js'
-import { appendInbox, promptLines, takeInbox, type AnyDiaryLine, isPidAlive, FOR_RESTART, type InboxLine, type PromptLine } from '@openagt/agent-driver'
+import { appendInbox, promptLines, takeInbox, isPidAlive, FOR_RESTART, type InboxLine, type PromptLine } from '@openagt/agent-driver'
+import type { AnyDiaryLine } from '../record.js'
 import { listRuns } from '../record-store.js'
 import { lockHolder, runsAlive, waitingPath } from './run-lock.js'
 import { runnerMark } from './records.js'

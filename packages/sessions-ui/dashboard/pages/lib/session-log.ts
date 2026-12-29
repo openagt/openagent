@@ -1,6 +1,6 @@
 import type { ChoiceRequest, RunEvent, LogWindow } from '@openagt/sessions'
-import { answeredQuestion, byField, splitParts, type BackgroundTask, type By, type DriverEvent, type KeptImage, type ToldPart } from '@openagt/agent-driver/browser'
-import { isPrompt, pendingChoices } from '@openagt/sessions/browser'
+import { answeredQuestion, splitParts, type BackgroundTask, type DriverEvent, type KeptImage, type ToldPart } from '@openagt/agent-driver/browser'
+import { byField, isPrompt, pendingChoices, type By } from '@openagt/sessions/browser'
 import type { CallOutput, ToolStep } from './tool-calls.js'
 import { attachmentsOf, messageWords } from './attachments.js'
 import type { RailRow } from './prompt-rail.js'

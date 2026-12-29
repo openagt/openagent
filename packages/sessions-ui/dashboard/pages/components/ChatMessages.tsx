@@ -1,5 +1,6 @@
 import type { ChoiceRequest } from '@openagt/sessions'
-import type { By, GivenItem, KeptImage, QuestionAnswered } from '@openagt/agent-driver/browser'
+import type { GivenItem, KeptImage, QuestionAnswered } from '@openagt/agent-driver/browser'
+import type { By } from '@openagt/sessions/browser'
 import { createContext, Fragment, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { CalendarClock, Check, CircleX, Copy, PencilLine, TriangleAlert } from 'lucide-react'
 import { Linked, capitalized, cn, Code, DaemonDown, Dialog, formatClock, ImageTiles, InlineMarkdown, inPlace, Markdown, pathsIn, useFileNames, type UiPromptCard, type UiPromptCards } from '@openagt/ui/module'

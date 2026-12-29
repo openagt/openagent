@@ -1,6 +1,5 @@
 import type { RunEvent } from '@openagt/sessions'
-import { STOPPED_ACT, isPrompt } from '@openagt/sessions/browser'
-import type { By } from '@openagt/agent-driver/browser'
+import { STOPPED_ACT, isPrompt, type By } from '@openagt/sessions/browser'
 
 // Who acted on a session, as its chat says it: a Stop's bubble names who pressed it, and when. A Stop
 // is written in the log as an `act` before the end the run's process writes once its agent heard it:
