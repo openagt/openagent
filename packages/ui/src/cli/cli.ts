@@ -13,7 +13,7 @@ import type { UpdateSource } from '../update/source.js'
 import { launch, LAUNCHER_ENV, RESTART_CODE } from '../update/launcher.js'
 import { runUpdateCommand } from '../update/update-command.js'
 
-export type { DashboardDistribution, DashboardPackage } from '../distribution-packages.js'
+export type { DashboardDistribution } from '../distribution-packages.js'
 export { openInBrowser } from './browser.js'
 export type { UpdateChange, UpdateFrom, UpdateSource } from '../update/source.js'
 

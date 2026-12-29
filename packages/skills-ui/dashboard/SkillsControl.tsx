@@ -60,9 +60,9 @@ interface Picks {
 /** What holds where nothing is picked: a session's profile's, Default's in a profile's editor. */
 type Under = Partial<Picks>
 
-/** The skills a run gets of its modules': the core modules', then those of each plugin it does not go without. */
-export function sessionSkills(choices: Pick<SkillChoices, 'core' | 'plugins'>, without: readonly string[]): string[] {
-  return [...choices.core, ...choices.plugins.filter(plugin => !without.includes(plugin.name)).flatMap(plugin => plugin.skills)]
+/** The skills a run gets of its modules': those of the modules with no switch, then those of each plugin it does not go without. */
+export function sessionSkills(choices: Pick<SkillChoices, 'always' | 'plugins'>, without: readonly string[]): string[] {
+  return [...choices.always, ...choices.plugins.filter(plugin => !without.includes(plugin.name)).flatMap(plugin => plugin.skills)]
 }
 
 /** The project's skills a run gets, among the ones it holds. */

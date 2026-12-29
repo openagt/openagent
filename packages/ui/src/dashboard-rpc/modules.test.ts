@@ -77,7 +77,7 @@ test('the dashboard\'s modules are every registered project\'s, one per package,
     await listTestProject(a, '2026-09-19T00:00:00.000Z')
     await listTestProject(b, '2026-09-19T00:00:01.000Z')
 
-    await withDistribution(dir, ['logs', { package: 'tips', for: 'computer', on: true }, 'plain', 'queue', { package: 'accounts', for: 'computer' }], async () => {
+    await withDistribution(dir, ['logs', { package: 'tips', on: true }, 'plain', 'queue', { package: 'accounts', for: 'computer' }], async () => {
       await switchOn(b, 'queue')
       // The computer's modules come first, and are no project's. Then the ones every project has, from the first, which the sessions with no project have too; then queue, which only the project it is on in has.
       assert.deepEqual(await listed(), [

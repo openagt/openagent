@@ -12,7 +12,7 @@ export interface SessionsDeps {
 
 /** sessions, the module (#2394): the coding agents a session can be on. A demo scripts them (`deps`). */
 export function sessionsWith({ agents = [claudeCodeAgent(), codexAgent()] }: SessionsDeps = {}) {
-  return defineModule<SessionPlugin>({ name: 'sessions', sessions: { agents } })
+  return defineModule<SessionPlugin>({ name: 'sessions', for: 'computer', sessions: { agents } })
 }
 
 const sessions = sessionsWith()

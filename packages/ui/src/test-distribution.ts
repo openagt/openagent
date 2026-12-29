@@ -1,8 +1,8 @@
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { DISTRIBUTION_ENV, type PluginInfo } from '@openagt/plugins'
-import type { DashboardDistribution, DashboardPackage } from './distribution-packages.js'
+import { DISTRIBUTION_ENV, type DistributionPackage, type ModuleDefinition, type PluginInfo } from '@openagt/plugins'
+import type { DashboardDistribution } from './distribution-packages.js'
 
 /**
  * The distribution of a test that needs one handed down and none of its packages: the dashboard's
@@ -54,13 +54,27 @@ export async function installPackages(dir: string, packages: Record<string, Test
   }
 }
 
+/** A package of a test's distribution; `for`: whose the module is that a package with none of its own is given. */
+export type TestListed = DistributionPackage & Pick<ModuleDefinition, 'for'>
+
+/** Give the package `name` under `dir` a module, unless it has one: a test about a package's page writes none. */
+async function withModule(dir: string, { package: name, for: whose }: TestListed): Promise<void> {
+  const at = join(dir, 'node_modules', name)
+  const manifest = JSON.parse(await readFile(join(at, 'package.json'), 'utf8')) as { exports?: Record<string, unknown> }
+  if (manifest.exports?.['./module'] !== undefined) return
+  await writeFile(join(at, 'test-module.mjs'), `export default ${JSON.stringify({ name: name.replace(/^@[^/]+\//, ''), ...(whose ? { for: whose } : {}) })}\n`)
+  await writeFile(join(at, 'package.json'), JSON.stringify({ ...manifest, exports: { ...manifest.exports, './module': './test-module.mjs' } }))
+}
+
 /**
  * Hand down a distribution of a test's own packages, installed under `dir`'s `node_modules`: each
  * by its name, every project's, unless given as an entry. Answers what hands down again the
  * distribution handed down before.
  */
-export async function handDownDistribution(dir: string, packages: readonly (string | DashboardPackage)[]): Promise<() => void> {
-  const entries = packages.map(entry => (typeof entry === 'string' ? { package: entry } : entry))
+export async function handDownDistribution(dir: string, packages: readonly (string | TestListed)[]): Promise<() => void> {
+  const listed = packages.map((entry): TestListed => (typeof entry === 'string' ? { package: entry } : entry))
+  for (const entry of listed) await withModule(dir, entry)
+  const entries = listed.map(({ for: _whose, ...entry }) => entry)
   const file = join(dir, `distribution-${++handedDown}.mjs`)
   await writeFile(file, `export default ${JSON.stringify(entries)}\n`)
   const before = process.env[DISTRIBUTION_ENV]
@@ -72,7 +86,7 @@ export async function handDownDistribution(dir: string, packages: readonly (stri
 }
 
 /** {@link handDownDistribution} for the time of `run`. */
-export async function withDistribution(dir: string, packages: readonly (string | DashboardPackage)[], run: () => Promise<void>): Promise<void> {
+export async function withDistribution(dir: string, packages: readonly (string | TestListed)[], run: () => Promise<void>): Promise<void> {
   const handBack = await handDownDistribution(dir, packages)
   try {
     await run()

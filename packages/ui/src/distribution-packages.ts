@@ -1,44 +1,29 @@
 import { join } from 'node:path'
-import { DISTRIBUTION_ENV, distributionItems, packageDirOf, type DistributionEntry, type DistributionPackage, type ModuleDefinition, type PluginInfo, type ProjectRef } from '@openagt/plugins'
+import { DISTRIBUTION_ENV, distributionItems, isComputers, type DistributionItem, type ModuleDefinition, type PluginInfo, type ProjectRef } from '@openagt/plugins'
 import { projectId } from '@openagt/projects'
 import { readManifest } from '@openagt/command'
 import type { ProjectPackage } from './package-command.js'
 import { distributionApp, projectRefAt } from './distribution-app.js'
 
 /**
- * The packages the dashboard brings (#2394): the ones its distribution lists, resolved from the
+ * The packages the dashboard brings (#2394): the ones its distribution lists and the modules those depend on, resolved from the
  * distribution's own install (`@openagt/dashboard`'s), so a project installs nothing for them and
  * an empty folder starts an agent and shows it. Each comes through the same contract, its module.
  * A plugin's package is there only where its Enabled row is on (`@openagt/plugins`). Nothing in `ui` names a
  * package, and a project's own dependencies bring none.
  */
 
-/** A package of the dashboard's distribution: a package as `@openagt/plugins` lists it, and whose it is. */
-export interface DashboardPackage extends DistributionPackage {
-  /** `computer`: this computer and no project, with no project added; what it keeps is in the person's home folder. Every project's when unsaid. */
-  for?: 'computer'
-}
-
-/** A module as it is given (a demo's fakes): with its package named, the rest of that package is read as the package's own. */
-export type DashboardEntry = DistributionEntry & Pick<DashboardPackage, 'for'>
-
-/** What the dashboard's distribution lists: its packages, and modules as they are given. */
-export type DashboardDistribution = readonly (DashboardPackage | DashboardEntry)[]
-
-/** One of the distribution's packages, resolved. */
-export interface OwnPackage extends ProjectPackage {
-  /** Whose it is: every project's, or this computer's. */
-  of: 'every project' | 'the computer'
-}
+/** What the dashboard's distribution lists: its packages, and modules as they are given (a demo's fakes): with its package named, the rest of that package is read as the package's own. */
+export type DashboardDistribution = readonly DistributionItem[]
 
 /** The distribution's packages as read last, by the file they were read off. */
-let read: { file: string; packages: Promise<OwnPackage[]> } | undefined
+let read: { file: string; packages: Promise<ProjectPackage[]> } | undefined
 
 /**
  * Every package of the distribution handed down to this process ({@link DISTRIBUTION_ENV}), in
  * its order, read once per distribution; none when none was handed down.
  */
-export function distributionPackages(env: NodeJS.ProcessEnv = process.env): Promise<OwnPackage[]> {
+export function distributionPackages(env: NodeJS.ProcessEnv = process.env): Promise<ProjectPackage[]> {
   const file = env[DISTRIBUTION_ENV] ?? ''
   if (read?.file !== file) read = { file, packages: file ? readPackages(file) : Promise.resolve([]) }
   return read.packages
@@ -54,29 +39,28 @@ export async function distributionPlugins(): Promise<{ module: ModuleDefinition 
   })
 }
 
-async function readPackages(file: string): Promise<OwnPackage[]> {
-  const packages: OwnPackage[] = []
-  for (const item of (await distributionItems(file)) as DashboardDistribution) {
-    if (item.package === undefined) continue
-    const dir = await packageDirOf(file, item.package)
+async function readPackages(file: string): Promise<ProjectPackage[]> {
+  const packages: ProjectPackage[] = []
+  for (const { package: name, dir } of await distributionItems(file)) {
+    if (name === undefined || dir === undefined) continue
     const manifest = await readManifest(join(dir, 'package.json'))
-    if (!manifest) throw new Error(`${item.package}, which the distribution ${file} lists, has no package.json that reads`)
-    packages.push({ name: item.package, dir, manifest, of: item.for === 'computer' ? 'the computer' : 'every project' })
+    if (!manifest) throw new Error(`${name}, which the distribution ${file} runs, has no package.json that reads`)
+    packages.push({ name, dir, manifest })
   }
   return packages
 }
 
-/**
- * The packages of `of` that are on: one with no module, or a core module's, always; a plugin's where
- * its Enabled row is on, in `project` for one kept per project.
- */
-async function onPackages(of: OwnPackage['of'], project?: ProjectRef): Promise<OwnPackage[]> {
+/** The packages whose module is on, in `project` for a plugin kept per project: this computer's, or every project's. */
+async function onPackages(computers: boolean, project?: ProjectRef): Promise<ProjectPackage[]> {
   const { plugins } = await distributionApp()
   const on = new Set(await plugins.on(project))
-  return (await distributionPackages()).filter(pkg => {
-    const module = plugins.ofPackage(pkg.name)
-    return pkg.of === of && (module === undefined || on.has(module))
-  })
+  return (await packagesFor(computers)).filter(pkg => on.has(plugins.ofPackage(pkg.name)!))
+}
+
+/** This computer's packages, or every project's, a plugin's off everywhere too. */
+async function packagesFor(computers: boolean): Promise<ProjectPackage[]> {
+  const { plugins } = await distributionApp()
+  return (await distributionPackages()).filter(pkg => isComputers(plugins.ofPackage(pkg.name)!) === computers)
 }
 
 /**
@@ -84,19 +68,19 @@ async function onPackages(of: OwnPackage['of'], project?: ProjectRef): Promise<O
  * it is on in the project. Read each time, so a plugin switched a moment ago counts at once.
  * None of the computer's: no project has those.
  */
-export async function packagesOf(root: string): Promise<OwnPackage[]> {
-  return onPackages('every project', await projectRefAt(projectId(root), root))
+export async function packagesOf(root: string): Promise<ProjectPackage[]> {
+  return onPackages(false, await projectRefAt(projectId(root), root))
 }
 
 /**
  * Every package of the distribution a project can have, a plugin's off everywhere too: the copy a
  * module's page is served from on a computer where no project of its own has the module.
  */
-export async function projectsPackages(): Promise<OwnPackage[]> {
-  return (await distributionPackages()).filter(pkg => pkg.of === 'every project')
+export function projectsPackages(): Promise<ProjectPackage[]> {
+  return packagesFor(false)
 }
 
-/** The packages that are this computer's ({@link DashboardPackage.for}), a plugin's where it is on. */
-export async function computerPackages(): Promise<OwnPackage[]> {
-  return onPackages('the computer')
+/** The packages that are this computer's (`isComputers`), a plugin's where it is on. */
+export function computerPackages(): Promise<ProjectPackage[]> {
+  return onPackages(true)
 }

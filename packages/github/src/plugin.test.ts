@@ -32,7 +32,7 @@ test('the agents assigned to an issue are what every plugin on in the project sa
     ],
     { store: memoryStore(), onError: error => errors.push(error) },
   )
-  assert.deepEqual(await agentsAssigned(plugins, P1), [{ issue: issue.toUpperCase(), agents: ['agent-fix', 'run-b'] }], 'tickets is off in the project: only the core module names its assigned agents')
+  assert.deepEqual(await agentsAssigned(plugins, P1), [{ issue: issue.toUpperCase(), agents: ['agent-fix', 'run-b'] }], 'tickets is off in the project: only the module with no switch names its assigned agents')
   await plugins.setEnabled('tickets', true, P1)
   assert.deepEqual(await agentsAssigned(plugins, P1), [{ issue, agents: ['run-p1', 'agent-fix', 'run-b'] }], 'an issue nobody works on is left out')
   assert.deepEqual(await agentsAssigned(plugins, P2), [{ issue: issue.toUpperCase(), agents: ['agent-fix', 'run-b'] }])

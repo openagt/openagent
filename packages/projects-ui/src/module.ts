@@ -11,6 +11,7 @@ import { notActivated } from './not-activated.js'
  */
 export default defineModule<UiPlugin>({
   name: 'projects-ui',
+  for: 'computer',
   ui: {
     // About this computer, asked with no project: a project's own pages have one already. Asked
     // with one, whether its folder is still made ready for OpenAgent.

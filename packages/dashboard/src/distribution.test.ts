@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import type { SessionPlugin } from '@openagt/sessions/plugin'
 import { memoryStore } from '@openagt/local-data/testing'
-import { DISTRIBUTION_ENV, distributionItems, loadHandedDown, packageDirOf } from '@openagt/plugins'
+import { DISTRIBUTION_ENV, distributionItems, loadHandedDown } from '@openagt/plugins'
 
 const DISTRIBUTION = fileURLToPath(new URL('./distribution.js', import.meta.url))
 
@@ -19,9 +19,17 @@ test("the distribution's modules load from its own install, and sessions gives C
     'git-branches-ui',
     'github',
     'github-ui',
+    'skills-ui',
     'sessions',
     'sessions-ui',
     'scheduled-agents',
+    'ui-pane-changes',
+    'ui-pane-files',
+    'saved-prompts',
+    'ui-renderer-markdown',
+    'ui-card-waiting',
+    'user-info',
+    'profiles',
     'safe',
     'notifications-command',
     'notifications-browser',
@@ -56,7 +64,6 @@ test('every package the distribution lists is one of its own dependencies, insta
   for (const item of await distributionItems(DISTRIBUTION)) {
     if ('module' in item) continue
     assert.ok(Object.hasOwn(pkg.dependencies, item.package), `${item.package} is a dependency`)
-    assert.ok(await packageDirOf(DISTRIBUTION, item.package))
   }
 })
 

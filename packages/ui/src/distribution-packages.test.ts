@@ -5,21 +5,21 @@ import { mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { projectId } from '@openagt/projects'
-import { computerPackages, distributionPackages, packagesOf, type DashboardPackage } from './distribution-packages.js'
+import { computerPackages, distributionPackages, packagesOf } from './distribution-packages.js'
 import { distributionApp, projectRefAt } from './distribution-app.js'
 import { readComputerModules, readProjectModules } from './project-modules.js'
-import { handDownDistribution, installPackages, pagePackage } from './test-distribution.js'
+import { handDownDistribution, installPackages, pagePackage, type TestListed } from './test-distribution.js'
 
 /** A throwaway folder, its path with symlinks resolved. */
 const scratch = async (name: string): Promise<string> => realpath(await mkdtemp(join(tmpdir(), `openagent-${name}-`)))
 
 /** The distribution these tests run: packages of a project's and of this computer's, plugins that start on or off among both, and one with no page. */
-const LISTED: DashboardPackage[] = [
+const LISTED: TestListed[] = [
   { package: 'accounts', for: 'computer' },
   { package: 'files' },
   { package: 'no-page' },
-  { package: 'tips', for: 'computer', on: true },
-  { package: 'alerts', for: 'computer' },
+  { package: 'tips', on: true },
+  { package: 'alerts' },
   { package: 'asks', on: true },
   { package: 'tasks' },
   { package: 'schedules' },
@@ -62,7 +62,7 @@ test("every package the distribution lists is read from its install, in its orde
 test("a project with nothing installed gets its packages from the distribution, and nothing of a plugin that is off", async () => {
   const root = await scratch('packages')
   try {
-    assert.deepEqual(names(await packagesOf(root)), ['files', 'no-page', 'asks'], "every project's core packages, and the plugins that start on; none of the others, none of the computer's")
+    assert.deepEqual(names(await packagesOf(root)), ['files', 'no-page', 'asks'], "every project's packages with no switch, and the plugins that start on; none of the others, none of the computer's")
     assert.deepEqual(pages(await readProjectModules(root)), ['asks', 'files'], 'the ones with a page, by name')
   } finally {
     await rm(root, { recursive: true, force: true })

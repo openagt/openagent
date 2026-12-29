@@ -13,12 +13,12 @@ const P2: ProjectRef = { id: 'p2', name: 'Two', dir: '/projects/two' }
 
 const giving = (name: string, skills: RunSkills, plugin = false) => ({ module: { name, ...(plugin ? { plugin: { scope: 'project' as const } } : {}), skills: { runSkills: skills } } })
 
-test("a session gets every core module's skills, and those of the plugins on for it; a clean-up asks every module's", async () => {
+test("a session gets the skills of every module with no switch, and those of the plugins on for it; a clean-up asks every module's", async () => {
   const plugins = createPlugins([giving('github', () => [{ name: 'github', dir: '/skills/github', command: 'github' }]), giving('browser', async () => [{ name: 'browser', dir: '/skills/browser' }], true)], { store: memoryStore() })
   await plugins.setEnabled('browser', true, P1)
   const names = async (...asked: Parameters<typeof skillsOf> extends [unknown, ...infer Rest] ? Rest : never) => (await skillsOf(plugins, ...asked)).map(skill => `${skill.module}: ${skill.name}`)
   assert.deepEqual(await names({ project: P1 }), ['github: github', 'browser: browser'])
-  assert.deepEqual(await names({ project: P1, options: { plugins: { without: ['browser', 'github'] } } }), ['github: github'], 'a core module is never left out')
+  assert.deepEqual(await names({ project: P1, options: { plugins: { without: ['browser', 'github'] } } }), ['github: github'], 'a module with no switch is never left out')
   assert.deepEqual(await names({ project: P2 }), ['github: github'])
   assert.deepEqual(await names({ project: P2, options: { plugins: { with: ['browser'] } } }), ['github: github', 'browser: browser'], 'a session that goes with a plugin switched off')
   assert.deepEqual(await names({ project: P2 }, { every: true }), ['github: github', 'browser: browser'])

@@ -2016,6 +2016,9 @@ importers:
 
   packages/ui-card-waiting:
     dependencies:
+      '@openagt/plugins':
+        specifier: workspace:*
+        version: link:../plugins
       '@openagt/sessions-ui':
         specifier: workspace:*
         version: link:../sessions-ui
@@ -2080,13 +2083,13 @@ importers:
       '@openagt/local-data':
         specifier: workspace:*
         version: link:../local-data
+      '@openagt/plugins':
+        specifier: workspace:*
+        version: link:../plugins
       '@openagt/ui':
         specifier: workspace:*
         version: link:../ui
     devDependencies:
-      '@openagt/plugins':
-        specifier: workspace:*
-        version: link:../plugins
       '@openagt/sessions':
         specifier: workspace:*
         version: link:../sessions
@@ -2147,13 +2150,13 @@ importers:
       '@openagt/local-data':
         specifier: workspace:*
         version: link:../local-data
+      '@openagt/plugins':
+        specifier: workspace:*
+        version: link:../plugins
       '@openagt/ui':
         specifier: workspace:*
         version: link:../ui
     devDependencies:
-      '@openagt/plugins':
-        specifier: workspace:*
-        version: link:../plugins
       '@openagt/sessions':
         specifier: workspace:*
         version: link:../sessions
@@ -2208,6 +2211,9 @@ importers:
       '@openagt/github':
         specifier: workspace:*
         version: link:../github
+      '@openagt/plugins':
+        specifier: workspace:*
+        version: link:../plugins
       '@openagt/ui':
         specifier: workspace:*
         version: link:../ui
@@ -2385,6 +2391,9 @@ importers:
       '@openagt/github':
         specifier: workspace:*
         version: link:../github
+      '@openagt/plugins':
+        specifier: workspace:*
+        version: link:../plugins
       '@openagt/ui':
         specifier: workspace:*
         version: link:../ui

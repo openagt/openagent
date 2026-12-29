@@ -120,7 +120,7 @@ const withGithub = (prs: (cwd: string) => Promise<OpenPr[]>, base: () => Promise
   const app = createApp(
     createPlugins(
       [
-        // A plugin of `base` stays on; github is a core module, on with no row.
+        // A plugin of `base` stays on; github has no switch, on with no row.
         ...(await base()).plugins.modules.map(module => (module.plugin ? { module, on: true } : { module })),
         { module: github(prs) },
       ],
