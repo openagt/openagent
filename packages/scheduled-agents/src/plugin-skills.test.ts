@@ -4,33 +4,28 @@ import { test } from 'node:test'
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { DISTRIBUTION_ENV } from '@openagt/plugins'
+import { pathToFileURL } from 'node:url'
+import { memoryStore } from '@openagt/local-data/testing'
+import { createPlugins, defineModule } from '@openagt/plugins'
+import { fakePlugins } from '@openagt/plugins/testing'
+import type { RunSkill, SkillsPlugin } from '@openagt/skills/plugin'
 import { pluginSkills } from './plugin-skills.js'
 
-test("the plugins' skills are read off the distribution handed down, as a run's process reads them: none without one, and what could not be read is said", async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'scheduler-distribution-'))
+const plugin = (name: string, runSkills: () => RunSkill[]) => ({ module: defineModule<SkillsPlugin>({ name, skills: { runSkills } }) })
+
+test("the plugins' skills are read as a run's process reads them: none without a plugin, and what could not be read is said", async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'scheduler-skills-'))
   try {
-    assert.deepEqual(await pluginSkills(dir, undefined, {}), { skills: [], unreadable: [] }, 'started by hand, outside OpenAgent: no distribution')
-    const file = join(dir, 'distribution.mjs')
-    await writeFile(
-      file,
-      `export default [
-  { module: { name: 'nightly', skills: { runSkills: () => [{ name: 'nightly', dir: new URL('./nightly/', import.meta.url) }] } } },
-  { module: { name: 'broken', skills: { runSkills: () => { throw new Error('no skills today') } } } },
-]\n`,
-    )
-    const read = await pluginSkills(dir, undefined, { [DISTRIBUTION_ENV]: file })
-    // Under the folder's real path: node imports the distribution from there, so its `import.meta.url` is
-    // the temp folder with its links followed (macOS's /var is /private/var).
-    assert.deepEqual(read.skills.map(skill => ({ ...skill, dir: resolve(skill.dir) })), [{ name: 'nightly', dir: join(await realpath(dir), 'nightly'), plugin: 'nightly' }])
+    assert.deepEqual(await pluginSkills(dir, fakePlugins()), { skills: [], unreadable: [] }, 'started by hand, outside OpenAgent: no plugin')
+    const plugins = createPlugins([
+      plugin('nightly', () => [{ name: 'nightly', dir: pathToFileURL(join(dir, 'nightly/')) }]),
+      plugin('broken', () => {
+        throw new Error('no skills today')
+      }),
+    ], { store: memoryStore() })
+    const read = await pluginSkills(dir, plugins)
+    assert.deepEqual(read.skills.map(skill => ({ ...skill, dir: resolve(skill.dir) })), [{ name: 'nightly', dir: join(dir, 'nightly'), plugin: 'nightly' }])
     assert.deepEqual(read.unreadable, [{ skill: "the broken plugin's skills", reason: 'no skills today' }])
-    // Another file: a module once imported is the one every import of its file gets.
-    const wrong = join(dir, 'wrong.mjs')
-    await writeFile(wrong, 'export default 42\n')
-    const broken = await pluginSkills(dir, undefined, { [DISTRIBUTION_ENV]: wrong })
-    assert.deepEqual(broken.skills, [])
-    assert.equal(broken.unreadable[0]?.skill, "the plugins' skills")
-    assert.match(broken.unreadable[0]!.reason, /default-exports no distribution/)
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
@@ -43,9 +38,7 @@ test("a plugin's skill that names its command is read with the folder of that co
     await mkdir(join(pkg, 'bin'), { recursive: true })
     await writeFile(join(pkg, 'package.json'), JSON.stringify({ name: '@acme/replies', bin: { replies: 'bin/replies' } }))
     await writeFile(join(pkg, 'bin', 'replies'), '#!/bin/sh\necho []\n')
-    const file = join(dir, 'distribution.mjs')
-    await writeFile(file, `export default [{ module: { name: 'replies', skills: { runSkills: () => [{ name: 'reply', dir: ${JSON.stringify(pkg)}, command: 'replies' }] } } }]\n`)
-    const read = await pluginSkills(dir, undefined, { [DISTRIBUTION_ENV]: file })
+    const read = await pluginSkills(dir, createPlugins([plugin('replies', () => [{ name: 'reply', dir: pkg, command: 'replies' }])], { store: memoryStore() }))
     assert.deepEqual(read.skills, [{ name: 'reply', dir: pkg, plugin: 'replies', commands: [join(pkg, 'bin')] }])
   } finally {
     await rm(dir, { recursive: true, force: true })

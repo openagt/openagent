@@ -6,15 +6,9 @@ import { SCHEDULED_COMMANDS } from './commands-setting.js'
 import { memorySettings } from '@openagt/plugins/testing'
 import { rpcHost } from '@openagt/ui/testing'
 import { addAutomation } from './automation.js'
-import { picksSettings } from './picks.js'
 import { show, status } from './server.js'
 import { git, removeRepo, testRepo, writeSkill } from './test-repo.js'
 
-// The server part runs in the dashboard's own process: it reads this computer's switches and paces
-// from the settings the dashboard hands it, never from a distribution handed down.
-picksSettings.of = async () => {
-  throw new Error('no distribution is handed down to the dashboard itself')
-}
 
 test("status is the project's scheduler with this computer's switches and paces read from the settings it is handed, in this project alone", async () => {
   const repo = await testRepo()

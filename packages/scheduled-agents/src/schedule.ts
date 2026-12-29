@@ -6,7 +6,8 @@ import { automationOf, isPlainFile, standsAlone } from './automation-file.js'
 import { agentsByComputer } from './room.js'
 import { AGENTS, AGENT_SKILLS_DIR, BY_COMPUTER, DEFAULT_AGENT, DEFAULT_CAP, MAX_AGENTS, OWN_AUTOMATIONS_DIR, OWN_TEXT_MAX, RUN_SKILLS_DIR, SKILL_FILE, isAgent, isAgents, type AgentName } from './names.js'
 import { parseInterval, type Interval } from './pace.js'
-import { pluginSkills, type PluginSkills } from './plugin-skills.js'
+import type { PackagePlugins } from '@openagt/plugins'
+import { pluginSkills } from './plugin-skills.js'
 
 /**
  * The schedule (#2022): the scheduled commands of a project, each brought by the skill it runs.
@@ -292,7 +293,7 @@ function isMap(value: unknown): value is Record<string, unknown> {
  * skill's commands: a run is counted by its command's name and this machine's picks are kept
  * under it, so the two cannot be told apart.
  */
-export async function readSchedule(repo: string, plugins: (repo: string) => Promise<PluginSkills> = pluginSkills): Promise<Schedule> {
+export async function readSchedule(repo: string, plugins: PackagePlugins, readSkills: typeof pluginSkills = pluginSkills): Promise<Schedule> {
   const files = new Map<string, { md: string; dir: string; dirs: string[]; plugin?: string }>()
   for (const dir of [RUN_SKILLS_DIR, ...HARNESS_SKILL_DIRS.filter(d => d !== RUN_SKILLS_DIR)]) {
     const entries = await readdir(join(repo, dir)).catch(() => [])
@@ -306,7 +307,7 @@ export async function readSchedule(repo: string, plugins: (repo: string) => Prom
       else files.set(skill, { md, dir, dirs: [dir] })
     }
   }
-  const given = await plugins(repo)
+  const given = await readSkills(repo, plugins)
   for (const skill of given.skills) {
     if (files.has(skill.name) || !SKILL.test(skill.name)) continue
     const md = await readFile(join(skill.dir, SKILL_FILE), 'utf8').catch(() => undefined)

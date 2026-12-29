@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { nodeGitRunner } from '@openagt/git-branches'
 import { removeOwnDirectory, type KeptEntry } from '@openagt/projects'
 import type { GitRunner } from '@openagt/git'
+import type { Settings } from '@openagt/plugins'
 import { isPidAlive } from '@openagt/agent-driver'
 import { OWN_AUTOMATIONS_DIR, SCHEDULER_LOG, STATE_DIR, STATE_FILE } from './names.js'
 import { readState } from './state.js'
@@ -35,15 +36,15 @@ export interface CleanupDeps {
   git?: GitRunner
 }
 
-export async function cleanup(repo: string, deps: CleanupDeps = {}): Promise<CleanupOutcome> {
+export async function cleanup(repo: string, settings: Settings | undefined, deps: CleanupDeps = {}): Promise<CleanupOutcome> {
   const isAlive = deps.isAlive ?? isPidAlive
-  const { pid } = await readState(repo)
+  const { pid } = await readState(repo, settings)
   // A pid of 0 or below is no process's: the probe would answer for this process's own group.
   if (pid !== undefined && Number.isInteger(pid) && pid > 0 && isAlive(pid)) return { ok: false, reason: 'running', pid }
   // The folder of the person's own automations goes when nothing is in it: the tool made it, and an empty one keeps nothing of theirs.
   await rmdir(join(repo, OWN_AUTOMATIONS_DIR)).catch(() => {})
-  const picks = await readPicks(repo)
-  if (picks.switches || picks.paces) await savePicks(repo, {})
+  const picks = await readPicks(repo, settings)
+  if (picks.switches || picks.paces) await savePicks(repo, settings, {})
   const outcome = await removeOwnDirectory(repo, STATE_DIR, [STATE_FILE, SCHEDULER_LOG], 'scheduler', deps.git ?? nodeGitRunner())
   // The automations a person keeps on this machine are their own writing and exist nowhere else: kept, and said so.
   const kept = outcome.kept.map(entry => (entry.path === OWN_AUTOMATIONS_DIR ? { ...entry, reason: 'your own automations, kept on this machine alone: remove the folder by hand to delete them' } : entry))

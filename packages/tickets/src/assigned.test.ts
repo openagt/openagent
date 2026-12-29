@@ -7,6 +7,8 @@ import { join } from 'node:path'
 import { nodeGitRunner } from '@openagt/git-branches'
 import { dataDir, writeFileWhole, dataScopeAt } from '@openagt/local-data'
 import type { ProjectRef } from '@openagt/plugins'
+import { fakePlugins } from '@openagt/plugins/testing'
+import type { GithubPlugin } from '@openagt/github/plugin'
 import { assignedAtWork } from './assigned.js'
 import { USAGE } from './cli.js'
 
@@ -37,7 +39,7 @@ test('the issues an agent at work is assigned to, as the plugins answer, each wi
     await writeFileWhole(join(data, 'agents', 'dani', 'r-done.json'), card('done'))
     await writeFileWhole(join(data, 'sessions', 'dani', 'r-copy.json'), card('paused'))
     let asked: ProjectRef | undefined
-    const assigned = async (of: ProjectRef) => {
+    const issueAssignedAgents = async ({ project: of }: { project: ProjectRef }) => {
       asked = of
       return [
         { issue: 'https://github.com/o/r/issues/1', agents: ['r-running', 'r-done'] },
@@ -45,12 +47,12 @@ test('the issues an agent at work is assigned to, as the plugins answer, each wi
         { issue: 'https://github.com/o/r/issues/3', agents: ['r-waiting', 'r-copy'] },
       ]
     }
-    assert.deepEqual(await assignedAtWork(root, git, { assigned }), [
+    assert.deepEqual(await assignedAtWork(root, fakePlugins<GithubPlugin>({ github: { issueAssignedAgents } }), git), [
       { issue: 'https://github.com/o/r/issues/1', agents: ['r-running'] },
       { issue: 'https://github.com/o/r/issues/3', agents: ['r-waiting', 'r-copy'] },
     ])
     assert.equal(asked?.dir, root, 'the project of the clone it runs in')
-    assert.deepEqual(await assignedAtWork(root, git, { assigned: async () => [] }), [])
+    assert.deepEqual(await assignedAtWork(root, fakePlugins<GithubPlugin>({ github: { issueAssignedAgents: async () => [] } }), git), [])
   } finally {
     await rm(root, { recursive: true, force: true, maxRetries: 10 })
   }
@@ -58,13 +60,10 @@ test('the issues an agent at work is assigned to, as the plugins answer, each wi
 
 test("outside OpenAgent no plugin answers: nobody is assigned; the command is in Tickets' usage", async () => {
   const root = await project()
-  const handed = process.env.OPENAGENT_DISTRIBUTION
-  delete process.env.OPENAGENT_DISTRIBUTION
   try {
-    assert.deepEqual(await assignedAtWork(root, git), [])
+    assert.deepEqual(await assignedAtWork(root, fakePlugins(), git), [])
     assert.match(USAGE, /\n {2}assigned +the issues an agent at work is assigned to/)
   } finally {
-    if (handed !== undefined) process.env.OPENAGENT_DISTRIBUTION = handed
     await rm(root, { recursive: true, force: true, maxRetries: 10 })
   }
 })

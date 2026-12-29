@@ -159,10 +159,10 @@ export function statePath(repo: string): string {
 }
 
 /**
- * The state as written, defaults filled in, with this machine's switches and paces, read from
- * `settings` where given ({@link readPicks}); the default state when there is none or it does not parse.
+ * The state as written, defaults filled in, with this machine's switches and paces, kept in
+ * `settings` ({@link readPicks}); the default state when there is none or it does not parse.
  */
-export async function readState(repo: string, settings?: Settings): Promise<State> {
+export async function readState(repo: string, settings: Settings | undefined): Promise<State> {
   const [file, picks] = await Promise.all([readStateFile(repo), readPicks(repo, settings)])
   return { ...file, ...picks }
 }
@@ -187,9 +187,9 @@ async function readStateFile(repo: string): Promise<State> {
  * with none given), the rest to the file. The first write also hides the directory from git; that is
  * best-effort, since a repository whose exclude file cannot be written still has a scheduler.
  */
-export async function writeState(repo: string, state: State, git: GitRunner = nodeGitRunner(), before?: State): Promise<void> {
+export async function writeState(repo: string, settings: Settings | undefined, state: State, git: GitRunner = nodeGitRunner(), before?: State): Promise<void> {
   const { switches, switchedBy, paces, ...file } = state
-  if (!before || !samePicks(before, state)) await savePicks(repo, { ...(switches ? { switches } : {}), ...(switchedBy ? { switchedBy } : {}), ...(paces ? { paces } : {}) })
+  if (!before || !samePicks(before, state)) await savePicks(repo, settings, { ...(switches ? { switches } : {}), ...(switchedBy ? { switchedBy } : {}), ...(paces ? { paces } : {}) })
   await mkdir(stateDir(repo), { recursive: true })
   await excludeFromGit(repo, `/${STATE_DIR}`, undefined, git).catch(() => {})
   await writeFile(statePath(repo), JSON.stringify(file, null, 2) + '\n')
@@ -399,9 +399,9 @@ export function withModel(state: State, command: string, model: ModelPick | unde
 }
 
 /** Read, change, write: one edit of the state. */
-export async function updateState(repo: string, change: (state: State) => State, git?: GitRunner): Promise<State> {
-  const before = await readState(repo)
+export async function updateState(repo: string, settings: Settings | undefined, change: (state: State) => State, git?: GitRunner): Promise<State> {
+  const before = await readState(repo, settings)
   const next = change(before)
-  await writeState(repo, next, git, before)
+  await writeState(repo, settings, next, git, before)
   return next
 }

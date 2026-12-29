@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import { commandDirs, nodeGitRunner, skillLink } from '@openagt/git-branches'
 import type { GitRunner } from '@openagt/git'
-import { loadHandedDown } from '@openagt/plugins'
+import type { PackagePlugins } from '@openagt/plugins'
 import { projectOf } from '@openagt/sessions'
 import { skillsOf } from '@openagt/skills/plugin'
 import type { Unlisted } from './schedule.js'
@@ -24,18 +24,16 @@ export interface PluginSkills {
 
 /**
  * The skills the plugins on in the project give its runs (`SkillsPlugin`, #2394), read as a run's own
- * process reads them: off the distribution handed down to this process. A scheduler OpenAgent
- * started has it; one started by hand, outside OpenAgent, has none, and schedules only the
- * project's own skills. A plugin whose skills could not be read is named with why.
+ * process reads them. A scheduler started by hand, outside OpenAgent, has no plugin, and schedules only
+ * the project's own skills. A plugin whose skills could not be read is named with why.
  */
-export async function pluginSkills(repo: string, git: GitRunner = nodeGitRunner(), env: NodeJS.ProcessEnv = process.env): Promise<PluginSkills> {
+export async function pluginSkills(repo: string, plugins: PackagePlugins, git: GitRunner = nodeGitRunner()): Promise<PluginSkills> {
   const unreadable: Unlisted[] = []
   const said = (err: unknown): string => (err instanceof Error ? err.message : String(err))
   try {
-    const plugins = await loadHandedDown(env, { onError: ({ module, error }) => void unreadable.push({ skill: `the ${module} plugin's skills`, reason: said(error) }) })
-    if (!plugins) return { skills: [], unreadable }
+    const report = (module: string, _call: string, error: unknown): void => void unreadable.push({ skill: `the ${module} plugin's skills`, reason: said(error) })
     const project = await projectOf(repo, git)
-    const skills = await skillsOf(plugins, { ...(project ? { project } : {}), options: {} })
+    const skills = await skillsOf({ ...plugins, report }, { ...(project ? { project } : {}), options: {} })
     const listed = await Promise.all(
       skills.map(async (skill): Promise<PluginSkill> => {
         const link = await skillLink(skill).catch(() => undefined)

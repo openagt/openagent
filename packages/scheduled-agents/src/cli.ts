@@ -1,8 +1,9 @@
 import { Refused, UsageError, inRepo, parseCommandArgs, runCommandLine, helpRows, helpText, type Command } from '@openagt/command'
 import { nodeGitRunner, projectRoot } from '@openagt/git-branches'
 import type { GitRunner } from '@openagt/git'
+import type { PackagePlugins, Settings } from '@openagt/plugins'
 import { codingAgent, driverFor } from '@openagt/sessions'
-import { checkAsRuns, runNow, schedulerStatus, startScheduler, stopScheduler, tickProject } from './scheduler.js'
+import { checkAsRuns, runNow, runScheduler, schedulerStatus, startScheduler, stopScheduler, tickProject } from './scheduler.js'
 import { readState, updateState, withoutCommand, withoutListed, withSwitchedOff, withSwitchedOn, switcherOf, type State } from './state.js'
 import { SETTINGS, SETTING_NAMES, type SettingName, type Target } from './settings.js'
 import { AGENTS, DEFAULT_AGENT, MAX_AGENTS, WRITE_LINE_TIMEOUT_MS, isAgent } from './names.js'
@@ -11,7 +12,7 @@ import { addAutomation, editAutomation, removeAutomation, shownAutomation, whyRe
 import { tryCheck } from './check.js'
 import type { NewAutomation } from './automation-file.js'
 import { lineContext, writeLine } from './write-line.js'
-import { pluginsHere } from './picks.js'
+import { handedHere, type Handed } from './handed.js'
 
 /**
  * The command line: JSON on stdout, one line for a person on stderr, and the exit code says how
@@ -53,41 +54,40 @@ export interface CliIo {
   stderr: (line: string) => void
 }
 
-export function runCli(argv: string[], io: CliIo, git: GitRunner = nodeGitRunner()): Promise<number> {
-  return runCommandLine(argv, io, { program: 'scheduler', usage: USAGE, commands: COMMANDS }, io, git)
+/** The command, run with what the OpenAgent that started this process handed down to it (`handed`), asked for once a command line is read. */
+export function runCli(argv: string[], io: CliIo, git: GitRunner = nodeGitRunner(), handed: () => Promise<Handed> = handedHere): Promise<number> {
+  return runCommandLine(argv, io, { program: 'scheduler', usage: USAGE, commands: COMMANDS }, io, git, handed)
 }
 
-const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
-  async tick(args, io, git) {
+const COMMANDS: Record<string, Command<[CliIo, GitRunner, () => Promise<Handed>]>> = {
+  async tick(args, io, git, handed) {
     parseCommandArgs(args, {}, 0)
     const repo = await project(io.cwd, git)
-    const record = await tickProject(repo, { git, log: io.stderr })
+    const record = await tickProject(repo, { ...(await handed()), git, log: io.stderr })
     return { ok: true, ...record }
   },
 
-  async start(args, io, git) {
+  async start(args, io, git, handed) {
     const { values } = parseCommandArgs(args, { foreground: { type: 'boolean' }, 'keep-alive': { type: 'boolean' } }, 0)
     const repo = await project(io.cwd, git)
-    const state = await startScheduler(repo, {
-      ...(values.foreground ? { foreground: true } : {}),
-      ...(values['keep-alive'] ? { keepAlive: true } : {}),
-      log: io.stderr,
-    })
+    const opts = values['keep-alive'] ? { keepAlive: true } : {}
+    const given = await handed()
+    const state = values.foreground ? await runScheduler(repo, given, { ...opts, log: io.stderr }) : await startScheduler(repo, given.settings, opts)
     return { ok: true, ...state }
   },
 
-  async stop(args, io, git) {
+  async stop(args, io, git, handed) {
     const { values } = parseCommandArgs(args, { 'unless-keep-alive': { type: 'boolean' } }, 0)
     const repo = await project(io.cwd, git)
-    const state = await stopScheduler(repo, { ...(values['unless-keep-alive'] ? { unlessKeepAlive: true } : {}) })
+    const state = await stopScheduler(repo, (await handed()).settings, { ...(values['unless-keep-alive'] ? { unlessKeepAlive: true } : {}) })
     if (state.kept) io.stderr('keep-alive is on, the scheduler keeps running')
     return { ok: true, ...state }
   },
 
-  async status(args, io, git) {
+  async status(args, io, git, handed) {
     parseCommandArgs(args, {}, 0)
     const repo = await project(io.cwd, git)
-    return { ok: true, ...(await schedulerStatus(repo, git)) }
+    return { ok: true, ...(await schedulerStatus(repo, await handed(), git)) }
   },
 
   model: setting('model'),
@@ -98,13 +98,14 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
   pace: setting('pace', 3),
   agents: setting('agents'),
 
-  async set(args, io, git) {
+  async set(args, io, git, handed) {
     const flag = { type: 'string' } as const
     const { positionals, values } = parseCommandArgs(args, { pace: flag, agents: flag, agent: flag, model: flag, effort: flag, account: flag, publish: flag } satisfies Record<SettingName, typeof flag>, 1)
     const given = SETTING_NAMES.flatMap(name => (values[name] !== undefined ? [{ name, value: values[name] }] : []))
     if (given.length === 0) throw new UsageError(`set needs what to set: ${SETTING_NAMES.map(name => `--${name}`).join(', ')}`)
     const repo = await project(io.cwd, git)
-    const target = targetOf(repo, positionals[0]!)
+    const { plugins, settings } = await handed()
+    const target = targetOf(repo, plugins, positionals[0]!)
     const changes: ((state: State) => State)[] = []
     for (const { name, value } of given) {
       // A pace is one value of one word or two, its time of day the second; any other value is taken as it is: an account's name may have a space.
@@ -112,79 +113,83 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
       if (more.length > 0) throw new UsageError(`${value} is no pace like 2d 10:00`)
       changes.push(await SETTINGS[name](target, to!, at))
     }
-    return saved(repo, s => changes.reduce((state, change) => change(state), s), git)
+    return saved(repo, settings, s => changes.reduce((state, change) => change(state), s), git)
   },
 
-  async switch(args, io, git) {
+  async switch(args, io, git, handed) {
     const { positionals } = parseCommandArgs(args, {}, 2)
     const [name, to] = positionals as [string, string]
     if (to !== 'on' && to !== 'off') throw new UsageError(`${to} is neither on nor off`)
     const repo = await project(io.cwd, git)
+    const { plugins, settings } = await handed()
     // Off needs no scheduled command: a switch left on for a skill that is gone can always be taken back.
-    if (to === 'off') return saved(repo, s => withSwitchedOff(s, name), git)
-    await scheduled(repo, name)
+    if (to === 'off') return saved(repo, settings, s => withSwitchedOff(s, name), git)
+    await scheduled(repo, plugins, name)
     const now = new Date()
     // Who switched it on is kept with it, for its row to say.
-    return saved(repo, s => withSwitchedOn(s, name, now, switcherOf()), git)
+    return saved(repo, settings, s => withSwitchedOn(s, name, now, switcherOf()), git)
   },
 
-  async add(args, io, git) {
+  async add(args, io, git, handed) {
     const { positionals, values } = parseCommandArgs(args, { prompt: { type: 'string' }, every: { type: 'string' }, when: { type: 'string' }, 'waits-for': { type: 'string' }, private: { type: 'boolean' } }, 1)
     if (values.prompt === undefined) throw new UsageError('add needs --prompt, what the agent is told')
     const repo = await project(io.cwd, git)
     const outcome = await addAutomation(repo, typed(positionals[0]!, values.prompt, values), git, values.private ? { onThisMachine: true } : {})
     if (outcome.ok) {
       // A new command starts off, at its own pace, on this machine: nothing a command of that name left behind here decides for it.
-      await forget(repo, s => withoutCommand(s, outcome.command), git)
+      await forget(repo, (await handed()).settings, s => withoutCommand(s, outcome.command), git)
       return outcome
     }
     throw new Refused(outcome, whyRefused(outcome))
   },
 
-  async show(args, io, git) {
+  async show(args, io, git, handed) {
     const { positionals } = parseCommandArgs(args, {}, 1)
-    const shown = await shownAutomation(await project(io.cwd, git), positionals[0]!)
+    const shown = await shownAutomation(await project(io.cwd, git), (await handed()).plugins, positionals[0]!)
     if ('reason' in shown) throw new Refused(shown, whyRefused(shown))
     return { ok: true, ...shown }
   },
 
-  async edit(args, io, git) {
+  async edit(args, io, git, handed) {
     const { positionals, values } = parseCommandArgs(args, { prompt: { type: 'string' }, every: { type: 'string' }, when: { type: 'string' }, 'waits-for': { type: 'string' }, was: { type: 'string' } }, 1)
     if (values.prompt === undefined && values.every === undefined && values.when === undefined && values['waits-for'] === undefined) throw new UsageError('edit needs what to change: --prompt, --every, --when or --waits-for')
     // A flag left out leaves that part as the file says it; a schedule flag given empty takes its part out.
     const part = (typed: string | undefined): string | null | undefined => (typed === undefined ? undefined : typed.trim() === '' ? null : typed)
-    const outcome = await editAutomation(await project(io.cwd, git), positionals[0]!, { prompt: values.prompt, every: part(values.every), when: part(values.when), waitsFor: part(values['waits-for']) }, git, values.was !== undefined ? { was: values.was } : {})
+    const outcome = await editAutomation(await project(io.cwd, git), (await handed()).plugins, positionals[0]!, { prompt: values.prompt, every: part(values.every), when: part(values.when), waitsFor: part(values['waits-for']) }, git, values.was !== undefined ? { was: values.was } : {})
     if (outcome.ok) return outcome
     throw new Refused(outcome, whyRefused(outcome))
   },
 
-  async remove(args, io, git) {
+  async remove(args, io, git, handed) {
     const { positionals } = parseCommandArgs(args, {}, 1)
     const repo = await project(io.cwd, git)
-    const outcome = await removeAutomation(repo, positionals[0]!, git)
+    const { plugins, settings } = await handed()
+    const outcome = await removeAutomation(repo, plugins, positionals[0]!, git)
     if (!outcome.ok) throw new Refused(outcome, whyRefused(outcome))
     // What this machine held for the command goes with it, and the last tick's record stops naming it, so a dashboard stops listing it at once.
-    await forget(repo, s => withoutListed(withoutCommand(s, outcome.command), outcome.command), git)
+    await forget(repo, settings, s => withoutListed(withoutCommand(s, outcome.command), outcome.command), git)
     return outcome
   },
 
-  async now(args, io, git) {
+  async now(args, io, git, handed) {
     const { positionals } = parseCommandArgs(args, {}, 1)
     const repo = await project(io.cwd, git)
-    const command = await scheduled(repo, positionals[0]!)
-    const started = await runNow(repo, command, { git, log: io.stderr })
+    const given = await handed()
+    const command = await scheduled(repo, given.plugins, positionals[0]!)
+    const started = await runNow(repo, command, { ...given, git, log: io.stderr })
     if (started.ok) return { ok: true, command: command.name, run: started.run.id, ...(started.resumed ? { resumed: true } : {}) }
     throw new Refused({ ok: false, reason: 'not-started', command: command.name, outcome: started.outcome }, started.outcome)
   },
 
-  async try(args, io, git) {
+  async try(args, io, git, handed) {
     const { values } = parseCommandArgs(args, { when: { type: 'string' } }, 0)
     if (values.when === undefined || !values.when.trim()) throw new UsageError('try needs --when, the shell line to run')
     const repo = await project(io.cwd, git)
-    return { ok: true, ...(await tryCheck(repo, values.when.trim(), new Date(), checkAsRuns(await readSchedule(repo)))) }
+    const { plugins } = await handed()
+    return { ok: true, ...(await tryCheck(repo, values.when.trim(), new Date(), checkAsRuns(plugins, await readSchedule(repo, plugins)))) }
   },
 
-  async 'write-line'(args, io, git) {
+  async 'write-line'(args, io, git, handed) {
     const { values } = parseCommandArgs(args, { words: { type: 'string' }, agent: { type: 'string' } }, 0)
     const words = values.words?.trim()
     if (!words) throw new UsageError('write-line needs --words, what the line waits for in plain words')
@@ -192,7 +197,7 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
     if (!isAgent(agent)) throw new UsageError(`--agent is one of ${AGENTS.join(', ')}`)
     const repo = await project(io.cwd, git)
     // None of the person's own setup: the session answers in words, and what it would load is only cost.
-    const driver = driverFor(await codingAgent(await pluginsHere(), agent), 'write-line', { memory: false, connectors: false, skills: false })
+    const driver = driverFor(await codingAgent((await handed()).plugins, agent), 'write-line', { memory: false, connectors: false, skills: false })
     const written = await writeLine(driver, words, await lineContext(repo, git))
     if ('failed' in written) throw new Refused({ ok: false, reason: 'not-written', detail: written.failed }, `the line was not written: ${written.failed}`)
     return { ok: true, ...written }
@@ -201,30 +206,31 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
 }
 
 /** The command that saves one setting of a scheduled command: its name, then the setting's own words. */
-function setting(name: SettingName, most = 2): Command<[CliIo, GitRunner]> {
-  return async (args, io, git) => {
+function setting(name: SettingName, most = 2): Command<[CliIo, GitRunner, () => Promise<Handed>]> {
+  return async (args, io, git, handed) => {
     const { positionals } = parseCommandArgs(args, {}, 2, most)
     const [command, to, at] = positionals as [string, string, string | undefined]
     const repo = await project(io.cwd, git)
-    return saved(repo, await SETTINGS[name](targetOf(repo, command), to, at), git)
+    const { plugins, settings } = await handed()
+    return saved(repo, settings, await SETTINGS[name](targetOf(repo, plugins, command), to, at), git)
   }
 }
 
 /** The command of that name as what settings are made for: read once, and only where one of them needs it. */
-function targetOf(repo: string, name: string): Target {
+function targetOf(repo: string, plugins: PackagePlugins, name: string): Target {
   let read: Promise<ScheduledCommand> | undefined
-  return { name, scheduled: () => (read ??= scheduled(repo, name)) }
+  return { name, scheduled: () => (read ??= scheduled(repo, plugins, name)) }
 }
 
 /** Write a change of the state, and answer the state as written: what a command that sets something answers. */
-async function saved(repo: string, change: (state: State) => State, git: GitRunner): Promise<{ ok: true } & State> {
-  return { ok: true, ...(await updateState(repo, change, git)) }
+async function saved(repo: string, settings: Settings | undefined, change: (state: State) => State, git: GitRunner): Promise<{ ok: true } & State> {
+  return { ok: true, ...(await updateState(repo, settings, change, git)) }
 }
 
 /** Take something out of the state, writing it only when it held that: a save of a dashboard's own may be writing the state at this moment, and a project with no state gets none for nothing. */
-async function forget(repo: string, without: (state: State) => State, git: GitRunner): Promise<void> {
-  const state = await readState(repo)
-  if (without(state) !== state) await updateState(repo, without, git)
+async function forget(repo: string, settings: Settings | undefined, without: (state: State) => State, git: GitRunner): Promise<void> {
+  const state = await readState(repo, settings)
+  if (without(state) !== state) await updateState(repo, settings, without, git)
 }
 
 /** An automation as the command line was given it: its name, its prompt, and the schedule flags that were typed. */
@@ -233,8 +239,8 @@ function typed(name: string, prompt: string, values: { every?: string | undefine
 }
 
 /** The scheduled command of that name; refused where no skill of the project schedules it, with why when its skill's schedule cannot be read. */
-async function scheduled(repo: string, name: string): Promise<ScheduledCommand> {
-  const schedule = await readSchedule(repo)
+async function scheduled(repo: string, plugins: PackagePlugins, name: string): Promise<ScheduledCommand> {
+  const schedule = await readSchedule(repo, plugins)
   const command = schedule.commands.find(c => c.name === name)
   if (command) return command
   const skill = name.split(' ')[0]!

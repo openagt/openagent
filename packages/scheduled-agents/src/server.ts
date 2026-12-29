@@ -1,6 +1,6 @@
 import { gitAccountsOf, nodeGitRunner } from '@openagt/git-branches'
 import { PROFILES, profileOf } from '@openagt/sessions'
-import { act, read } from '@openagt/ui/rpc'
+import { read } from '@openagt/ui/rpc'
 import { shownAutomation, whyRefused, type ShownAutomation } from './automation.js'
 import { schedulerStatus, type Status } from './scheduler.js'
 
@@ -12,7 +12,7 @@ import { schedulerStatus, type Status } from './scheduler.js'
  * read from OpenAgent's settings, whether its process is alive, and the schedule as the project's
  * files say it now, each command with its last run.
  */
-export const status = read((host, _input: object): Promise<Status> => schedulerStatus(host.root, nodeGitRunner(), host.settings))
+export const status = read((host, _input: object): Promise<Status> => schedulerStatus(host.root, host, nodeGitRunner()))
 
 /**
  * An automation saved with `add`, as `show` says it: what its file says, the file, and its version,
@@ -21,7 +21,7 @@ export const status = read((host, _input: object): Promise<Status> => schedulerS
  */
 export const show = read(async (host, input: { name: string }): Promise<ShownAutomation> => {
   if (typeof input.name !== 'string') throw new Error("an automation is shown by its name")
-  const shown = await shownAutomation(host.root, input.name)
+  const shown = await shownAutomation(host.root, host.plugins, input.name)
   if ('reason' in shown) throw new Error(whyRefused(shown))
   return shown
 })

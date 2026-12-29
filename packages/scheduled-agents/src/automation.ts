@@ -5,6 +5,7 @@ import type { GitRunner } from '@openagt/git'
 import { MAX_NAME, OWN_AUTOMATIONS_DIR, OWN_TEXT_MAX, RUN_SKILLS_DIR, SKILL_FILE, STATE_DIR, isCommandName } from './names.js'
 import { createHash } from 'node:crypto'
 import { FOLDER_LITTER, HALF_SAVED, automationOf, automationSkill, frontMatterOf, wellFormed, type NewAutomation } from './automation-file.js'
+import type { PackagePlugins } from '@openagt/plugins'
 import { readSchedule, skillFile, skillSchedule, whyUnlisted } from './schedule.js'
 import { isOnCommit, startRef } from './start-point.js'
 
@@ -165,9 +166,9 @@ export type ChangedSince = { ok: false; reason: 'changed-since'; detail: string 
  * hand: rewriting one from here would lose what the tool does not write. What the schedule does
  * not list is left alone too, with the schedule's own reason when it has one.
  */
-export async function savedAutomation(repo: string, name: string): Promise<SavedAutomation | NotAnAutomation> {
+export async function savedAutomation(repo: string, plugins: PackagePlugins, name: string): Promise<SavedAutomation | NotAnAutomation> {
   const none = (detail: string): NotAnAutomation => ({ ok: false, reason: 'not-an-automation', detail })
-  const schedule = await readSchedule(repo)
+  const schedule = await readSchedule(repo, plugins)
   const command = schedule.commands.find(c => c.name === name)
   if (!command) {
     const unlisted = schedule.unreadable.find(u => u.skill === name)
@@ -188,8 +189,8 @@ export async function savedAutomation(repo: string, name: string): Promise<Saved
 export type ShownAutomation = NewAutomation & { file: string; version: string; onThisMachine?: true }
 
 /** The automation of that name as `show` says it, or why the tool leaves what has the name alone ({@link savedAutomation}). */
-export async function shownAutomation(repo: string, name: string): Promise<ShownAutomation | NotAnAutomation> {
-  const found = await savedAutomation(repo, name)
+export async function shownAutomation(repo: string, plugins: PackagePlugins, name: string): Promise<ShownAutomation | NotAnAutomation> {
+  const found = await savedAutomation(repo, plugins, name)
   if ('reason' in found) return found
   return { ...found.automation, file: found.file, version: found.version, ...(found.onThisMachine ? { onThisMachine: true as const } : {}) }
 }
@@ -227,8 +228,8 @@ export interface AutomationChange {
  * `was`, the version whoever asks last read, it is refused too when the file says something else
  * by now: a form opened a while ago does not write over a change made to the file by hand since.
  */
-export async function editAutomation(repo: string, name: string, change: AutomationChange, git: GitRunner, opts: { write?: typeof writeFile; was?: string } = {}): Promise<Written | AddRefusal | NotAnAutomation | ChangedSince> {
-  const found = await savedAutomation(repo, name)
+export async function editAutomation(repo: string, plugins: PackagePlugins, name: string, change: AutomationChange, git: GitRunner, opts: { write?: typeof writeFile; was?: string } = {}): Promise<Written | AddRefusal | NotAnAutomation | ChangedSince> {
+  const found = await savedAutomation(repo, plugins, name)
   if ('reason' in found) return found
   if (opts.was !== undefined && opts.was !== found.version) return { ok: false, reason: 'changed-since', detail: `${found.file} was changed since it was opened here: open it again to see what it says now` }
   const was = found.automation
@@ -283,8 +284,8 @@ export type Removed = { ok: true; command: string; /** The file that was deleted
  *
  * Refused for a name that is no automation the tool wrote ({@link savedAutomation}).
  */
-export async function removeAutomation(repo: string, name: string, git: GitRunner): Promise<Removed | NotAnAutomation> {
-  const found = await savedAutomation(repo, name)
+export async function removeAutomation(repo: string, plugins: PackagePlugins, name: string, git: GitRunner): Promise<Removed | NotAnAutomation> {
+  const found = await savedAutomation(repo, plugins, name)
   if ('reason' in found) return found
   if (found.onThisMachine) {
     await unlink(join(repo, found.file))

@@ -9,13 +9,14 @@ import { nodeGitRunner } from '@openagt/git-branches'
 import { callerEnv, guestOf, ownersOf, readTeam, teammateOf, teamPath, withRoleNow, type TeamCaller } from '@openagt/team'
 import { originUrl, remoteHostOf, type GitRunner } from '@openagt/git'
 import { sessionsHome } from '@openagt/local-data'
-import { settingsAs, type Settings } from '@openagt/plugins'
+import { settingsAs, type PackagePlugins, type Settings } from '@openagt/plugins'
 import { AGENTS, CHECK_TIMEOUT_MS, GLANCE_MS, NOW_CHECK_TIMEOUT_MS, SCHEDULER_LOG, TICK_MS, type AgentName } from './names.js'
 import { inFlight, lastRuns, lastStart, type LastRun } from './records.js'
 import { readSchedule, type Schedule, type ScheduledCommand, type Unlisted } from './schedule.js'
 import { isSwitchedOn, listed, namesGivenUp, readState, stateDir, updateState, withoutListed, withoutName, withoutPid, type ListedCommand, type State, type TickRecord } from './state.js'
 import { atStartOf, startRef } from './start-point.js'
-import { picksSettings, pluginsHere, roomFor } from './picks.js'
+import { automationRoom } from './automation-room.js'
+import type { Handed } from './handed.js'
 import { sharedInGit } from './automation.js'
 import { glance, startNow, tick, type StartedNow, type TickDeps } from './tick.js'
 import { runCheck } from './check.js'
@@ -26,13 +27,13 @@ import { Signals } from './signals.js'
  * person's own login: with no account to go as, a fetch is refused, and the start point is this
  * clone's own copy, as offline. A remote that is a folder on this disk is fetched as it is.
  */
-export function fetchingAsRunsAccount(repo: string, git: GitRunner, asAccount: (env: Record<string, string>) => GitRunner = nodeGitRunner): GitRunner {
+export function fetchingAsRunsAccount(repo: string, plugins: PackagePlugins, git: GitRunner, asAccount: (env: Record<string, string>) => GitRunner = nodeGitRunner): GitRunner {
   return async (args, cwd) => {
     if (args[0] !== 'fetch') return git(args, cwd)
     // A remote that is a folder on this disk asks no login.
     const url = await originUrl(cwd, git)
     if (!url || remoteHostOf(url) === undefined) return git(args, cwd)
-    const account = await gitHostEnv(await pluginsHere(), repo)
+    const account = await gitHostEnv(plugins, repo)
     if (!account.ok) throw new Error(account.error)
     if (!account.env['GIT_CONFIG_COUNT']) throw new Error('no account of OpenAgent\'s to fetch as')
     return asAccount(account.env)(args, cwd)
@@ -49,8 +50,8 @@ export function fetchingAsRunsAccount(repo: string, git: GitRunner, asAccount: (
 /** This package's executable, for the scheduler's own process: the bin beside `dist/`. */
 const BIN = fileURLToPath(new URL('../bin/scheduler', import.meta.url))
 
-/** What a tick of the real project is run with, where whoever runs it says: its git (node's, else), where its lines go (nowhere, else), and whether the scheduler was told to stop. */
-interface Wiring {
+/** What a tick of the real project is run with: what OpenAgent handed it, and where whoever runs it says, its git (node's, else), where its lines go (nowhere, else), and whether the scheduler was told to stop. */
+interface Wiring extends Handed {
   git?: GitRunner
   log?: (line: string) => void
   stopped?: () => boolean
@@ -70,16 +71,16 @@ export function checkPath(schedule: Pick<Schedule, 'commandDirs'>, path: string 
  * at the git host, never the person's own `gh`, with the plugins' commands on its PATH. With no
  * account to go as, nothing is asked.
  */
-export function checkAsRuns(schedule: Pick<Schedule, 'commandDirs'>): typeof runCheck {
+export function checkAsRuns(plugins: PackagePlugins, schedule: Pick<Schedule, 'commandDirs'>): typeof runCheck {
   return async (repo, shell, timeoutMs, lastRun, switchedOn) => {
-    const env = await checkEnv(repo, schedule)
+    const env = await checkEnv(repo, plugins, schedule)
     return typeof env === 'string' ? { ok: false, stdout: '', stderr: env } : runCheck(repo, shell, timeoutMs, lastRun, switchedOn, env)
   }
 }
 
 /** The environment a check runs with, or why there is none. */
-async function checkEnv(repo: string, schedule: Pick<Schedule, 'commandDirs'>): Promise<Record<string, string> | string> {
-  const account = await gitHostEnv(await pluginsHere(), repo)
+async function checkEnv(repo: string, plugins: PackagePlugins, schedule: Pick<Schedule, 'commandDirs'>): Promise<Record<string, string> | string> {
+  const account = await gitHostEnv(plugins, repo)
   return account.ok ? { ...account.env, PATH: checkPath(schedule, account.env['PATH'] ?? process.env['PATH']) } : account.error
 }
 
@@ -99,20 +100,20 @@ export function agentAccounts(agent: AgentName, caller?: TeamCaller, first?: str
   return preferredFirst(accountsFor(readAccounts(accountsPath(agent === 'codex' ? 'codex' : 'claude')), caller), first)
 }
 
-/** What the Default profile of the person whose OpenAgent started this scheduler gives a run on `agent`, or the teammate's a run is for: nothing outside OpenAgent, where its settings are not handed down. */
-async function defaultsOf(agent: AgentName, caller?: TeamCaller): Promise<{ model?: string; effort?: string; account?: string }> {
-  const settings = await picksSettings.of()
+/** What the Default profile of the person whose OpenAgent started this scheduler gives a run on `agent`, or the teammate's a run is for: nothing outside OpenAgent, where there are no settings. */
+async function defaultsOf(settings: Settings | undefined, agent: AgentName, caller?: TeamCaller): Promise<{ model?: string; effort?: string; account?: string }> {
   return settings ? defaultsFor(caller !== undefined ? settingsAs(settings, caller) : settings, agent) : {}
 }
 
 /** What a run on `agent` in `repo` is on where `named` leaves its model or its effort out: what that coding agent runs where nothing is picked, as a session started from the launcher; `named` as it is outside OpenAgent, where no coding agent is handed down. */
-async function startsOnOf(repo: string, agent: AgentName, named: { model?: string; effort?: string }): Promise<{ model?: string; effort?: string }> {
-  const on = (await codingAgents(await pluginsHere())).find(one => one.id === agent)
+async function startsOnOf(repo: string, plugins: PackagePlugins, agent: AgentName, named: { model?: string; effort?: string }): Promise<{ model?: string; effort?: string }> {
+  const on = (await codingAgents(plugins)).find(one => one.id === agent)
   return on ? startsOn(on, named, repo) : named
 }
 
 /** A tick's hands on the real project: its records, its checks, which may run `checkMs` each, the coding agent, and a run of `agent-runner` per start. */
 function projectDeps(repo: string, state: State, schedule: Schedule, checkMs: number, wiring: Wiring): TickDeps {
+  const { plugins, settings } = wiring
   const git = wiring.git ?? nodeGitRunner()
   const log = wiring.log ?? (() => {})
   const now = (): Date => new Date()
@@ -122,24 +123,24 @@ function projectDeps(repo: string, state: State, schedule: Schedule, checkMs: nu
     schedule,
     host,
     now,
-    sweep: async () => sweep(repo, { plugins: await pluginsHere(), host, isAlive: isPidAlive, bootedAt: machineBooted(), now, git, log }),
-    atStart: atStartOf(repo, fetchingAsRunsAccount(repo, git)),
-    check: (shell, lastRun, switchedOn) => checkAsRuns(schedule)(repo, shell, checkMs, lastRun, switchedOn),
-    stillOn: async command => isSwitchedOn(await readState(repo), command),
+    sweep: () => sweep(repo, { plugins, host, isAlive: isPidAlive, bootedAt: machineBooted(), now, git, log }),
+    atStart: atStartOf(repo, fetchingAsRunsAccount(repo, plugins, git)),
+    check: (shell, lastRun, switchedOn) => checkAsRuns(plugins, schedule)(repo, shell, checkMs, lastRun, switchedOn),
+    stillOn: async command => isSwitchedOn(await readState(repo, settings), command),
     lastStart: command => lastStart(repo, command, schedule, host),
     inFlight: command => inFlight(repo, command, schedule, host),
     findRun: async id => findRun(await runHome(repo, id), id).catch(() => undefined),
     busy: async id => (await lockHolder(await runHome(repo, id), id, isPidAlive)) !== undefined,
-    ready: async agent => readyToRun(await pluginsHere(), repo, agent),
+    ready: agent => readyToRun(plugins, repo, agent),
     // All of the person's accounts on the agent; a teammate's and the shared ones for a run that is theirs.
-    accounts: async (agent, caller) => agentAccounts(agent, caller, (await defaultsOf(agent, caller)).account),
+    accounts: async (agent, caller) => agentAccounts(agent, caller, (await defaultsOf(settings, agent, caller)).account),
     // Where the plugins that limit unattended work let a run go, the usage limit's among them.
-    limit: args => roomFor({ ...args, dir: repo }),
+    limit: async args => (settings !== undefined ? automationRoom(plugins, settings, { ...args, dir: repo }) : {}),
     mint: () => runIdFrom(now().toISOString()),
     writeMarker: card => writeMarker(repo, card),
     withdrawMarker: id => withdrawMarker(repo, id),
-    picked: defaultsOf,
-    startsOn: (agent, named) => startsOnOf(repo, agent, named),
+    picked: (agent, caller) => defaultsOf(settings, agent, caller),
+    startsOn: (agent, named) => startsOnOf(repo, plugins, agent, named),
     callerOf: async (login, guest) => {
       const team = await readTeam(teamPath(process.env))
       return teammateOf(team, login) ?? (guest ? guestOf(login, team.on ? ownersOf(team).map(owner => owner.login) : []) : undefined)
@@ -158,18 +159,19 @@ function projectDeps(repo: string, state: State, schedule: Schedule, checkMs: nu
  * scheduler running: the run is started from here. Its check has less time than a tick gives one:
  * whoever asked waits for the answer.
  */
-export async function runNow(repo: string, command: ScheduledCommand, wiring: Omit<Wiring, 'stopped'> = {}): Promise<StartedNow> {
-  return startNow(projectDeps(repo, await readState(repo), await readSchedule(repo), NOW_CHECK_TIMEOUT_MS, wiring), command)
+export async function runNow(repo: string, command: ScheduledCommand, wiring: Omit<Wiring, 'stopped'>): Promise<StartedNow> {
+  return startNow(projectDeps(repo, await readState(repo, wiring.settings), await readSchedule(repo, wiring.plugins), NOW_CHECK_TIMEOUT_MS, wiring), command)
 }
 
 /** One tick of the real project, and the state written with what it decided. */
-export async function tickProject(repo: string, wiring: Wiring = {}): Promise<TickRecord> {
-  const schedule = await readSchedule(repo)
-  const read = await readState(repo)
+export async function tickProject(repo: string, wiring: Wiring): Promise<TickRecord> {
+  const { plugins, settings } = wiring
+  const schedule = await readSchedule(repo, plugins)
+  const read = await readState(repo, settings)
   // What an automation kept on this machine was given goes when it goes, and when a skill has its
   // name too: a switch left under the name would start the skill's command unasked.
   const givenUp = namesGivenUp(read.lastTick, schedule)
-  const state = givenUp.length ? await updateState(repo, s => givenUp.reduce(withoutName, s), wiring.git) : read
+  const state = givenUp.length ? await updateState(repo, settings, s => givenUp.reduce(withoutName, s), wiring.git) : read
   const decided = await tick(projectDeps(repo, state, schedule, CHECK_TIMEOUT_MS, wiring))
   let record = decided
   // A tick cut short by a stop records nothing: `stop` already took this scheduler off the state,
@@ -177,9 +179,9 @@ export async function tickProject(repo: string, wiring: Wiring = {}): Promise<Ti
   if (!wiring.stopped?.()) {
     // A command whose file went while the tick ran, removed by its person, is not on the record: what lists the record's commands would show it for another minute.
     // An automation kept on this machine that went so is given up here: off the record, the next tick would not know it had been listed.
-    const there = new Set((await readSchedule(repo)).commands.map(c => c.name))
+    const there = new Set((await readSchedule(repo, plugins)).commands.map(c => c.name))
     const gone = decided.schedule.filter(c => !there.has(c.command))
-    const written = await updateState(repo, s => gone.reduce<State>((state, c) => withoutListed(c.onThisMachine ? withoutName(state, c.command) : state, c.command), { ...s, lastTick: decided }), wiring.git)
+    const written = await updateState(repo, settings, s => gone.reduce<State>((state, c) => withoutListed(c.onThisMachine ? withoutName(state, c.command) : state, c.command), { ...s, lastTick: decided }), wiring.git)
     // What is answered and logged is the record as written.
     record = written.lastTick ?? decided
   }
@@ -193,12 +195,13 @@ export async function tickProject(repo: string, wiring: Wiring = {}): Promise<Ti
  * switched on are kept running.
  */
 async function glanceProject(repo: string, due: (command: ScheduledCommand) => boolean, signals: Signals, wiring: Wiring): Promise<void> {
-  const schedule = await readSchedule(repo)
-  const state = await readState(repo)
+  const { plugins, settings } = wiring
+  const schedule = await readSchedule(repo, plugins)
+  const state = await readState(repo, settings)
   if (wiring.stopped?.()) return
   // With no account to go as, the check says so, each minute.
   const env = async (): Promise<Record<string, string> | undefined> => {
-    const given = await checkEnv(repo, schedule)
+    const given = await checkEnv(repo, plugins, schedule)
     return typeof given === 'string' || wiring.stopped?.() ? undefined : given
   }
   await signals.keep(state.on ? schedule.commands.flatMap(({ name, signal }) => (signal !== undefined && isSwitchedOn(state, name) ? [{ name, shell: signal }] : [])) : [], env)
@@ -207,14 +210,24 @@ async function glanceProject(repo: string, due: (command: ScheduledCommand) => b
   for (const decision of decided) if (decision.run !== undefined) wiring.log?.(`[scheduler] between ticks: ${decision.command}: ${decision.outcome}`)
 }
 
-/** `start`: the state on, and the scheduler's own process ticking until `stop`, unless this process is it. */
-export async function startScheduler(repo: string, opts: { foreground?: boolean; everyMs?: number; keepAlive?: boolean; log?: (line: string) => void } = {}): Promise<State> {
-  const state = await updateState(repo, s => ({ ...s, on: true, ...(opts.keepAlive !== undefined ? { keepAlive: opts.keepAlive } : {}) }))
-  if (state.pid !== undefined && isPidAlive(state.pid) && state.pid !== process.pid) return state
-  if (opts.foreground) {
-    await loop(repo, opts.everyMs ?? TICK_MS, opts.log ?? (() => {}))
-    return readState(repo)
-  }
+/** The state on, and whether another process of the scheduler ticks already. */
+async function switchOn(repo: string, settings: Settings | undefined, keepAlive: boolean | undefined): Promise<{ state: State; running: boolean }> {
+  const state = await updateState(repo, settings, s => ({ ...s, on: true, ...(keepAlive !== undefined ? { keepAlive } : {}) }))
+  return { state, running: state.pid !== undefined && isPidAlive(state.pid) && state.pid !== process.pid }
+}
+
+/** `start --foreground`: the state on, and this process ticking until `stop`, unless another one does. */
+export async function runScheduler(repo: string, handed: Handed, opts: { everyMs?: number; keepAlive?: boolean; log?: (line: string) => void } = {}): Promise<State> {
+  const { state, running } = await switchOn(repo, handed.settings, opts.keepAlive)
+  if (running) return state
+  await loop(repo, handed, opts.everyMs ?? TICK_MS, opts.log ?? (() => {}))
+  return readState(repo, handed.settings)
+}
+
+/** `start`: the state on, and the scheduler's own process ticking until `stop`, unless one does. */
+export async function startScheduler(repo: string, settings: Settings | undefined, opts: { keepAlive?: boolean } = {}): Promise<State> {
+  const { state, running } = await switchOn(repo, settings, opts.keepAlive)
+  if (running) return state
   const logPath = join(stateDir(repo), SCHEDULER_LOG)
   mkdirSync(stateDir(repo), { recursive: true })
   const fd = openSync(logPath, 'a')
@@ -225,7 +238,7 @@ export async function startScheduler(repo: string, opts: { foreground?: boolean;
     child.once('spawn', resolve)
     child.once('error', reject)
   })
-  return updateState(repo, s => ({ ...s, pid: child.pid!, startedAt: new Date().toISOString() }))
+  return updateState(repo, settings, s => ({ ...s, pid: child.pid!, startedAt: new Date().toISOString() }))
 }
 
 /**
@@ -236,8 +249,8 @@ export async function startScheduler(repo: string, opts: { foreground?: boolean;
  * OpenAgent that stops stops this scheduler and the next OpenAgent starts another before this
  * tick is over, and that one's pid must stay.
  */
-async function loop(repo: string, everyMs: number, log: (line: string) => void): Promise<void> {
-  await updateState(repo, s => ({ ...s, pid: process.pid, startedAt: new Date().toISOString() }))
+async function loop(repo: string, handed: Handed, everyMs: number, log: (line: string) => void): Promise<void> {
+  await updateState(repo, handed.settings, s => ({ ...s, pid: process.pid, startedAt: new Date().toISOString() }))
   let stopped = false
   let inflight: Promise<unknown> = Promise.resolve()
   // One tick waits at most: a tick that outlasts the interval (a slow pull, a check at its limit)
@@ -249,7 +262,7 @@ async function loop(repo: string, everyMs: number, log: (line: string) => void):
     inflight = inflight
       .then(() => {
         queued = false
-        return stopped ? undefined : tickProject(repo, { log, stopped: () => stopped })
+        return stopped ? undefined : tickProject(repo, { ...handed, log, stopped: () => stopped })
       })
       .catch(err => log(`[scheduler] tick failed: ${err instanceof Error ? err.message : String(err)}`))
   }
@@ -270,7 +283,7 @@ async function loop(repo: string, everyMs: number, log: (line: string) => void):
     inflight = inflight
       .then(() => {
         waiting = false
-        return stopped ? undefined : glanceProject(repo, due, signals, { log, stopped: () => stopped })
+        return stopped ? undefined : glanceProject(repo, due, signals, { ...handed, log, stopped: () => stopped })
       })
       .catch(err => log(`[scheduler] look between ticks failed: ${err instanceof Error ? err.message : String(err)}`))
   }
@@ -293,7 +306,7 @@ async function loop(repo: string, everyMs: number, log: (line: string) => void):
   await inflight
   // Written only when the state still names this process. After `stop` it does not, and a write
   // then would only put the state file back, after a clean-up may have removed it.
-  if ((await readState(repo)).pid === process.pid) await updateState(repo, s => withoutPid(s, process.pid))
+  if ((await readState(repo, handed.settings)).pid === process.pid) await updateState(repo, handed.settings, s => withoutPid(s, process.pid))
 }
 
 /**
@@ -301,8 +314,8 @@ async function loop(repo: string, everyMs: number, log: (line: string) => void):
  * With `unlessKeepAlive`, a keep-alive scheduler is left as it is and the answer says `kept`: the
  * one reader of keep-alive, meant for the line a dashboard runs when it closes.
  */
-export async function stopScheduler(repo: string, opts: { unlessKeepAlive?: boolean } = {}): Promise<State & { kept: boolean }> {
-  const state = await readState(repo)
+export async function stopScheduler(repo: string, settings: Settings | undefined, opts: { unlessKeepAlive?: boolean } = {}): Promise<State & { kept: boolean }> {
+  const state = await readState(repo, settings)
   if (opts.unlessKeepAlive && state.keepAlive) return { ...state, kept: true }
   if (state.pid !== undefined && isPidAlive(state.pid)) {
     try {
@@ -311,7 +324,7 @@ export async function stopScheduler(repo: string, opts: { unlessKeepAlive?: bool
       // Gone between the probe and the signal.
     }
   }
-  const stopped = await updateState(repo, s => {
+  const stopped = await updateState(repo, settings, s => {
     const { pid: _pid, startedAt: _startedAt, ...rest } = s
     return { ...rest, on: false }
   })
@@ -328,12 +341,11 @@ export type Status = State & { running: boolean; schedule: StatusCommand[]; unre
  * `status`: the state, whether its process is alive, and the schedule read now, each command with
  * its last run off the run records. Read from the files and the records, not off the last tick,
  * so a command saved, changed, removed or started a moment ago is listed as it stands, also where
- * no scheduler is running. Records that cannot be read list no last run and stop nothing. This
- * machine's switches and paces are read from `settings` where given ({@link readState}). Each
+ * no scheduler is running. Records that cannot be read list no last run and stop nothing. Each
  * coding agent's accounts are read off their files: no account is asked anything.
  */
-export async function schedulerStatus(repo: string, git: GitRunner, settings?: Settings): Promise<Status> {
-  const [state, schedule] = await Promise.all([readState(repo, settings), readSchedule(repo)])
+export async function schedulerStatus(repo: string, { plugins, settings }: Handed, git: GitRunner): Promise<Status> {
+  const [state, schedule] = await Promise.all([readState(repo, settings), readSchedule(repo, plugins)])
   const last = await lastRuns(repo, schedule, hostname()).catch((): Record<string, LastRun> => ({}))
   const shared = (command: ScheduledCommand): boolean => command.editable === true && command.text === undefined
   // Where a run's checkout starts is asked once, and only where a shared automation is listed.

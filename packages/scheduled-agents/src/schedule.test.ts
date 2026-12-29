@@ -1,5 +1,6 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
+import { fakePlugins } from '@openagt/plugins/testing'
 import { test } from 'node:test'
 import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -153,7 +154,7 @@ test("the schedule is read from both folders a coding agent reads skills from, e
     await writeFile(join(repo, dir, name, 'SKILL.md'), skill(name, frontMatter))
   }
   try {
-    assert.deepEqual(await readSchedule(repo), { commands: [], unreadable: [] }, 'no skills folder, nothing scheduled')
+    assert.deepEqual(await readSchedule(repo, fakePlugins()), { commands: [], unreadable: [] }, 'no skills folder, nothing scheduled')
 
     await write('.agents/skills', 'work-queue', 'schedule:\n  when: npx queue\n')
     await write('.agents/skills', 'update-tickets', 'schedule:\n  every: 15m\n')
@@ -176,7 +177,7 @@ test("the schedule is read from both folders a coding agent reads skills from, e
     await mkdir(join(repo, '.claude', 'skills', 'empty'))
     await writeFile(join(repo, '.claude', 'skills', 'README.md'), 'schedule:\n  every: 1h\n')
 
-    assert.deepEqual(await readSchedule(repo), {
+    assert.deepEqual(await readSchedule(repo, fakePlugins()), {
       commands: [
         { name: 'archive', every: parseInterval('2d')!, cap: 1, dir: AGENTS, dirs: [AGENTS] },
         { name: 'plan-tickets', every: parseInterval('6h')!, cap: 1, dir: CLAUDE, dirs: [CLAUDE] },
@@ -192,7 +193,7 @@ test("the schedule is read from both folders a coding agent reads skills from, e
     await mkdir(join(repo, '.agents', 'skills', 'plan-tickets'))
     await symlink(join('..', '..', '..', '.claude', 'skills', 'plan-tickets', 'SKILL.md'), join(repo, '.agents', 'skills', 'plan-tickets', 'SKILL.md'))
     await mkdir(join(repo, '.claude', 'skills', 'archive', 'SKILL.md'), { recursive: true })
-    assert.deepEqual((await readSchedule(repo)).commands.filter(c => c.name === 'plan-tickets' || c.name === 'archive').map(c => [c.name, c.dir, c.dirs]), [['archive', AGENTS, [AGENTS]], ['plan-tickets', CLAUDE, [CLAUDE, AGENTS]]])
+    assert.deepEqual((await readSchedule(repo, fakePlugins())).commands.filter(c => c.name === 'plan-tickets' || c.name === 'archive').map(c => [c.name, c.dir, c.dirs]), [['archive', AGENTS, [AGENTS]], ['plan-tickets', CLAUDE, [CLAUDE, AGENTS]]])
   } finally {
     await rm(repo, { recursive: true, force: true })
   }
@@ -214,13 +215,13 @@ test("the skills the plugins on in the project give its runs schedule commands t
       { name: 'tickets', dir: await write(packages, 'tickets', ''), plugin: 'tickets', commands: ['/pkgs/tickets/bin', '/pkgs/queue/bin'] },
       { name: 'gone', dir: join(packages, 'gone'), plugin: 'gone' },
     ]
-    const plugins = async (at: string) => {
+    const readSkills = async (at: string) => {
       assert.equal(at, repo, "asked of the project's folder")
       return { skills, unreadable: [{ skill: "the browser plugin's skills", reason: 'no skills today' }] }
     }
     // The project's own copy of update-tickets is the project's.
     await write(join(repo, CLAUDE), 'update-tickets', 'schedule:\n  every: 1h\n')
-    assert.deepEqual(await readSchedule(repo, plugins), {
+    assert.deepEqual(await readSchedule(repo, fakePlugins(), readSkills), {
       commands: [
         { name: 'update-tickets', every: parseInterval('1h')!, cap: 1, dir: CLAUDE, dirs: [CLAUDE] },
         { name: 'work-queue', when: 'npx queue', cap: 1, dir: CLAUDE, dirs: [CLAUDE, AGENTS], plugin: 'queue' },
@@ -228,12 +229,12 @@ test("the skills the plugins on in the project give its runs schedule commands t
       unreadable: [{ skill: "the browser plugin's skills", reason: 'no skills today' }],
       commandDirs: ['/pkgs/queue/bin', '/pkgs/tickets/bin'],
     })
-    const queue = (await readSchedule(repo, plugins)).commands.find(c => c.name === 'work-queue')!
+    const queue = (await readSchedule(repo, fakePlugins(), readSkills)).commands.find(c => c.name === 'work-queue')!
     assert.deepEqual(ableAgents(queue), AGENT_NAMES, 'linked into the checkout of a run on either agent')
     // An automation kept on this machine named like a plugin's skill: neither is listed, and the line says whose the name is.
     await mkdir(join(repo, OWN_AUTOMATIONS_DIR), { recursive: true })
     await writeFile(join(repo, OWN_AUTOMATIONS_DIR, 'work-queue.md'), skill('work-queue', 'schedule:\n  every: 1d\n'))
-    const clashed = await readSchedule(repo, plugins)
+    const clashed = await readSchedule(repo, fakePlugins(), readSkills)
     assert.deepEqual(clashed.commands.map(c => c.name), ['update-tickets'])
     assert.match(clashed.unreadable.find(u => u.own)!.reason, /^the queue plugin's skill has this name too, so neither is listed/)
   } finally {
@@ -304,7 +305,7 @@ test("the automations a person keeps on this machine are read after the skills, 
     await writeFile(join(own, 'Loud Name.md'), '---\nschedule:\n  every: 1h\n---\nx\n')
     await mkdir(join(own, 'a-folder.md'))
     await symlink('nowhere.md', join(own, 'dangling.md'))
-    const schedule = await readSchedule(repo)
+    const schedule = await readSchedule(repo, fakePlugins())
     // Two of them read as the tool writes one, their description a line behind, and are marked as the tool's to save again; the one whose check is written another way is not.
     assert.deepEqual(schedule.commands, [
       { name: 'update-tickets', every: { count: 15, unit: 'm', ms: 900_000, text: '15m' }, cap: 1, dir: '.claude/skills', dirs: ['.claude/skills'] },

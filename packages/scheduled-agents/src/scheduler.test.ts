@@ -6,9 +6,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { isPidAlive } from '@openagt/agent-driver'
 import { writeRun } from '@openagt/sessions'
-import { memorySettings } from '@openagt/plugins/testing'
-import { picksSettings } from './picks.js'
-import { checkPath, runHome, startScheduler } from './scheduler.js'
+import { fakePlugins, memorySettings } from '@openagt/plugins/testing'
+import { checkPath, runHome, runScheduler } from './scheduler.js'
 import { readState, switcherOf, updateState, withSwitchedOn } from './state.js'
 import { removeRepo, testRepo, writeSkill } from './test-repo.js'
 
@@ -17,14 +16,14 @@ test('a stop ends the scheduler after the tick in flight: ticks that outlasted t
   try {
     // An interval far shorter than a tick, as a slow pull or a check at its limit makes of the real minute.
     const ticks: number[] = []
-    const running = startScheduler(repo, { foreground: true, everyMs: 1, log: line => void (line.startsWith('[scheduler] tick') && ticks.push(Date.now())) })
+    const running = runScheduler(repo, { plugins: fakePlugins() }, { everyMs: 1, log: line => void (line.startsWith('[scheduler] tick') && ticks.push(Date.now())) })
     while (ticks.length < 3) await new Promise(resolve => setTimeout(resolve, 5))
     await new Promise(resolve => setTimeout(resolve, 300))
     const stoppedAt = Date.now()
     process.emit('SIGINT', 'SIGINT')
     await running
     assert.equal(ticks.filter(at => at > stoppedAt).length <= 1, true, `only the tick in flight ends after the stop, not ${ticks.filter(at => at > stoppedAt).length}`)
-    assert.equal((await readState(repo)).pid, undefined)
+    assert.equal((await readState(repo, undefined)).pid, undefined)
   } finally {
     await removeRepo(repo)
   }
@@ -32,9 +31,7 @@ test('a stop ends the scheduler after the tick in flight: ticks that outlasted t
 
 test("a row's signal has its check run at once, not once its check-every is over; it ends with the scheduler", async () => {
   const repo = await testRepo()
-  const { of } = picksSettings
   const settings = memorySettings()
-  picksSettings.of = async () => settings
   try {
     // The check notes that it ran; the signal prints once it did for the tick and for the first look between ticks.
     await writeSkill(repo, 'reply', `schedule:
@@ -43,9 +40,9 @@ test("a row's signal has its check run at once, not once its check-every is over
   check-every: 59s
   signal: echo $$ > ../pid; while [ "$(wc -l < ../checks 2>/dev/null || echo 0)" -lt 2 ]; do sleep 0.05; done; echo came; read -r line
 `)
-    await updateState(repo, s => withSwitchedOn(s, 'reply', new Date(), switcherOf()))
+    await updateState(repo, settings, s => withSwitchedOn(s, 'reply', new Date(), switcherOf()))
     const read = (name: string): Promise<string> => readFile(join(repo, '..', name), 'utf8').catch(() => '')
-    const running = startScheduler(repo, { foreground: true })
+    const running = runScheduler(repo, { plugins: fakePlugins(), settings })
     const by = Date.now() + 30_000
     while ((await read('checks')).split('\n').length - 1 < 3 && Date.now() < by) await new Promise(resolve => setTimeout(resolve, 20))
     process.emit('SIGINT', 'SIGINT')
@@ -56,7 +53,6 @@ test("a row's signal has its check run at once, not once its check-every is over
     while (isPidAlive(pid) && Date.now() < by) await new Promise(resolve => setTimeout(resolve, 20))
     assert.equal(isPidAlive(pid), false)
   } finally {
-    picksSettings.of = of
     await removeRepo(repo)
   }
 })
