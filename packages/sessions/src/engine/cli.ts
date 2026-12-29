@@ -10,8 +10,9 @@ import { DEFAULT_CONTEXT_CAP } from '../context-cap.js'
 import { UnknownAgent, agentNames, codingAgents } from '../agents.js'
 import { GIT_ACCOUNT_ENV, detachResume, detachRun, profileLoginFor, readyToRun, resumeProject, runProject, type SpawnedResume } from './runner.js'
 import type { RunRequest, RunResult } from './run.js'
-import { anyPick, handedDownSettings, profileNamed, runProfile, sessionPicksNamed } from './profile.js'
+import { anyPick, profileNamed, runProfile, sessionPicksNamed } from './profile.js'
 import { hasImage, hasFile } from '@openagt/agent-driver'
+import { DISTRIBUTION_ENV, loadHandedDown, type PackagePlugins, type Plugins } from '@openagt/plugins'
 import { NO_PUBLISH } from './records.js'
 import { parseWithTexts, readRunLine } from './run-line.js'
 
@@ -80,10 +81,22 @@ export function runCli(argv: string[], io: CliIo, git: GitRunner = nodeGitRunner
   return runCommandLine(argv, io, { program: 'agent-runner', usage: USAGE, commands: COMMANDS }, io, git)
 }
 
-/** `--driver`, refused as a usage error when it names no coding agent of the distribution handed down to this process. */
-async function knownAgent(driver: string | undefined): Promise<void> {
+/**
+ * The plugins this process works with: those of the distribution that started it, which hands itself down to every
+ * process it starts ({@link DISTRIBUTION_ENV}). With none handed down, the command is refused before anything is
+ * written: without its distribution's modules a run has no checkout to work in.
+ */
+async function handedDown(): Promise<Plugins> {
+  const plugins = await loadHandedDown()
+  if (plugins) return plugins
+  const line = `no distribution was handed down to this process (${DISTRIBUTION_ENV}): a run goes through the modules of the OpenAgent that starts it`
+  throw new Refused({ ok: false, reason: 'no-distribution', detail: line }, line)
+}
+
+/** `--driver`, refused as a usage error when it names no coding agent of `plugins`. */
+async function knownAgent(plugins: PackagePlugins, driver: string | undefined): Promise<void> {
   if (driver === undefined) return
-  const agents = await codingAgents()
+  const agents = await codingAgents(plugins)
   if (agents.length === 0) throw new UsageError(new UnknownAgent(driver, agents).message)
   if (!agents.some(agent => agent.id === driver)) throw new UsageError(`unknown driver "${driver}"; the drivers are ${agentNames(agents)}`)
 }
@@ -93,7 +106,6 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
     const { positionals, values, publish, noLevel, calledBy, context, images, files, projects } = readRunLine(args)
     const repo = await project(io.cwd, git)
     const driver = values.driver
-    await knownAgent(driver)
     const missing = (await Promise.all(images.map(async name => ((await hasImage(name)) ? undefined : name)))).find(name => name !== undefined)
     if (missing !== undefined) throw new UsageError(`the image ${missing} is not kept on this computer`)
     const absent = (await Promise.all(files.map(async name => ((await hasFile(name)) ? undefined : name)))).find(name => name !== undefined)
@@ -129,12 +141,14 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
     if (caller !== undefined && values.resume !== undefined) throw new UsageError(`${CALLER_ENV} is for a new run: a run goes on for the person its record names`)
     if (anyPick(picks) && values.resume !== undefined) throw new UsageError(`${PLUGINS_WITHOUT_ENV}, ${PROJECT_SKILLS_ENV} and ${INSTALLED_SKILLS_ENV} are for a new run: a run continues with the picks its record names`)
     if (picks.project !== undefined && noProject) throw new UsageError(`${PROJECT_SKILLS_ENV} is for a run in a project: a session with no project has no project skills`)
+    const plugins = await handedDown()
+    await knownAgent(plugins, driver)
     // A person's run is refused before it spends a checkout when its coding agent cannot start;
     // a scheduler asks the same before it marks, and a resumed run's agent already ran once here.
     if (values.resume === undefined && values.id === undefined) {
       // The session's account, or its profile's: an account this computer cannot use stops the run here, naming it.
-      const login = gitAccount ?? (await profileLoginFor(repo, await runProfile(profile, await handedDownSettings(), io.stderr)))
-      const ready = await readyToRun(repo, driver, login !== undefined ? { login } : {})
+      const login = gitAccount ?? (await profileLoginFor(plugins, repo, await runProfile(profile, plugins.settings, io.stderr)))
+      const ready = await readyToRun(plugins, repo, driver, login !== undefined ? { login } : {})
       if (ready.problems.length > 0) throw new Refused({ ok: false, reason: 'not-ready', ...ready }, ready.problems.join(' '))
     }
 
@@ -157,7 +171,7 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
         ...(context !== undefined ? { context } : {}),
       }
       if (values.detach) return { ok: true, detached: true, ...(await detachResume(repo, resume)) }
-      return answered(await resumeProject(repo, { ...resume, log: io.stderr }))
+      return answered(await resumeProject(repo, { ...resume, log: io.stderr }, { plugins }))
     }
     // What the run is asked, the same whether it goes on in this process or in one of its own.
     const asked: RunRequest & { driver?: string } = {
@@ -197,15 +211,16 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
         ...(caller !== undefined ? { caller } : {}),
         ...(profile !== undefined ? { profile } : {}),
         log: io.stderr,
-      }),
+      }, { plugins }),
     )
   },
 
   async check(args, io, git) {
     const { values } = parseWithTexts(args, { driver: { type: 'string' } }, 0)
-    await knownAgent(values.driver)
+    const plugins = await handedDown()
+    await knownAgent(plugins, values.driver)
     const repo = await project(io.cwd, git)
-    return { ok: true, ...(await readyToRun(repo, values.driver)) }
+    return { ok: true, ...(await readyToRun(plugins, repo, values.driver)) }
   },
 }
 

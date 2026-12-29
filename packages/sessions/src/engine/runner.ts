@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url'
 import { codingAgent } from '../agents.js'
 import { findRun } from '../record-store.js'
 import { CALLER_ENV, callerEnv, readTeam, teamPath, withRoleNow, type TeamCaller } from '@openagt/team'
-import { createPlugins, DISTRIBUTION_ENV, loadHandedDown, type DistributionEntry } from '@openagt/plugins'
+import type { PackagePlugins } from '@openagt/plugins'
 import type { ContextPick, RunOptions } from '../run-options.js'
 import type { Profile } from '../profiles.js'
 import { readPersonal } from './config.js'
@@ -36,7 +36,7 @@ import { AGENT_ID_ENV } from '@openagt/git-branches'
 const BIN = fileURLToPath(new URL('../../bin/agent-runner', import.meta.url))
 
 /**
- * Whether a run on the coding agent `driver` (the distribution's first when none is named) can
+ * Whether a run on the coding agent `driver` of `plugins` (the first when none is named) can
  * start on this machine, asked before it spends a checkout: what the agent says stands in the way
  * (its CLI missing or logged out: the session would die before its first turn) and warns of. What
  * this computer's host checks before a Start (`host.ts`), and what a person's run and a scheduler's
@@ -44,13 +44,13 @@ const BIN = fileURLToPath(new URL('../../bin/agent-runner', import.meta.url))
  * runs work as there can be used, `login` when one is named: a project no module answers for runs
  * fine, and one with no account there is refused.
  */
-export async function readyToRun(repo: string, driver: string | undefined, deps: { agent?: RunAgent; gitHostEnv?: typeof gitHostEnv; login?: string; publishes?: boolean } = {}): Promise<DriverReadiness> {
-  const agent = deps.agent ?? (await codingAgent(driver))
+export async function readyToRun(plugins: PackagePlugins, repo: string, driver: string | undefined, { login, publishes }: { login?: string; publishes?: boolean } = {}): Promise<DriverReadiness> {
+  const agent = await codingAgent(plugins, driver)
   // An added account is a login runs use: the CLI's own is not needed beside it.
   const ready = await agent.ready({ personal: await readPersonal(repo, () => {}), addedAccount: agent.accounts !== undefined && hasAddedAccount(agent.accounts.list) })
-  const given = await (deps.gitHostEnv ?? gitHostEnv)(repo, deps.login)
+  const given = await gitHostEnv(plugins, repo, login)
   // A run that publishes nothing needs no account: it goes as none, unless one was named for it.
-  if (!given.ok && (deps.login !== undefined || deps.publishes !== false)) ready.problems.push(deps.login !== undefined ? cannotWorkAs(deps.login, given.error) : given.error)
+  if (!given.ok && (login !== undefined || publishes !== false)) ready.problems.push(login !== undefined ? cannotWorkAs(login, given.error) : given.error)
   return ready
 }
 
@@ -335,16 +335,15 @@ export interface ProjectRun extends RunRequest {
  * id here and marks itself. The model is the
  * one given; none given, the coding agent starts on its own default.
  */
-export async function runProject(repo: string, opts: ProjectRun, deps: Partial<Pick<RunDeps, 'modules' | 'github'>> = {}): Promise<RunResult> {
-  const modules = deps.modules ?? (await distributionModules())
+export async function runProject(repo: string, opts: ProjectRun, { plugins, github }: Pick<RunDeps, 'plugins' | 'github'>): Promise<RunResult> {
   // What the run is asked, its start, its profile and its log go on to it as they are; the rest is read here.
   const { id: given, mark, driver, gitAccount, picks = {}, caller, repos: picked, ...rest } = opts
   const id = given ?? runIdFrom(new Date().toISOString())
   const log = rest.log ?? (() => {})
-  const agent = await codingAgent(driver, modules)
+  const agent = await codingAgent(plugins, driver)
   const setup = await readPersonal(repo, log)
   // The profile the run is on, as the person's store keeps it: its options are the run's where the session picked none.
-  const profile = await runProfile(rest.profile, createPlugins(modules).settings, log)
+  const profile = await runProfile(rest.profile, plugins.settings, log)
   const accounts = accountsOn(profile, agent)
   const first = accountOn(profile, agent)
   // Kept on the run's mark from here on, as the session's own picks are: a profile changed since changes neither on a resume.
@@ -355,15 +354,15 @@ export async function runProject(repo: string, opts: ProjectRun, deps: Partial<P
   // The name is asked for first of all: the run's account at the git host is read by its first
   // step, which takes a second or more, and is nothing the small model naming the run needs.
   const naming = namedAtStart({ ...rest, marked }) ? askName(driverFor(agent, undefined, setup, accounts, caller, first), rest.prompt) : undefined
-  const asked = gitAccount ?? (await profileLoginFor(repo, profile))
+  const asked = gitAccount ?? (await profileLoginFor(plugins, repo, profile))
   return runCommand(repo, {
     ...rest,
     ...(context !== undefined ? { context } : {}),
     ...(repos.length > 0 ? { repos } : {}),
     ...(naming !== undefined ? { naming } : {}),
     id,
-    modules,
-    ...(deps.github ? { github: deps.github } : {}),
+    plugins,
+    ...(github ? { github } : {}),
     marked,
     driver: driverFor(agent, id, setup, accounts, caller, first),
     profileOptions: legOptions(profile),
@@ -384,11 +383,11 @@ export async function runProject(repo: string, opts: ProjectRun, deps: Partial<P
 export async function resumeProject(
   repo: string,
   opts: SpawnedResume & { log?: (line: string) => void },
-  deps: { driverFor?: typeof driverFor } & Partial<Pick<RunDeps, 'modules' | 'github'>> = {},
+  deps: { driverFor?: typeof driverFor } & Pick<RunDeps, 'plugins' | 'github'>,
 ): Promise<RunResult> {
-  const modules = deps.modules ?? (await distributionModules())
+  const { plugins } = deps
   const card = await findRun(repo, opts.id)
-  const agent = await codingAgent(card?.driver, modules)
+  const agent = await codingAgent(plugins, card?.driver)
   const log = opts.log ?? (() => {})
   const setup = await readPersonal(repo, log)
   const previous = card ? runnerMark(card) : undefined
@@ -396,13 +395,13 @@ export async function resumeProject(
   const startedFor = previous?.startedFor && withRoleNow(await readTeam(teamPath(process.env)), previous.startedFor)
   if (startedFor) Object.assign(process.env, callerEnv(startedFor))
   // The profile the record names, as it stands now: its accounts on this computer. The session's picks are the record's (`run.ts` optionsOf).
-  const profile = await runProfile(previous?.profile, createPlugins(modules).settings, log)
+  const profile = await runProfile(previous?.profile, plugins.settings, log)
   const accounts = accountsOn(profile, agent)
   // It goes on with the account it was on, else the one its profile starts on.
   const first = card?.account ?? accountOn(profile, agent)
   return resumeRun(repo, {
     id: opts.id,
-    modules,
+    plugins,
     ...(deps.github ? { github: deps.github } : {}),
     ...(opts.text !== undefined ? { text: opts.text } : {}),
     ...(opts.inbox ? { inbox: true as const } : {}),
@@ -423,18 +422,6 @@ export async function resumeProject(
   })
 }
 
-/**
- * The modules a run of this process goes through: those of the distribution that started it, which
- * hands itself down to every process it starts (`@openagt/plugins`' {@link DISTRIBUTION_ENV}). A run
- * started with none handed down is refused before anything is written: without its distribution's
- * modules a run has no checkout to work in.
- */
-async function distributionModules(): Promise<DistributionEntry[]> {
-  const modules = await loadHandedDown(process.env)
-  if (!modules) throw new Error(`no distribution was handed down to this process (${DISTRIBUTION_ENV}): a run goes through the modules of the OpenAgent that starts it`)
-  return modules
-}
-
 /** The account a run starts on, by name, when whoever started it picked one: a scheduler's pick, or the one picked for the session beside the message box. */
 export const ACCOUNT_ENV = 'OPENAGENT_ACCOUNT'
 
@@ -452,10 +439,10 @@ export const GIT_ACCOUNT_ENV = 'OPENAGENT_GIT_ACCOUNT'
  * refused. (A pick made for the session is another matter: it was made among the host's accounts,
  * and is asked for as it is.)
  */
-export async function profileLoginFor(repo: string, profile: Pick<Profile, 'options'>): Promise<string | undefined> {
+export async function profileLoginFor(plugins: PackagePlugins, repo: string, profile: Pick<Profile, 'options'>): Promise<string | undefined> {
   const account = profile.options.github?.account
   if (account === undefined) return undefined
-  return (await hasGitHost(repo)) ? account : undefined
+  return (await hasGitHost(plugins, repo)) ? account : undefined
 }
 
 /**

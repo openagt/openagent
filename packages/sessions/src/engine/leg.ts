@@ -5,7 +5,7 @@ import type { RecordDeps } from '../record-store.js'
 import { nodeGitRunner } from '@openagt/git-branches'
 import type { GithubRunDeps } from '@openagt/github'
 import type { GitRunner } from '@openagt/git'
-import type { DistributionEntry } from '@openagt/plugins'
+import type { Plugins } from '@openagt/plugins'
 import type { RunContext } from '../plugin.js'
 import type { RunnerMark } from './records.js'
 import type { AskedName } from './title.js'
@@ -17,8 +17,8 @@ import type { AskedName } from './title.js'
  */
 export interface RunDeps {
   driver: Driver
-  /** The modules of the run's distribution: the skills they give it, and what they do in it (`SessionPlugin`). */
-  modules: readonly DistributionEntry[]
+  /** The modules of the run's distribution, and their settings: the skills they give it, and what they do in it (`SessionPlugin`). */
+  plugins: Plugins
   host?: string
   pid?: number
   /** Whether a pid is a live process here: what the run's lock asks of its holder. */

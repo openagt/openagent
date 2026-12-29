@@ -1,5 +1,6 @@
 import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
+import { fakePlugins } from '@openagt/plugins/testing'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -42,7 +43,7 @@ test('a session at work, as the version before an update left its files, is foun
 
     assert.deepEqual(await runsAlive(repo), [ID], 'its process is known')
     const resumed: string[] = []
-    const host = localHost({ host: 'this-box', spawnResume: async (_repo, run) => void resumed.push(run.id) as never })
+    const host = localHost({ plugins: fakePlugins(), host: 'this-box', spawnResume: async (_repo, run) => void resumed.push(run.id) as never })
     const project = { id: 'project', name: 'project', dir: repo }
     const listed = (await host.list(project)).map(run => ({ id: run.id, status: run.status, gone: run.gone }))
     assert.deepEqual(listed, [{ id: ID, status: 'working', gone: undefined }])
@@ -52,7 +53,7 @@ test('a session at work, as the version before an update left its files, is foun
     assert.deepEqual(inbox, [{ kind: 'message', text: 'Also update the docs.' }], 'where its process reads its messages, as it reads them')
     assert.deepEqual(resumed, [], 'no second agent is started beside it')
 
-    assert.deepEqual(await sweep(repo, { host: 'this-box', isAlive: pid => pid === PID }), { recorded: [], reclaimed: [], kept: [] })
+    assert.deepEqual(await sweep(repo, { plugins: fakePlugins(), host: 'this-box', isAlive: pid => pid === PID }), { recorded: [], reclaimed: [], kept: [] })
   } finally {
     await removeRepo(repo)
   }

@@ -1,7 +1,7 @@
 import { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV } from './names.js'
 import { isSkillName, type SkillsOptions } from '@openagt/skills'
 import { DEFAULT_PROFILE, isProfileId, profileOf, type Profile } from '../profiles.js'
-import { DISTRIBUTION_ENV, MODULE_NAME, createPlugins, loadHandedDown, type Settings } from '@openagt/plugins'
+import { MODULE_NAME, type Settings } from '@openagt/plugins'
 import { PROFILES } from '../profiles-setting.js'
 import { profileOptions } from '../profile-options.js'
 
@@ -32,28 +32,6 @@ export async function runProfile(id: string | undefined, settings: Settings, log
   const { github: _github, ...options } = profileOptions(saved, profile.id)
   const account = profile.id === DEFAULT_PROFILE ? undefined : profile.options.github?.account
   return { ...profile, options: { ...options, ...(account !== undefined ? { github: { account } } : {}) } }
-}
-
-/** The settings of the distribution handed down to this process, as read last, by the file they were read off. */
-let read: { file: string; settings: Promise<Settings> } | undefined
-
-/**
- * The settings of the distribution handed down to this process, which the person's profiles are
- * read through, read once for each distribution file: its modules were found and loaded again at
- * every call, a thousand file calls of each page's first batch. With none handed down, none to
- * read, and a run is on Default.
- */
-export function handedDownSettings(env: NodeJS.ProcessEnv = process.env): Promise<Settings> {
-  const file = env[DISTRIBUTION_ENV] ?? ''
-  if (read?.file !== file) {
-    const settings = loadHandedDown(env).then(modules => createPlugins(modules ?? []).settings)
-    // A distribution that did not load is read again at the next call, not kept as its answer.
-    settings.catch(() => {
-      if (read?.settings === settings) read = undefined
-    })
-    read = { file, settings }
-  }
-  return read.settings
 }
 
 /** Which of the project's own skills a run gets: every one, none, or the ones named; its profile's when absent. */

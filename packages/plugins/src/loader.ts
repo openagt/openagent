@@ -64,6 +64,8 @@ export interface Plugins {
   module(name: string): ModuleDefinition | undefined
   /** The module the distribution's package `name` is the Node part of; none for a package without one. */
   ofPackage(name: string): ModuleDefinition | undefined
+  /** The package the module `name` is the Node part of; none for a module the distribution lists by itself. */
+  packageOf(name: string): string | undefined
   /** Whether a module is on: always for a core module; for a plugin, its Enabled row, in `project` for one kept per project. */
   enabled(name: string, project?: ProjectRef): Promise<boolean>
   /**
@@ -127,6 +129,7 @@ export function createPlugins(entries: readonly DistributionEntry[], opts: LoadO
     settings,
     module: name => byName.get(name),
     ofPackage: name => byPackage.get(name),
+    packageOf: name => entries.find(entry => entry.module.name === name)?.package,
     enabled,
     async on<Gives>(project?: ProjectRef, options?: RunPlugins) {
       const rows = settingsIn(readingOnce(store))
@@ -226,11 +229,11 @@ export async function loadDistribution(items: readonly DistributionItem[], load:
 export const DISTRIBUTION_ENV = 'OPENAGENT_DISTRIBUTION'
 
 /**
- * The modules of the distribution handed down in `env` ({@link DISTRIBUTION_ENV}), each package
- * resolved from the distribution file's own place, as the distribution resolves it; none when
- * none was handed down. A package whose `exports` has no `./module` has no Node part.
+ * The distribution handed down in `env` ({@link DISTRIBUTION_ENV}), loaded: what a process does once, as it starts,
+ * and hands to all that needs the plugins (#3194). Each package is resolved from the distribution file's own place, as
+ * the distribution resolves it; one whose `exports` has no `./module` has no Node part. None when none was handed down.
  */
-export async function loadHandedDown(env: NodeJS.ProcessEnv = process.env): Promise<DistributionEntry[] | undefined> {
+export async function loadHandedDown(env: NodeJS.ProcessEnv = process.env, opts: LoadOptions = {}): Promise<Plugins | undefined> {
   const file = env[DISTRIBUTION_ENV]
   if (!file) return undefined
   const items = await distributionItems(file)
@@ -241,7 +244,7 @@ export async function loadHandedDown(env: NodeJS.ProcessEnv = process.env): Prom
     if (typeof exports === 'object' && exports !== null && Object.hasOwn(exports, './module')) withModule.add(item.package)
   }
   const require = createRequire(file)
-  return loadModules(items, specifier => import(pathToFileURL(require.resolve(specifier)).href), name => withModule.has(name))
+  return createPlugins(await loadModules(items, specifier => import(pathToFileURL(require.resolve(specifier)).href), name => withModule.has(name)), opts)
 }
 
 /** What the distribution file at `file` lists: its default export. Throws for a file that exports no list. */

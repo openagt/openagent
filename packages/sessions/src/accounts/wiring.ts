@@ -1,5 +1,6 @@
 import { codingAgents } from '../agents.js'
 import type { AgentLogins } from '@openagt/agent-driver'
+import type { PackagePlugins } from '@openagt/plugins'
 import { accountsPath } from './accounts.js'
 import { addingPath, startAddingProcess } from './adding.js'
 
@@ -10,7 +11,7 @@ import { addingPath, startAddingProcess } from './adding.js'
 
 /** What adding, removing and reading the accounts reach for, swapped in tests. */
 export interface LoginWiring {
-  /** The coding agents' accounts, one for each list: those of the distribution handed down to this process. */
+  /** The coding agents' accounts, one for each list. */
   logins: () => Promise<readonly AgentLogins[]>
   /** Where a list's accounts are. */
   path: (list: string) => string
@@ -31,17 +32,17 @@ export interface LoginWiring {
   stopAdding: (pid: number) => void
 }
 
-/** The coding agents' accounts, one for each list, the first agent's where two name one. */
-export async function agentLogins(env: NodeJS.ProcessEnv = process.env): Promise<AgentLogins[]> {
+/** The accounts of the coding agents of `plugins`, one for each list, the first agent's where two name one. */
+async function agentLogins(plugins: PackagePlugins): Promise<AgentLogins[]> {
   const logins: AgentLogins[] = []
-  for (const agent of await codingAgents(undefined, env)) if (agent.accounts && !logins.some(one => one.list === agent.accounts!.list)) logins.push(agent.accounts)
+  for (const agent of await codingAgents(plugins)) if (agent.accounts && !logins.some(one => one.list === agent.accounts!.list)) logins.push(agent.accounts)
   return logins
 }
 
-/** The logins of the user `env` is. */
-export function loginWiring(env: NodeJS.ProcessEnv = process.env): LoginWiring {
+/** The logins of the user `env` is, on the coding agents of `plugins`. */
+export function loginWiring(plugins: PackagePlugins, env: NodeJS.ProcessEnv = process.env): LoginWiring {
   return {
-    logins: () => agentLogins(env),
+    logins: () => agentLogins(plugins),
     path: list => accountsPath(list, env),
     now: Date.now,
     env,

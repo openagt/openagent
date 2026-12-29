@@ -1,5 +1,6 @@
 import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
+import { fakePlugins } from '@openagt/plugins/testing'
 import { test } from 'node:test'
 import { access, mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -17,7 +18,8 @@ import { runCommand } from './run.js'
 import { ACCOUNT_ENV, GIT_ACCOUNT_ENV, detachResume, detachRun, driverFor, readyToRun, resumeArgs, resumeProject, runArgs, runProject, startResume, startRun } from './runner.js'
 import { lockHolder, runStderrPath } from './run-lock.js'
 import { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV } from './names.js'
-import { handDownAgents, removeRepo, testRepo } from './test-repo.js'
+import { removeRepo, testRepo } from './test-repo.js'
+import type { AccountAccess, GitBranchesPlugin } from '@openagt/git-branches/plugin'
 import { fakeGithub, testAgent, testRun } from './run-test-support.js'
 import { NAME_FILE_ENV, TITLE_SYSTEM } from './title.js'
 import type { RunContext, SessionPlugin } from '../plugin.js'
@@ -354,21 +356,21 @@ test("ready to run: what the run's coding agent says, asked with this machine's 
   const repo = await testRepo()
   const config = process.env['XDG_CONFIG_HOME']
   process.env['XDG_CONFIG_HOME'] = join(repo, 'config')
-  const gitHostEnv = async () => ({ ok: true as const, env: {} })
   try {
     const loggedOut = { problems: ['`claude` is logged out: run `claude auth login`'], warnings: [] }
     const claude = testAgent('claude-code', { accounts: 'claude', ready: asked => (asked.addedAccount ? { problems: [], warnings: [], ownLoggedOut: true } : loggedOut) })
     const codex = testAgent('codex', { accounts: 'codex' })
-    assert.deepEqual(await readyToRun(repo, 'claude-code', { agent: claude, gitHostEnv }), loggedOut)
+    const plugins = fakePlugins<SessionPlugin>({ sessions: { agents: [claude, codex] } })
+    assert.deepEqual(await readyToRun(plugins, repo, 'claude-code'), loggedOut)
     addAccount('Dani', 'sk-ant-oat01-dani', accountsPath('claude'))
-    assert.deepEqual(await readyToRun(repo, 'claude-code', { agent: claude, gitHostEnv }), { problems: [], warnings: [], ownLoggedOut: true })
-    await readyToRun(repo, 'codex', { agent: codex, gitHostEnv })
+    assert.deepEqual(await readyToRun(plugins, repo, 'claude-code'), { problems: [], warnings: [], ownLoggedOut: true })
+    await readyToRun(plugins, repo, 'codex')
     assert.deepEqual(claude.asked.map(asked => asked.addedAccount), [false, true])
     assert.deepEqual(codex.asked.map(asked => asked.addedAccount), [false], "each agent's own list: a Claude account is none of Codex's")
     assert.deepEqual(claude.asked[0]?.personal, { memory: true, connectors: true, skills: true }, "no config on this machine: the person's own setup")
     await mkdir(join(repo, '.agent-runner'), { recursive: true })
     await writeFile(join(repo, '.agent-runner', 'config.yml'), 'personal:\n  skills: off\n')
-    await readyToRun(repo, 'codex', { agent: codex, gitHostEnv })
+    await readyToRun(plugins, repo, 'codex')
     assert.equal(codex.asked[1]?.personal.skills, false, "this machine's config turns a part off")
   } finally {
     if (config === undefined) delete process.env['XDG_CONFIG_HOME']
@@ -379,11 +381,10 @@ test("ready to run: what the run's coding agent says, asked with this machine's 
 
 test('ready to run on a coding agent the distribution does not have is refused, naming the ones it has', async () => {
   const repo = await testRepo()
-  const handBack = await handDownAgents(repo)
   try {
-    await assert.rejects(readyToRun(repo, 'cursor'), /No coding agent is named cursor: the coding agents are claude-code and codex\./)
+    const plugins = fakePlugins<SessionPlugin>({ sessions: { agents: [testAgent('claude-code'), testAgent('codex')] } })
+    await assert.rejects(readyToRun(plugins, repo, 'cursor'), /No coding agent is named cursor: the coding agents are claude-code and codex\./)
   } finally {
-    handBack()
     await removeRepo(repo)
   }
 })
@@ -393,22 +394,23 @@ test('ready to run: the computer\u2019s account at the git host, or the one pick
   try {
     const agent = testAgent('claude-code', { accounts: 'claude' })
     const asked: (string | undefined)[] = []
-    const gitHostEnv = async (_repo: string, user?: string) => {
+    const on = (runAs: NonNullable<AccountAccess['runAs']>) => fakePlugins<SessionPlugin & GitBranchesPlugin>({ sessions: { agents: [agent] }, 'git-branches': { accounts: { runAs } } })
+    const plugins = on(async (_dir, user) => {
       asked.push(user)
-      return user === 'stranger' ? { ok: false as const, error: 'gh knows no account stranger' } : { ok: true as const, env: { GH_TOKEN: `tok-${user ?? 'computer'}` }, login: user ?? 'computer-login' }
-    }
-    assert.deepEqual(await readyToRun(repo, 'claude-code', { agent, gitHostEnv }), { problems: [], warnings: [] })
+      return user === 'stranger' ? { ok: false, error: 'gh knows no account stranger' } : { ok: true, env: { GH_TOKEN: `tok-${user ?? 'computer'}` }, login: user ?? 'computer-login' }
+    })
+    assert.deepEqual(await readyToRun(plugins, repo, 'claude-code'), { problems: [], warnings: [] })
     assert.deepEqual(asked, [undefined], 'no account named: the computer\u2019s is asked for')
     // OpenAgent has no account there: refused, in the git host's words, never the person's own login.
-    const none = async () => ({ ok: false as const, error: "OpenAgent has no GitHub account: add one in OpenAgent's Settings › Accounts" })
-    assert.deepEqual((await readyToRun(repo, 'claude-code', { agent, gitHostEnv: none })).problems, ["OpenAgent has no GitHub account: add one in OpenAgent's Settings › Accounts"])
+    const none = on(async () => ({ ok: false, error: "OpenAgent has no GitHub account: add one in OpenAgent's Settings › Accounts" }))
+    assert.deepEqual((await readyToRun(none, repo, 'claude-code')).problems, ["OpenAgent has no GitHub account: add one in OpenAgent's Settings › Accounts"])
 
     // The account picked for this session: asked for by its login.
-    assert.deepEqual(await readyToRun(repo, 'claude-code', { agent, gitHostEnv, login: 'octo-agent' }), { problems: [], warnings: [] })
+    assert.deepEqual(await readyToRun(plugins, repo, 'claude-code', { login: 'octo-agent' }), { problems: [], warnings: [] })
     assert.deepEqual(asked, [undefined, 'octo-agent'])
 
     // One this computer cannot use stops the run, naming it.
-    const out = await readyToRun(repo, 'claude-code', { agent, gitHostEnv, login: 'stranger' })
+    const out = await readyToRun(plugins, repo, 'claude-code', { login: 'stranger' })
     assert.match(out.problems[0]!, /works as @stranger at the git host.*gh knows no account stranger/)
   } finally {
     await removeRepo(repo)

@@ -18,27 +18,6 @@ export const git = nodeGitRunner()
 let handedDown = 0
 
 /**
- * Hand down to this process a distribution of the packages in `packages`, by name, each the folder
- * given, installed under `dir`'s `node_modules`: as OpenAgent hands its own down to a run's
- * process. Answers what hands back the distribution handed down before.
- */
-export async function handDownDistribution(dir: string, packages: Record<string, string>): Promise<() => void> {
-  for (const [name, from] of Object.entries(packages)) {
-    const at = join(dir, 'node_modules', name)
-    await mkdir(dirname(at), { recursive: true })
-    await symlink(from, at)
-  }
-  const file = join(dir, `distribution-${++handedDown}.mjs`)
-  await writeFile(file, `export default ${JSON.stringify(Object.keys(packages).map(name => ({ package: name })))}\n`)
-  const before = process.env[DISTRIBUTION_ENV]
-  process.env[DISTRIBUTION_ENV] = file
-  return () => {
-    if (before === undefined) delete process.env[DISTRIBUTION_ENV]
-    else process.env[DISTRIBUTION_ENV] = before
-  }
-}
-
-/**
  * Hand down to this process a distribution whose one module brings coding agents of Claude Code's
  * id and Codex's, ready and never run: what a command that names a coding agent reads them from.
  * Answers what hands back the distribution handed down before.
