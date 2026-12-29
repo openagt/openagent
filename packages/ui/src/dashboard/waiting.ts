@@ -2,7 +2,7 @@ import type { ProjectRef } from '@openagt/plugins'
 import type { App, Attention } from '../app.js'
 import type { ProjectSummary, ProjectionRead } from './projects.js'
 import { waitingKey } from './keys.js'
-import { distributionApp, projectRefAt } from '../distribution-app.js'
+import { projectRefAt } from '../distribution-app.js'
 import { SESSIONS_ID } from '../project-address.js'
 
 // Pure identity + diff, in the leaf `keys.ts` so the dashboard shares them rather than copying.
@@ -26,12 +26,6 @@ export interface Waiting extends Attention {
   under?: string[]
 }
 
-/** Injectable seam so {@link buildWaiting} is unit-testable off disk. */
-export interface WaitingDeps {
-  /** The modules whose `ui.attention` and `ui.runs` are asked (default the distribution's). */
-  app?: () => Promise<Pick<App, 'attention' | 'runs'>>
-}
-
 /**
  * What waits on the person in every registered project, and in the runs with no project, newest first. Forgiving: a project whose
  * sources cannot be read simply contributes nothing.
@@ -41,10 +35,9 @@ export interface WaitingDeps {
  * whole backlog announce itself as new the moment it came back. The lists ignore this; the
  * notification watcher is the caller that cannot.
  */
-export async function buildWaiting(projects: ProjectSummary[], deps: WaitingDeps = {}): Promise<ProjectionRead<Waiting>> {
+export async function buildWaiting(projects: ProjectSummary[], app: Pick<App, 'attention' | 'runs'>): Promise<ProjectionRead<Waiting>> {
   // Every project at once, and each one's sources at once: what a module reads may be a git host's,
   // and asking them one project after the other kept the list waiting seconds.
-  const app = await (deps.app ?? distributionApp)()
   const read = await Promise.all([...projects, undefined].map(project => waitingIn(project, app)))
   const items = read.flatMap(project => project.items)
   const whole = read.flatMap(project => (project.whole ? [project.id] : []))

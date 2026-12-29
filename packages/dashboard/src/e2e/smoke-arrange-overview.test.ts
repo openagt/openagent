@@ -13,15 +13,27 @@ const ids = (page: Page) => page.evaluate<string[]>(`[...document.querySelectorA
 /** How far down the page's cards are scrolled: where the first one stands. */
 const firstTop = (page: Page) => page.evaluate<number>(`document.querySelector('[data-card]').getBoundingClientRect().top`)
 
-/** Pick up the card at `at` by its handle. */
+/**
+ * Pick up the card at `at` by its handle. What a card shows may come late and move the ones under it
+ * between the look at the handle and the press on it: a press that picked nothing up is made again.
+ */
 async function pickUp(page: Page, at: number): Promise<void> {
   const handle = page.locator('[data-card]').nth(at).getByRole('button', { name: /: arrow keys$/ })
-  await handle.scrollIntoViewIfNeeded()
-  const box = await handle.boundingBox()
-  assert.ok(box)
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
-  await page.mouse.down()
-  await page.mouse.move(box.x + box.width / 2 + 10, box.y + box.height / 2 + 10, { steps: 3 })
+  // A card picked up is dimmed where it stood.
+  const picked = () => page.evaluate<boolean>(`document.querySelectorAll('[data-card]')[${at}].classList.contains('opacity-40')`)
+  for (let tries = 0; tries < 5; tries++) {
+    await handle.hover()
+    const box = await handle.boundingBox()
+    assert.ok(box)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width / 2 + 10, box.y + box.height / 2 + 10, { steps: 3 })
+    for (let looks = 0; looks < 10; looks++) {
+      if (await picked()) return
+      await page.waitForTimeout(50)
+    }
+    await page.mouse.up()
+  }
+  assert.fail('the card was not picked up')
 }
 
 test('a card of the Overview is dropped from anywhere on the page, and the page scrolls well before its edge', needsChrome, async () => {

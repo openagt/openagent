@@ -1,12 +1,12 @@
-import { readRows, type AgentMeta, type LocalSessions } from '@openagt/sessions'
+import type { LocalSessions } from '@openagt/sessions'
 import { SESSIONS_ID } from '../project-address.js'
 import { defaultProjectsProvider, type ProjectsProvider } from '../dashboard/projects.js'
-import type { RunsWatch } from '../dashboard/runs-watch.js'
+import type { App } from '../app.js'
 import type { PreferencesStore } from '../registry.js'
 import type { Updater } from '../update/updater.js'
 import type { ProjectStateReader } from '../project-state.js'
 import type { StartedInResult } from '../dashboard/types.js'
-import type { Plugins, ProjectRef } from '@openagt/plugins'
+import type { ProjectRef } from '@openagt/plugins'
 
 /** Wired by the daemon so `sendStartedAgain` can find or add the project a second `openagent` was started in. */
 export type StartedInHandler = (folder: string) => StartedInResult | undefined | Promise<StartedInResult | undefined>
@@ -22,12 +22,10 @@ export type StartedInHandler = (folder: string) => StartedInResult | undefined |
  */
 export interface DashboardContext {
   startedIn: StartedInHandler
-  /** The app's modules: what they read of pull requests marks the rows of sessions. */
-  plugins: Plugins
+  /** The app, as its modules take part in it. */
+  app: App
   /** This computer's sessions, as the dashboard reads them. */
   sessions: LocalSessions
-  /** Those sessions, watched for the pages that list them. */
-  runsWatch: RunsWatch
   /** The user-preferences store (#410), over the registry file. */
   preferences: PreferencesStore
   /** OpenAgent's own update (#2452), from GitHub main or npm's releases as it is installed; null when it runs with no distribution. */
@@ -71,9 +69,4 @@ export async function resolveAgentPath({ sessions }: Pick<DashboardContext, 'ses
   if (!at) return cwd
   const [run] = await sessions.list(at.project, { ids: [agentId] }).catch(() => [])
   return run?.checkout ?? cwd
-}
-
-/** A listed project's runs, or with none the sessions with no project. */
-export function contextRuns({ sessions }: Pick<DashboardContext, 'sessions'>, project: { id: string; name: string; path: string } | undefined): Promise<AgentMeta[]> {
-  return readRows(sessions, project ? { id: project.id, name: project.name, dir: project.path } : undefined)
 }

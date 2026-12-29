@@ -21,6 +21,10 @@ export interface UiPlugin {
     runs?: AppRuns
     /** Where something of it works now. */
     working?: AppWorking
+    /** What it watches while a page is open. */
+    watching?: AppWatching
+    /** When a project was last active, as it knows. */
+    lastActive?: AppLastActive
     /** The addresses it answers. */
     routes?: readonly AppRoute[]
     /** The words it adds to the `openagent` command. */
@@ -45,7 +49,15 @@ export interface AppContext {
   readonly url?: string
   /** The modules on, for a package to call the functions they give it. */
   readonly plugins: Plugins
+  /** Say what changed: every page open reads it again at once, and no answer read before it stands in for a fresh one. */
+  changed(change: AppChange): void
 }
+
+/**
+ * What changed that pages show: the runs of a project, by its id (`SESSIONS_ID` for those with none), or how a
+ * pull request stands (opened, merged, closed), which the rows of the runs and a run's own page show.
+ */
+export type AppChange = { kind: 'runs'; projectId: string } | { kind: 'prs' }
 
 /** How the app stops. */
 export interface AppStopping {
@@ -200,6 +212,21 @@ export type AppRuns = (project: ProjectRef | undefined, app: AppContext) => Prom
  * marks each on the rail, and itself while there is one.
  */
 export type AppWorking = (app: AppContext) => string[] | Promise<string[]>
+
+/**
+ * A page is open: watch what changes with nobody telling the module, and say it (`AppContext.changed`),
+ * until stopped as the last page closes. A plugin switched on while a page is open watches from the next opening on.
+ */
+export type AppWatching = (app: AppContext) => AppWatch
+
+export interface AppWatch {
+  /** A call that may have changed something was just done in the project, by its id: look there now. */
+  look(projectId: string): void
+  stop(): void
+}
+
+/** When the project was last active, ISO; none where the module knows of nothing there. */
+export type AppLastActive = (project: ProjectRef, app: AppContext) => Promise<string | undefined>
 
 /** A word a module adds to the `openagent` command: `openagent <name> …`. */
 export interface CliCommand {

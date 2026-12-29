@@ -4,7 +4,6 @@ import { projectNameOf, repositoryAddress } from '@openagt/git'
 import { sessionsHome } from '@openagt/local-data'
 import { listProjects } from '../distribution-app.js'
 import { nodeFs } from '../node-fs.js'
-import type { AgentMeta } from '@openagt/sessions'
 import type { ProjectError, ProjectNote } from '../project-state.js'
 import { SESSIONS_ID } from '../project-address.js'
 
@@ -38,7 +37,7 @@ export interface ProjectSummary {
   /** Its repository's address, origin's (`git.example.com/me/shop`), as `ProjectRef.remote` has it; none for a project with no remote. */
   remote?: string
   /**
-   * ISO timestamp of the project's newest activity: its most recent session ({@link lastActivityOf}).
+   * ISO timestamp of the project's newest activity: its most recent session, say (`ui.lastActive`).
    * Not part of the summary itself: the dashboard's project list attaches it, as it does `errors`,
    * so finding a project by its id reads none of its runs.
    */
@@ -102,20 +101,6 @@ export async function summarizeProject(record: ProjectRecord, deps: SummarizeDep
   const remote = await (deps.remote ?? (path => repositoryAddress(path)))(record.path).catch(() => undefined)
   if (remote !== undefined) summary.remote = remote
   return summary
-}
-
-/**
- * When a project was last active: its newest session's last word, none for a project with no run.
- * The sessions are the history (B3): it used to be the newest of those and the latest `LOGS.md`
- * entry, a committed re-narration of the same sessions that could only ever be older.
- */
-export function lastActivityOf(runs: readonly AgentMeta[]): string | undefined {
-  // ISO timestamps sort chronologically.
-  return runs
-    .map(run => run.updatedAt || run.startedAt)
-    .filter(Boolean)
-    .sort()
-    .at(-1)
 }
 
 /**

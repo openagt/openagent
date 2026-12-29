@@ -4,7 +4,7 @@ import type { DashboardOptions } from '../dashboard/server.js'
 import { handDownTestDistribution } from '../test-distribution.js'
 import { fakePlugins } from '@openagt/plugins/testing'
 import { fakeSessions } from '@openagt/sessions/testing'
-import { watchRuns } from '../dashboard/runs-watch.js'
+import { createApp } from '../app.js'
 
 handDownTestDistribution()
 
@@ -16,12 +16,10 @@ handDownTestDistribution()
  * the parts it cares about overridden.
  */
 export function testDashboardContext(over: Partial<DashboardContext> = {}): DashboardContext {
-  const sessions = over.sessions ?? fakeSessions()
   return {
     startedIn: () => ({ ok: false, error: 'not wired in this test' }),
-    plugins: fakePlugins(),
-    sessions,
-    runsWatch: watchRuns(sessions),
+    app: createApp(fakePlugins()),
+    sessions: fakeSessions(),
     preferences: registryPreferencesStore(),
     openAgentUpdate: null,
     projectState: async () => ({ errors: [], notes: [] }),

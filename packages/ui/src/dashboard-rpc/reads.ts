@@ -1,7 +1,6 @@
 import { buildWaiting, type Waiting } from '../dashboard/waiting.js'
 import { keptRead } from '../dashboard/kept-reads.js'
 import type { ProjectionRead } from '../dashboard/projects.js'
-import { distributionApp } from '../distribution-app.js'
 import { contextProjects, type DashboardContext } from './context.js'
 import { callerNow } from '@openagt/team'
 
@@ -12,9 +11,9 @@ import { callerNow } from '@openagt/team'
 // session's own page reads of it (its log, its live stream) is `@openagt/sessions-ui`'s.
 
 /** The projects something works in now, by id, as the modules say it (`ui.working`). */
-export function onWorking(_ctx: DashboardContext): Promise<string[]> {
+export function onWorking(ctx: DashboardContext): Promise<string[]> {
   // A page's first read: the last answer stands in while a slow one is read (kept-reads.ts).
-  return keptRead('onWorking', async () => (await distributionApp()).working())
+  return keptRead('onWorking', () => ctx.app.working())
 }
 
 /**
@@ -26,7 +25,7 @@ export function onWorking(_ctx: DashboardContext): Promise<string[]> {
  * empty because the git host was unreachable is not a baseline — taking it for one announces the whole
  * backlog the moment the git host answers.
  */
-export function onWaiting(_ctx: DashboardContext): Promise<ProjectionRead<Waiting>> {
+export function onWaiting(ctx: DashboardContext): Promise<ProjectionRead<Waiting>> {
   // A page's first read: the last answer stands in while a slow one is read (kept-reads.ts). Each person's own: who waits is said by whom it is for.
-  return keptRead(`onWaiting:${callerNow()?.login ?? ''}`, async () => buildWaiting(await contextProjects().list().catch(() => [])))
+  return keptRead(`onWaiting:${callerNow()?.login ?? ''}`, async () => buildWaiting(await contextProjects().list().catch(() => []), ctx.app))
 }

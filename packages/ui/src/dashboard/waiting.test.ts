@@ -60,7 +60,7 @@ const appOf = ({ prs, items, runs }: Said): App => {
 }
 
 /** What waits on the person in `projects`, and the projects read whole, as the modules of `said` say. */
-const build = (projects: ProjectSummary[], said: Said = {}) => buildWaiting(projects, { app: async () => appOf(said) })
+const build = (projects: ProjectSummary[], said: Said = {}) => buildWaiting(projects, appOf(said))
 
 /** A run's question, as the module that asks says it. */
 const asks = (run: string, since = '2026-07-16T00:00:00Z'): AttentionItem => ({ kind: 'waiting', scope: 'run', run, id: `${run}:gate-1`, words: 'Needs answer', title: run, mark: 'question', since })

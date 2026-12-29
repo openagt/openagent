@@ -1,19 +1,10 @@
 import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { lastActivityOf, summarizeProject, defaultProjectsProvider } from './projects.js'
+import { summarizeProject, defaultProjectsProvider } from './projects.js'
 import type { ProjectRecord } from '@openagt/projects'
-import { type AgentMeta } from '@openagt/sessions'
 
 const RECORD: ProjectRecord = { id: 'app-a-1', path: '/repos/app-a', addedAt: '2026-07-11T00:00:00.000Z' }
-
-const agent = (id: string, updatedAt: string): AgentMeta => ({
-  status: 'stopped',
-  id,
-  startedAt: updatedAt,
-  promptedAt: updatedAt,
-  updatedAt,
-})
 
 test("summarizeProject names the project as its repository is named, and one with no repository by its folder", async () => {
   assert.equal((await summarizeProject(RECORD, { name: async () => 'shop' })).name, 'shop')
@@ -35,13 +26,6 @@ test("the summary says its repository's address, origin's; a project with no rem
   assert.equal((await summarizeProject(RECORD, { remote: async () => 'github.com/o/r' })).remote, 'github.com/o/r')
   assert.equal('remote' in (await summarizeProject(RECORD, { remote: async () => undefined })), false)
   assert.equal('remote' in (await summarizeProject(RECORD, { remote: async () => Promise.reject(new Error('no git')) })), false)
-})
-
-test('a project was last active when its newest run was (#645), and never with no run', () => {
-  // The sessions are the history (B3). It used to be the newest of these and the latest LOGS.md
-  // entry — a committed markdown re-narration of the same sessions, always the older of the two.
-  assert.equal(lastActivityOf([agent('b', '2026-07-12T00:00:00.000Z'), agent('a', '2026-07-10T00:00:00.000Z')]), '2026-07-12T00:00:00.000Z')
-  assert.equal(lastActivityOf([]), undefined)
 })
 
 test('a summary reads none of the project\'s runs: a project is found by its id without them', async () => {

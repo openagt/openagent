@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import type { RunsChanged } from '../../src/dashboard-rpc/runs-changed.js'
+import type { AppChange } from '../../src/plugin.js'
 import type { Again } from './use-async.js'
 import { heard } from './rpc.js'
 
@@ -62,7 +62,7 @@ function connect(): void {
   source.onmessage = message => {
     heard()
     try {
-      const change = JSON.parse(String(message.data)) as RunsChanged
+      const change = JSON.parse(String(message.data)) as AppChange
       if (change.kind === 'runs' && typeof change.projectId === 'string') tell(change.projectId)
       else if (change.kind === 'prs') tellAll()
     } catch {
