@@ -54,8 +54,8 @@
     "@openagt/command": "workspace:*",
     "@openagt/git": "workspace:*",
     "@openagt/git-branches": "workspace:*",
-    "@openagt/hooks": "workspace:*",
     "@openagt/local-data": "workspace:*",
+    "@openagt/plugins": "workspace:*",
     "@openagt/projects": "workspace:*",
     "@openagt/skills": "workspace:*",
     "@openagt/team": "workspace:*"

@@ -3,7 +3,7 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { rpcKind, type RpcComputerHost } from '@openagt/ui/rpc'
 import { computerRpcHost } from '@openagt/ui/testing'
-import { memorySettings } from '@openagt/hooks/testing'
+import { memorySettings } from '@openagt/plugins/testing'
 import { OPENED, VISITED } from './seen.js'
 import { openTip, seen, visitPage } from './server.js'
 
@@ -29,6 +29,6 @@ test('what is no tip is refused, and one that is no tip any more is passed over'
   const settings = memorySettings()
   const host: RpcComputerHost = { ...computerRpcHost(), settings }
   await assert.rejects(openTip(host, { tip: 'nothing' } as unknown as { tip: 'team' }), /no tip/)
-  await settings.set(OPENED, ['gone', 'hooks'] as unknown as ['hooks'])
-  assert.deepEqual((await seen(host, {})).opened, ['hooks'])
+  await settings.set(OPENED, ['gone', 'plugin-api'] as unknown as ['plugin-api'])
+  assert.deepEqual((await seen(host, {})).opened, ['plugin-api'])
 })

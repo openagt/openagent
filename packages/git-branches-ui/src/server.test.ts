@@ -6,7 +6,7 @@ import { mkdtemp, readFile, realpath, rm, stat, writeFile } from 'node:fs/promis
 import { hostname, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { START_FROM, agentBranchName, addWorktree } from '@openagt/git-branches'
-import { fakeHooks } from '@openagt/hooks/testing'
+import { fakePlugins } from '@openagt/plugins/testing'
 import { rpcHost } from '@openagt/ui/testing'
 import { runSummary } from '@openagt/sessions/testing'
 import type { RunStatus, RunSummary } from '@openagt/sessions'
@@ -338,7 +338,7 @@ test("Publish branch goes where the module answering for origin's git host pushe
         rpcHost({
           root: dir,
           runs: async () => [runSummary({ branch: 'agent-x' })],
-          hooks: fakeHooks<GitBranchesPlugin>({ 'git-branches': { accounts: { push: async (at, branch) => (asked.push(`${at} ${branch}`), answer) } } }),
+          plugins: fakePlugins<GitBranchesPlugin>({ 'git-branches': { accounts: { push: async (at, branch) => (asked.push(`${at} ${branch}`), answer) } } }),
         }),
         { agentId: 'r1' },
       )

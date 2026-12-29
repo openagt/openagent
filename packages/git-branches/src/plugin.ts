@@ -1,7 +1,7 @@
 // `@openagt/git-branches/plugin`: the accounts at a git host, which a module that keeps some gives, and
 // what git work outside a session asks of them (#3194). It imports nothing of git-branches' own, so a
 // module stays quick to load.
-import type { PackageHooks } from '@openagt/hooks'
+import type { PackagePlugins } from '@openagt/plugins'
 
 /** What git work outside a session takes to reach a remote as an account: cloning a project, listing a remote's branches. */
 export interface GitAccess {
@@ -94,10 +94,10 @@ export interface GitAccounts {
 }
 
 /** OpenAgent's accounts at the git hosts, asked of the modules on in the distribution's order. One that throws is passed over. */
-export function gitAccountsOf(hooks: PackageHooks): GitAccounts {
+export function gitAccountsOf(plugins: PackagePlugins): GitAccounts {
   const keepers = async (): Promise<{ name: string; accounts: AccountAccess }[]> =>
-    (await hooks.on<GitBranchesPlugin>()).flatMap(module => (module['git-branches']?.accounts ? [{ name: module.name, accounts: module['git-branches'].accounts }] : []))
-  const report = (module: string, error: unknown): void => hooks.report(module, 'git-branches.accounts', error)
+    (await plugins.on<GitBranchesPlugin>()).flatMap(module => (module['git-branches']?.accounts ? [{ name: module.name, accounts: module['git-branches'].accounts }] : []))
+  const report = (module: string, error: unknown): void => plugins.report(module, 'git-branches.accounts', error)
   /** What each module's accounts answer `ask`, asked one after the other: none of one that throws, which `failed` may answer for. */
   async function* answers<A>(ask: (accounts: AccountAccess) => Promise<A | undefined> | undefined, failed?: (error: unknown) => A): AsyncGenerator<A> {
     for (const { name, accounts } of await keepers()) {

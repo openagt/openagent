@@ -1,4 +1,4 @@
-// `@openagt/hooks`: what a module is, and the loader that says which modules are on. A module's Node part
+// `@openagt/plugins`: what a module is, and the loader that says which modules are on. A module's Node part
 // default-exports `defineModule({ name })` from its package's `./module` entry; a distribution lists
 // the modules, and `loadDistribution` loads them. A package that calls what the modules give it says what
 // that may be in its own `./plugin` entry (#3194): `@openagt/ui/plugin`, `@openagt/sessions/plugin`. The places
@@ -8,4 +8,4 @@
 export { OPENAGENT_DIR, type ProjectRef } from './project-ref.js'
 export { SETTING_SCOPES, SETTINGS_FILE, defineSetting, settingsIn, settingsAs, enabledSetting, ownEnabledSetting, type Setting, type SettingScope, type Settings } from './settings.js'
 export { MODULE_NAME, defineModule, type PluginInfo, type ModuleDefinition } from './module.js'
-export { createHooks, loadModules, loadDistribution, loadHandedDown, distributionItems, packageDirOf, DISTRIBUTION_ENV, type DistributionEntry, type DistributionPackage, type DistributionItem, type HandlerError, type PluginsOptions, type RunPlugins, type HooksOptions, type Hooks, type PackageHooks } from './loader.js'
+export { createPlugins, loadModules, loadDistribution, loadHandedDown, distributionItems, packageDirOf, DISTRIBUTION_ENV, type DistributionEntry, type DistributionPackage, type DistributionItem, type PluginError, type PluginsOptions, type RunPlugins, type LoadOptions, type Plugins, type PackagePlugins } from './loader.js'

@@ -8,7 +8,7 @@ import { FakeDriver, type FakeDriverSession, isPidAlive, type RunAgent, type Acc
 import { accountsPath, addAccount } from '../accounts/accounts.js'
 import { findRun } from '../record-store.js'
 import { CALLER_ENV, callerFromEnv, teamPath, type TeamCaller } from '@openagt/team'
-import { defineModule, settingsIn } from '@openagt/hooks'
+import { defineModule, settingsIn } from '@openagt/plugins'
 import { PROFILES } from '../profiles-setting.js'
 import type { RunOptions } from '../run-options.js'
 import { localStore } from '@openagt/local-data'

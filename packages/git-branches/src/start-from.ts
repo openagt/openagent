@@ -1,4 +1,4 @@
-import { defineSetting } from '@openagt/hooks'
+import { defineSetting } from '@openagt/plugins'
 import { isBranchName } from './branch-name.js'
 
 /**

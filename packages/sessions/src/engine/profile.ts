@@ -1,7 +1,7 @@
 import { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV } from './names.js'
 import { isSkillName, type SkillsOptions } from '@openagt/skills'
 import { DEFAULT_PROFILE, isProfileId, profileOf, type Profile } from '../profiles.js'
-import { DISTRIBUTION_ENV, MODULE_NAME, createHooks, loadHandedDown, type Settings } from '@openagt/hooks'
+import { DISTRIBUTION_ENV, MODULE_NAME, createPlugins, loadHandedDown, type Settings } from '@openagt/plugins'
 import { PROFILES } from '../profiles-setting.js'
 import { profileOptions } from '../profile-options.js'
 
@@ -46,7 +46,7 @@ let read: { file: string; settings: Promise<Settings> } | undefined
 export function handedDownSettings(env: NodeJS.ProcessEnv = process.env): Promise<Settings> {
   const file = env[DISTRIBUTION_ENV] ?? ''
   if (read?.file !== file) {
-    const settings = loadHandedDown(env).then(modules => createHooks(modules ?? []).settings)
+    const settings = loadHandedDown(env).then(modules => createPlugins(modules ?? []).settings)
     // A distribution that did not load is read again at the next call, not kept as its answer.
     settings.catch(() => {
       if (read?.settings === settings) read = undefined

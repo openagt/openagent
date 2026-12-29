@@ -1,5 +1,5 @@
 import { DEFAULT_PROFILE, PROFILES, isProfileId, isProfileName, isPublishChoice, profileIdOf, profilesIn, type Profile, type ProfileOptions } from '@openagt/sessions'
-import { MODULE_NAME } from '@openagt/hooks'
+import { MODULE_NAME } from '@openagt/plugins'
 import { act, read, type RpcComputerHost } from '@openagt/ui/rpc'
 
 // profiles' server part (#2394): a profile is a name and a saved set of run options, made once and

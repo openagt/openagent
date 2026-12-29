@@ -1,4 +1,4 @@
-import { defineModule, type ModuleDefinition } from '@openagt/hooks'
+import { defineModule, type ModuleDefinition } from '@openagt/plugins'
 import type { ScheduledAgentsPlugin } from '@openagt/scheduled-agents/plugin'
 import { usageLimit, type LimitDeps } from './limit.js'
 

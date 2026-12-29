@@ -1,6 +1,6 @@
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { OPENAGENT_DIR } from '@openagt/hooks'
+import { OPENAGENT_DIR } from '@openagt/plugins'
 
 // The sessions home: where the sessions with no project work, each in a folder of its own
 // (`@openagt/local-data`'s `sessionsHome`, git-branches' session folders). The daemon keeps it as it keeps a project: its `.openagent/`

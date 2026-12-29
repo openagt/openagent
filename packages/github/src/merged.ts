@@ -1,4 +1,4 @@
-import type { Hooks } from '@openagt/hooks'
+import type { Plugins } from '@openagt/plugins'
 import type { GithubPlugin, PullRequestMergedArgs } from './plugin.js'
 
 /**
@@ -6,13 +6,13 @@ import type { GithubPlugin, PullRequestMergedArgs } from './plugin.js'
  * (`GithubPlugin`) is told, in the distribution's order. Answers what they closed, in that order.
  * One that throws closed nothing, and the others are still told.
  */
-export async function tellPullRequestMerged(hooks: Hooks, args: PullRequestMergedArgs): Promise<string[]> {
+export async function tellPullRequestMerged(plugins: Plugins, args: PullRequestMergedArgs): Promise<string[]> {
   const closed: string[] = []
-  for (const module of await hooks.on<GithubPlugin>(args.project)) {
+  for (const module of await plugins.on<GithubPlugin>(args.project)) {
     try {
       closed.push(...((await module.github?.pullRequestMerged?.(args)) ?? []))
     } catch (error) {
-      hooks.report(module.name, 'github.pullRequestMerged', error)
+      plugins.report(module.name, 'github.pullRequestMerged', error)
     }
   }
   return closed

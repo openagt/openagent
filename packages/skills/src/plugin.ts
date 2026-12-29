@@ -1,6 +1,6 @@
 // `@openagt/skills/plugin`: the skills a module gives the sessions it is on for (#3194). It imports
 // nothing of skills' own, so a plugin's module stays quick to load.
-import type { ModuleDefinition, PackageHooks, ProjectRef, RunPlugins } from '@openagt/hooks'
+import type { ModuleDefinition, PackagePlugins, ProjectRef, RunPlugins } from '@openagt/plugins'
 
 /** A skill a module gives a session: linked where the session works, for every coding agent. */
 export interface RunSkill {
@@ -43,11 +43,11 @@ export interface GivenSkill extends RunSkill {
  * module's, the plugins that are off too: what a clean-up takes back the rules hiding their links for.
  * A second skill of a name already given is left out, and one module that throws gives none.
  */
-export async function skillsOf(hooks: PackageHooks, args: SkillArgs, { every = false }: { every?: boolean } = {}): Promise<GivenSkill[]> {
-  const modules: readonly (ModuleDefinition & Partial<SkillsPlugin>)[] = every ? hooks.modules : await hooks.on<SkillsPlugin>(args.project, args.options)
+export async function skillsOf(plugins: PackagePlugins, args: SkillArgs, { every = false }: { every?: boolean } = {}): Promise<GivenSkill[]> {
+  const modules: readonly (ModuleDefinition & Partial<SkillsPlugin>)[] = every ? plugins.modules : await plugins.on<SkillsPlugin>(args.project, args.options)
   const given = new Map<string, GivenSkill>()
   for (const { name: module, skills } of modules) {
-    const report = (error: unknown): void => hooks.report(module, 'skills.runSkills', error)
+    const report = (error: unknown): void => plugins.report(module, 'skills.runSkills', error)
     try {
       for (const skill of (await skills?.runSkills?.(args)) ?? []) {
         const first = given.get(skill.name)

@@ -20,7 +20,7 @@ export type PublishLevel = Publish
  * What the Auto menu can pick, in its order: the project's folder, nothing, then each level, each going further than the
  * one before. `folder` works in the project's own folder and hands the run no level, where that is offered (a project's
  * session started from the dashboard on this computer); `nothing` is the same no level, on a branch of its own, where it
- * is not. Spelled here, not imported: the page's bundle takes no value from the hooks' Node entry.
+ * is not. Spelled here, not imported: the page's bundle takes no value from `@openagt/github`'s Node entry.
  */
 export const PUBLISH_PICKS = ['folder', 'nothing', 'commit', 'branch', 'pr', 'merge'] as const satisfies readonly ('folder' | 'nothing' | Publish)[]
 

@@ -1,7 +1,7 @@
 import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import type { Settings } from '@openagt/hooks'
+import type { Settings } from '@openagt/plugins'
 import { LOOKS_EVERY, UPDATE_AUTOMATICALLY, watchUpdates } from './auto-update.js'
 import type { NextUpdate, Updater, UpdateStep } from './updater.js'
 

@@ -1,7 +1,7 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { createHooks, defineModule, type HandlerError } from '@openagt/hooks'
+import { createPlugins, defineModule, type PluginError } from '@openagt/plugins'
 import { memoryStore } from '@openagt/local-data/testing'
 import { automationRoom } from './automation-room.js'
 import type { AutomationLimit, AutomationLimitArgs, ScheduledAgentsPlugin } from './plugin.js'
@@ -11,9 +11,9 @@ import type { AutomationLimit, AutomationLimitArgs, ScheduledAgentsPlugin } from
 const ARGS = { dir: '/project', agent: 'codex', accounts: [{ name: 'This computer' }, { name: 'Work' }], now: 0 }
 
 /** The room as `limits` give it, each a plugin's of its own, in that order. */
-function roomOf(limits: AutomationLimit[], errors: HandlerError[] = []) {
+function roomOf(limits: AutomationLimit[], errors: PluginError[] = []) {
   const modules = limits.map((limit, i) => ({ module: defineModule<ScheduledAgentsPlugin>({ name: `limit-${i + 1}`, plugin: { scope: 'computer' }, 'scheduled-agents': { automationLimit: limit } }), on: true }))
-  return automationRoom(createHooks(modules, { store: memoryStore(), onError: error => errors.push(error) }), ARGS)
+  return automationRoom(createPlugins(modules, { store: memoryStore(), onError: error => errors.push(error) }), ARGS)
 }
 
 test('with no limit, a run goes wherever runs go; else on the first account a limit names', async () => {
@@ -32,10 +32,10 @@ test('the first limit that holds it back says why, and the next is not asked; ea
 })
 
 test('a limit that throws holds the run back, named, and is told', async () => {
-  const errors: HandlerError[] = []
+  const errors: PluginError[] = []
   const throws: AutomationLimit = async () => {
     throw new Error('the usage could not be read')
   }
   assert.deepEqual(await roomOf([throws, async () => ({ account: 'Work' })], errors), { reason: 'limit-1 could not tell: the usage could not be read' })
-  assert.deepEqual(errors.map(({ module, hook }) => [module, hook]), [['limit-1', 'scheduled-agents.automationLimit']])
+  assert.deepEqual(errors.map(({ module, call }) => [module, call]), [['limit-1', 'scheduled-agents.automationLimit']])
 })

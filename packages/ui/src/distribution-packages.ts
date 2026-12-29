@@ -1,18 +1,18 @@
 import { join } from 'node:path'
-import { DISTRIBUTION_ENV, distributionItems, packageDirOf, type DistributionEntry, type DistributionPackage, type ModuleDefinition, type PluginInfo, type ProjectRef } from '@openagt/hooks'
+import { DISTRIBUTION_ENV, distributionItems, packageDirOf, type DistributionEntry, type DistributionPackage, type ModuleDefinition, type PluginInfo, type ProjectRef } from '@openagt/plugins'
 import { projectId } from './project-id.js'
 import { readManifest, type ProjectPackage } from './package-command.js'
-import { distributionHooks, projectRefAt } from './distribution-hooks.js'
+import { distributionApp, projectRefAt } from './distribution-app.js'
 
 /**
  * The packages the dashboard brings (#2394): the ones its distribution lists, resolved from the
  * distribution's own install (`@openagt/dashboard`'s), so a project installs nothing for them and
- * an empty folder starts an agent and shows it. Each comes through the same contract, its module's
- * hooks. A plugin's package is there only where its Enabled row is on (`@openagt/hooks`). Nothing in `ui` names a
+ * an empty folder starts an agent and shows it. Each comes through the same contract, its module.
+ * A plugin's package is there only where its Enabled row is on (`@openagt/plugins`). Nothing in `ui` names a
  * package, and a project's own dependencies bring none.
  */
 
-/** A package of the dashboard's distribution: a package as `@openagt/hooks` lists it, and whose it is. */
+/** A package of the dashboard's distribution: a package as `@openagt/plugins` lists it, and whose it is. */
 export interface DashboardPackage extends DistributionPackage {
   /** `computer`: this computer and no project, with no project added; what it keeps is in the person's home folder. Every project's when unsaid. */
   for?: 'computer'
@@ -45,9 +45,9 @@ export function distributionPackages(env: NodeJS.ProcessEnv = process.env): Prom
 
 /** The distribution's plugins, in its order, each with what its package says it is. */
 export async function distributionPlugins(): Promise<{ module: ModuleDefinition & { plugin: PluginInfo }; description: string }[]> {
-  const hooks = await distributionHooks()
+  const { plugins } = await distributionApp()
   return (await distributionPackages()).flatMap(pkg => {
-    const module = hooks.ofPackage(pkg.name)
+    const module = plugins.ofPackage(pkg.name)
     if (!module?.plugin) return []
     return [{ module: module as ModuleDefinition & { plugin: PluginInfo }, description: typeof pkg.manifest.description === 'string' ? pkg.manifest.description : '' }]
   })
@@ -70,10 +70,10 @@ async function readPackages(file: string): Promise<OwnPackage[]> {
  * its Enabled row is on, in `project` for one kept per project.
  */
 async function onPackages(of: OwnPackage['of'], project?: ProjectRef): Promise<OwnPackage[]> {
-  const hooks = await distributionHooks()
-  const on = new Set(await hooks.on(project))
+  const { plugins } = await distributionApp()
+  const on = new Set(await plugins.on(project))
   return (await distributionPackages()).filter(pkg => {
-    const module = hooks.ofPackage(pkg.name)
+    const module = plugins.ofPackage(pkg.name)
     return pkg.of === of && (module === undefined || on.has(module))
   })
 }

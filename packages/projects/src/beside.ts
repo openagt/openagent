@@ -1,7 +1,7 @@
 import type { GitAccess } from '@openagt/git-branches/plugin'
 import { addressOfRemote, repositoryAddress } from '@openagt/git'
 import { PROJECTS } from './record.js'
-import type { ProjectRef, Settings } from '@openagt/hooks'
+import type { ProjectRef, Settings } from '@openagt/plugins'
 import { cloneProject, type Cloned } from './clone.js'
 import { REPO_FOLDERS } from './list.js'
 import { thisComputersRepos } from './repos.js'

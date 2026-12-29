@@ -5,7 +5,7 @@ import { stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { isPidAlive } from '@openagt/agent-driver'
-import { createHooks } from '@openagt/hooks'
+import { createPlugins } from '@openagt/plugins'
 import { memoryStore } from '@openagt/local-data/testing'
 import { sessionsHome } from '@openagt/local-data'
 import { acquireRunLock, releaseRunLock, runStderrPath } from '@openagt/sessions'
@@ -32,7 +32,7 @@ test('a project taken off the list with its files: the module removes what the f
   const asked: unknown[] = []
   // A plugin that is off: its skills' links may be there from when it was on.
   const off = { name: 'browser', plugin: { scope: 'project' as const }, skills: { runSkills: (args: SkillArgs) => (asked.push(args), []) } }
-  const app = fakeApp({ hooks: createHooks([{ module: off }], { store: memoryStore() }) })
+  const app = fakeApp({ plugins: createPlugins([{ module: off }], { store: memoryStore() }) })
   try {
     await ranOnce(repo, 'r1')
     assert.equal(await removed(project, app, { files: false }), undefined)

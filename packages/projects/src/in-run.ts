@@ -2,7 +2,7 @@ import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { folderName, nodeGitRunner, type GitBranchesFacts, type SessionProject } from '@openagt/git-branches'
 import { PROJECTS } from './record.js'
-import type { ProjectRef, Settings } from '@openagt/hooks'
+import type { ProjectRef, Settings } from '@openagt/plugins'
 import { projectNameOf, repositoryAddress, type GitRunner } from '@openagt/git'
 import { projectLabels } from './project-labels.js'
 

@@ -3,7 +3,7 @@ import { projectId } from '@openagt/projects'
 import { projectNameOf, repositoryAddress, type GitRunner } from '@openagt/git'
 import { sessionsHome, sessionsHomeOf } from '@openagt/local-data'
 import type { ContextPick, RunOptions } from '../run-options.js'
-import { createHooks, type DistributionEntry, type ProjectRef } from '@openagt/hooks'
+import { createPlugins, type DistributionEntry, type ProjectRef } from '@openagt/plugins'
 import type { RunFacts } from '../run-summary.js'
 import { type TeamCaller, personOf } from '@openagt/team'
 import { startingContext } from '../context-cap.js'
@@ -451,7 +451,7 @@ function isSlice(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-/** The project a run in `dir` is in, as the hooks name it; none for a run in the sessions home, which has no project. */
+/** The project a run in `dir` is in, as a module is handed it; none for a run in the sessions home, which has no project. */
 export async function projectOf(dir: string, git: GitRunner): Promise<ProjectRef | undefined> {
   if ((await sessionsHomeOf(dir)) !== undefined) return undefined
   const remote = await repositoryAddress(dir, git)
@@ -489,13 +489,13 @@ async function runLeg(given: Omit<Leg, 'killed'>, start: LegStart): Promise<RunR
   // OpenAgent stopping to start again pauses the leg (`restart.ts`): its stop, aborted for a restart.
   const unpause = pausable(stop)
   try {
-    const hooks = createHooks(start.modules)
+    const plugins = createPlugins(start.modules)
     // A run is recorded in the other projects it has copies of too, the ones on this computer's list: a session with no project, or a run of a project.
-    leg.here.logs = { projects: projectFolders(async () => hooks.settings), ...leg.here.logs }
+    leg.here.logs = { projects: projectFolders(async () => plugins.settings), ...leg.here.logs }
     const project = await projectOf(leg.repo, leg.here.git)
     const options = withPlugin(optionsOf(leg.mark, start.branch, start.profile), leg.mark.resumed?.plugin)
     // The skills the modules on for this run give it, for the agent it is on: linked where it works.
-    const skills = await skillsOf(hooks, { ...(project ? { project } : {}), agent: leg.driver, options })
+    const skills = await skillsOf(plugins, { ...(project ? { project } : {}), agent: leg.driver, options })
     const ctx: RunContext = {
       id: leg.id,
       ...(project ? { project } : {}),
@@ -508,10 +508,10 @@ async function runLeg(given: Omit<Leg, 'killed'>, start: LegStart): Promise<RunR
       env: {},
       facts: start.facts,
       signal: stop.signal,
-      settings: hooks.settings,
+      settings: plugins.settings,
     }
     const packages = new Map(start.modules.map(entry => [entry.module, entry.package]))
-    const on = (await hooks.on<SessionPlugin>(project, options)).map(module => ({ module, package: packages.get(module) }))
+    const on = (await plugins.on<SessionPlugin>(project, options)).map(module => ({ module, package: packages.get(module) }))
     const { outcome, errors } = await runPipeline(stepsOf(leg, on, skills), ctx)
     for (const { step, error } of errors) leg.here.log(`[agent-runner] could not ${step.name}: ${errorMessage(error)}`)
     // Paused: what its agent had not read waits for it, after the line that says OpenAgent restarted and what that cut off;

@@ -1,6 +1,6 @@
 // `@openagt/sessions/testing`: a session for a plugin's tests, so what it does in one (`SessionPlugin`)
 // is tested alone, a session as a list has it, and a project for a test that works on a real repository.
-import { memorySettings } from '@openagt/hooks/testing'
+import { memorySettings } from '@openagt/plugins/testing'
 import type { RunContext } from './plugin.js'
 import type { RunSummary } from './run-summary.js'
 

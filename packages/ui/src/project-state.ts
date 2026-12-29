@@ -1,6 +1,6 @@
 import type { App } from './app.js'
 import { cachedRead } from './dashboard/cache.js'
-import { distributionApp, projectRefAt } from './distribution-hooks.js'
+import { distributionApp, projectRefAt } from './distribution-app.js'
 
 /**
  * What a project's page and its row in the picker say of it beside its runs (#1500): what the

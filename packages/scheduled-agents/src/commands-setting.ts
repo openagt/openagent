@@ -1,4 +1,4 @@
-import { defineSetting } from '@openagt/hooks'
+import { defineSetting } from '@openagt/plugins'
 import { switchedOnByOf, type ScheduledCommandPicks, type ScheduledCommands, type SchedulePace } from './scheduled-commands.js'
 
 /**

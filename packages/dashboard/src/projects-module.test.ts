@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { excludeFromGit } from '@openagt/git-branches'
 import { dataDir, writeData, writeFileWhole, dataScopeAt } from '@openagt/local-data'
-import { OPENAGENT_DIR } from '@openagt/hooks'
+import { OPENAGENT_DIR } from '@openagt/plugins'
 import { calls, listedProjects } from './test-support.js'
 
 // Add project and Remove project, as the dashboard calls them: `projects-ui`'s functions

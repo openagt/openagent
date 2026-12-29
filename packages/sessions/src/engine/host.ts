@@ -8,7 +8,7 @@ import { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_
 import { isSkillName } from '@openagt/skills'
 import { callerEnv, callerNow } from '@openagt/team'
 import { originUrl } from '@openagt/git'
-import { MODULE_NAME, type ProjectRef, type Settings, OPENAGENT_DIR } from '@openagt/hooks'
+import { MODULE_NAME, type ProjectRef, type Settings, OPENAGENT_DIR } from '@openagt/plugins'
 import { isBranchName, worksInFolder, dropInFolder, dropScratch, sessionFolder, discardWorktree, worktreePath } from '@openagt/git-branches'
 import { PROFILES } from '../profiles-setting.js'
 import { isProfileId, type Profile } from '../profiles.js'

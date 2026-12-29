@@ -1,5 +1,5 @@
 import type { DriverReadiness } from '@openagt/agent-driver'
-import { MODULE_NAME } from '@openagt/hooks'
+import { MODULE_NAME } from '@openagt/plugins'
 import { PROFILES, type ProfileOptions, type RunOptions, profileOptions, type LocalSessions } from '@openagt/sessions'
 import { worksInFolder, type WorksIn } from '@openagt/git-branches'
 import { originUrl, repositoryAddress } from '@openagt/git'

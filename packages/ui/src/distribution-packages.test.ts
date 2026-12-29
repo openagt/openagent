@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { projectId } from './project-id.js'
 import { computerPackages, distributionPackages, packagesOf, type DashboardPackage } from './distribution-packages.js'
-import { distributionHooks, projectRefAt } from './distribution-hooks.js'
+import { distributionApp, projectRefAt } from './distribution-app.js'
 import { readComputerModules, readProjectModules } from './project-modules.js'
 import { handDownDistribution, installPackages, pagePackage } from './test-distribution.js'
 
@@ -48,7 +48,7 @@ after(async () => {
 
 /** Switch the plugin `name` on in the project at `root`, or off, as Settings › Plugins does. */
 async function switchPlugin(root: string, name: string, on = true): Promise<void> {
-  await (await distributionHooks()).setEnabled(name, on, await projectRefAt(projectId(root), root))
+  await (await distributionApp()).plugins.setEnabled(name, on, await projectRefAt(projectId(root), root))
 }
 
 const names = (packages: readonly { name: string }[]): string[] => packages.map(pkg => pkg.name)
@@ -72,15 +72,15 @@ test("a project with nothing installed gets its packages from the distribution, 
 test("the computer's packages are there with no project, and no project has them; the plugins' only while they are on", async () => {
   assert.deepEqual(names(await computerPackages()), ['accounts', 'tips'])
   assert.deepEqual((await readComputerModules()).map(module => [module.package, Object.keys(module.bins)]), [['accounts', ['run', 'rotate']], ['tips', []]])
-  const hooks = await distributionHooks()
-  await hooks.setEnabled('tips', false)
-  await hooks.setEnabled('alerts', true)
+  const { plugins } = await distributionApp()
+  await plugins.setEnabled('tips', false)
+  await plugins.setEnabled('alerts', true)
   try {
     assert.deepEqual(names(await computerPackages()), ['accounts', 'alerts'])
     assert.deepEqual(pages(await readComputerModules()), ['accounts', 'alerts'])
   } finally {
-    await hooks.setEnabled('tips', true)
-    await hooks.setEnabled('alerts', false)
+    await plugins.setEnabled('tips', true)
+    await plugins.setEnabled('alerts', false)
   }
 })
 

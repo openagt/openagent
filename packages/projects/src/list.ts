@@ -1,7 +1,7 @@
 import { isAbsolute, resolve } from 'node:path'
 import { stat } from 'node:fs/promises'
 import { projectId } from './project-id.js'
-import { defineSetting, type ProjectRef, type Settings } from '@openagt/hooks'
+import { defineSetting, type ProjectRef, type Settings } from '@openagt/plugins'
 import { isProjectColor, isProjectLogo, projectDescriptionOf, projectLabelOf, PROJECTS, type ProjectRecord } from './record.js'
 import { PROJECT_DESCRIPTION_MAX, PROJECT_LABEL_MAX, PROJECT_LOGO_MAX, PROJECT_REPOS_MAX, type ProjectColor } from './look.js'
 import { projectNameOf, repositoryAddress, typedRepository } from '@openagt/git'

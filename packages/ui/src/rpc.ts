@@ -6,7 +6,7 @@
 // data is taken in from origin again, and what was read of it is read anew.
 import type { InboxLine } from '@openagt/agent-driver'
 import type { PullRequestRead } from '@openagt/github'
-import type { PackageHooks, ProjectRef, Settings } from '@openagt/hooks'
+import type { PackagePlugins, ProjectRef, Settings } from '@openagt/plugins'
 import type { ProjectsLifecycle } from '@openagt/projects'
 import type { RunFacts, RunQuestion, RunSummary, RunsWanted } from '@openagt/sessions'
 import type { TeamCaller } from '@openagt/team'
@@ -20,7 +20,7 @@ export interface RpcComputerHost {
   /** The projects of this computer's registry, in its order. */
   projects(): Promise<ProjectRef[]>
   /** The modules on, for a package to call the functions they give it. */
-  readonly hooks: PackageHooks
+  readonly plugins: PackagePlugins
   /** Tell the modules the list of projects changed: what the module that keeps the list does. */
   readonly lifecycle: ProjectsLifecycle
   /** Who called, on a machine shared by a team (Team mode): what is theirs, and shared with them, is what they see and change. None on a machine of one person. */

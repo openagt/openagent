@@ -1,6 +1,6 @@
 import { projectRoot } from '@openagt/git-branches'
 import { agentsAssigned, type AssignedAgents } from '@openagt/github/plugin'
-import { createHooks, loadHandedDown, type ProjectRef } from '@openagt/hooks'
+import { createPlugins, loadHandedDown, type ProjectRef } from '@openagt/plugins'
 import { projectNameOf, repositoryAddress, type GitRunner } from '@openagt/git'
 import { dataScopeAt, dataDir } from '@openagt/local-data'
 import { projectId } from '@openagt/projects'
@@ -35,5 +35,5 @@ export async function assignedAtWork(cwd: string, git: GitRunner, deps: Assigned
 /** What the plugins on in `project` answer, through the distribution handed down to this process: none outside OpenAgent. */
 async function askedOfPlugins(project: ProjectRef): Promise<readonly AssignedAgents[]> {
   const modules = await loadHandedDown()
-  return modules !== undefined ? agentsAssigned(createHooks(modules), project) : []
+  return modules !== undefined ? agentsAssigned(createPlugins(modules), project) : []
 }

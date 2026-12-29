@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PERSON_INFO } from '../person-info.js'
-import { distributionSettings } from '../distribution-hooks.js'
+import { distributionSettings } from '../distribution-app.js'
 import { handDownTestDistribution } from '../test-distribution.js'
 import { onPerson } from './person.js'
 

@@ -1,4 +1,4 @@
-import { defineSetting, type Settings } from '@openagt/hooks'
+import { defineSetting, type Settings } from '@openagt/plugins'
 
 /**
  * What the browser's notifications are about, each a switch of the person's, kept with

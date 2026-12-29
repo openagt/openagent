@@ -6,7 +6,7 @@ import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { DISTRIBUTION_ENV } from '@openagt/hooks'
+import { DISTRIBUTION_ENV } from '@openagt/plugins'
 import { runUpdateCommand } from './update-command.js'
 import type { OpenAgentUpdate, Updater, UpdateStep } from './updater.js'
 

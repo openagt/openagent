@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { mkdtemp, readFile, realpath, rm } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createHooks, type ProjectRef } from '@openagt/hooks'
+import { createPlugins, type ProjectRef } from '@openagt/plugins'
 import type { PullRequest } from '@openagt/github'
 import type { RunOutcome } from '@openagt/sessions/plugin'
 import { memoryStore } from '@openagt/local-data/testing'
@@ -21,8 +21,8 @@ test('a plugin kept per computer, off until a person switches it on', async () =
   assert.equal(module.plugin?.scope, 'computer')
   // Its Enabled row is read where the store keeps this computer's settings.
   const store = memoryStore()
-  assert.deepEqual(await createHooks([{ module }], { store }).on(), [])
-  assert.deepEqual(await createHooks([{ module, on: true }], { store }).on(), [module])
+  assert.deepEqual(await createPlugins([{ module }], { store }).on(), [])
+  assert.deepEqual(await createPlugins([{ module, on: true }], { store }).on(), [module])
 })
 
 /** A run through the plugin's steps, from the pull request it starts with to how it ends; what the command wrote. */

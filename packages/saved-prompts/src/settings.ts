@@ -1,4 +1,4 @@
-import { defineSetting } from '@openagt/hooks'
+import { defineSetting } from '@openagt/plugins'
 import { savedPromptsFrom, type SavedPrompt } from './saved.js'
 
 // Where the saved prompts are kept, through the store (#2394): the person's with them; a

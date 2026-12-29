@@ -1,4 +1,4 @@
-import { defineModule } from '@openagt/hooks'
+import { defineModule } from '@openagt/plugins'
 import { PROJECTS, givenFolder } from '@openagt/projects'
 import type { UiPlugin } from '@openagt/ui/plugin'
 import { noProjectYet } from './attention.js'

@@ -37,7 +37,7 @@
     "@openagt/agent-driver": "workspace:*",
     "@openagt/agent-driver-claude-code": "workspace:*",
     "@openagt/agent-driver-codex": "workspace:*",
-    "@openagt/hooks": "workspace:*",
+    "@openagt/plugins": "workspace:*",
     "@openagt/scheduled-agents": "workspace:*",
     "@openagt/ui": "workspace:*"
   },

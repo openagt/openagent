@@ -1,4 +1,4 @@
-import { defineModule } from '@openagt/hooks'
+import { defineModule } from '@openagt/plugins'
 import type { AppAttention, AttentionItem, UiPlugin } from '@openagt/ui/plugin'
 import type { RunContext } from '@openagt/sessions/plugin'
 import type { SessionPlugin } from '@openagt/sessions/plugin'

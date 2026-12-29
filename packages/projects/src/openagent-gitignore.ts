@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { OPENAGENT_DIR } from '@openagt/hooks'
+import { OPENAGENT_DIR } from '@openagt/plugins'
 
 /**
  * The `.openagent/.gitignore` (#313): one file, one content, written at install.

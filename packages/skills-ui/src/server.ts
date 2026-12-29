@@ -1,6 +1,6 @@
 import { gitAccountsOf, nodeGitRunner, originGit, originMainRefreshing, OWN_SKILL } from '@openagt/git-branches'
 import { isSkillName, parseSkillAddress, INSTALLED_SKILLS, installedIn, installSkill as install, removeSkill as remove, switchSkill as switchOn, updateSkill as update, projectSkillNames, skillsOn, startBranch, readProjectSkills, type Installed, type InstalledSkill, type ProjectInstalledSkill, type Updated } from '@openagt/skills'
-import type { ModuleDefinition } from '@openagt/hooks'
+import type { ModuleDefinition } from '@openagt/plugins'
 import { act, read, type RpcHost } from '@openagt/ui/rpc'
 import { skillsOf } from '@openagt/skills/plugin'
 import { standingOf, type SkillStanding } from './standing.js'
@@ -53,7 +53,7 @@ export interface SkillChoices {
  * (`originMainRefreshing`): a switch between sessions waits on no network for it.
  */
 async function launcherMain(host: RpcHost): Promise<string | undefined> {
-  const origin = await originGit(host.root, gitAccountsOf(host.hooks).git)
+  const origin = await originGit(host.root, gitAccountsOf(host.plugins).git)
   const ref = await originMainRefreshing(host.root, { origin })
   return ref === undefined ? undefined : `refs/remotes/${ref}`
 }
@@ -68,8 +68,8 @@ export const skillChoices = read(async (host: RpcHost, input: { every?: boolean 
   const project = await host.project()
   const every = input.every === true
   const [modules, given, own, installed] = await Promise.all([
-    every ? host.hooks.modules : host.hooks.on(project),
-    skillsOf(host.hooks, project ? { project } : {}, { every }),
+    every ? host.plugins.modules : host.plugins.on(project),
+    skillsOf(host.plugins, project ? { project } : {}, { every }),
     project ? launcherMain(host).then(ref => projectSkillNames(host.root, undefined, ref)) : [],
     installedIn(project, host.settings).catch((): ProjectInstalledSkill[] => []),
   ])
@@ -105,13 +105,13 @@ export const projectInstalled = read(async (host: RpcHost, _input: object): Prom
 
 /** The names no installed skill takes: every module's skill, on or off, and the branches skill every checkout has. */
 async function reservedNames(host: RpcHost): Promise<string[]> {
-  return [OWN_SKILL.name, ...(await skillsOf(host.hooks, {}, { every: true })).map(skill => skill.name)]
+  return [OWN_SKILL.name, ...(await skillsOf(host.plugins, {}, { every: true })).map(skill => skill.name)]
 }
 
 /** Git as it reaches `address`'s repository: with the computer's account there when it has one, and never asking a person for a password. */
 async function gitFor(host: RpcHost, address: string) {
   const repo = parseSkillAddress(address)?.repo
-  const access = repo !== undefined ? await gitAccountsOf(host.hooks).git(repo) : undefined
+  const access = repo !== undefined ? await gitAccountsOf(host.plugins).git(repo) : undefined
   return nodeGitRunner({ ...access?.env, GIT_TERMINAL_PROMPT: '0' })
 }
 

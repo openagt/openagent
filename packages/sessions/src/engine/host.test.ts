@@ -11,7 +11,7 @@ import { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_
 import { publishedBase, sessionFolder, worktreePath } from '@openagt/git-branches'
 import { sessionsHome } from '@openagt/local-data'
 import { PROFILES } from '../profiles-setting.js'
-import type { ProjectRef } from '@openagt/hooks'
+import type { ProjectRef } from '@openagt/plugins'
 import type { RunSummary } from '../run-summary.js'
 import { NAME_RUNS } from '../name-runs.js'
 import { localHost, handWhileWorking, type LocalHostDeps } from './host.js'
@@ -22,7 +22,7 @@ import { ACCOUNT_ENV, GIT_ACCOUNT_ENV, runArgs, type SpawnedResume, type Spawned
 import { NAME_FILE_ENV } from './title.js'
 import { git, removeRepo, testRepo } from './test-repo.js'
 import { NOW, testAgent } from './run-test-support.js'
-import { memorySettings } from '@openagt/hooks/testing'
+import { memorySettings } from '@openagt/plugins/testing'
 
 // This computer's host, with the runs' processes stood in for: what each is spawned with, what a
 // person says to a run reaching it or resuming it, a Stop's signal, the runs it lists, and where a

@@ -1,6 +1,6 @@
 import type { GitBranchesOptions } from '@openagt/git-branches'
 import type { GithubOptions, Publish } from '@openagt/github'
-import type { PluginsOptions } from '@openagt/hooks'
+import type { PluginsOptions } from '@openagt/plugins'
 import type { SkillsOptions } from '@openagt/skills'
 import type { TeamCaller } from '@openagt/team'
 

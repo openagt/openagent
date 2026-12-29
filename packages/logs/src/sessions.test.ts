@@ -1,7 +1,7 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import type { ProjectRef } from '@openagt/hooks'
+import type { ProjectRef } from '@openagt/plugins'
 import type { RunSummary } from '@openagt/sessions'
 import { INTENT_CHARS, NO_PROJECT, findSessions, readSessions, type SessionsAsked, type SessionsDeps } from './sessions.js'
 

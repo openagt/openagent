@@ -1,4 +1,4 @@
-import { createHooks, DISTRIBUTION_ENV, loadHandedDown, type DistributionEntry } from '@openagt/hooks'
+import { createPlugins, DISTRIBUTION_ENV, loadHandedDown, type DistributionEntry } from '@openagt/plugins'
 import type { RunAgent } from '@openagt/agent-driver'
 import type { SessionPlugin } from './plugin.js'
 
@@ -32,12 +32,12 @@ export function codingAgents(modules?: readonly DistributionEntry[], env: NodeJS
 
 /** The coding agents of `modules`, in their order; a second one of an id is left out, and told. */
 async function agentsOf(modules: readonly DistributionEntry[]): Promise<RunAgent[]> {
-  const hooks = createHooks(modules)
+  const plugins = createPlugins(modules)
   const kept = new Map<string, { agent: RunAgent; module: string }>()
-  for (const module of await hooks.on<SessionPlugin>()) {
+  for (const module of await plugins.on<SessionPlugin>()) {
     for (const agent of module.sessions?.agents ?? []) {
       const first = kept.get(agent.id)
-      if (first) hooks.report(module.name, 'sessions.agents', new Error(`${first.module} gives a coding agent ${agent.id} already`))
+      if (first) plugins.report(module.name, 'sessions.agents', new Error(`${first.module} gives a coding agent ${agent.id} already`))
       else kept.set(agent.id, { agent, module: module.name })
     }
   }

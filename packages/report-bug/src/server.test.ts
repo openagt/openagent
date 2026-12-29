@@ -6,11 +6,11 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import type { GitBranchesPlugin } from '@openagt/git-branches/plugin'
 import { PERSON_INFO } from '@openagt/ui/person-info'
-import type { PackageHooks } from '@openagt/hooks'
+import type { PackagePlugins } from '@openagt/plugins'
 import type { TeamCaller } from '@openagt/team'
 import { rpcKind, type RpcComputerHost } from '@openagt/ui/rpc'
 import { computerRpcHost } from '@openagt/ui/testing'
-import { fakeHooks, memorySettings } from '@openagt/hooks/testing'
+import { fakePlugins, memorySettings } from '@openagt/plugins/testing'
 import { GhFailed, type Gh } from './gh.js'
 import { GH_TOO_OLD, noWriteAccess } from './repository.js'
 import { POSTING_ALREADY, reportBugServer, type Outcome, type Report } from './server.js'
@@ -62,9 +62,9 @@ function serving({ logins = ['suleimansh-agent'], runs = logins[0], mine, help =
     return create(made)
   }
   /** The accounts as the module that keeps them answers one caller: theirs, and the one their runs use. */
-  const accountsOf = (caller: TeamCaller | undefined): PackageHooks => {
+  const accountsOf = (caller: TeamCaller | undefined): PackagePlugins => {
     const theirs = caller && mine ? mine(caller) : { logins, runs }
-    return fakeHooks<GitBranchesPlugin>({ 'git-branches': { accounts: {
+    return fakePlugins<GitBranchesPlugin>({ 'git-branches': { accounts: {
       hosts: async () => [{ host: 'github.com', logins: theirs.logins }],
       runAs: async (folder, login) => {
         assert.equal(folder, undefined, 'asked in no project')
@@ -73,7 +73,7 @@ function serving({ logins = ['suleimansh-agent'], runs = logins[0], mine, help =
       },
     } } })
   }
-  const host = (given: Partial<RpcComputerHost> = {}): RpcComputerHost => computerRpcHost({ hooks: accountsOf(given.caller), ...given })
+  const host = (given: Partial<RpcComputerHost> = {}): RpcComputerHost => computerRpcHost({ plugins: accountsOf(given.caller), ...given })
   let now = Date.parse('2026-12-20T12:00:00Z')
   const server = reportBugServer({ gh, root, version: () => '0.1.14', now: () => now })
   return { server, host, root, created, helped, asked, later: (ms: number) => (now += ms), done: () => rmSync(dir, { recursive: true, force: true }) }

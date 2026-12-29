@@ -1,7 +1,7 @@
 import { resolve, sep } from 'node:path'
 import { installProject } from './install.js'
 import { PROJECTS } from './record.js'
-import type { ProjectRef, Settings } from '@openagt/hooks'
+import type { ProjectRef, Settings } from '@openagt/plugins'
 import type { ProjectsLifecycle } from './lifecycle.js'
 import { isFolder, listProject, projectRefAt } from './list.js'
 import { repositoryOf } from './repository-of.js'

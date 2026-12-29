@@ -6,7 +6,7 @@ import { actedSince, copyHome, handWhileWorking, listCopiedRuns, listRuns, proje
 import type { AnyDiaryLine, RunCard, InboxLine } from '@openagt/agent-driver'
 import { MISSED_WAKES, open, owe, owedForPath, owedPath, readOwed, updateOwed, type OwedLine } from './owed.js'
 import { errorMessage, nodeGitRunner } from '@openagt/git-branches'
-import { createHooks, loadHandedDown } from '@openagt/hooks'
+import { createPlugins, loadHandedDown } from '@openagt/plugins'
 import { sameLogin } from '@openagt/team'
 import type { GitRunner } from '@openagt/git'
 import { agentsAssigned, type AssignedAgents } from '@openagt/github/plugin'
@@ -1846,7 +1846,7 @@ async function workedOn(card: RunCard, folder: string | undefined): Promise<stri
  */
 async function assignedAgentsOf(repo: string, git: GitRunner): Promise<AssignedAgents[]> {
   const [modules, project] = await Promise.all([loadHandedDown(), projectOf(repo, git)])
-  return modules !== undefined && project !== undefined ? agentsAssigned(createHooks(modules), project) : []
+  return modules !== undefined && project !== undefined ? agentsAssigned(createPlugins(modules), project) : []
 }
 
 /**

@@ -1,4 +1,4 @@
-import { defineSetting, type Settings } from '@openagt/hooks'
+import { defineSetting, type Settings } from '@openagt/plugins'
 import type { Updater } from './updater.js'
 
 /**

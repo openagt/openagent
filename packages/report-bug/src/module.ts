@@ -1,5 +1,5 @@
 import { rm } from 'node:fs/promises'
-import { defineModule } from '@openagt/hooks'
+import { defineModule } from '@openagt/plugins'
 import type { UiPlugin } from '@openagt/ui/plugin'
 import { reportBugDir } from './staging.js'
 

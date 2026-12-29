@@ -36,9 +36,9 @@ export type OpensAs = { login: string } | { error: string } | { none: true }
  */
 export const opensAs = read(async (host, _input: object): Promise<OpensAs> => {
   const named = profileOf(await host.settings.get(PROFILES).catch(() => []), undefined).options.github?.account
-  let said = await gitAccountsOf(host.hooks).runAs(host.root, named)
+  let said = await gitAccountsOf(host.plugins).runAs(host.root, named)
   // One this computer no longer has gives way to the account runs use, as in the run.
-  if (said !== undefined && !said.ok && named !== undefined) said = await gitAccountsOf(host.hooks).runAs(host.root)
+  if (said !== undefined && !said.ok && named !== undefined) said = await gitAccountsOf(host.plugins).runAs(host.root)
   if (said === undefined) return { none: true }
   if (!said.ok) return { error: said.error }
   return said.login !== '' ? { login: said.login } : { none: true }

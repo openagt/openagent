@@ -1,10 +1,10 @@
 import { contextProjects, contextSessions, resolveProjectPath } from './context.js'
 import { findComputerModule, findModuleIn } from '../project-modules.js'
 import { callModuleFunction, computerHost, liveRoomOf, serverHost, type ComputerHostDeps, type ModuleCallResult } from '../dashboard/module-host.js'
-import { distributionApp, projectRefAt, runRefAt } from '../distribution-hooks.js'
+import { distributionApp, projectRefAt, runRefAt } from '../distribution-app.js'
 import { SESSIONS_ID } from '../project-address.js'
 
-import type { ProjectRef } from '@openagt/hooks'
+import type { ProjectRef } from '@openagt/plugins'
 import type { RunFacts } from '@openagt/sessions'
 import { byField, type InboxLine } from '@openagt/agent-driver'
 import type { LiveRoom, RpcHost } from '../rpc.js'

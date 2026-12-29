@@ -41,15 +41,15 @@ test('the next version bumps the patch of npm\'s latest, unless the repository s
 test('the public packages are found with the public packages they depend on, and each is published after those', () => {
   const root = workspace({
     dashboard: { name: '@openagt/dashboard', version: '0.69.0', dependencies: { '@openagt/ui': 'workspace:*', react: '^19.0.0' }, repository: { type: 'git', url: 'git+https://github.com/openagt/openagent.git' } },
-    ui: { name: '@openagt/ui', version: '0.1.0', dependencies: { '@openagt/hooks': 'workspace:*' } },
-    hooks: { name: '@openagt/hooks', version: '0.1.0' },
+    ui: { name: '@openagt/ui', version: '0.1.0', dependencies: { '@openagt/plugins': 'workspace:*' } },
+    hooks: { name: '@openagt/plugins', version: '0.1.0' },
     website: { name: '__private__website', private: true, dependencies: { '@openagt/ui': 'workspace:*' } },
   })
   try {
     const packages = publicPackages(root)
-    assert.deepEqual(packages.map(pkg => pkg.name).sort(), ['@openagt/dashboard', '@openagt/hooks', '@openagt/ui'])
+    assert.deepEqual(packages.map(pkg => pkg.name).sort(), ['@openagt/dashboard', '@openagt/plugins', '@openagt/ui'])
     assert.deepEqual(packages.find(pkg => pkg.name === '@openagt/dashboard').deps, ['@openagt/ui'])
-    assert.deepEqual(publishOrder(packages).map(pkg => pkg.name), ['@openagt/hooks', '@openagt/ui', '@openagt/dashboard'])
+    assert.deepEqual(publishOrder(packages).map(pkg => pkg.name), ['@openagt/plugins', '@openagt/ui', '@openagt/dashboard'])
     assert.equal(repositoryOf(packages), 'openagt/openagent')
 
     setVersions(packages, '0.69.1', 'c0ffee')
@@ -69,14 +69,14 @@ test('the packages people install are published last, each in a round of its own
   const pkg = (name, ...deps) => ({ name, deps })
   const packages = [
     pkg('@openagt/dashboard', '@openagt/install', '@openagt/ui', '@openagt/tickets'),
-    pkg('@openagt/install', '@openagt/ui', '@openagt/hooks'),
-    pkg('@openagt/ui', '@openagt/hooks'),
-    pkg('@openagt/hooks'),
-    pkg('@openagt/tickets', '@openagt/hooks'),
+    pkg('@openagt/install', '@openagt/ui', '@openagt/plugins'),
+    pkg('@openagt/ui', '@openagt/plugins'),
+    pkg('@openagt/plugins'),
+    pkg('@openagt/tickets', '@openagt/plugins'),
     pkg('@openagt/uses-install', '@openagt/install'),
   ]
   const rounds = publishRounds(packages).map(round => round.map(pkg => pkg.name))
-  assert.deepEqual(rounds, [['@openagt/hooks', '@openagt/ui', '@openagt/tickets'], ['@openagt/install'], ['@openagt/dashboard'], ['@openagt/uses-install']])
+  assert.deepEqual(rounds, [['@openagt/plugins', '@openagt/ui', '@openagt/tickets'], ['@openagt/install'], ['@openagt/dashboard'], ['@openagt/uses-install']])
   // Everything a round's package depends on came in a round before it
   const roundOf = new Map(rounds.flatMap((round, i) => round.map(name => [name, i])))
   for (const { name, deps } of packages.filter(pkg => roundOf.get(pkg.name) > 0)) for (const dep of deps) assert.ok(roundOf.get(dep) < roundOf.get(name), `${dep} before ${name}`)
@@ -92,7 +92,7 @@ test('packages depending on each other in a cycle are refused', () => {
 })
 
 test('a release follows a change of what it reaches, not one of the workflows or the scripts', () => {
-  const root = workspace({ hooks: { name: '@openagt/hooks', version: '0.1.0' } })
+  const root = workspace({ hooks: { name: '@openagt/plugins', version: '0.1.0' } })
   try {
     git(root, 'tag', 'v0.1.0')
     write(join(root, 'scripts', 'x.mjs'), '')
@@ -110,7 +110,7 @@ test('a release follows a change of what it reaches, not one of the workflows or
 })
 
 test('the last release\'s commit is the one npm\'s latest version says, unknown when it says none or one the checkout lacks', () => {
-  const root = workspace({ hooks: { name: '@openagt/hooks', version: '0.1.0' } })
+  const root = workspace({ hooks: { name: '@openagt/plugins', version: '0.1.0' } })
   try {
     const head = git(root, 'rev-parse', 'HEAD').trim()
     const info = gitHead => ({ 'dist-tags': { latest: '0.1.1' }, versions: { '0.1.0': { gitHead: head }, '0.1.1': { gitHead } } })
@@ -288,7 +288,7 @@ test('a request to npm that fails counts as not listed yet, and the log says why
   const logged = []
   const ask = answer => {
     t.mock.method(globalThis, 'fetch', answer)
-    return listed('@openagt/hooks', '0.69.40', { log: line => logged.push(line) })
+    return listed('@openagt/plugins', '0.69.40', { log: line => logged.push(line) })
   }
   const closed = new Error('other side closed')
 
@@ -296,8 +296,8 @@ test('a request to npm that fails counts as not listed yet, and the log says why
   // The connection drops while the answer is read
   assert.equal(await ask(async () => new Response(new ReadableStream({ start: body => body.error(new TypeError('terminated', { cause: closed })) }))), false)
   assert.deepEqual(logged, [
-    'Asking npm for @openagt/hooks failed: fetch failed (other side closed)',
-    'Asking npm for @openagt/hooks failed: terminated (other side closed)',
+    'Asking npm for @openagt/plugins failed: fetch failed (other side closed)',
+    'Asking npm for @openagt/plugins failed: terminated (other side closed)',
   ])
 
   assert.equal(await ask(async () => new Response('', { status: 503 })), false)

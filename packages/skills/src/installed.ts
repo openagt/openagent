@@ -1,6 +1,6 @@
 import { cp, lstat, mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { join, relative } from 'node:path'
-import { defineSetting, type ProjectRef, type Settings } from '@openagt/hooks'
+import { defineSetting, type ProjectRef, type Settings } from '@openagt/plugins'
 import { installedPicksOf, isSkillName } from './options.js'
 import type { GitRunner } from '@openagt/git'
 import { foldersOf } from '@openagt/local-data'

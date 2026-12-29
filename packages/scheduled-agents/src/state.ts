@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { excludeFromGit, nodeGitRunner, AGENT_ID_ENV } from '@openagt/git-branches'
-import type { Settings } from '@openagt/hooks'
+import type { Settings } from '@openagt/plugins'
 import type { SwitchedOnBy } from './scheduled-commands.js'
 import { callerFromEnv } from '@openagt/team'
 import type { GitRunner } from '@openagt/git'

@@ -1,7 +1,7 @@
 import { resolve } from 'node:path'
 import { projectId } from './project-id.js'
 import { PROJECTS, type ProjectRecord } from '@openagt/projects'
-import { distributionSettings } from './distribution-hooks.js'
+import { distributionSettings } from './distribution-app.js'
 
 /**
  * Put the folder at `path` on this computer's list of projects, as `projects` does when

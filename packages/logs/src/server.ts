@@ -38,11 +38,11 @@ export const found = read(async (host: RpcHost, { projects }: { projects: string
  */
 export const people = read(async (host: RpcHost, { project, emails }: { project: string; emails: string[] }): Promise<HostPerson[]> => {
   const of = (await host.projects()).find(({ id }) => id === project)
-  return of ? gitAccountsOf(host.hooks).people(of.dir, idsOf(emails)) : []
+  return of ? gitAccountsOf(host.plugins).people(of.dir, idsOf(emails)) : []
 })
 
 /** Everyone on the team, each with their sessions of the last `days` days in these projects; none while Team mode is off. */
 export const members = read(
   async (host: RpcHost, { projects, days }: { projects: string[]; days: number }): Promise<Member[] | null> =>
-    teamMembers(idsOf(projects), Date.now() - count('days', days) * DAY, { ...depsOf(host), team: () => readTeam(teamPath(process.env)), people: gitAccountsOf(host.hooks).people }, host.caller?.login),
+    teamMembers(idsOf(projects), Date.now() - count('days', days) * DAY, { ...depsOf(host), team: () => readTeam(teamPath(process.env)), people: gitAccountsOf(host.plugins).people }, host.caller?.login),
 )

@@ -6,7 +6,7 @@ import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { projectId } from './project-id.js'
-import { listedProjects, listProjects } from './distribution-hooks.js'
+import { listedProjects, listProjects } from './distribution-app.js'
 import { handDownTestDistribution } from './test-distribution.js'
 import { listTestProject } from './test-projects.js'
 

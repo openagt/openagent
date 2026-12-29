@@ -40,8 +40,8 @@
   "dependencies": {
     "@openagt/command": "workspace:*",
     "@openagt/git-branches": "workspace:*",
-    "@openagt/hooks": "workspace:*",
     "@openagt/install": "workspace:*",
+    "@openagt/plugins": "workspace:*",
     "@openagt/sessions": "workspace:*",
     "@openagt/team": "workspace:*",
     "@openagt/ui": "workspace:*"

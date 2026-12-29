@@ -6,7 +6,7 @@ import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { NO_PROJECT, calls, listProject, onThisComputer } from './test-support.js'
 
-// What a module's server part is told of the modules on (`RpcHost.hooks`), as the skills
+// What a module's server part is told of the modules on (`RpcHost.plugins`), as the skills
 // module's choices read it through the dashboard's call: the distribution's, in the project called in.
 
 /** The plugins and the core modules' skills skills' server part says a session picks from. */

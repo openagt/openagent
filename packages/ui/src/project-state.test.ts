@@ -1,7 +1,7 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { createHooks, defineModule } from '@openagt/hooks'
+import { createPlugins, defineModule } from '@openagt/plugins'
 import { memoryStore } from '@openagt/local-data/testing'
 import { createApp } from './app.js'
 import type { AppAttention, UiPlugin } from './plugin.js'
@@ -10,7 +10,7 @@ import { clearCache } from './dashboard/cache.js'
 
 /** A distribution of one module that says `said` when asked about a project. */
 function saying(said: AppAttention) {
-  const app = createApp(createHooks([{ module: defineModule<UiPlugin>({ name: 'github', ui: { attention: said } }) }], { store: memoryStore(), onError: () => {} }))
+  const app = createApp(createPlugins([{ module: defineModule<UiPlugin>({ name: 'github', ui: { attention: said } }) }], { store: memoryStore(), onError: () => {} }))
   return async () => app
 }
 

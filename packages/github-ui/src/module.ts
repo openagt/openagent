@@ -1,6 +1,6 @@
 import { accountLogins, accountsRoot, branchesWorked, cachedChecks, cachedOpenPrs, cachedPrStates, checksRead, cliAnswer, githubAccounts, isOnGithub, keepMerged, mergedSince as mergedSinceOn, NO_ACCOUNT, onPrMerged, openedByAccount, ownLoginsFor, readNamed, requestsRead, runRequestsOpen, type GitHostRequest, type GithubAccounts, type GithubRunDeps, type OpenPr, type PullRequestCheck, type PullRequestRead } from '@openagt/github'
 import { callerNow, sameLogin } from '@openagt/team'
-import { defineModule, type ModuleDefinition } from '@openagt/hooks'
+import { defineModule, type ModuleDefinition } from '@openagt/plugins'
 import { runName, type RunSummary } from '@openagt/sessions'
 import { worksInFolder } from '@openagt/git-branches'
 import type { AppContext, AttentionItem, UiPlugin } from '@openagt/ui/plugin'

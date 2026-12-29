@@ -71,10 +71,10 @@ describe('the card', () => {
   })
 
   test('it is gone once every tip is opened', async () => {
-    seen = { opened: TIPS.filter(tip => tip !== 'hooks'), visited: true }
+    seen = { opened: TIPS.filter(tip => tip !== 'plugin-api'), visited: true }
     render(<DiscoverCard projects={[shop]} />)
-    const guide = await screen.findByRole('link', { name: 'Hooks API' })
-    expect([guide.getAttribute('target'), guide.getAttribute('href')]).toEqual(['_blank', 'https://github.com/openagt/openagent/tree/main/packages/hooks#readme'])
+    const guide = await screen.findByRole('link', { name: 'Plugin API' })
+    expect([guide.getAttribute('target'), guide.getAttribute('href')]).toEqual(['_blank', 'https://github.com/openagt/openagent/tree/main/packages/plugins#readme'])
     fireEvent.click(guide)
     await waitFor(() => expect(screen.queryByRole('region')).toBeNull())
   })

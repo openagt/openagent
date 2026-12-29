@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import type { SessionPlugin } from '@openagt/sessions/plugin'
-import { DISTRIBUTION_ENV, distributionItems, loadHandedDown, packageDirOf } from '@openagt/hooks'
+import { DISTRIBUTION_ENV, distributionItems, loadHandedDown, packageDirOf } from '@openagt/plugins'
 
 const DISTRIBUTION = fileURLToPath(new URL('./distribution.js', import.meta.url))
 

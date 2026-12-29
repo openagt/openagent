@@ -2,7 +2,7 @@ import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { DEFAULT_PROFILE, PROFILES } from '@openagt/sessions'
-import { memorySettings } from '@openagt/hooks/testing'
+import { memorySettings } from '@openagt/plugins/testing'
 import { worksInOf } from './works-in.js'
 
 // Where a session a person starts from the dashboard on this computer works (#2963).

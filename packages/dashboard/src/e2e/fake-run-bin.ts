@@ -52,7 +52,7 @@ import { BACKGROUND_WAITS, Told, acquireRunLock, releaseRunLock, workedIn, liste
 import { isPublish, type Publish } from '@openagt/github'
 import { FakeDriver, loadedEvents, isPidAlive, appendInbox, attachments, readInbox, logDiaryFile, parseRunCard, startEvent, type AnyDiaryLine, type PromptExtras, type RunCard, type DriverEvent, type LogEndStatus, type Question, type SessionLog, continuationPrompt, FOR_RESTART } from '@openagt/agent-driver'
 import { AGENT_ID_ENV, agentBranchName, attachCheckout, createCheckout, isInFolder, leaveFolder, nodeGitRunner, openInFolder, openScratch, reclaimWorktree, worktreeBranch, worktreePath } from '@openagt/git-branches'
-import { OPENAGENT_DIR } from '@openagt/hooks'
+import { OPENAGENT_DIR } from '@openagt/plugins'
 import { sessionsHome } from '@openagt/local-data'
 import { parseQuestion, QUESTION_TAG } from '@openagt/ask/question'
 import { CART_DESIGN, designJsonOf } from './demo-designs.js'

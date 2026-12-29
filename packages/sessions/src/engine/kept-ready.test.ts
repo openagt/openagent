@@ -2,7 +2,7 @@ import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import type { DriverReadiness } from '@openagt/agent-driver'
-import { memorySettings } from '@openagt/hooks/testing'
+import { memorySettings } from '@openagt/plugins/testing'
 import { localHost } from './host.js'
 
 // The launcher's check (`check`): asked as the launcher opens and at each change of its picks, each

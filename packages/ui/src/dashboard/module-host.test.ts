@@ -5,14 +5,14 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { computerRpcHost } from '../testing.js'
-import { fakeHooks, memorySettings } from '@openagt/hooks/testing'
+import { fakePlugins, memorySettings } from '@openagt/plugins/testing'
 import { runSummary } from '@openagt/sessions/testing'
 import { callModuleFunction, computerHost, serverHost, MAX_CALL_INPUT, type AppOfHost, type ServerHostDeps } from './module-host.js'
 import { pullRequestState } from './pr-states.js'
 import { asCaller } from '../team/caller.js'
 
 /** The app a host is made of in a test: settings in memory, no module that gives anything, and a lifecycle that tells nobody. */
-const SETTINGS: AppOfHost = { hooks: { ...fakeHooks(), settings: memorySettings() }, lifecycle: computerRpcHost().lifecycle }
+const SETTINGS: AppOfHost = { plugins: { ...fakePlugins(), settings: memorySettings() }, lifecycle: computerRpcHost().lifecycle }
 
 /** A project whose runs' host knows nothing of any run: what a call about none is given. */
 const NO_RUNS: ServerHostDeps = {
@@ -137,14 +137,14 @@ test("a host passes the app's word on: what the modules on give a package, and a
   const told: string[] = []
   const project = { id: 'p', name: 'p', dir: '/p' }
   const host = computerHost({
-    hooks: { ...fakeHooks({ greetings: { hello: () => 'hello' } }), settings: memorySettings() },
+    plugins: { ...fakePlugins({ greetings: { hello: () => 'hello' } }), settings: memorySettings() },
     lifecycle: {
       added: async added => void told.push(`added ${added.id}`),
       refusal: async () => 'An agent is working in this project.',
       removed: async (removed, { files }) => (told.push(`removed ${removed.id}${files ? ' with its files' : ''}`), { removed: ['.branches'], kept: [], failed: [] }),
     },
   }, NO_RUNS)
-  assert.deepEqual((await host.hooks.on<{ greetings: { hello(): string } }>()).map(module => module.greetings?.hello()), ['hello'])
+  assert.deepEqual((await host.plugins.on<{ greetings: { hello(): string } }>()).map(module => module.greetings?.hello()), ['hello'])
   await host.lifecycle.added(project)
   assert.equal(await host.lifecycle.refusal(project), 'An agent is working in this project.')
   assert.deepEqual(await host.lifecycle.removed(project, { files: true }), { removed: ['.branches'], kept: [], failed: [] })

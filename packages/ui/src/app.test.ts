@@ -1,7 +1,7 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { createHooks, defineModule, type DistributionEntry, type HandlerError, type ProjectRef } from '@openagt/hooks'
+import { createPlugins, defineModule, type DistributionEntry, type PluginError, type ProjectRef } from '@openagt/plugins'
 import { memoryStore } from '@openagt/local-data/testing'
 import { runSummary } from '@openagt/sessions/testing'
 import { createApp } from './app.js'
@@ -13,11 +13,11 @@ import type { AppContext, AppLifecycle, UiPlugin } from './plugin.js'
 const P1: ProjectRef = { id: 'p1', name: 'One', dir: '/projects/one' }
 const P2: ProjectRef = { id: 'p2', name: 'Two', dir: '/projects/two' }
 
-function appOf(entries: DistributionEntry[], errors: HandlerError[] = []) {
-  return createApp(createHooks(entries, { store: memoryStore(), onError: error => errors.push(error) }), { projects: async () => [P1, P2] })
+function appOf(entries: DistributionEntry[], errors: PluginError[] = []) {
+  return createApp(createPlugins(entries, { store: memoryStore(), onError: error => errors.push(error) }), { projects: async () => [P1, P2] })
 }
 
-const messages = (errors: HandlerError[]): string[] => errors.map(error => `${error.module} ${error.hook}: ${(error.error as Error).message}`)
+const messages = (errors: PluginError[]): string[] => errors.map(error => `${error.module} ${error.call}: ${(error.error as Error).message}`)
 
 test("a route at a path that is none, and a command that is no word, are refused, saying so", () => {
   const refused = (ui: UiPlugin['ui'], said: RegExp) => assert.throws(() => appOf([{ module: defineModule<UiPlugin>({ name: 'acme', ui }) }]), said)
@@ -64,7 +64,7 @@ test('asked about this computer, a plugin kept per project that the distribution
 })
 
 test('a function that throws is told, and the others are still asked', async () => {
-  const errors: HandlerError[] = []
+  const errors: PluginError[] = []
   const app = appOf(
     [
       {
@@ -94,7 +94,7 @@ test('a function that throws is told, and the others are still asked', async () 
 })
 
 test("the routes are the modules' on, a plugin's only while it is: a second route at a path is left out and told", async () => {
-  const errors: HandlerError[] = []
+  const errors: PluginError[] = []
   const bridge = { path: '/_bridge', handle: () => {} }
   const copied = { path: '/_bridge', handle: () => {} }
   const copy = { path: '/_copy', handle: () => {} }
@@ -114,7 +114,7 @@ test("the routes are the modules' on, a plugin's only while it is: a second rout
 
 test("the app's life: modules start where they are on, and stop the last first; a project added reaches the modules on in it, a removed one every module", async () => {
   const seen: string[] = []
-  const errors: HandlerError[] = []
+  const errors: PluginError[] = []
   const lifecycle = (name: string): AppLifecycle => ({
     started: async (app: AppContext) => void seen.push(`${name} started in ${(await app.projects()).map(project => project.id).join(',') || 'none'}`),
     stopping: how => void seen.push(`${name} stopping${how?.pause ? ' to pause' : ''}`),
@@ -206,7 +206,7 @@ test('once the app started, a plugin kept per person or per computer starts and 
 })
 
 test('a project removed with its files: each module answers what it removed and kept there, one that refuses is a line of what failed, and the others still clean up', async () => {
-  const errors: HandlerError[] = []
+  const errors: PluginError[] = []
   const said: boolean[] = []
   const app = appOf(
     [
@@ -248,7 +248,7 @@ test("the folder the command was typed in: the first module that answers makes i
 })
 
 test('a project may not go while a module refuses it: the first refusal is said, one that cannot tell refuses in its words, and with none refusing it may', async () => {
-  const errors: HandlerError[] = []
+  const errors: PluginError[] = []
   const asked: string[] = []
   const refusing = (name: string, reason: (project: ProjectRef) => string | undefined): DistributionEntry => ({
     module: defineModule<UiPlugin>({ name, ui: { lifecycle: { refuseRemoval: project => (asked.push(name), reason(project)) } } }),
@@ -261,14 +261,14 @@ test('a project may not go while a module refuses it: the first refusal is said,
   assert.deepEqual(asked, ['free', 'runs'], 'the first refusal is the answer')
   const broken = appOf([refusing('runs', () => { throw new Error('the locks could not be read') })], errors)
   assert.equal(await broken.lifecycle.refusal(P1), 'runs could not tell whether the project may go: the locks could not be read')
-  assert.deepEqual(errors.map(error => `${error.module} ${error.hook}`), ['runs ui.lifecycle.refuseRemoval'])
+  assert.deepEqual(errors.map(error => `${error.module} ${error.call}`), ['runs ui.lifecycle.refuseRemoval'])
 })
 
 test("a module's app lists the runs of a project, or of no project, as the process that loaded the modules reads them; none where it reads none", async () => {
   const apps: AppContext[] = []
   const watching: DistributionEntry[] = [{ module: defineModule<UiPlugin>({ name: 'git-branches', ui: { attention: (_args, app) => (apps.push(app), []) } }) }]
   const runs = async (project?: ProjectRef) => [runSummary({ prompt: project ? `in ${project.name}` : 'none' })]
-  await createApp(createHooks(watching, { store: memoryStore() }), { runs }).attention({ project: P1 })
+  await createApp(createPlugins(watching, { store: memoryStore() }), { runs }).attention({ project: P1 })
   await appOf(watching).attention({ project: P1 })
   const [reading, not] = apps
   assert.deepEqual((await reading!.runs(P1)).map(run => run.prompt), ['in One'])
@@ -283,13 +283,13 @@ test('a plugin switched on brings the plugins it needs on with it, where it is, 
     { module: defineModule({ name: 'github-auto-reply', plugin: { scope: 'project', needs: ['scheduled-agents'] } }) },
   ])
   await app.switchPlugin('github-auto-reply', true, P1)
-  assert.equal(await app.hooks.enabled('github-auto-reply', P1), true)
-  assert.equal(await app.hooks.enabled('scheduled-agents', P1), true, 'one switch is enough: what it works through came on with it')
-  assert.equal(await app.hooks.enabled('scheduled-agents', P2), false, 'where it is alone')
+  assert.equal(await app.plugins.enabled('github-auto-reply', P1), true)
+  assert.equal(await app.plugins.enabled('scheduled-agents', P1), true, 'one switch is enough: what it works through came on with it')
+  assert.equal(await app.plugins.enabled('scheduled-agents', P2), false, 'where it is alone')
   assert.deepEqual(told, ['github-auto-reply in p1'])
   // Switched off, what it needed stays as it is: other plugins may need it too.
   await app.switchPlugin('github-auto-reply', false, P1)
-  assert.equal(await app.hooks.enabled('scheduled-agents', P1), true)
+  assert.equal(await app.plugins.enabled('scheduled-agents', P1), true)
 })
 
 test('a project added tells the modules on in it of each plugin on there, as its switch does, after the project itself; a plugin that is off is not told of', async () => {

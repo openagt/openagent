@@ -65,7 +65,7 @@ async function defaultBranch(ask: (args: string[]) => Promise<string>): Promise<
  * as, else the commit its record kept when it was landed, else, for a run that changed
  * nothing, the default branch, else gone.
  */
-export async function resolveAgentFiles(host: Pick<RpcHost, 'root' | 'runs' | 'hooks'>, agentId: string, git: GitRunner = nodeGitRunner(), thisHost: string = hostname()): Promise<AgentFilesAt> {
+export async function resolveAgentFiles(host: Pick<RpcHost, 'root' | 'runs' | 'plugins'>, agentId: string, git: GitRunner = nodeGitRunner(), thisHost: string = hostname()): Promise<AgentFilesAt> {
   const root = host.root
   const ask = asker(git, root)
   const [run] = await host.runs({ ids: [agentId] }).catch(() => [])
@@ -85,7 +85,7 @@ export async function resolveAgentFiles(host: Pick<RpcHost, 'root' | 'runs' | 'h
     }
   }
   if (run.pr && branch !== undefined) {
-    const lookup = await gitAccountsOf(host.hooks).mergeCommit(root, branch, run.pr.number).catch((): MergeLookup => ({ pending: false }))
+    const lookup = await gitAccountsOf(host.plugins).mergeCommit(root, branch, run.pr.number).catch((): MergeLookup => ({ pending: false }))
     if (lookup.pending) return { source: 'pending' }
     const ref = lookup.commit ? await commitOf(ask, lookup.commit) : undefined
     if (ref) return { source: 'merge', number: run.pr.number, ref }

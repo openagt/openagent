@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { strict as assert } from 'node:assert'
 import { nodeGitRunner } from '@openagt/git-branches'
-import { DISTRIBUTION_ENV } from '@openagt/hooks'
+import { DISTRIBUTION_ENV } from '@openagt/plugins'
 import { readDiary } from '../record-store.js'
 import type { AnyDiaryLine } from '@openagt/agent-driver'
 

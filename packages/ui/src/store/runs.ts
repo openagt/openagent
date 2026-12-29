@@ -1,4 +1,4 @@
-import type { ProjectRef } from '@openagt/hooks'
+import type { ProjectRef } from '@openagt/plugins'
 import type { PullRequestCheck } from '@openagt/github'
 import type { RunOptions, RunSummary, RunsWanted } from '@openagt/sessions'
 import type { Sessions } from '../sessions.js'

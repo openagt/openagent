@@ -2,7 +2,7 @@ import { pathToFileURL } from 'node:url'
 import { callerPerson, currentCaller } from '../team/caller.js'
 import { isRunId } from '../store/index.js'
 import { pullRequestsRead } from './pr-states.js'
-import type { Hooks, PackageHooks, ProjectRef } from '@openagt/hooks'
+import type { Plugins, PackagePlugins, ProjectRef } from '@openagt/plugins'
 import type { RunFacts, RunQuestion, RunSummary, RunsWanted } from '@openagt/sessions'
 import { byField, type By, type InboxLine } from '@openagt/agent-driver'
 import { isLive, rpcKind, type LiveRoom, type RpcComputerHost, type RpcFunction, type RpcHost, type RpcKind } from '../rpc.js'
@@ -38,7 +38,7 @@ export interface ServerHostDeps extends ComputerHostDeps {
 }
 
 /** What every function's host is made of: the distribution's modules and settings, and what tells the modules that the list of projects changed. */
-export type AppOfHost = Pick<App, 'lifecycle'> & { hooks: PackageHooks & Pick<Hooks, 'settings'> }
+export type AppOfHost = Pick<App, 'lifecycle'> & { plugins: PackagePlugins & Pick<Plugins, 'settings'> }
 
 /**
  * The host a function of a module of the computer's is given, called in no project. A project
@@ -46,9 +46,9 @@ export type AppOfHost = Pick<App, 'lifecycle'> & { hooks: PackageHooks & Pick<Ho
  */
 export function computerHost(app: AppOfHost, deps: ComputerHostDeps): RpcComputerHost {
   return {
-    settings: app.hooks.settings,
+    settings: app.plugins.settings,
     projects: deps.projects,
-    hooks: app.hooks,
+    plugins: app.plugins,
     // Who the call is for, on a machine shared by a team (team/caller.ts).
     ...(currentCaller() ? { caller: currentCaller()! } : {}),
     lifecycle: {

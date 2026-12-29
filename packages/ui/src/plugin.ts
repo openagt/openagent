@@ -1,7 +1,7 @@
 // `@openagt/ui/plugin`: what a plugin gives the dashboard and the `openagent` command (#3194). Types only,
 // so a plugin's module loads nothing of ui.
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import type { PackageHooks, ProjectRef, Settings } from '@openagt/hooks'
+import type { PackagePlugins, ProjectRef, Settings } from '@openagt/plugins'
 import type { ProjectCleanup, ProjectRemoval } from '@openagt/projects'
 import type { PullRequestRead } from '@openagt/github'
 import type { RunOptions, RunQuestion, RunSummary } from '@openagt/sessions'
@@ -41,7 +41,7 @@ export interface AppContext {
   /** Where the app answers on this computer, for a module's own process to call it at; none before the app started. */
   readonly url?: string
   /** The modules on, for a package to call the functions they give it. */
-  readonly hooks: PackageHooks
+  readonly plugins: PackagePlugins
   /**
    * The runs of `project`, or with none the sessions with no project's: a working run as it stands
    * now. Throws where they cannot be listed, so "no runs" is never a guess.

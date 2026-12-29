@@ -1,7 +1,7 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { createHooks, type HandlerError } from '@openagt/hooks'
+import { createPlugins, type PluginError } from '@openagt/plugins'
 import { memoryStore } from '@openagt/local-data/testing'
 import { gitAccountsOf, type AccountAccess, type GitAccounts } from './plugin.js'
 
@@ -12,8 +12,8 @@ import { gitAccountsOf, type AccountAccess, type GitAccounts } from './plugin.js
 function accountsOf(modules: Record<string, AccountAccess>): { accounts: GitAccounts; said: string[] } {
   const said: string[] = []
   const entries = Object.entries(modules).map(([name, accounts]) => ({ module: { name, 'git-branches': { accounts } } }))
-  const onError = ({ module, hook, error }: HandlerError) => void said.push(`${module} ${hook}: ${(error as Error).message}`)
-  return { accounts: gitAccountsOf(createHooks(entries, { store: memoryStore(), onError })), said }
+  const onError = ({ module, call, error }: PluginError) => void said.push(`${module} ${call}: ${(error as Error).message}`)
+  return { accounts: gitAccountsOf(createPlugins(entries, { store: memoryStore(), onError })), said }
 }
 
 const locked = async (): Promise<never> => Promise.reject(new Error('the keychain is locked'))

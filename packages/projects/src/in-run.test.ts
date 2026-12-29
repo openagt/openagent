@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { addProject, nodeGitRunner, projectsLine, projectsOf, projectsToAdd } from '@openagt/git-branches'
 import { PROJECTS } from './record.js'
-import { memorySettings } from '@openagt/hooks/testing'
+import { memorySettings } from '@openagt/plugins/testing'
 import { findBeside } from './beside.js'
 import { copiesLine, listedProjects, repositoryHere } from './in-run.js'
 

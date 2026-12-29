@@ -1,4 +1,4 @@
-import { OPENAGENT_DIR } from '@openagt/hooks'
+import { OPENAGENT_DIR } from '@openagt/plugins'
 
 /** The names the package hangs off, and the environment a run is started with. */
 

@@ -65,7 +65,7 @@ export const addFromAddress = act(async (host: RpcComputerHost, { address, waitM
   const target = typedAddress(typed)
   if (!target.ok) return target
   return answerOf(`clone ${target.address}`, async (): Promise<AddResult> => {
-    const access = await gitAccountsOf(host.hooks).git(`https://${target.address}`)
+    const access = await gitAccountsOf(host.plugins).git(`https://${target.address}`)
     const cloned = await cloneProject(typed, access ? { access } : {})
     if (!cloned.ok) return cloned
     return addFolder(host, cloned.path)
