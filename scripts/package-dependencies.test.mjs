@@ -19,15 +19,22 @@ const packages = files
 const FOR_BUILD_OR_TESTS = /\.test\.|\/e2e\/|\/test-[^/]*$|\/testing\.|\/vite(st)?\.[^/]*$/
 const IMPORT = /^\s*(?:import|export)\b[^'"\n]*\bfrom\s*['"]([^'"\n]+)['"]|^\s*import\s*['"]([^'"\n]+)['"]|^\s*\}\s*from\s*['"]([^'"\n]+)['"]|\bimport\(\s*['"]([^'"\n]+)['"]/gm
 
-/** What the files of a package import: the file, and what it names. */
-const importsOf = pkg =>
+/**
+ * What the files of a package use of others: the file, and what it names. Its code imports it; a skill with an automation
+ * that is on wherever its plugin is (`with-plugin`) uses Automations, without which the plugin would do nothing.
+ */
+const usesOf = pkg =>
   files
-    .filter(file => file.startsWith(`${pkg.dir}/`) && /\.(ts|tsx|mts)$/.test(file))
-    .flatMap(file => [...readFileSync(join(root, file), 'utf8').matchAll(IMPORT)].map(([, ...from]) => ({ file, from: from.find(Boolean) })))
+    .filter(file => file.startsWith(`${pkg.dir}/`))
+    .flatMap(file => {
+      if (file.endsWith('/SKILL.md')) return /^[ -]+with-plugin: true$/m.test(readFileSync(join(root, file), 'utf8')) ? [{ file, from: '@openagt/scheduled-agents' }] : []
+      if (!/\.(ts|tsx|mts)$/.test(file)) return []
+      return [...readFileSync(join(root, file), 'utf8').matchAll(IMPORT)].map(([, ...from]) => ({ file, from: from.find(Boolean) }))
+    })
 
 test('a package declares every package of the repository it uses: what its code uses in dependencies, what its build and tests alone use there or in devDependencies', () => {
   const missing = packages.flatMap(pkg =>
-    importsOf(pkg).flatMap(({ file, from }) => {
+    usesOf(pkg).flatMap(({ file, from }) => {
       const used = /^@openagt\/[^/]+/.exec(from)?.[0]
       if (used === undefined || used === pkg.name || pkg.dependencies?.[used]) return []
       return FOR_BUILD_OR_TESTS.test(file) && pkg.devDependencies?.[used] ? [] : [`${file} uses ${used}`]
@@ -39,7 +46,7 @@ test('a package declares every package of the repository it uses: what its code 
 test('a package declares no package of the repository it does not use; the distribution lists its own by name', () => {
   const unused = packages.flatMap(pkg => {
     if (pkg.name === '@openagt/dashboard') return []
-    const used = importsOf(pkg).map(({ from }) => from)
+    const used = usesOf(pkg).map(({ from }) => from)
     return Object.keys({ ...pkg.dependencies, ...pkg.devDependencies }).flatMap(name => (name.startsWith('@openagt/') && !used.some(from => from === name || from.startsWith(`${name}/`)) ? [`${pkg.name} declares ${name}`] : []))
   })
   assert.deepEqual(unused, [])
@@ -47,7 +54,7 @@ test('a package declares no package of the repository it does not use; the distr
 
 test("a package's code imports no file of another package by its path", () => {
   const across = packages.flatMap(pkg =>
-    importsOf(pkg).flatMap(({ file, from }) => (from.startsWith('.') && !FOR_BUILD_OR_TESTS.test(file) && !normalize(join(dirname(file), from)).startsWith(`${pkg.dir}/`) ? [`${file} imports ${from}`] : [])),
+    usesOf(pkg).flatMap(({ file, from }) => (from.startsWith('.') && !FOR_BUILD_OR_TESTS.test(file) && !normalize(join(dirname(file), from)).startsWith(`${pkg.dir}/`) ? [`${file} imports ${from}`] : [])),
   )
   assert.deepEqual(across, [])
 })
