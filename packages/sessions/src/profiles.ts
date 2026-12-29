@@ -1,4 +1,4 @@
-import type { Publish } from '@openagt/github'
+import type { Publish } from './on-git-host.js'
 import type { ProfileAgentOptions, RunOptions } from './run-options.js'
 
 // The agent profiles: what one is, and which one a session is on. Node-free: the dashboard's page shows them.

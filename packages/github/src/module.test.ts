@@ -1,9 +1,9 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import type { GithubFacts } from './run-options.js'
+import type { GitHostFacts } from '@openagt/sessions'
 import type { ProjectRef } from '@openagt/plugins'
-import type { PullRequest } from './pull-request.js'
+import type { PullRequest } from '@openagt/sessions'
 import { homedir, tmpdir } from 'node:os'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -22,7 +22,7 @@ const PR_13: PullRequest = { number: 13, url: 'https://github.com/me/shop/pull/1
 const STARTED = '2026-11-27T10:00:00.000Z'
 
 /** A run's github facts once its request was read back, whatever `now` says its branch has, from the ones it had; `null` for a run with no project. */
-function after(run: Pick<RequestsOf, 'work' | 'known'>, now: () => PullRequest | undefined, project: ProjectRef | null = SHOP, asked: string[] = []): Promise<GithubFacts | undefined> {
+function after(run: Pick<RequestsOf, 'work' | 'known'>, now: () => PullRequest | undefined, project: ProjectRef | null = SHOP, asked: string[] = []): Promise<GitHostFacts | undefined> {
   return readRequest({ id: 'run-1', ...(project ? { project } : {}), ...run }, undefined, { requestOfBranch: async (dir, branch) => (asked.push(`${dir} ${branch}`), now()) })
 }
 
@@ -235,7 +235,7 @@ test("a copy keeps every request its agent opened since it started, from any of 
     assert.deepEqual([query.branches.sort(), query.author], [['agent-previous-page-context-hydration', 'agent-session'], 'brillout-agent'], "every branch of the copy, its worktree's among them, by the run's account")
 
     // A request recorded before stays, though no branch has it now; the next turn's read adds to it.
-    const known: GithubFacts = { copyPrs: [{ repo: 'vike', number: 3850, url: 'https://github.com/vikejs/vike/pull/3850' }] }
+    const known: GitHostFacts = { copyPrs: [{ repo: 'vike', number: 3850, url: 'https://github.com/vikejs/vike/pull/3850' }] }
     const next = await readRequest({ ...run, known }, STARTED, { ...deps, requestsOpened: async () => [{ ...PR_3858, branch: 'agent-previous-page-context-hydration' }] })
     assert.deepEqual(next?.copyPrs?.map(pr => pr.number), [3850, 3857, 3858])
   } finally {

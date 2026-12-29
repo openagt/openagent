@@ -1,5 +1,5 @@
 import type { ComponentType, ReactNode } from 'react'
-import type { PullRequestState } from '@openagt/github'
+import type { PullRequestState } from '@openagt/sessions'
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js'
 import { HoverCard, HoverCardContent, HoverCardTrigger } from './ui/hover-card.js'
 

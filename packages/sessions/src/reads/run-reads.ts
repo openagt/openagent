@@ -2,7 +2,8 @@ import { execFile } from 'node:child_process'
 import { readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { isInFolder, listSessionFolders, publishedBranch, sessionFolder, worktreeBranch, worktreeDirEntries, worktreePath, worksInFolder, type WorksIn, type GitBranchesFacts } from '@openagt/git-branches'
-import type { CopyPullRequest, GithubFacts, PullRequest } from '@openagt/github'
+import type { CopyPullRequest, PullRequest } from '../pull-request.js'
+import type { GitHostFacts } from '../on-git-host.js'
 import type { RunFacts, RunStatus, RunSummary, RunsWanted } from '../run-summary.js'
 import type { RunOptions } from '../run-options.js'
 import { sessionsHomeOf } from '@openagt/local-data'
@@ -289,7 +290,7 @@ function summaryOf(card: Listed, at: SummaryAt): RunSummary {
   const account = text(card, 'gitAccount')
   const earlierPrs = pullRequests(card.caller?.['earlierPrs'])
   const copyPrs = copyPullRequests(card.caller?.['copyPrs'])
-  const github: GithubFacts = account !== undefined ? { account } : {}
+  const github: GitHostFacts = account !== undefined ? { account } : {}
   // The branch the run was told to start from, as the options it was started with name it: origin's, by the short name (`origin/develop`).
   const told = isOptions(options) ? options['git-branches']?.base : undefined
   const published = typeof told === 'string' ? publishedBranch(told) : undefined

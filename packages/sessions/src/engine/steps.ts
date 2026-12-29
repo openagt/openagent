@@ -10,7 +10,7 @@ import type { ModuleDefinition } from '@openagt/plugins'
 import type { RunSkill } from '@openagt/skills/plugin'
 import { checkoutOf } from './host.js'
 import type { EarlierLeg, Leg } from './leg.js'
-import { checkRepository, findProjectRepos, linkItsSkills, makePlace, readBranchBack, readRequestBack, reclaimCheckout, settlePushes, takeAccount, tellCopies, tellHeader, tellHumans, tellProjects } from './package-steps.js'
+import { checkRepository, findProjectRepos, linkItsSkills, makePlace, readBranchBack, reclaimCheckout, tellCopies, tellProjects } from './package-steps.js'
 import { hideLiveDir, inboxPath, liveDir, readLiveCard, readLiveDiary } from './live-card.js'
 import { agentAsked, forReaders, markerCard, recordBranchGone, recordRun, writeMarker } from './records.js'
 import { detailOf, effortOf, modelOf, sessionTurns } from './session.js'
@@ -21,7 +21,7 @@ import type { RunContext, RunOutcome, SessionPlugin } from '../plugin.js'
 type SessionPart = Exclude<keyof SessionPlugin['sessions'], 'agents'>
 
 /** When a plugin's functions run, as a failed session and the log say it. */
-const WHEN = { start: 'as the session starts', beforeAgent: 'before the agent starts', end: 'at the end of the session' } as const satisfies Record<SessionPart, string>
+const WHEN = { start: 'as the session starts', beforeAgent: 'before the agent starts', afterAgent: 'after the agent', end: 'at the end of the session' } as const satisfies Record<SessionPart, string>
 
 /** A module on for a run, with what it does in it, and its package when the distribution lists it by one. */
 export interface OnModule {
@@ -36,32 +36,28 @@ export interface OnModule {
  * functions (`SessionPlugin`) run where their names say; `skills` is what they give it.
  */
 export function stepsOf(leg: Leg, on: readonly OnModule[], skills: readonly RunSkill[]): Steps {
-  const { git, github } = leg.here.standIns
+  const { git } = leg.here.standIns
   const plugins = (when: SessionPart): Step[] =>
     on.flatMap(({ module, package: name = module.name }) =>
       module.sessions?.[when] ? [{ name: `run ${module.plugin?.label ?? module.name}'s part ${WHEN[when]}`, ...(module.plugin ? { plugin: name } : {}), run: ctx => module.sessions?.[when]?.(ctx) }] : [],
     )
   return {
     work: [
-      // First of all: everything of the run that reaches a remote goes as its account, from its checkout's fetch on.
-      { name: "work as the run's account", run: ctx => takeAccount(ctx, github) },
-      { name: "work in the run's environment", run: ctx => workInEnvironment(ctx, leg) },
+      // First of all, the account it works as, a git host's module's: everything of the run that reaches a remote goes as it, from its checkout's fetch on.
       ...plugins('start'),
+      { name: "work in the run's environment", run: ctx => workInEnvironment(ctx, leg) },
       { name: "make sure the project's repository is here", run: ctx => checkRepository(ctx, git) },
       { name: 'find the repos the project adds beside its own', run: findProjectRepos },
       { name: 'make the checkout', run: ctx => makePlace(ctx, git) },
-      { name: "push to the account's fork where it cannot write to the project, from its checkout and its copies of repos", run: ctx => settlePushes(ctx, github) },
       { name: 'link the skills', run: ctx => linkItsSkills(ctx, skills, git) },
       { name: 'tell the agent where its repos are', run: tellCopies },
       { name: 'tell the agent its projects', run: tellProjects },
-      { name: 'tell the agent to name the humans in its commits', run: tellHumans },
-      { name: 'tell the agent to open what it posts with its header', run: tellHeader },
       ...plugins('beforeAgent'),
       { name: 'run the agent', run: ctx => runAgent(ctx, leg) },
     ],
     finish: [
       { name: 'read the branch back', run: ctx => readBranchBack(ctx, git) },
-      { name: 'read the pull request back', run: ctx => readRequestBack(ctx, leg.agentStarted, github) },
+      ...plugins('afterAgent'),
       { name: 'save the record', run: ctx => saveRecord(ctx, leg) },
       { name: 'reclaim the checkout', run: ctx => reclaimCheckout(ctx, git) },
       { name: 'record the branch gone', run: ctx => recordGone(ctx, leg) },
@@ -119,7 +115,7 @@ function endOf(ctx: RunContext): RunOutcome {
  * where it stopped.
  */
 async function runAgent(ctx: RunContext, leg: Leg): Promise<void> {
-  leg.agentStarted = new Date().toISOString()
+  ctx.agentStarted = new Date().toISOString()
   const workspace = ctx.workspace
   if (workspace === undefined) throw new Error('the run has nowhere to work')
   const branches = ctx.facts['git-branches']
@@ -204,7 +200,7 @@ async function reopenedCard(leg: Leg, workspace: string, own: string, earlier: E
 
 /**
  * The record: the two files the session kept, copied onto the branch unchanged, with where the
- * work ended up, as git-branches and github found it. A session that kept none never started: the
+ * work ended up, as git-branches and the git host's module found it. A session that kept none never started: the
  * card the run had says how it ended, and its diary gets the ended line. The run's own marker
  * lands first.
  */

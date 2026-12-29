@@ -9,38 +9,11 @@ import { nodeGitRunner } from '@openagt/git'
 import type { ProjectRef } from '@openagt/plugins'
 import type { RunOptions } from '../run-options.js'
 import { fakeRun } from '../testing.js'
-import { makePlace, readRequestBack, reclaimCheckout, takeAccount, tellCopies, tellHeader, tellHumans } from './package-steps.js'
+import { makePlace, reclaimCheckout, tellCopies } from './package-steps.js'
 
 // What the packages under sessions answer, put on the session's context for the steps after them.
 
 const SHOP: ProjectRef = { id: 'shop', name: 'shop', dir: '/projects/shop' }
-const PR_12 = { number: 12, url: 'https://github.com/me/shop/pull/12' }
-
-test('the account a session works as: its environment gets what the account needs, and its facts its login, beside what they had', async () => {
-  const ctx = fakeRun({ project: SHOP, env: { LANG: 'C' }, facts: { github: { pr: PR_12 } } })
-  await takeAccount(ctx, { onGithub: async () => true, workAs: async () => ({ login: 'octo', env: { GH_TOKEN: 'token' } }) })
-  assert.deepEqual(ctx.env, { LANG: 'C', GH_TOKEN: 'token' })
-  assert.deepEqual(ctx.facts.github, { pr: PR_12, account: 'octo' })
-
-  const elsewhere = fakeRun({ project: SHOP })
-  await takeAccount(elsewhere, { onGithub: async () => false })
-  assert.deepEqual([elsewhere.env, elsewhere.facts], [{}, {}])
-})
-
-test("only a session that works as an account of OpenAgent's is told to name the humans in its commits, and to open what it posts with its header: another's are the person's own", async () => {
-  const caller = { login: 'brillout', name: 'Rom', id: 1005638, owner: false, owners: ['suleimansh'] }
-  const told = async (facts: { github?: { account: string } }): Promise<string[]> => {
-    const ctx = fakeRun({ facts, options: { caller } })
-    await tellHumans(ctx)
-    tellHeader(ctx)
-    return ctx.context.map(part => part.text)
-  }
-  const [humans, header, ...more] = await told({ github: { account: 'brillout-agent' } })
-  assert.match(humans!, /`Co-authored-by: Rom </)
-  assert.match(header!, /`github header`/)
-  assert.deepEqual(more, [])
-  assert.deepEqual(await told({}), [])
-})
 
 test('the agent is told where the copies made for this start are: in a project, or when a resume made them; with none made, nothing', () => {
   const copies = (made: { name: string; from: string }[]) => ({ 'git-branches': { copies: { folder: '/sessions/s1', branch: 'agent-s1', made } } })
@@ -55,15 +28,6 @@ test('the agent is told where the copies made for this start are: in a project, 
   assert.equal(told({ facts: copies(lib) }), 0, 'a session with no project starts in the folder that holds them')
   assert.equal(told({ project: SHOP, facts: copies([]) }), 0)
   assert.equal(told({ project: SHOP }), 0)
-})
-
-test("the pull request read back goes in the session's facts; with nothing read, they stay as they are", async () => {
-  const ctx = fakeRun({ project: SHOP, facts: { 'git-branches': { branch: 'agent-fix-it' } } })
-  await readRequestBack(ctx, undefined, { requestOfBranch: async () => PR_12 })
-  assert.deepEqual(ctx.facts.github, { pr: PR_12 })
-  const none = fakeRun({ project: SHOP })
-  await readRequestBack(none, undefined, { requestOfBranch: async () => PR_12 })
-  assert.deepEqual(none.facts, {})
 })
 
 test('where a session works is on its context as soon as it is made, with its scratch folder as TMPDIR; one whose copies of repos then fail still has its checkout reclaimed', async () => {

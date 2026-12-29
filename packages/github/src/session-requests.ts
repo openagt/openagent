@@ -1,4 +1,4 @@
-import type { PullRequestCheck, PullRequestRead, PullRequestState, SessionWithRequests } from './pull-request.js'
+import type { PullRequestCheck, PullRequestRead, PullRequestState, SessionWithRequests } from '@openagt/sessions'
 import { requestsRead, tellPrMoved } from './pulls.js'
 
 // How the pull requests of a session stand, for a module that lists sessions: the ones its record

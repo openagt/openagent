@@ -15,7 +15,7 @@ import { readRunLine } from './run-line.js'
 import { runArgs, type SpawnedRun } from './runner.js'
 import { resumeRun, runCommand } from './run.js'
 import { IN_FOLDER_COMMIT_LINE } from './session.js'
-import { fakeGithub, sweptWhenKeptOut, testRun, ticking, wrap } from './run-test-support.js'
+import { sweptWhenKeptOut, testRun, ticking, wrap } from './run-test-support.js'
 import { git, readUntimedDiary, removeRepo, testRepo } from './test-repo.js'
 
 // A run that works in the project's own folder (#2963), from its command line to its end, on a real
@@ -138,21 +138,6 @@ test("two runs in the project's folder at once: a message to one reaches it alon
     const said = await Promise.all(outcomes.map(async ({ id }) => (await readUntimedDiary(repo, id)).filter(line => line.kind === 'start').map(line => line['prompt'])))
     assert.deepEqual(said, [['run one', 'only for one'], ['run two']])
     for (const [at, name] of names.entries()) assert.equal((await findRun(repo, outcomes[at]!.id))?.intent, `run ${name}`)
-  } finally {
-    await removeRepo(repo)
-  }
-})
-
-test("a run in the project's folder needs no account of OpenAgent's at the git host: it publishes nothing", async () => {
-  const repo = await busyRepo()
-  try {
-    const driver = workingDriver(async () => {})
-    const outcome = await runCommand(repo, { prompt: 'fix it', driver, inFolder: true, now: ticking(), ...testRun({ github: fakeGithub({}) }) })
-    assert.equal(outcome.status, 'done')
-    await assert.rejects(async () => {
-      const own = await runCommand(repo, { prompt: 'fix it', driver, now: ticking(), ...testRun({ github: fakeGithub({}) }) })
-      if (own.status === 'failed') throw new Error(own.detail)
-    }, /no GitHub account/, 'one on a branch of its own does')
   } finally {
     await removeRepo(repo)
   }

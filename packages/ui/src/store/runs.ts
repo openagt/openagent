@@ -1,5 +1,5 @@
 import type { ProjectRef } from '@openagt/plugins'
-import type { PullRequestCheck } from '@openagt/github'
+import type { PullRequestCheck } from '@openagt/sessions'
 import type { LocalSessions, RunOptions, RunSummary, RunsWanted } from '@openagt/sessions'
 
 /**

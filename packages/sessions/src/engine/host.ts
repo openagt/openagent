@@ -25,7 +25,7 @@ import { copyPullRequests, listedRuns, liveCard, ownFolder, runEvents, runsChang
 import { installedSkillsWords, runProfile } from './profile.js'
 import { inboxPath, liveDir } from './live-card.js'
 import { NO_PUBLISH, projectFolders } from './records.js'
-import { isPublish, PUBLISH_LEVELS } from '@openagt/github'
+import { isPublish, PUBLISH_LEVELS } from '../on-git-host.js'
 import { takesRequests } from './git-host.js'
 import { waitingPath } from './run-lock.js'
 import { ACCOUNT_ENV, profileLoginFor, detachResume, detachRun, GIT_ACCOUNT_ENV, readyToRun, spawnResume, spawnRun } from './runner.js'

@@ -622,6 +622,9 @@ importers:
       '@openagt/projects':
         specifier: workspace:*
         version: link:../projects
+      '@openagt/sessions':
+        specifier: workspace:*
+        version: link:../sessions
       '@openagt/skills':
         specifier: workspace:*
         version: link:../skills
@@ -975,9 +978,6 @@ importers:
         specifier: workspace:*
         version: link:../ui
     devDependencies:
-      '@openagt/github':
-        specifier: workspace:*
-        version: link:../github
       '@openagt/local-data':
         specifier: workspace:*
         version: link:../local-data
@@ -1424,9 +1424,6 @@ importers:
       '@openagt/git-branches':
         specifier: workspace:*
         version: link:../git-branches
-      '@openagt/github':
-        specifier: workspace:*
-        version: link:../github
       '@openagt/local-data':
         specifier: workspace:*
         version: link:../local-data
@@ -1518,9 +1515,6 @@ importers:
       '@openagt/git-branches':
         specifier: workspace:*
         version: link:../git-branches
-      '@openagt/github':
-        specifier: workspace:*
-        version: link:../github
       '@openagt/local-data':
         specifier: workspace:*
         version: link:../local-data
@@ -1558,9 +1552,6 @@ importers:
       '@openagt/git-branches':
         specifier: workspace:*
         version: link:../git-branches
-      '@openagt/github':
-        specifier: workspace:*
-        version: link:../github
       '@openagt/local-data':
         specifier: workspace:*
         version: link:../local-data

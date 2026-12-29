@@ -5,7 +5,7 @@ import type { SessionProject } from '@openagt/git-branches'
 import { isAgentImage, isFileName } from '@openagt/agent-driver'
 import { byOf } from '../by.js'
 import { NO_PUBLISH } from './records.js'
-import { isPublish, PUBLISH_LEVELS, type Publish } from '@openagt/github'
+import { isPublish, PUBLISH_LEVELS, type Publish } from '../on-git-host.js'
 
 /**
  * `agent-runner run`'s command line as it reads it, and what it refuses in it before it does

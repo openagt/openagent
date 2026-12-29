@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { CircleAlert, CircleCheck, CircleDashed, CircleX, ExternalLink, LoaderCircle, MinusCircle } from 'lucide-react'
-import type { PullRequestCheck, PullRequestCheckState } from '@openagt/github'
+import type { PullRequestCheck, PullRequestCheckState } from '@openagt/sessions'
 import { Linked, Button, HoverCard, HoverCardContent, HoverCardTrigger, cn, formatDuration, useModuleHost, usePolled, type UiPrChecksProps } from '@openagt/ui/module'
 import { server } from './calls.js'
 
