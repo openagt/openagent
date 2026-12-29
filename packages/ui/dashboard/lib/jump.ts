@@ -9,7 +9,7 @@
 // under every row the words find as typed: in its group, and a group that only nearly finds goes after
 // every group that finds as typed (`appea` was the run "app asks" over Settings' Appearance, #2878).
 
-import { projectInitials } from '@openagt/projects/browser'
+import { projectInitials } from '@openagt/plugins/browser'
 
 /** A place the jump goes to: a run, a page, a project or a repo. */
 export interface JumpRow {

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { fakeHost, mountedOf, onProjectsChanged, renderWithHost, ShellProjectsContext } from '@openagt/ui/module/testing'
 import { forgetRemembered, type ProjectSummary, type UiWhereRepo } from '@openagt/ui/module'
-import { PROJECT_COLORS } from '@openagt/projects/browser'
+import { PROJECT_COLORS } from '@openagt/plugins/browser'
 
 const changeIdentity = vi.hoisted(() => vi.fn())
 const readIdentityRights = vi.hoisted(() => vi.fn())

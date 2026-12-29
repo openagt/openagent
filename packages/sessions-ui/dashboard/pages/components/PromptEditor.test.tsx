@@ -3,7 +3,7 @@ import { createRef } from 'react'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { Editor } from '@tiptap/core'
 import type { ProjectSummary } from '../../../../ui/src/index.js'
-import { projectLabels } from '@openagt/projects/browser'
+import { projectLabels } from '@openagt/plugins/browser'
 import { ProjectLabelsContext } from '../../../../ui/dashboard/lib/project-labels.js'
 import { PromptEditor, type PromptDraft, type PromptEditorHandle } from './PromptEditor.js'
 

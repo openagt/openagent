@@ -4,7 +4,7 @@ import { beforeEach, test } from 'node:test'
 import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { projectId } from '@openagt/projects'
+import { projectId, projectRefAt } from '@openagt/plugins'
 import { sessionsHome } from '@openagt/local-data'
 import { SESSIONS_ID } from '../project-address.js'
 import { listTestProject } from '../test-projects.js'
@@ -14,7 +14,7 @@ import { callModule } from './module-calls.js'
 import { testDashboardContext } from './test-context.js'
 import { forgetKept } from '../dashboard/kept-reads.js'
 import { installPackages, pagePackage, withDistribution, type TestPackage } from '../test-distribution.js'
-import { distributionApp, projectRefAt } from '../distribution-app.js'
+import { distributionApp } from '../distribution-app.js'
 
 // The host's capabilities, wired as the daemon wires them (D3); a test that needs other ones wires its own.
 const ctx = testDashboardContext()

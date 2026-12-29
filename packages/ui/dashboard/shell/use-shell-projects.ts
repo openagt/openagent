@@ -1,5 +1,5 @@
 import { useMemo, useReducer } from 'react'
-import { projectLabels } from '@openagt/projects/browser'
+import { projectLabels } from '@openagt/plugins/browser'
 import type { ProjectSummary } from '../../src/index.js'
 import { onProjects } from '../rpc/projects.js'
 import { usePolled } from '../lib/use-async.js'

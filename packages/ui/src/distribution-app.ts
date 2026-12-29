@@ -1,7 +1,5 @@
 import { stat } from 'node:fs/promises'
-import { projectNameOf, repositoryAddress } from '@openagt/git'
-import { DISTRIBUTION_ENV, loadHandedDown, type ProjectRef, type Settings } from '@openagt/plugins'
-import { PROJECTS, type ProjectRecord } from '@openagt/projects'
+import { DISTRIBUTION_ENV, loadHandedDown, type ProjectRef, type Settings, PROJECTS, type ProjectRecord, projectRefAt } from '@openagt/plugins'
 import { createApp, type App } from './app.js'
 
 /**
@@ -49,10 +47,4 @@ export function distributionApp(env: NodeJS.ProcessEnv = process.env): Promise<A
 /** The settings of the distribution handed down to this process: read and saved through its store. */
 export async function distributionSettings(env: NodeJS.ProcessEnv = process.env): Promise<Settings> {
   return (await distributionApp(env)).plugins.settings
-}
-
-/** The project at `dir`, as a module is given it: its name and its repository's address read off its clone. */
-export async function projectRefAt(id: string, dir: string): Promise<ProjectRef> {
-  const remote = await repositoryAddress(dir)
-  return { id, name: await projectNameOf(dir), dir, ...(remote !== undefined ? { remote } : {}) }
 }

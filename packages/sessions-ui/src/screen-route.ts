@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { Readable } from 'node:stream'
-import { PROJECTS } from '@openagt/projects'
+import { PROJECTS } from '@openagt/plugins'
 import { isRunId, sessionsOf } from '@openagt/sessions'
 import type { AppContext, AppRoute } from '@openagt/ui/plugin'
 import { NO_PROJECT } from './module-agents.js'

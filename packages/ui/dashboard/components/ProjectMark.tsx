@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
-import { projectInitials } from '@openagt/projects/browser'
-import type { ProjectColor } from '@openagt/projects'
+import { projectInitials } from '@openagt/plugins/browser'
+import type { ProjectColor } from '@openagt/plugins'
 import { useProjectColor } from '../lib/project-colors.js'
 import { cn } from '../lib/utils.js'
 

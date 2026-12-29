@@ -1,10 +1,10 @@
 import { contextProjects, resolveProjectPath, type DashboardContext } from './context.js'
 import { findComputerModule, findModuleIn } from '../project-modules.js'
 import { callModuleFunction, computerHost, liveRoomOf, serverHost, type ComputerHostDeps, type ModuleCallResult } from '../dashboard/module-host.js'
-import { distributionApp, projectRefAt } from '../distribution-app.js'
+import { distributionApp } from '../distribution-app.js'
 import { SESSIONS_ID } from '../project-address.js'
 
-import type { ProjectRef } from '@openagt/plugins'
+import { type ProjectRef, projectRefAt } from '@openagt/plugins'
 import type { LiveRoom, RpcHost } from '../rpc.js'
 
 // A module's functions (`@openagt/ui/rpc`), which the page calls at `/_rpc/<module>/<name>`

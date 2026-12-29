@@ -1,8 +1,6 @@
 import { dataDir, dataScopeAt } from '@openagt/local-data'
-import { PROJECTS } from './record.js'
-import type { CleanupReport, ProjectsLifecycle } from './lifecycle.js'
-import type { Settings } from '@openagt/plugins'
-import { isFolder, projectRefAt, unlistProject } from './list.js'
+import { PROJECTS, type CleanupReport, type ProjectsLifecycle, type Settings, projectRefAt } from '@openagt/plugins'
+import { isFolder, unlistProject } from './list.js'
 import { removeProjectFiles } from './remove-files.js'
 
 /** What removing a project did: off the list, with what was removed of its files when that was asked, or why not. */

@@ -1,7 +1,7 @@
 import { errorMessage } from '../error-message.js'
-import type { ModuleDefinition, PluginInfo, ProjectRef } from '@openagt/plugins'
+import { type ModuleDefinition, type PluginInfo, type ProjectRef, projectRefAt } from '@openagt/plugins'
 import { distributionPlugins } from '../distribution-packages.js'
-import { distributionApp, listedProjects, projectRefAt } from '../distribution-app.js'
+import { distributionApp, listedProjects } from '../distribution-app.js'
 import { resolveProjectPath, type DashboardContext } from './context.js'
 
 // Settings › Plugins (#2394): every plugin of the distribution with its Enabled row, the person's

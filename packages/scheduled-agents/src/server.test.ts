@@ -1,7 +1,7 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { projectId } from '@openagt/projects'
+import { projectId } from '@openagt/plugins'
 import { addAutomation } from './automation.js'
 import { SCHEDULED_COMMANDS } from './commands-setting.js'
 import { git, removeRepo, testRepo, writeSkill } from './testing.js'

@@ -1,7 +1,6 @@
 import { lstat, readdir, rm, rmdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { OPENAGENT_DIR } from '@openagt/plugins'
-import type { CleanupReport } from './lifecycle.js'
+import { OPENAGENT_DIR, type CleanupReport } from '@openagt/plugins'
 import { dataScopeAt, dataDir, removeData } from '@openagt/local-data'
 import { errorMessage, nodeGitRunner, type GitRunner } from '@openagt/git'
 

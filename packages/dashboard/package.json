@@ -84,7 +84,6 @@
     "@openagt/git": "workspace:*",
     "@openagt/git-branches": "workspace:*",
     "@openagt/local-data": "workspace:*",
-    "@openagt/projects": "workspace:*",
     "@openagt/skills": "workspace:*",
     "@openagt/util-chrome": "workspace:*",
     "@types/node": "^20.0.0",

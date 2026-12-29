@@ -89,7 +89,6 @@
     "@openagt/git": "workspace:*",
     "@openagt/local-data": "workspace:*",
     "@openagt/plugins": "workspace:*",
-    "@openagt/projects": "workspace:*",
     "@openagt/team": "workspace:*",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",

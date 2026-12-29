@@ -1,12 +1,8 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { mkdtemp, realpath, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { createPlugins, defineModule, type DistributionEntry, type PluginError, type ProjectRef } from '@openagt/plugins'
 import { memoryStore } from '@openagt/local-data/testing'
-import { nodeGitRunner } from '@openagt/git'
 import { createApp } from './app.js'
 import { FRESH_WAIT_MS, forgetKept, keptRead } from './dashboard/kept-reads.js'
 import type { AppContext, AppLifecycle, AttentionRun, UiPlugin } from './plugin.js'
@@ -301,19 +297,34 @@ test('a project removed with its files: each module answers what it removed and 
   assert.deepEqual(said, [true, false])
 })
 
-test("the folder the command was typed in: the repository it is in is made a project, and the modules on in it are told when it was added just now", async () => {
-  const dir = await realpath(await mkdtemp(join(tmpdir(), 'openagent-app-')))
-  await nodeGitRunner()(['init', '-q'], dir)
+test('the folder the command was typed in is made a project by the first module on that takes it, which tells the others through the app; none where no module does; one that fails rejects', async () => {
   const added: string[] = []
-  const app = appOf([{ module: defineModule<UiPlugin>({ name: 'told', ui: { lifecycle: { projectAdded: project => void added.push(project.dir) } } }) }])
-  try {
-    const given = await app.folderGiven(dir)
-    assert.deepEqual([given?.project.dir, given?.added], [dir, true])
-    assert.equal((await app.folderGiven(dir))?.added, false)
-    assert.deepEqual(added, [dir], 'told once')
-  } finally {
-    await rm(dir, { recursive: true, force: true })
-  }
+  const asked: string[] = []
+  const takes = (name: string, answer: ProjectRef | undefined) =>
+    defineModule<UiPlugin>({
+      name,
+      ui: {
+        async folderGiven(folder, lifecycle) {
+          asked.push(`${name} ${folder}`)
+          if (folder === '/broken') throw new Error('the folder could not be read')
+          if (!answer || folder !== answer.dir) return undefined
+          await lifecycle.added(answer)
+          return { project: answer, added: true }
+        },
+      },
+    })
+  const app = appOf([
+    { module: defineModule<UiPlugin>({ name: 'told', ui: { lifecycle: { projectAdded: project => void added.push(project.dir) } } }) },
+    { module: takes('none', undefined) },
+    { module: takes('first', P1) },
+    { module: takes('second', P1) },
+  ])
+  assert.deepEqual(await app.folderGiven(P1.dir), { project: P1, added: true })
+  assert.deepEqual(asked, [`none ${P1.dir}`, `first ${P1.dir}`], 'the first that takes it is the last asked')
+  assert.deepEqual(added, [P1.dir])
+  assert.equal(await app.folderGiven('/elsewhere'), undefined)
+  await assert.rejects(app.folderGiven('/broken'), /could not be read/)
+  assert.equal(await appOf([]).folderGiven(P1.dir), undefined)
 })
 
 test('a project a module refuses to have removed is not: the first reason is the one said, a module that is off is asked too, and one that cannot check refuses', async () => {

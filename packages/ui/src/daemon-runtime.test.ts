@@ -4,11 +4,10 @@ import { test } from 'node:test'
 import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { OPENAGENT_DIR } from '@openagt/plugins'
+import { OPENAGENT_DIR, projectId } from '@openagt/plugins'
 import type { App } from './app.js'
 import { createProjectRuntime } from './daemon-runtime.js'
 import { listTestProject } from './test-projects.js'
-import { projectId } from '@openagt/projects'
 import { handDownTestDistribution } from './test-distribution.js'
 
 handDownTestDistribution()

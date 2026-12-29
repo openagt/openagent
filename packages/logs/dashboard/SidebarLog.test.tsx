@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { projectLabels } from '@openagt/projects/browser'
+import { projectLabels } from '@openagt/plugins/browser'
 import type { ReadState, SessionsAt, WaitingItem } from '@openagt/ui/module'
 import type { ListedSession, SessionRow } from './sessions.js'
 

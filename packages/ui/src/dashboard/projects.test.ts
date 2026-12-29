@@ -2,7 +2,7 @@ import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { summarizeProject, defaultProjectsProvider } from './projects.js'
-import type { ProjectRecord } from '@openagt/projects'
+import type { ProjectRecord } from '@openagt/plugins'
 
 const RECORD: ProjectRecord = { id: 'app-a-1', path: '/repos/app-a', addedAt: '2026-07-11T00:00:00.000Z' }
 

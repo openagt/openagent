@@ -1,4 +1,4 @@
-import type { ProjectRef } from '@openagt/plugins'
+import type { ProjectRef } from './project-ref.js'
 
 /**
  * How the module that keeps the list of projects tells every module that it changed, through the
@@ -28,4 +28,10 @@ export interface ProjectCleanup {
 /** What every module removed and kept, and, in words, what could not be cleaned up: one line for each module that refused or failed. */
 export interface CleanupReport extends ProjectCleanup {
   failed: string[]
+}
+
+/** A project, and whether it was added to the list just now. */
+export interface GivenFolder {
+  project: ProjectRef
+  added: boolean
 }

@@ -32,8 +32,9 @@ import {
   type UiSettingsProps,
 } from '@openagt/ui/module'
 import { RemoveProjectDialog } from './RemoveProjectDialog.js'
-import { PROJECT_COLORS, PROJECT_DESCRIPTION_MAX, PROJECT_LABEL_MAX, PROJECT_REPOS_MAX, projectColorOf, projectInitials } from '@openagt/projects/browser'
-import type { ProjectColor, ProjectIdentity } from '@openagt/projects'
+import { PROJECT_COLORS, PROJECT_DESCRIPTION_MAX, PROJECT_LABEL_MAX, PROJECT_REPOS_MAX, projectColorOf, projectInitials } from '@openagt/plugins/browser'
+import type { ProjectColor } from '@openagt/plugins'
+import type { ProjectIdentity } from '@openagt/projects'
 import { typedRepository } from '@openagt/git/repository-address'
 import type { FoundPicture } from '../src/find-picture.js'
 import { changeIdentity, findPictures, readAbout, readIdentityRights } from './calls.js'

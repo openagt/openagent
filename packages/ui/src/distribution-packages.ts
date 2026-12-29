@@ -1,9 +1,8 @@
 import { join } from 'node:path'
-import { DISTRIBUTION_ENV, distributionItems, isComputers, type DistributionItem, type ModuleDefinition, type PluginInfo, type ProjectRef } from '@openagt/plugins'
-import { projectId } from '@openagt/projects'
+import { DISTRIBUTION_ENV, distributionItems, isComputers, type DistributionItem, type ModuleDefinition, type PluginInfo, type ProjectRef, projectId, projectRefAt } from '@openagt/plugins'
 import { readManifest } from '@openagt/command'
 import type { ProjectPackage } from './package-command.js'
-import { distributionApp, projectRefAt } from './distribution-app.js'
+import { distributionApp } from './distribution-app.js'
 
 /**
  * The packages the dashboard brings (#2394): the ones its distribution lists and the modules those depend on, resolved from the

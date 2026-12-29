@@ -1,8 +1,7 @@
-import type { ProjectRef } from '@openagt/plugins'
+import { type ProjectRef, projectRefAt } from '@openagt/plugins'
 import type { App, Attention } from '../app.js'
 import type { ProjectSummary, ProjectionRead } from './projects.js'
 import { waitingKey } from './keys.js'
-import { projectRefAt } from '../distribution-app.js'
 import { SESSIONS_ID } from '../project-address.js'
 
 // Pure identity + diff, in the leaf `keys.ts` so the dashboard shares them rather than copying.

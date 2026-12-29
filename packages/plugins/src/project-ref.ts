@@ -1,3 +1,5 @@
+import { projectNameOf, repositoryAddress } from '@openagt/git'
+
 /** A project, as a module is given it. */
 export interface ProjectRef {
   /** The registry's id for it. */
@@ -12,6 +14,12 @@ export interface ProjectRef {
    * stays on this computer.
    */
   remote?: string
+}
+
+/** The project at `dir`, as a module is given it: its name and its repository's address read off its clone. */
+export async function projectRefAt(id: string, dir: string): Promise<ProjectRef> {
+  const remote = await repositoryAddress(dir)
+  return { id, name: await projectNameOf(dir), dir, ...(remote !== undefined ? { remote } : {}) }
 }
 
 /**

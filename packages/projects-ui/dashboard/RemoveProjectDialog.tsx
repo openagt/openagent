@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import type { CleanupReport } from '@openagt/projects'
+import type { CleanupReport } from '@openagt/plugins'
 import { Linked, AlertDialog, BACKDROP_CLASS, Button, Checkbox, cn, DIALOG_POPUP_CLASS, DIALOG_PRESSES_CLASS, projectsChanged, useAction, useModuleHost, useProjectLabel, useProjects, type UiActionResult } from '@openagt/ui/module'
 import { removeProject } from './calls.js'
 
