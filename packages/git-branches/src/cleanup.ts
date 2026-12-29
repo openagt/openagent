@@ -3,7 +3,6 @@ import { basename, dirname, join } from 'node:path'
 import { BRANCHES_DIR, isAgentBranch } from './branch-names.js'
 import { nodeGitRunner } from './git.js'
 import type { GitRunner } from '@openagt/git'
-import type { ProjectCleanup } from '@openagt/hooks'
 import { repositoryCheckouts, unexcludeFromGit } from './git-exclude.js'
 import { reclaimAgent, reclaimRefusalLine } from './agent-checkout.js'
 import { dropInFolder } from './in-folder.js'
@@ -27,11 +26,17 @@ import { worktreeDirEntries } from './worktree.js'
  * rule for the directory once no checkout has one.
  */
 
-/** What a clean-up of the project at `repo` removed, and what it kept, each by its path from the project's root, with why. */
-export async function cleanupCheckouts(repo: string, git: GitRunner = nodeGitRunner()): Promise<ProjectCleanup> {
+/** What a clean-up removed, and what it kept, each by its path from the project's root, with why. */
+export interface CheckoutsCleanup {
+  removed: string[]
+  kept: { path: string; reason: string }[]
+}
+
+/** The clean-up of the project at `repo`. */
+export async function cleanupCheckouts(repo: string, git: GitRunner = nodeGitRunner()): Promise<CheckoutsCleanup> {
   const dir = join(repo, BRANCHES_DIR)
   const removed: string[] = []
-  const kept: ProjectCleanup['kept'] = []
+  const kept: CheckoutsCleanup['kept'] = []
   for (const { agentId, path } of await worktreeDirEntries(repo)) {
     // A run that worked in the project's folder has no checkout: its own folder holds none of the project's work.
     if (await dropInFolder(repo, agentId, 'unused')) {

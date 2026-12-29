@@ -1,6 +1,6 @@
 import { homedir, userInfo } from 'node:os'
 import { nodeGitRunner } from '../git.js'
-import { PERSON_INFO, type PersonInfo } from '@openagt/hooks'
+import { PERSON_INFO, type PersonInfo } from '../person-info.js'
 import { distributionSettings } from '../distribution-hooks.js'
 
 /**

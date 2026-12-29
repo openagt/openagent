@@ -1,7 +1,7 @@
 import type { IncomingMessage } from 'node:http'
 import type { Duplex } from 'node:stream'
 import { WebSocketServer } from 'ws'
-import type { LiveRoom } from '@openagt/hooks/rpc'
+import type { LiveRoom } from '../rpc.js'
 import { moduleLiveRoom } from '../dashboard-rpc/module-calls.js'
 import { liveRooms } from '../live/rooms.js'
 import { liveRoomAt, type LivePerson } from '../live/protocol.js'

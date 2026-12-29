@@ -26,7 +26,7 @@ import {
   type ProjectSummary,
   type UiComposerControlProps,
 } from '@openagt/ui/module'
-import type { RunOptions } from '@openagt/hooks'
+import type { RunOptions } from '@openagt/sessions'
 import { folderName, nameRepos } from '@openagt/git-branches/browser'
 import type { SessionRepo } from '@openagt/git-branches'
 

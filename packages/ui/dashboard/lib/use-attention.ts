@@ -1,4 +1,4 @@
-import type { RunOptions } from '@openagt/hooks'
+import type { RunOptions } from '@openagt/sessions'
 import type { Attention } from '../../src/index.js'
 import { onAttention } from '../rpc/attention.js'
 import { usePolled } from './use-async.js'

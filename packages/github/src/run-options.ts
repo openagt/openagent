@@ -1,0 +1,37 @@
+import type { CopyPullRequest, PullRequest } from './pull-request.js'
+
+// What a session is told of its work on GitHub, and what is found out about it: github's part of its options and its facts.
+
+/** How far a run takes its work when its agent finishes: a commit, its branch pushed, its pull request, or the request set to merge once its checks pass. */
+export const PUBLISH_LEVELS = ['commit', 'branch', 'pr', 'merge'] as const
+export type Publish = (typeof PUBLISH_LEVELS)[number]
+
+export function isPublish(value: unknown): value is Publish {
+  return (PUBLISH_LEVELS as readonly unknown[]).includes(value)
+}
+
+/** github's slice: the account the run works as, and the branch its pull request goes into. */
+export interface GithubOptions {
+  /** One of OpenAgent's own GitHub accounts, by its login; the first OpenAgent has when absent. */
+  account?: string
+  /**
+   * The thread on GitHub whose call started the run, by its address: its `account` is the one that
+   * call works as, which may be another teammate's (Rom's `@suleimansh-agent` works as
+   * suleimansh-agent), as no pick of the person's may.
+   */
+  calledOn?: string
+  /** The branch the run's pull request goes into; the repository's default branch when absent. */
+  prBase?: string
+}
+
+/** github's facts: the run's pull request, and the ones it opened before it. */
+export interface GithubFacts {
+  /** The login of the GitHub account the run works as, kept on its record: a resume goes on as it. */
+  account?: string
+  /** The pull request the run's branch has. */
+  pr?: PullRequest
+  /** The requests the run opened before that one, once it has had any. */
+  earlierPrs?: PullRequest[]
+  /** The requests of its copies of other repositories: every one it opened, each copy's oldest first (#2577). */
+  copyPrs?: CopyPullRequest[]
+}

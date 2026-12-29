@@ -1,7 +1,7 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { PROFILES } from '@openagt/hooks'
+import { PROFILES } from '@openagt/sessions'
 import { memorySettings } from '@openagt/hooks/testing'
 import { agentAttention } from './attention.js'
 import { agentOfItem } from './attention-items.js'

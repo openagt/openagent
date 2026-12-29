@@ -19,7 +19,8 @@ import {
   type ControlBox,
 } from '@openagt/ui/module'
 import { AutoMenu, autoPickIn, useAutoLevels } from '@openagt/sessions-ui/parts'
-import { DEFAULT_PROFILE, type RunOptions } from '@openagt/hooks'
+import { DEFAULT_PROFILE } from '@openagt/sessions/browser'
+import type { RunOptions } from '@openagt/sessions'
 import { removeProfile, saveProfile, useProfiles, type Profile, type ProfileChange, type ProfileOptions, type ProfileSaved } from './calls.js'
 
 // Settings › Agent profiles (#2394): a profile is a name and a saved set of run options, made once and used

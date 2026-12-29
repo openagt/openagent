@@ -27,7 +27,8 @@ import {
   type ModuleHost,
   type UiComposerControlProps,
 } from '@openagt/ui/module'
-import type { RunOptions, SkillsOptions } from '@openagt/hooks'
+import type { RunOptions } from '@openagt/sessions'
+import type { SkillsOptions } from '@openagt/skills'
 import { readSkillChoices, SKILLS_SETTINGS, type SkillChoices } from './calls.js'
 
 // The "Skills" row of the menu under the message box (`composer.control` at `setup`), after the

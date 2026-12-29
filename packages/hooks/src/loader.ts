@@ -4,8 +4,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { localStore, scopeKey, type Store } from '@openagt/local-data'
 import { MODULE_NAME, type ModuleDefinition } from './module.js'
-import type { ProjectRef } from './project.js'
-import type { RunOptions } from './run.js'
+import type { ProjectRef } from './project-ref.js'
 import { enabledSetting, ownEnabledSetting, SETTING_SCOPES, settingsIn, type Setting, type Settings } from './settings.js'
 
 /** A module, as a distribution lists it. */
@@ -23,6 +22,23 @@ export interface HandlerError {
   /** Where it threw: `ui.attention`, `ui.lifecycle.started`… */
   hook: string
   error: unknown
+}
+
+/** The loader's own slice of a session's options. */
+export interface PluginsOptions {
+  /** The enabled plugins this run goes without, by name: the loader calls none of their run hooks for it, so it gets none of their skills. A core module named here is still on. */
+  without?: string[]
+  /**
+   * The plugins this leg goes with, by name, switched on where the run is or not: the loader calls
+   * their run hooks for it, so it gets their skills and their steps. A scheduler's row that resumes
+   * a run of another project brings its own plugin so (#2770). One named in `without` too goes without.
+   */
+  with?: string[]
+}
+
+/** A session's options, as far as they say which plugins it has: what {@link Hooks.on} is asked with. */
+export interface RunPlugins {
+  plugins?: PluginsOptions
 }
 
 export interface HooksOptions {
@@ -58,7 +74,7 @@ export interface Hooks {
    * A package calls the functions they give it by naming their type, `on<SessionPlugin>()`: a module
    * that gives it none has none of its keys.
    */
-  on<Gives = unknown>(project?: ProjectRef, options?: RunOptions): Promise<(ModuleDefinition & Partial<Gives>)[]>
+  on<Gives = unknown>(project?: ProjectRef, options?: RunPlugins): Promise<(ModuleDefinition & Partial<Gives>)[]>
   /**
    * Save a plugin's Enabled row: for one kept per project, in `project`, else in every project
    * that has no row of its own. A project switched to what every project has follows it again. The
@@ -103,7 +119,7 @@ export function createHooks(entries: readonly DistributionEntry[], opts: HooksOp
       return false
     }
   }
-  const isOn = async (module: ModuleDefinition, rows: Settings, project?: ProjectRef, options?: RunOptions): Promise<boolean> =>
+  const isOn = async (module: ModuleDefinition, rows: Settings, project?: ProjectRef, options?: RunPlugins): Promise<boolean> =>
     !module.plugin || (!options?.plugins?.without?.includes(module.name) && (options?.plugins?.with?.includes(module.name) === true || (await enabled(module.name, project, rows))))
 
   return {
@@ -112,7 +128,7 @@ export function createHooks(entries: readonly DistributionEntry[], opts: HooksOp
     module: name => byName.get(name),
     ofPackage: name => byPackage.get(name),
     enabled,
-    async on<Gives>(project?: ProjectRef, options?: RunOptions) {
+    async on<Gives>(project?: ProjectRef, options?: RunPlugins) {
       const rows = settingsIn(readingOnce(store))
       const flags = await Promise.all(modules.map(module => isOn(module, rows, project, options)))
       return modules.filter((_, i) => flags[i]) as (ModuleDefinition & Partial<Gives>)[]

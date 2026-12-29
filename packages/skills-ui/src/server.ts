@@ -1,11 +1,11 @@
 import { gitAccountsOf, nodeGitRunner, originGit, originMainRefreshing, OWN_SKILL } from '@openagt/git-branches'
-import { isSkillName, type ModuleDefinition } from '@openagt/hooks'
-import { act, read, type RpcHost } from '@openagt/hooks/rpc'
-import { parseSkillAddress, INSTALLED_SKILLS, installedIn, installSkill as install, removeSkill as remove, switchSkill as switchOn, updateSkill as update, projectSkillNames, skillsOn, startBranch, readProjectSkills, type Installed, type InstalledSkill, type ProjectInstalledSkill, type Updated } from '@openagt/skills'
+import { isSkillName, parseSkillAddress, INSTALLED_SKILLS, installedIn, installSkill as install, removeSkill as remove, switchSkill as switchOn, updateSkill as update, projectSkillNames, skillsOn, startBranch, readProjectSkills, type Installed, type InstalledSkill, type ProjectInstalledSkill, type Updated } from '@openagt/skills'
+import type { ModuleDefinition } from '@openagt/hooks'
+import { act, read, type RpcHost } from '@openagt/ui/rpc'
 import { skillsOf } from '@openagt/skills/plugin'
 import { standingOf, type SkillStanding } from './standing.js'
 
-// skills' server part (`@openagt/hooks/rpc`), in the project it is called in: what Settings ›
+// skills' server part (`@openagt/ui/rpc`), in the project it is called in: what Settings ›
 // Skills and a project's own Skills tab list and do, what the gear's Skills line under the message
 // box picks from, and the commands the box offers. It installs skills on the computer (#2847), never
 // in a project: a project's own skills it only reads.

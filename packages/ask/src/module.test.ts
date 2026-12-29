@@ -1,7 +1,7 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import type { RunQuestion } from '@openagt/hooks'
+import type { RunQuestion } from '@openagt/sessions'
 import type { AttentionItem, WaitingRun } from '@openagt/ui/plugin'
 import { fakeApp } from '@openagt/ui/testing'
 import { fakeRun } from '@openagt/sessions/testing'

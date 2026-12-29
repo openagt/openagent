@@ -16,7 +16,7 @@ import {
   usePolled,
   type UiComposerControlProps,
 } from '@openagt/ui/module'
-import type { RunOptions } from '@openagt/hooks'
+import type { RunOptions } from '@openagt/sessions'
 import { Avatar } from './Accounts.js'
 import { useAddAccount } from './AddAccount.js'
 import { server, useAccounts, type AccountsRead } from './calls.js'

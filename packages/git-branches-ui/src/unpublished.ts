@@ -1,4 +1,4 @@
-import { runName, type RunSummary } from '@openagt/hooks'
+import { runName, type RunSummary } from '@openagt/sessions'
 import type { AttentionItem } from '@openagt/ui/plugin'
 import type { BranchAhead, Handoff } from '@openagt/git-branches'
 

@@ -1,6 +1,9 @@
 import { stat } from 'node:fs/promises'
 import { errorMessage, nodeGitRunner } from './git.js'
-import { type GitBranchesFacts, type GitBranchesOptions, START_FROM, isBranchName, type Settings, PROJECTS, projectLabels } from '@openagt/hooks'
+import type { GitBranchesFacts, GitBranchesOptions } from './run-options.js'
+import { START_FROM } from './start-from.js'
+import { isBranchName } from './branch-name.js'
+import type { Settings } from '@openagt/hooks'
 import { type GitRunner, projectNameOf, repositoryAddress } from '@openagt/git'
 import { sessionsHome } from '@openagt/local-data'
 import { publishedBase, agentBranchName } from './branch-names.js'
@@ -138,36 +141,15 @@ export const IN_FOLDER_LINE =
  * The command is this package's, `branches`, which every run's agent has on its PATH (`linkSkills`
  * in skills), a session with no project's too.
  */
-export async function projectsToAdd(
+export function projectsToAdd(
   id: string,
-  { inProject, options = {}, resumed, settings }: { inProject: boolean; options?: GitBranchesOptions | undefined; resumed: boolean; settings: Settings },
-): Promise<{ env: Record<string, string>; tell?: string }> {
-  // A session with no project is handed the person's projects (Any projects): the ones its options
-  // name, else the list of projects on this computer, each whose folder is still here.
-  const projects = options.projects ?? (inProject ? [] : await listedProjects(settings))
+  { inProject, projects, repos = [], resumed }: { inProject: boolean; projects: readonly SessionProject[]; repos?: GitBranchesOptions['repos']; resumed: boolean },
+): { env: Record<string, string>; tell?: string } {
   if (projects.length === 0) return { env: {} }
   const env = { [PROJECTS_ENV]: JSON.stringify(projects), [SESSION_ENV]: id }
   if (inProject || resumed) return { env }
-  const offered = projects.filter(({ dir }) => !(options.repos ?? []).some(repo => repo.from === dir))
+  const offered = projects.filter(({ dir }) => !repos.some(repo => repo.from === dir))
   return { env, ...(offered.length > 0 ? { tell: projectsLine(offered.map(({ name }) => name)) } : {}) }
-}
-
-/** The projects on this computer's list (`projects.list`), by the names the dashboard shows, which no two share, and their folders: the ones whose folder is here. */
-async function listedProjects(settings: Settings): Promise<SessionProject[]> {
-  const records = await settings.get(PROJECTS).catch(() => [])
-  const listed = await Promise.all(
-    records.map(async ({ id, path, label }) => ({
-      id,
-      path,
-      label,
-      name: await projectNameOf(path).catch(() => folderName(path)),
-      remote: await repositoryAddress(path).catch(() => undefined),
-      here: await stat(path).then(s => s.isDirectory(), () => false),
-    })),
-  )
-  // Of the whole list, as the dashboard works them out: a project whose folder is gone still has its name there.
-  const labels = projectLabels(listed)
-  return listed.flatMap(({ id, path, here }) => (here ? [{ name: labels.get(id)!, dir: path }] : []))
 }
 
 /**

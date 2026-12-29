@@ -2,7 +2,8 @@ import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { act, read, rpcKind, type ComputerRpcClient, type RpcClient, type RpcComputerHost, type RpcHost } from './rpc.js'
-import { computerRpcHost, memorySettings, rpcHost } from './testing.js'
+import { memorySettings } from '@openagt/hooks/testing'
+import { computerRpcHost, rpcHost } from './testing.js'
 
 const SETTINGS = memorySettings()
 const HOST: RpcHost = rpcHost({ settings: SETTINGS, root: '/work/shop' })

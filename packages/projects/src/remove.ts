@@ -1,5 +1,7 @@
 import { dataDir, dataScopeAt } from '@openagt/local-data'
-import { PROJECTS, type CleanupReport, type ProjectsLifecycle, type Settings } from '@openagt/hooks'
+import { PROJECTS } from './record.js'
+import type { CleanupReport, ProjectsLifecycle } from './lifecycle.js'
+import type { Settings } from '@openagt/hooks'
 import { isFolder, projectRefAt, unlistProject } from './list.js'
 import { removeProjectFiles } from './remove-files.js'
 

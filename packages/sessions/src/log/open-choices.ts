@@ -1,4 +1,4 @@
-import type { RunQuestion } from '@openagt/hooks'
+import type { RunQuestion } from '../run-summary.js'
 import type { ChoiceRequest, RunEvent } from './run-event.js'
 
 /** The `choice` event carries the full request; strip the `kind` discriminant. */

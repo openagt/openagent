@@ -1,5 +1,5 @@
 import type { StartedInResult } from './dashboard/types.js'
-import { readSecureAddress } from '@openagt/hooks/secure-address'
+import { readSecureAddress } from '@openagt/local-data/secure-address'
 import { readTeam, teamPath } from '@openagt/team'
 
 /**

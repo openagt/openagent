@@ -11,7 +11,8 @@ import { useProjectRemote } from '../lib/use-project-remote.js'
 import { projectSessions } from '../../parts/server.js'
 import { isPublishPick, type PublishPick } from '../../../src/publish-levels.js'
 import { promptWithContext, type ContextSet } from '../lib/use-context-set.js'
-import { worksInFolder, type RunOptions } from '@openagt/hooks'
+import { worksInFolder } from '@openagt/git-branches/browser'
+import type { RunOptions } from '@openagt/sessions'
 
 /** Why the words a run never sent came back to the box: the person stopped it first, or it went on, or tried to, and ended without them. */
 export type NotSent = 'stopped' | 'failed'

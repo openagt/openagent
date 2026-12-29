@@ -4,7 +4,9 @@ import { test } from 'node:test'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { computerRpcHost, fakeHooks, memorySettings, runSummary } from '@openagt/hooks/testing'
+import { computerRpcHost } from '../testing.js'
+import { fakeHooks, memorySettings } from '@openagt/hooks/testing'
+import { runSummary } from '@openagt/sessions/testing'
 import { callModuleFunction, computerHost, serverHost, MAX_CALL_INPUT, type AppOfHost, type ServerHostDeps } from './module-host.js'
 import { pullRequestState } from './pr-states.js'
 import { asCaller } from '../team/caller.js'
@@ -92,7 +94,7 @@ test('a function is called with the host and the input, and whatever goes wrong 
     const file = join(dir, 'server.mjs')
     await writeFile(
       file,
-      `import { act, read } from ${JSON.stringify(import.meta.resolve('@openagt/hooks/rpc'))}
+      `import { act, read } from ${JSON.stringify(import.meta.resolve('@openagt/ui/rpc'))}
 export const echo = read(async (host, input) => ({ root: host.root, input }))
 export const nothing = read(async () => undefined)
 export const throws = read(async () => { throw new Error('broken read') })

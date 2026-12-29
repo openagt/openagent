@@ -3,7 +3,7 @@ import { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_
 import { Refused, UsageError, inRepo, runCommandLine, helpRows, helpText, type Command } from '@openagt/command'
 import { errorMessage, nodeGitRunner, projectRoot, sessionRepos } from '@openagt/git-branches'
 import { CALLER_ENV, callerFromEnv } from '@openagt/team'
-import { LEAST_CONTEXT_CAP } from '@openagt/hooks'
+import { LEAST_CONTEXT_CAP } from '../run-options.js'
 import { sessionsHomeOf } from '@openagt/local-data'
 import type { GitRunner } from '@openagt/git'
 import { DEFAULT_CONTEXT_CAP } from '../context-cap.js'

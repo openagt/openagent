@@ -3,7 +3,7 @@ import { hostname } from 'node:os'
 import { join } from 'node:path'
 import { nodeGitRunner } from './git.js'
 import { spellingOfRemote, type GitRunner } from '@openagt/git'
-import type { RunSummary } from '@openagt/hooks'
+import type { GitBranchesFacts } from './run-options.js'
 import { sessionsHome } from '@openagt/local-data'
 import { sessionFolder } from './sessions.js'
 import { parsePorcelain, readBranchStates } from './branch-state.js'
@@ -86,6 +86,15 @@ export interface Handoff {
   setAside?: true
 }
 
+/** What is read of a run to find its work: how it stands, the computer it ran on, its branch and its pull request, and what git-branches found out about it. */
+export interface WorkedRun {
+  status: string
+  computer?: string
+  branch?: string
+  pr?: object
+  facts?: { 'git-branches'?: GitBranchesFacts }
+}
+
 /** Where a session's work is read: the repository, and the run as it stands there. */
 export interface WorkAt {
   /** The repository the branch is read in: the project's, or a copy's. */
@@ -140,7 +149,7 @@ async function isRepository(dir: string): Promise<boolean> {
  * landed, so a branch it no longer has held nothing (#1850): its tool deletes a branch with its
  * checkout only when the branch holds nothing.
  */
-export function changedNothing(run: RunSummary, here: string = hostname()): boolean {
+export function changedNothing(run: WorkedRun, here: string = hostname()): boolean {
   const ended = run.status === 'done' || run.status === 'failed' || run.status === 'stopped'
   return ended && run.computer === here && !run.pr && run.facts?.['git-branches']?.landed === undefined
 }
@@ -151,7 +160,7 @@ export function changedNothing(run: RunSummary, here: string = hostname()): bool
  * the commit the copy was made at. What the run's record says is the project's own. Nothing for a
  * name that is no copy of this session's, or a copy on no branch.
  */
-export async function workAt(root: string, agentId: string, run: RunSummary | undefined, repo: string | undefined, deps: { home?: string; git?: GitRunner } = {}): Promise<WorkAt | undefined> {
+export async function workAt(root: string, agentId: string, run: WorkedRun | undefined, repo: string | undefined, deps: { home?: string; git?: GitRunner } = {}): Promise<WorkAt | undefined> {
   const facts = run?.facts?.['git-branches']
   const setAside = facts?.setAside?.length ? { setAside: facts.setAside } : {}
   if (repo === undefined) {

@@ -1,4 +1,4 @@
-import type { AgentDriverOptions, AgentPicks, ProfileAgentOptions } from '@openagt/hooks'
+import type { AgentDriverOptions, AgentPicks, ProfileAgentOptions } from './run-options.js'
 
 // The coding agent a session is on, by its own picks over its profile's, and its profile's over Default's.
 // Node-free: the box that starts a session shows it.

@@ -1,7 +1,10 @@
 // `@openagt/sessions/plugin`: what a plugin takes part in a session with (#3194). Types only, so a
 // plugin's module loads nothing of sessions.
 import type { By, Question, RunAgent, ToldPart } from '@openagt/agent-driver'
-import type { ProjectRef, Publish, RunFacts, RunOptions, Settings } from '@openagt/hooks'
+import type { ProjectRef, Settings } from '@openagt/hooks'
+import type { Publish } from '@openagt/github'
+import type { RunFacts } from './run-summary.js'
+import type { RunOptions } from './run-options.js'
 
 /**
  * What a plugin gives sessions, and what it does in every one it is on for (#3220): `defineModule<SessionPlugin>({ ..., sessions: { beforeAgent } })`.

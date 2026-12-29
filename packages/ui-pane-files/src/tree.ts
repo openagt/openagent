@@ -3,7 +3,7 @@ import { hostname } from 'node:os'
 import { changedNothing, gitBlob, nodeGitRunner, originDefaultBranch } from '@openagt/git-branches'
 import type { GitRunner } from '@openagt/git'
 import { gitAccountsOf, type MergeLookup } from '@openagt/git-branches/plugin'
-import type { RpcHost } from '@openagt/hooks/rpc'
+import type { RpcHost } from '@openagt/ui/rpc'
 import { listCommitFiles, listFiles } from './list.js'
 import { fileContent, readFileContent, safeRepoPath, type FileContent } from './read.js'
 

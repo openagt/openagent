@@ -1,9 +1,9 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import type { RunQuestion } from '@openagt/hooks'
+import type { RunQuestion } from '@openagt/sessions'
 import type { InboxLine } from '@openagt/agent-driver'
-import { rpcHost } from '@openagt/hooks/testing'
+import { rpcHost } from '@openagt/ui/testing'
 import { answer } from './server.js'
 
 // The answer the card sends: checked against the question the run waits on, said to the run, and

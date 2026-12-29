@@ -2,7 +2,7 @@ import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { createHooks, defineModule, type HandlerError } from '@openagt/hooks'
-import { memoryStore } from '@openagt/hooks/testing'
+import { memoryStore } from '@openagt/local-data/testing'
 import { automationRoom } from './automation-room.js'
 import type { AutomationLimit, AutomationLimitArgs, ScheduledAgentsPlugin } from './plugin.js'
 

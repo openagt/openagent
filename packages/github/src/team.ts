@@ -1,6 +1,5 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { PROFILES, profileOf, settingsAs, type Profile, type Settings } from '@openagt/hooks'
 import { inTurnFor, ownsIt, readTeam, sameLogin, teammateOf, teamPath, whoseIs, type TeamCaller } from '@openagt/team'
 import { isRepoOwner } from '@openagt/projects'
 import { homedir } from 'node:os'
@@ -28,15 +27,6 @@ export function loginsFor(caller: TeamCaller, logins: readonly string[], path: s
 export function ownLoginsFor(caller: TeamCaller | undefined, logins: readonly string[], path: string = picksPath()): string[] {
   const team = readTeamPicks(path)
   return inTurnFor(caller, logins, login => owned(team, login)).filter(login => ownsIt(caller, owned(team, login)))
-}
-
-/**
- * The GitHub account the Default profile names, `caller`'s on a machine shared by a team: the one
- * their sessions work as where nothing else is picked. It may be one this computer no longer has.
- */
-export async function defaultLogin(settings: Settings, caller?: TeamCaller): Promise<string | undefined> {
-  const saved = await (caller ? settingsAs(settings, caller) : settings).get(PROFILES).catch((): Profile[] => [])
-  return profileOf(saved, undefined).options.github?.account
 }
 
 /**

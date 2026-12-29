@@ -6,7 +6,7 @@ import { mkdir, mkdtemp, realpath, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { nodeGitRunner } from './git.js'
-import { PROJECTS, type ProjectRef } from '@openagt/hooks'
+import type { ProjectRef } from '@openagt/hooks'
 import { memorySettings } from '@openagt/hooks/testing'
 import { copyRepos, makeCheckout, projectsToAdd, readBranch, reclaim } from './in-run.js'
 import { dropLeftScratches, openScratch } from './scratch.js'
@@ -248,46 +248,18 @@ test('the repos a run is given are checked before anything is made: a name that 
 
 test("a session handed the person's projects has them in its agent's environment, with its id, for its `add` command; one handed none has neither", async () => {
   const projectsGiven = [{ name: 'shop', dir: '/w/shop' }, { name: 'blog', dir: '/w/blog' }]
-  const handed = await projectsToAdd('run9', { inProject: false, options: { projects: projectsGiven }, resumed: false, settings })
+  const handed = projectsToAdd('run9', { inProject: false, projects: projectsGiven, resumed: false })
   assert.deepEqual(handed.env, { [PROJECTS_ENV]: JSON.stringify(projectsGiven), [SESSION_ENV]: 'run9' })
-  assert.deepEqual(await projectsToAdd('run10', { inProject: false, resumed: false, settings }), { env: {} })
+  assert.deepEqual(projectsToAdd('run10', { inProject: false, projects: [], resumed: false }), { env: {} })
 })
 
 test("a fresh session with no project is told the names of the projects it may bring in, the rule to ask when it cannot tell, how to add one, and that a repository that is none of them is cloned, not refused; a project it has a copy of is not offered; a resume and a run in a project are told nothing", async () => {
   const options = { projects: [{ name: 'shop', dir: '/w/shop' }, { name: 'blog', dir: '/w/blog' }], repos: [{ name: 'blog', from: '/w/blog' }] }
-  assert.equal((await projectsToAdd('run11', { inProject: false, options, resumed: false, settings })).tell, projectsLine(['shop']))
+  assert.equal(projectsToAdd('run11', { inProject: false, ...options, resumed: false }).tell, projectsLine(['shop']))
   assert.equal(
     projectsLine(['shop', 'blog']),
     "Projects you can bring in: shop, blog. If the work needs one of them and you cannot tell which, ask the person, with the projects as the choices. To work on one, run `branches add \"<name>\"`: it copies the project into this session's folder and prints where. They are not the only repositories you may work on: one that is none of them, clone into this session's folder and work there.",
   )
-  assert.equal((await projectsToAdd('run11', { inProject: false, options, resumed: true, settings })).tell, undefined)
-  assert.equal((await projectsToAdd('run12', { inProject: true, options, resumed: false, settings })).tell, undefined)
-})
-
-test('with "Any projects", two projects of one name are offered as the dashboard names them, by their owner, each name leading to its own folder; the bare name leads to neither (#3080)', async () => {
-  const git = nodeGitRunner()
-  const dir = await realpath(await mkdtemp(join(tmpdir(), 'git-branches-same-name-')))
-  try {
-    const listed = []
-    for (const [folder, owner] of [['skills', 'brillout'], ['openagt-skills', 'openagt']] as const) {
-      const path = join(dir, folder)
-      await mkdir(path)
-      for (const args of [['init', '-q', '-b', 'main'], ['config', 'user.name', 'Test'], ['config', 'user.email', 'test@example.com'], ['commit', '-q', '--allow-empty', '-m', owner]]) await git(args, path)
-      // Read by its address alone: nothing is fetched from there.
-      await git(['remote', 'add', 'origin', `https://github.com/${owner}/skills.git`], path)
-      listed.push({ id: folder, path, addedAt: '2026-01-01T00:00:00.000Z' })
-    }
-    // One the person named, and one whose folder is gone, which is not offered.
-    await mkdir(join(dir, 'shop'))
-    const settings = memorySettings()
-    await settings.set(PROJECTS, [...listed, { id: 'shop', path: join(dir, 'shop'), addedAt: '2026-01-01T00:00:00.000Z', label: 'The shop' }, { id: 'gone', path: join(dir, 'gone'), addedAt: '2026-01-01T00:00:00.000Z' }])
-    const { env, tell } = await projectsToAdd('run13', { inProject: false, resumed: false, settings })
-    assert.equal(tell, projectsLine(['brillout/skills', 'openagt/skills', 'The shop']))
-
-    const handed = projectsOf(env)
-    assert.deepEqual(await addProject(join(dir, 'home'), 'run13', handed, 'skills'), { ok: false, reason: 'unknown-project', project: 'skills', projects: ['brillout/skills', 'openagt/skills', 'The shop'] })
-    assert.equal(handed.find(project => project.name === 'openagt/skills')?.dir, join(dir, 'openagt-skills'))
-  } finally {
-    await rm(dir, { recursive: true, force: true })
-  }
+  assert.equal(projectsToAdd('run11', { inProject: false, ...options, resumed: true }).tell, undefined)
+  assert.equal(projectsToAdd('run12', { inProject: true, ...options, resumed: false }).tell, undefined)
 })

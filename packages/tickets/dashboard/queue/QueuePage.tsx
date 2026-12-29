@@ -40,7 +40,7 @@ import {
   type UiProject,
 } from '@openagt/ui/module'
 import { StartAgentButton, StartAgentPress } from '../StartAgentButton.js'
-import { SCHEDULED_COMMANDS_PAGE } from '@openagt/hooks'
+import { SCHEDULED_COMMANDS_PAGE } from '@openagt/scheduled-agents/browser'
 import type { PlacedEntry } from '../../src/queue/queue.js'
 import { DEFAULT_PRIORITY, PRIORITIES, addTextArgs, paceWords, doneArgs, entryTarget, fanOutLabel, fanOutPress, entryHeadline, isWorkingOn, priorityMeaning, unclaimedEntries, workOnEntryPrompt } from '../../src/queue/module.js'
 import { AgentOnEntry, entryView } from './entry.js'

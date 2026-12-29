@@ -2,14 +2,15 @@ import { realpathSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { homedir } from 'node:os'
 import { fileURLToPath } from 'node:url'
-import { COPY_READY_ENV, copyStart, errorMessage, forkBehindLine, foundCopies, localBranches, nodeGitRunner, sessionFolder, worktreePath } from '@openagt/git-branches'
+import { COPY_READY_ENV, copyStart, errorMessage, forkBehindLine, foundCopies, localBranches, nodeGitRunner, sessionFolder, worktreePath, type GitBranchesFacts } from '@openagt/git-branches'
 import { anyOwner, sameLogin, type TeamCaller } from '@openagt/team'
 import { sessionsHome } from '@openagt/local-data'
-import type { GitBranchesFacts, GithubFacts, GithubOptions, Publish, PullRequest, Settings } from '@openagt/hooks'
+import type { GithubFacts, GithubOptions, Publish } from './run-options.js'
+import type { PullRequest } from './pull-request.js'
 import type { GitRunner } from '@openagt/git'
 import { openedByAccount } from './pulls.js'
 import { accountLogins, accountsRoot, readFacts, runEnv } from './accounts.js'
-import { defaultLogin, loginsFor, teamLogin } from './team.js'
+import { loginsFor, teamLogin } from './team.js'
 import { nodeGhRunner } from './gh.js'
 import { homeUrlFor } from './home.js'
 import { keptForksIn, needsWorkflowScope, pushTarget, type PushTarget } from './fork.js'
@@ -151,7 +152,8 @@ export interface WorksAs {
   caller?: TeamCaller | undefined
   /** It works in the project's own folder. */
   inFolder?: boolean
-  settings: Settings
+  /** The account the Default profile names, for a run none was picked for. It may be one this computer no longer has. */
+  defaultLogin?: string | undefined
 }
 
 /**
@@ -168,7 +170,7 @@ export interface WorksAs {
  * run as someone else; the Default profile's that this computer no longer has gives way to the
  * account runs use.
  */
-export async function workAsAccount({ id, project, options, caller, inFolder = false, settings }: WorksAs, { onGithub = isOnGithub, workAs = openagentAccount }: GithubRunDeps = {}): Promise<WorkingAs | undefined> {
+export async function workAsAccount({ id, project, options, caller, inFolder = false, defaultLogin }: WorksAs, { onGithub = isOnGithub, workAs = openagentAccount }: GithubRunDeps = {}): Promise<WorkingAs | undefined> {
   const picked = options?.account
   if (project && !(await onGithub(project.dir))) {
     if (picked !== undefined) throw new Error(`This session works as @${picked} on GitHub, and it works in no repository on GitHub.`)
@@ -177,7 +179,7 @@ export async function workAsAccount({ id, project, options, caller, inFolder = f
   // A session's own folder is made after its account is picked: gh is asked in the person's home folder.
   const dir = project?.dir ?? homedir()
   const commitsIn: CommitsIn = { ...(project ? { project: project.dir } : {}), session: id }
-  const kept = picked === undefined ? await defaultLogin(settings) : undefined
+  const kept = picked === undefined ? defaultLogin : undefined
   // On a machine shared by a team, the run works as an account of its person's, or a shared one (team.ts): never someone else's,
   // but the account a call on GitHub named, which may be another teammate's (`calledAs` chose it). A guest's run goes on as
   // the machine's own does.

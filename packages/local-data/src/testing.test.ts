@@ -1,12 +1,11 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { projectScope } from '@openagt/local-data'
-import type { ProjectRef } from './project.js'
+import { projectScope, type DataProject } from './store.js'
 import { memoryStore } from './testing.js'
 
-const P1: ProjectRef = { id: 'p1', name: 'shop', dir: '/work/shop' }
-const P2: ProjectRef = { id: 'p2', name: 'blog', dir: '/work/blog' }
+const P1: DataProject = { dir: '/work/shop' }
+const P2: DataProject = { dir: '/work/blog' }
 
 // The store kept in memory: it answers as the one on this computer does.
 

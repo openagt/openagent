@@ -1,7 +1,7 @@
-import { read, type RpcHost } from '@openagt/hooks/rpc'
+import { read, type RpcHost } from '@openagt/ui/rpc'
 import { owedPath, readOwed, type OwedLine } from './owed.js'
 
-// github-auto-reply's server part (`@openagt/hooks/rpc`): what a session's page reads of what its
+// github-auto-reply's server part (`@openagt/ui/rpc`): what a session's page reads of what its
 // run owes on GitHub. What a caller sends is checked here, whatever its type says: it comes from a page.
 
 export type { OwedLine } from './owed.js'

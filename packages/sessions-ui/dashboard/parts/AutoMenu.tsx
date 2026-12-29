@@ -1,5 +1,5 @@
 import { GitMerge } from 'lucide-react'
-import type { WorksIn } from '@openagt/hooks'
+import type { WorksIn } from '@openagt/git-branches'
 import { Segmented, SetupRow, useOptionsAt, type UiProject } from '@openagt/ui/module'
 import { pickIn, type PublishPick } from '../../src/publish-levels.js'
 

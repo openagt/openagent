@@ -1,4 +1,4 @@
-import { PROJECTS } from '@openagt/hooks'
+import { PROJECTS } from '@openagt/projects'
 import type { AppRoute } from '@openagt/ui/plugin'
 import { isRunId } from '@openagt/agent-driver'
 import { sessionsHere, handedDownSettings, pageStream, type RunRef } from '@openagt/sessions'

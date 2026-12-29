@@ -4,9 +4,9 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import type { RunSummary } from '@openagt/hooks'
-import type { RunEvent, RunRef } from '@openagt/sessions'
-import { rpcHost, runSummary } from '@openagt/hooks/testing'
+import type { RunSummary, RunEvent, RunRef } from '@openagt/sessions'
+import { rpcHost } from '@openagt/ui/testing'
+import { runSummary } from '@openagt/sessions/testing'
 import { doingNow, logBatch, logEnd, menuFactsOf, printedBy, textKept, workFolder } from './reads.js'
 
 // What the pages read of a session, off sessions that live in memory. A long session read off its

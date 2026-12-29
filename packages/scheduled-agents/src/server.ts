@@ -1,10 +1,10 @@
 import { gitAccountsOf, nodeGitRunner } from '@openagt/git-branches'
-import { PROFILES, profileOf } from '@openagt/hooks'
-import { act, read } from '@openagt/hooks/rpc'
+import { PROFILES, profileOf } from '@openagt/sessions'
+import { act, read } from '@openagt/ui/rpc'
 import { shownAutomation, whyRefused, type ShownAutomation } from './automation.js'
 import { schedulerStatus, type Status } from './scheduler.js'
 
-// The scheduler's server part (`@openagt/hooks/rpc`): what the Automations page and the Overview's
+// The scheduler's server part (`@openagt/ui/rpc`): what the Automations page and the Overview's
 // card read. They change the scheduler through its command, as a person does from the command line.
 
 /**

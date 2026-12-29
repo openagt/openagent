@@ -6,7 +6,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { leaveFolder, nodeGitRunner, openInFolder } from '@openagt/git-branches'
 import type { ProjectRef } from '@openagt/hooks'
-import { rpcHost, runSummary } from '@openagt/hooks/testing'
+import { rpcHost } from '@openagt/ui/testing'
+import { runSummary } from '@openagt/sessions/testing'
 import { checkout, COMMIT_IN_FOLDER_ASK, commit, discard, handoff, removeCheckout, worktree } from './server.js'
 
 // What the dashboard shows and does of a run that works in the project's own folder (#2963), on real

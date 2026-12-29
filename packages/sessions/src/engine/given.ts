@@ -1,5 +1,5 @@
 import type { PromptLine } from '@openagt/agent-driver'
-import { contextPickOf, type ContextPick, type RunOptions } from '@openagt/hooks'
+import { contextPickOf, type ContextPick, type RunOptions } from '../run-options.js'
 
 // What a message gives the session from it on: its options are OpenAgent's (`RunOptions`), one slice per
 // module, and its driver hands them back with the line. Whoever can write to a session's inbox can name

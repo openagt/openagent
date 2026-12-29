@@ -4,12 +4,10 @@ import { test } from 'node:test'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { PROFILES, settingsAs } from '@openagt/hooks'
 import type { TeamCaller } from '@openagt/team'
-import { memorySettings } from '@openagt/hooks/testing'
 import { changeTeamPicks, forgetAccount, readTeamPicks, runsAccount } from './accounts.js'
 import type { GithubAccounts } from './cli.js'
-import { accountsFor, adderOf, addingFor, calledAs, defaultLogin, loginsFor, mayForget, ownLoginsFor, peopleLogins, shareAs, teamLogin } from './team.js'
+import { accountsFor, adderOf, addingFor, calledAs, loginsFor, mayForget, ownLoginsFor, peopleLogins, shareAs, teamLogin } from './team.js'
 
 // OpenAgent's GitHub accounts on a machine shared by a team: each its adder's, one from before the
 // team owner's; shared or not by its owner; each person's sessions on their own Default profile's.
@@ -70,15 +68,6 @@ test('each person’s sessions work as the account their Default profile names, 
   assert.equal(teamLogin(SULEIMAN, 'dani-bot', LOGINS, path), 'dani-bot')
   assert.throws(() => teamLogin(DANI, 'suleiman-bot', LOGINS, path), /not your GitHub account/)
 }))
-
-test('the account the Default profile names is each person’s own', async () => {
-  const settings = memorySettings()
-  assert.equal(await defaultLogin(settings), undefined)
-  await settings.set(PROFILES, [{ id: 'default', name: 'Default', options: { github: { account: 'dani-bot' } } }])
-  await settingsAs(settings, SULEIMAN).set(PROFILES, [{ id: 'default', name: 'Default', options: { github: { account: 'suleiman-bot' } } }])
-  assert.equal(await defaultLogin(settings), 'dani-bot')
-  assert.equal(await defaultLogin(settings, SULEIMAN), 'suleiman-bot')
-})
 
 test('the list a person sees: theirs and the shared ones, whose, and their runs’ one', withPicks(path => {
   const read = { accounts: LOGINS.map(login => ({ login, ok: true, runs: login === 'old-bot', avatar: '' })) } as unknown as GithubAccounts

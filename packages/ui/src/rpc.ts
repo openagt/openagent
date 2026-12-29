@@ -5,10 +5,10 @@
 // Whether a function only reads is its own word: after one that changes something, the project's
 // data is taken in from origin again, and what was read of it is read anew.
 import type { InboxLine } from '@openagt/agent-driver'
-import type { PackageHooks } from './loader.js'
-import type { ProjectRef, ProjectsLifecycle } from './project.js'
-import type { PullRequestRead, RunFacts, RunQuestion, RunSummary, RunsWanted } from './run.js'
-import type { Settings } from './settings.js'
+import type { PullRequestRead } from '@openagt/github'
+import type { PackageHooks, ProjectRef, Settings } from '@openagt/hooks'
+import type { ProjectsLifecycle } from '@openagt/projects'
+import type { RunFacts, RunQuestion, RunSummary, RunsWanted } from '@openagt/sessions'
 import type { TeamCaller } from '@openagt/team'
 
 /**

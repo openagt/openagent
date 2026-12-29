@@ -14,9 +14,6 @@ export const DASHBOARD_DIR = OPENAGENT_DIR
 /** Under the tool's directory: this machine's settings for the tool, the `personal:` parts. */
 export const RUNNER_CONFIG = 'config.yml'
 
-/** The environment variable that names a running agent by its run's id: `@openagt/hooks`', which the modules that read it share. */
-export { AGENT_ID_ENV } from '@openagt/hooks'
-
 /**
  * The environment variable that names the profile a run is on, by its id (the catalog's
  * `profiles.saved`): set by whoever starts the run, for that run; unset, the run is on Default. A
@@ -36,6 +33,3 @@ export const PROFILE_ENV = 'OPENAGENT_PROFILE'
 export const PLUGINS_WITHOUT_ENV = 'OPENAGENT_PLUGINS_WITHOUT'
 export const PROJECT_SKILLS_ENV = 'OPENAGENT_PROJECT_SKILLS'
 export const INSTALLED_SKILLS_ENV = 'OPENAGENT_INSTALLED_SKILLS'
-
-/** Whether a word is a skill's name: `@openagt/hooks`', which every module that reads one shares. */
-export { isSkillName } from '@openagt/hooks'

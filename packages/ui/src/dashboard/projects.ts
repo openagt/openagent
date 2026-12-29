@@ -1,5 +1,5 @@
 import { basename } from 'node:path'
-import type { ProjectColor, ProjectRecord } from '@openagt/hooks'
+import type { ProjectColor, ProjectRecord } from '@openagt/projects'
 import { projectNameOf, repositoryAddress } from '@openagt/git'
 import { sessionsHome } from '@openagt/local-data'
 import { listProjects } from '../distribution-hooks.js'

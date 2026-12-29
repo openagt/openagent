@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import type { ReactElement } from 'react'
-import type { RunOptions } from '@openagt/hooks'
+import type { RunOptions } from '@openagt/sessions'
 import { forgetRemembered, useModuleHost } from '@openagt/ui/module'
 import { fakeHost, hoverTooltip, loadingLines, mountedOf, openMenu, renderWithHost } from '@openagt/ui/module/testing'
 import { folderName } from '@openagt/git-branches/browser'

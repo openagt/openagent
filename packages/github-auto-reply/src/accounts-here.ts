@@ -1,5 +1,5 @@
-import { handedDownSettings } from '@openagt/sessions'
-import { accountLogins, accountsRoot, calledAs, defaultLogin, runsAccountDir } from '@openagt/github'
+import { defaultLogin, handedDownSettings } from '@openagt/sessions'
+import { accountLogins, accountsRoot, calledAs, runsAccountDir } from '@openagt/github'
 
 // Which of OpenAgent's GitHub accounts answers on this computer, by its people's own word: the
 // account each one's Default profile names, read from the settings of the OpenAgent that started

@@ -1,4 +1,4 @@
-import type { RunOptions } from '@openagt/hooks'
+import type { RunOptions } from '@openagt/sessions'
 
 /**
  * What the launcher said about a run it just started, for its page until the run's record says it:

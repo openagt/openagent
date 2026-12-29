@@ -1,4 +1,4 @@
-import type { PullRequestCheck, PullRequestRead, PullRequestState, RunSummary } from '@openagt/hooks'
+import type { PullRequestCheck, PullRequestRead, PullRequestState, SessionWithRequests } from './pull-request.js'
 import { requestsRead } from './pulls.js'
 
 // How the pull requests of a session stand, for a module that lists sessions: the ones its record
@@ -32,7 +32,7 @@ export function keepOwners(prs: readonly PullRequestRead[]): void {
  * before, oldest first, the one its work is on now, then its copies' of other repositories, each
  * copy's together. A session with none has no entry.
  */
-export function requestsOfSessions(sessions: readonly RunSummary[], read: readonly PullRequestRead[] = requestsRead()): Map<string, SessionRequest[]> {
+export function requestsOfSessions(sessions: readonly SessionWithRequests[], read: readonly PullRequestRead[] = requestsRead()): Map<string, SessionRequest[]> {
   const known = new Map(read.map(pr => [pr.url, pr]))
   const fresh = new Map<string, { number: number; url: string; branch?: string; repo?: string }[]>()
   for (const [url, { session, repo }] of own) {

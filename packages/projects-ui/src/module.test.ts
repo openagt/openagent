@@ -5,12 +5,13 @@ import { execFileSync } from 'node:child_process'
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createHooks, defineModule, PROJECTS } from '@openagt/hooks'
-import { memorySettings, memoryStore } from '@openagt/hooks/testing'
+import { createHooks, defineModule } from '@openagt/hooks'
+import { PROJECTS, gitignorePath, openagentGitignore } from '@openagt/projects'
+import { memorySettings } from '@openagt/hooks/testing'
+import { memoryStore } from '@openagt/local-data/testing'
 import type { UiPlugin } from '@openagt/ui/plugin'
 import { createApp, fakeApp } from '@openagt/ui/testing'
 import projectsModule from './module.js'
-import { gitignorePath, openagentGitignore } from '@openagt/projects'
 
 // The module's "No project yet", and the folder `openagent` was typed in
 // as the app hands it over.

@@ -34,9 +34,11 @@
   },
   "dependencies": {
     "@openagt/hooks": "workspace:*",
+    "@openagt/ui": "workspace:*",
     "mermaid": "^12.3.0"
   },
   "devDependencies": {
+    "@openagt/local-data": "workspace:*",
     "@tailwindcss/vite": "^4.0.0",
     "@testing-library/dom": "^10.4.1",
     "@testing-library/react": "^16.3.2",

@@ -1,8 +1,8 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { rpcKind } from '@openagt/hooks/rpc'
-import { computerRpcHost } from '@openagt/hooks/testing'
+import { rpcKind } from '@openagt/ui/rpc'
+import { computerRpcHost } from '@openagt/ui/testing'
 import * as server from './server.js'
 
 test('the server part reads with reads and changes with acts', () => {

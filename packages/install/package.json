@@ -36,7 +36,7 @@
   },
   "dependencies": {
     "@openagt/command": "workspace:*",
-    "@openagt/hooks": "workspace:*",
+    "@openagt/local-data": "workspace:*",
     "@openagt/ui": "workspace:*"
   },
   "devDependencies": {

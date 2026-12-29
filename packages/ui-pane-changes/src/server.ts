@@ -1,11 +1,11 @@
 import { sessionCopies } from '@openagt/git-branches'
-import { read, type RpcHost } from '@openagt/hooks/rpc'
+import { read, type RpcHost } from '@openagt/ui/rpc'
 import { readFileStatuses, type FileGitStatus } from './status.js'
 import { CONTEXT_LINES } from './confined.js'
 import { WHOLE_FILE, readFileChanges, readFileDiff, type FileChange, type FileDiff } from './diff.js'
 import { checkoutBranch, defaultBranchName, pendingChanges, readAgentChanges, resolveCopyWork, readAgentCommitChanges, readAgentCommitFileDiff, readAgentCommits, readAgentFileDiff, resolveAgentWork, type AgentChanges, type AgentCommit, type FileMark } from './run.js'
 
-// The Changes module's server part: the functions its browser part calls (`@openagt/hooks/rpc`),
+// The Changes module's server part: the functions its browser part calls (`@openagt/ui/rpc`),
 // all reads. One about a run takes the run's id (`agentId`) and reads wherever the run's work is
 // now (`run.ts`); one without it is about the project's own folder. What a caller sends is checked
 // here, whatever its type says: it comes from a page. A read about a run may name one of its

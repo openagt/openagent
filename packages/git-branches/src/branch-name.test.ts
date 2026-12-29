@@ -2,7 +2,7 @@ import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { execFileSync } from 'node:child_process'
-import { isBranchName } from './catalog.js'
+import { isBranchName } from './branch-name.js'
 
 /** What git itself says of the name. */
 function gitTakes(name: string): boolean {

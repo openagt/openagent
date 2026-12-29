@@ -2,7 +2,8 @@ import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import type { GitBranchesPlugin } from '@openagt/git-branches/plugin'
-import { fakeHooks, rpcHost } from '@openagt/hooks/testing'
+import { fakeHooks } from '@openagt/hooks/testing'
+import { rpcHost } from '@openagt/ui/testing'
 import { people } from './server.js'
 
 test("the people of any project on the list are asked of its own git host, wherever the call is made: a project where the plugin is off has its sessions in the list of every project's too", async () => {

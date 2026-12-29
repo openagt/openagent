@@ -1,7 +1,7 @@
-import { act, read, type RpcComputerHost } from '@openagt/hooks/rpc'
+import { act, read, type RpcComputerHost } from '@openagt/ui/rpc'
 import { COMMAND_MAX, NOTIFY_COMMAND, isCommandLine } from './command.js'
 
-// notifications-command's server part (`@openagt/hooks/rpc`): what its Settings entry reads and
+// notifications-command's server part (`@openagt/ui/rpc`): what its Settings entry reads and
 // saves, in no project, since the command is this computer's. What a caller sends is checked here,
 // whatever its type says: it comes from a page.
 

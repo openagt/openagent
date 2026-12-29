@@ -1,5 +1,7 @@
 import { projectId } from '@openagt/projects'
-import { createHooks, loadHandedDown, SCHEDULED_COMMANDS, type Hooks, type ScheduledCommands, type Settings, type SwitchedOnBy } from '@openagt/hooks'
+import { createHooks, loadHandedDown, type Hooks, type Settings } from '@openagt/hooks'
+import { SCHEDULED_COMMANDS } from './commands-setting.js'
+import type { ScheduledCommands, SwitchedOnBy } from './scheduled-commands.js'
 import { automationRoom } from './automation-room.js'
 import type { PacePick } from './pace.js'
 import type { AutomationLimitArgs, AutomationRoom } from './plugin.js'

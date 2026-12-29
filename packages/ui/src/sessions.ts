@@ -1,5 +1,6 @@
 import type { By, InboxLine } from '@openagt/agent-driver'
-import type { ProjectRef, RunFacts, RunQuestion, RunSummary, RunsWanted } from '@openagt/hooks'
+import type { ProjectRef } from '@openagt/hooks'
+import type { RunFacts, RunQuestion, RunSummary, RunsWanted } from '@openagt/sessions'
 
 /** Which session is meant: its id, and the project it is in; none for a session with no project. */
 export interface RunRef {

@@ -1,8 +1,9 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { PROFILES, type GithubFacts, type ProjectRef, type PullRequest } from '@openagt/hooks'
-import { memorySettings } from '@openagt/hooks/testing'
+import type { GithubFacts } from './run-options.js'
+import type { ProjectRef } from '@openagt/hooks'
+import type { PullRequest } from './pull-request.js'
 import { homedir, tmpdir } from 'node:os'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -59,7 +60,7 @@ function accountOf(onGithub: string[], accounts: Record<string, string>, runs: s
       return { login, env: { GH_TOKEN: accounts[login] } }
     },
   }
-  return (run: Partial<WorksAs>): Promise<WorkingAs | undefined> => workAsAccount({ id: 'run-1', settings: memorySettings(), ...run }, deps)
+  return (run: Partial<WorksAs>): Promise<WorkingAs | undefined> => workAsAccount({ id: 'run-1', ...run }, deps)
 }
 
 test("a run on GitHub works as the account picked for it, else the one runs use", async () => {
@@ -72,11 +73,7 @@ test("a run on GitHub works as the account picked for it, else the one runs use"
 
 test("with no account picked for it, a run works as the Default profile's; one that cannot be used here gives way to the account runs use, where one picked for it is refused", async () => {
   const workAs = accountOf([SHOP.dir], { octo: 'octo-token', 'octo-agent': 'agent-token' }, 'octo')
-  const settings = memorySettings()
-  const onDefault = async (account: string) => {
-    await settings.set(PROFILES, [{ id: 'default', name: 'Default', options: { github: { account } } }])
-    return (await workAs({ project: SHOP, settings }))?.login
-  }
+  const onDefault = async (defaultLogin: string) => (await workAs({ project: SHOP, defaultLogin }))?.login
   assert.equal(await onDefault('octo-agent'), 'octo-agent')
   assert.equal(await onDefault('gone'), 'octo')
   await assert.rejects(workAs({ project: SHOP, options: { account: 'gone' } }), /works as @gone on GitHub, and it cannot be used here/)

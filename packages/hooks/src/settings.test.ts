@@ -3,8 +3,8 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { COMPUTER, PERSON, projectScope, scopeKey } from '@openagt/local-data'
 import { defineSetting, enabledSetting, ownEnabledSetting, SETTINGS_FILE, settingsAs, settingsIn } from './settings.js'
-import type { ProjectRef } from './project.js'
-import { memoryStore } from './testing.js'
+import type { ProjectRef } from './project-ref.js'
+import { memoryStore } from '@openagt/local-data/testing'
 import { guestOf, ownedFor, ownsIt, readCallersWith, teamCallerOf, type TeamCaller } from '@openagt/team'
 
 // Settings through the store: each scope's own file, the default until something is set, and a

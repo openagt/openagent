@@ -50,11 +50,13 @@
     "@openagt/projects": "workspace:*",
     "@openagt/skills": "workspace:*",
     "@openagt/team": "workspace:*",
+    "@openagt/ui": "workspace:*",
     "@openagt/util-chrome": "workspace:*",
     "node-diff3": "^3.2.1",
     "parse5": "^8.0.1"
   },
   "devDependencies": {
+    "@openagt/sessions": "workspace:*",
     "@tailwindcss/vite": "^4.0.0",
     "@testing-library/dom": "^10.4.1",
     "@testing-library/react": "^16.3.2",

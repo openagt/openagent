@@ -2,7 +2,7 @@ import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { createHooks, defineModule, type HandlerError, type ProjectRef } from '@openagt/hooks'
-import { memoryStore } from '@openagt/hooks/testing'
+import { memoryStore } from '@openagt/local-data/testing'
 import { agentsAssigned, type GithubPlugin } from './plugin.js'
 
 // Who works on an issue, as the plugins on in its project say (`issueAssignedAgents`).

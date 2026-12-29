@@ -1,4 +1,4 @@
-import type { CopyPullRequest } from '@openagt/hooks'
+import type { CopyPullRequest } from './pull-request.js'
 
 /**
  * The copies' requests recorded before with the ones read now, each once by its address, a read one

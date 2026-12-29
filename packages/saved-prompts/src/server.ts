@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto'
-import { act, read, type RpcHost } from '@openagt/hooks/rpc'
+import { act, read, type RpcHost } from '@openagt/ui/rpc'
 import { LIMITS, type SavedPrompt, type Whose } from './saved.js'
 import { PERSON_PROMPTS, PROJECT_PROMPTS } from './settings.js'
 
-// saved-prompts' server part: the functions the message box calls (`@openagt/hooks/rpc`), in the
+// saved-prompts' server part: the functions the message box calls (`@openagt/ui/rpc`), in the
 // project the box is in. The person's prompts are theirs in every project, and in a session with
 // no project; a project's are kept with it, and a session with no project has none. What a caller
 // sends is checked here, whatever its type says: it comes from a page.

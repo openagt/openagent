@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { ChevronDown, Loader2 } from 'lucide-react'
-import type { RunOptions, WorksIn } from '@openagt/hooks'
+import type { RunOptions } from '@openagt/sessions'
+import type { WorksIn } from '@openagt/git-branches'
 import { Linked } from './Logins.js'
 import { moduleHost, type ActionPlace, type ActionPlaces, type ModuleHost, type OptionPlace, type UiActionResult, type UiChatPartAt, type UiChatPartProps, type UiComposerControlProps, type UiComposerIn, type UiControlSaid, type UiOffer, type UiPrChecksProps, type UiRunProps, type ViewPlace, type ViewPlaces } from '../module/index.js'
 import { DEFAULT_ORDER, useMountedModules, type MountedAction, type MountedOption, type MountedView } from '../lib/use-modules.js'

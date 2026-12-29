@@ -2,13 +2,14 @@ import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { execFileSync } from 'node:child_process'
-import { mkdtemp, realpath, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { PROJECTS } from '@openagt/hooks'
+import { addProject, nodeGitRunner, projectsLine, projectsOf, projectsToAdd } from '@openagt/git-branches'
+import { PROJECTS } from './record.js'
 import { memorySettings } from '@openagt/hooks/testing'
 import { findBeside } from './beside.js'
-import { copiesLine, repositoryHere } from './in-run.js'
+import { copiesLine, listedProjects, repositoryHere } from './in-run.js'
 
 // The package's part of a run, which sessions calls.
 
@@ -56,4 +57,32 @@ test('what the agent is told of the copies of its repos: where each is, on which
   const lib = { name: 'lib', from: '/repos/lib' }
   assert.equal(copiesLine({ folder: '/sessions/s1', branch: 'agent-s1', made: [lib] }), 'Context: this session has its own copy of a repo, on the branch agent-s1: /sessions/s1/lib (copied from /repos/lib). Read and change it there, not in the folder copied from.')
   assert.match(copiesLine({ folder: '/s', branch: 'agent-x', made: [lib, { name: 'web', from: '/repos/web' }] }), /copies of repos, on the branch agent-x: \/s\/lib \(copied from \/repos\/lib\), \/s\/web \(copied from \/repos\/web\)\. Read and change them there, not in the folders copied from\.$/)
+})
+
+test('with "Any projects", two projects of one name are offered as the dashboard names them, by their owner, each name leading to its own folder; the bare name leads to neither (#3080)', async () => {
+  const git = nodeGitRunner()
+  const dir = await realpath(await mkdtemp(join(tmpdir(), 'git-branches-same-name-')))
+  try {
+    const listed = []
+    for (const [folder, owner] of [['skills', 'brillout'], ['openagt-skills', 'openagt']] as const) {
+      const path = join(dir, folder)
+      await mkdir(path)
+      for (const args of [['init', '-q', '-b', 'main'], ['config', 'user.name', 'Test'], ['config', 'user.email', 'test@example.com'], ['commit', '-q', '--allow-empty', '-m', owner]]) await git(args, path)
+      // Read by its address alone: nothing is fetched from there.
+      await git(['remote', 'add', 'origin', `https://github.com/${owner}/skills.git`], path)
+      listed.push({ id: folder, path, addedAt: '2026-01-01T00:00:00.000Z' })
+    }
+    // One the person named, and one whose folder is gone, which is not offered.
+    await mkdir(join(dir, 'shop'))
+    const settings = memorySettings()
+    await settings.set(PROJECTS, [...listed, { id: 'shop', path: join(dir, 'shop'), addedAt: '2026-01-01T00:00:00.000Z', label: 'The shop' }, { id: 'gone', path: join(dir, 'gone'), addedAt: '2026-01-01T00:00:00.000Z' }])
+    const { env, tell } = projectsToAdd('run13', { inProject: false, projects: await listedProjects(settings), resumed: false })
+    assert.equal(tell, projectsLine(['brillout/skills', 'openagt/skills', 'The shop']))
+
+    const handed = projectsOf(env)
+    assert.deepEqual(await addProject(join(dir, 'home'), 'run13', handed, 'skills'), { ok: false, reason: 'unknown-project', project: 'skills', projects: ['brillout/skills', 'openagt/skills', 'The shop'] })
+    assert.equal(handed.find(project => project.name === 'openagt/skills')?.dir, join(dir, 'openagt-skills'))
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
 })

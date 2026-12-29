@@ -1,7 +1,9 @@
 import { isAbsolute, resolve } from 'node:path'
 import { stat } from 'node:fs/promises'
 import { projectId } from './project-id.js'
-import { defineSetting, isProjectColor, isProjectLogo, PROJECT_DESCRIPTION_MAX, PROJECT_LABEL_MAX, PROJECT_LOGO_MAX, PROJECT_REPOS_MAX, projectDescriptionOf, projectLabelOf, PROJECTS, type ProjectColor, type ProjectRecord, type ProjectRef, type Settings } from '@openagt/hooks'
+import { defineSetting, type ProjectRef, type Settings } from '@openagt/hooks'
+import { isProjectColor, isProjectLogo, projectDescriptionOf, projectLabelOf, PROJECTS, type ProjectRecord } from './record.js'
+import { PROJECT_DESCRIPTION_MAX, PROJECT_LABEL_MAX, PROJECT_LOGO_MAX, PROJECT_REPOS_MAX, type ProjectColor } from './look.js'
 import { projectNameOf, repositoryAddress, typedRepository } from '@openagt/git'
 
 // The list of projects on this computer (#390, #2394): the PROJECTS setting of the catalog, which

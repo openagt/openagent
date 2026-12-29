@@ -1,10 +1,10 @@
 import { commandReader } from '@openagt/command'
 import { nodeGitRunner } from '@openagt/git-branches'
-import { read, type RpcHost } from '@openagt/hooks/rpc'
+import { read, type RpcHost } from '@openagt/ui/rpc'
 import { nameInTickets, TICKETS_DIR } from './names.js'
 import { readShownTicket, readTickets, readTicketsMeta, type ShownTicket, type Ticket, type TicketsMeta } from './tickets.js'
 
-// The tickets' server part (`@openagt/hooks/rpc`): what their pages and their Overview card read,
+// The tickets' server part (`@openagt/ui/rpc`): what their pages and their Overview card read,
 // cheap enough to poll. They change the tickets through the command, as an agent does.
 
 const reader = (host: RpcHost) => commandReader(host.root, nodeGitRunner())

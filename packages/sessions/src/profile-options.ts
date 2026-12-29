@@ -1,4 +1,4 @@
-import { profileOf, type Profile, type ProfileOptions } from '@openagt/hooks'
+import { profileOf, type Profile, type ProfileOptions } from './profiles.js'
 import { profileAgentOver } from './picks-over.js'
 
 /**

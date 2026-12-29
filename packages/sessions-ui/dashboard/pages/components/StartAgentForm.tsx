@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { CircleAlert, TriangleAlert } from 'lucide-react'
-import type { RunOptions } from '@openagt/hooks'
+import type { RunOptions } from '@openagt/sessions'
 import { attentionKey, Button, cn, InlineMarkdown, keepDraft, keepDraftAttachments, RunSetupSteps, SESSIONS_ID, shortcut, stashPendingDraft, useAttention, useIsMobile, useLoaded, usePreferences, type Attention, type ProjectSummary, type StartPicks } from '@openagt/ui/module'
 import { AutoMenu, autoPickIn, autoSaid, levelsWithFolder, useAutoLevels } from '@openagt/sessions-ui/parts'
 import type { PublishPick } from '../../../src/publish-levels.js'

@@ -1,8 +1,7 @@
-import { act, read, type RpcComputerHost, type RpcHost } from '@openagt/hooks/rpc'
+import { act, read, type RpcComputerHost, type RpcHost } from '@openagt/ui/rpc'
 import { callerEnv } from '@openagt/team'
 import { sessionsHome } from '@openagt/local-data'
-import type { ProfileOptions, RunOptions } from '@openagt/hooks'
-import { NAME_RUNS, sessionsHere, defaultFirst, codingAgents, modelsAccountOf, modelsOf, accountRotation, addingAll, listing, takeReading, usageNow, loginWiring, readPersonal, limitStopOf, agentDefaults, scanProcesses, leftRunning as leftRunningHere, stopLeft, type CallDetail, type LogWindow, type AgentModels, type ModelsAccount, type LimitStop, type AgentDefaults, type SeenProcess, type LeftRead, type LeftRun, type RunPlace } from '@openagt/sessions'
+import { type ProfileOptions, type RunOptions, NAME_RUNS, sessionsHere, defaultFirst, codingAgents, modelsAccountOf, modelsOf, accountRotation, addingAll, listing, takeReading, usageNow, loginWiring, readPersonal, limitStopOf, agentDefaults, scanProcesses, leftRunning as leftRunningHere, stopLeft, type CallDetail, type LogWindow, type AgentModels, type ModelsAccount, type LimitStop, type AgentDefaults, type SeenProcess, type LeftRead, type LeftRun, type RunPlace } from '@openagt/sessions'
 import { ROOM_AGAIN_PROMPT } from '@openagt/sessions/browser'
 import { deleteSession, messageSession, sendMessageNow, stopSession, stopSessionTask, withdrawMessage, type Done, type SessionMessage } from './acts.js'
 import { readDocs, type WorkspaceDoc } from './docs.js'
@@ -18,7 +17,7 @@ import { checkoutsOf } from '@openagt/projects'
 import { agentStates, installAgent, type AgentState } from './setup.js'
 import { updatesHere, type AgentUpdate, type AgentUpdateResult } from './updates.js'
 
-// sessions' server part (`@openagt/hooks/rpc`). In a project, or in the sessions with none: what its
+// sessions' server part (`@openagt/ui/rpc`). In a project, or in the sessions with none: what its
 // pages do to a session (start, message, stop, delete: `start.ts`, `acts.ts`), what they read of one
 // (its log, its folder, what it is doing: `log/reads.ts`; its log as it is written is a stream of its
 // own, `events-route.ts`), and whether one was stopped by its usage limit. In no project, since what it reads is this computer's: the coding agents

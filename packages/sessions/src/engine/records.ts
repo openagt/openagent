@@ -1,8 +1,12 @@
-import { isSkillName } from './names.js'
+import { isSkillName, installedPicksOf } from '@openagt/skills'
 import type { DataWrite } from '@openagt/local-data'
-import { contextPickOf, installedPicksOf, isProfileId, MODULE_NAME, PROJECTS, type AgentDriverOptions, type ContextPick, type RunOptions, type Settings } from '@openagt/hooks'
+import { contextPickOf, type AgentDriverOptions, type ContextPick, type RunOptions } from '../run-options.js'
+import { isProfileId } from '../profiles.js'
+import { MODULE_NAME, type Settings } from '@openagt/hooks'
+import { PROJECTS } from '@openagt/projects'
 import { teamCallerOf, type TeamCaller } from '@openagt/team'
 import type { InstalledSkillsPick, ProjectSkillsPick } from './profile.js'
+import { isPublish, type Publish } from '@openagt/github'
 import { publishedBranch, type SessionProject, type SessionRepo } from '@openagt/git-branches'
 import { deleteRun, writeRun, type RecordDeps } from '../record-store.js'
 import { type AnyDiaryLine, type RunCard, byOf } from '@openagt/agent-driver'
@@ -19,14 +23,6 @@ import type { AgentPick } from './given.js'
  * A running card from another machine is that machine's: only its own sweep, or a person, changes
  * it. A machine that never comes back leaves its card running, on purpose: nothing here guesses that a run it cannot see is dead.
  */
-
-/** How far a run takes its work when its agent finishes: a commit, its branch pushed, its pull request, or the request set to merge once its checks pass. */
-export const PUBLISH_LEVELS = ['commit', 'branch', 'pr', 'merge'] as const
-export type Publish = (typeof PUBLISH_LEVELS)[number]
-
-export function isPublish(value: unknown): value is Publish {
-  return (PUBLISH_LEVELS as readonly unknown[]).includes(value)
-}
 
 /** The word that takes a run's level away on a resume or a message (`--publish nothing`): from there on its prompt goes as written. */
 export const NO_PUBLISH = 'nothing'

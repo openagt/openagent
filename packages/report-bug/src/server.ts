@@ -1,7 +1,7 @@
 import { writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { act, read, type RpcComputerHost } from '@openagt/hooks/rpc'
+import { act, read, type RpcComputerHost } from '@openagt/ui/rpc'
 import { postsAs, type PostsAs } from './account.js'
 import { bodyOf, TEXT_MAX, TITLE_MAX, type Reporter } from './body.js'
 import { attaches, GhFailed, issueIn, postingGh, type Gh } from './gh.js'
@@ -10,7 +10,7 @@ import { PART_MAX } from './limits.js'
 import { begun, folderOf, isReportId, keepPart, removed, staged, stagedRoot } from './staging.js'
 import { openagentVersion } from './version.js'
 
-// report-bug's server part (`@openagt/hooks/rpc`), in no project: OpenAgent posts a report itself, as
+// report-bug's server part (`@openagt/ui/rpc`), in no project: OpenAgent posts a report itself, as
 // an issue on its own repository (Suleiman's decision on #2768), with `gh issue create --attach`,
 // which uploads the pictures and the video. The page sends each file a part at a time (`stage`),
 // then `post` starts `gh` and answers at once: an upload takes longer than a call may, so the page

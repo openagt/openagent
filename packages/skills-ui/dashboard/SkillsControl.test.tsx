@@ -3,7 +3,7 @@ import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { forgetRemembered, type ModuleCallResult, type UiComposerControlProps } from '@openagt/ui/module'
 import { GearMenu, fakeHost, gear, hoverTooltip, linePress, loadingLines, openMenu, openSetupLine, renderWithHost } from '@openagt/ui/module/testing'
 import { SKILLS_IN_VIEW, SkillsControl, installedKept, sessionSkills, skillPicksSaid } from './SkillsControl.js'
-import type { RunOptions } from '@openagt/hooks'
+import type { RunOptions } from '@openagt/sessions'
 import type { SkillChoices } from './calls.js'
 
 // The gear's Skills line, drawn in the shell's gear, its server part's answers as a test gives them.

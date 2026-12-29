@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import type { RunOptions } from '@openagt/hooks'
+import type { RunOptions } from '@openagt/sessions'
 import { READ_GRACE_MS, keepSentPick, sentOptions, sentPickRead, useRecordedOptions } from './next-options.js'
 
 // A model and an effort sent with a message stay in view until the session settles them (#3004): taken, the record says them;

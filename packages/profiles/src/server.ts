@@ -1,5 +1,6 @@
-import { DEFAULT_PROFILE, MODULE_NAME, PROFILES, isProfileId, isProfileName, isPublishChoice, profileIdOf, profilesIn, type Profile, type ProfileOptions } from '@openagt/hooks'
-import { act, read, type RpcComputerHost } from '@openagt/hooks/rpc'
+import { DEFAULT_PROFILE, PROFILES, isProfileId, isProfileName, isPublishChoice, profileIdOf, profilesIn, type Profile, type ProfileOptions } from '@openagt/sessions'
+import { MODULE_NAME } from '@openagt/hooks'
+import { act, read, type RpcComputerHost } from '@openagt/ui/rpc'
 
 // profiles' server part (#2394): a profile is a name and a saved set of run options, made once and
 // used in any project or none, kept with the person through the store (the catalog's
@@ -9,7 +10,7 @@ import { act, read, type RpcComputerHost } from '@openagt/hooks/rpc'
 // the message box (#3072). What a profile's options hold is each module's own, written by its control
 // among the profile's rows and read back strictly by the setting.
 
-export type { Profile, ProfileOptions } from '@openagt/hooks'
+export type { Profile, ProfileOptions } from '@openagt/sessions'
 
 /** What a page sends to save a profile: a new one has a name and no id yet; of one there is, what is left out stays as it is. */
 export interface ProfileChange {

@@ -1,14 +1,14 @@
 import { realpath, stat } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
-import { isAgentBranch, isSafeAgentId, checkoutRoot, errorMessage, nodeGitRunner, originDefaultBranch, bringBranch, checkoutDir, reclaimAgent, reclaimRefusalLine, bringRefusalLine, mergeRefusalLine, pushRefusalLine, updateFolder, changedInFolder, readFolderHandoff, readHandoff, sessionCopies, reposOfCopies, workAt, mergeBranch, originGit, pushBranchByName, currentBranch, deleteBranch, isWorktreeRoot, worktreeSize, type CopyRepo, type Handoff } from '@openagt/git-branches'
+import { isAgentBranch, isSafeAgentId, checkoutRoot, errorMessage, nodeGitRunner, originDefaultBranch, bringBranch, checkoutDir, reclaimAgent, reclaimRefusalLine, bringRefusalLine, mergeRefusalLine, pushRefusalLine, updateFolder, changedInFolder, readFolderHandoff, readHandoff, sessionCopies, reposOfCopies, workAt, mergeBranch, originGit, pushBranchByName, currentBranch, deleteBranch, isWorktreeRoot, worktreeSize, type CopyRepo, type Handoff, START_FROM, isBranchName, worksInFolder, type StartFrom } from '@openagt/git-branches'
 import type { GitRunner } from '@openagt/git'
-import { START_FROM, isBranchName, worksInFolder, type StartFrom, type RunSummary } from '@openagt/hooks'
-import { act, read, type RpcHost } from '@openagt/hooks/rpc'
+import type { RunSummary } from '@openagt/sessions'
+import { act, read, type RpcHost } from '@openagt/ui/rpc'
 import { readGitStatus } from './git-status.js'
 import { branchesOnOrigin } from './origin-branches.js'
 import { gitAccountsOf } from '@openagt/git-branches/plugin'
 
-// git-branches' server part (`@openagt/hooks/rpc`): what its places in the dashboard read and do.
+// git-branches' server part (`@openagt/ui/rpc`): what its places in the dashboard read and do.
 // The project's row above a run's message box reads where the run works (`worktree`) while it
 // works, and once it has ended what its branch holds (`handoff`), and offers its next steps: Commit (said to the run, which commits its own work), Publish branch,
 // Merge on this machine, a copy's work brought back to its folder, uncommitted work discarded, and

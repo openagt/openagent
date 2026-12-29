@@ -1,6 +1,6 @@
 import type { ComponentType } from 'react'
 import { GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft } from 'lucide-react'
-import type { PullRequestCheck } from '@openagt/hooks'
+import type { PullRequestCheck } from '@openagt/github'
 import type { AgentMeta } from '../../src/index.js'
 import type { UiChatPartProps } from '../module/index.js'
 

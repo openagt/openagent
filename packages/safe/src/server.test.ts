@@ -1,8 +1,9 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import type { RpcComputerHost } from '@openagt/hooks/rpc'
-import { computerRpcHost, fakeHooks } from '@openagt/hooks/testing'
+import type { RpcComputerHost } from '@openagt/ui/rpc'
+import { computerRpcHost } from '@openagt/ui/testing'
+import { fakeHooks } from '@openagt/hooks/testing'
 import { changeSafety, readSafety } from './safety.js'
 import { ghLogout, remove, resize, setSafeMode, setUp, start, stop, warnings, withLogouts } from './server.js'
 

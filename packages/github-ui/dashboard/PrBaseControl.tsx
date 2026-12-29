@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { GitPullRequestArrow } from 'lucide-react'
 import { MenuTick, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, SetupLine, SetupSaid, cn, nextRunAgain, useModuleHost, usePolled, type UiComposerControlProps } from '@openagt/ui/module'
-import type { RunOptions } from '@openagt/hooks'
+import type { RunOptions } from '@openagt/sessions'
 import { server } from './calls.js'
 
 // The branch a run's pull request goes into, a line of the gear's menu under the message box

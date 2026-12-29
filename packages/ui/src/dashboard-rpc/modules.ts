@@ -20,7 +20,7 @@ export interface DashboardModule {
   sessions?: true
   /** Set for one of the computer's packages: what it keeps is the person's, in their home folder, and no project's. */
   computer?: true
-  /** The functions of its server part that only read (`@openagt/hooks/rpc`): a page asks each once at a time, however many of its parts ask. */
+  /** The functions of its server part that only read (`@openagt/ui/rpc`): a page asks each once at a time, however many of its parts ask. */
   reads: string[]
 }
 

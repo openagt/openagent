@@ -1,4 +1,4 @@
-import type { RunOptions } from '@openagt/hooks'
+import type { RunOptions } from '@openagt/sessions'
 import { nextRunAgain, usePolled } from '@openagt/ui/module'
 import type { PublishPick } from '../../../src/publish-levels.js'
 import type { StartPlace } from '../../../src/server.js'

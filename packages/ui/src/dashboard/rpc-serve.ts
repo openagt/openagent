@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { TLSSocket } from 'node:tls'
 import { hostnameFromHostHeader, isLoopbackHost } from '../loopback-host.js'
-import { certificateNames } from '@openagt/hooks/secure-address'
+import { certificateNames } from '@openagt/local-data/secure-address'
 import { setDashboardContext, type DashboardContext } from '../dashboard-rpc/context.js'
 import { RPC_HANDLERS, callRpc } from '../dashboard-rpc/index.js'
 import { followRunsChanged } from '../dashboard-rpc/runs-changed.js'
@@ -199,7 +199,7 @@ async function serveBatch(req: IncomingMessage, res: ServerResponse): Promise<vo
 
 /**
  * Mount the dashboard's RPC surface (#405) on the daemon's `node:http` server: `POST /_rpc/<name>`
- * for the calls, `POST /_rpc/<module>/<name>` for a module's functions (`@openagt/hooks/rpc`), sent
+ * for the calls, `POST /_rpc/<module>/<name>` for a module's functions (`@openagt/ui/rpc`), sent
  * `[projectId, input]`, `GET /_rpc/changes` for when to
  * read the runs again. It runs in the daemon process, and acts through the wired
  * {@link DashboardContext}.

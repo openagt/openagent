@@ -20,7 +20,7 @@ export { HOST, isGithubLogin, accountsRoot, accountDir, accountLogins, asAccount
 export { jobFiles, jobState, startJob, type JobState } from './job.js'
 export { NO_ACCOUNT, accountNamed, accountToken, ghAs, workingGh } from './working-account.js'
 export { accountsChanged, cliAnswer, githubAccounts, hostAccounts, type CliAnswer } from './host-accounts.js'
-export { accountsFor, addingFor, adderOf, calledAs, defaultLogin, isTeammate, loginsFor, mayForget, ownLoginsFor, peopleLogins, readTeammateOwners, shareAs, teammateFolder, writeTeammateOwners } from './team.js'
+export { accountsFor, addingFor, adderOf, calledAs, isTeammate, loginsFor, mayForget, ownLoginsFor, peopleLogins, readTeammateOwners, shareAs, teammateFolder, writeTeammateOwners } from './team.js'
 export { listPublicRepos, type ListedRepo } from './repos.js'
 export { cachedRead } from './cache.js'
 export { and, checksArgs, parseChecks, listChecks, checksGoing, redChecksLine, conflictLine, fixText, failedLogTail, actionsJobOf, FIX_CHECK_ASK, FIX_CONFLICT_ASK, FIX_COMMENT_ASK, LOG_TAIL_LINES, type RedCheck, type RequestChecks } from './checks.js'
@@ -55,3 +55,5 @@ export {
   type LinkedPr,
   type OpenPr,
 } from './pulls.js'
+export { isPublish, PUBLISH_LEVELS, type GithubFacts, type GithubOptions, type Publish } from './run-options.js'
+export type { CopyPullRequest, PullRequest, PullRequestCheck, PullRequestCheckState, PullRequestDiff, PullRequestRead, PullRequestState, SessionWithRequests } from './pull-request.js'

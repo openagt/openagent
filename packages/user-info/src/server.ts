@@ -1,8 +1,8 @@
-import { PERSON_INFO, isPersonName, isPictureAddress, type PersonInfo } from '@openagt/hooks'
-import { act, type RpcComputerHost } from '@openagt/hooks/rpc'
+import { PERSON_INFO, isPersonName, isPictureAddress, type PersonInfo } from '@openagt/ui/person-info'
+import { act, type RpcComputerHost } from '@openagt/ui/rpc'
 import { publicProfile, type ProfileOutcome } from '@openagt/github'
 
-// user-info's server part: the functions Settings › Profile calls (`@openagt/hooks/rpc`), in no
+// user-info's server part: the functions Settings › Profile calls (`@openagt/ui/rpc`), in no
 // project, since the person's name and picture are theirs. Each saves the
 // catalog's `user-info.person` through the store; the
 // shell reads it there for the foot of its sidebar. What a caller sends is checked here, whatever

@@ -1,7 +1,7 @@
 import { keepImage } from '@openagt/agent-driver'
 import { errorMessage, nodeGitRunner } from '@openagt/git-branches'
 import { gitAccountsOf, type HostPerson } from '@openagt/git-branches/plugin'
-import { act, live, read, type RpcHost } from '@openagt/hooks/rpc'
+import { act, live, read, type RpcHost } from '@openagt/ui/rpc'
 import { dataScopeAt, dataDir, writeData } from '@openagt/local-data'
 import { readFile } from 'node:fs/promises'
 import { askPage, askSize, askText, replyText, rethinkText } from './ask.js'
@@ -24,7 +24,7 @@ import { asksOf, keptAt, marksOf, owed, stateOf, type Asked, type Comment, type 
 import { carry, isKept, keepBoards, keptIn } from './undo.js'
 import { designIn, pickBoard, writeDesignFile } from './write.js'
 
-// The designs' server part (`@openagt/hooks/rpc`): what the Designs page, a design open, a
+// The designs' server part (`@openagt/ui/rpc`): what the Designs page, a design open, a
 // session's Designs tab and the chat's cards read, cheap enough to poll; the pick; and the
 // comments, an ask sent to the session that made the design, its answer undone or asked again a
 // different way; and an edit a person made in a board by hand, written into the board's file.

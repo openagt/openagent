@@ -1,5 +1,5 @@
 import { COMPUTER, PERSON, projectScope, type Scope, type Store } from '@openagt/local-data'
-import type { ProjectRef } from './project.js'
+import type { ProjectRef } from './project-ref.js'
 import { callerNow, type TeamCaller } from '@openagt/team'
 
 /** Where a setting is kept: with the person, on this computer, or in one project. */
@@ -9,7 +9,7 @@ export const SETTING_SCOPES: readonly SettingScope[] = ['person', 'computer', 'p
 
 /**
  * A fact a module owns and other modules may read: a module's default account, a plugin's
- * Enabled row, the scheduler's pace. Declared here, in the catalog, beside the hooks; saved
+ * Enabled row, the scheduler's pace. Declared by the package it is of; saved
  * through the store, in its scope.
  */
 export interface Setting<T> {

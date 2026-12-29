@@ -6,10 +6,11 @@ import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { GitBranchesPlugin } from '@openagt/git-branches/plugin'
-import { PROJECT_COLORS, PROJECTS, type ProjectRef } from '@openagt/hooks'
-import { computerRpcHost, fakeHooks, memorySettings } from '@openagt/hooks/testing'
+import { PROJECT_COLORS, PROJECTS, REPO_FOLDERS } from '@openagt/projects'
+import type { ProjectRef } from '@openagt/hooks'
+import { computerRpcHost } from '@openagt/ui/testing'
+import { fakeHooks, memorySettings } from '@openagt/hooks/testing'
 import { about, addFolderToSearch, addFromAddress, addProject, browseFolder, changeIdentity, newProject, identityRights, removeFolderToSearch, removeProject, repoFolders } from './server.js'
-import { REPO_FOLDERS } from '@openagt/projects'
 
 // The functions the module's UI calls, with this computer's host faked: its settings in memory,
 // and the app's lifecycle a stand-in that writes down what it was told.

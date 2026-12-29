@@ -18,6 +18,14 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./secure-address": {
+      "types": "./dist/secure-address.d.ts",
+      "default": "./dist/secure-address.js"
+    },
+    "./testing": {
+      "types": "./dist/testing.d.ts",
+      "default": "./dist/testing.js"
     }
   },
   "scripts": {

@@ -31,7 +31,9 @@
   },
   "dependencies": {
     "@openagt/hooks": "workspace:*",
-    "@openagt/sessions-ui": "workspace:*"
+    "@openagt/sessions": "workspace:*",
+    "@openagt/sessions-ui": "workspace:*",
+    "@openagt/ui": "workspace:*"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.0.0",
