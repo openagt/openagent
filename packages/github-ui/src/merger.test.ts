@@ -6,11 +6,8 @@ import { basename, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { excludeFromGit, nodeGitRunner } from '@openagt/git-branches'
 import { rpcHost, runSummary } from '@openagt/hooks/testing'
-import type { GhRunner } from './gh.js'
-import type { GithubAccounts } from './cli.js'
-import { clearCache } from './cache.js'
-import { accountsChanged, accountsWiring, cliWiring } from './host-accounts.js'
-import { cachedChecks, type ChecksSource } from './pulls.js'
+import { accountsChanged, cachedChecks, type GhRunner, type GithubAccounts } from '@openagt/github'
+import { clearCache, accountsWiring, cliWiring, type ChecksSource } from '@openagt/github/testing'
 import { fixPr, mergePr, pullRequest } from './server.js'
 
 // Merge PR on a machine whose GitHub accounts may only read the project (an agent account working

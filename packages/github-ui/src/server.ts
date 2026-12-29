@@ -4,29 +4,16 @@ import { START_FROM, worksInFolder, type CopyPullRequest, type PullRequest, type
 import { sessionsHome } from '@openagt/local-data'
 import { nodeGitRunner, originDefaultBranch, currentBranch, gitAccountsOf, isSafeAgentId, followMerge, localBranches, originGit, sessionCopies, sessionFolder, workAt, worktreePath } from '@openagt/git-branches'
 import { earlierPrHandoff, forgetRequests, prHandoffOf, readEarlierPr, readRunPr, requestText, type EarlierPrRead, type PrHandoff } from './handoff.js'
-import { homeUrlFor } from './home.js'
-import { pushAsAccount } from './publish.js'
-import { cachedChecks, checksRead, requestAt, cachedPrStates, cachedPrsForBranch, cachedRepositoryStates, holdRequest, pickAgentPr, readNamed, repositoryGitHost, requestsRead, requestsReadOn, type LinkedPr } from './pulls.js'
-import { isRequestOf, openedNoteIn, readOpened, repositoryOf } from './opened.js'
-import { branchesWorked } from './left-branches.js'
-import { keptByCopy } from './copy-requests.js'
-import { keepOwners } from './session-requests.js'
-import { HOST, picksPath } from './accounts.js'
-import { accountsFor, addingFor, mayForget, shareAs } from './team.js'
-import type { GithubAccounts } from './cli.js'
-import { accountsChanged, cliAnswer, githubAccounts } from './host-accounts.js'
+import { homeUrlFor, pushAsAccount, cachedChecks, checksRead, requestAt, cachedPrStates, cachedPrsForBranch, cachedRepositoryStates, holdRequest, pickAgentPr, readNamed, repositoryGitHost, requestsRead, requestsReadOn, isRequestOf, openedNoteIn, readOpened, repositoryOf, branchesWorked, keptByCopy, keepOwners, HOST, picksPath, accountsFor, addingFor, mayForget, shareAs, accountsChanged, cliAnswer, githubAccounts, fixText, type LinkedPr, type GithubAccounts } from '@openagt/github'
 import { addOwner, readHosted, readOwners, removeOwner, type HostedRead } from './hosted.js'
 import { isAccessRefusal, mergerOf, noMergerWords } from './merger.js'
-import { fixText } from './checks.js'
 
-// github's server part (`@openagt/hooks/rpc`): what its places in the dashboard read and do.
+// github-ui's server part (`@openagt/hooks/rpc`): what its places in the dashboard read and do.
 // OpenAgent's own GitHub accounts, for the Accounts page and every place that picks one: read,
 // forgotten, added by a login in the browser, and gh installed for them. A press
 // runs this package's own command in this process, never one a page sent. The accounts are this
 // computer's and no project's: the dashboard calls these in no project of its own.
 
-export type { GithubAccount, GithubAccounts } from './cli.js'
-export type { HostedRead, HostedRepo } from './hosted.js'
 export type { Carries, PrHandoff } from './handoff.js'
 
 /** What a press answered: done, with what it did in a few words, or why not, in words for the person. */

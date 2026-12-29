@@ -6,7 +6,8 @@ import type { RunSummary } from '@openagt/hooks'
 import { runSummary } from '@openagt/hooks/testing'
 import type { Handoff } from '@openagt/git-branches'
 import { prHandoffOf, readEarlierPr, readRunPr, requestText, type PrRead } from './handoff.js'
-import { HELD_MS, holdRequest, type GitHostFor, type GitHostRequest, type LinkedPr } from './pulls.js'
+import { holdRequest, type GitHostFor, type GitHostRequest, type LinkedPr } from '@openagt/github'
+import { HELD_MS } from '@openagt/github/testing'
 
 // The pull request of an ended run's work (#799), in the bar above its message box: which of its
 // branch's requests is the run's, what the bar offers for it, and what a new one says. The

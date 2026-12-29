@@ -12,7 +12,7 @@ import { PrBaseControl } from './PrBaseControl.js'
 
 let target: { main?: string; start?: string } = {}
 const call = vi.fn(async (_projectId: string, name: string): Promise<ModuleCallResult> => (name === 'prTarget' ? { ok: true, output: target } : { ok: false, error: `no ${name} here` }))
-const host = fakeHost('@openagt/github', { call })
+const host = fakeHost('@openagt/github-ui', { call })
 
 afterEach(() => {
   cleanup()

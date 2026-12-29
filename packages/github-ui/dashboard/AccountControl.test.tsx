@@ -34,7 +34,7 @@ const call = vi.fn(async (_projectId: string, name: string, _input: object): Pro
   if (name === 'stopLogin') return { ok: true, output: { ok: true } }
   return { ok: false, error: `no ${name} here` }
 })
-const host = fakeHost('@openagt/github', { call })
+const host = fakeHost('@openagt/github-ui', { call })
 
 beforeEach(() => {
   accounts = ACCOUNTS

@@ -19,20 +19,20 @@ function lines(): { body: ReadableStream<Uint8Array>; send: (line: string) => vo
 }
 
 test('reads asked together are one request, named in its address; each is answered as its line comes, whatever the order', async () => {
-  knowModuleReads([{ package: '@openagt/github', reads: ['home'] }])
+  knowModuleReads([{ package: '@openagt/github-ui', reads: ['home'] }])
   const stream = lines()
   const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => new Response(stream.body))
   vi.stubGlobal('fetch', fetchMock)
   const projects = read('onProjects')()
   const agents = read('onRun')('p1')
-  const module = read('%40openagt%2Fgithub/home')('p1', {})
+  const module = read('%40openagt%2Fgithub-ui/home')('p1', {})
   await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
   const [url, init] = fetchMock.mock.calls[0]!
-  expect(url).toBe('/_rpc/_batch?onProjects&onRun&%40openagt%2Fgithub/home')
+  expect(url).toBe('/_rpc/_batch?onProjects&onRun&%40openagt%2Fgithub-ui/home')
   expect(JSON.parse(init!.body as string)).toEqual([
     ['onProjects', []],
     ['onRun', ['p1']],
-    ['%40openagt%2Fgithub/home', ['p1', {}]],
+    ['%40openagt%2Fgithub-ui/home', ['p1', {}]],
   ])
   // The second comes first: it is answered without waiting for the others.
   stream.send('1 200 12 {"ret":["a1"]}\n0 20')

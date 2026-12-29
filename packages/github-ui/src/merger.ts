@@ -1,8 +1,5 @@
 import type { TeamCaller } from '@openagt/team'
-import { cachedRead } from './cache.js'
-import { homeUrlFor } from './home.js'
-import { cliAnswer, githubAccounts } from './host-accounts.js'
-import { accountsFor } from './team.js'
+import { cachedRead, homeUrlFor, cliAnswer, githubAccounts, accountsFor } from '@openagt/github'
 
 // Which of OpenAgent's GitHub accounts on this machine merges a pull request of a repository: a
 // merge needs write access, and no ruleset that forbids it (`may-merge.ts`). An account that can

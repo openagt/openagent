@@ -1,6 +1,6 @@
 {
   "name": "@openagt/github",
-  "description": "GitHub for OpenAgent: the module that works as OpenAgent's own GitHub accounts, its pull request presses and labels in the dashboard, and the github command agents and people run for the project's pull requests and issues through gh.",
+  "description": "GitHub for OpenAgent: OpenAgent's own GitHub accounts, a session's work on GitHub, and the github command agents and people run for the project's pull requests and issues through gh.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -38,14 +38,16 @@
       "types": "./dist/plugin.d.ts",
       "default": "./dist/plugin.js"
     },
-    "./server": "./dist/server.js",
-    "./dashboard": "./dist/dashboard/dashboard.js"
+    "./testing": {
+      "types": "./dist/testing.d.ts",
+      "default": "./dist/testing.js"
+    }
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json && vite build -c dashboard/vite.config.ts",
+    "build": "tsc -p tsconfig.build.json",
     "prepack": "node -e \"if(!process.env.npm_config_user_agent?.startsWith('pnpm/')){console.error('Pack and publish with pnpm: it replaces workspace:* with the real version, npm does not');process.exit(1)}\"",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p dashboard/tsconfig.json",
-    "test": "tsc -p tsconfig.test.json && node ../../scripts/test-node.mjs && cd dashboard && vitest run",
+    "typecheck": "tsc --noEmit",
+    "test": "tsc -p tsconfig.test.json && node ../../scripts/test-node.mjs",
     "clean": "rm -rf dist dist-test"
   },
   "dependencies": {
@@ -56,24 +58,10 @@
     "@openagt/local-data": "workspace:*",
     "@openagt/projects": "workspace:*",
     "@openagt/skills": "workspace:*",
-    "@openagt/team": "workspace:*",
-    "@openagt/ui": "workspace:*"
+    "@openagt/team": "workspace:*"
   },
   "devDependencies": {
-    "@openagt/agent-driver": "workspace:*",
-    "@tailwindcss/vite": "^4.0.0",
-    "@testing-library/dom": "^10.4.1",
-    "@testing-library/react": "^16.3.2",
     "@types/node": "^20.0.0",
-    "@types/react": "^19.2.0",
-    "@vitejs/plugin-react": "^6.0.3",
-    "jsdom": "^29.1.1",
-    "lucide-react": "^0.469.0",
-    "react": "^19.2.0",
-    "react-dom": "^19.2.0",
-    "tailwindcss": "^4.0.0",
-    "typescript": "^7.0.2",
-    "vite": "^8.0.0",
-    "vitest": "^4.1.10"
+    "typescript": "^7.0.2"
   }
 }

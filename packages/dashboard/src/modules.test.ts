@@ -17,7 +17,7 @@ test("a new project has the pages of the core packages and of the plugins that s
     const shop = join(dir, 'shop')
     await mkdir(shop)
     const id = await listProject(shop)
-    const core = ['git-branches-ui', 'github', 'saved-prompts', 'skills-ui', 'ui-pane-changes', 'ui-pane-files']
+    const core = ['git-branches-ui', 'github-ui', 'saved-prompts', 'skills-ui', 'ui-pane-changes', 'ui-pane-files']
     assert.deepEqual(await pages(id), {
       computer: ['discover', 'notifications-browser', 'profiles', 'projects-ui', 'sessions', 'ui-card-waiting', 'ui-renderer-markdown', 'user-info'],
       project: ['ask', 'logs', ...core].sort(),

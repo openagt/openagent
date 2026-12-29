@@ -231,7 +231,7 @@ export function agentAsked(driver: string, model?: string, effort?: string): Age
  */
 export function markOptions(mark: Lasting): RunOptions {
   const branches = { ...(mark.inFolder ? { worksIn: 'folder' as const } : {}), ...(mark.base !== undefined ? { base: mark.base } : {}), ...(mark.repos !== undefined ? { repos: mark.repos } : {}), ...(mark.projects !== undefined ? { projects: mark.projects } : {}) }
-  // A run the scheduler started for a call on the git host works as the account that call named: the github module lets it.
+  // A run the scheduler started for a call on the git host works as the account that call named: github lets it.
   const github = { ...(mark.prBase !== undefined ? { prBase: mark.prBase } : {}), ...(mark.gitAccount !== undefined ? { account: mark.gitAccount } : {}), ...(mark.for !== undefined ? { calledOn: mark.for } : {}) }
   const skills = { ...(mark.projectSkills !== undefined ? { project: mark.projectSkills } : {}), ...(mark.installedSkills !== undefined ? { installed: mark.installedSkills } : {}) }
   return {

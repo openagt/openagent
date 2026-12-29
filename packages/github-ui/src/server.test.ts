@@ -7,11 +7,9 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { cachedChecks, cachedPrStates, cachedPrsForBranch } from './pulls.js'
-import { FIX_CHECK_ASK, FIX_COMMENT_ASK, FIX_CONFLICT_ASK } from './checks.js'
+import { cachedChecks, cachedPrStates, cachedPrsForBranch, FIX_CHECK_ASK, FIX_COMMENT_ASK, FIX_CONFLICT_ASK, type Request } from '@openagt/github'
+import { cliWiring } from '@openagt/github/testing'
 import type { InboxLine } from '@openagt/agent-driver'
-import { cliWiring } from './host-accounts.js'
-import type { Request } from './requests.js'
 import { checksHelp, fixPr, runPrs } from './server.js'
 
 // The run's pull requests, as the row above its message box shows them.

@@ -15,8 +15,8 @@ test("a session started with nothing picked works in the project's folder, says 
   const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd, encoding: 'utf8' })
   await flow('works-in', async page => {
     await page.getByRole('button', { name: /^Session setup/ }).click()
-    const finishes = page.getByRole('radiogroup', { name: 'When it finishes' })
-    assert.equal(await finishes.getByRole('radio', { name: 'Project’s folder' }).getAttribute('aria-checked'), 'true')
+    // Waited for: the launcher stands so once it has read what a session starts with.
+    await page.getByRole('radiogroup', { name: 'When it finishes' }).getByRole('radio', { name: 'Project’s folder', checked: true }).waitFor()
     await page.keyboard.press('Escape')
     await start(page, 'edit the readme')
     await runIn('edit the readme', ['done'])

@@ -17,8 +17,10 @@ const DISTRIBUTION: DashboardDistribution = [
   { package: '@openagt/projects-ui', for: 'computer' },
   // git-branches-ui: what a session's branch and copies of repos hold, and its next steps: commit, publish, merge.
   { package: '@openagt/git-branches-ui' },
-  // github: the run's account and pull request; its skill is in every run of a project on GitHub.
+  // github: OpenAgent's GitHub accounts, which git works as; its skill is in every run of a project on GitHub.
   { package: '@openagt/github' },
+  // github-ui: a session's pull requests, the ones that wait on the person, and Settings › Accounts.
+  { package: '@openagt/github-ui' },
   // skills-ui: Settings › Skills, the skills installed on the computer, and the message box's Skills line.
   { package: '@openagt/skills-ui' },
   // sessions: the coding agents a run can be on (Claude Code and Codex, the CLIs on this computer),
