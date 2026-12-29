@@ -1,4 +1,4 @@
-import { readAgents } from '@openagt/sessions-ui/parts'
+import { readAgents } from '@openagt/sessions/parts'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 import { Button, Empty, Page, PanelShape, Section, Slot, cn, runsAgain, usePolled, useAction, useIsMobile, useModuleHost, type UiProject } from '@openagt/ui/module'

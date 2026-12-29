@@ -6,7 +6,7 @@ import type { ListedSession, SessionRow, SessionsAsked } from '../src/sessions.j
 
 const preferences = vi.hoisted(() => ({ current: {} as Record<string, unknown> }))
 vi.mock('../../ui/dashboard/lib/preferences.js', async original => ({ ...(await original<object>()), usePreferences: () => preferences.current, usePreferencesLoaded: () => true }))
-vi.mock('../../sessions-ui/dashboard/parts/server.js', () => ({ sessionsServer: { naming: async () => true, agents: async () => [] } }))
+vi.mock('../../sessions/dashboard/parts/server.js', () => ({ sessionsServer: { naming: async () => true, agents: async () => [] } }))
 vi.mock('../../ui/dashboard/rpc/projects.js', async original => ({ ...(await original<object>()), onProjects: async () => [] }))
 const { ModuleHostContext, forgetRemembered } = await import('@openagt/ui/module')
 const { SessionsContext, ShellProjectsContext, WaitingContext, fakeHost } = await import('@openagt/ui/module/testing')

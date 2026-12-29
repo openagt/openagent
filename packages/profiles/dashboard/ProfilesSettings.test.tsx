@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { DropdownMenuCheckboxItem, forgetRemembered, type ModuleCallResult } from '@openagt/ui/module'
 import { fakeHost, mountedOf, openMenu, renderWithHost, type MountedView } from '@openagt/ui/module/testing'
-import { SetupLine, type UiComposerControlProps } from '@openagt/sessions-ui/parts'
+import { SetupLine, type UiComposerControlProps } from '@openagt/sessions/parts'
 import type { Profile } from './calls.js'
 import { ProfilesSettings } from './ProfilesSettings.js'
 

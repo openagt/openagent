@@ -1,6 +1,6 @@
 {
   "name": "@openagt/sessions",
-  "description": "OpenAgent's sessions: a coding agent run from start to end in its own checkout, steered, stopped and resumed; this computer as their host, which deletes them too; the sessions' records; and the coding agents' accounts, the next free one taking over at a usage limit, with the skill that tells an agent how to add and list those. The agents are run by @openagt/agent-driver.",
+  "description": "OpenAgent's sessions: a coding agent run from start to end in its own checkout, steered, stopped and resumed; this computer as their host, which deletes them too; the sessions' records; and the coding agents' accounts, the next free one taking over at a usage limit, with the skill that tells an agent how to add and list those. And their part of the dashboard: the pages of a session, its log as it is written, the box that starts one, what is at work, and the agents with their accounts, limits and updates. The agents are run by @openagt/agent-driver.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -47,13 +47,22 @@
     "./browser": {
       "types": "./dist/browser.d.ts",
       "default": "./dist/browser.js"
+    },
+    "./server": "./dist/in-dashboard/server.js",
+    "./dashboard": "./dist/dashboard/dashboard.js",
+    "./parts": {
+      "types": "./dist/parts-types/dashboard/parts/index.d.ts",
+      "default": "./dist/dashboard/parts.js"
+    },
+    "./parts/testing": {
+      "types": "./dist/parts-types/dashboard/parts/testing.d.ts"
     }
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && vite build -c dashboard/vite.config.ts && vite build -c dashboard/parts/vite.config.ts && tsc -p dashboard/tsconfig.parts.json",
     "prepack": "node -e \"if(!process.env.npm_config_user_agent?.startsWith('pnpm/')){console.error('Pack and publish with pnpm: it replaces workspace:* with the real version, npm does not');process.exit(1)}\"",
-    "typecheck": "tsc --noEmit",
-    "test": "tsc -p tsconfig.test.json && node ../../scripts/test-node.mjs",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p dashboard/tsconfig.json",
+    "test": "tsc -p tsconfig.test.json && node ../../scripts/test-node.mjs && cd dashboard && vitest run",
     "clean": "rm -rf dist dist-test"
   },
   "dependencies": {
@@ -66,11 +75,35 @@
     "@openagt/local-data": "workspace:*",
     "@openagt/plugins": "workspace:*",
     "@openagt/team": "workspace:*",
+    "@openagt/ui": "workspace:*",
     "yaml": "^2.5.0"
   },
   "devDependencies": {
+    "@shadcn/react": "^0.2.1",
+    "@tailwindcss/vite": "^4.0.0",
+    "@testing-library/dom": "^10.4.1",
+    "@testing-library/react": "^16.3.2",
+    "@tiptap/core": "^2.10.0",
+    "@tiptap/extension-hard-break": "^2.10.0",
+    "@tiptap/extension-text": "^2.10.0",
+    "@tiptap/pm": "^2.10.0",
+    "@tiptap/react": "^2.10.0",
+    "@tiptap/starter-kit": "^2.10.0",
+    "@tiptap/suggestion": "^2.10.0",
     "@types/node": "^20.0.0",
-    "typescript": "^7.0.2"
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^6.0.3",
+    "jsdom": "^29.1.1",
+    "lucide-react": "^0.469.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "react-resizable-panels": "^4.14.2",
+    "tailwindcss": "^4.0.0",
+    "tiptap-markdown": "^0.8.10",
+    "typescript": "^7.0.2",
+    "vite": "^8.0.0",
+    "vitest": "^4.1.10"
   },
   "publishConfig": {
     "access": "public"

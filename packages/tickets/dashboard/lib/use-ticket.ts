@@ -1,4 +1,4 @@
-import { readAgents } from '@openagt/sessions-ui/parts'
+import { readAgents } from '@openagt/sessions/parts'
 import { useState } from 'react'
 import { rpcClient, runsAgain, usePolled, useModuleHost, type ReadState } from '@openagt/ui/module'
 import { holderAgent, withHolder } from '../../src/module.js'

@@ -26,7 +26,7 @@ test('accounts stand side by side on a wide card, an open one with its details a
   await flow('accounts-card', async page => {
     const answer = (output: unknown) => ({ contentType: 'application/json', body: JSON.stringify({ ret: { ok: true, output } }) })
     const each = (of: (name: string) => object) => ({ claude: NAMES.claude.map(of), codex: NAMES.codex.map(of) })
-    const calls = `**/_rpc/${encodeURIComponent('@openagt/sessions-ui')}`
+    const calls = `**/_rpc/${encodeURIComponent('@openagt/sessions')}`
     await page.route(`${calls}/list`, route => route.fulfill(answer(each(name => ({ name, own: false, added: '2026-12-01T10:00:00Z', of: "@rom's", mine: true, shared: true })))))
     await page.route(`${calls}/usage`, route => route.fulfill(answer(each(name => ({ name, windows: [{ window: 'seven_day', percentUsed: name.length * 3 }] })))))
     await page.goto(`${demo().url}/settings/accounts`)

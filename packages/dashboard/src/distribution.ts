@@ -25,10 +25,8 @@ const DISTRIBUTION: DashboardDistribution = [
   { package: '@openagt/skills' },
   // sessions: the coding agents a run can be on (Claude Code and Codex, the CLIs on this computer),
   // their turns and the run's record, and their accounts with their rotation. This computer's: the
-  // accounts are its person's.
+  // accounts are its person's. And the pages of sessions, what is at work, and the agents' accounts, limits and updates.
   { package: '@openagt/sessions' },
-  // sessions-ui: the pages of sessions, what is at work, and the agents' accounts, limits and updates.
-  { package: '@openagt/sessions-ui' },
   // scheduled-agents: the scheduler, which starts agents on a schedule, kept running wherever an automation is on, with
   // the Automations page and card; its skill is in every project's runs.
   { package: '@openagt/scheduled-agents' },

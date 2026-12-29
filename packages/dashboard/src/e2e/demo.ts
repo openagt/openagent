@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url'
 import { foldersOf } from '@openagt/local-data'
 import { projectId } from '@openagt/plugins'
 import type { AgentMeta, AgentStatus } from '@openagt/sessions'
-import type { ModuleAgent } from '@openagt/sessions-ui/server'
+import type { ModuleAgent } from '@openagt/sessions/server'
 import { DEMO_UPDATES_ENV } from './fake-updates.js'
 import { FIXTURE_PLUGINS, makeFixtureRepo } from './fixture.js'
 import { designFiles, SHOP_DESIGNS } from './demo-designs.js'
@@ -195,7 +195,7 @@ export async function startDemo(options: DemoOptions = {}): Promise<Demo> {
     const deadline = Date.now() + timeoutMs
     let last: AgentMeta | undefined
     for (;;) {
-      const read = await callPart<AgentMeta | null>('@openagt/sessions-ui', 'session', id, { agentId })
+      const read = await callPart<AgentMeta | null>('@openagt/sessions', 'session', id, { agentId })
       if (read && 'error' in read) throw new Error(`run ${agentId} was not read: ${read.error}`)
       last = read ?? undefined
       if (last && states.includes(last.status)) return last
@@ -205,7 +205,7 @@ export async function startDemo(options: DemoOptions = {}): Promise<Demo> {
   }
 
   async function agentsOf(project: string): Promise<ModuleAgent[]> {
-    const read = await callPart<ModuleAgent[]>('@openagt/sessions-ui', 'listed', project, {})
+    const read = await callPart<ModuleAgent[]>('@openagt/sessions', 'listed', project, {})
     if ('error' in read) throw new Error(`the sessions of ${project} were not read: ${read.error}`)
     return read
   }
@@ -217,7 +217,7 @@ export async function startDemo(options: DemoOptions = {}): Promise<Demo> {
     const projects = await call<Array<{ id: string }>>('onProjects').catch(() => [])
     for (const { id: project } of projects) {
       const working = (await agentsOf(project).catch(() => [])).filter(agent => agent.status === 'running')
-      for (const agent of working) await callPart('@openagt/sessions-ui', 'stop', project, { agentId: agent.id }).catch(() => {})
+      for (const agent of working) await callPart('@openagt/sessions', 'stop', project, { agentId: agent.id }).catch(() => {})
       const deadline = Date.now() + 10_000
       while (Date.now() < deadline) {
         const still = (await agentsOf(project).catch(() => [])).some(agent => agent.status === 'running')
@@ -255,7 +255,7 @@ export async function startDemo(options: DemoOptions = {}): Promise<Demo> {
     }
     if (options.seed) {
       for (const { prompt, until } of SEEDED) {
-        const started = await callPart<{ ok: true; agentId: string }>('@openagt/sessions-ui', 'start', id, { prompt, options: { 'git-branches': { worksIn: 'branch' } } })
+        const started = await callPart<{ ok: true; agentId: string }>('@openagt/sessions', 'start', id, { prompt, options: { 'git-branches': { worksIn: 'branch' } } })
         if (!started.ok) throw new Error(`could not start "${prompt}": ${started.error}`)
         await waitAgent(started.agentId, until)
       }

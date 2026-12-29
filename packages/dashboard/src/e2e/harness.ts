@@ -9,7 +9,7 @@ import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { DISTRIBUTION_ENV, loadHandedDown, projectId } from '@openagt/plugins'
 import { type AgentMeta, type AgentStatus, type RunEvent, type LogWindow, findRun } from '@openagt/sessions'
-import type { ActivityRead, Done, ModuleAgent, SessionStart, SessionStarted } from '@openagt/sessions-ui/server'
+import type { ActivityRead, Done, ModuleAgent, SessionStart, SessionStarted } from '@openagt/sessions/server'
 import { worktreePath } from '@openagt/git-branches'
 import { dashboardCalls, type DashboardCalls } from '@openagt/ui/testing'
 import { FIXTURE_PLUGINS, makeFixtureRepo } from './fixture.js'
@@ -135,7 +135,7 @@ export async function makeWorld(): Promise<StoryWorld> {
     rpc,
 
     async sessions<T>(project: string, name: string, input: object = {}) {
-      const called = await rpc.callModule(project, '@openagt/sessions-ui', name, input)
+      const called = await rpc.callModule(project, '@openagt/sessions', name, input)
       return called.ok ? (called.output as T) : called
     },
 
@@ -177,7 +177,7 @@ export async function makeWorld(): Promise<StoryWorld> {
     },
 
     async activity() {
-      const called = await rpc.callModule(null, '@openagt/sessions-ui', 'activity', {})
+      const called = await rpc.callModule(null, '@openagt/sessions', 'activity', {})
       if (!called.ok) throw new Error(`the activity was not read: ${called.error}`)
       return called.output as ActivityRead
     },

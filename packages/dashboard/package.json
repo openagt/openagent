@@ -64,7 +64,6 @@
     "@openagt/saved-prompts": "workspace:*",
     "@openagt/scheduled-agents": "workspace:*",
     "@openagt/sessions": "workspace:*",
-    "@openagt/sessions-ui": "workspace:*",
     "@openagt/skills": "workspace:*",
     "@openagt/tickets": "workspace:*",
     "@openagt/ui": "workspace:*",

@@ -8,7 +8,7 @@ import { worktreePath, addWorktree, agentBranchName } from '@openagt/git-branche
 import { nodeGitRunner } from '@openagt/git'
 import { dataDir, dataScopeAt } from '@openagt/local-data'
 import { OPENAGENT_DIR } from '@openagt/plugins'
-import type { ModuleAgent } from '@openagt/sessions-ui/server'
+import type { ModuleAgent } from '@openagt/sessions/server'
 import { INBOX_FILE, waitingPath, writeRun, type AgentMeta } from '@openagt/sessions'
 import { RESUMED_FILE, calls, listProject } from './test-support.js'
 
@@ -36,22 +36,22 @@ const answer = (run: { projectId: string; agentId: string }, question: string, p
   press(run.projectId, '@openagt/ask', 'answer', { agentId: run.agentId, question, picked })
 
 /** The Stop button, and a message sent from the page's box: sessions' own server part. */
-const stop = (projectId: string, agentId: string): Promise<Done> => press(projectId, '@openagt/sessions-ui', 'stop', { agentId })
+const stop = (projectId: string, agentId: string): Promise<Done> => press(projectId, '@openagt/sessions', 'stop', { agentId })
 /** The project's sessions, as a module lists them. */
 async function listed(projectId: string): Promise<ModuleAgent[]> {
-  const called = await calls.callModule(projectId, '@openagt/sessions-ui', 'listed', {})
+  const called = await calls.callModule(projectId, '@openagt/sessions', 'listed', {})
   if (!called.ok) throw new Error(called.error)
   return called.output as ModuleAgent[]
 }
 
 /** A session as its page reads it. */
 async function session(projectId: string, agentId: string): Promise<AgentMeta | null> {
-  const called = await calls.callModule(projectId, '@openagt/sessions-ui', 'session', { agentId })
+  const called = await calls.callModule(projectId, '@openagt/sessions', 'session', { agentId })
   if (!called.ok) throw new Error(called.error)
   return called.output as AgentMeta | null
 }
 
-const message = (projectId: string, text: string, agentId?: string): Promise<Done> => press(projectId, '@openagt/sessions-ui', 'message', { agentId, text })
+const message = (projectId: string, text: string, agentId?: string): Promise<Done> => press(projectId, '@openagt/sessions', 'message', { agentId, text })
 
 /** A project with one run in a checkout of its own, and its record unless `record` is false. Returns its ids and the two candidate inbox paths. */
 async function projectWithWorktreeAgent(

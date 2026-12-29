@@ -1,4 +1,4 @@
-import type { ActivityItem } from '@openagt/sessions-ui/parts'
+import type { ActivityItem } from '@openagt/sessions/parts'
 import { useEffect, useRef } from 'react'
 import { waitingKey, type ProjectionRead, type WaitingItem } from '@openagt/ui/module'
 import { SeenTracker } from './seen.js'

@@ -1,5 +1,5 @@
 import { vi } from 'vitest'
-import { readAgents, type ModuleAgent } from '@openagt/sessions-ui/parts'
+import { readAgents, type ModuleAgent } from '@openagt/sessions/parts'
 import type { ReactElement } from 'react'
 import { fireEvent, screen } from '@testing-library/react'
 import type { ModuleHost } from '@openagt/ui/module'

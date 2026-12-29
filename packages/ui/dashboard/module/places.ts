@@ -8,7 +8,7 @@
 // place: the pages of sessions (`ui.sessions`), which one module has.
 // A package whose own UI has places for the others declares them itself, in the lists of places here
 // (`ViewPlaces`, `ActionPlaces`, `OptionPlaces`): `declare module '@openagt/ui/module' { interface ViewPlaces { … } }`,
-// as `@openagt/sessions-ui/parts` does, and draws them with `useViewsAt`, `useOffers` and `useOptionsAt`.
+// as `@openagt/sessions/parts` does, and draws them with `useViewsAt`, `useOffers` and `useOptionsAt`.
 import type { ComponentType, RefObject } from 'react'
 import type { ModuleHost } from './index.js'
 import type { UiSessions } from './session-pages.js'
@@ -593,7 +593,7 @@ export interface UiHooks {
   'ui.action'?: readonly UiAction[]
   'ui.option'?: readonly UiOption[]
   'ui.render'?: readonly UiRender[]
-  /** The pages of sessions: `@openagt/sessions-ui` has them. */
+  /** The pages of sessions: `@openagt/sessions` has them. */
   'ui.sessions'?: UiSessions
 }
 

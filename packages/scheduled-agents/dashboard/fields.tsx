@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Plus } from 'lucide-react'
 import { Linked, Button, Input, Label, RadioGroup, RadioGroupItem, RadioGroupOption, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Textarea, cn, useModuleHost, type UiProject } from '@openagt/ui/module'
-import { effortLabel } from '@openagt/sessions-ui/parts'
+import { effortLabel } from '@openagt/sessions/parts'
 import { AGENTS, AGENT_LABELS, AGENT_SKILLS_DIR, DEFAULT_AGENT, MAX_AGENTS, MAX_COUNT, PACE_UNITS, takesTimeOfDay, type AgentName, type PaceUnit, type PublishPick } from '../src/browser.js'
 import { triedLine, writtenLine, type TriedLine } from './automation-form.js'
 import { CodeWords } from './CodeWords.js'

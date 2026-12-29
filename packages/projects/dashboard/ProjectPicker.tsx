@@ -27,7 +27,7 @@ import {
   type UiSidebarProjectProps,
   type UiWhereRepo,
 } from '@openagt/ui/module'
-import { useBoxMenu, type UiComposerControlProps } from '@openagt/sessions-ui/parts'
+import { useBoxMenu, type UiComposerControlProps } from '@openagt/sessions/parts'
 import { addressOfRemote, typedRepository } from '@openagt/git/repository-address'
 import type { ReposRead } from '../src/server.js'
 import { newProject, readRepos } from './calls.js'

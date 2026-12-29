@@ -12,7 +12,7 @@ import { compileStyles, type ModuleRules } from '../../src/dashboard/page-styles
 // `dashboard/vitest.config.ts` is `export default moduleTests(import.meta.url)`, the URL naming
 // the module's `dashboard/` folder.
 
-/** What is no module's own, each a bare import: the page's import map supplies its one copy, React's, the dashboard's, and of what a package shares with the others' (`@openagt/sessions-ui/parts`), that package's own dashboard part too. */
+/** What is no module's own, each a bare import: the page's import map supplies its one copy, React's, the dashboard's, and of what a package shares with the others' (`@openagt/sessions/parts`), that package's own dashboard part too. */
 const SHARED = ['react', 'react/jsx-runtime', 'react-dom', 'react-dom/client', '@openagt/ui/module', '@openagt/ui/module/sessions', /^@[^/]+\/[^/]+\/parts$/]
 
 /**

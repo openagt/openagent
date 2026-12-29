@@ -3,7 +3,7 @@
 // paths: the chat says what the list is, then each. An output read as no such thing is shown as text.
 import { ListTodo } from 'lucide-react'
 import { GitHubMark } from '@openagt/ui/module'
-import type { UiPrompt, UiPromptCard, UiPromptCards } from '@openagt/sessions-ui/parts'
+import type { UiPrompt, UiPromptCard, UiPromptCards } from '@openagt/sessions/parts'
 
 /** `text` as Markdown shows it word for word: its marks are no Markdown. */
 const plain = (text: string): string => text.replace(/[\\`*_{}[\]<>#~|]/g, '\\$&').replace(/^(\s*)([-+>])/gm, '$1\\$2').replace(/^(\s*\d+)([.)])/gm, '$1\\$2')

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Badge, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Facts, Page, Panel, PanelGroup, PanelShape, SavedSwitch, Skeleton, Slot, WordsShape, Tooltip, TooltipContent, TooltipTrigger, Button, cn, formatAge, formatDateTime, PLUGINS_SETTINGS, inPlace, useIsMobile, useModuleHost, useOpenAgentDown, usePolled, type ModuleCommandResult, type ModuleHost, type UiProject, type UiPageProps } from '@openagt/ui/module'
-import { RunMark, useCodingAgents } from '@openagt/sessions-ui/parts'
+import { RunMark, useCodingAgents } from '@openagt/sessions/parts'
 import { MoreHorizontal, Play, Plus } from 'lucide-react'
 import { AutomationForm } from './AutomationForm.js'
 import { CodeWords, Command } from './CodeWords.js'

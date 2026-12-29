@@ -1,4 +1,4 @@
-import { readAgents, type ModuleAgent } from '@openagt/sessions-ui/parts'
+import { readAgents, type ModuleAgent } from '@openagt/sessions/parts'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Ellipsis, FastForward, Play } from 'lucide-react'
 import {

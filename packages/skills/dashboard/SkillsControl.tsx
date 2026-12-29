@@ -21,7 +21,7 @@ import {
   usePolled,
   type ModuleHost,
 } from '@openagt/ui/module'
-import { SetupChip, SetupLine, SetupLoading, SetupRow, type UiComposerControlProps } from '@openagt/sessions-ui/parts'
+import { SetupChip, SetupLine, SetupLoading, SetupRow, type UiComposerControlProps } from '@openagt/sessions/parts'
 import { inWords } from './in-words.js'
 import type { RunOptions } from '@openagt/sessions'
 import type { SkillsOptions } from '@openagt/sessions'

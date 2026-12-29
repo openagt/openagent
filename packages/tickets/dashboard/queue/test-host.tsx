@@ -1,5 +1,5 @@
 import { vi } from 'vitest'
-import { readAgents } from '@openagt/sessions-ui/parts'
+import { readAgents } from '@openagt/sessions/parts'
 import { answering, answeringCalls, fakeHost as hostFor, type Answers, type FakeHost } from '@openagt/ui/module/testing'
 import type { ModuleCallResult } from '@openagt/ui/module'
 import type { PlacedEntry } from '../../src/queue/queue.js'

@@ -5,7 +5,7 @@ import type { RunPlugins } from '@openagt/plugins'
  * the record comes seconds later, and the row above the box would change under the person's eyes.
  */
 export interface StartPicks {
-  /** What the modules' controls picked for the run: `@openagt/sessions-ui`'s, handed back to its page as they are. */
+  /** What the modules' controls picked for the run: `@openagt/sessions`'s, handed back to its page as they are. */
   options?: RunPlugins
   publish?: string
   /** The images and files the prompt went with, by the names the dashboard kept them under (`attachments.ts`). */

@@ -33,7 +33,7 @@ import {
   usePopupPosition,
   type ProjectSummary,
 } from '@openagt/ui/module'
-import { SetupLoading, SetupRow, SetupSaid, usePickClass, type UiComposerControlProps } from '@openagt/sessions-ui/parts'
+import { SetupLoading, SetupRow, SetupSaid, usePickClass, type UiComposerControlProps } from '@openagt/sessions/parts'
 import type { StartFrom, SessionRepo } from '@openagt/git-branches'
 import { server, type StartPlaces } from './calls.js'
 import { reposIn, withRepos } from './ReposControl.js'

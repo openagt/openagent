@@ -36,7 +36,7 @@ import {
   Waiting,
   Facts,
 } from '@openagt/ui/module'
-import type { UiPaneProps } from '@openagt/sessions-ui/parts'
+import type { UiPaneProps } from '@openagt/sessions/parts'
 import type { AgentCommit, FileMark } from '../src/run.js'
 import type { RunChanges } from '../src/server.js'
 import type { FileDiff } from '../src/diff.js'

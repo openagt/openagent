@@ -311,7 +311,7 @@ export { ButtonGroup, ButtonGroupSeparator } from '../components/ui/button-group
 export { ClockedPersonMark, PersonMark, SchedulerMark, personName } from '../components/PersonMark.js'
 export { waitingKey } from '../../src/client.js'
 export { needState, useWaiting } from '../lib/use-waiting.js'
-// Where the person is among the sessions, for a list of them. What a session is drawn with is in `@openagt/sessions-ui/parts`.
+// Where the person is among the sessions, for a list of them. What a session is drawn with is in `@openagt/sessions/parts`.
 export { useSessionsAt, type SessionsAt } from '../lib/sessions.js'
 export { updatePreferences, usePreferences, usePreferencesLoaded } from '../lib/preferences.js'
 export type { Preferences } from '../../src/index.js'

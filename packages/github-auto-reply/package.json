@@ -47,7 +47,6 @@
     "@openagt/plugins": "workspace:*",
     "@openagt/scheduled-agents": "workspace:*",
     "@openagt/sessions": "workspace:*",
-    "@openagt/sessions-ui": "workspace:*",
     "@openagt/skills": "workspace:*",
     "@openagt/team": "workspace:*",
     "@openagt/ui": "workspace:*"

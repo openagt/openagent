@@ -18,7 +18,7 @@ import {
   type WaitingItem,
 } from '@openagt/ui/module'
 import type { AgentStatus } from '@openagt/sessions'
-import { RevealedTitle, RunMark, agentOf, runState, useAgents, type MenuAt, PR_MARKS, type RunPr } from '@openagt/sessions-ui/parts'
+import { RevealedTitle, RunMark, agentOf, runState, useAgents, type MenuAt, PR_MARKS, type RunPr } from '@openagt/sessions/parts'
 import { RanOn } from './RanOn.js'
 import { unchanged } from './unchanged.js'
 

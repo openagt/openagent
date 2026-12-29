@@ -1,5 +1,5 @@
 import { rpcClient, type ModuleCommandResult, type ModuleHost, type UiProject } from '@openagt/ui/module'
-import { effortLabel } from '@openagt/sessions-ui/parts'
+import { effortLabel } from '@openagt/sessions/parts'
 import { AGENTS, AGENT_LABELS, AGENT_SKILLS_DIR, DEFAULT_AGENT, DEFAULT_PUBLISH, MAX_COUNT, dueFrom, isAgent, isAgents, isTime, paceInForce, parseInterval, parseTimeOfDay, switchedOnByOf, takesTimeOfDay, type AgentName, type PacePick, type PaceUnit, type PublishPick, type SwitchedOnBy, type TickDecision } from '../src/browser.js'
 import type { DriverEffort } from '@openagt/agent-driver/browser'
 

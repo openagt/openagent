@@ -1,4 +1,4 @@
-import type { ModuleAgent } from '@openagt/sessions-ui/parts'
+import type { ModuleAgent } from '@openagt/sessions/parts'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { openMenu } from '../../ui/dashboard/test-utils.js'

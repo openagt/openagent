@@ -1,4 +1,4 @@
-import { readActivity, type ActivityItem } from '@openagt/sessions-ui/parts'
+import { readActivity, type ActivityItem } from '@openagt/sessions/parts'
 import { useMemo } from 'react'
 import { runsAgain, useModuleHost, usePolled, useProjectLabel, useWaiting, type ProjectionRead, type WaitingItem } from '@openagt/ui/module'
 import { useKinds } from './kinds.js'

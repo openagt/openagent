@@ -3,7 +3,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import type { ReactElement } from 'react'
 import { fakeHost, mountedOf, renderWithHost, ShellProjectsContext, type MountedModules } from '@openagt/ui/module/testing'
 import { forgetRemembered, type ProjectSummary, type UiWhereRepo } from '@openagt/ui/module'
-import { InBoxMenu } from '@openagt/sessions-ui/parts/testing'
+import { InBoxMenu } from '@openagt/sessions/parts/testing'
 import { browseTree, HOME_REFUSED } from './folder-tree.testing.js'
 
 const readRepos = vi.hoisted(() => vi.fn())

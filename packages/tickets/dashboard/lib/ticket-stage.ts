@@ -1,4 +1,4 @@
-import { runSaid } from '@openagt/sessions-ui/parts'
+import { runSaid } from '@openagt/sessions/parts'
 import { claimState, heldBack } from '../../src/module.js'
 import type { WorkspaceTicket } from './types.js'
 

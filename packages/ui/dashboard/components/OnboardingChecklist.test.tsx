@@ -15,7 +15,7 @@ vi.mock('../lib/preferences.js', () => ({
   updatePreferences,
 }))
 /** A module's item about this computer, with the press its package fixes it with. */
-const CONNECT_AGENT = { module: '@openagt/sessions-ui', kind: 'setup', scope: 'computer', id: 'connect', words: 'Connect a coding agent', detail: 'Sessions run on a coding agent, with your own account.', fix: { label: 'Connect a coding agent…', href: '/accounts' } }
+const CONNECT_AGENT = { module: '@openagt/sessions', kind: 'setup', scope: 'computer', id: 'connect', words: 'Connect a coding agent', detail: 'Sessions run on a coding agent, with your own account.', fix: { label: 'Connect a coding agent…', href: '/accounts' } }
 /** `projects`'s item while this computer has no project yet. */
 const NO_PROJECT_YET = { module: 'projects', kind: 'setup', scope: 'computer', id: 'no-project', words: 'Add your first project', detail: 'A git repo your agents work in, each in its own copy and on its own branch. Your files and your branch stay as they are.', fix: { label: 'Add a project', action: 'add-project' } }
 

@@ -8,7 +8,7 @@ import { callerNow } from '@openagt/team'
 // the person, across the projects, each backed by the readers that own the files, so the dashboard stays a
 // projection of the same files. They live beside the daemon rather than in the browser's own tree so
 // it can serve them in-process; the dashboard calls them by name over `POST /_rpc/<name>`. What a
-// session's own page reads of it (its log, its live stream) is `@openagt/sessions-ui`'s.
+// session's own page reads of it (its log, its live stream) is `@openagt/sessions`'s.
 
 /** The projects something works in now, by id, as the modules say it (`ui.working`). */
 export function onWorking(ctx: DashboardContext): Promise<string[]> {

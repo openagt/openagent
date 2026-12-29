@@ -11,7 +11,7 @@ import {
   useModuleHost,
   usePolled,
 } from '@openagt/ui/module'
-import { SetupLine, SetupLoading, SetupPress, SetupSaid, type UiComposerControlProps } from '@openagt/sessions-ui/parts'
+import { SetupLine, SetupLoading, SetupPress, SetupSaid, type UiComposerControlProps } from '@openagt/sessions/parts'
 import type { RunOptions } from '@openagt/sessions'
 import { Avatar } from './Accounts.js'
 import { useAddAccount } from './AddAccount.js'

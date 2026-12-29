@@ -9,7 +9,7 @@ import { openMenu, phoneScreen } from '../../ui/dashboard/test-utils.js'
 import { checked, choices, hiddenAtRest, offered, openList, pick, queryRadio, radio, radioNames, showing } from '../../ui/dashboard/test-controls.js'
 
 // The coding agents as each says itself, with its own list: what a row's agent and model are picked from, and named by.
-vi.mock('../../sessions-ui/dashboard/parts/server.js', () => ({ sessionsServer: {
+vi.mock('../../sessions/dashboard/parts/server.js', () => ({ sessionsServer: {
   agents: vi.fn(async () => [
     { id: 'claude-code', label: 'Claude Code', models: { models: [{ id: 'opus', name: 'Opus 5.5', efforts: ['low', 'medium', 'high', 'xhigh', 'max'].map(id => ({ id })) }, { id: 'haiku', name: 'Haiku 5.5' }] } },
     { id: 'codex', label: 'Codex', models: { models: [{ id: 'gpt-5.5', name: 'GPT-5.5' }] } },
@@ -1979,7 +1979,7 @@ describe('what a row runs on', () => {
   })
 
   test("why an agent lists no model is said in its own words, what it puts in backticks set as code", async () => {
-    const { sessionsServer } = await import('../../sessions-ui/dashboard/parts/server.js')
+    const { sessionsServer } = await import('../../sessions/dashboard/parts/server.js')
     vi.mocked(sessionsServer.agents).mockResolvedValueOnce([
       { id: 'claude-code', label: 'Claude Code', models: { models: [], error: '`claude` could not start: spawn claude ENOENT' } },
       { id: 'codex', label: 'Codex', models: { models: [] } },

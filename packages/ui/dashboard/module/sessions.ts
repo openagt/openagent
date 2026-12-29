@@ -1,6 +1,6 @@
-// `@openagt/ui/module/sessions`: what the dashboard lends the pages of sessions (`@openagt/sessions-ui`, the
+// `@openagt/ui/module/sessions`: what the dashboard lends the pages of sessions (`@openagt/sessions`, the
 // place `ui.sessions`), beside what `index.ts` offers every module: parts the shell draws too. Nothing
-// else should use them: what is here goes to `@openagt/sessions-ui` as the shell stops using it (#3194).
+// else should use them: what is here goes to `@openagt/sessions` as the shell stops using it (#3194).
 // As `index.ts` is, it is an entry of the dashboard's build, sharing every chunk with the dashboard itself.
 export type * from './session-pages.js'
 export type { Attention } from '../../src/index.js'

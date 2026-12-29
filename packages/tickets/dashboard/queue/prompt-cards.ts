@@ -1,7 +1,7 @@
 // work-queue's prompt as a card (`chat.promptCards`): its output, the queue's open entries, a JSON list of texts, shows
 // the entry its session works, the first, and how many more wait. An output read as no such list is shown as text.
 import { ListTodo } from 'lucide-react'
-import type { UiPrompt, UiPromptCards } from '@openagt/sessions-ui/parts'
+import type { UiPrompt, UiPromptCards } from '@openagt/sessions/parts'
 
 /** The work-queue automation's prompt as the card of the entry its session works; none for another prompt, or one that reads as no list of texts. */
 export function queueCards({ text, automation, shortened }: UiPrompt): UiPromptCards | undefined {

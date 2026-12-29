@@ -1,4 +1,4 @@
-import { readAgents, type ModuleAgent } from '@openagt/sessions-ui/parts'
+import { readAgents, type ModuleAgent } from '@openagt/sessions/parts'
 import { useEffect, useRef, useState } from 'react'
 import { runsAgain, usePolled, type ModuleHost } from '@openagt/ui/module'
 import type { DesignRead, DesignStatus } from '../../src/design.js'

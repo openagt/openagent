@@ -1,5 +1,5 @@
 import { rpcClient, type ModuleHost } from '@openagt/ui/module'
-import type { UiMenuEntry } from '@openagt/sessions-ui/parts'
+import type { UiMenuEntry } from '@openagt/sessions/parts'
 import type { SavedPrompt, Whose } from '../src/saved.js'
 
 // The module's calls of its own server part (`../src/server.ts`), typed by it, in the project the

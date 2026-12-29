@@ -4,7 +4,7 @@ import { computerModuleUrl, versionedModuleUrl } from './module-serve.js'
 import { readComputerModules } from '../project-modules.js'
 
 // The page the dashboard serves: the bundle's `index.html`, its import map naming too what this
-// computer's modules share with the others (`exports["./parts"]`, such as `@openagt/sessions-ui/parts`). A
+// computer's modules share with the others (`exports["./parts"]`, such as `@openagt/sessions/parts`). A
 // module imports it by that name and bundles none of it, as it does React and `@openagt/ui/module`,
 // so the page has one copy, whichever modules use it. Written in as the page is served, and not as it
 // is built: the bundle names no package, and the address has the file's version, for a browser to

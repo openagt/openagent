@@ -160,7 +160,7 @@ const stop: UiSessions['stop'] = async () => ({ ok: true })
 const openPane: UiSessions['openPane'] = () => {}
 
 /** Their module, this computer's. */
-const SESSION_PAGES = { package: '@openagt/sessions-ui', url: moduleOf('__sessionPages', { 'ui.sessions': { Pages: SessionPages, OverviewStart, start, stop, openPane } }), projects: [], computer: true }
+const SESSION_PAGES = { package: '@openagt/sessions', url: moduleOf('__sessionPages', { 'ui.sessions': { Pages: SessionPages, OverviewStart, start, stop, openPane } }), projects: [], computer: true }
 
 /** A session as the stand-in for the logs module lists it. */
 interface Listed {

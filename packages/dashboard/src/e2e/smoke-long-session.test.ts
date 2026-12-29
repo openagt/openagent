@@ -117,13 +117,13 @@ test("a long session opens on its last turn, reads the turns before on a scroll 
     // What the page is sent of the run before anything is opened or scrolled.
     const sent: string[] = []
     page.on('response', response => {
-      if (/\/_rpc\/%40openagt%2Fsessions-ui\/log(Before)?$/.test(response.url()) || (response.url().includes('/_session-events') && response.url().includes(RUN))) void response.text().then(body => sent.push(body), () => {})
+      if (/\/_rpc\/%40openagt%2Fsessions\/log(Before)?$/.test(response.url()) || (response.url().includes('/_session-events') && response.url().includes(RUN))) void response.text().then(body => sent.push(body), () => {})
     })
     // Each batch of older lines is a moment on its way, so the wheel has come to rest when it lands; the first waits until
     // what stands on the page before it is read, however slow the machine.
     let landFirst = () => {}
     const firstLands = new Promise<void>(resolve => (landFirst = resolve))
-    await page.route('**/_rpc/%40openagt%2Fsessions-ui/logBefore', async route => {
+    await page.route('**/_rpc/%40openagt%2Fsessions/logBefore', async route => {
       await firstLands
       await new Promise(resolve => setTimeout(resolve, 700))
       await route.continue()

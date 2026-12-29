@@ -30,7 +30,7 @@ import {
   useSessionsAt,
   type WaitingItem,
 } from '@openagt/ui/module'
-import { SessionRowMenu, agentLabel, agentOf, awaitingName, modelName, readSessionAhead, readSessionMenuAhead, useAgents, useNamesRuns, usePinnedRuns, type MenuAt } from '@openagt/sessions-ui/parts'
+import { SessionRowMenu, agentLabel, agentOf, awaitingName, modelName, readSessionAhead, readSessionMenuAhead, useAgents, useNamesRuns, usePinnedRuns, type MenuAt } from '@openagt/sessions/parts'
 import { useGlide } from './glide.js'
 import { LOG_PAGE, useEndReached, useLogShown } from './log-shown.js'
 import { useStuckParts } from './rail-scroll.js'

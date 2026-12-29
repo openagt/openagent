@@ -4,7 +4,7 @@ import { ACTED, CONSOLE, CURSOR, FRAME, PULSE, SELECTED, STATE, streamPart, type
 
 /** The session's live screen, as sessions' shared part reaches it: the last {@link dashboard} answers. */
 const live = vi.hoisted(() => ({ watchScreen: vi.fn(), sendToScreen: vi.fn() }))
-vi.mock('@openagt/sessions-ui/parts', () => live)
+vi.mock('@openagt/sessions/parts', () => live)
 const { BrowserPanel } = await import('./BrowserPanel.js')
 
 // The Browser pane over a faked live screen: `watchScreen` answers a stream the test writes to,

@@ -1,4 +1,4 @@
-import type { ActivityItem } from '@openagt/sessions-ui/parts'
+import type { ActivityItem } from '@openagt/sessions/parts'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, waitFor } from '@testing-library/react'
 import type { ModuleCallResult, ModuleHost, ProjectionRead, ReadState, WaitingItem } from '@openagt/ui/module'
@@ -8,7 +8,7 @@ import type { Kinds } from '../src/kinds.js'
 // What waits on the person as the shell read it, a test's: the notifier reads the shell's read, never one of its own.
 const shell = vi.hoisted(() => ({ state: 'fresh' as ReadState, all: { items: [], whole: [] } as ProjectionRead<WaitingItem> }))
 const activity = vi.hoisted(() => vi.fn(async (): Promise<{ items: ActivityItem[]; whole: string[] }> => ({ items: [], whole: ['p'] })))
-vi.mock('@openagt/sessions-ui/parts', async original => ({ ...(await original<object>()), readActivity: activity }))
+vi.mock('@openagt/sessions/parts', async original => ({ ...(await original<object>()), readActivity: activity }))
 vi.mock('@openagt/ui/module', async original => ({
   ...(await original<typeof import('@openagt/ui/module')>()),
   useWaiting: () => ({ items: shell.all.items, state: shell.state, all: shell.all }),

@@ -30,7 +30,7 @@ import { LAUNCHER_ENV } from './update/launcher.js'
  * The dashboard process (#302). It is a pure projection of files: a run's tool keeps the run's
  * card and diary in the run's checkout, and the dashboard *tails* them, pushing each new line to
  * connected browsers. No run<->dashboard IPC: the files are the seam. The daemon runs no agent:
- * a Start, and what a person says to a run, are `@openagt/sessions-ui`'s, which
+ * a Start, and what a person says to a run, are `@openagt/sessions`'s, which
  * starts the run's own process, and reaches it through its inbox file, or resumes it once it has ended.
  *
  * It runs in the foreground and only in the foreground: Ctrl-C closes the dashboard. A run is
