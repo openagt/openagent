@@ -1,5 +1,6 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
+import { memorySettings } from '@openagt/plugins/testing'
 import { test } from 'node:test'
 import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -22,11 +23,11 @@ async function repo(): Promise<string> {
 test('no state file reads as the default: off, no keep-alive; the scheduler\'s own model and the one spend offset of every account, once kept in it, are read no more', async () => {
   const root = await repo()
   try {
-    assert.deepEqual(await readState(root), DEFAULT_STATE)
+    assert.deepEqual(await readState(root, memorySettings()), DEFAULT_STATE)
     assert.deepEqual(DEFAULT_STATE, { on: false, keepAlive: false })
-    await writeState(root, { ...DEFAULT_STATE, on: true })
+    await writeState(root, memorySettings(), { ...DEFAULT_STATE, on: true })
     await writeFile(statePath(root), '{"on": true, "model": "opus", "spendOffset": 50}')
-    assert.deepEqual(await readState(root), { ...DEFAULT_STATE, on: true })
+    assert.deepEqual(await readState(root, memorySettings()), { ...DEFAULT_STATE, on: true })
   } finally {
     await rm(root, { recursive: true, force: true })
   }
@@ -35,14 +36,14 @@ test('no state file reads as the default: off, no keep-alive; the scheduler\'s o
 test('the first write hides the directory from git through the exclude file; a read gives back what was written, defaults filled', async () => {
   const root = await repo()
   try {
-    await writeState(root, { ...DEFAULT_STATE, on: true, pid: 4242 })
+    await writeState(root, memorySettings(), { ...DEFAULT_STATE, on: true, pid: 4242 })
     assert.match(await readFile(join(root, '.git', 'info', 'exclude'), 'utf8'), new RegExp(`^/${STATE_DIR}$`, 'm'))
     assert.equal((await git(['status', '--porcelain'], root)).trim(), '', 'nothing of the state shows in the project')
     await writeFile(statePath(root), '{"on": true}')
-    assert.deepEqual(await readState(root), { ...DEFAULT_STATE, on: true })
-    const next = await updateState(root, s => ({ ...s, keepAlive: true }))
+    assert.deepEqual(await readState(root, memorySettings()), { ...DEFAULT_STATE, on: true })
+    const next = await updateState(root, memorySettings(), s => ({ ...s, keepAlive: true }))
     assert.equal(next.keepAlive, true)
-    assert.equal((await readState(root)).keepAlive, true)
+    assert.equal((await readState(root, memorySettings())).keepAlive, true)
   } finally {
     await rm(root, { recursive: true, force: true })
   }
@@ -51,9 +52,9 @@ test('the first write hides the directory from git through the exclude file; a r
 test('a state file that does not parse reads as the default rather than stopping the tick', async () => {
   const root = await repo()
   try {
-    await writeState(root, DEFAULT_STATE)
+    await writeState(root, memorySettings(), DEFAULT_STATE)
     await writeFile(statePath(root), '{not json')
-    assert.deepEqual(await readState(root), DEFAULT_STATE)
+    assert.deepEqual(await readState(root, memorySettings()), DEFAULT_STATE)
   } finally {
     await rm(root, { recursive: true, force: true })
   }

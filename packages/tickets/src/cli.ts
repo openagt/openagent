@@ -3,6 +3,7 @@ import { GIT_FAILED, nodeGitRunner } from '@openagt/git-branches'
 import { Refused, inRepo, parseCommandArgs, runCommandLine, helpRows, helpText, commandReader, commandWrite, type Command } from '@openagt/command'
 import { nodeDataFiles, type DataFiles } from '@openagt/local-data'
 import type { GitRunner } from '@openagt/git'
+import { createPlugins, loadHandedDown } from '@openagt/plugins'
 import { CLOSED_DIR, isTicketFile, META_FILE, nameInTickets, noTicketSaid, TICKETS_DIR, ticketOfPlan } from './names.js'
 import { readShownTicket, readTickets, readTicketsMeta } from './tickets.js'
 import { applyClaim, applyRelease, lockOn } from './locks.js'
@@ -114,7 +115,8 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
   },
   async assigned(args, io, git) {
     parseCommandArgs(args, {}, 0)
-    return await assignedAtWork(io.cwd, git)
+    // The plugins of the OpenAgent that started this command: none outside it.
+    return await assignedAtWork(io.cwd, (await loadHandedDown()) ?? createPlugins([]), git)
   },
 
   async claim(args, io, git) {
