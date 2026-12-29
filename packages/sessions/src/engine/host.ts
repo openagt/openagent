@@ -10,7 +10,8 @@ import { originUrl } from '@openagt/git'
 import { MODULE_NAME, isBranchName, PROFILES, isProfileId, type Profile, type ProjectRef, type Settings, OPENAGENT_DIR, type RunFacts, type RunOptions, type RunQuestion, type RunSummary, type RunsWanted, worksInFolder } from '@openagt/hooks'
 import { sessionsHomeOf, sessionsHome } from '@openagt/local-data'
 import { NAME_RUNS } from '../name-runs.js'
-import { agentOver, profileOptions } from '../profile-options.js'
+import { agentOver } from '../picks-over.js'
+import { profileOptions } from '../profile-options.js'
 import type { RunEvent } from '../log/run-event.js'
 import { dropInFolder, dropScratch, sessionFolder, discardWorktree, worktreePath } from '@openagt/git-branches'
 import { copyPullRequests, listedRuns, liveCard, ownFolder, runEvents, runsChangedHere, type RunReadsDeps } from '../reads/run-reads.js'
@@ -31,7 +32,7 @@ import { liveScreen } from '../log/screens.js'
 import { ReadyNaming } from './ready-naming.js'
 import { nameStarted, withStartedNames } from './started-names.js'
 import { codingAgents } from '../agents.js'
-import { startsOn } from '../in-force.js'
+import { startsOn } from '../starts-on.js'
 import { readPersonal } from './config.js'
 import { stopLeft, type StopLeftDeps } from './left-running.js'
 
@@ -604,7 +605,7 @@ async function onProfile(options: RunOptions, settings: () => Promise<Settings>,
 }
 
 /**
- * The run's options with the model and the effort it is on where they name none (`in-force.ts`): the
+ * The run's options with the model and the effort it is on where they name none (`starts-on.ts`): the
  * ones the launcher shows.
  */
 async function withDefaults(options: RunOptions, dir: string, agents: () => Promise<readonly RunAgent[]>): Promise<RunOptions> {

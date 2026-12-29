@@ -271,6 +271,9 @@ importers:
       '@openagt/sessions':
         specifier: workspace:*
         version: link:../sessions
+      '@openagt/sessions-ui':
+        specifier: workspace:*
+        version: link:../sessions-ui
       '@openagt/skills-ui':
         specifier: workspace:*
         version: link:../skills-ui
@@ -850,6 +853,9 @@ importers:
       '@openagt/sessions':
         specifier: workspace:*
         version: link:../sessions
+      '@openagt/sessions-ui':
+        specifier: workspace:*
+        version: link:../sessions-ui
       '@openagt/skills':
         specifier: workspace:*
         version: link:../skills
@@ -1049,9 +1055,9 @@ importers:
       '@openagt/hooks':
         specifier: workspace:*
         version: link:../hooks
-      '@openagt/sessions':
+      '@openagt/sessions-ui':
         specifier: workspace:*
-        version: link:../sessions
+        version: link:../sessions-ui
     devDependencies:
       '@tailwindcss/vite':
         specifier: ^4.0.0
@@ -1391,6 +1397,9 @@ importers:
       '@openagt/sessions':
         specifier: workspace:*
         version: link:../sessions
+      '@openagt/sessions-ui':
+        specifier: workspace:*
+        version: link:../sessions-ui
       '@openagt/skills':
         specifier: workspace:*
         version: link:../skills
@@ -1485,12 +1494,49 @@ importers:
       '@openagt/team':
         specifier: workspace:*
         version: link:../team
-      '@openagt/ui':
-        specifier: workspace:*
-        version: link:../ui
       yaml:
         specifier: ^2.5.0
         version: 2.9.0
+    devDependencies:
+      '@types/node':
+        specifier: ^20.0.0
+        version: 20.19.43
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+
+  packages/sessions-ui:
+    dependencies:
+      '@openagt/agent-driver':
+        specifier: workspace:*
+        version: link:../agent-driver/core
+      '@openagt/git':
+        specifier: workspace:*
+        version: link:../git
+      '@openagt/git-branches':
+        specifier: workspace:*
+        version: link:../git-branches
+      '@openagt/hooks':
+        specifier: workspace:*
+        version: link:../hooks
+      '@openagt/local-data':
+        specifier: workspace:*
+        version: link:../local-data
+      '@openagt/projects':
+        specifier: workspace:*
+        version: link:../projects
+      '@openagt/sessions':
+        specifier: workspace:*
+        version: link:../sessions
+      '@openagt/skills':
+        specifier: workspace:*
+        version: link:../skills
+      '@openagt/team':
+        specifier: workspace:*
+        version: link:../team
+      '@openagt/ui':
+        specifier: workspace:*
+        version: link:../ui
     devDependencies:
       '@shadcn/react':
         specifier: ^0.2.1
@@ -1686,9 +1732,9 @@ importers:
       '@openagt/projects':
         specifier: workspace:*
         version: link:../projects
-      '@openagt/sessions':
+      '@openagt/sessions-ui':
         specifier: workspace:*
-        version: link:../sessions
+        version: link:../sessions-ui
       '@openagt/skills':
         specifier: workspace:*
         version: link:../skills
@@ -1696,6 +1742,9 @@ importers:
         specifier: workspace:*
         version: link:../ui
     devDependencies:
+      '@openagt/sessions':
+        specifier: workspace:*
+        version: link:../sessions
       '@openagt/ui-renderer-markdown':
         specifier: workspace:*
         version: link:../ui-renderer-markdown
@@ -1895,9 +1944,9 @@ importers:
 
   packages/ui-card-waiting:
     dependencies:
-      '@openagt/sessions':
+      '@openagt/sessions-ui':
         specifier: workspace:*
-        version: link:../sessions
+        version: link:../sessions-ui
     devDependencies:
       '@tailwindcss/vite':
         specifier: ^4.0.0

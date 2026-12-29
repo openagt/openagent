@@ -10,7 +10,6 @@ import { standingOf, type SkillStanding } from './standing.js'
 // box picks from, and the commands the box offers. It installs skills on the computer (#2847), never
 // in a project: a project's own skills it only reads.
 
-export type { Installed, InstalledSkill, ProjectInstalledSkill, Updated } from '@openagt/skills'
 export type { SkillStanding } from './standing.js'
 
 /**

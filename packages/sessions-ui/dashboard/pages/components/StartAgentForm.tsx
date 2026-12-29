@@ -125,6 +125,9 @@ export function StartAgentForm({
   const moduleLevels = useAutoLevels(projectId, autoProject)
   const levels = folderOffered ? levelsWithFolder(moduleLevels) : moduleLevels
   const publishPick = autoPickIn(chosen, levels, place)
+  // Known once picked, or once both what the session starts with and where it would work are read. Before, a level
+  // lit that is not the one in force took a press on it as no change, and the pick was lost.
+  const publishKnown = chosen !== undefined || (defaults !== undefined && placed)
   // This session's alone: a level from Commit on takes a branch of its own, the folder none (`works-in.ts`).
   const pickPublish = (pick: PublishPick) => setPicks({ publish: pick })
 
@@ -203,7 +206,7 @@ export function StartAgentForm({
           said: setupSaid,
           lines: (
             <>
-              <AutoMenu publish={publishPick} levels={levels} onPublish={pickPublish} note={worksIn?.why} />
+              <AutoMenu publish={publishKnown ? publishPick : null} levels={levels} onPublish={pickPublish} note={worksIn?.why} />
             </>
           ),
         }}

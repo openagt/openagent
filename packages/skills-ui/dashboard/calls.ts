@@ -5,7 +5,7 @@ import { NO_PROJECT, rpcClient, type ModuleHost, type UiMenuEntry } from '@opena
 // but whether a project's runs get it by default can be.
 // Each throws the reason a call failed, so a polled read keeps the last answer it had.
 
-export type { Installed, InstalledChoice, ListedSkill, PluginChoice, ProjectInstalledSkill, SkillChoices, SkillStanding } from '../src/server.js'
+export type { InstalledChoice, ListedSkill, PluginChoice, SkillChoices, SkillStanding } from '../src/server.js'
 
 /** Settings › Skills, by its id: its address `/settings/skills`, and what the links to it open. A project's own Skills tab has the same id, opened with the project. */
 export const SKILLS_SETTINGS = 'skills'

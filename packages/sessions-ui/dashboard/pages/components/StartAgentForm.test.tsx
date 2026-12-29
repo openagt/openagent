@@ -356,7 +356,7 @@ describe('StartAgentForm (#1774)', () => {
     onRemote.mockResolvedValue(ON_GITHUB)
     start.mockResolvedValue({ agentId: 'r1' })
     render(<StartAgentForm {...props} />)
-    expect(autoPick()).toBe('Commit')
+    await waitFor(() => expect(autoPick()).toBe('Commit'))
     fireEvent.click(screen.getByText('submit-typed'))
     await waitFor(() => expect(start).toHaveBeenLastCalledWith('p1', 'do the thing', {}))
     cleanup()
@@ -414,6 +414,22 @@ describe('StartAgentForm (#1774)', () => {
     defaults.current = { default: { publish: 'nothing' } }
     render(<StartAgentForm {...props} />)
     await waitFor(() => expect(autoPick()).toBe('Project’s folder'))
+  })
+
+  test('until where the session would work is read, no level is lit: Commit pressed then is a pick, which the answer does not take back', async () => {
+    onRemote.mockResolvedValue(ON_GITHUB)
+    let answer = (_place: object): void => {}
+    worksIn.mockImplementation((_project, { publish }) => (publish !== undefined ? Promise.resolve({ place: 'branch' }) : new Promise(resolve => (answer = resolve))))
+    start.mockResolvedValue({ agentId: 'r1' })
+    render(<StartAgentForm {...props} />)
+    await waitFor(() => expect(publishOptions()).toContain('Open PR'))
+    expect(autoPick()).toBe('')
+    fireEvent.click(screen.getByRole('radio', { name: 'Commit' }))
+    expect(autoPick()).toBe('Commit')
+    await act(async () => answer({ place: 'folder' }))
+    expect(autoPick()).toBe('Commit')
+    fireEvent.click(screen.getByText('submit-typed'))
+    await waitFor(() => expect(start).toHaveBeenCalledWith('p1', 'do the thing', { publish: 'commit' }))
   })
 
   test("where something picked takes a branch of its own, the project's folder is not offered and the row says why; Off is back in its place", async () => {

@@ -6,6 +6,6 @@ export { limitGoOn, limitWindowWords, restartOf, restartedPrompt, ROOM_AGAIN_PRO
 export { isPrompt, NO_WINDOW, reachingBack, windowOf } from './log/log-window.js'
 export { pendingChoices, pickedIds } from './log/open-choices.js'
 export { foldScreenRows } from './log/screens.js'
-export { agentOver, profileAgentOver } from './profile-options.js'
+export { agentOver, profileAgentOver } from './picks-over.js'
 export { STARTING_AT_MOST_MS } from './starting.js'
 export { STOPPED_ACT } from './stopped.js'

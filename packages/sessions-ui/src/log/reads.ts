@@ -19,7 +19,7 @@ async function logOf(sessions: Pick<LocalSessions, 'log'>, host: ReadHost, agent
   return ref ? sessions.log(ref, within).catch(() => []) : []
 }
 
-/** The end of a session's log, as its page opens on it (`log-window.ts`): its last turn or so, each call without what it printed. */
+/** The end of a session's log, as its page opens on it (sessions' `log-window.ts`): its last turn or so, each call without what it printed. */
 export async function logEnd(sessions: Pick<LocalSessions, 'log'>, host: ReadHost, agentId: string): Promise<LogWindow> {
   return windowOf(await logOf(sessions, host, agentId))
 }

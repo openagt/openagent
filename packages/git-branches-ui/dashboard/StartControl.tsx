@@ -38,7 +38,8 @@ import {
   type ProjectSummary,
   type UiComposerControlProps,
 } from '@openagt/ui/module'
-import { server, type StartFrom, type StartPlaces } from './calls.js'
+import type { StartFrom } from '@openagt/hooks'
+import { server, type StartPlaces } from './calls.js'
 import { reposIn, withRepos } from './ReposControl.js'
 import { folderName } from '@openagt/git-branches/browser'
 import type { SessionRepo } from '@openagt/git-branches'

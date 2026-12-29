@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import { forgetRemembered, type ModuleCallResult } from '@openagt/ui/module'
 import { fakeHost, renderWithHost } from '@openagt/ui/module/testing'
-import type { Handoff } from './calls.js'
+import type { Handoff } from '@openagt/git-branches'
 import { HandoffSummary } from './HandoffSummary.js'
 
 // What an ended session left on its branch, in its project's row above its message box.

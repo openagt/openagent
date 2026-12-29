@@ -13,7 +13,6 @@ import { appendInbox, takeInbox, isPidAlive } from '@openagt/agent-driver'
 import { findRun } from '../record-store.js'
 import { inboxPath } from './live-card.js'
 import { lockHolder, runsAlive, waitingPath } from './run-lock.js'
-import sessions from './module.js'
 import { pauseRuns, resumePaused } from './restart.js'
 import { spawnRun } from './runner.js'
 import { removeRepo, testRepo } from './test-repo.js'
@@ -226,7 +225,7 @@ test('a run whose agent only waits on a command in the background, below the das
   }
 })
 
-test('an update leaves a run at work: its process and the command its agent waits on live on as the app stops, and nothing is resumed as the next one starts (#3244)', { timeout: 120_000 }, async () => {
+test('a run at work that nothing paused, as at an update, lives on with the command its agent waits on, and is not resumed as the next app starts (#3244)', { timeout: 120_000 }, async () => {
   const { repo, dir, prompts, done } = await setUp()
   let background: number | undefined
   try {
@@ -238,7 +237,6 @@ test('an update leaves a run at work: its process and the command its agent wait
     assert.equal(alive, id)
     const pid = (await lockHolder(repo, id, isPidAlive))!
 
-    await sessions.ui.lifecycle!.stopping!({ pause: false })
     assert.deepEqual(await resumePaused([repo]), [])
     assert.ok(isPidAlive(pid) && isPidAlive(background))
     assert.equal((await findRun(repo, id))?.status, 'running')

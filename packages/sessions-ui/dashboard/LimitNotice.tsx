@@ -7,7 +7,7 @@ import { Linked, Button, formatResetMoment, rpcClient, usePolled, useModuleHost,
 // it resets, and one press that has the session go on from where it stopped, once it can — at the
 // reset, or at once on another account of the computer's with room. Before it, the session read
 // "claude-code exited (1)" and nothing else, and sat there until the person thought to write
-// "the limit has reset, continue" (`limit-stop.ts`).
+// "the limit has reset, continue" (sessions' `limit-stop.ts`).
 
 /** How often the strip reads again while it shows: an account freeing up, or one added, is room. */
 const EVERY_MS = 60_000

@@ -2,8 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { forgetRemembered, type ModuleCallResult, type UiComposerControlProps } from '@openagt/ui/module'
 import { fakeHost, hoverTooltip, loadingLines, openMenu, renderWithHost } from '@openagt/ui/module/testing'
-import type { RunOptions } from '@openagt/hooks'
-import type { StartFrom } from './calls.js'
+import type { RunOptions, StartFrom } from '@openagt/hooks'
 import { StartControl } from './StartControl.js'
 
 // The branch a run starts from, in the row under the message box (`composer.control` at

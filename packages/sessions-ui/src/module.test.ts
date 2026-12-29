@@ -1,0 +1,85 @@
+import '../../../scripts/only-by-test-node.mjs'
+import { strict as assert } from 'node:assert'
+import { spawn } from 'node:child_process'
+import { stat, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { test } from 'node:test'
+import { isPidAlive } from '@openagt/agent-driver'
+import { createHooks } from '@openagt/hooks'
+import { memoryStore } from '@openagt/hooks/testing'
+import { sessionsHome } from '@openagt/local-data'
+import { acquireRunLock, releaseRunLock, runStderrPath } from '@openagt/sessions'
+import { removeRepo, testRepo } from '@openagt/sessions/testing'
+import type { SkillArgs } from '@openagt/skills/plugin'
+import { fakeApp } from '@openagt/ui/testing'
+import sessionsUi from './module.js'
+
+// sessions-ui as a module: what it does as the dashboard's service stops, and as a project is taken off the list.
+
+const exists = (path: string): Promise<boolean> => stat(path).then(() => true, () => false)
+
+/** A run that came and went: its lock taken and let go, its stderr file left. */
+async function ranOnce(repo: string, id: string): Promise<void> {
+  await acquireRunLock(repo, id, { pid: 10, isAlive: () => true })
+  await writeFile(runStderrPath(repo, id), 'a warning\n')
+  await releaseRunLock(repo, id, 10)
+}
+
+test('a project taken off the list with its files: the module removes what the function removes, and is refused in words while a run is alive; without its files nothing goes', async () => {
+  const repo = await testRepo()
+  const removed = sessionsUi.ui.lifecycle!.projectRemoved!
+  const project = { id: 'repo-1', dir: repo, name: 'repo' }
+  const asked: unknown[] = []
+  // A plugin that is off: its skills' links may be there from when it was on.
+  const off = { name: 'browser', plugin: { scope: 'project' as const }, skills: { runSkills: (args: SkillArgs) => (asked.push(args), []) } }
+  const app = fakeApp({ hooks: createHooks([{ module: off }], { store: memoryStore() }) })
+  try {
+    await ranOnce(repo, 'r1')
+    assert.equal(await removed(project, app, { files: false }), undefined)
+    assert.equal(await exists(join(repo, '.agent-runner')), true)
+
+    await acquireRunLock(repo, 'r2', { pid: process.pid, isAlive: () => true })
+    await assert.rejects(async () => removed(project, app, { files: true }), { message: 'a run is still working here (r2): stop it first' })
+
+    await releaseRunLock(repo, 'r2', process.pid)
+    assert.deepEqual(await removed(project, app, { files: true }), { removed: ['.agent-runner/runs', '.agent-runner'], kept: [] })
+    assert.deepEqual(asked, [{ project }], "every module's skills are asked, a plugin's that is off too, for the rules hiding their links")
+  } finally {
+    await removeRepo(repo)
+  }
+})
+
+test('a project is not taken off the list while a run\'s process holds its lock there; a lock a dead process left does not count', async () => {
+  const repo = await testRepo()
+  const refuse = sessionsUi.ui.lifecycle!.refuseRemoval!
+  const project = { id: 'repo-1', dir: repo, name: 'repo' }
+  const app = fakeApp()
+  try {
+    assert.equal(await refuse(project, app), undefined, 'no run ever ran here')
+    await ranOnce(repo, 'r1')
+    assert.equal(await refuse(project, app), undefined, 'a run that ended holds no lock')
+    await acquireRunLock(repo, 'r2', { pid: process.pid, isAlive: () => true })
+    assert.equal(await refuse(project, app), 'An agent is working in this project. Stop it, then remove the project.')
+    await releaseRunLock(repo, 'r2', process.pid)
+    await writeFile(join(repo, '.agent-runner', 'runs', 'r3.lock'), `${2 ** 31 - 1}\n`)
+    assert.equal(await refuse(project, app), undefined)
+  } finally {
+    await removeRepo(repo)
+  }
+})
+
+test('an update leaves the runs at work: only a service that stops pauses them (#3244)', async () => {
+  // Stands in for a run's process: one the pause's signal ends.
+  const run = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' })
+  try {
+    await acquireRunLock(sessionsHome(), '2026-12-28T21-20-00-000Z', { pid: run.pid!, isAlive: () => true })
+    const ended = new Promise<NodeJS.Signals | null>(resolve => run.once('exit', (_code, signal) => resolve(signal)))
+    const stopping = sessionsUi.ui.lifecycle!.stopping!
+    await stopping({ pause: false })
+    assert.ok(isPidAlive(run.pid!))
+    await stopping({ pause: true })
+    assert.equal(await ended, 'SIGUSR2')
+  } finally {
+    run.kill()
+  }
+})

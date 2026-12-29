@@ -31,12 +31,13 @@ import {
   ACCOUNTS_SETTINGS,
 } from '@openagt/ui/module'
 import { effortLabel } from '@openagt/sessions-ui/parts'
+import type { AgentDefaults } from '@openagt/sessions'
 import { AccountRing, AgentAccountsRow, standingWords } from './AgentAccounts.js'
 import { accountUse, firstAccount, runAccounts, startingOn, useAccounts, useAllAccounts, type AccountRow } from './accounts.js'
 import { agentOptions, listedId, modelEfforts, modelName, modelWindow, newestAndMore, sharedStart, type AgentOption, type ModelOption } from './models.js'
 import { CapItems, FULL_WINDOW, fullWindowWords } from './pages/components/ContextCaps.js'
 import { useAgentsOffered, useDefaults } from './reads.js'
-import type { AgentDefaults, AgentOffered } from '../src/server.js'
+import type { AgentOffered } from '../src/server.js'
 
 // The coding agent, its model and how hard it thinks (#650/#656/#658), as the "Agent" part of the
 // one menu under the message box (`composer.control` at `agent`, his pick A, 2026-11-27): a row each,
@@ -46,7 +47,7 @@ import type { AgentDefaults, AgentOffered } from '../src/server.js'
 // picked where what runs is. The menu's button says the model and the level ("Opus 5.5 Low"), then the account by a ring of how full it is.
 //
 // Never "Default" (his ask, 2026-12-01), which names nothing: where nothing is picked, the model and
-// the level the next run is on are lit, as its start reads them (`../src/in-force.ts`).
+// the level the next run is on are lit, as its start reads them (sessions' `starts-on.ts`).
 //
 // In the launcher a pick is that session's alone, over its profile's (#3072). In a session it says
 // what the run's record keeps, and offers its model and effort among its coding agent's own (#3004),

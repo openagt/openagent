@@ -28,7 +28,7 @@ import { updatesHere, type AgentUpdate, type AgentUpdateResult } from './updates
 // for its message; what sessions left running here, and a disk almost full (#2608).
 
 export type { Done, ProjectRemote, SessionMessage, SessionStart, SessionStarted, StartPlace }
-export type { AgentDefaults, AgentDoing, AgentModels, AgentState, AgentUpdate, AgentUpdateResult, CallDetail, LimitStop, LeftRead, LeftRun, LogWindow, LowDisk, SessionMenuFacts, WorkspaceDoc }
+export type { AgentDoing, AgentState, AgentUpdate, AgentUpdateResult, LowDisk, SessionMenuFacts, WorkspaceDoc }
 
 /** A coding agent, as every page that shows or offers one names it: what it says of itself, and its models, or why it lists none. */
 export interface AgentOffered {
@@ -70,7 +70,7 @@ export const agents = read(async (host: RpcComputerHost, input: { driver?: strin
 
 /**
  * What each coding agent runs where nothing is picked, by its id, in the project `projectId` or in
- * none: what its settings name, else what it recommends (`in-force.ts`), as a start reads it: `defaults`.
+ * none: what its settings name, else what it recommends (`starts-on.ts`), as a start reads it: `defaults`.
  */
 export const defaults = read(async (host: RpcComputerHost, input: { projectId?: string }): Promise<Record<string, AgentDefaults>> => {
   const project = typeof input?.projectId === 'string' ? (await host.projects()).find(one => one.id === input.projectId) : undefined

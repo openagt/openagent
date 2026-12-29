@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { forgetRemembered, rpcClient, useAskOn, usePolled, type ModuleHost, type ReadState } from '@openagt/ui/module'
-import type { Handoff, Worktree } from '../src/server.js'
+import type { Handoff } from '@openagt/git-branches'
+import type { Worktree } from '../src/server.js'
 
 // The module's calls of its own server part (`../src/server.ts`), typed by it, in the project the
 // place is drawn in. Each throws the reason a call failed, so a polled read keeps the last answer it had.
 
-export type { Handoff, HandoffCommit, HandoffFile, Pressed, StartFrom, StartPlaces, Worktree } from '../src/server.js'
+export type { Pressed, StartPlaces, Worktree } from '../src/server.js'
 
 /** The client of the server part, for a host that calls in a project. */
 export const server = (host: Pick<ModuleHost, 'call'>) => rpcClient<typeof import('../src/server.js')>(host)

@@ -18,8 +18,6 @@ import { gitAccountsOf } from '@openagt/git-branches/plugin'
 // remote is brought up. Every talk with a remote goes as an account of OpenAgent's
 // (`gitAccountsOf`), never the person's own login.
 
-export type { Handoff, HandoffCommit, HandoffFile } from '@openagt/git-branches'
-export type { StartFrom } from '@openagt/hooks'
 
 /** What a press answered: done, with what it did in a few words, or why not, in words for the person. */
 export type Pressed = { ok: true; said?: string } | { ok: false; error: string }

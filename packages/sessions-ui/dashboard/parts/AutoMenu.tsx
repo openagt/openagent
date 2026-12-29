@@ -60,8 +60,8 @@ export function AutoMenu({
   onPublish,
   note,
 }: {
-  /** The publish pick in force. */
-  publish: PublishPick
+  /** The publish pick in force; `null` while it is not known: none is lit, so a press on any is a pick. */
+  publish: PublishPick | null
   /** The levels the project is offered ({@link useAutoLevels}). */
   levels: readonly AutoLevel[]
   onPublish: (pick: PublishPick) => void

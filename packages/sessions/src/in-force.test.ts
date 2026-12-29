@@ -5,7 +5,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import type { AgentSaved, DriverModel } from '@openagt/agent-driver'
-import { agentDefaults, inForce, startsOn } from './in-force.js'
+import { inForce } from './in-force.js'
+import { agentDefaults, startsOn } from './starts-on.js'
 import { testAgent } from './engine/run-test-support.js'
 
 // What a run is on where nothing is picked, and what a pick leaves to it.
