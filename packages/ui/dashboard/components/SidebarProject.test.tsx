@@ -19,7 +19,7 @@ test("the rail draws the first module's Add a project, and nothing while there i
   const modules = mountedOf({
     views: {
       'sidebar.project': [
-        { place: 'sidebar.project', id: 'project', View: select('first'), package: '@openagt/projects-ui', projects: [], computer: true },
+        { place: 'sidebar.project', id: 'project', View: select('first'), package: '@openagt/projects', projects: [], computer: true },
         { place: 'sidebar.project', id: 'other', View: select('second'), package: '@openagt/other', projects: [], computer: true },
       ],
     },

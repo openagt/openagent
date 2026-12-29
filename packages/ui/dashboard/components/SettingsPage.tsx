@@ -40,7 +40,7 @@ import { SettingsFootContext } from './SettingsRows.js'
 // dashboard's own stand at 20 to 80, so a package's entry goes before them, between two, or after
 // them. Then "Projects": a row for each project, as the rail has them. A project's row opens its
 // page, whose entries are tabs in its top bar: the project itself first (General: its name, logo
-// and repos, `projects-ui`'s entry about each project, with Remove project at its foot), then
+// and repos, `projects`'s entry about each project, with Remove project at its foot), then
 // its plugins, then the entries of the packages the project has, each saved in that project's own
 // folder, in one order the same way.
 //

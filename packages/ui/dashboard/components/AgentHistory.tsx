@@ -464,7 +464,7 @@ function NavRow({
 
 // The "New" launcher: one click to the "New agent session" page, of the project picked at the top of
 // the rail, or with all of them showing, of no project. Where the session works is picked on that
-// page, in the row above the box (`projects-ui`'s picker), not here.
+// page, in the row above the box (`projects`'s picker), not here.
 function NewButton({
   scope,
   href,

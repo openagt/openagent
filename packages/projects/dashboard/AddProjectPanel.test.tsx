@@ -13,7 +13,7 @@ vi.mock('./calls.js', () => ({
 }))
 
 /** Drawn as the dashboard draws the module's piece. */
-const render = (ui: ReactElement) => renderWithHost(ui, fakeHost('@openagt/projects-ui'))
+const render = (ui: ReactElement) => renderWithHost(ui, fakeHost('@openagt/projects'))
 
 const { AddProjectPanel } = await import('./AddProjectPanel.js')
 

@@ -237,7 +237,7 @@ describe('the Settings list', () => {
   const MODULES = mounted([
     PROFILE,
     { place: 'settings.section', id: 'claude-web', title: 'Claude web', icon: Globe, order: 90, View: Given, package: '@openagt/claude-web', projects: [], computer: true },
-    { place: 'settings.section', id: 'repos', title: 'Repos', icon: FolderGit2, order: 50, View: () => <p>Where the repos are</p>, package: '@openagt/projects-ui', projects: [], computer: true },
+    { place: 'settings.section', id: 'repos', title: 'Repos', icon: FolderGit2, order: 50, View: () => <p>Where the repos are</p>, package: '@openagt/projects', projects: [], computer: true },
     {
       place: 'settings.section',
       id: 'data',
@@ -434,7 +434,7 @@ describe('the Settings list', () => {
   })
 
   test("a computer's package's entry about each project (projects' General) is every project's first tab, drawn for that project", async () => {
-    const GENERAL: MountedView<'settings.section'> = { ...PROFILE, id: 'project', title: 'General', order: 0, project: true, View: Given, package: '@openagt/projects-ui' }
+    const GENERAL: MountedView<'settings.section'> = { ...PROFILE, id: 'project', title: 'General', order: 0, project: true, View: Given, package: '@openagt/projects' }
     show('project', null, 'p2', mounted([PROFILE, GENERAL, ...MODULES.views['settings.section'].filter(section => section.id === 'skills')]))
     expect(entries('You and this computer')).not.toContain('General')
     expect(tabs('other')).toEqual(['General', 'Skills', 'Plugins'])

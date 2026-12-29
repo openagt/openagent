@@ -141,8 +141,8 @@ describe('a question the parts of a page each ask at once is asked once', () => 
   const projects = rpc<() => Promise<{ n: number; list: number[] }>>('onProjects')
   const agents = rpc<(ctx: never, projectId: string) => Promise<{ n: number; list: number[] }>>('onWorking')
   const stop = rpc<(ctx: never, projectId: string, agentId: string) => Promise<unknown>>('sendStartedAgain')
-  const repos = rpc<(ctx: never, projectId: null, input: object) => Promise<unknown>>(`${encodeURIComponent('@openagt/projects-ui')}/repos`)
-  const addProject = rpc<(ctx: never, projectId: null, input: object) => Promise<unknown>>(`${encodeURIComponent('@openagt/projects-ui')}/addProject`)
+  const repos = rpc<(ctx: never, projectId: null, input: object) => Promise<unknown>>(`${encodeURIComponent('@openagt/projects')}/repos`)
+  const addProject = rpc<(ctx: never, projectId: null, input: object) => Promise<unknown>>(`${encodeURIComponent('@openagt/projects')}/addProject`)
 
   test('a read asked while the same one is on its way waits for its answer, each caller with a copy of its own', async () => {
     const { fetchMock, answerAll } = held()
@@ -170,11 +170,11 @@ describe('a question the parts of a page each ask at once is asked once', () => 
   })
 
   test("a module's function is shared only where the module list says it only reads", async () => {
-    knowModuleReads([{ package: '@openagt/projects-ui', reads: ['repos'] }])
+    knowModuleReads([{ package: '@openagt/projects', reads: ['repos'] }])
     const { fetchMock, answerAll } = held()
     const asked = [repos(null, {}), repos(null, {}), addProject(null, { path: '/a' }), addProject(null, { path: '/a' })]
     answerAll()
     await Promise.all(asked)
-    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(['/_rpc/%40openagt%2Fprojects-ui/repos', '/_rpc/%40openagt%2Fprojects-ui/addProject', '/_rpc/%40openagt%2Fprojects-ui/addProject'])
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(['/_rpc/%40openagt%2Fprojects/repos', '/_rpc/%40openagt%2Fprojects/addProject', '/_rpc/%40openagt%2Fprojects/addProject'])
   })
 })

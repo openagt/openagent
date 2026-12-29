@@ -92,7 +92,7 @@ test('Session setup opened by a click leaves the caret in the box, where it was:
     // A repo picked shuts the menu and opens its Add project dialog over the page, which keeps the keyboard while it adds
     // (held here: added, the launcher opens the new project, its box taking the caret); closed, it gives the caret back.
     const held: Route[] = []
-    await page.route(url => url.pathname === '/_rpc/%40openagt%2Fprojects-ui/addProject', route => void held.push(route))
+    await page.route(url => url.pathname === '/_rpc/%40openagt%2Fprojects/addProject', route => void held.push(route))
     await opened()
     await page.getByRole('option', { name: /^blog/ }).click()
     const adding = page.getByRole('dialog', { name: 'Add project' })

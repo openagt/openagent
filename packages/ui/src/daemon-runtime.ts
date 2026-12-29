@@ -9,7 +9,7 @@ import { projectAddresses } from './project-address.js'
 /**
  * What the daemon does for a project (#393): find the project the folder `openagent` was typed in
  * is. Split from daemon.ts so that file reads as the daemon's
- * lifecycle (ports, boot, shutdown). Adding and removing a project is `projects-ui`'s; starting
+ * lifecycle (ports, boot, shutdown). Adding and removing a project is `projects`'s; starting
  * a session, the sessions module's.
  */
 

@@ -59,7 +59,7 @@
     "@openagt/notifications-command": "workspace:*",
     "@openagt/plugins": "workspace:*",
     "@openagt/profiles": "workspace:*",
-    "@openagt/projects-ui": "workspace:*",
+    "@openagt/projects": "workspace:*",
     "@openagt/report-bug": "workspace:*",
     "@openagt/safe": "workspace:*",
     "@openagt/saved-prompts": "workspace:*",

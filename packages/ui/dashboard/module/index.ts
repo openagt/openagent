@@ -282,7 +282,7 @@ export { ProjectMark } from '../components/ProjectMark.js'
 export { useViewsAt, useOptionsAt } from '../components/Places.js'
 /** For a read of what a pick for every next run of a project decides (the branch they start from): read again the moment one is saved, which its control tells. */
 export { nextRunAgain, tellNextRunPicked } from '../lib/next-run-picked.js'
-// The projects the shell lists, and the word a module that changes the list sends it (`projects-ui`'s).
+// The projects the shell lists, and the word a module that changes the list sends it (`projects`'s).
 export { useProjects, projectsChanged } from '../lib/shell-projects.js'
 export { useProjectColor } from '../lib/project-colors.js'
 export { useProjectLabel } from '../lib/project-labels.js'

@@ -27,7 +27,7 @@ function Browser({ pickRepos = false, refuseTop = false, start = '~/', onChoose 
 function shown(props: Partial<Parameters<typeof Browser>[0]> = {}) {
   browseFolder.mockImplementation(async (path: string) => browseTree(path))
   const onChoose = vi.fn()
-  renderWithHost(<Browser onChoose={onChoose} {...props} />, fakeHost('@openagt/projects-ui'))
+  renderWithHost(<Browser onChoose={onChoose} {...props} />, fakeHost('@openagt/projects'))
   return onChoose
 }
 
@@ -125,7 +125,7 @@ describe('SearchFolderDialog', () => {
     addFolderToSearch.mockResolvedValue({ ok: true })
     const onAdded = vi.fn()
     const onClose = vi.fn()
-    renderWithHost(<SearchFolderDialog opener={{ current: null }} onAdded={onAdded} onClose={onClose} />, fakeHost('@openagt/projects-ui'))
+    renderWithHost(<SearchFolderDialog opener={{ current: null }} onAdded={onAdded} onClose={onClose} />, fakeHost('@openagt/projects'))
     fireEvent.click(await screen.findByRole('option', { name: 'oss' }))
     await waitFor(() => expect(field().value).toBe('~/oss/'))
     const press = screen.getByRole('button', { name: 'Search this folder' }) as HTMLButtonElement
@@ -140,7 +140,7 @@ describe('SearchFolderDialog', () => {
     browseFolder.mockImplementation(async (path: string) => browseTree(path))
     addFolderToSearch.mockResolvedValue({ ok: false, error: 'There is no folder at /home/me.' })
     const onClose = vi.fn()
-    renderWithHost(<SearchFolderDialog opener={{ current: null }} onAdded={() => {}} onClose={onClose} />, fakeHost('@openagt/projects-ui'))
+    renderWithHost(<SearchFolderDialog opener={{ current: null }} onAdded={() => {}} onClose={onClose} />, fakeHost('@openagt/projects'))
     await screen.findByRole('option', { name: 'oss' })
     // The home folder is searched already, but nothing stops it being named.
     const press = screen.getByRole('button', { name: 'Search this folder' }) as HTMLButtonElement

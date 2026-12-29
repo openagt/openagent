@@ -53,7 +53,7 @@ test('OpenAgent runs any collection of modules, with those they depend on (#3284
     assert.deepEqual(await call('sendSwitchPlugin', 'github-auto-reply', true, id), { ok: true })
     const modules = await call<{ package: string; projects: string[]; computer?: true }[]>('onModules')
     assert.deepEqual(modules.map(module => [module.package, module.computer === true ? 'computer' : module.projects]), [
-      ['@openagt/projects-ui', 'computer'],
+      ['@openagt/projects', 'computer'],
       ['@openagt/sessions-ui', 'computer'],
       ['@openagt/github-auto-reply', [id]],
       ['@openagt/scheduled-agents', [id]],

@@ -186,7 +186,7 @@ describe('the row of a session just started, which its list draws until it has i
 describe("the project's menu, its name at the column's head", () => {
   test('its folder and its editor first, then what the modules offer: Open on GitHub, Remove project', async () => {
     const github: MountedAction<'project.menu'> = { place: 'project.menu', id: 'open-on-github', label: 'Open on GitHub', order: 10, offer: () => ({ href: 'https://github.com/o/r' }), package: '@openagt/github-ui', module: 'github', projects: ['p1'] }
-    const remove: MountedAction<'project.menu'> = { place: 'project.menu', id: 'remove', label: 'Remove project…', order: 1000, offer: () => ({ danger: true }), package: '@openagt/projects-ui', module: 'projects', projects: ['p1'] }
+    const remove: MountedAction<'project.menu'> = { place: 'project.menu', id: 'remove', label: 'Remove project…', order: 1000, offer: () => ({ danger: true }), package: '@openagt/projects', module: 'projects', projects: ['p1'] }
     const actions = { 'project.menu': [github, remove] }
     renderRail(
       <ModulesContext.Provider value={mountedOf({ actions })}>

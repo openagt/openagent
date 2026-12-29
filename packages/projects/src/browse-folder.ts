@@ -1,7 +1,7 @@
 import { readdir, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join, resolve, sep } from 'node:path'
-import { hasRepo, notAProject } from '@openagt/projects'
+import { hasRepo, notAProject } from './not-a-project.js'
 
 // The folders of a folder on this computer, for the dashboard's own folder browser (#2818): Add a
 // project's "Folder on this machine" and "Search another folder…" list them in the page, as T3

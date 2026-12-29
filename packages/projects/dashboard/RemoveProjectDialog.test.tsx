@@ -9,7 +9,7 @@ const PROJECTS = [{ id: 'p1', name: 'app', path: '/repos/app', addedAt: '2026-11
 
 /** The dialog as the project's menu opens it, for the project p1, with what the module's server answers a removal. */
 function opened(answer: unknown = { ok: true }) {
-  const host = fakeHost('@openagt/projects-ui', { callComputer: vi.fn(async () => ({ ok: true as const, output: answer })) })
+  const host = fakeHost('@openagt/projects', { callComputer: vi.fn(async () => ({ ok: true as const, output: answer })) })
   const onDone = vi.fn()
   const changes: unknown[] = []
   const stop = onProjectsChanged(change => void changes.push(change))

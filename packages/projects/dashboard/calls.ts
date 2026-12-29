@@ -1,5 +1,5 @@
 import { computerRpcClient, type ModuleHost } from '@openagt/ui/module'
-import type { ProjectIdentity } from '@openagt/projects'
+import type { ProjectIdentity } from '../src/list.js'
 import type { Waiting } from '../src/server.js'
 
 // The module's calls of its own server part (`../src/server.ts`), typed by it, in no project: the

@@ -48,7 +48,7 @@ type Where = { id: string; label: string; loadingWords?: string; repos: () => Pr
 
 /** The modules beside the picker: this one's repos on this computer, and any other module's `where`. */
 function modulesWith(...others: Where[]): MountedModules {
-  const own = (projectsUi.hooks['ui.option'] ?? []).filter(option => option.place === 'project.repos').map(option => ({ ...option, package: '@openagt/projects-ui', projects: [], computer: true as const }))
+  const own = (projectsUi.hooks['ui.option'] ?? []).filter(option => option.place === 'project.repos').map(option => ({ ...option, package: '@openagt/projects', projects: [], computer: true as const }))
   const more = others.map((where, i) => ({ place: 'project.repos' as const, order: 10 + i, ...where, package: '@openagt/github-ui', projects: [], computer: true as const }))
   return mountedOf({ options: { 'project.repos': [...own, ...more] } })
 }
@@ -66,7 +66,7 @@ function renderPicker(over: Partial<PickerProps> & { projects?: ProjectSummary[]
       <InBoxMenu>{ui}</InBoxMenu>
     </ShellProjectsContext.Provider>
   )
-  const view = renderWithHost(shell(<ProjectList {...props} />, projects), fakeHost('@openagt/projects-ui'), modules)
+  const view = renderWithHost(shell(<ProjectList {...props} />, projects), fakeHost('@openagt/projects'), modules)
   const rerender = (next: Partial<PickerProps> & { projects?: ProjectSummary[] }) => {
     const { projects: listed = projects, ...nextProps } = next
     view.rerender(shell(<ProjectList {...props} {...nextProps} />, listed))
@@ -397,7 +397,7 @@ describe('ProjectList, the left column of the box\'s menu', () => {
             <ProjectControl {...({ in: 'launcher', projectId: 'alpha-1', busy: false, pickProject, ...props } as unknown as Parameters<typeof ProjectControl>[0])} />
           </InBoxMenu>
         </ShellProjectsContext.Provider>,
-        fakeHost('@openagt/projects-ui'),
+        fakeHost('@openagt/projects'),
         modulesWith(),
       )
     control({})
@@ -424,7 +424,7 @@ describe('SidebarProject', () => {
         <SidebarProject onAdded={onAdded} />
       </ShellProjectsContext.Provider>
     )
-    const view = renderWithHost(ui(projects), fakeHost('@openagt/projects-ui'), modulesWith(GITHUB([{ label: 'suleimansh/agent', address: 'github.com/suleimansh/agent', private: true }])))
+    const view = renderWithHost(ui(projects), fakeHost('@openagt/projects'), modulesWith(GITHUB([{ label: 'suleimansh/agent', address: 'github.com/suleimansh/agent', private: true }])))
     fireEvent.click(screen.getByRole('button', { name: 'Add a project' }))
     return { onAdded, rerender: (listed: ProjectSummary[]) => view.rerender(ui(listed)) }
   }
@@ -504,7 +504,7 @@ describe('SidebarProject', () => {
         <First onDone={onDone} />
       </ShellProjectsContext.Provider>
     )
-    const view = renderWithHost(ui([]), { ...fakeHost('@openagt/projects-ui'), openProject }, modulesWith())
+    const view = renderWithHost(ui([]), { ...fakeHost('@openagt/projects'), openProject }, modulesWith())
     fireEvent.click(dialog().getByRole('option', { name: /^Folder on this computer/ }))
     fireEvent.click(await dialog().findByRole('option', { name: 'oss' }))
     fireEvent.click(await dialog().findByRole('option', { name: /vike/ }))
@@ -519,7 +519,7 @@ describe('SidebarProject', () => {
     renderAdd()
     expect(dialog().queryByText(/makes no commit on your branch/)).toBeNull()
     cleanup()
-    renderWithHost(<First onDone={() => {}} />, fakeHost('@openagt/projects-ui'), modulesWith())
+    renderWithHost(<First onDone={() => {}} />, fakeHost('@openagt/projects'), modulesWith())
     expect(dialog().getByText(/makes no commit on your branch/)).toBeTruthy()
     fireEvent.click(dialog().getByRole('option', { name: /^Folder on this computer/ }))
     expect(dialog().queryByText(/makes no commit on your branch/)).toBeNull()

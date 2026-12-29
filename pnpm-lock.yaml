@@ -259,9 +259,9 @@ importers:
       '@openagt/profiles':
         specifier: workspace:*
         version: link:../profiles
-      '@openagt/projects-ui':
+      '@openagt/projects':
         specifier: workspace:*
-        version: link:../projects-ui
+        version: link:../projects
       '@openagt/report-bug':
         specifier: workspace:*
         version: link:../report-bug
@@ -1155,28 +1155,6 @@ importers:
       '@openagt/plugins':
         specifier: workspace:*
         version: link:../plugins
-    devDependencies:
-      '@types/node':
-        specifier: ^20.0.0
-        version: 20.19.43
-      typescript:
-        specifier: ^7.0.2
-        version: 7.0.2
-
-  packages/projects-ui:
-    dependencies:
-      '@openagt/git':
-        specifier: workspace:*
-        version: link:../git
-      '@openagt/git-branches':
-        specifier: workspace:*
-        version: link:../git-branches
-      '@openagt/plugins':
-        specifier: workspace:*
-        version: link:../plugins
-      '@openagt/projects':
-        specifier: workspace:*
-        version: link:../projects
       '@openagt/sessions':
         specifier: workspace:*
         version: link:../sessions
