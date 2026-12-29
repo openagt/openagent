@@ -6,7 +6,7 @@ import { mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { nodeGitRunner } from '@openagt/git-branches'
-import type { GitRunner } from '@openagt/hooks'
+import type { GitRunner } from '@openagt/git'
 import type { GhRunner } from './gh.js'
 import { FORK_KEPT_MS, keptForksIn, needsWorkflowScope, pushTarget } from './fork.js'
 

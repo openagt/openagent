@@ -7,8 +7,7 @@ import { execFile } from 'node:child_process'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
-import { dataScopeAt } from '@openagt/hooks'
-import { dataDir, writeFileWhole, type Folders } from '@openagt/local-data'
+import { dataScopeAt, dataDir, writeFileWhole, type Folders } from '@openagt/local-data'
 import { QUEUE_FILE, TICKETS_DIR } from '@openagt/tickets'
 
 /** The folder of a project's data its designs are in (`@openagt/designs`). */

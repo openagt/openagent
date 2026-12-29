@@ -1,7 +1,7 @@
 import { stat } from 'node:fs/promises'
 import { basename, extname, normalize, resolve } from 'node:path'
 import { errorMessage } from '@openagt/git-branches'
-import { UsageError } from '@openagt/hooks/command'
+import { UsageError } from '@openagt/command'
 import type { GhRunner } from './gh.js'
 
 /**

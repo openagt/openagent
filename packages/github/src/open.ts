@@ -1,5 +1,5 @@
 import { checkoutRoot, errorMessage, latestRefusalLine, mergeLatest, nodeGitRunner, pushCheckout, pushRefusalLine } from '@openagt/git-branches'
-import type { GitRunner } from '@openagt/hooks'
+import type { GitRunner } from '@openagt/git'
 import { nodeGhRunner, type GhRunner } from './gh.js'
 import { armMerge, type MergeArming, type OutsidersIssue, type WatchStarter } from './merge.js'
 import { openRequestOf } from './requests.js'

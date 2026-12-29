@@ -1,7 +1,7 @@
 import { access, constants, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
-import { originUrl, type GitRunner } from '@openagt/hooks'
+import { originUrl, type GitRunner } from '@openagt/git'
 import type { Driver } from '@openagt/agent-driver'
 import { LAST_RUN_ENV, OWN_TEXT_MAX, WRITE_LINE_TIMEOUT_MS } from './names.js'
 

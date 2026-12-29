@@ -9,7 +9,7 @@ import type { PackageHooks } from './loader.js'
 import type { ProjectRef, ProjectsLifecycle } from './project.js'
 import type { PullRequestRead, RunFacts, RunQuestion, RunSummary, RunsWanted } from './run.js'
 import type { Settings } from './settings.js'
-import type { TeamCaller } from './team.js'
+import type { TeamCaller } from '@openagt/team'
 
 /**
  * What every function is handed: the settings, read and saved through the store, the registered

@@ -1,4 +1,4 @@
-import type { TeamPerson } from '@openagt/hooks'
+import type { TeamPerson } from '@openagt/team'
 
 // Sign in with GitHub, by its device flow: GitHub gives a code, the person enters it at
 // github.com/login/device, and OpenAgent asks until GitHub says yes. It asks for no scope: the

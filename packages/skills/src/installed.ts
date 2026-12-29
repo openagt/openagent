@@ -1,6 +1,7 @@
 import { cp, lstat, mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { join, relative } from 'node:path'
-import { defineSetting, installedPicksOf, isSkillName, type GitRunner, type ProjectRef, type Settings } from '@openagt/hooks'
+import { defineSetting, installedPicksOf, isSkillName, type ProjectRef, type Settings } from '@openagt/hooks'
+import type { GitRunner } from '@openagt/git'
 import { foldersOf } from '@openagt/local-data'
 import { fetchSkillFolder, MAX_SKILL_BYTES, MAX_SKILL_FILES, type FetchedFolder } from './fetch-skill.js'
 import { frontMatter } from './project-skills.js'

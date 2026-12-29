@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { CircleAlert, Loader2 } from 'lucide-react'
-import { anyOwner } from '@openagt/hooks'
+import { anyOwner } from '@openagt/team'
 import { Button, buttonVariants } from './ui/button.js'
 import { cn } from '../lib/utils.js'
 import { CopyButton } from './ui/copy-button.js'

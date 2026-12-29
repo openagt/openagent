@@ -1,5 +1,7 @@
 import { basename } from 'node:path'
-import { type ProjectColor, type ProjectRecord, projectNameOf, repositoryAddress, sessionsHome } from '@openagt/hooks'
+import type { ProjectColor, ProjectRecord } from '@openagt/hooks'
+import { projectNameOf, repositoryAddress } from '@openagt/git'
+import { sessionsHome } from '@openagt/local-data'
 import { listProjects } from '../distribution-hooks.js'
 import { nodeFs } from '../node-fs.js'
 import type { AgentMeta } from '../store/index.js'

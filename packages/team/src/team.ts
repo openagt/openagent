@@ -1,5 +1,3 @@
-import type { Person } from '@openagt/agent-driver'
-
 // Team mode (`ui`'s team/): one machine shared by a team, each person signed in with GitHub, as
 // themselves. A module learns who it acts for from the caller its function is handed
 // (`RpcComputerHost.caller`), and a run from the one it was started for (`RunOptions.caller`, kept
@@ -32,7 +30,7 @@ export interface TeamCaller {
 }
 
 /** A team caller as a session's log names them. */
-export function personOf(caller: TeamCaller): Person {
+export function personOf(caller: TeamCaller): Pick<TeamCaller, 'login' | 'name' | 'avatar'> {
   return { login: caller.login, ...(caller.name !== undefined ? { name: caller.name } : {}), ...(caller.avatar !== undefined ? { avatar: caller.avatar } : {}) }
 }
 

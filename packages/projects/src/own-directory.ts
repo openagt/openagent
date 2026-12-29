@@ -1,7 +1,7 @@
 import { lstat, readdir, rm, rmdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { nodeGitRunner, unexcludeOnceGone } from '@openagt/git-branches'
-import type { GitRunner } from '@openagt/hooks'
+import type { GitRunner } from '@openagt/git'
 
 /**
  * A tool's own directory at a project's root, taken away again: the files the tool names as its

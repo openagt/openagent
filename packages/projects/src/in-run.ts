@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 import { nodeGitRunner } from '@openagt/git-branches'
-import { type GitBranchesFacts, type GitRunner, PROJECTS, type ProjectRef, type Settings } from '@openagt/hooks'
+import { type GitBranchesFacts, PROJECTS, type ProjectRef, type Settings } from '@openagt/hooks'
+import type { GitRunner } from '@openagt/git'
 
 // projects' part of a run, which sessions calls: the project's repository is there before anything is
 // made of it, and the agent is told where the copies of the run's repos are. The repos the project adds

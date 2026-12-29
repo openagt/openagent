@@ -1,5 +1,6 @@
 import { gitAccountsOf, type GitAccounts } from '@openagt/git-branches/plugin'
-import { sessionsHomeOf, createHooks, DISTRIBUTION_ENV, loadHandedDown } from '@openagt/hooks'
+import { sessionsHomeOf } from '@openagt/local-data'
+import { createHooks, DISTRIBUTION_ENV, loadHandedDown } from '@openagt/hooks'
 
 /**
  * The account a run works as at the project's git host, asked before the run starts: of the

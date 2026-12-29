@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
-import { personOf, type TeamCaller } from '@openagt/hooks'
+import { personOf, type TeamCaller } from '@openagt/team'
 import type { Person } from '@openagt/agent-driver'
 
 // Who a request is for, in Team mode (team-gate.ts), all the way down what it calls: the door

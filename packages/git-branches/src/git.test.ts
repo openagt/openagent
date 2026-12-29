@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { GIT_READ_TIMEOUT_MS, GIT_WRITE_TIMEOUT_MS, GIT_SLOW_TIMEOUT_MS, gitTimeoutMs, gitReason, nodeGitRunner, pushBranch, pushReason, GitTimeoutError, isGitTimeout } from './git.js'
-import type { GitRunner } from '@openagt/hooks'
+import type { GitRunner } from '@openagt/git'
 
 /**
  * Git invocations a caller may run through the runner — the package's own and a caller's (#997) —

@@ -1,6 +1,6 @@
 import { GIT_FAILED, nodeGitRunner, runsRootOf } from '@openagt/git-branches'
-import { Refused, UsageError, inRepo, parseCommandArgs, runCommandLine, helpRows, helpText, type Command } from '@openagt/hooks/command'
-import type { GitRunner } from '@openagt/hooks'
+import { Refused, UsageError, inRepo, parseCommandArgs, runCommandLine, helpRows, helpText, type Command } from '@openagt/command'
+import type { GitRunner } from '@openagt/git'
 import { agentLines, isRunId, publicCard, type RunPatch } from '@openagt/agent-driver'
 import { deleteRun, patchRun, readCard, readRunDiary, runFiles } from '@openagt/sessions'
 import { newestRuns, peopleAt, records, runAt, type ListedRunHere } from './reads.js'

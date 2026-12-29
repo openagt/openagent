@@ -1,6 +1,6 @@
 import { accountsFor, accountsPath, freesIn, markLimited, noteWindows, pickAccount, preferredFirst, readAccounts, usableAccounts, withLogin } from './accounts.js'
 import { firstFree, stillLimited } from './recheck.js'
-import type { TeamCaller } from '@openagt/hooks'
+import type { TeamCaller } from '@openagt/team'
 import { switchedAccountPrompt, switchedNotice } from '../log/go-on.js'
 import type { AccountRotation, AccountTurn, AgentAccount, AgentLogins, DriverTurn, RotatedTurn } from '@openagt/agent-driver'
 

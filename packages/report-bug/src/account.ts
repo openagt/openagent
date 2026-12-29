@@ -1,5 +1,6 @@
 import { gitAccountsOf } from '@openagt/git-branches/plugin'
-import { PERSON_INFO, sameLogin } from '@openagt/hooks'
+import { PERSON_INFO } from '@openagt/hooks'
+import { sameLogin } from '@openagt/team'
 import type { RpcComputerHost } from '@openagt/hooks/rpc'
 import type { Reporter } from './body.js'
 

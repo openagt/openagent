@@ -1,5 +1,5 @@
 import { nodeGitRunner } from '@openagt/git-branches'
-import { keptGit, originUrl, type GitFolders, type GitRunner } from '@openagt/hooks'
+import { keptGit, originUrl, type GitFolders, type GitRunner } from '@openagt/git'
 import { join } from 'node:path'
 
 /**

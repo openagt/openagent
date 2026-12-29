@@ -1,13 +1,9 @@
 import { parseArgs } from 'node:util'
-import { openData, writeData, type DataReader } from '@openagt/local-data'
-import { dataScopeAt } from './data-scope.js'
-import { keptGit } from './git-kept.js'
-import type { GitRunner } from './origin.js'
-
-export { HELP_WIDTH, helpRows, helpText, type HelpRow } from './help.js'
+import { keptGit, type GitRunner } from '@openagt/git'
+import { dataScopeAt, openData, writeData, type DataReader } from '@openagt/local-data'
 
 /**
- * `@openagt/hooks/command`: the contract every OpenAgent command keeps (`tickets`, `queue`, `logs`, `branches`, `github`,
+ * `@openagt/command`: the contract every OpenAgent command keeps (`tickets`, `queue`, `logs`, `branches`, `github`,
  * `scheduler`, `agent-runner`), so an agent, a person and OpenAgent read any of
  * them the same way: JSON on stdout, one line for a person on stderr, and the exit code says how
  * it went — 0 for a result, 1 for a refusal or a failure, 2 for a command line that could not be

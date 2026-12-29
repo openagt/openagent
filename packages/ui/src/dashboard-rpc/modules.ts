@@ -5,7 +5,7 @@ import { findComputerModule, findProjectModule, readComputerModules, readProject
 import { broughtModuleUrl, computerModuleUrl, moduleUrl, versionedModuleUrl } from '../dashboard/module-serve.js'
 import { readsOf } from '../dashboard/module-host.js'
 import { keptRead } from '../dashboard/kept-reads.js'
-import { callerNow } from '@openagt/hooks'
+import { callerNow } from '@openagt/team'
 
 export type { ModuleCommandResult } from '../project-modules.js'
 

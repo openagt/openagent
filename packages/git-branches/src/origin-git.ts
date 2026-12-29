@@ -1,5 +1,5 @@
 import { nodeGitRunner } from './git.js'
-import { type GitRunner, originUrl, remoteHostOf } from '@openagt/hooks'
+import { type GitRunner, originUrl, remoteHostOf } from '@openagt/git'
 import type { GitAccounts } from './plugin.js'
 
 /** How git reaches a remote as an account: what the modules' accounts answer (`gitAccountsOf`). */

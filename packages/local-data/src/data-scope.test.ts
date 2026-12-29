@@ -5,9 +5,9 @@ import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { projectScope, SESSIONS } from '@openagt/local-data'
 import { dataScopeAt } from './data-scope.js'
 import { sessionsHome } from './sessions-home.js'
+import { projectScope, SESSIONS } from './store.js'
 
 test("a folder's data is its project's: the clone's own from any of its worktrees, by its repository's address once it has one; outside a repository, the folder's own", async () => {
   const base = await realpath(await mkdtemp(join(tmpdir(), 'data-scope-')))

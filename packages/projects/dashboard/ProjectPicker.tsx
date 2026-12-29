@@ -29,7 +29,7 @@ import {
   type UiSidebarProjectProps,
   type UiWhereRepo,
 } from '@openagt/ui/module'
-import { addressOfRemote, typedRepository } from '@openagt/hooks/repository-address'
+import { addressOfRemote, typedRepository } from '@openagt/git/repository-address'
 import type { ReposRead } from '../src/server.js'
 import { newProject, readRepos } from './calls.js'
 import { FolderBrowser, HOME_PATH, SearchFolderDialog } from './FolderBrowser.js'

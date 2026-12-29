@@ -1,7 +1,7 @@
 import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import type { TeamCaller } from '@openagt/hooks'
+import type { TeamCaller } from '@openagt/team'
 import { asCaller, currentCaller } from './caller.js'
 
 // Who a request is for reaches what it calls.

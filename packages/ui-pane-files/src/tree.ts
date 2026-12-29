@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import { hostname } from 'node:os'
 import { changedNothing, gitBlob, nodeGitRunner, originDefaultBranch } from '@openagt/git-branches'
-import type { GitRunner } from '@openagt/hooks'
+import type { GitRunner } from '@openagt/git'
 import { gitAccountsOf, type MergeLookup } from '@openagt/git-branches/plugin'
 import type { RpcHost } from '@openagt/hooks/rpc'
 import { listCommitFiles, listFiles } from './list.js'

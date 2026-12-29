@@ -1,10 +1,11 @@
 import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { sessionsHomeOf, type GitRunner } from '@openagt/hooks'
+import { sessionsHomeOf } from '@openagt/local-data'
+import type { GitRunner } from '@openagt/git'
 import { checkoutRoot, nodeGitRunner } from './git.js'
 
 // Sessions with no project. A session that is not tied to a project works in a folder of its own,
-// `<sessions home>/<id>/` (the home is the kernel's, `@openagt/hooks`' `sessionsHome`), which holds
+// `<sessions home>/<id>/` (`@openagt/local-data`'s `sessionsHome`), which holds
 // copies of the repos it picked (`session-folder.ts`), and its record is kept in the personal
 // folder's `sessions/` directory (`@openagt/local-data`), which has the shape a
 // project's data directory has.

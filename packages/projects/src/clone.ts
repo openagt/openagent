@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process'
 import { lstat, mkdir, mkdtemp, rename, rm } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { basename, join } from 'node:path'
-import { repositoryAddress, spellingOfRemote, typedRepository } from '@openagt/hooks'
+import { repositoryAddress, spellingOfRemote, typedRepository } from '@openagt/git'
 import type { GitAccess } from '@openagt/git-branches/plugin'
 
 /**

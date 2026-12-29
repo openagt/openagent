@@ -1,5 +1,5 @@
 import { nodeGitRunner } from './git.js'
-import type { GitRunner } from '@openagt/hooks'
+import type { GitRunner } from '@openagt/git'
 import { BRANCHES_DIR, agentBranchName } from './branch-names.js'
 import { excludeFromGit } from './git-exclude.js'
 import { addWorktree, attachWorktree, leaveOut, type AddedWorktree, type LeaveOut } from './worktree.js'

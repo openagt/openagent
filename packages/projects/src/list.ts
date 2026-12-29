@@ -1,25 +1,8 @@
 import { isAbsolute, resolve } from 'node:path'
 import { stat } from 'node:fs/promises'
 import { projectId } from './project-id.js'
-import {
-  defineSetting,
-  isProjectColor,
-  isProjectLogo,
-  PROJECT_DESCRIPTION_MAX,
-  PROJECT_LABEL_MAX,
-  PROJECT_LOGO_MAX,
-  PROJECT_REPOS_MAX,
-  projectDescriptionOf,
-  projectLabelOf,
-  projectNameOf,
-  PROJECTS,
-  repositoryAddress,
-  typedRepository,
-  type ProjectColor,
-  type ProjectRecord,
-  type ProjectRef,
-  type Settings,
-} from '@openagt/hooks'
+import { defineSetting, isProjectColor, isProjectLogo, PROJECT_DESCRIPTION_MAX, PROJECT_LABEL_MAX, PROJECT_LOGO_MAX, PROJECT_REPOS_MAX, projectDescriptionOf, projectLabelOf, PROJECTS, type ProjectColor, type ProjectRecord, type ProjectRef, type Settings } from '@openagt/hooks'
+import { projectNameOf, repositoryAddress, typedRepository } from '@openagt/git'
 
 // The list of projects on this computer (#390, #2394): the PROJECTS setting of the catalog, which
 // only this module writes and the shell reads, for its sidebar, its routes and every read that

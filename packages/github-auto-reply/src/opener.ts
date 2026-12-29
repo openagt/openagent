@@ -1,5 +1,5 @@
 import type { AnyDiaryLine, RunCard } from '@openagt/agent-driver'
-import { sameLogin } from '@openagt/hooks'
+import { sameLogin } from '@openagt/team'
 import { reportedBy } from './reported-by.js'
 
 // Which session opened an issue, a pull request or a discussion that one of OpenAgent's accounts opened: it hears every

@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process'
 import { realpath } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { GitRunner } from '@openagt/hooks'
+import type { GitRunner } from '@openagt/git'
 import { checkoutRoot, errorMessage, nodeGitRunner } from './git.js'
 import { sessionFolder } from './sessions.js'
 import { agentBranchName } from './branch-names.js'

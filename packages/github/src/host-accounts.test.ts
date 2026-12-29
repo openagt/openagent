@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { readCallersWith } from '@openagt/hooks'
+import { readCallersWith } from '@openagt/team'
 import { ACCOUNTS_FRESH_MS, accountsChanged, accountsWiring, githubAccounts, hostAccounts } from './host-accounts.js'
 import type { GithubAccounts } from './cli.js'
 

@@ -7,7 +7,7 @@ import { test } from 'node:test'
 import { MODELS_FRESH_MS, agentModels, firstAccountOf, keptModels, modelsAccountOf, modelsOf } from './models.js'
 import { OWN_NAME, accountsPath, addAccount, shareAccount } from './accounts/accounts.js'
 import { testLogins } from './accounts/test-logins.js'
-import type { TeamCaller } from '@openagt/hooks'
+import type { TeamCaller } from '@openagt/team'
 import type { DriverModel, RunAgent } from '@openagt/agent-driver'
 
 /** An agent's question that answers each ask with the next of `answers`, counting the asks. */

@@ -1,4 +1,4 @@
-import { noreplyEmail } from '@openagt/hooks'
+import { noreplyEmail } from '@openagt/team'
 import { readPerson, type Person } from '../dashboard/person.js'
 import { currentCaller } from '../team/caller.js'
 

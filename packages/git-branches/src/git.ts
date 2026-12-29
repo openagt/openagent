@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process'
-import type { Failure } from '@openagt/hooks/command'
-import { keptGit, refFiles, type GitRunner } from '@openagt/hooks'
+import type { Failure } from '@openagt/command'
+import { keptGit, refFiles, type GitRunner } from '@openagt/git'
 
 /**
  * Running git: one `execFile`-backed runner with a per-subcommand timeout, and the two readings
@@ -260,7 +260,7 @@ export function pushReason(err: unknown): string {
   return why
 }
 
-/** A command's git failed: git's own line about it as the detail (`@openagt/hooks/command`'s `Failure`). */
+/** A command's git failed: git's own line about it as the detail (`@openagt/command`'s `Failure`). */
 export const GIT_FAILED: Failure = { reason: 'git-failed', detail: gitReason }
 
 /**

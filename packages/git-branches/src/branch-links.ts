@@ -1,7 +1,7 @@
 import { lstat, mkdir, readdir, readlink, symlink, unlink } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { nodeGitRunner } from './git.js'
-import type { GitRunner } from '@openagt/hooks'
+import type { GitRunner } from '@openagt/git'
 import { BRANCHES_DIR, isAgentBranch } from './branch-names.js'
 import { worktreeDirEntries, worktreeBranch, type WorktreeDirEntry } from './worktree.js'
 

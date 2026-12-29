@@ -1,6 +1,6 @@
 import { MODULE_NAME } from './module.js'
 import { PUBLISH_LEVELS, contextPickOf, installedPicksOf, type AgentPicks, type GitBranchesOptions, type ProfileAgentOptions, type Publish, type RunOptions } from './run.js'
-import { addressOfRemote } from './repository-address.js'
+import { addressOfRemote } from '@openagt/git'
 import { defineSetting } from './settings.js'
 
 // The catalog (#2394): the settings modules own and other modules read, declared here beside the

@@ -4,7 +4,7 @@ import { randomBytes } from 'node:crypto'
 import { isExpectedHost, isJsonRequest, isSameOriginRequest } from '../dashboard/rpc-serve.js'
 import type { GitHubSignIn } from './github-sign-in.js'
 import { computerName } from '../computer-name.js'
-import { anyOwner, mayEnter, ownersOf, sameLogin, teammateOf, type Team, type TeamCaller, type TeamMember, type TeamPerson } from '@openagt/hooks'
+import { anyOwner, mayEnter, ownersOf, sameLogin, teammateOf, type Team, type TeamCaller, type TeamMember, type TeamPerson } from '@openagt/team'
 import { hashKey, newKey, peopleSignedIn, personOfKey, SESSION_DAYS, signedIn, type TeamStore } from './team-file.js'
 
 // Team mode's door (team-file.ts): with it on, what the dashboard knows (its calls, a run's screen,

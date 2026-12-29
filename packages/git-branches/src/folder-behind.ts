@@ -1,6 +1,6 @@
 import { gitReason, nodeGitRunner, originDefaultBranch } from './git.js'
 import { join } from 'node:path'
-import { keptGit, refFiles, type GitFolders, type GitRunner } from '@openagt/hooks'
+import { keptGit, refFiles, type GitFolders, type GitRunner } from '@openagt/git'
 import { workingInFolder } from './in-folder.js'
 import { currentBranch } from './worktree.js'
 

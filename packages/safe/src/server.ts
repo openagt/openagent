@@ -1,5 +1,5 @@
 import { gitAccountsOf } from '@openagt/git-branches/plugin'
-import { anyOwner, sameLogin, type TeamCaller } from '@openagt/hooks'
+import { anyOwner, sameLogin, type TeamCaller } from '@openagt/team'
 import { changeSafety, readSafety, type Safety } from './safety.js'
 import { act, read, type RpcComputerHost } from '@openagt/hooks/rpc'
 import { asksNoPassword, withPassword } from './admin.js'

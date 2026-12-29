@@ -1,5 +1,5 @@
 import type { GitAccounts } from '@openagt/git-branches/plugin'
-import { sameLogin } from '@openagt/hooks'
+import { sameLogin } from '@openagt/team'
 import { VM_URL } from './address.js'
 import { browsersSignedIn, ownLoginWords, ownLogins, type OwnLogin } from './own-logins.js'
 import { HOST, readReach, type ReachedRepo } from './reach.js'

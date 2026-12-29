@@ -1,7 +1,8 @@
 import { nodeGitRunner } from '@openagt/git-branches'
 import { gitAt } from './git-tree.js'
 import { SKILLS_DIRS } from './project-skills.js'
-import type { GitRunner, SkillsOptions } from '@openagt/hooks'
+import type { GitRunner } from '@openagt/git'
+import type { SkillsOptions } from '@openagt/hooks'
 
 /** Which of the project's own skills a run keeps: every one, none, or the ones named. */
 export type ProjectSkillsPick = NonNullable<SkillsOptions['project']>

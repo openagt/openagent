@@ -1,7 +1,7 @@
 import { join } from 'node:path'
-import { commandReader } from '@openagt/hooks/command'
+import { commandReader } from '@openagt/command'
 import type { AssignedAgents } from '@openagt/github/plugin'
-import type { GitRunner } from '@openagt/hooks'
+import type { GitRunner } from '@openagt/git'
 import { TICKETS_DIR, ticketClaimsName } from './names.js'
 import { readTickets, type TicketsFs } from './tickets.js'
 

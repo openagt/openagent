@@ -1,5 +1,5 @@
 import { useEffect, useState, type ComponentType, type ReactNode } from 'react'
-import { anyOwner } from '@openagt/hooks'
+import { anyOwner } from '@openagt/team'
 import { UPDATES_SETTINGS } from '../module/places.js'
 import { CheckCircle2, ChevronRight, CircleAlert, CircleArrowUp, LoaderCircle } from 'lucide-react'
 import {

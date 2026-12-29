@@ -1,5 +1,5 @@
 import { nodeGitRunner } from '@openagt/git-branches'
-import type { GitRunner } from '@openagt/hooks'
+import type { GitRunner } from '@openagt/git'
 
 /**
  * List every file git sees in the repo at `cwd`: tracked + untracked, honoring

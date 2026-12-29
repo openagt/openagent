@@ -1,6 +1,6 @@
 import { posix } from 'node:path'
 import { originDefaultBranch } from '@openagt/git-branches'
-import type { GitRunner } from '@openagt/hooks'
+import type { GitRunner } from '@openagt/git'
 import { START_POINT_FETCH_MS } from './names.js'
 
 /**

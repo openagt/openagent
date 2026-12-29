@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { GitRunner } from '@openagt/hooks'
+import type { GitRunner } from '@openagt/git'
 import { MAX_BEHIND, standingOf } from './standing.js'
 import { git, servedAs, skillsRepo } from './test-repo.js'
 

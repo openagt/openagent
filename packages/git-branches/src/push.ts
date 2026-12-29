@@ -1,6 +1,6 @@
 import { forgetAddressTips } from './branch-state.js'
 import { nodeGitRunner, pushBranch } from './git.js'
-import type { GitRunner } from '@openagt/hooks'
+import type { GitRunner } from '@openagt/git'
 import { mergeLatest } from './latest.js'
 import { checkoutOn, currentBranch, isWorktreeRoot, worktreeClean } from './worktree.js'
 

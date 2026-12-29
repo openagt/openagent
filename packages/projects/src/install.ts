@@ -1,7 +1,8 @@
 import { access, mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { EMPTY_TREE, errorMessage, isGitRepo, missingIdentity, nodeGitRunner } from '@openagt/git-branches'
-import { type GitRunner, OPENAGENT_DIR } from '@openagt/hooks'
+import type { GitRunner } from '@openagt/git'
+import { OPENAGENT_DIR } from '@openagt/hooks'
 import { openagentGitignore, gitignorePath } from './openagent-gitignore.js'
 
 /**

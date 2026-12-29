@@ -1,6 +1,7 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { PROFILES, inTurnFor, ownsIt, profileOf, readTeam, sameLogin, settingsAs, teammateOf, teamPath, whoseIs, type Profile, type Settings, type TeamCaller } from '@openagt/hooks'
+import { PROFILES, profileOf, settingsAs, type Profile, type Settings } from '@openagt/hooks'
+import { inTurnFor, ownsIt, readTeam, sameLogin, teammateOf, teamPath, whoseIs, type TeamCaller } from '@openagt/team'
 import { isRepoOwner } from '@openagt/projects'
 import { homedir } from 'node:os'
 import { HOST, accountLogins, accountsRoot, changeTeamPicks, isGithubLogin, ownAlone, picksPath, readTeamPicks, type TeamPicks } from './accounts.js'

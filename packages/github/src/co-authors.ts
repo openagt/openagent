@@ -1,5 +1,5 @@
 import { homedir } from 'node:os'
-import { noreplyEmail, readTeam, teamPath, type TeamCaller } from '@openagt/hooks'
+import { noreplyEmail, readTeam, teamPath, type TeamCaller } from '@openagt/team'
 import { nodeGitRunner } from '@openagt/git-branches'
 
 /**
