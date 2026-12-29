@@ -14,6 +14,7 @@ export function fakeRun(given: Partial<RunContext> = {}): RunContext {
     id: 'run-1',
     prompt: '',
     options: {},
+    agent: { id: 'claude-code' },
     repos: [],
     projects: [],
     context: [],
@@ -21,6 +22,7 @@ export function fakeRun(given: Partial<RunContext> = {}): RunContext {
     facts: {},
     signal: new AbortController().signal,
     settings: memorySettings(),
+    plugins: fakePlugins(),
     ...given,
   }
 }

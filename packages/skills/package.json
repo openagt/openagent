@@ -22,6 +22,10 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./module": {
+      "types": "./dist/module.d.ts",
+      "default": "./dist/module.js"
+    },
     "./plugin": {
       "types": "./dist/plugin.d.ts",
       "default": "./dist/plugin.js"
@@ -44,6 +48,7 @@
     "@openagt/git-branches": "workspace:*",
     "@openagt/local-data": "workspace:*",
     "@openagt/plugins": "workspace:*",
+    "@openagt/sessions": "workspace:*",
     "yaml": "^2.5.0"
   },
   "devDependencies": {

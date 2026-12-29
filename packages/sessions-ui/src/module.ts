@@ -1,9 +1,8 @@
 import { cleanupRuns, codingAgents, detachResume, modelsOf, onRequestMoved, pauseRuns, projectFolders, readRows, resumePaused, runsAlive, sessionsOf, type spawnResume } from '@openagt/sessions'
-import { liftSkillRules, skillLink } from '@openagt/git-branches'
 import { sessionsHome } from '@openagt/local-data'
 import { defineModule, type ProjectRef, type Settings, type ProjectCleanup } from '@openagt/plugins'
 import type { AppContext, UiPlugin } from '@openagt/ui/plugin'
-import { skillsOf } from '@openagt/skills/plugin'
+import type { SessionPlugin } from '@openagt/sessions/plugin'
 import { attentionRuns } from './attention-runs.js'
 import { atWorkHere, projectsAtWork } from './at-work.js'
 import { lastActive } from './last-active.js'
@@ -77,14 +76,12 @@ async function runFolders(settings: Settings): Promise<string[]> {
 }
 
 /**
- * What sessions left in `project`, removed (`cleanupRuns`), and the rules that hid the links of the
- * skills the runs there got: whichever modules were on for them, every module's. Refused while a
- * run's process is alive there: nothing is removed.
+ * What sessions left in `project`, removed (`cleanupRuns`), then what each module left there for them
+ * (`projectCleaned`), whichever were on. Refused while a run's process is alive there: nothing is removed.
  */
 async function removeOwnFiles(project: ProjectRef, app: AppContext): Promise<ProjectCleanup> {
   const outcome = await cleanupRuns(project.dir)
   if (!outcome.ok) throw new Error(`a run is still working here (${outcome.runs.join(', ')}): stop it first`)
-  const given = await skillsOf(app.plugins, { project }, { every: true })
-  await liftSkillRules(project.dir, await Promise.all(given.map(skillLink)))
+  for (const module of app.plugins.modules as readonly Partial<SessionPlugin>[]) await module.sessions?.projectCleaned?.(project, app.plugins)
   return { removed: outcome.removed, kept: outcome.kept }
 }

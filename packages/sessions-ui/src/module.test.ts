@@ -12,7 +12,6 @@ import { acquireRunLock, releaseRunLock, runStderrPath } from '@openagt/sessions
 import { removeRepo, testRepo } from '@openagt/sessions/testing'
 import type { SessionPlugin } from '@openagt/sessions/plugin'
 import type { AppChange } from '@openagt/ui/plugin'
-import type { SkillArgs } from '@openagt/skills/plugin'
 import { fakeApp } from '@openagt/ui/testing'
 import sessionsUi from './module.js'
 
@@ -32,8 +31,8 @@ test('a project taken off the list with its files: the module removes what the f
   const removed = sessionsUi.ui.lifecycle!.projectRemoved!
   const project = { id: 'repo-1', dir: repo, name: 'repo' }
   const asked: unknown[] = []
-  // A plugin that is off: its skills' links may be there from when it was on.
-  const off = { name: 'browser', plugin: { scope: 'project' as const }, skills: { runSkills: (args: SkillArgs) => (asked.push(args), []) } }
+  // A plugin that is off: what it left for the sessions may be there from when it was on.
+  const off = defineModule<SessionPlugin>({ name: 'browser', plugin: { scope: 'project' }, sessions: { projectCleaned: async of => void asked.push(of, await exists(join(repo, '.agent-runner'))) } })
   const app = fakeApp({ plugins: createPlugins([{ module: off }], { store: memoryStore() }) })
   try {
     await ranOnce(repo, 'r1')
@@ -45,7 +44,7 @@ test('a project taken off the list with its files: the module removes what the f
 
     await releaseRunLock(repo, 'r2', process.pid)
     assert.deepEqual(await removed(project, app, { files: true }), { removed: ['.agent-runner/runs', '.agent-runner'], kept: [] })
-    assert.deepEqual(asked, [{ project }], "every module's skills are asked, a plugin's that is off too, for the rules hiding their links")
+    assert.deepEqual(asked, [project, false], "every module cleans up after them, a plugin that is off too, once the sessions' own is gone")
   } finally {
     await removeRepo(repo)
   }

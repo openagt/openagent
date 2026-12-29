@@ -1,5 +1,5 @@
 import { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV } from './names.js'
-import { isSkillName, type SkillsOptions } from '@openagt/skills'
+import { isSkillName, type SkillsOptions } from '../skills-options.js'
 import { DEFAULT_PROFILE, isProfileId, profileOf, type Profile } from '../profiles.js'
 import { MODULE_NAME, type Settings } from '@openagt/plugins'
 import { PROFILES } from '../profiles-setting.js'

@@ -8,8 +8,8 @@ import { join } from 'node:path'
 import { AgentExitError, FakeDriver, type FakeDriverSession, type Driver } from '@openagt/agent-driver'
 import { findRun } from '../record-store.js'
 import { worktreePath } from '@openagt/git-branches'
+import type { SessionPlugin } from '../plugin.js'
 import type { ModuleDefinition } from '@openagt/plugins'
-import type { SkillsPlugin } from '@openagt/skills/plugin'
 import { readLiveCard } from './live-card.js'
 import { lockHolder } from './run-lock.js'
 import { runCommand } from './run.js'
@@ -167,16 +167,15 @@ test('a fresh run is named while its checkout is made, not after its agent has s
           if (text.includes('Name this coding session')) askedToName()
         }),
     }
-    // The run's first step waits on its skills, asked of its modules before it: here, until the name
+    // The run's first step is a module's, and waits here until the name
     // was asked for, which only a run that asks first gets to before its checkout is made. A run
     // that asked after its agent started would never get there, and the wait gives up.
     let namedFirst = false
-    const slow: ModuleDefinition & SkillsPlugin = {
-      name: 'slow-skills',
-      skills: {
-        runSkills: async () => {
+    const slow: ModuleDefinition & SessionPlugin = {
+      name: 'slow',
+      sessions: {
+        start: async () => {
           namedFirst = await Promise.race([naming.then(() => true), new Promise<boolean>(resolve => setTimeout(() => resolve(false), 5_000))])
-          return []
         },
       },
     }

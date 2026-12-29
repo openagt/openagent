@@ -1,4 +1,4 @@
-import { isSkillName, installedPicksOf } from '@openagt/skills'
+import { isSkillName, installedPicksOf } from '../skills-options.js'
 import type { DataWrite } from '@openagt/local-data'
 import { contextPickOf, type AgentDriverOptions, type ContextPick, type RunOptions } from '../run-options.js'
 import { isProfileId } from '../profiles.js'

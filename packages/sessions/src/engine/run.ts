@@ -6,7 +6,6 @@ import type { ContextPick, RunOptions } from '../run-options.js'
 import type { RunFacts } from '../run-summary.js'
 import { type TeamCaller, personOf } from '@openagt/team'
 import { startingContext } from '../context-cap.js'
-import { skillsOf } from '@openagt/skills/plugin'
 import { findRun, readDiary } from '../record-store.js'
 import { appendInbox, attachments, attachmentsOf, promptLines, takeInbox, continuationPrompt, type PromptLine } from '@openagt/agent-driver'
 import { byField, byOf, type By } from '../by.js'
@@ -25,11 +24,10 @@ import { detailOf, effortOf, modelOf } from './session.js'
 import { parkForRestart, pausable } from './restart.js'
 
 /**
- * One run (#1774): one list of steps (`steps.ts`): the checkout from git-branches, the run's skills
- * linked into it (the ones its modules give it, `SkillsPlugin`, asked before its first step), the
+ * One run (#1774): one list of steps (`steps.ts`): the checkout from git-branches, the
  * agent's session with the prompt once and the agent's own loop to the end (`session.ts`), then
  * where the work went read back, the record saved and the checkout reclaimed. The plugins on for
- * the run have steps of their own in it (`SessionPlugin`): ask's question, the person told at its end. A
+ * the run have steps of their own in it (`SessionPlugin`): its skills linked, ask's question, the person told at its end. A
  * step that prepares the run and fails ends it failed, recorded with what went wrong; the steps that
  * finish it run whatever its end. This process records the run and reclaims
  * the checkout when the agent stops; a run that dies is caught by the sweep, which a scheduler
@@ -490,8 +488,6 @@ async function runLeg(given: Omit<Leg, 'killed'>, start: LegStart): Promise<RunR
     leg.here.logs = { projects: projectFolders(plugins.settings), ...leg.here.logs }
     const project = await projectOf(leg.repo, leg.here.git)
     const options = withPlugin(optionsOf(leg.mark, start.branch, start.profile), leg.mark.resumed?.plugin)
-    // The skills the modules on for this run give it, for the agent it is on: linked where it works.
-    const skills = await skillsOf(plugins, { ...(project ? { project } : {}), agent: leg.driver, options })
     const ctx: RunContext = {
       id: leg.id,
       ...(project ? { project } : {}),
@@ -499,6 +495,7 @@ async function runLeg(given: Omit<Leg, 'killed'>, start: LegStart): Promise<RunR
       prompt: leg.card.intent ?? leg.prompt,
       ...(leg.mark.for !== undefined ? { for: leg.mark.for } : {}),
       options,
+      agent: leg.driver,
       ...(start.resume ? { resume: start.resume } : {}),
       repos: [],
       projects: [],
@@ -507,9 +504,10 @@ async function runLeg(given: Omit<Leg, 'killed'>, start: LegStart): Promise<RunR
       facts: start.facts,
       signal: stop.signal,
       settings: plugins.settings,
+      plugins,
     }
     const on = (await plugins.on<SessionPlugin>(project, options)).map(module => ({ module, package: plugins.packageOf(module.name) }))
-    const { outcome, errors } = await runPipeline(stepsOf(leg, on, skills), ctx)
+    const { outcome, errors } = await runPipeline(stepsOf(leg, on), ctx)
     for (const { step, error } of errors) leg.here.log(`[agent-runner] could not ${step.name}: ${errorMessage(error)}`)
     // Paused: what its agent had not read waits for it, after the line that says OpenAgent restarted and what that cut off;
     // after the run's own prompt instead, when its agent never took it. Paused before its session began, the leg sent nothing it was given.

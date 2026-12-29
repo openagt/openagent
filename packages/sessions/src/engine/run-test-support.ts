@@ -3,15 +3,14 @@ import { rmSync } from 'node:fs'
 import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
 import { hostname, tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { pathToFileURL } from 'node:url'
 import { FakeDriver, promptSent, type FakeDriverSession, type AgentLogins, type DriverModel, type DriverReadiness, type Question, type RunAgent, type RunAgentOptions, type RunAgentReadyOptions, type Driver, type DriverSession, type DriverStartOptions } from '@openagt/agent-driver'
 import { createPlugins, defineModule, type DistributionEntry, type ModuleDefinition } from '@openagt/plugins'
 import { fakePlugins } from '@openagt/plugins/testing'
 import type { PullRequest } from '../pull-request.js'
 import type { GitRunner } from '@openagt/git'
-import type { SessionPlugin } from '../plugin.js'
+import { linkSkillsInFolder, relinkCheckout, worksInFolder, worktreePath } from '@openagt/git-branches'
+import type { RunContext, SessionPlugin } from '../plugin.js'
 import type { RunDeps } from './leg.js'
-import type { SkillsPlugin } from '@openagt/skills/plugin'
 import { sessionsWith } from './module.js'
 import { git } from './test-repo.js'
 import { EMPTY_KEPT_MS, sweep } from './sweep.js'
@@ -162,6 +161,18 @@ function gitHostModule(gitHost: GitHost, at?: GitHostAccounts): ModuleDefinition
 }
 
 /**
+ * Links the skill `name`, in the folder `dir`, where the session works, as `@openagt/skills` does a module's: it builds on this package.
+ */
+export function linking(name: string, dir: string): (ctx: RunContext) => Promise<void> {
+  return async ({ id, project, workspace, options }) => {
+    const skills = [{ name, dir }]
+    if (!project) await linkSkillsInFolder(workspace!, skills)
+    else if (worksInFolder(options)) await linkSkillsInFolder(worktreePath(project.dir, id), skills, undefined, workspace)
+    else await relinkCheckout(project.dir, workspace!, { skills })
+  }
+}
+
+/**
  * The plugins every test's run goes through, on as OpenAgent's distribution starts them: logs and
  * ask as a run has them, their skills and ask's step, which reads {@link QUESTION}. Stand-ins of the
  * tests' own, by the same names, since the real ones build on this package.
@@ -169,21 +180,23 @@ function gitHostModule(gitHost: GitHost, at?: GitHostAccounts): ModuleDefinition
 const PLUGINS: DistributionEntry[] = await (async () => {
   const skills = await mkdtemp(join(tmpdir(), 'agent-driver-plugin-skills-'))
   process.once('exit', () => rmSync(skills, { recursive: true, force: true }))
-  const skill = async (name: string): Promise<URL> => {
+  const skill = async (name: string): Promise<string> => {
     const dir = join(skills, name)
     await mkdir(dir)
     await writeFile(join(dir, 'SKILL.md'), `---\nname: ${name}\ndescription: The ${name} plugin's skill, as a run gets it.\n---\n`)
-    return pathToFileURL(`${dir}/`)
+    return dir
   }
   const [logs, ask] = [await skill('logs'), await skill('ask')]
   return [
-    { module: defineModule<SkillsPlugin>({ name: 'logs', plugin: { scope: 'project' }, skills: { runSkills: () => [{ name: 'logs', dir: logs }] } }), on: true },
+    { module: defineModule<SessionPlugin>({ name: 'logs', plugin: { scope: 'project' }, sessions: { afterFolder: linking('logs', logs) } }), on: true },
     {
-      module: defineModule<SessionPlugin & SkillsPlugin>({
+      module: defineModule<SessionPlugin>({
         name: 'ask',
         plugin: { scope: 'project' },
-        skills: { runSkills: ({ agent }) => (agent?.ownQuestionTool ? [] : [{ name: 'ask', dir: ask }]) },
-        sessions: { beforeAgent: ctx => void (ctx.asking = { questionIn: text => (text.includes(QUESTION.trim()) ? SHIP_IT : undefined) }) },
+        sessions: {
+          afterFolder: linking('ask', ask),
+          beforeAgent: ctx => void (ctx.asking = { questionIn: text => (text.includes(QUESTION.trim()) ? SHIP_IT : undefined) }),
+        },
       }),
       on: true,
     },
