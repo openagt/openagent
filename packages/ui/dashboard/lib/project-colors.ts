@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
-import { projectColorOf, projectColorsOf } from '@openagt/projects/browser'
-import type { ProjectColor } from '@openagt/projects'
+import { projectColorOf, projectColorsOf } from '@openagt/plugins/browser'
+import type { ProjectColor } from '@openagt/plugins'
 import { useProjects } from './shell-projects.js'
 
 // The colour a project's mark is drawn on, the same in the rail, the box's button, its menu and

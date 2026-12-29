@@ -1,6 +1,5 @@
 import { callerEnv, readTeam, teammateOf, teamPath, type TeamCaller } from '@openagt/team'
-import { defineModule, OPENAGENT_DIR } from '@openagt/plugins'
-import { PROJECTS } from '@openagt/projects'
+import { defineModule, OPENAGENT_DIR, PROJECTS } from '@openagt/plugins'
 import { sessionsHome } from '@openagt/local-data'
 import type { AppContext, AppLifecycle, UiPlugin } from '@openagt/ui/plugin'
 import type { RunContext, SessionPlugin } from '@openagt/sessions/plugin'

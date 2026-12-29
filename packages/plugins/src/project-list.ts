@@ -1,8 +1,8 @@
 import { addressOfRemote } from '@openagt/git'
-import { defineSetting } from '@openagt/plugins'
-import { PROJECT_COLORS, PROJECT_DESCRIPTION_MAX, PROJECT_LABEL_MAX, PROJECT_LOGO_MAX, PROJECT_REPOS_MAX, type ProjectColor } from './look.js'
+import { defineSetting } from './settings.js'
+import { PROJECT_COLORS, PROJECT_DESCRIPTION_MAX, PROJECT_LABEL_MAX, PROJECT_LOGO_MAX, PROJECT_REPOS_MAX, type ProjectColor } from './project-look.js'
 
-/** One project on this computer's list, as `projects` keeps it. */
+/** One project on this computer's list, as {@link PROJECTS} keeps it. */
 export interface ProjectRecord {
   /** Stable, URL-safe, made from its folder's path: what every address and read names it by. */
   id: string

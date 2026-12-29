@@ -1,4 +1,4 @@
-import { projectId } from '@openagt/projects'
+import { projectId } from '@openagt/plugins'
 import { projectUrl } from './comment.js'
 
 /**

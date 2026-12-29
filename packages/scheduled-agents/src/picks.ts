@@ -1,5 +1,4 @@
-import { projectId } from '@openagt/projects'
-import type { Settings } from '@openagt/plugins'
+import { projectId, type Settings } from '@openagt/plugins'
 import { SCHEDULED_COMMANDS } from './commands-setting.js'
 import type { ScheduledCommands, SwitchedOnBy } from './scheduled-commands.js'
 import type { PacePick } from './pace.js'

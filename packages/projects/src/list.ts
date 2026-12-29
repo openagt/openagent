@@ -1,13 +1,25 @@
 import { isAbsolute, resolve } from 'node:path'
 import { stat } from 'node:fs/promises'
-import { projectId } from './project-id.js'
-import { defineSetting, type ProjectRef, type Settings } from '@openagt/plugins'
-import { isProjectColor, isProjectLogo, projectDescriptionOf, projectLabelOf, PROJECTS, type ProjectRecord } from './record.js'
-import { PROJECT_DESCRIPTION_MAX, PROJECT_LABEL_MAX, PROJECT_LOGO_MAX, PROJECT_REPOS_MAX, type ProjectColor } from './look.js'
-import { projectNameOf, repositoryAddress, typedRepository } from '@openagt/git'
+import {
+  defineSetting,
+  isProjectColor,
+  isProjectLogo,
+  PROJECT_DESCRIPTION_MAX,
+  PROJECT_LABEL_MAX,
+  PROJECT_LOGO_MAX,
+  PROJECT_REPOS_MAX,
+  projectDescriptionOf,
+  projectId,
+  projectLabelOf,
+  PROJECTS,
+  type ProjectColor,
+  type ProjectRecord,
+  type Settings,
+} from '@openagt/plugins'
+import { typedRepository } from '@openagt/git'
 
-// The list of projects on this computer (#390, #2394): the PROJECTS setting, which only
-// this module writes and the shell reads, for its sidebar, its routes and every read that
+// The list of projects on this computer (#390, #2394): the PROJECTS setting of
+// `@openagt/plugins`, which only this package writes and the shell reads, for its sidebar, its routes and every read that
 // finds a project's folder by its id. Each write reads the list as the store has it then, so a
 // project added while another is removed keeps both changes.
 
@@ -152,10 +164,4 @@ export function removeRepoFolder(settings: Settings, folder: string): Promise<vo
 /** Whether `path` is a folder on this computer. */
 export async function isFolder(path: string): Promise<boolean> {
   return stat(path).then(s => s.isDirectory(), () => false)
-}
-
-/** The project at `dir`, as a module is given it: its name and its repository's address read off its clone. */
-export async function projectRefAt(id: string, dir: string): Promise<ProjectRef> {
-  const remote = await repositoryAddress(dir)
-  return { id, name: await projectNameOf(dir), dir, ...(remote !== undefined ? { remote } : {}) }
 }

@@ -1,8 +1,7 @@
 // `@openagt/ui/plugin`: what a plugin gives the dashboard and the `openagent` command (#3194). Types only,
 // so a plugin's module loads nothing of ui.
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import type { Plugins, ProjectRef, RunPlugins, Settings } from '@openagt/plugins'
-import type { ProjectCleanup, ProjectRemoval } from '@openagt/projects'
+import type { Plugins, ProjectRef, RunPlugins, Settings, ProjectCleanup, ProjectRemoval, ProjectsLifecycle, GivenFolder } from '@openagt/plugins'
 
 /**
  * What a plugin gives ui (#3220): `defineModule<UiPlugin>({ ..., ui: { attention } })`. The dashboard calls
@@ -28,6 +27,8 @@ export interface UiPlugin {
     routes?: readonly AppRoute[]
     /** The words it adds to the `openagent` command. */
     commands?: readonly CliCommand[]
+    /** Makes the folder `openagent` was typed in a project. */
+    folderGiven?: AppFolderGiven
     /** Its part in `openagent --uninstall`. */
     uninstall?: AppUninstall
   }
@@ -98,6 +99,13 @@ export interface AppLifecycle {
    */
   projectRemoved?(project: ProjectRef, app: AppContext, removal: ProjectRemoval): void | ProjectCleanup | Promise<void | ProjectCleanup>
 }
+
+/**
+ * The folder `openagent` was typed in, by its absolute path, made a project: the project, and whether it was added
+ * just now, which `lifecycle` tells the modules of. None when there is no project to make of it, such as outside a
+ * repository. The first module on that answers one is taken. Throwing says why, in words, in the terminal.
+ */
+export type AppFolderGiven = (folder: string, lifecycle: ProjectsLifecycle, app: AppContext) => GivenFolder | undefined | Promise<GivenFolder | undefined>
 
 /**
  * An address the app answers on its computer, beside the calls of a module's server part: what its

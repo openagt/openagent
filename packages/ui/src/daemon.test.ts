@@ -1,11 +1,10 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
-import { execFileSync } from 'node:child_process'
 import { test } from 'node:test'
 import { mkdtemp, writeFile, rm, mkdir, readdir, realpath } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { createPlugins, defineModule, OPENAGENT_DIR } from '@openagt/plugins'
+import { createPlugins, defineModule, OPENAGENT_DIR, projectId } from '@openagt/plugins'
 import { createApp } from './app.js'
 import type { AppContext, UiPlugin } from './plugin.js'
 import { FRESH_WAIT_MS, forgetKept, keptRead } from './dashboard/kept-reads.js'
@@ -39,7 +38,7 @@ async function startDaemon(opts: RunDaemonOptions): Promise<{ done: Promise<unkn
   return { done, state: await listening }
 }
 import { listProjects } from './distribution-app.js'
-import { projectId } from '@openagt/projects'
+import { listTestProject } from './test-projects.js'
 
 const sleep = (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms))
 
@@ -212,7 +211,7 @@ test('the dashboard adds no folder by itself, not even its own start folder, so 
   }
 })
 
-test('the repository the caller starts in is added once the dashboard listens, by the module that keeps the list of projects; started again inside it, it is the project already there; outside a repository there is none', async () => {
+test('the folder the caller starts in is made a project once the dashboard listens, by the module that keeps the list of projects; started again inside it, it is the project already there; a folder the module makes no project of is none', async () => {
   const folder = await realpath(await mkdtemp(join(tmpdir(), 'openagent-daemon-add-')))
   const cfg = await realpath(await mkdtemp(join(tmpdir(), 'openagent-daemon-add-cfg-')))
   const own = { XDG_CONFIG_HOME: cfg }
@@ -221,12 +220,24 @@ test('the repository the caller starts in is added once the dashboard listens, b
   // The daemon reads the list through the distribution handed down: its environment has it.
   const env = { ...process.env }
   await mkdir(join(folder, 'src'))
-  execFileSync('git', ['init', '-q'], { cwd: folder })
   const outside = await realpath(await mkdtemp(join(tmpdir(), 'openagent-daemon-outside-')))
   const told: ({ id: string; path: string; added: boolean; address: string } | undefined)[] = []
   // The modules are told of the project added (`ui.lifecycle`): a scheduler starts with it.
   const added: string[] = []
-  const app = createApp(createPlugins([{ module: defineModule<UiPlugin>({ name: 'fake-module', ui: { lifecycle: { projectAdded: project => void added.push(project.dir) } } }) }]))
+  const keepsTheList = defineModule<UiPlugin>({
+    name: 'keeps-the-list',
+    ui: {
+      async folderGiven(typed, lifecycle) {
+        if (!typed.startsWith(folder)) return undefined
+        const isNew = (await listProjects()).length === 0
+        const { id, path } = await listTestProject(folder)
+        const project = { id, name: 'app', dir: path }
+        if (isNew) await lifecycle.added(project)
+        return { project, added: isNew }
+      },
+    },
+  })
+  const app = createApp(createPlugins([{ module: defineModule<UiPlugin>({ name: 'fake-module', ui: { lifecycle: { projectAdded: project => void added.push(project.dir) } } }) }, { module: keepsTheList }]))
   try {
     // Aborted as soon as it listens: the add comes before the daemon waits, so it has run once it is done.
     for (const project of [folder, join(folder, 'src'), outside]) {

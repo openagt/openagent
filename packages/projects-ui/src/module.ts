@@ -1,5 +1,5 @@
-import { defineModule } from '@openagt/plugins'
-import { PROJECTS } from '@openagt/projects'
+import { defineModule, PROJECTS } from '@openagt/plugins'
+import { givenFolder } from '@openagt/projects'
 import type { UiPlugin } from '@openagt/ui/plugin'
 import { noProjectYet } from './attention.js'
 import { notActivated } from './not-activated.js'
@@ -13,6 +13,7 @@ export default defineModule<UiPlugin>({
   name: 'projects-ui',
   for: 'computer',
   ui: {
+    folderGiven: (folder, lifecycle, { settings }) => givenFolder({ settings, lifecycle }, folder),
     // About this computer, asked with no project: a project's own pages have one already. Asked
     // with one, whether its folder is still made ready for OpenAgent.
     attention: async ({ project }, app) => (project === undefined ? noProjectYet((await app.settings.get(PROJECTS)).length) : notActivated(project)),

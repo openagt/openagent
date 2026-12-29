@@ -1,10 +1,8 @@
 import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { folderName, type GitBranchesFacts, type SessionProject } from '@openagt/git-branches'
-import { PROJECTS } from './record.js'
-import type { ProjectRef, Settings } from '@openagt/plugins'
+import { PROJECTS, type ProjectRef, type Settings, projectLabels } from '@openagt/plugins'
 import { projectNameOf, repositoryAddress, nodeGitRunner, type GitRunner } from '@openagt/git'
-import { projectLabels } from './project-labels.js'
 
 // projects' part of a run, which sessions calls: the project's repository is there before anything is
 // made of it, the agent is told where the copies of the run's repos are, and a session with no project may

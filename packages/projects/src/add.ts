@@ -1,9 +1,7 @@
 import { resolve, sep } from 'node:path'
 import { installProject } from './install.js'
-import { PROJECTS } from './record.js'
-import type { ProjectRef, Settings } from '@openagt/plugins'
-import type { ProjectsLifecycle } from './lifecycle.js'
-import { isFolder, listProject, projectRefAt } from './list.js'
+import { PROJECTS, type GivenFolder, type Settings, type ProjectsLifecycle, projectRefAt } from '@openagt/plugins'
+import { isFolder, listProject } from './list.js'
 import { repositoryOf } from './repository-of.js'
 import { notAProject } from './not-a-project.js'
 
@@ -34,12 +32,6 @@ export async function addFolder(ctx: AddContext, path: string): Promise<AddResul
   const listed = await listProject(ctx.settings, abs, new Date().toISOString())
   if (listed.added) await ctx.lifecycle.added(await projectRefAt(listed.record.id, abs))
   return { ok: true, path: listed.record.path }
-}
-
-/** A project, and whether it was added to the list just now. */
-export interface GivenFolder {
-  project: ProjectRef
-  added: boolean
 }
 
 /**

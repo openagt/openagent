@@ -1,5 +1,4 @@
-import { PROJECTS } from '@openagt/projects'
-import type { Settings } from '@openagt/plugins'
+import { PROJECTS, type Settings } from '@openagt/plugins'
 import type { AppRoute } from '@openagt/ui/plugin'
 import { isRunId, pageStream, sessionsOf, type RunRef } from '@openagt/sessions'
 import { EVENTS_ROUTE, STILL_EVERY_MS } from './events-address.js'

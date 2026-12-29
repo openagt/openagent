@@ -1,5 +1,4 @@
-import { givenFolder, type CleanupReport, type GivenFolder, type ProjectRemoval, type ProjectsLifecycle } from '@openagt/projects'
-import type { Plugins, ModuleDefinition, ProjectRef } from '@openagt/plugins'
+import type { CleanupReport, GivenFolder, ProjectRemoval, ProjectsLifecycle, Plugins, ModuleDefinition, ProjectRef } from '@openagt/plugins'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { somethingChanged } from './dashboard/kept-reads.js'
 import type { AppChange, AppContext, AppRoute, AppStopping, AttentionArgs, AttentionItem, AttentionRun, AppWatch, UiPlugin } from './plugin.js'
@@ -80,7 +79,10 @@ export interface App {
    * Switch a plugin: its Enabled row ({@link Plugins.setEnabled}), its work, and the modules on there told that it came on.
    */
   switchPlugin(name: string, on: boolean, project?: ProjectRef): Promise<void>
-  /** The folder `openagent` was typed in, made a project (`givenFolder`): the modules on in it are told when it was added just now. */
+  /**
+   * The folder `openagent` was typed in, made a project by the first module on that takes it (`AppFolderGiven`);
+   * none when no module does. One that fails rejects: the command says why.
+   */
   folderGiven(folder: string): Promise<GivenFolder | undefined>
   /** What the module that keeps the list of projects tells the others through. */
   readonly lifecycle: ProjectsLifecycle
@@ -321,7 +323,13 @@ export function createApp(plugins: Plugins, opts: AppOptions = {}): App {
       for (const module of [...live.keys()].reverse()) await stopOne(module, how)
     },
     switchPlugin,
-    folderGiven: folder => givenFolder({ settings, lifecycle }, folder),
+    async folderGiven(folder) {
+      for (const module of await plugins.on<UiPlugin>()) {
+        const given = await module.ui?.folderGiven?.(folder, lifecycle, contextOf(module))
+        if (given !== undefined) return given
+      }
+      return undefined
+    },
     lifecycle,
   }
 }

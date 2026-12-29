@@ -1,9 +1,8 @@
 import { projectRoot } from '@openagt/git-branches'
 import { agentsAssigned, type AssignedAgents } from '@openagt/github/plugin'
-import type { Plugins, ProjectRef } from '@openagt/plugins'
+import { type Plugins, type ProjectRef, projectId } from '@openagt/plugins'
 import { projectNameOf, repositoryAddress, type GitRunner } from '@openagt/git'
 import { dataScopeAt, dataDir } from '@openagt/local-data'
-import { projectId } from '@openagt/projects'
 import { holdingRun } from './holding-run.js'
 
 /** How {@link assignedAtWork} learns whether an agent is at work: a test gives its own. */

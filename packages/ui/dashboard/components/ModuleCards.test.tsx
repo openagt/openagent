@@ -3,7 +3,7 @@ import { cleanup, render, renderHook, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import type { ProjectSummary } from '../../src/index.js'
 import { ModulesContext, mountedOf, type MountedView } from '../lib/use-modules.js'
-import { projectLabels } from '@openagt/projects/browser'
+import { projectLabels } from '@openagt/plugins/browser'
 import { ProjectLabelsContext } from '../lib/project-labels.js'
 import { OverviewNotices, useModuleCards } from './ModuleCards.js'
 

@@ -9,7 +9,7 @@ import { createInterface } from 'node:readline'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { foldersOf } from '@openagt/local-data'
-import { projectId } from '@openagt/projects'
+import { projectId } from '@openagt/plugins'
 import type { Status } from '@openagt/scheduled-agents'
 import { makeFixtureRepo } from './fixture.js'
 
@@ -48,7 +48,8 @@ test('OpenAgent runs any collection of modules, with those they depend on (#3284
       return answer.output
     }
     const id = projectId(shop)
-    await callPart('@openagt/projects-ui', 'addProject', null, { path: shop })
+    // `openagent` typed in the folder while it runs already: the projects module puts it on the list.
+    assert.deepEqual((await call<{ project?: unknown }>('sendStartedAgain', shop)).project, { ok: true, id, path: shop, added: true, address: 'shop' })
     assert.deepEqual(await call('sendSwitchPlugin', 'github-auto-reply', true, id), { ok: true })
     const modules = await call<{ package: string; projects: string[]; computer?: true }[]>('onModules')
     assert.deepEqual(modules.map(module => [module.package, module.computer === true ? 'computer' : module.projects]), [

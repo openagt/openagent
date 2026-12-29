@@ -1,7 +1,7 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { PROJECT_COLORS, projectColorOf, projectColorsOf } from './look.js'
+import { PROJECT_COLORS, projectColorOf, projectColorsOf } from './project-look.js'
 
 test('projects with no colour of their own get one no other project has, the first ones keeping theirs as more are added', () => {
   const projects = Array.from({ length: 8 }, (_, at) => ({ id: `p${at}` }))
