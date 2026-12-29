@@ -2,9 +2,8 @@ import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import type { RunQuestion } from '@openagt/sessions'
-import type { AttentionItem, WaitingRun } from '@openagt/ui/plugin'
 import { fakeApp } from '@openagt/ui/testing'
-import { fakeRun } from '@openagt/sessions/testing'
+import { fakeRun, pluginsWithSessions, runSummary } from '@openagt/sessions/testing'
 import ask, { NEEDS_ANSWER, PERSON_ANSWERS } from './module.js'
 
 // The module: its skill, for an agent with no question tool of its own; its step, which has a run
@@ -38,17 +37,33 @@ test("its step tells the agent a person answers it: its own program's \"non-inte
   assert.match(PERSON_ANSWERS, /When you need them to do something \(log in, approve, enter a code\), ask it as a question, never only in a message/)
 })
 
-test('a run waiting on a question needs an answer: one item per run, by the question it asks now', async () => {
+test('a run waiting on a question needs an answer: one item per run, by the question it asks now, the newest first; those read only where what waits is asked for', async () => {
   const attention = ask.ui.attention!
-  const runs: WaitingRun[] = [
-    { id: 'run-1', name: 'Pick a database', endedAt: '2026-11-19T10:00:01.000Z', questions: [{ ...QUESTION, id: 'early', title: 'Earlier?' }, QUESTION] },
-    { id: 'run-2', questions: [QUESTION] },
-    { id: 'run-3', questions: [] },
-  ]
-  const items: AttentionItem[] = await attention({ waiting: async () => runs }, fakeApp())
-  assert.deepEqual(items, [
+  const read: string[] = []
+  const questions: Record<string, RunQuestion[]> = { 'run-1': [{ ...QUESTION, id: 'early', title: 'Earlier?' }, QUESTION], 'run-2': [QUESTION], 'run-3': [] }
+  const app = fakeApp({
+    plugins: pluginsWithSessions({
+      list: async () => [
+        runSummary({ id: 'run-1', status: 'waiting', title: 'Pick a database', startedAt: '2026-11-19T09:00:00.000Z', endedAt: '2026-11-19T10:00:01.000Z' }),
+        runSummary({ id: 'run-2', status: 'waiting', startedAt: '2026-11-19T09:30:00.000Z', endedAt: '2026-11-19T09:40:00.000Z' }),
+        runSummary({ id: 'run-3', status: 'waiting' }),
+        runSummary({ id: 'its log is gone', status: 'waiting' }),
+        runSummary({ id: 'works', status: 'working' }),
+      ],
+      questions: async ({ id }) => (read.push(id), questions[id] ?? Promise.reject(new Error('no log'))),
+    }),
+  })
+  assert.deepEqual(await attention({ waiting: true }, app), [
+    { kind: 'waiting', scope: 'run', run: 'run-2', id: `run-2:${QUESTION.id}`, words: NEEDS_ANSWER, title: 'run-2', detail: 'Which database?', mark: 'question', since: '2026-11-19T09:40:00.000Z' },
     { kind: 'waiting', scope: 'run', run: 'run-1', id: `run-1:${QUESTION.id}`, words: NEEDS_ANSWER, title: 'Pick a database', detail: 'Which database?', mark: 'question', since: '2026-11-19T10:00:01.000Z' },
-    { kind: 'waiting', scope: 'run', run: 'run-2', id: `run-2:${QUESTION.id}`, words: NEEDS_ANSWER, title: 'run-2', detail: 'Which database?', mark: 'question' },
   ])
-  assert.deepEqual(await attention({}, fakeApp()), [], 'nothing waits where no run is asked about')
+  assert.equal(read.includes('works'), false, "only the waiting runs' questions are read")
+  read.length = 0
+  assert.deepEqual(await attention({}, app), [])
+  assert.deepEqual(read, [])
+})
+
+test('runs that cannot be read are no runs that wait: it fails', async () => {
+  const app = fakeApp({ plugins: pluginsWithSessions({ list: async () => Promise.reject(new Error('disk gone')) }) })
+  await assert.rejects(async () => ask.ui.attention!({ waiting: true }, app), /disk gone/)
 })

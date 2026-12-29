@@ -4,7 +4,7 @@ import { atWorkHere, type ActiveAgent } from './at-work.js'
 import { agentsHere, type ModuleAgent, type ModuleAgentsWanted } from './module-agents.js'
 import { callerEnv } from '@openagt/team'
 import { sessionsHome } from '@openagt/local-data'
-import { projectSessions, readRows, sessionRow, sessionsOf, type AgentMeta, NAME_RUNS, defaultFirst, codingAgents, modelsAccountOf, modelsOf, accountRotation, addingAll, listing, takeReading, usageNow, loginWiring, readPersonal, limitStopOf, agentDefaults, scanProcesses, leftRunning as leftRunningHere, stopLeft, isRunId, type ProfileOptions, type RunOptions, type CallDetail, type LogWindow, type AgentModels, type ModelsAccount, type LimitStop, type AgentDefaults, type SeenProcess, type LeftRead, type LeftRun, type RunPlace } from '@openagt/sessions'
+import { projectSessions, metaOf, sessionRow, sessionsOf, type AgentMeta, NAME_RUNS, defaultFirst, codingAgents, modelsAccountOf, modelsOf, accountRotation, addingAll, listing, takeReading, usageNow, loginWiring, readPersonal, limitStopOf, agentDefaults, scanProcesses, leftRunning as leftRunningHere, stopLeft, isRunId, type ProfileOptions, type RunOptions, type CallDetail, type LogWindow, type AgentModels, type ModelsAccount, type LimitStop, type AgentDefaults, type SeenProcess, type LeftRead, type LeftRun, type RunPlace } from '@openagt/sessions'
 import { ROOM_AGAIN_PROMPT } from '@openagt/sessions/browser'
 import { deleteSession, messageSession, sendMessageNow, stopSession, stopSessionTask, withdrawMessage, type Done, type SessionMessage } from './acts.js'
 import { readDocs, type WorkspaceDoc } from './docs.js'
@@ -198,7 +198,7 @@ export type { ModuleAgent } from './module-agents.js'
 export const listed = read((host: RpcHost, input: ModuleAgentsWanted): Promise<ModuleAgent[]> => agentsHere(host, Array.isArray(input.ids) ? { ids: input.ids } : {}))
 
 /** What started or ended lately in every project: `activity`. */
-export const activity = read(async (host: RpcComputerHost, _input: object): Promise<ActivityRead> => buildActivity(await host.projects().catch(() => []), { readAgents: project => readRows(sessionsOf(host.plugins), project) }))
+export const activity = read(async (host: RpcComputerHost, _input: object): Promise<ActivityRead> => buildActivity(await host.projects().catch(() => []), { readAgents: async project => (await sessionsOf(host.plugins).list(project)).map(metaOf) }))
 
 /** The sessions at work on this computer, in every project and in none, the most recently updated first: `atWork`. */
 export const atWork = read((host: RpcComputerHost, _input: object): Promise<ActiveAgent[]> => atWorkHere(host))

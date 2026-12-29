@@ -1,5 +1,6 @@
 import { defineModule } from '@openagt/plugins'
 import type { AppAttention, AttentionItem, UiPlugin } from '@openagt/ui/plugin'
+import { metaOf, runName, sessionsOf } from '@openagt/sessions'
 import type { RunContext, SessionPlugin } from '@openagt/sessions/plugin'
 import type { SkillsPlugin } from '@openagt/skills/plugin'
 import { parseQuestion } from './question.js'
@@ -33,27 +34,36 @@ function asks(ctx: RunContext): void {
   ctx.context.push({ text: PERSON_ANSWERS })
 }
 
-/** What waits on the person in the project: each run waiting on a question, by the one it asks now. */
-const needsAnswer: AppAttention = async ({ waiting }) => {
+/**
+ * What waits on the person in the project, or in the sessions with none: each run waiting on a
+ * question, by the one it asks now, the newest run first. A run whose questions cannot be read waits
+ * on none it can be asked; runs that cannot be read fail it, so nobody takes them for waiting on nothing.
+ */
+const needsAnswer: AppAttention = async ({ project, waiting }, { plugins }) => {
   if (!waiting) return []
-  return (await waiting()).flatMap((run): AttentionItem[] => {
-    const question = run.questions.at(-1)
-    if (!question) return []
-    return [
-      {
-        kind: 'waiting',
-        scope: 'run',
-        run: run.id,
-        // A question's id is the time it was asked, which another run's question can share.
-        id: `${run.id}:${question.id}`,
-        words: NEEDS_ANSWER,
-        title: run.name ?? run.id,
-        detail: question.title,
-        mark: 'question',
-        ...(run.endedAt !== undefined ? { since: run.endedAt } : {}),
-      },
-    ]
-  })
+  const sessions = sessionsOf(plugins)
+  const runs = (await sessions.list(project)).map(metaOf).filter(run => run.status === 'waiting').sort((a, b) => b.startedAt.localeCompare(a.startedAt))
+  const items = await Promise.all(
+    runs.map(async (run): Promise<AttentionItem[]> => {
+      const question = (await sessions.questions({ id: run.id, ...(project ? { project } : {}) }).catch(() => [])).at(-1)
+      if (!question) return []
+      return [
+        {
+          kind: 'waiting',
+          scope: 'run',
+          run: run.id,
+          // A question's id is the time it was asked, which another run's question can share.
+          id: `${run.id}:${question.id}`,
+          words: NEEDS_ANSWER,
+          title: runName({ title: run.title, prompt: run.intent }, run.branch) ?? run.id,
+          detail: question.title,
+          mark: 'question',
+          since: run.updatedAt,
+        },
+      ]
+    }),
+  )
+  return items.flat()
 }
 
 export default defineModule<SessionPlugin & SkillsPlugin & UiPlugin>({
