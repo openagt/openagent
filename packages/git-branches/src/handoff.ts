@@ -1,14 +1,13 @@
 import { readdir, stat } from 'node:fs/promises'
 import { hostname } from 'node:os'
 import { join } from 'node:path'
-import { nodeGitRunner, spellingOfRemote, type GitRunner } from '@openagt/git'
+import { nodeGitRunner, spellingOfRemote, type GitRunner, parsePorcelain, currentBranch } from '@openagt/git'
 import type { GitBranchesFacts } from './run-options.js'
 import { sessionsHome } from '@openagt/local-data'
 import { sessionFolder } from './sessions.js'
-import { parsePorcelain, readBranchStates } from './branch-state.js'
+import { readBranchStates } from './branch-state.js'
 import { copyStart } from './session-folder.js'
 import { isCopyName } from './repo-names.js'
-import { currentBranch } from './worktree.js'
 import { changedInFolder } from './in-folder.js'
 
 // What a finished session produced (#799), as its branch holds it: the commits, the files, where

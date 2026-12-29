@@ -1,8 +1,6 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { createPlugins, type PluginError } from '@openagt/plugins'
-import { memoryStore } from '@openagt/local-data/testing'
 import { gitAccountsOf, type AccountAccess, type GitAccounts } from './plugin.js'
 
 // OpenAgent's accounts at the git hosts, as the modules that keep some answer together: the first that
@@ -11,9 +9,8 @@ import { gitAccountsOf, type AccountAccess, type GitAccounts } from './plugin.js
 /** The accounts of these modules as one, in this order, and what was said of the ones that threw. */
 function accountsOf(modules: Record<string, AccountAccess>): { accounts: GitAccounts; said: string[] } {
   const said: string[] = []
-  const entries = Object.entries(modules).map(([name, accounts]) => ({ module: { name, 'git-branches': { accounts } } }))
-  const onError = ({ module, call, error }: PluginError) => void said.push(`${module} ${call}: ${(error as Error).message}`)
-  return { accounts: gitAccountsOf(createPlugins(entries, { store: memoryStore(), onError })), said }
+  const on = async () => Object.entries(modules).map(([name, accounts]) => ({ name, git: { accounts } }))
+  return { accounts: gitAccountsOf({ on, report: (module, call, error) => void said.push(`${module} ${call}: ${(error as Error).message}`) }), said }
 }
 
 const locked = async (): Promise<never> => Promise.reject(new Error('the keychain is locked'))
@@ -27,7 +24,7 @@ test('git reaches a remote as the first module with an account for it says; one 
   assert.deepEqual(await accounts.git('https://github.com/o/r'), { env: { GH_CONFIG_DIR: '/accounts/a' } })
   assert.deepEqual(await accounts.git('https://gitlab.com/o/r'), { env: { GIT_ASKPASS: 'gitlab' } })
   assert.equal(await accounts.git('https://example.com/o/r'), undefined)
-  assert.deepEqual(said, ['broken git-branches.accounts: the keychain is locked', 'broken git-branches.accounts: the keychain is locked'])
+  assert.deepEqual(said, ['broken git.accounts: the keychain is locked', 'broken git.accounts: the keychain is locked'])
 })
 
 test("the accounts at every host are listed together, without those of a module that throws", async () => {
@@ -38,7 +35,7 @@ test("the accounts at every host are listed together, without those of a module 
     github: { hosts: async () => [{ host: 'github.com', logins: ['octo-agent'] }] },
   })
   assert.deepEqual(await accounts.hosts(), [{ host: 'gitlab.com', logins: [] }, { host: 'github.com', logins: ['octo-agent'] }])
-  assert.deepEqual(said, ['broken git-branches.accounts: the keychain is locked'])
+  assert.deepEqual(said, ['broken git.accounts: the keychain is locked'])
 })
 
 test("a session's account is the first module answering for its repository's; a session with no project takes the first given, else the first refusal", async () => {

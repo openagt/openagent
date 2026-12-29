@@ -1,5 +1,6 @@
 import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
+import type { GitPlugin, HostAccounts } from '@openagt/git/plugin'
 import { test } from 'node:test'
 import { spawn } from 'node:child_process'
 import { mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises'
@@ -8,7 +9,7 @@ import { join } from 'node:path'
 import { logCardFile, appendInbox, takeInbox, type InboxLine, type DriverReadiness, type RunAgent } from '@openagt/agent-driver'
 import { patchRun, readDiary } from '../record-store.js'
 import { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV } from './names.js'
-import { publishedBase, sessionFolder, worktreePath } from '@openagt/git-branches'
+import { sessionFolder, worktreePath } from '@openagt/git-branches'
 import { sessionsHome } from '@openagt/local-data'
 import { PROFILES } from '../profiles-setting.js'
 import type { Plugins, ProjectRef } from '@openagt/plugins'
@@ -23,7 +24,7 @@ import { NAME_FILE_ENV } from './title.js'
 import { git, removeRepo, testRepo } from './test-repo.js'
 import { NOW, testAgent } from './run-test-support.js'
 import { fakePlugins } from '@openagt/plugins/testing'
-import type { GitBranchesPlugin, HostAccounts } from '@openagt/git-branches/plugin'
+import { publishedBase } from '@openagt/git'
 import type { SessionPlugin } from '../plugin.js'
 
 // This computer's host, with the runs' processes stood in for: what each is spawned with, what a
@@ -35,7 +36,7 @@ const HERE = 'this-box'
 
 /** The modules: an account at `git.example.com`, where the projects are, and the coding agents a test gives. */
 const pluginsWith = ({ agents = [], hosts = async () => [{ host: 'git.example.com', logins: ['shop-agent'] }] }: { agents?: readonly RunAgent[]; hosts?: () => Promise<HostAccounts[]> } = {}): Plugins =>
-  fakePlugins<SessionPlugin & GitBranchesPlugin>({ sessions: { agents }, 'git-branches': { accounts: { hosts } } })
+  fakePlugins<SessionPlugin & GitPlugin>({ sessions: { agents }, git: { accounts: { hosts } } })
 
 function host(deps: Partial<LocalHostDeps> = {}): { host: ReturnType<typeof localHost>; runs: SpawnedRun[]; resumes: SpawnedResume[] } {
   const runs: SpawnedRun[] = []

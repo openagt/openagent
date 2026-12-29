@@ -1,6 +1,6 @@
 import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
-import type { GitBranchesPlugin } from '@openagt/git-branches/plugin'
+import type { GitPlugin } from '@openagt/git/plugin'
 import { fakePlugins } from '@openagt/plugins/testing'
 import { test } from 'node:test'
 import { appendFile, mkdir, readFile, stat, writeFile } from 'node:fs/promises'
@@ -244,7 +244,7 @@ test('an ended run whose branch holds work not merged keeps its checkout, until 
     let merged = false
     // The git host names the last commit it merged: the branch's, once it is.
     const mergeCommit = async (...args: unknown[]) => (asked.push(args), merged ? { pending: false as const, commit: 'c0ffee', head: tip } : { pending: false as const })
-    const deps = { plugins: fakePlugins<GitBranchesPlugin>({ 'git-branches': { accounts: { mergeCommit } } }), host: 'this-box', isAlive: () => false }
+    const deps = { plugins: fakePlugins<GitPlugin>({ git: { accounts: { mergeCommit } } }), host: 'this-box', isAlive: () => false }
     const first = await sweep(repo, { ...deps, now: () => NOW })
     assert.deepEqual(first.kept, [{ id: 'worked', reason: 'holds-work' }])
     assert.deepEqual(asked, [[repo, card.branch, 7]])

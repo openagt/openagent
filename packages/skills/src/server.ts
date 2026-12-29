@@ -1,4 +1,5 @@
-import { gitAccountsOf, originGit, originMainRefreshing, OWN_SKILL } from '@openagt/git-branches'
+import { originGit, originMainRefreshing, OWN_SKILL } from '@openagt/git-branches'
+import { gitAccountsOf } from '@openagt/git/plugin'
 import { nodeGitRunner } from '@openagt/git'
 import { isSkillName } from '@openagt/sessions'
 import { parseSkillAddress } from './fetch-skill.js'

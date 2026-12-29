@@ -1,5 +1,5 @@
 import { homedir } from 'node:os'
-import type { GitAccess, GitBranchesPlugin, RunAccount } from '@openagt/git-branches/plugin'
+import type { GitAccess, GitPlugin, RunAccount } from '@openagt/git/plugin'
 import { callerNow } from '@openagt/team'
 import { remoteHostOf, nodeGitRunner } from '@openagt/git'
 import { defineModule, type ModuleDefinition } from '@openagt/plugins'
@@ -20,7 +20,7 @@ import { pushAsAccount } from './publish.js'
 import { accountNamed, tokenOf } from './working-account.js'
 
 /**
- * github, the module (#2394): its accounts outside a run (`GitBranchesPlugin`): the one git work goes
+ * github, the module (#2394): its accounts outside a run (`GitPlugin`): the one git work goes
  * as on GitHub (a push or a fetch a person's press makes), where a person's push goes (its fork, for
  * an account that cannot write to the project), whether a run could work as one before it starts,
  * and the people GitHub knows behind a project's commit emails. Its skill, with the command it
@@ -46,15 +46,15 @@ const githubPeople = keptPeople(async (dir, emails) => {
   return said.output as GitHubPerson[]
 })
 
-export function githubModule(deps: GithubDeps = {}): ModuleDefinition & GitBranchesPlugin & SessionPlugin & SkillsPlugin & UiPlugin {
+export function githubModule(deps: GithubDeps = {}): ModuleDefinition & GitPlugin & SessionPlugin & SkillsPlugin & UiPlugin {
   const onGithub = deps.onGithub ?? isOnGithub
   const forkFor = deps.pushTarget ?? pushTargetAs
   const reach = deps.reach ?? runsAccountAccess
   const runAs = deps.runAs ?? accountEnv
   const people = deps.people ?? githubPeople
-  return defineModule<GitBranchesPlugin & SessionPlugin & SkillsPlugin & UiPlugin>({
+  return defineModule<GitPlugin & SessionPlugin & SkillsPlugin & UiPlugin>({
     name: 'github',
-    'git-branches': {
+    git: {
       accounts: {
         git: async remote => (remoteHostOf(remote) === HOST ? reach() : undefined),
         hosts: hostAccounts,

@@ -1,4 +1,4 @@
-import { gitAccountsOf } from '@openagt/git-branches/plugin'
+import { gitAccountsOf } from '@openagt/git/plugin'
 import { anyOwner, sameLogin, type TeamCaller } from '@openagt/team'
 import { changeSafety, readSafety, type Safety } from './safety.js'
 import { act, read, type RpcComputerHost } from '@openagt/ui/rpc'

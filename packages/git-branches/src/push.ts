@@ -1,7 +1,7 @@
 import { forgetAddressTips } from './branch-state.js'
-import { errorMessage, gitReason, nodeGitRunner, type GitRunner } from '@openagt/git'
+import { errorMessage, gitReason, nodeGitRunner, type GitRunner, currentBranch, isWorktreeRoot } from '@openagt/git'
 import { mergeLatest } from './latest.js'
-import { checkoutOn, currentBranch, isWorktreeRoot, worktreeClean } from './worktree.js'
+import { checkoutOn, worktreeClean } from './worktree.js'
 
 /**
  * Pushing a branch to origin (#1820): the last git step of an agent's work, and the step before

@@ -1,12 +1,12 @@
 import { realpath, stat } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
-import { isAgentBranch, bringBranch, checkoutDir, reclaimAgent, reclaimRefusalLine, bringRefusalLine, mergeRefusalLine, pushRefusalLine, updateFolder, changedInFolder, readFolderHandoff, readHandoff, sessionCopies, reposOfCopies, workAt, mergeBranch, originGit, pushBranchByName, currentBranch, deleteBranch, isWorktreeRoot, worktreeSize, type CopyRepo, type Handoff, START_FROM, isBranchName, worksInFolder, type StartFrom } from '@openagt/git-branches'
-import { checkoutRoot, errorMessage, nodeGitRunner, originDefaultBranch, type GitRunner } from '@openagt/git'
+import { isAgentBranch, bringBranch, checkoutDir, reclaimAgent, reclaimRefusalLine, bringRefusalLine, mergeRefusalLine, pushRefusalLine, updateFolder, changedInFolder, readFolderHandoff, readHandoff, sessionCopies, reposOfCopies, workAt, mergeBranch, originGit, pushBranchByName, deleteBranch, worktreeSize, type CopyRepo, type Handoff, START_FROM, worksInFolder, type StartFrom } from '@openagt/git-branches'
+import { checkoutRoot, errorMessage, nodeGitRunner, originDefaultBranch, type GitRunner, currentBranch, isWorktreeRoot, isBranchName } from '@openagt/git'
 import { projectSessions, isRunId, type RunSummary } from '@openagt/sessions'
 import { act, read, type RpcHost } from '@openagt/ui/rpc'
 import { readGitStatus } from './git-status.js'
 import { branchesOnOrigin } from './origin-branches.js'
-import { gitAccountsOf } from '@openagt/git-branches/plugin'
+import { gitAccountsOf } from '@openagt/git/plugin'
 
 // git-branches' server part (`@openagt/ui/rpc`): what its places in the dashboard read and do.
 // The project's row above a run's message box reads where the run works (`worktree`) while it

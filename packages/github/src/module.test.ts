@@ -156,12 +156,12 @@ test('a run sent one task after another keeps the request it opened on each bran
 
 test('git work outside a run reaches a repository on GitHub as the account runs use, and no repository elsewhere', async () => {
   const access = { env: { GH_TOKEN: 'token' } }
-  const git = githubModule({ reach: async () => access })['git-branches'].accounts?.git
+  const git = githubModule({ reach: async () => access }).git.accounts?.git
   assert.ok(git)
   assert.deepEqual(await git('https://github.com/me/shop.git'), access)
   assert.deepEqual(await git('git@github.com:me/shop.git'), access)
   assert.equal(await git('https://gitlab.com/me/shop.git'), undefined)
-  assert.equal(await githubModule({ reach: async () => undefined })['git-branches'].accounts?.git?.('https://github.com/me/shop.git'), undefined)
+  assert.equal(await githubModule({ reach: async () => undefined }).git.accounts?.git?.('https://github.com/me/shop.git'), undefined)
 })
 
 test("outside a run, whether a run could work as an account is asked in a project on GitHub, and in a session with no project in the person's home folder; a project elsewhere is not github's", async () => {
@@ -169,7 +169,7 @@ test("outside a run, whether a run could work as an account is asked in a projec
   const runAs = githubModule({
     onGithub: async dir => dir === SHOP.dir,
     runAs: async (dir, login) => (asked.push(`${dir} ${login ?? 'runs'}`), login === 'stranger' ? { ok: false, error: 'OpenAgent has no account stranger' } : { ok: true, login: login ?? 'octo-agent', env: { GH_TOKEN: 'token' } }),
-  })['git-branches'].accounts?.runAs
+  }).git.accounts?.runAs
   assert.ok(runAs)
   assert.deepEqual(await runAs(SHOP.dir), { ok: true, login: 'octo-agent', env: { GH_TOKEN: 'token' } })
   assert.deepEqual(await runAs(undefined, 'stranger'), { ok: false, error: 'OpenAgent has no account stranger' })
@@ -178,7 +178,7 @@ test("outside a run, whether a run could work as an account is asked in a projec
 })
 
 test('the people behind commit emails are asked of GitHub for a project on GitHub alone', async () => {
-  const people = githubModule({ onGithub: async dir => dir === SHOP.dir, people: async (_dir, emails) => emails.map(email => ({ email, login: 'rom' })) })['git-branches'].accounts?.people
+  const people = githubModule({ onGithub: async dir => dir === SHOP.dir, people: async (_dir, emails) => emails.map(email => ({ email, login: 'rom' })) }).git.accounts?.people
   assert.ok(people)
   assert.deepEqual(await people(SHOP.dir, ['rom@y.dev']), [{ email: 'rom@y.dev', login: 'rom' }])
   assert.equal(await people('/projects/elsewhere', ['rom@y.dev']), undefined)

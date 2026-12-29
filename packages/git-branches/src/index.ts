@@ -14,9 +14,6 @@ export {
   attachWorktree,
   listWorktrees,
   removeWorktree,
-  isWorktreeRoot,
-  worktreeBranch,
-  currentBranch,
   pruneWorktrees,
   worktreeSize,
   branchPushed,
@@ -49,7 +46,7 @@ export { addSessionRepos, checkedRepos, copiedFrom, copyStart, foundCopies, more
 export { folderName, isCopyName, nameRepos, SCRATCH_DIR, type SessionRepo } from './repo-names.js'
 export { mergeBranch, type MergeOutcome, type MergeRefusal } from './merge.js'
 export { bringBranch, type BringOutcome, type BringRefusal } from './bring.js'
-export { checkoutStamp, readBranchStates, forgetAddressTips, parseCommits, parseNumstat, parsePorcelain, type BranchState, type BranchCommit, type BranchFile } from './branch-state.js'
+export { checkoutStamp, readBranchStates, forgetAddressTips, parseCommits, parseNumstat, type BranchState, type BranchCommit, type BranchFile } from './branch-state.js'
 export { readBranchesAhead, uncommittedNow, type BranchAhead } from './branch-ahead.js'
 export { runCli, USAGE, type CliIo } from './cli.js'
 export { CLI_BIN_DIR } from './bin-dir.js'
@@ -57,14 +54,12 @@ export { commandDirs, pathWithCommands, type PackageLink } from './command-link.
 export { linkSkill, linkSkillsInFolder, skillLink, skillLinkPaths, HARNESS_SKILL_DIRS, SKILL_DIR, SKILL_NAME, OWN_SKILL, type SkillLink } from './skill-links.js'
 export { changedNothing, readHandoff, readFolderHandoff, workAt, reposOfCopies, sessionCopies, type CopyRepo, type Handoff, type HandoffCommit, type HandoffFile, type WorkAt, type WorkedRun } from './handoff.js'
 export { originGit, type ReachRemote } from './origin-git.js'
-export { gitAccountsOf, type AccountAccess, type GitAccess, type GitAccounts, type GitBranchesPlugin, type HostAccounts, type HostPerson, type MergeLookup, type PushedAs, type RunAccount } from './plugin.js'
 export { followMerge, originMainRefreshing, readFolderBehind, syncProjectFolder, updateFolder } from './folder-behind.js'
 export { bringRefusalLine, forkBehindLine, mergeRefusalLine, pushRefusalLine } from './cli.js'
 export { listSessionFolders, runsRootOf, sessionFolder } from './sessions.js'
-export { BRANCHES_DIR, publishedBase, publishedBranch } from './branch-names.js'
+export { BRANCHES_DIR } from './branch-names.js'
 export { addProject, COPY_READY_ENV, PROJECTS_ENV, projectsLine, projectsOf, SESSION_ENV, type AddOutcome, type SessionProject } from './add.js'
 export { diskKiB, dropLeftScratches, dropScratch, leftScratches, openScratch, readScratch, scratchFolder, scratchInUse, SCRATCH_GOES, SCRATCH_LISTED, type DiskUse, type Scratch, type ScratchDrop, type ScratchUse } from './scratch.js'
 export { AGENT_ID_ENV } from './agent-id.js'
-export { isBranchName } from './branch-name.js'
 export { START_FROM, type StartFrom } from './start-from.js'
 export { worksInFolder, type GitBranchesFacts, type GitBranchesOptions, type WorksIn } from './run-options.js'

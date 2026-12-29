@@ -9,7 +9,7 @@ export function memorySettings(): Settings {
   return settingsIn(memoryStore())
 }
 
-/** What a package calls its plugins through, for a test: `gives` is what the one module there gives packages, such as accounts at a git host (`fakePlugins<GitBranchesPlugin>({ 'git-branches': { accounts } })`). */
+/** What a package calls its plugins through, for a test: `gives` is what the one module there gives packages, such as accounts at a git host (`fakePlugins<GitPlugin>({ git: { accounts } })`). */
 export function fakePlugins<Gives = unknown>(gives?: NoInfer<Gives>): Plugins {
   return createPlugins([{ module: { name: 'test', ...gives } }], { store: memoryStore() })
 }

@@ -10,7 +10,7 @@ import { fakePlugins } from '@openagt/plugins/testing'
 import { rpcHost } from '@openagt/ui/testing'
 import { pluginsWithSessions, runSummary } from '@openagt/sessions/testing'
 import type { RunStatus, RunSummary } from '@openagt/sessions'
-import type { GitBranchesPlugin, PushedAs } from '@openagt/git-branches/plugin'
+import type { GitPlugin, PushedAs } from '@openagt/git/plugin'
 import { checkout, commit, committing, discard, handoff, merge, pickStart, push, removeCheckout, setAside, startBranches, startedFrom, startPlaces, worktree } from './server.js'
 
 // What the launcher's start menu reads and saves, against real repositories.
@@ -331,7 +331,7 @@ test("Publish branch goes where the module answering for origin's git host pushe
     const asked: string[] = []
     const pressed = (answer: PushedAs | undefined) =>
       push(
-        rpcHost({ root: dir, plugins: pluginsWithSessions<GitBranchesPlugin>({ list: async () => [runSummary({ branch: 'agent-x' })] }, { 'git-branches': { accounts: { push: async (at, branch) => (asked.push(`${at} ${branch}`), answer) } } }) }),
+        rpcHost({ root: dir, plugins: pluginsWithSessions<GitPlugin>({ list: async () => [runSummary({ branch: 'agent-x' })] }, { git: { accounts: { push: async (at, branch) => (asked.push(`${at} ${branch}`), answer) } } }) }),
         { agentId: 'r1' },
       )
     const onOrigin = () => git(origin, 'for-each-ref', '--format=%(refname:short)', 'refs/heads').trim()

@@ -7,7 +7,7 @@ import { isRequestOf } from './opened.js'
 import { checksGoing, type RequestChecks } from './checks.js'
 import { nodeGitRunner } from '@openagt/git'
 import { COMPUTER, localStore, type Store } from '@openagt/local-data'
-import type { MergeLookup } from '@openagt/git-branches/plugin'
+import type { MergeLookup } from '@openagt/git/plugin'
 import { REQUESTS_LIMIT, type Request, type RequestsQuery } from './requests.js'
 
 /**

@@ -1,7 +1,6 @@
-import { gitReason, nodeGitRunner, type GitRunner } from '@openagt/git'
+import { gitReason, nodeGitRunner, type GitRunner, currentBranch } from '@openagt/git'
 import { mergeBranch, type MergeOutcome } from './merge.js'
 import { copiedFrom } from './session-folder.js'
-import { currentBranch } from './worktree.js'
 
 /**
  * A session's copy of a repo with no remote has nothing to push to and no pull request to open:

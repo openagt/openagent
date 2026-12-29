@@ -1,9 +1,8 @@
 import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { sessionsHome } from '@openagt/local-data'
-import { nodeGitRunner, excludeFromGit, type GitRunner } from '@openagt/git'
+import { nodeGitRunner, excludeFromGit, type GitRunner, parsePorcelain } from '@openagt/git'
 import { BRANCHES_DIR, isSafeAgentId } from './branch-names.js'
-import { parsePorcelain } from './branch-state.js'
 import { dropScratch } from './scratch.js'
 import { worktreeDirEntries, worktreePath } from './worktree.js'
 

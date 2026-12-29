@@ -1,4 +1,4 @@
-import { nodeGitRunner, gitFoldersOf, keptGit, refFiles, remoteNames, repositoryStamp, type GitRunner } from '@openagt/git'
+import { nodeGitRunner, gitFoldersOf, keptGit, refFiles, remoteNames, repositoryStamp, type GitRunner, parsePorcelain } from '@openagt/git'
 import { readdir, stat } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { agentIdFromWorktreeDir, sessionNameOf } from './branch-names.js'
@@ -370,18 +370,4 @@ export function parseNumstat(out: string): BranchFile[] {
     files.push({ path, insertions: binary ? 0 : Number(added) || 0, deletions: binary ? 0 : Number(removed) || 0, binary })
   }
   return files
-}
-
-/** The paths of `git status --porcelain`: a rename reads as its new path, a quoted path unquoted. */
-export function parsePorcelain(out: string): string[] {
-  const paths: string[] = []
-  for (const line of out.split('\n')) {
-    if (line.length < 4) continue
-    let path = line.slice(3)
-    const arrow = path.indexOf(' -> ')
-    if (arrow !== -1) path = path.slice(arrow + 4)
-    if (path.length >= 2 && path.startsWith('"') && path.endsWith('"')) path = path.slice(1, -1)
-    if (path) paths.push(path)
-  }
-  return paths
 }

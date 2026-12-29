@@ -1,7 +1,11 @@
-// `@openagt/git-branches/plugin`: the accounts at a git host, which a module that keeps some gives, and
-// what git work outside a session asks of them (#3194). It imports nothing of git-branches' own, so a
-// module stays quick to load.
-import type { PackagePlugins } from '@openagt/plugins'
+// `@openagt/git/plugin`: the accounts at a git host, which a module that keeps some gives, and
+// what git work asks of them (#3194). It imports nothing, so a module stays quick to load.
+
+/** The modules on, as `@openagt/plugins` hands them (`PackagePlugins`), said here by what is used of them: that package is built on this one. */
+export interface GitHostModules {
+  on(): Promise<({ readonly name: string } & Partial<GitPlugin>)[]>
+  report(module: string, call: string, error: unknown): void
+}
 
 /** What git work outside a session takes to reach a remote as an account: cloning a project, listing a remote's branches. */
 export interface GitAccess {
@@ -64,15 +68,15 @@ export interface AccountAccess {
   push?(dir: string, branch: string): Promise<PushedAs | undefined>
 }
 
-/** What a module gives git-branches (#3220): `defineModule<GitBranchesPlugin>({ ..., 'git-branches': { accounts } })`. */
-export interface GitBranchesPlugin {
-  'git-branches': {
+/** What a module gives git (#3220): `defineModule<GitPlugin>({ ..., git: { accounts } })`. */
+export interface GitPlugin {
+  git: {
     /** The accounts it keeps at a git host: github gives OpenAgent's GitHub accounts. */
     accounts?: AccountAccess
   }
 }
 
-/** OpenAgent's accounts at the git hosts: every module's (`GitBranchesPlugin`), as one. */
+/** OpenAgent's accounts at the git hosts: every module's (`GitPlugin`), as one. */
 export interface GitAccounts {
   /** How git reaches `remote`, an https address, as an account: the first module with one for it says; none where no module has one. */
   git(remote: string): Promise<GitAccess | undefined>
@@ -94,10 +98,10 @@ export interface GitAccounts {
 }
 
 /** OpenAgent's accounts at the git hosts, asked of the modules on in the distribution's order. One that throws is passed over. */
-export function gitAccountsOf(plugins: PackagePlugins): GitAccounts {
+export function gitAccountsOf(plugins: GitHostModules): GitAccounts {
   const keepers = async (): Promise<{ name: string; accounts: AccountAccess }[]> =>
-    (await plugins.on<GitBranchesPlugin>()).flatMap(module => (module['git-branches']?.accounts ? [{ name: module.name, accounts: module['git-branches'].accounts }] : []))
-  const report = (module: string, error: unknown): void => plugins.report(module, 'git-branches.accounts', error)
+    (await plugins.on()).flatMap(module => (module.git?.accounts ? [{ name: module.name, accounts: module.git.accounts }] : []))
+  const report = (module: string, error: unknown): void => plugins.report(module, 'git.accounts', error)
   /** What each module's accounts answer `ask`, asked one after the other: none of one that throws, which `failed` may answer for. */
   async function* answers<A>(ask: (accounts: AccountAccess) => Promise<A | undefined> | undefined, failed?: (error: unknown) => A): AsyncGenerator<A> {
     for (const { name, accounts } of await keepers()) {

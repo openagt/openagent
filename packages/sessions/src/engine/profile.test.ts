@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV } from './names.js'
 import { sessionsHome } from '@openagt/local-data'
 import { PROFILES } from '../profiles-setting.js'
-import type { GitBranchesPlugin } from '@openagt/git-branches/plugin'
+import type { GitPlugin } from '@openagt/git/plugin'
 import { createPlugins, defineModule, settingsIn } from '@openagt/plugins'
 import { memorySettings } from '@openagt/plugins/testing'
 import { memoryStore } from '@openagt/local-data/testing'
@@ -19,9 +19,9 @@ import { testLogins } from './run-test-support.js'
 import { git, removeRepo, testRepo } from './test-repo.js'
 
 /** A git host's module with no account: it answers for the repositories on github.com, and for a session with no project. */
-const host = defineModule<GitBranchesPlugin>({
+const host = defineModule<GitPlugin>({
   name: 'git-host',
-  'git-branches': {
+  git: {
     accounts: {
       runAs: async (dir, login) => (dir === undefined || (await git(['remote', 'get-url', 'origin'], dir).catch(() => '')).includes('github.com') ? { ok: false, error: `OpenAgent has no account ${login ?? ''}`.trim() } : undefined),
     },

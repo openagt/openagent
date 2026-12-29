@@ -1,6 +1,5 @@
-import { errorMessage, nodeGitRunner, type GitRunner } from '@openagt/git'
+import { errorMessage, nodeGitRunner, type GitRunner, currentBranch, isWorktreeRoot } from '@openagt/git'
 import { AGENT_BRANCH_PREFIX, isAgentBranch } from './branch-names.js'
-import { currentBranch, isWorktreeRoot } from './worktree.js'
 
 /**
  * Naming the session (#1725): the agent renames its checkout's branch to `agent-<name>`, saying
