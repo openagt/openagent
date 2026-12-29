@@ -1,5 +1,5 @@
 import { sessionsOf } from '@openagt/sessions'
-import { gitAccountsOf } from '@openagt/git-branches/plugin'
+import { gitAccountsOf } from '@openagt/git/plugin'
 import type { AppContext } from '@openagt/ui/plugin'
 
 /**

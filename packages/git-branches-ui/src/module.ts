@@ -6,7 +6,7 @@ import { sessionsOf, runName, type RunOptions, type RunSummary } from '@openagt/
 import { sessionsHome } from '@openagt/local-data'
 import type { AppContext, AttentionArgs, AttentionItem, UiPlugin } from '@openagt/ui/plugin'
 import { branchesOnOrigin } from './origin-branches.js'
-import { gitAccountsOf } from '@openagt/git-branches/plugin'
+import { gitAccountsOf } from '@openagt/git/plugin'
 import { unpublishedItems, unpublishedRuns, withCopies, type CopyWork, type Unpublished } from './unpublished.js'
 import { keptRead, type Kept } from './kept-read.js'
 

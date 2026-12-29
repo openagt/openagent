@@ -1,6 +1,6 @@
-import { gitReason, nodeGitRunner, type GitRunner } from '@openagt/git'
+import { gitReason, nodeGitRunner, type GitRunner, currentBranch } from '@openagt/git'
 import { isAgentBranch } from './branch-names.js'
-import { checkoutOn, currentBranch, worktreeClean } from './worktree.js'
+import { checkoutOn, worktreeClean } from './worktree.js'
 import { workingInFolder } from './in-folder.js'
 
 /**

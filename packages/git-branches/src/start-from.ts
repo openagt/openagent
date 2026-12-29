@@ -1,5 +1,5 @@
 import { defineSetting } from '@openagt/plugins'
-import { isBranchName } from './branch-name.js'
+import { isBranchName } from '@openagt/git'
 
 /**
  * Where a project's runs start their own branch, when it is not origin's default branch: the

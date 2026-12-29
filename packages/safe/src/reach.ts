@@ -25,7 +25,7 @@ export const nodeGh: GhRunner = (args, env) =>
   })
 
 /**
- * What `gh`, working as `login` with `env` (what the modules give a run of it, `GitBranchesPlugin`),
+ * What `gh`, working as `login` with `env` (what the modules give a run of it, `GitPlugin`),
  * says the account reaches, of every repository it owns, works on, or has through an organization:
  * the private ones first, each kind by name.
  */

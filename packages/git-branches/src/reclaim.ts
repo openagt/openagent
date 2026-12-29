@@ -1,17 +1,10 @@
 import { defaultBranch } from './merge.js'
 import { basename } from 'node:path'
 import { sessionsHome } from '@openagt/local-data'
-import { nodeGitRunner, originDefaultBranch, type GitRunner } from '@openagt/git'
+import { nodeGitRunner, originDefaultBranch, type GitRunner, currentBranch, isWorktreeRoot } from '@openagt/git'
 import { AGENT_BRANCH_PREFIX, agentIdFromWorktreeDir, isAgentBranch } from './branch-names.js'
 import { dropScratch } from './scratch.js'
-import {
-  currentBranch,
-  deleteBranch,
-  isWorktreeRoot,
-  pruneWorktrees,
-  removeWorktree,
-  worktreeClean,
-} from './worktree.js'
+import { deleteBranch, pruneWorktrees, removeWorktree, worktreeClean } from './worktree.js'
 
 /**
  * Reclaiming a checkout (#752/#737): the one implementation behind every surface that removes

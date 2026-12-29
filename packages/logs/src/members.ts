@@ -1,4 +1,4 @@
-import type { HostPerson } from '@openagt/git-branches/plugin'
+import type { HostPerson } from '@openagt/git/plugin'
 import { noreplyEmail, sameLogin, teammateOf, type Team } from '@openagt/team'
 import { sessionsOf, type SessionsDeps } from './sessions.js'
 

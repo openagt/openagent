@@ -2,7 +2,7 @@ import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { execFileSync } from 'node:child_process'
-import { isBranchName } from './branch-name.js'
+import { isBranchName, publishedBase, publishedBranch } from './branch-name.js'
 
 /** What git itself says of the name. */
 function gitTakes(name: string): boolean {
@@ -33,4 +33,10 @@ test('what git refuses as a branch name is refused, and so is anything that is n
   }
   assert.equal(isBranchName('x'.repeat(256)), false)
   for (const value of [undefined, null, 7, ['main'], { name: 'main' }]) assert.equal(isBranchName(value), false)
+})
+
+test('a run is told to start from origin\'s copy of a branch by its full name, read back as the branch', () => {
+  assert.equal(publishedBase('main'), 'refs/remotes/origin/main')
+  assert.equal(publishedBranch(publishedBase('main')), 'main')
+  assert.equal(publishedBranch('main'), undefined)
 })

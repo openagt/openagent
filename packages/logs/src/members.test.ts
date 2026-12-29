@@ -1,7 +1,7 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import type { HostPerson } from '@openagt/git-branches/plugin'
+import type { HostPerson } from '@openagt/git/plugin'
 import type { ProjectRef } from '@openagt/plugins'
 import type { RunSummary } from '@openagt/sessions'
 import type { Team } from '@openagt/team'

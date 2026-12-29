@@ -4,10 +4,10 @@ import { test } from 'node:test'
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { nodeGitRunner } from '@openagt/git'
+import { nodeGitRunner, parsePorcelain } from '@openagt/git'
 import { createCheckout } from './checkout.js'
 import { nameBranch } from './name.js'
-import { checkoutStamp, forgetAddressTips, parseCommits, parseNumstat, parsePorcelain, readBranchStates } from './branch-state.js'
+import { checkoutStamp, forgetAddressTips, parseCommits, parseNumstat, readBranchStates } from './branch-state.js'
 import { runCli } from './cli.js'
 
 // What a branch holds and where it stands (#1774): the caller's read of a finished agent's

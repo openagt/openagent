@@ -1,4 +1,4 @@
-import { gitAccountsOf } from '@openagt/git-branches'
+import { gitAccountsOf } from '@openagt/git/plugin'
 import { nodeGitRunner } from '@openagt/git'
 import { PROFILES, profileOf } from '@openagt/sessions'
 import { callerEnv } from '@openagt/team'

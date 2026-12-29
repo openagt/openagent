@@ -1,7 +1,7 @@
 import '../../../scripts/only-by-test-node.mjs'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { agentBranchName, isAgentBranch, isSafeAgentId, publishedBase, publishedBranch, sessionNameOf } from './branch-names.js'
+import { agentBranchName, isAgentBranch, isSafeAgentId, sessionNameOf } from './branch-names.js'
 
 test('sessionNameOf reads the session name off a renamed agent branch (#1725)', () => {
   assert.equal(sessionNameOf('agent-add-comments', 'r1'), 'add-comments')
@@ -28,10 +28,4 @@ test('an agent branch is the one a checkout was created on or a renamed one; nev
   assert.equal(isAgentBranch('data'), false)
   assert.equal(isSafeAgentId('data-2'), true)
   assert.equal(isSafeAgentId('../data'), false)
-})
-
-test('a run is told to start from origin\'s copy of a branch by its full name, read back as the branch', () => {
-  assert.equal(publishedBase('main'), 'refs/remotes/origin/main')
-  assert.equal(publishedBranch(publishedBase('main')), 'main')
-  assert.equal(publishedBranch('main'), undefined)
 })

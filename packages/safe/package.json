@@ -39,7 +39,7 @@
   },
   "dependencies": {
     "@openagt/command": "workspace:*",
-    "@openagt/git-branches": "workspace:*",
+    "@openagt/git": "workspace:*",
     "@openagt/install": "workspace:*",
     "@openagt/plugins": "workspace:*",
     "@openagt/sessions": "workspace:*",

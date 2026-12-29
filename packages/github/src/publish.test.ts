@@ -89,7 +89,7 @@ test("a person's Publish branch asks the module: a repository on GitHub is pushe
     const env = { GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: `url.${hub}/.insteadOf`, GIT_CONFIG_VALUE_0: 'https://github.com/' }
     const asked: Record<string, string>[] = []
     const push = (reach: () => Promise<{ env: Record<string, string> } | undefined>) =>
-      githubModule({ onGithub: async dir => dir === folder, reach, pushTarget: async (_cwd, given) => (asked.push(given), toFork()) })['git-branches'].accounts!.push!
+      githubModule({ onGithub: async dir => dir === folder, reach, pushTarget: async (_cwd, given) => (asked.push(given), toFork()) }).git.accounts!.push!
     assert.deepEqual(await push(async () => ({ env }))(folder, 'agent-x'), { ok: true, fork: 'brillout-agent/vike' })
     assert.deepEqual(heads('brillout-agent/vike'), ['agent-x'])
     assert.deepEqual(asked, [env], 'the fork made ready as the same account')

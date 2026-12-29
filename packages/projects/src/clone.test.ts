@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { cloneProject, cloneTarget, typedAddress, type CloneRunner } from './clone.js'
 
-/** An account's access as a module gives it (`GitBranchesPlugin`): its git settings in git's environment, and who commits. */
+/** An account's access as a module gives it (`GitPlugin`): its git settings in git's environment, and who commits. */
 function accessOf(config: [string, string][]): { env: Record<string, string> } {
   return { env: { GIT_CONFIG_COUNT: String(config.length), ...Object.fromEntries(config.flatMap(([key, value], i) => [[`GIT_CONFIG_KEY_${i}`, key], [`GIT_CONFIG_VALUE_${i}`, value]])), GIT_AUTHOR_NAME: 'octo-agent' } }
 }

@@ -1,7 +1,7 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { after, beforeEach, test } from 'node:test'
 import assert from 'node:assert/strict'
-import type { GitAccounts } from '@openagt/git-branches/plugin'
+import type { GitAccounts } from '@openagt/git/plugin'
 import { changeSafety } from './safety.js'
 import { readReach } from './reach.js'
 import { OWN_FOUND_MS, REACH_MS, githubWarnings, outsideVm, type WarningsDeps } from './warnings.js'

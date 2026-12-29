@@ -1,7 +1,7 @@
 import { requestsOfSessions, requestsReadBy, sessionsOf } from '@openagt/sessions'
 import { readTeam, teamPath } from '@openagt/team'
 import { read, type RpcHost } from '@openagt/ui/rpc'
-import { gitAccountsOf, type HostPerson } from '@openagt/git-branches/plugin'
+import { gitAccountsOf, type HostPerson } from '@openagt/git/plugin'
 import { teamMembers, type Member } from './members.js'
 import { findSessions, readSessions, type FoundSession, type SessionsAsked, type SessionsDeps, type SessionsRead } from './sessions.js'
 

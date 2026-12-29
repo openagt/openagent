@@ -1,7 +1,7 @@
 import { mkdir } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { gitAccountsOf } from '@openagt/git-branches/plugin'
+import { gitAccountsOf } from '@openagt/git/plugin'
 import { addressOfRemote, repositoryAddress } from '@openagt/git'
 import { anyOwner } from '@openagt/team'
 import { PROJECTS } from '@openagt/plugins'
@@ -62,7 +62,7 @@ export const browseFolder = read(async (_host: RpcComputerHost, { path }: { path
 /**
  * Add a project by its repository's address, for a computer that does not have its folder: the
  * repository is cloned into `~/projects` (`clone.ts` says the folder) as the account a module gives
- * for its host (`GitBranchesPlugin`), and that folder is then added as {@link addProject} adds one. A
+ * for its host (`GitPlugin`), and that folder is then added as {@link addProject} adds one. A
  * folder already there with this repository in it is added as it is. The clone is the module's own work,
  * which goes on behind a call that answers `waiting`; the answer says where the project is.
  */

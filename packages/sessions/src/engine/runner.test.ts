@@ -19,7 +19,7 @@ import { ACCOUNT_ENV, GIT_ACCOUNT_ENV, detachResume, detachRun, driverFor, ready
 import { lockHolder, runStderrPath } from './run-lock.js'
 import { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV } from './names.js'
 import { removeRepo, testRepo } from './test-repo.js'
-import type { AccountAccess, GitBranchesPlugin } from '@openagt/git-branches/plugin'
+import type { AccountAccess, GitPlugin } from '@openagt/git/plugin'
 import { fakeAccounts, testAgent, testRun } from './run-test-support.js'
 import { NAME_FILE_ENV, TITLE_SYSTEM } from './title.js'
 import type { RunContext, SessionPlugin } from '../plugin.js'
@@ -394,7 +394,7 @@ test('ready to run: the computer\u2019s account at the git host, or the one pick
   try {
     const agent = testAgent('claude-code', { accounts: 'claude' })
     const asked: (string | undefined)[] = []
-    const on = (runAs: NonNullable<AccountAccess['runAs']>) => fakePlugins<SessionPlugin & GitBranchesPlugin>({ sessions: { agents: [agent] }, 'git-branches': { accounts: { runAs } } })
+    const on = (runAs: NonNullable<AccountAccess['runAs']>) => fakePlugins<SessionPlugin & GitPlugin>({ sessions: { agents: [agent] }, git: { accounts: { runAs } } })
     const plugins = on(async (_dir, user) => {
       asked.push(user)
       return user === 'stranger' ? { ok: false, error: 'gh knows no account stranger' } : { ok: true, env: { GH_TOKEN: `tok-${user ?? 'computer'}` }, login: user ?? 'computer-login' }

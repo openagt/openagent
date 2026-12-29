@@ -1,6 +1,6 @@
 import { pushedHead } from './pulls.js'
 import { forgetAddressTips, pushBranchByName, pushRefusalLine, type PushOutcome } from '@openagt/git-branches'
-import type { PushedAs } from '@openagt/git-branches/plugin'
+import type { PushedAs } from '@openagt/git/plugin'
 import type { GitRunner } from '@openagt/git'
 import { cliAnswer } from './host-accounts.js'
 import { needsWorkflowScope, type PushTarget } from './fork.js'

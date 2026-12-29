@@ -1155,9 +1155,9 @@ importers:
 
   packages/report-bug:
     dependencies:
-      '@openagt/git-branches':
+      '@openagt/git':
         specifier: workspace:*
-        version: link:../git-branches
+        version: link:../git
       '@openagt/plugins':
         specifier: workspace:*
         version: link:../plugins
@@ -1222,9 +1222,9 @@ importers:
       '@openagt/command':
         specifier: workspace:*
         version: link:../command
-      '@openagt/git-branches':
+      '@openagt/git':
         specifier: workspace:*
-        version: link:../git-branches
+        version: link:../git
       '@openagt/install':
         specifier: workspace:*
         version: link:../install

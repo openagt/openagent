@@ -1,4 +1,4 @@
-import { gitAccountsOf } from '@openagt/git-branches/plugin'
+import { gitAccountsOf } from '@openagt/git/plugin'
 import { PERSON_INFO } from '@openagt/ui/person-info'
 import { sameLogin } from '@openagt/team'
 import type { RpcComputerHost } from '@openagt/ui/rpc'

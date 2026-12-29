@@ -1,4 +1,4 @@
-import { gitAccountsOf } from '@openagt/git-branches/plugin'
+import { gitAccountsOf } from '@openagt/git/plugin'
 import { sessionsHomeOf } from '@openagt/local-data'
 import type { PackagePlugins } from '@openagt/plugins'
 
