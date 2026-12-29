@@ -987,10 +987,12 @@ describe('module cards on the Overview (#1818)', () => {
     render(<App />)
     fireEvent.click(await screen.findByRole('button', { name: 'start and stay' }))
     await waitFor(() => expect(calls.filter(call => call.name === 'start')).toHaveLength(1))
-    expect(calls.find(call => call.name === 'start')?.args).toEqual([PROJECT.id, expect.objectContaining({ prompt: 'work the queue' })])
+    // One of several, maybe: on a branch of its own.
+    expect(calls.find(call => call.name === 'start')?.args).toEqual([PROJECT.id, { prompt: 'work the queue', ownBranch: true }])
     expect(window.location.pathname).toBe('/')
     fireEvent.click(await screen.findByRole('button', { name: 'start and go' }))
     await waitFor(() => expect(window.location.pathname).toBe('/app/9-r'))
+    expect(calls.filter(call => call.name === 'start')[1]?.args).toEqual([PROJECT.id, { prompt: 'work the queue' }])
   })
 
   test('a run just started is starting until a list has had it; then a list without it says it is gone, as after a delete and Back', async () => {

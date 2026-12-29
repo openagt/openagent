@@ -1,5 +1,4 @@
 import type { ComponentType } from 'react'
-import type { RunOptions } from '@openagt/sessions'
 import type { ProjectSummary } from '../../src/index.js'
 import type { OnStarted, StartedRun } from '../lib/started-from.js'
 
@@ -12,8 +11,8 @@ export interface UiSessions {
   Pages: ComponentType<UiSessionPagesProps>
   /** The Overview's box that starts a session. */
   OverviewStart: ComponentType<UiOverviewStartProps>
-  /** Start a session in a project, or in none (`SESSIONS_ID`), for a module that asks the dashboard to (`ModuleHost.startRun`): its id, or why there is none. */
-  start(projectId: string, start: { prompt: string; title?: string; options?: RunOptions }): Promise<{ ok: true; agentId: string } | { ok: false; error: string }>
+  /** Start a session in a project, or in none (`SESSIONS_ID`), for a module that asks the dashboard to (`ModuleHost.startRun`): its id, or why there is none. With `ownBranch`, on a branch of its own, whatever the project's settings say. */
+  start(projectId: string, start: { prompt: string; title?: string; ownBranch?: boolean }): Promise<{ ok: true; agentId: string } | { ok: false; error: string }>
   /** Stop a session, as its page's own Stop does, for a module that asks the dashboard to (`ModuleHost.stopRun`): done, or why not. */
   stop(projectId: string, agentId: string): Promise<{ ok: true } | { ok: false; error: string }>
   /** Open a pane beside a session's chat, by its name (`<package>/<id>`), for a module that asks the dashboard to (`ModuleHost.openPane`): its tab opened and shown, the side panel open. */

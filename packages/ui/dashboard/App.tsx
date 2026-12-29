@@ -1,70 +1,43 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type CSSProperties } from 'react'
-import { projectLabels } from '@openagt/projects/browser'
-import type { ProjectionRead, ProjectSummary, Waiting } from '../src/index.js'
-import { onWaiting } from './rpc/reads.js'
-import { unpinDeleted } from './rpc/preferences.js'
-import { onPlugins, type Plugins } from './rpc/plugins.js'
-import { onProjects } from './rpc/projects.js'
-import { AgentHistory, type PageEntry, type Peek, type StartedSession } from './components/AgentHistory.js'
+import { useMemo, type CSSProperties } from 'react'
+import { AgentHistory, type PageEntry } from './components/AgentHistory.js'
 import { SidebarProvider } from './components/ui/sidebar.js'
-import { setSidebarHidden, useSidebarHidden, useSidebarWidth } from './lib/sidebar-width.js'
-import { LauncherShape } from './components/LauncherFrame.js'
-import { ComposerShape } from './components/ComposerFrame.js'
-import type { ShownSession } from './module/session-pages.js'
+import { useSidebarWidth } from './lib/sidebar-width.js'
 import { PageMain, PhoneBarOf } from './components/PageMain.js'
-import { DashboardPage } from './components/DashboardPage.js'
-import { SettingsList, SettingsMain, type SettingsProps } from './components/SettingsPage.js'
-import { ChatShape } from './components/ChatPane.js'
-import { PageShape } from './components/Page.js'
-import { TopStrip } from './components/TopStrip.js'
+import { SettingsList } from './components/SettingsPage.js'
 import { PagesBar } from './components/PhoneBar.js'
 import { cn } from './lib/utils.js'
-import { usePolled } from './lib/use-async.js'
 import { useIsMobile } from './lib/use-mobile.js'
 import { usePinnedPage } from './lib/use-pinned-page.js'
-import { NotFound, PluginOffPage } from './components/NotFound.js'
-import { ModulePageView, ModuleSlot } from './components/ModulePageView.js'
-import { PLUGINS_SETTINGS } from './module/places.js'
-import { pluginOffAt } from './lib/plugin-off.js'
-import { pluginsAgain } from './lib/plugins-switched.js'
-import { pageIn, useListedPages, useModules, ModulesContext, type ListedPage } from './lib/use-modules.js'
-import { HostServicesContext, useSteadyServices } from './lib/host-services.js'
-import { DAEMON_SERVICES } from './lib/daemon-services.js'
-import { stashPendingDraft } from './lib/draft-handoff.js'
-import { SessionsContext, type SessionsAt } from './lib/sessions.js'
-import { runsAgain, useRunsPace } from './lib/runs-changed.js'
-import { back, useRoute } from './lib/use-route.js'
-import { formatRoute, parseRoute, type Route } from './lib/route.js'
-import { NEW_SEGMENT, projectAddresses, SESSIONS_ID } from '../src/project-address.js'
-import { startOfId } from '@openagt/sessions/record'
-import { WaitingContext, stillListed, waitingOn, withoutItems, withoutRuns } from './lib/use-waiting.js'
-import { refreshPreferences, usePreferences, OpenProjectContext } from './lib/preferences.js'
+import { ModuleSlot } from './components/ModulePageView.js'
+import { pageIn, ModulesContext, type ListedPage } from './lib/use-modules.js'
+import { HostServicesContext } from './lib/host-services.js'
+import { SessionsContext } from './lib/sessions.js'
+import { back } from './lib/use-route.js'
+import { formatRoute } from './lib/route.js'
+import { SESSIONS_ID } from '../src/project-address.js'
+import { WaitingContext } from './lib/use-waiting.js'
+import { OpenProjectContext } from './lib/preferences.js'
 import { useDocumentTitle } from './lib/document-title.js'
 import { ProjectLabelsContext } from './lib/project-labels.js'
-import { onProjectsChanged, ShellProjectsContext, type ProjectsChange } from './lib/shell-projects.js'
+import { ShellProjectsContext } from './lib/shell-projects.js'
 import { useActiveAgents } from './lib/use-working.js'
 import { workingInProjects } from './components/ProjectRail.js'
 import { useFavicon } from './lib/favicon.js'
-import { DaemonDown, INSTALLED_RESTARTS, useDaemonHealth } from './lib/use-daemon-health.js'
+import { DaemonDown, useDaemonHealth } from './lib/use-daemon-health.js'
 import { UpdateNoticeContext, useUpdateNoticeOf } from './lib/update-notice.js'
-import { TriangleAlert } from 'lucide-react'
-import { NO_RUN_STARTED, type OnStarted, type StartedRun } from './lib/started-from.js'
-import { useShortcut } from './lib/shortcut.js'
-import { SHORTCUTS_ENTRY } from './components/ShortcutList.js'
 import { JumpPalette } from './components/JumpPalette.js'
+import { DaemonBanner, ModuleBanners, useBannerInView } from './shell/Banners.js'
+import { MainPane } from './shell/MainPane.js'
+import { useAddress } from './shell/use-address.js'
+import { useColumn } from './shell/use-column.js'
+import { useShellProjects } from './shell/use-shell-projects.js'
+import { useShellServices } from './shell/use-shell-services.js'
+import { useShellSessions } from './shell/use-shell-sessions.js'
+import { useShellSettings } from './shell/use-shell-settings.js'
+import { useWaitingShown } from './shell/use-waiting-shown.js'
 
 /** The projects' rail beside the sidebar's column (ProjectRail), in pixels: the sidebar is the column's width and this. */
 const RAIL_WIDTH = 64
-
-/** Stable initial for the projects load, so it does not churn on every render. */
-const EMPTY_PROJECTS: ProjectSummary[] = []
-
-/** Stable initial for the poll of what waits on the person, so it does not churn on every render. */
-const EMPTY_WAITING: ProjectionRead<Waiting> = { items: [], whole: [] }
-
-
-/** What a module is told that asks for a session started or stopped while the module that has them is not there. */
-const NO_SESSIONS = { ok: false as const, error: 'The part of OpenAgent that runs sessions did not load. Reload the page to try again.' }
 
 /** A module's page as the sidebar, the bar of pages and the jump list draw it: by its address word. */
 function barPage({ id, label, icon }: ListedPage): PageEntry {
@@ -88,337 +61,34 @@ function barPage({ id, label, icon }: ListedPage): PageEntry {
 // project every page shows, or none (Home) for all of them. It filters what the pages show; it is not a page of its own, so it
 // rides along on every navigation as the address's first segment (`/{project}`,
 // `/{project}/logs`). A project's own pages pick their project, its agent pages unless `?all` is there.
+//
+// Each concern is a file of `shell/`, in the order they build on each other: the projects, what the
+// address names, Settings, the sidebar's column, the sessions, what waits on the person, and the
+// services modules get. `App` puts them together and draws the frame around the page.
 export function App() {
-  // The registered projects, for the browser-tab title (#695/U3) — the selected project's name
-  // plus the needs-you count drive `document.title` so a backgrounded tab tells you which project
-  // needs attention — and for the sidebar's project select. Polled rather than read once (#1500):
-  // each project carries what the daemon currently finds wrong with it, a state that appears and
-  // clears on the daemon's own minute cadence, so the sidebar dot and the project's banner have to
-  // follow it. Slow, and reloadable so a project a module added or removed reflects at once
-  // (`reloadProjects` bumps the key).
-  const [projectsKey, reloadProjects] = useReducer((key: number) => key + 1, 0)
-  // Kept for the next visit too: the Overview's cards are drawn for the projects before they are read again.
-  const { value: projects, state: projectsState } = usePolled<ProjectSummary[]>(onProjects, EMPTY_PROJECTS, 30_000, [projectsKey], { remember: 'projects', stored: true })
-  // Read again when a project is added or removed: which project has which module changes then.
-  const modules = useModules(projectsKey)
-  const { loaded: modulesLoaded } = modules
-  const modulePages = modules.views['app.page']
-  // A project's address is its name unless another project or a page has it: what the address
-  // names is known once both are read, and until then nothing is said to be missing.
-  const projectIds = projects.map(p => p.id).join('\n')
-  const pageWords = modulePages.map(page => page.id).join('\n')
-  const addresses = useMemo(() => projectAddresses(projectIds ? projectIds.split('\n') : [], pageWords ? pageWords.split('\n') : []), [projectIds, pageWords])
-  const addressesRead = projectsState !== 'unknown' && modulesLoaded
-  // How each project is named where it is listed: two repositories called `skills` say whose each is.
-  const labels = useMemo(() => projectLabels(projects), [projects])
-  const { route, go: navigate, adjust } = useRoute(addresses)
-  const { projectId, agentId } = route
-  // A session with no project, or the "New agent session" page with none: in place of a project, the sessions' own id.
-  const noProject = projectId === SESSIONS_ID
-  // A module's page (#1774): the route names it by its segment, with no project's own page open.
-  const pageSegment = route.page ?? null
-  // The address written as the route reads, once it can be read: a project named by its id, as
-  // `npx @openagt/dashboard` opens it, shows its name, in place of the entry rather than as a new one.
-  useEffect(() => {
-    if (addressesRead) adjust(route)
-    // The route is what the address says; only what names projects changes it here.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [addressesRead, addresses])
-  // The one project every page shows (#1513), or null for all of them. A project that is not
-  // registered (removed, or a link from another machine) picks nothing.
-  const scope = route.scope && projects.some(p => p.id === route.scope) ? route.scope : null
-  // The address may name a project, and what it names is not read yet: until it is, the address's
-  // word is no project's id, so nothing is read for it, and nothing says every project shows either.
-  // A page's word counts: before the projects are read, a project's name reads as one.
-  const scopePending = scope === null && (route.scope !== undefined || pageSegment !== null) && !addressesRead
-  // Hidden by its button or Cmd/Ctrl+B, and remembered; a phone's sheet is opened apart from it.
-  const sidebarHidden = useSidebarHidden()
-  // With the sidebar hidden, the rail's press the pointer rests on (AgentHistory), Home's, a project's or Settings',
-  // whose column is out over the page (his idea, 12-02, pick A); undefined while none is.
-  const [peek, setPeek] = useState<Peek | undefined>(undefined)
-  const peeking = sidebarHidden && peek !== undefined
-  const peekScope = peeking && peek !== 'settings' ? peek.scope : undefined
-  // The project the sidebar's column shows: the picked one, or the one peeked at.
-  const column = peekScope !== undefined ? peekScope : scope
-  // The column is out for another than the picked one: nothing in it is the page shown.
-  const elsewhere = peekScope !== undefined && peekScope !== scope
-  const scopedProjects = useMemo(() => (scope ? projects.filter(p => p.id === scope) : projects), [projects, scope])
-  // The modules' pages the dashboard has: every one, or with a project picked only the pages of the
-  // packages that project has and this computer's. The sidebar lists these, and a URL names a page only among these.
-  const shownPages = useMemo(() => (scope ? modulePages.filter(page => pageIn(page, scope)) : modulePages), [modulePages, scope])
-  const modulePage = pageSegment ? shownPages.find(page => page.id === pageSegment) : undefined
-  // An address of no page may be that of a plugin that is off: the plugins are read only for it.
-  const pageMissing = pageSegment !== null && addressesRead && !modulePage
-  const pluginsRead = usePolled<Plugins | null>(pageMissing ? onPlugins : null, null, null, [pageMissing], undefined, pluginsAgain)
-  const pluginOff = pageMissing && pluginsRead.value ? pluginOffAt(pluginsRead.value, pageSegment, scope) : undefined
-  // The sidebar's rows of them, there from the first frame: the last load's until the modules are imported.
-  const listedPages = useListedPages(modules)
-  const openagentIds = useMemo(() => new Set((listedPages ?? []).filter(page => page.unlisted).map(page => page.id)), [listedPages])
-  // An address that names a project before such a page (an old link) is written without it.
-  useEffect(() => {
-    if (pageSegment !== null && openagentIds.has(pageSegment) && route.scope !== undefined) {
-      const { scope: _none, ...unscoped } = route
-      adjust(unscoped)
-    }
-  }, [pageSegment, openagentIds, route, adjust])
-
-  // Every navigation keeps the picked project, and one into another project's page, or into a
-  // page in a named project, picks that project: the pages never show a project the select does not name.
-  // A session's page, which has no project, keeps the project picked: it is listed under it.
-  // A page about OpenAgent, with no row (Discover), is no project's, as Settings is (his ask,
-  // 12-02): its address names none (`/discover`, `/settings/appearance`), whichever was picked.
-  // From the column out over the page, it is the project of that column that is kept (`within`).
-  const scoped = (next: Route, within = scope): Route => {
-    if (next.settings !== undefined || (next.page !== undefined && openagentIds.has(next.page))) {
-      const { scope: _none, ...unscoped } = next
-      return unscoped
-    }
-    return { ...next, ...(within ? { scope: next.scope ?? (next.projectId === SESSIONS_ID ? within : next.projectId) ?? within } : {}) }
+  const shell = useShellProjects()
+  const { projects, modules, labels } = shell
+  // The module that has the pages of sessions, once its code is in.
+  const { sessions } = modules
+  const address = useAddress(shell)
+  const { route, addresses, projectId, agentId, pageSegment, scope, scopePending, unknownProject, projectPending, shownPages, modulePage, pageMissing, pluginOff, listedPages, listedPage, onProjectWordAlone, waitingFor, navigate, go, hrefOf, selectScope, showDashboard, showPage, openProject } = address
+  const settings = useShellSettings(address, projects)
+  const { settingsShown, settingsProps, showSettings, closeSettings } = settings
+  const { sidebarHidden, peek, setPeek, peeking, peekScope, column, elsewhere, columnGo, columnHref, keepOpen } = useColumn(address, settings)
+  const { session, sessionShown, agentStart, startedSession, newAsked, deletedRuns, pageSessions, agentStarted, continued, sessionDeleted, newAgentInProject } = useShellSessions(address, shell)
+  const { waiting, waitingShown, columnWaiting, goneOn } = useWaitingShown({ scope, column, deleted: deletedRuns })
+  const sessionContinued: typeof continued = (inProject, id, intent) => {
+    continued(inProject, id, intent)
+    goneOn(id)
   }
-  const go = (next: Route, options?: { beside?: boolean }) => navigate(scoped(next), options)
-  /** Where `go` would take the page: a link's address. */
-  const hrefOf = (next: Route) => formatRoute(scoped(next), addresses)
-  /** The same, from the sidebar's column: the project it shows is the one kept. */
-  const columnGo = (next: Route) => navigate(scoped(next, column))
-  const columnHref = (next: Route) => formatRoute(scoped(next, column), addresses)
-  /** A module's page, at a sub-path, in `inProject` or the picked project. */
-  const pageRoute = (segment: string, path?: string[], inProject?: string): Route => ({ projectId: null, agentId: null, page: segment, ...(path && path.length ? { pagePath: path } : {}), ...(inProject ? { scope: inProject } : {}) })
-
-  // Pick the one project every page shows, or all of them. The page stays, with what it mirrored
-  // into the query (a list's filters), unless it is another project's: its launcher becomes the
-  // picked project's, or with all of them the launcher of no project (#2865), and its agent's page
-  // the Overview. A module's page drops what follows its segment, which is the project just left's
-  // (a ticket of it), and one the picked project does not have becomes the Overview.
-  const selectScope = (next: string | null) => {
-    // A press on the rail leaves Settings and a page about OpenAgent (Discover), for that project's Overview or Home.
-    const { scope: _scope, settings: _settings, settingsItem: _item, ...here } = route
-    if (here.page !== undefined && openagentIds.has(here.page)) return navigate({ projectId: null, agentId: null, ...(next !== null ? { scope: next } : {}) })
-    if (here.projectId !== null) {
-      if (next === null) return navigate(here.agentId === null ? { projectId: SESSIONS_ID, agentId: null } : here, { keepQuery: true })
-      if (here.projectId !== next) return navigate(here.agentId === null ? { projectId: next, agentId: null, scope: next } : { projectId: null, agentId: null, scope: next })
-    }
-    const mounted = modulePages.find(page => page.id === here.page)
-    if (next !== null && mounted && !pageIn(mounted, next)) return navigate({ projectId: null, agentId: null, scope: next })
-    const { pagePath, ...page } = here
-    navigate({ ...page, ...(next !== null ? { scope: next } : {}) }, { keepQuery: !pagePath?.length })
-  }
-
-  // A just-started run: the Sessions rail shows an optimistic "starting…" row with the typed prompt
-  // at once, before the run's tool writes its card, and its page says what the start said.
-  const [agentStart, setAgentStart] = useState<StartedRun>(NO_RUN_STARTED)
-  // The session on the page, as its page says it is: what it said of another session is not said of this one.
-  const [saidSession, setSaidSession] = useState<ShownSession | null>(null)
-  const session = saidSession !== null && saidSession.projectId === projectId && saidSession.agentId === agentId ? saidSession : undefined
-  const sessionShown = (shown: ShownSession) => {
-    setSaidSession(shown)
-    if (shown.listed) setAgentStart(prev => (prev.id === shown.agentId && !prev.listed ? { ...prev, listed: true } : prev))
-  }
-  // A module changed the list of projects (`projectsChanged`: `projects-ui`'s Add project
-  // and Remove project): it is read again at once. A project removed while its page shows, while
-  // every page shows it, or while Settings shows it, leaves for the Overview of every project, since it is gone.
-  const listChanged = useRef<(change: ProjectsChange) => void>(() => {})
-  listChanged.current = change => {
-    reloadProjects()
-    if (!('removed' in change)) return
-    if (change.removed === projectId || change.removed === scope || (route.settings !== undefined && route.settingsItem === change.removed)) navigate({ projectId: null, agentId: null })
-  }
-  useEffect(() => onProjectsChanged(change => listChanged.current(change)), [])
-
-  // Bumped each time a new session is asked for: its page, there already, starts over.
-  const [newAsked, askNew] = useReducer((asked: number) => asked + 1, 0)
-
-  // The cross-project "needs you" queue (#632): open PRs to review, questions to answer, work left
-  // on this machine. Polled here in the shell so the sidebar's badge, the marks of its sessions and the
-  // Overview card share one poll. Read again the moment a run changes, as the sidebar
-  // is, and every five seconds for what no run tells (a pull request on the git host, read no more
-  // often for it, its listing being cached); while the daemon tells of every change, every fifteen:
-  // each read costs it a tenth of a second, and every tab open made twelve a minute.
-  // The read as a whole goes to every part as `all` (a module's notifier among them), which tells of
-  // every project's items whichever one is picked, and also needs to know which projects the poll
-  // actually reached before it calls anything "new" (#1625).
-  const { value: waitingPolled, state: waitingState } = usePolled<ProjectionRead<Waiting>>(
-    onWaiting,
-    EMPTY_WAITING,
-    useRunsPace(5000),
-    [],
-    { remember: 'waiting', stored: true },
-    runsAgain(undefined),
-  )
-  // The sessions deleted from this page: what waited on them goes the moment they are, not once
-  // every module's read has let go of them (git-branches keeps what the runs left for a few seconds).
-  const [deletedRuns, setDeletedRuns] = useState<ReadonlySet<string>>(() => new Set())
-  // What waited on the sessions a message or an answer sent from this page goes on with: it goes the
-  // moment it is sent. A read lists it for seconds more, until the run's own process is up and its
-  // record says it works. Kept out until a read no longer lists it: the run may wait on it again.
-  const [wentOn, setWentOn] = useState<ReadonlySet<string>>(() => new Set())
-  useEffect(() => setWentOn(over => stillListed(over, waitingPolled)), [waitingPolled])
-  const waitingRead = useMemo(() => withoutItems(withoutRuns(waitingPolled, deletedRuns), wentOn), [waitingPolled, deletedRuns, wentOn])
+  const hostServices = useShellServices(address, settings, agentStarted, sessions)
 
   const project = projectId ? projects.find(p => p.id === projectId) : undefined
   const projectName = project ? (labels.get(project.id) ?? project.name) : null
-  // What waits on the person as the pages show it: the picked project's items, or every project's. A session with no
-  // project that has a copy of the picked one waits in its list too.
-  const waiting = useMemo(() => (scope ? waitingRead.items.filter(item => item.projectId === scope || item.under?.includes(scope)) : waitingRead.items), [waitingRead, scope])
-  // What every part that shows it reads, a module's card among them: one object while the read stands.
-  const waitingShown = useMemo(() => ({ items: waiting, state: waitingState, all: waitingRead }), [waiting, waitingState, waitingRead])
-  // The same in the sidebar's column, for the project it shows.
-  const columnWaiting = useMemo(() => (column === scope ? waiting : column ? waitingRead.items.filter(item => item.projectId === column || item.under?.includes(column)) : waitingRead.items), [column, scope, waiting, waitingRead])
-  // A URL naming a project that is not registered (renamed, removed, mistyped). Only this load's
-  // read, and a non-empty one, is the answer: the list this browser kept from its last load may lack
-  // a project added since. Until that read, a project the kept list has is drawn from the first
-  // frame and any other address waits, so "No such project" never replaces a project's page.
-  // The project the address starts with, on its own pages and on its Overview (`/vike`).
-  const projectsRead = projectsState === 'fresh'
-  const addressed = projectId !== null ? (noProject ? null : projectId) : pageSegment === null ? (route.scope ?? null) : null
-  const listedProject = addressed !== null && projects.some(p => p.id === addressed)
-  const unknownProject = addressed !== null && projectsRead && projects.length > 0 && !listedProject
-  const projectPending = addressed !== null && !projectsRead && !listedProject
 
-  // The person's picks: what a run starts with.
-  const preferences = usePreferences()
-
-  // Where the person is among the sessions, for the page's lists of them; the sidebar's column says its own (`AgentHistory`).
-  const pageSessions = useMemo(
-    (): SessionsAt => ({ projectId: scope, open: projectId !== null && agentId !== null ? { projectId, agentId } : null, starting: null, gone: deletedRuns, deleted: (inProject, id) => sessionDeleted(inProject, id) }),
-    [projectId, agentId, scope, deletedRuns], // eslint-disable-line react-hooks/exhaustive-deps
-  )
-
-  // An agent just started in `inProject`, which is not always the selected one: the onboarding
-  // checklist starts one from the Overview, where nothing is selected (#1169).
-  const agentStarted: OnStarted = (inProject, intent, startedId, picks) => {
-    // Continuing the agent already on screen (#762) starts no new run: its journal goes on, nothing
-    // truncates, and its row is in the rail already, so no "starting…" row comes up for it and it
-    // is not named again.
-    const continued = startedId === agentId && inProject === projectId
-    setAgentStart(prev => ({ tick: continued ? prev.tick : prev.tick + 1, intent, id: startedId, projectId: inProject, at: Date.now(), ...(picks ? { picks } : {}) }))
-    // Go to the run we just started — a real history entry, so Back returns to where you launched
-    // from. Its row does not exist yet; the main pane shows it live on the strength of the id.
-    go({ projectId: inProject, agentId: startedId })
-  }
-
-  // The run just started, as the sidebar's list stands in for it: none for a run goes on with (its tick is the last start's).
-  const startedSession: StartedSession | null =
-    agentStart.tick > 0 && agentStart.id !== null && agentStart.projectId !== null ? { tick: agentStart.tick, intent: agentStart.intent, id: agentStart.id, projectId: agentStart.projectId, projectName: labels.get(agentStart.projectId) } : null
-
-  // A message, or an answer to its question, continued the ended run `id` of `inProject`: the same
-  // run goes live again, and the page stays where it is. A send's answer can land after the person
-  // opened another session (a send waits seconds while OpenAgent is slow to answer): going to the
-  // run then put the page, its box included, on a session its address did not name, and their next
-  // messages went to that one.
-  const continued = (inProject: string, id: string, intent: string) => {
-    setAgentStart(prev => ({ tick: prev.tick, intent, id, projectId: inProject, at: Date.now() }))
-    // What waited on it waits on the person no more.
-    const waited = waitingOn(waitingPolled, id)
-    if (waited.length > 0) setWentOn(over => new Set([...over, ...waited]))
-  }
-
-  // A session deleted, from its page or its row in the sidebar: the lists of sessions leave its row
-  // out at once (#1032, `gone`), and what waited on it goes with it, as does its pin, whoever pinned
-  // it: the pins are read again then. Its own page would point at a session that no longer exists: it
-  // goes to the project's launcher.
-  const sessionDeleted = (inProject: string, id: string) => {
-    setDeletedRuns(was => new Set([...was, id]))
-    // A pin that could not be taken off is one nothing shows.
-    void unpinDeleted(id).catch(() => {}).finally(refreshPreferences)
-    if (inProject === projectId && id === agentId) go({ projectId, agentId: null })
-  }
-
-  const selectProject = (id: string) => {
-    go({ projectId: id, agentId: null }) // switching projects always returns to the home launcher
-  }
-
-  // Naming a session in another project. The Overview's cross-project rows — the sidebar recents,
-  // the Agents view (#1139), and the modules' cards — know which run they are about, and going through
-  // selectProject drops that on the way, landing on the launcher instead of the session the row was
-  // describing.
-  const selectAgentInProject = (inProject: string, id: string) => {
-    go({ projectId: inProject, agentId: id })
-  }
-
-  // "New" in the sidebar: start a fresh session in a named project (the sidebar decides which —
-  // the current one, the only one, or a picked one).
-  const newAgentInProject = (id: string) => {
-    go({ projectId: id, agentId: null })
-    askNew()
-  }
-
-  // The Overview dashboard (#471): no project selected.
-  const showDashboard = () => {
-    go({ projectId: null, agentId: null })
-  }
   // A phone's session page has no bar of pages: its top bar's back arrow goes to the page this app
   // showed before it, and to the Overview when there is none (a link opened cold).
   const backFromSession = () => back(() => true, showDashboard)
-
-  // Settings (#958): a page of its own, `/settings/<entry>` (#2638), which names neither the page it
-  // was opened from nor the project picked there (#2639); with `item`, at that page inside the entry.
-  // Moving between its entries, from its list or from a link inside one, replaces the address, so
-  // Back closes it rather than stepping through them. Closed, it goes back to the page it was opened
-  // from, as the page left it; opened from a link, to the Overview.
-  // The project picked where it was opened is the one a project's entry opens on when it is given none.
-  const [settingsOver, setSettingsOver] = useState<string | null>(null)
-  const showSettings = (entry = '', item?: string) => {
-    const next: Route = { projectId: null, agentId: null, settings: entry, ...(item ? { settingsItem: item } : {}) }
-    if (route.settings !== undefined) return adjust(next, '', { move: true })
-    setSettingsOver(scope)
-    navigate(next)
-  }
-  useShortcut('shortcuts', () => showSettings(SHORTCUTS_ENTRY))
-  const closeSettings = () => back(address => parseRoute(address, addresses).settings === undefined, showDashboard)
-  // Settings as a page (his pick, 11-28): its list in the column, the entry in the main area; on a phone, one of them at a time.
-  // Once what the address names is read: the project a project's entry opens on, and the entries the projects and their packages add.
-  const settingsShown = route.settings !== undefined && addressesRead
-  const settingsProps: SettingsProps = { entry: route.settings ?? '', openItem: route.settingsItem, onEntry: showSettings, onClose: closeSettings, scope: settingsShown ? settingsOver : scope, projects }
-
-  // A module's page (#1774): its own segment, in the picked project, like the Overview.
-  const showPage = (segment: string) => {
-    go({ projectId: null, agentId: null, page: segment })
-  }
-
-  /** A project's own page, whichever page is on: its Overview. */
-  const openProject = (inProject: string) => go({ projectId: null, agentId: null, scope: inProject })
-
-  // The shell's services for modules (#1774): what a module page may ask of the
-  // dashboard, none of it naming a skill. Bound to each module's package where its host is built.
-  // The daemon's questions are the same on every page (`daemon-services.ts`); what navigates is
-  // the shell's own.
-  const hostServices = useSteadyServices({
-    ...DAEMON_SERVICES,
-    openAgent: selectAgentInProject,
-    agentHref: (inProject, id) => hrefOf({ projectId: inProject, agentId: id }),
-    openPage: (segment, path, inProject, options) => go(pageRoute(segment, path, inProject), options),
-    adjustPage: (path, query) => adjust(path ? { ...route, pagePath: path } : route, query),
-    pageHref: (segment, path, inProject) => hrefOf(pageRoute(segment, path, inProject)),
-    openProject,
-    projectHref: inProject => hrefOf({ projectId: null, agentId: null, scope: inProject }),
-    backToPage: (segment, path = [], inProject) =>
-      back(
-        address => {
-          const behind = parseRoute(address, addresses)
-          return behind.page === segment && (behind.pagePath ?? []).join('/') === path.join('/')
-        },
-        () => go(pageRoute(segment, path, inProject)),
-      ),
-    openSettings: (entry, item) => showSettings(entry, item),
-    settingsHref: (entry, item) => hrefOf({ projectId: null, agentId: null, settings: entry, ...(item ? { settingsItem: item } : {}) }),
-    startRun: async (inProject, prompt, opts) => {
-      if (!modules.sessions) return NO_SESSIONS
-      // Several started in a row (Start all) would edit one folder at once: each gets a branch of its own.
-      const result = await modules.sessions.start(inProject, { prompt, ...(opts?.title !== undefined ? { title: opts.title } : {}), ...(opts?.land === false ? { options: { 'git-branches': { worksIn: 'branch' } } } : {}) })
-      if (!result.ok) return result
-      // A module starting several runs in a row asks not to land (#1818): the rail learns of the run as of any other.
-      if (opts?.land ?? true) agentStarted(inProject, prompt, result.agentId)
-      return result
-    },
-    stopRun: async (inProject, id) => (modules.sessions ? modules.sessions.stop(inProject, id) : NO_SESSIONS),
-    openPane: (inProject, id, pane) => modules.sessions?.openPane(inProject, id, pane),
-    // The launcher rehydrates a stashed draft once as it mounts (#1066): the same carry every
-    // "Configure first, then run" uses.
-    configureRun: (inProject, prompt) => {
-      stashPendingDraft(prompt)
-      selectProject(inProject)
-    },
-  })
 
   // Is an agent working (#875)? Drives the mark and the tab icon.
   const activeAgents = useActiveAgents()
@@ -432,21 +102,8 @@ export function App() {
   // last value, so "the agent went quiet" and "nothing on this page is live" looked identical.
   const daemon = useDaemonHealth()
   const healthy = daemon === 'answering'
-  // The modules' lines across the top (`app.banner`), each saying whether it shows: the first that
-  // does takes the room the daemon's banner takes, under nothing but that one.
   const banners = modules.views['app.banner']
-  const [bannersShown, setBannersShown] = useState<ReadonlySet<string>>(() => new Set())
-  const shownBy = useRef(new Map<string, (shown: boolean) => void>())
-  const bannerShown = useCallback((key: string) => {
-    let said = shownBy.current.get(key)
-    if (!said) {
-      said = shown => setBannersShown(was => (was.has(key) === shown ? was : shown ? new Set([...was, key]) : new Set([...was].filter(one => one !== key))))
-      shownBy.current.set(key, said)
-    }
-    return said
-  }, [])
-  const bannerKey = (banner: { package: string; id: string }) => `${banner.package}:${banner.id}`
-  const firstBanner = healthy ? banners.map(bannerKey).find(key => bannersShown.has(key)) : undefined
+  const bannerInView = useBannerInView(banners)
   // The updates of this computer, said on the rail's Settings gear and Settings' Updates row, not in a session's chat.
   const updateNotice = useUpdateNoticeOf(!healthy, modules, hostServices)
   // In a browser that kept no list, the sidebar holds back what stands under the modules' rows until
@@ -460,121 +117,16 @@ export function App() {
 
   // The session of the address is gone, as its page read it.
   const sessionGone = session?.gone ?? false
-  // Before the projects are read, a project's address reads as a page's word. A word no page this
-  // browser listed may be a project's: alone its Overview waits, as a project's Overview does, and its
-  // page waits as its shape: after it `new` the launcher's, a run's id a session's. Any other page word
-  // waits as its page's frame until its code is in.
-  const [run, ...pastRun] = route.pagePath ?? []
-  const listedPage = listedPages?.find(page => page.id === pageSegment)
-  const projectWord = pageSegment !== null && projectsState === 'unknown' && route.scope === undefined && !listedPage
-  const projectShape = !projectWord || run === undefined || pastRun.length > 0 ? null : run === NEW_SEGMENT ? <LauncherShape /> : !Number.isNaN(startOfId(run)) ? <ChatShape /> : null
   // A session's pages, once which project the address names is known: that project, or the sessions' own id.
   const sessionPage = !settingsShown && pageSegment === null && !unknownProject && !projectPending ? projectId : null
-  // The module that has the pages of sessions, once its code is in.
-  const { sessions } = modules
-  // Route the main pane: the Overview dashboard when no project is selected (#471), Settings, a
-  // module's page, or a line saying there is no such page. The pages of sessions are a module's (`ui.sessions`).
-  const renderMain = () => {
-    if (settingsShown) return <SettingsMain {...settingsProps} />
-    if (pageSegment) {
-      if (modulePage)
-        return <ModulePageView page={modulePage} projects={scopedProjects} projectId={scope} path={route.pagePath ?? []} />
-      // Not read yet is not "no such page": the modules are imported after the first read, and
-      // until the projects are read too a project's name reads as a page's word.
-      if (!addressesRead) return projectWord ? projectShape : <PageShape title={listedPage?.label} />
-      // Whether a plugin that is off has the page is not read yet: nothing is said to be missing.
-      if (pluginsRead.state === 'unknown' && !pluginsRead.failing) return <PageShape title={undefined} />
-      if (pluginOff) {
-        const item = pluginOff.projectId
-        return (
-          <PluginOffPage
-            label={pluginOff.label}
-            inProject={item !== undefined ? (labels.get(item) ?? item) : undefined}
-            href={hrefOf({ projectId: null, agentId: null, settings: PLUGINS_SETTINGS, ...(item !== undefined ? { settingsItem: item } : {}) })}
-            onOpen={() => showSettings(PLUGINS_SETTINGS, item)}
-          />
-        )
-      }
-      // A page another project's package adds is not the picked project's.
-      const elsewhere = scope !== null && modulePages.some(page => page.id === pageSegment)
-      return (
-        <NotFound
-          title="No such page"
-          detail={
-            elsewhere
-              ? `The project "${projects.find(p => p.id === scope)?.name ?? scope}" has no package that adds a page at "${pageSegment}".`
-              : route.scope === undefined
-                ? `No project has the address "/${pageSegment}", and no installed package adds a page there.`
-                : `No installed package adds a page at "${pageSegment}".`
-          }
-          actionLabel="Go to the Overview"
-          href={hrefOf({ projectId: null, agentId: null })}
-          onAction={showDashboard}
-        />
-      )
-    }
-    if (unknownProject)
-      return (
-        <NotFound
-          title="No such project"
-          detail={`No project is registered as "${addressed}". It may have been removed, or the link may be from another computer.`}
-          actionLabel="Go to the Overview"
-          href={hrefOf({ projectId: null, agentId: null })}
-          onAction={showDashboard}
-        />
-      )
-    if (!projectId) {
-      // A project's Overview whose project is not read yet: not every project's.
-      if (scopePending) return null
-      return (
-        <DashboardPage
-          waitingState={waitingState}
-          projects={projects}
-          scope={scope}
-          start={
-            sessions ? (
-              <ModuleSlot package={sessions.package} label="Prompt box">
-                <sessions.OverviewStart
-                  projectId={scope ?? SESSIONS_ID}
-                  projectName={scope !== null ? (labels.get(scope) ?? null) : null}
-                  onStarted={agentStarted}
-                  onPickProject={id => selectScope(id === SESSIONS_ID ? null : id)}
-                />
-              </ModuleSlot>
-            ) : modulesLoaded ? null : (
-              <ComposerShape />
-            )
-          }
-        />
-      )
-    }
-    // Which project the address names is not known yet, or the code of the pages of sessions is not in: the page's shape, launcher or session.
-    if (projectPending || !modulesLoaded) return agentId === null ? <LauncherShape /> : <ChatShape />
-    return (
-      <NotFound
-        title="Sessions can’t be shown"
-        detail="The part of OpenAgent that shows sessions did not load. Reload the page to try again."
-        actionLabel="Go to the Overview"
-        href={hrefOf({ projectId: null, agentId: null })}
-        onAction={showDashboard}
-      />
-    )
-  }
 
   const isMobile = useIsMobile()
-  // Shown again, by the column's own press out over the page, its shortcut or a page's: the column it showed is kept, picked.
-  const keepOpen = (open: boolean) => {
-    if (open && elsewhere) selectScope(column)
-    if (open && peeking && peek === 'settings' && !settingsShown) showSettings()
-    setPeek(undefined)
-    setSidebarHidden(!open)
-  }
   // The width its edge was dragged to (SidebarResizer), in place of the sidebar's own default.
   const sidebarWidth = useSidebarWidth()
   // An address that shows a "No such …" page: its own words are further down.
   const notFound = unknownProject || sessionGone || pageMissing
   // The name a phone's top bar gives the page; null on a project's own pages, which have a top row.
-  const phoneTitle = settingsShown ? null : notFound ? (pluginOff?.label ?? 'Not found') : projectShape ? null : projectWord && run === undefined ? 'Overview' : pageSegment ? (modulePage?.label ?? listedPage?.label ?? '') : projectId === null ? 'Overview' : null
+  const phoneTitle = settingsShown ? null : notFound ? (pluginOff?.label ?? 'Not found') : waitingFor ? null : onProjectWordAlone ? 'Overview' : pageSegment ? (modulePage?.label ?? listedPage?.label ?? '') : projectId === null ? 'Overview' : null
   // A page with no chat (the Overview, a module's page) scrolls as a page: the browser's own
   // scrolling, which bounces at either end, and its header goes up with the rest. On a phone its bar
   // stays at the top; on a wider screen the sidebar stays beside it. A chat keeps its box at the
@@ -620,54 +172,10 @@ export function App() {
         bars, and the page then scrolled around the column that scrolls. */}
     {/* `--top-banner`: the height of the banner across the top while one shows (the daemon's, else a module's), which a page that scrolls
         as a page starts its pinned sidebar under, as every other page has it above its sidebar. */}
-    <SidebarProvider open={!sidebarHidden} onOpenChange={keepOpen} className={pageScrolls ? 'min-h-dvh flex-col' : 'fixed inset-x-0 top-(--shown-top,0px) h-(--shown-height,100dvh) min-h-0 flex-col overflow-hidden'} style={{ '--sidebar-width': `${sidebarWidth + RAIL_WIDTH}px`, ...(healthy && firstBanner === undefined ? {} : { '--top-banner': '2.25rem' }) } as CSSProperties}>
+    <SidebarProvider open={!sidebarHidden} onOpenChange={keepOpen} className={pageScrolls ? 'min-h-dvh flex-col' : 'fixed inset-x-0 top-(--shown-top,0px) h-(--shown-height,100dvh) min-h-0 flex-col overflow-hidden'} style={{ '--sidebar-width': `${sidebarWidth + RAIL_WIDTH}px`, ...(healthy && bannerInView.inView === undefined ? {} : { '--top-banner': '2.25rem' }) } as CSSProperties}>
       {/* The top navbar is gone (#772 follow-up): its brand, global nav and utility controls moved
           into the sidebar (AgentHistory), so the workspace and the panes get the full height. */}
-      {!healthy && (
-        <TopStrip role="alert" pinned={pageScrolls}>
-          {/* The banners' strip: a tinted fill with no edge, its mark in the warning's colour, its words in the text's. One
-              line high on every screen (`--top-banner`): a phone draws its first sentence and says the rest to a screen reader. */}
-          <div className="flex h-full items-center gap-2 bg-warning/10 px-4 text-sm">
-            <TriangleAlert className="size-4 shrink-0 text-warning" aria-hidden />
-            {daemon === 'stopped' ? (
-              <span className="min-w-0 max-md:truncate">
-                OpenAgent has stopped.
-                <span className="max-md:sr-only">
-                  {' '}
-                  Start it again with <code className="font-mono">openagent</code> in a terminal; {INSTALLED_RESTARTS}.
-                </span>
-              </span>
-            ) : daemon === 'offline' ? (
-              <span className="min-w-0 max-md:truncate">
-                This device is offline.
-                <span className="max-md:sr-only"> OpenAgent runs on another computer and may still be working: this page reconnects by itself.</span>
-              </span>
-            ) : daemon === 'unreachable' ? (
-              <span className="min-w-0 max-md:truncate">
-                Can’t reach OpenAgent: check your connection.
-                <span className="max-md:sr-only">
-                  {' '}
-                  If that is fine, OpenAgent may have stopped: start it again with <code className="font-mono">openagent</code> on its computer.
-                </span>
-              </span>
-            ) : (
-              <span className="min-w-0 max-md:truncate">
-                OpenAgent is not answering — retrying.
-                <span className="max-md:sr-only"> Nothing can be sent, started, stopped, answered or published until it is back.</span>
-              </span>
-            )}
-          </div>
-        </TopStrip>
-      )}
-      {/* The modules' banners, drawn while OpenAgent answers: each mounted, so it can say when it shows, the first that does alone in view. */}
-      {healthy &&
-        banners.map(banner => (
-          <div key={bannerKey(banner)} className={bannerKey(banner) === firstBanner ? 'contents' : 'hidden'}>
-            <ModuleSlot package={banner.package} label={`${banner.package} banner`}>
-              <banner.View shown={bannerShown(bannerKey(banner))} pinned={pageScrolls} />
-            </ModuleSlot>
-          </div>
-        ))}
+      {healthy ? <ModuleBanners banners={banners} {...bannerInView} pinned={pageScrolls} /> : <DaemonBanner daemon={daemon} pinned={pageScrolls} />}
       {/* The workspace row is fixed-height: each column scrolls internally, so the row itself
           must never scroll. overflow-hidden clips any stray horizontal bleed (no page X-scroll).
           `relative` is load-bearing (#904): overflow only clips a descendant this box is the
@@ -705,7 +213,7 @@ export function App() {
           activePage={elsewhere ? null : pageSegment}
           onPage={segment => columnGo({ projectId: null, agentId: null, page: segment })}
           waiting={columnWaiting}
-          waitingAll={waitingRead.items}
+          waitingAll={waitingShown.all.items}
           workingIn={workingIn}
           everyHref={formatRoute({ projectId: null, agentId: null }, addresses)}
           // Home opens Home, `/`, whatever page is on: the Overview of every project (Rom's #2506). Only the column's own pin keeps the page.
@@ -728,7 +236,7 @@ export function App() {
                 started={agentStart}
                 asked={newAsked}
                 onStarted={agentStarted}
-                onContinued={continued}
+                onContinued={sessionContinued}
                 onDeleted={sessionDeleted}
                 onShown={sessionShown}
                 onNew={newAgentInProject}
@@ -737,7 +245,9 @@ export function App() {
               />
             </ModuleSlot>
           ) : (
-            <PageMain>{renderMain()}</PageMain>
+            <PageMain>
+              <MainPane address={address} shell={shell} settings={settings} waitingState={waitingShown.state} agentStarted={agentStarted} />
+            </PageMain>
           )}
         </PhoneBarOf.Provider>
       </div>
