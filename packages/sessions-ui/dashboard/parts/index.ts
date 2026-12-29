@@ -40,6 +40,7 @@ export type {
 export { PR_MARKS, partPrs, prStateOf, runPrs, type RunPr } from './pr-marks.js'
 export { RevealedTitle } from './RevealedTitle.js'
 export { inBackground, runCell, runLineTone, runSaid, runState, runTone, runWord, STATE_GROUPS, stateGroupOf } from './run-words.js'
+export { runName } from './run-name.js'
 export { RunMark } from './RunMark.js'
 export { sendToScreen, watchScreen } from './screen.js'
 export { readSessionMenuAhead } from './session-menu-facts.js'

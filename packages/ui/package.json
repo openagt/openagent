@@ -1,6 +1,6 @@
 {
   "name": "@openagt/ui",
-  "description": "OpenAgent's shell: the dashboard's pages and its server, and the openagent command that serves them, with the modules of the distribution that runs it (@openagt/dashboard). It lists this computer's sessions; their pages, and what those read of a session and do to it, are @openagt/sessions'. It runs no coding agent itself.",
+  "description": "OpenAgent's shell: the dashboard's pages and its server, and the openagent command that serves them, with the modules of the distribution that runs it (@openagt/dashboard). It knows no session itself: their pages, their lists, and what those read of a session and do to it, are @openagt/sessions-ui's.",
   "keywords": [
     "ai",
     "agent",
@@ -90,7 +90,6 @@
     "@openagt/local-data": "workspace:*",
     "@openagt/plugins": "workspace:*",
     "@openagt/projects": "workspace:*",
-    "@openagt/sessions": "workspace:*",
     "@openagt/team": "workspace:*",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",

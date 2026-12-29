@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react'
-import { projectAddresses, NEW_SEGMENT, SESSIONS_ID } from '../../src/project-address.js'
-import { startOfId } from '@openagt/sessions/record'
+import { isSessionSegment, projectAddresses, NEW_SEGMENT, SESSIONS_ID } from '../../src/project-address.js'
 import { onPlugins, type Plugins } from '../rpc/plugins.js'
 import { pluginOffAt } from '../lib/plugin-off.js'
 import { pluginsAgain } from '../lib/plugins-switched.js'
@@ -133,7 +132,7 @@ export function useAddress({ projects, projectsState, modules, reloadProjects }:
   const listedPage = listedPages?.find(page => page.id === pageSegment)
   const projectWord = pageSegment !== null && projectsState === 'unknown' && route.scope === undefined && !listedPage
   /** The page of sessions such a word's address is, by what follows it: `new` the launcher, a run's id a session; none for another page's. */
-  const waitingFor = !projectWord || run === undefined || pastRun.length > 0 ? null : run === NEW_SEGMENT ? ('launcher' as const) : !Number.isNaN(startOfId(run)) ? ('session' as const) : null
+  const waitingFor = !projectWord || run === undefined || pastRun.length > 0 ? null : run === NEW_SEGMENT ? ('launcher' as const) : isSessionSegment(run) ? ('session' as const) : null
 
   // The Overview dashboard (#471): no project selected.
   const showDashboard = () => {

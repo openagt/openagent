@@ -1,9 +1,8 @@
 // `@openagt/ui/plugin`: what a plugin gives the dashboard and the `openagent` command (#3194). Types only,
 // so a plugin's module loads nothing of ui.
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import type { Plugins, ProjectRef, Settings } from '@openagt/plugins'
+import type { Plugins, ProjectRef, RunPlugins, Settings } from '@openagt/plugins'
 import type { ProjectCleanup, ProjectRemoval } from '@openagt/projects'
-import type { RunOptions } from '@openagt/sessions'
 
 /**
  * What a plugin gives ui (#3220): `defineModule<UiPlugin>({ ..., ui: { attention } })`. The dashboard calls
@@ -184,8 +183,11 @@ export interface AttentionItem {
  */
 export interface AttentionArgs {
   project?: ProjectRef
-  /** The options picked in a launcher. */
-  options?: RunOptions
+  /**
+   * The options picked in a launcher, whole. The app reads of them which plugins the session has; a module reads
+   * its own slice as the package that keeps the sessions types them (`RunOptions` of `@openagt/sessions`).
+   */
+  options?: RunPlugins
   /** The `waiting` items are listed: without it, a module may leave out the ones that take long to read. */
   waiting?: true
 }

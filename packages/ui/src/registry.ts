@@ -1,7 +1,6 @@
 import { accentOf, isCodeFont, isDocumentFont, isFont, type Accent, type CodeFont, type DocumentFont, type Font } from './appearance.js'
 import { sanitizeOverviewLayouts, type OverviewLayouts } from './overview-layout.js'
 import { dirname, join } from 'node:path'
-import { isRunId } from '@openagt/sessions'
 import { nodeFs } from './node-fs.js'
 
 /**
@@ -100,6 +99,11 @@ export interface PreferencesStore {
 /** How many pins are kept; past it the oldest go. A session removed some other way than from the dashboard leaves its pin behind, which nothing shows. */
 export const PINNED_MOST = 100
 
+/** Whether a value can be a pinned session's id: letters, digits, `-` and `_` only. */
+export function isPinId(id: unknown): id is string {
+  return typeof id === 'string' && /^[A-Za-z0-9_-]+$/.test(id)
+}
+
 /** The registry file name: a single file under `$XDG_CONFIG_HOME` (dotted under `$HOME`). */
 export const REGISTRY_FILE = 'openagent.json'
 
@@ -192,7 +196,7 @@ function sanitizePreferences(value: unknown): Preferences {
   if (input['recentsGroup'] === 'state' || input['recentsGroup'] === 'project' || input['recentsGroup'] === 'day') preferences.recentsGroup = input['recentsGroup']
   // The pinned sessions, each once; none is stored as nothing.
   if (Array.isArray(input['pinnedRuns'])) {
-    const pinned = new Set(input['pinnedRuns'].filter((id): id is string => typeof id === 'string' && isRunId(id)))
+    const pinned = new Set(input['pinnedRuns'].filter((id): id is string => isPinId(id)))
     if (pinned.size > 0) preferences.pinnedRuns = [...pinned].slice(-PINNED_MOST)
   }
   const overviewLayouts = sanitizeOverviewLayouts(input['overviewLayouts'])

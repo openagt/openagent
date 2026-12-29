@@ -8,7 +8,6 @@ import {
   PanelRow,
   PanelShape,
   PartDescription,
-  runName,
   Skeleton,
   Slot,
   useModuleHost,
@@ -17,7 +16,7 @@ import {
   type ReadState,
 } from '@openagt/ui/module'
 import type { AgentDoing } from '../src/log/doing.js'
-import { awaitingName, RunMark, useAgents, useNamesRuns, type AgentOffered } from '@openagt/sessions-ui/parts'
+import { awaitingName, RunMark, useAgents, useNamesRuns, type AgentOffered, runName } from '@openagt/sessions-ui/parts'
 import { goingOnWords } from './pages/lib/tool-calls.js'
 import { useAtWork, type ActiveAgent } from './use-at-work.js'
 import { useRunsDoing } from './use-doing.js'

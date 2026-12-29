@@ -1880,9 +1880,6 @@ importers:
       '@openagt/projects':
         specifier: workspace:*
         version: link:../projects
-      '@openagt/sessions':
-        specifier: workspace:*
-        version: link:../sessions
       '@openagt/team':
         specifier: workspace:*
         version: link:../team

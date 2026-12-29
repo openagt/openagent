@@ -15,7 +15,6 @@
 
 export type { Preferences } from './registry.js'
 export type { Attention } from './app.js'
-export type { AgentMeta, AgentStatus } from '@openagt/sessions'
 export type { Waiting } from './dashboard/waiting.js'
 export type { ProjectSummary, ProjectionRead } from './dashboard/projects.js'
 export type { ProjectError } from './project-state.js'

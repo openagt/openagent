@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import type { RunEvent } from '@openagt/sessions'
+import type { RunEvent, RunOptions } from '@openagt/sessions'
 import { continuationPrompt } from '@openagt/agent-driver/browser'
 import { ModulesContext, mountedOf, type MountedView } from '@openagt/ui/module/testing'
 import { questionCard } from '../../test-utils.js'
@@ -946,7 +946,8 @@ describe('the page\'s two bars', () => {
 })
 
 describe('a run the launcher just started, before its record is there', () => {
-  const picks = { publish: 'pr', effort: 'high', options: { skills: { project: 'none' as const } } }
+  const options: RunOptions = { skills: { project: 'none' } }
+  const picks = { publish: 'pr', effort: 'high', options }
   const row = (id: string, name: string) => screen.getByTestId(id).dataset[name]
 
   test('its page says what the launcher said at once; the record says it from then on', () => {

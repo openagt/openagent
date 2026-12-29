@@ -2,8 +2,6 @@
 // imports, so the client can import these at runtime without dragging the server barrel (sandbox,
 // node:fs/http, …) into the browser bundle. Types come from the root entry.
 export { ACCENTS, accentOf, CODE_FONTS, DOCUMENT_FONTS, FONTS, fontFace, type Accent, type CodeFont, type DocumentFont, type Font } from './appearance.js'
-// What every list calls a run, so the same run never goes by two names.
-export { runName } from './run-name.js'
 export { formatBytes } from './format-bytes.js'
 export { errorMessage } from './error-message.js'
 // The identity of what waits on the person (#627). Pure, so the dashboard and its plugins share it

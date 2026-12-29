@@ -2,7 +2,7 @@ import { basename, join } from 'node:path'
 import { agentIdFromWorktreeDir, readBranchesAhead, uncommittedNow, checkoutStamp, cleanupCheckouts, syncProjectFolder, originGit, readHandoff, sessionCopies, workAt, worktreeDirEntries, sessionFolder, START_FROM } from '@openagt/git-branches'
 import { nodeGitRunner, repositoryStamp, type GitRunner } from '@openagt/git'
 import { defineModule, type ModuleDefinition, type ProjectRef } from '@openagt/plugins'
-import { sessionsOf, runName, type RunSummary } from '@openagt/sessions'
+import { sessionsOf, runName, type RunOptions, type RunSummary } from '@openagt/sessions'
 import { sessionsHome } from '@openagt/local-data'
 import type { AppContext, AttentionArgs, AttentionItem, UiPlugin } from '@openagt/ui/plugin'
 import { branchesOnOrigin } from './origin-branches.js'
@@ -66,7 +66,8 @@ async function attention(args: AttentionArgs, app: AppContext, git: GitRunner): 
       fix: { label: 'Pull', action: 'update-folder' },
     })
   }
-  const options = args.options?.['git-branches']
+  const picked: RunOptions | undefined = args.options
+  const options = picked?.['git-branches']
   const pick = options?.base === undefined && options?.branch === undefined ? (await app.settings.get(START_FROM).catch(() => ({}) as Record<string, never>))[project.id] : undefined
   if (pick?.kind === 'published' && origin) {
     const known = onOrigin.get(project.dir)

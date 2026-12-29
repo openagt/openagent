@@ -1,9 +1,12 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
+import { mkdtemp, realpath, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { createPlugins, defineModule, type DistributionEntry, type PluginError, type ProjectRef } from '@openagt/plugins'
 import { memoryStore } from '@openagt/local-data/testing'
-import { removeRepo, testRepo } from '@openagt/sessions/testing'
+import { nodeGitRunner } from '@openagt/git'
 import { createApp } from './app.js'
 import { FRESH_WAIT_MS, forgetKept, keptRead } from './dashboard/kept-reads.js'
 import type { AppContext, AppLifecycle, AttentionRun, UiPlugin } from './plugin.js'
@@ -299,7 +302,8 @@ test('a project removed with its files: each module answers what it removed and 
 })
 
 test("the folder the command was typed in: the repository it is in is made a project, and the modules on in it are told when it was added just now", async () => {
-  const dir = await testRepo()
+  const dir = await realpath(await mkdtemp(join(tmpdir(), 'openagent-app-')))
+  await nodeGitRunner()(['init', '-q'], dir)
   const added: string[] = []
   const app = appOf([{ module: defineModule<UiPlugin>({ name: 'told', ui: { lifecycle: { projectAdded: project => void added.push(project.dir) } } }) }])
   try {
@@ -308,7 +312,7 @@ test("the folder the command was typed in: the repository it is in is made a pro
     assert.equal((await app.folderGiven(dir))?.added, false)
     assert.deepEqual(added, [dir], 'told once')
   } finally {
-    await removeRepo(dir)
+    await rm(dir, { recursive: true, force: true })
   }
 })
 

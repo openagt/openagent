@@ -2,13 +2,18 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createElement, useContext, useEffect, useLayoutEffect, type ReactNode } from 'react'
 import { openMenu, phoneScreen } from './test-utils.js'
-import { defineUiModule, useModuleHost, useOpenAgentDown, usePolled, usePreferences, useSessionsAt, useWaiting, runName, type AgentMeta, type UiBannerProps, type UiCardProps, type UiPageProps, type UiView, type UiModuleDefinition } from './module/index.js'
+import { defineUiModule, useModuleHost, useOpenAgentDown, usePolled, usePreferences, useSessionsAt, useWaiting, type UiBannerProps, type UiCardProps, type UiPageProps, type UiView, type UiModuleDefinition } from './module/index.js'
 import type { UiOverviewStartProps, UiSessionPagesProps, UiSessions } from './module/session-pages.js'
 import { projectsChanged } from './lib/shell-projects.js'
 import { forgetRemembered } from './lib/use-async.js'
 import { inPlace } from './lib/in-place.js'
 import { rpc } from './lib/rpc.js'
 import { HostServicesContext } from './lib/host-services.js'
+
+/** What the tests' own list and page show of a session. */
+type AgentMeta = { id: string; title?: string; intent?: string; status: string }
+
+const nameOf = (session: AgentMeta) => session.title ?? session.intent
 
 /** What the tests' own page of a session reads it by ({@link SessionPages}), as sessions' does with its server part. */
 const onRun = (projectId: string, id: string) => rpc<(ctx: never, projectId: string, id: string) => Promise<AgentMeta | null>>('onRun')(projectId, id)
@@ -113,7 +118,7 @@ let sessionPage: ((props: UiSessionPagesProps) => ReactNode) | null = null
 function SessionPages(props: UiSessionPagesProps) {
   const { projectId, agentId, projectName, started, onShown, onNew, onBack } = props
   const { value: run, state } = usePolled<AgentMeta | null>(agentId !== null ? () => onRun(projectId, agentId) : null, null, 2000, [projectId, agentId], { remember: `run:${projectId}:${agentId}` })
-  const label = run ? runName(run) : undefined
+  const label = run ? nameOf(run) : undefined
   const gone = agentId !== null && run === null && state === 'fresh' && (agentId !== started.id || started.listed === true)
   useLayoutEffect(() => {
     if (agentId !== null) onShown({ projectId, agentId, label, listed: run !== null, gone })
@@ -181,11 +186,11 @@ function SessionList() {
           <li key={agent.id}>
             <a
               href={agentHref(projectId, agent.id)}
-              aria-label={`${runName(agent)} · ${waiting.find(item => item.run === agent.id && item.projectId === projectId)?.words ?? agent.status}`}
+              aria-label={`${nameOf(agent)} · ${waiting.find(item => item.run === agent.id && item.projectId === projectId)?.words ?? agent.status}`}
               aria-current={open?.agentId === agent.id ? 'page' : undefined}
               onClick={inPlace(() => openAgent(projectId, agent.id))}
             >
-              {runName(agent)}
+              {nameOf(agent)}
             </a>
           </li>
         ))}

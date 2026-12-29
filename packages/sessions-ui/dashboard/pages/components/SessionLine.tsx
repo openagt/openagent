@@ -1,4 +1,4 @@
-import { type AgentMeta } from '@openagt/ui/module'
+import type { AgentMeta } from '@openagt/sessions'
 import { agentOf, useAgents } from '@openagt/sessions-ui/parts'
 import { LiveRow } from './ToolCalls.js'
 

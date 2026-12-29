@@ -1,6 +1,5 @@
 import { callerNow } from '@openagt/team'
-import type { ProjectRef } from '@openagt/plugins'
-import type { RunOptions } from '@openagt/sessions'
+import type { ProjectRef, RunPlugins } from '@openagt/plugins'
 import type { AttentionRead } from '../app.js'
 import { refreshLoginShellPath } from '../shell-path.js'
 import { distributionApp, projectRefAt } from '../distribution-app.js'
@@ -15,12 +14,12 @@ import { keptRead } from '../dashboard/kept-reads.js'
  * What every module on says needs the person: about this computer, and with a project, about it,
  * for the run options picked in its launcher. A project not known here is asked about as none.
  */
-export function onAttention(_ctx: DashboardContext, projectId: string | null, options?: RunOptions): Promise<AttentionRead> {
+export function onAttention(_ctx: DashboardContext, projectId: string | null, options?: RunPlugins): Promise<AttentionRead> {
   // A page's first read: the last answer stands in while a slow one is read (kept-reads.ts). Each person's own, on a machine shared by a team.
   return keptRead(`onAttention:${callerNow()?.login ?? ''}:${JSON.stringify([projectId, options ?? null])}`, () => readAttention(projectId, options))
 }
 
-async function readAttention(projectId: string | null, options?: RunOptions): Promise<AttentionRead> {
+async function readAttention(projectId: string | null, options?: RunPlugins): Promise<AttentionRead> {
   let project: ProjectRef | undefined
   if (projectId !== null && projectId !== SESSIONS_ID) {
     const cwd = await resolveProjectPath(projectId)
