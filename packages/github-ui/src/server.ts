@@ -1,9 +1,9 @@
 import { join } from 'node:path'
 import { act, read, type RpcHost } from '@openagt/ui/rpc'
-import { START_FROM, worksInFolder, currentBranch, isSafeAgentId, followMerge, localBranches, originGit, sessionCopies, sessionFolder, workAt, worktreePath } from '@openagt/git-branches'
+import { START_FROM, worksInFolder, currentBranch, followMerge, localBranches, originGit, sessionCopies, sessionFolder, workAt, worktreePath } from '@openagt/git-branches'
 import { nodeGitRunner, originDefaultBranch } from '@openagt/git'
 import { type CopyPullRequest, type PullRequest, type PullRequestRead, type PullRequestState, homeUrlFor, pushAsAccount, cachedChecks, checksRead, requestAt, cachedPrStates, cachedPrsForBranch, cachedRepositoryStates, holdRequest, pickAgentPr, readNamed, repositoryGitHost, requestsRead, requestsReadOn, isRequestOf, openedNoteIn, readOpened, repositoryOf, branchesWorked, keptByCopy, keepOwners, HOST, picksPath, accountsFor, addingFor, mayForget, shareAs, accountsChanged, cliAnswer, githubAccounts, gitAccounts, fixText, type LinkedPr, type GithubAccounts } from '@openagt/github'
-import type { RunSummary } from '@openagt/sessions'
+import { isRunId, type RunSummary } from '@openagt/sessions'
 import { sessionsHome } from '@openagt/local-data'
 import { earlierPrHandoff, forgetRequests, prHandoffOf, readEarlierPr, readRunPr, requestText, type EarlierPrRead, type PrHandoff } from './handoff.js'
 import { addOwner, readHosted, readOwners, removeOwner, type HostedRead } from './hosted.js'
@@ -105,11 +105,6 @@ export const where = read(async (host: RpcHost): Promise<{ project: boolean; git
   const project = await host.project()
   return { project: project !== undefined, github: project === undefined || project.remote?.split('/')[0] === HOST }
 })
-
-/** Whether the page named a run: an id is a path segment in every read here, so nothing that climbs out of a folder is one. */
-function isRunId(id: unknown): id is string {
-  return typeof id === 'string' && isSafeAgentId(id)
-}
 
 /** One run of the project, as its host lists it; none for an id that names no run. */
 async function runOf(host: RpcHost, agentId: string): Promise<RunSummary | undefined> {

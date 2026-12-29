@@ -1,7 +1,7 @@
 import { accentOf, isCodeFont, isDocumentFont, isFont, type Accent, type CodeFont, type DocumentFont, type Font } from './appearance.js'
 import { sanitizeOverviewLayouts, type OverviewLayouts } from './overview-layout.js'
 import { dirname, join } from 'node:path'
-import { isRunId } from './agent-id.js'
+import { isRunId } from '@openagt/sessions'
 import { nodeFs } from './node-fs.js'
 
 /**

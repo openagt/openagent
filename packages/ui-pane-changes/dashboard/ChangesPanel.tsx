@@ -43,7 +43,8 @@ import type { FileDiff } from '../src/diff.js'
 import { commitKey, commitsKey, diffKey, projectKey, runKey } from './keys.js'
 import { readCommit, readCommits, readDiff, readProject, readRepos, readRun } from './reads.js'
 import { DiffShape, DiffView, isNewFile } from './DiffView.js'
-import { CONTEXT_LINES, MAX_PREVIEW_LINES } from '../src/confined.js'
+import { MAX_PREVIEW_LINES } from '@openagt/ui/checkout-file'
+import { CONTEXT_LINES } from '../src/context-lines.js'
 import { foldAll, foldDiff, setChangesSetting, showWhole, useChangesSettings, usePageDiffs, wholeKey } from './settings.js'
 
 // The Changes pane, as Claude Code on the web draws it: in its header a button that hides the list,

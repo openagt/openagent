@@ -1,10 +1,7 @@
-// Reading one file out of a checkout for a diff (diff.ts). The path comes from the browser, so the
-// guard and the confined read live here, once, and every caller goes through them.
+// Reading one file out of a checkout, for the panes that show one (Files, Changes). The path comes from the
+// browser, so the guard and the confined read live here, once, and every caller goes through them.
 
-/** The unchanged lines a diff shows around each change, as git does. */
-export const CONTEXT_LINES = 3
-
-/** Cap what a diff renders: its first lines, and no more than its first characters. */
+/** Cap what a pane renders of one file: its first lines, and no more than its first characters. */
 export const MAX_PREVIEW_LINES = 5000
 export const MAX_PREVIEW_CHARS = 500_000
 
@@ -46,7 +43,10 @@ export async function readConfinedFile(cwd: string, path: string): Promise<Buffe
   return readFile(full).catch(() => null)
 }
 
-/** Cut a body to {@link MAX_PREVIEW_LINES} and {@link MAX_PREVIEW_CHARS}, reporting whether anything was dropped. */
+/**
+ * Cut a body to {@link MAX_PREVIEW_LINES} and {@link MAX_PREVIEW_CHARS}, reporting whether anything
+ * was dropped: a minified bundle is one line, and it is read again every few seconds while open.
+ */
 export function cutToPreview(body: string): { body: string; truncated: boolean } {
   const short = body.length > MAX_PREVIEW_CHARS ? body.slice(0, MAX_PREVIEW_CHARS) : body
   const lines = short.split('\n')

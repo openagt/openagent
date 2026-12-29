@@ -1,7 +1,8 @@
 import { imageDataUrl, imageFileType } from '@openagt/ui/image-file'
 import { gitBlob, nodeGitRunner, type GitRunner } from '@openagt/git'
 import type { FileGitStatus } from './status.js'
-import { CONTEXT_LINES, cutToPreview, readConfinedFile, safeRepoPath } from './confined.js'
+import { cutToPreview, readConfinedFile, safeRepoPath } from '@openagt/ui/checkout-file'
+import { CONTEXT_LINES } from './context-lines.js'
 
 // One changed file's diff for the Changes pane (#816, #817). The list already says a file is new,
 // modified or deleted; this says what actually changed, without leaving the dashboard for
@@ -9,7 +10,7 @@ import { CONTEXT_LINES, cutToPreview, readConfinedFile, safeRepoPath } from './c
 // worktree and not the project root (#815).
 //
 // The read takes a caller-supplied path, so the guard is here rather than at the call site:
-// `safeRepoPath` is the only way in, and every caller goes through it.
+// `safeRepoPath` (`@openagt/ui/checkout-file`) is the only way in, and every caller goes through it.
 
 /** Enough unchanged lines around a change to show the whole file: what "Show more lines" asks for. */
 export const WHOLE_FILE = 100_000

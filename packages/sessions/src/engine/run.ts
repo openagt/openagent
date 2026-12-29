@@ -11,7 +11,7 @@ import { skillsOf } from '@openagt/skills/plugin'
 import { findRun, readDiary } from '../record-store.js'
 import { appendInbox, attachments, attachmentsOf, promptLines, takeInbox, continuationPrompt, type PromptLine } from '@openagt/agent-driver'
 import { byField, byOf, type By } from '../by.js'
-import type { RunCard, CardStatus } from '../record.js'
+import { runIdFrom, type RunCard, type CardStatus } from '../record.js'
 import { givenAccount, givenAgent, givenContext, givenRepos, type AgentPick } from './given.js'
 import { runProcess, type Leg, type RunDeps } from './leg.js'
 import { runPipeline } from './pipeline.js'
@@ -62,11 +62,6 @@ import { parkForRestart, pausable } from './restart.js'
  * (`session-folder.ts`), with no branch, no pull request and nothing to reclaim, and its record is
  * kept with the other sessions' (git-branches' session folders).
  */
-
-/** Filesystem-safe, time-ordered id from an ISO start: the shape the dashboard sorts runs by. */
-export function runIdFrom(startedAt: string): string {
-  return startedAt.replace(/[:.]/g, '-')
-}
 
 /**
  * What a run is asked: its prompt, and how far and from where it takes its work. The same whether

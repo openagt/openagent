@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { Readable } from 'node:stream'
-import { isRunId } from '../store/index.js'
+import { isRunId } from '@openagt/sessions'
 import { end, readJsonBody } from './http.js'
 
 /**

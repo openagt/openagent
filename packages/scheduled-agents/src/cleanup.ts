@@ -1,6 +1,6 @@
 import { rmdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { removeOwnDirectory, type KeptEntry } from '@openagt/projects'
+import { removeOwnDirectory, type KeptEntry } from './own-directory.js'
 import { nodeGitRunner, type GitRunner } from '@openagt/git'
 import type { Settings } from '@openagt/plugins'
 import { isPidAlive } from '@openagt/agent-driver'

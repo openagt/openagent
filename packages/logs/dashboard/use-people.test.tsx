@@ -1,7 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { cleanup, renderHook, waitFor } from '@testing-library/react'
-import type { ModuleHostPerson } from '../module/index.js'
-import { forgetRemembered } from './use-async.js'
+import { forgetRemembered, type ModuleHostPerson } from '@openagt/ui/module'
 import { personSaid, usePeople, type PersonWanted } from './use-people.js'
 
 afterEach(() => {
