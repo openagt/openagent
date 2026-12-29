@@ -1,4 +1,4 @@
-import { errorMessage } from '@openagt/git-branches'
+import { errorMessage } from '@openagt/git'
 import { nodeGhRunner, type GhRunner } from './gh.js'
 
 /**

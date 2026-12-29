@@ -59,30 +59,6 @@ export { originGit, type ReachRemote } from './origin-git.js'
 export { gitAccountsOf, type AccountAccess, type GitAccess, type GitAccounts, type GitBranchesPlugin, type HostAccounts, type HostPerson, type MergeLookup, type PushedAs, type RunAccount } from './plugin.js'
 export { followMerge, originMainRefreshing, readFolderBehind, syncProjectFolder, updateFolder } from './folder-behind.js'
 export { bringRefusalLine, forkBehindLine, mergeRefusalLine, pushRefusalLine } from './cli.js'
-// The git every module runs: one runner with a timeout per subcommand, and the few facts about a
-// repository more than one module asks; what a project's repository hides from git; a
-// lock every process on this computer takes; git talking with origin as an account; where the sessions with no
-// project work; a package's commands.
-export {
-  GIT_FAILED,
-  GIT_READ_TIMEOUT_MS,
-  GIT_SLOW_TIMEOUT_MS,
-  GIT_WRITE_TIMEOUT_MS,
-  EMPTY_TREE,
-  GitTimeoutError,
-  checkoutRoot,
-  errorMessage,
-  gitBlob,
-  gitReason,
-  gitTimeoutMs,
-  isGitRepo,
-  isGitTimeout,
-  missingIdentity,
-  nodeGitRunner,
-  originDefaultBranch,
-  pushBranch,
-} from './git.js'
-export { excludeFromGit, unexcludeFromGit, unexcludeOnceGone, repositoryCheckouts, type ExcludeFs } from './git-exclude.js'
 export { listSessionFolders, runsRootOf, sessionFolder } from './sessions.js'
 export { BRANCHES_DIR, publishedBase, publishedBranch } from './branch-names.js'
 export { addProject, COPY_READY_ENV, PROJECTS_ENV, projectsLine, projectsOf, SESSION_ENV, type AddOutcome, type SessionProject } from './add.js'

@@ -4,8 +4,7 @@ import { test } from 'node:test'
 import { join } from 'node:path'
 import { mkdir, mkdtemp, rm, writeFile, stat, realpath, symlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { nodeGitRunner } from './git.js'
-import type { GitRunner } from '@openagt/git'
+import { nodeGitRunner, type GitRunner } from '@openagt/git'
 import { BRANCHES_DIR, agentBranchName, publishedBase } from './branch-names.js'
 import {
   addWorktree,

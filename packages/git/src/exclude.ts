@@ -1,7 +1,6 @@
 import { appendFile, lstat, mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { join, isAbsolute } from 'node:path'
-import { nodeGitRunner } from './git.js'
-import type { GitRunner } from '@openagt/git'
+import { nodeGitRunner, type GitRunner } from './run.js'
 
 /** The filesystem the exclude write needs; `node:fs/promises` in production. */
 export interface ExcludeFs {

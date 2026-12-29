@@ -317,6 +317,9 @@ importers:
       '@openagt/agent-driver-codex':
         specifier: workspace:*
         version: link:../agent-driver/codex
+      '@openagt/git':
+        specifier: workspace:*
+        version: link:../git
       '@openagt/git-branches':
         specifier: workspace:*
         version: link:../git-branches
@@ -644,9 +647,6 @@ importers:
       '@openagt/git':
         specifier: workspace:*
         version: link:../git
-      '@openagt/git-branches':
-        specifier: workspace:*
-        version: link:../git-branches
       '@openagt/github':
         specifier: workspace:*
         version: link:../github

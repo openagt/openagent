@@ -1,6 +1,6 @@
 import { readdir, readFile, stat } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
-import type { GitRunner } from './origin.js'
+import type { GitRunner } from './run.js'
 
 /**
  * git's answers that stay the same while the files they are read from do (#2493): which branch a

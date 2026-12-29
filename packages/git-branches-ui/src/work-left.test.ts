@@ -4,11 +4,11 @@ import { mock, test } from 'node:test'
 import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { GitRunner } from '@openagt/git'
+import { nodeGitRunner, type GitRunner } from '@openagt/git'
 import type { ProjectRef } from '@openagt/plugins'
 import type { RunSummary } from '@openagt/sessions'
 import { fakeApp } from '@openagt/ui/testing'
-import { createCheckout, nodeGitRunner } from '@openagt/git-branches'
+import { createCheckout } from '@openagt/git-branches'
 import { gitBranchesUiModule } from './module.js'
 
 // What the runs left on this machine (`ui.attention`), read again only once the runs or their

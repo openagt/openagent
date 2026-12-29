@@ -1,5 +1,5 @@
 import { commandReader } from '@openagt/command'
-import { nodeGitRunner } from '@openagt/git-branches'
+import { nodeGitRunner } from '@openagt/git'
 import { read, type RpcHost } from '@openagt/ui/rpc'
 import { nameInTickets, TICKETS_DIR } from './names.js'
 import { readShownTicket, readTickets, readTicketsMeta, type ShownTicket, type Ticket, type TicketsMeta } from './tickets.js'

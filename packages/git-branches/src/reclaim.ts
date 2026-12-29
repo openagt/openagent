@@ -1,8 +1,7 @@
-import { nodeGitRunner, originDefaultBranch } from './git.js'
 import { defaultBranch } from './merge.js'
 import { basename } from 'node:path'
 import { sessionsHome } from '@openagt/local-data'
-import type { GitRunner } from '@openagt/git'
+import { nodeGitRunner, originDefaultBranch, type GitRunner } from '@openagt/git'
 import { AGENT_BRANCH_PREFIX, agentIdFromWorktreeDir, isAgentBranch } from './branch-names.js'
 import { dropScratch } from './scratch.js'
 import {

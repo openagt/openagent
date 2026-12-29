@@ -1,4 +1,4 @@
-import { errorMessage } from '@openagt/git-branches'
+import { errorMessage } from '@openagt/git'
 
 /**
  * A GitHub user's public profile: the name and picture a person copies into OpenAgent as their

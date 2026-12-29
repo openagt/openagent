@@ -1,6 +1,6 @@
 import { createPlugins, loadHandedDown } from '@openagt/plugins'
 import { Refused, UsageError, helpRows, helpText, parseCommandArgs, runCommandLine, type Command, type Failure } from '@openagt/command'
-import { errorMessage } from '@openagt/git-branches'
+import { errorMessage } from '@openagt/git'
 import { accountToken, ghAs, nodeGhRunner, workingGh, type GhRunner } from '@openagt/github'
 import { leftArgs, listReplies, workingArgs } from './replies.js'
 import { signalComments } from './signal.js'

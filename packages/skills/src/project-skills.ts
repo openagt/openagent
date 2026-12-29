@@ -1,6 +1,6 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { nodeGitRunner } from '@openagt/git-branches'
+import { nodeGitRunner } from '@openagt/git'
 import { gitAt, gitTree } from './git-tree.js'
 import { parse as parseYaml } from 'yaml'
 

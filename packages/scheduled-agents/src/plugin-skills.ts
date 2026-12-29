@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url'
-import { commandDirs, nodeGitRunner, skillLink } from '@openagt/git-branches'
-import type { GitRunner } from '@openagt/git'
+import { commandDirs, skillLink } from '@openagt/git-branches'
+import { nodeGitRunner, type GitRunner } from '@openagt/git'
 import type { PackagePlugins } from '@openagt/plugins'
 import { projectOf } from '@openagt/sessions'
 import { skillsOf } from '@openagt/skills/plugin'

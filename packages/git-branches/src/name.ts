@@ -1,5 +1,4 @@
-import { errorMessage, nodeGitRunner } from './git.js'
-import type { GitRunner } from '@openagt/git'
+import { errorMessage, nodeGitRunner, type GitRunner } from '@openagt/git'
 import { AGENT_BRANCH_PREFIX, isAgentBranch } from './branch-names.js'
 import { currentBranch, isWorktreeRoot } from './worktree.js'
 

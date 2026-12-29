@@ -1,4 +1,4 @@
-import { errorMessage } from '@openagt/git-branches'
+import { errorMessage } from '@openagt/git'
 
 /**
  * The signal that a comment was written (#3044): GitHub is asked every {@link ASK_EVERY_MS} for the newest comment of an issue or

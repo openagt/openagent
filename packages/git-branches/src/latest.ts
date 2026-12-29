@@ -1,5 +1,4 @@
-import { gitReason, nodeGitRunner, originDefaultBranch } from './git.js'
-import type { GitRunner } from '@openagt/git'
+import { gitReason, nodeGitRunner, originDefaultBranch, type GitRunner } from '@openagt/git'
 
 /**
  * Bringing the latest base branch into an agent's branch before it is pushed: a pull request goes

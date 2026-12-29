@@ -4,9 +4,9 @@ import { test } from 'node:test'
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { nodeGitRunner } from './git.js'
+import { GitTimeoutError, nodeGitRunner, type GitRunner } from '@openagt/git'
 import { createCheckout } from './checkout.js'
-import { FORK_NEEDS_WORKFLOW_SCOPE, pushBranchByName, pushCheckout } from './push.js'
+import { FORK_NEEDS_WORKFLOW_SCOPE, pushBranch, pushBranchByName, pushCheckout, pushReason } from './push.js'
 import { runCli } from './cli.js'
 
 // Pushing is the agent's last git step (#1820): the branch reaches origin, on a clean tree only.
@@ -219,4 +219,48 @@ test("a checkout's push goes where its own config sends it, not where the projec
   } finally {
     await rm(join(repo, '..'), { recursive: true, force: true, maxRetries: 10 })
   }
+})
+
+test('a failed push comes back as an error rather than throwing', async () => {
+  const git: GitRunner = async () => {
+    throw new Error('no remote configured')
+  }
+  const result = await pushBranch('/repo', 'b', git)
+  assert.deepEqual(result, { ok: false, error: 'no remote configured' })
+})
+
+test('a timed-out push says so instead of reading like a rejected push (#997)', async () => {
+  const git: GitRunner = async args => {
+    throw new GitTimeoutError(args, 120_000)
+  }
+  const result = await pushBranch('/repo', 'b', git)
+  assert.equal(result.ok, false)
+  const error = result.ok === false ? result.error : ''
+  // A SIGTERM'd push has empty stderr, so this used to surface as a bare 'Command failed: git push'.
+  assert.match(error, /timed out after 120000ms/)
+  assert.match(error, /push origin b/)
+})
+
+test("a refused push says why, from git's rejected line, not its last one; GitHub's workflow refusal in plain words, with what to do", async () => {
+  // What git wrote when GitHub refused a branch that changes a workflow (2026-12-02).
+  const workflow = [
+    'Command failed: git push origin agent-ticket-types-checkout',
+    'To https://github.com/suleimansh/ticket-platform.git',
+    ' ! [remote rejected] agent-ticket-types-checkout -> agent-ticket-types-checkout (refusing to allow an OAuth App to create or update workflow `.github/workflows/ci.yml` without `workflow` scope)',
+    "error: failed to push some refs to 'https://github.com/suleimansh/ticket-platform.git'",
+  ].join('\n')
+  const git: GitRunner = async () => {
+    throw new Error(workflow)
+  }
+  const pushed = await pushBranch('/repo', 'agent-ticket-types-checkout', git)
+  assert.equal(pushed.ok, false)
+  const said = pushed.ok === false ? pushed.error : ''
+  assert.doesNotMatch(said, /failed to push some refs/)
+  assert.match(said, /^GitHub refused it: the branch changes the workflow file \.github\/workflows\/ci\.yml/)
+  assert.match(said, /gh auth refresh -s workflow/)
+  // Any other rejection: its reason, as git gives it.
+  assert.equal(pushReason(new Error(' ! [rejected]        main -> main (fetch first)\nerror: failed to push some refs to \'x\'')), 'fetch first')
+  // A host that says why on its own lines.
+  assert.equal(pushReason(new Error('remote: \nremote: error: GH006: Protected branch update failed for refs/heads/main.\nerror: failed to push some refs to \'x\'')), 'error: GH006: Protected branch update failed for refs/heads/main.')
+  assert.equal(pushReason(new Error('fatal: could not read Username')), 'fatal: could not read Username')
 })

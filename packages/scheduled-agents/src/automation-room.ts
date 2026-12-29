@@ -1,5 +1,5 @@
 import type { PackagePlugins, Settings } from '@openagt/plugins'
-import { errorMessage } from '@openagt/git-branches'
+import { errorMessage } from '@openagt/git'
 import type { AutomationLimitArgs, AutomationRoom, ScheduledAgentsPlugin } from './plugin.js'
 
 /**

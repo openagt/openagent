@@ -4,7 +4,7 @@ import { after, before, test } from 'node:test'
 import { mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { nodeGitRunner } from '@openagt/git-branches'
+import { nodeGitRunner } from '@openagt/git'
 import { cachedPrStates, cachedPrsForBranch, openPrs, prsForBranchOrThrow, requestsRead, type GitHostFor, type GitHostRequest } from './pulls.js'
 import { REQUESTS_LIMIT, type RequestsQuery } from './requests.js'
 

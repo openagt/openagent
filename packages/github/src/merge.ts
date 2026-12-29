@@ -1,4 +1,4 @@
-import { errorMessage } from '@openagt/git-branches'
+import { errorMessage } from '@openagt/git'
 import { closedIssues } from './closing.js'
 import { nodeGhRunner, type GhRunner } from './gh.js'
 import { forbiddingRuleset, type ForbiddingRuleset } from './may-merge.js'

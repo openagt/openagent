@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { mkdir, mkdtemp, readFile, readlink, realpath, rm, stat, writeFile } from 'node:fs/promises'
-import { nodeGitRunner } from './git.js'
+import { nodeGitRunner } from '@openagt/git'
 import { cleanupCheckouts } from './cleanup.js'
 import { runCli, worktreePath } from './index.js'
 

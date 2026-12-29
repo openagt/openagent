@@ -1,5 +1,5 @@
 import { commandReader } from '@openagt/command'
-import { nodeGitRunner } from '@openagt/git-branches'
+import { nodeGitRunner } from '@openagt/git'
 import type { ProjectRef } from '@openagt/plugins'
 import type { AppContext, AttentionArgs, AttentionItem } from '@openagt/ui/plugin'
 import { POPULATE_ACTION, populateId } from './module.js'

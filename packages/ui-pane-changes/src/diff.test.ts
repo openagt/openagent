@@ -207,7 +207,7 @@ test('a blank unchanged line at the end of a change is kept: it is a line', asyn
 
 test('a changed image is its picture as it was and as it is; an SVG keeps its diff beside them', async () => {
   const { execFileSync } = await import('node:child_process')
-  const { nodeGitRunner } = await import('@openagt/git-branches')
+  const { nodeGitRunner } = await import('@openagt/git')
   const dir = await mkdtemp(join(tmpdir(), 'file-diff-image-'))
   const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: dir, encoding: 'utf8' }).trim()
   const was = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00, 0x01])

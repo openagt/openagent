@@ -5,7 +5,7 @@ import { readdir, readFile, lstat, mkdtemp, realpath, rm, writeFile } from 'node
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { nodeGitRunner } from './git.js'
+import { nodeGitRunner } from '@openagt/git'
 import { CLI_BIN_DIR } from './bin-dir.js'
 import { createCheckout } from './checkout.js'
 import { commandDirs, pathWithCommands } from './command-link.js'

@@ -1,5 +1,5 @@
 import { parseArgs } from 'node:util'
-import { keptGit, type GitRunner } from '@openagt/git'
+import { errorMessage, gitReason, keptGit, type GitRunner } from '@openagt/git'
 import { dataScopeAt, openData, writeData, type DataReader } from '@openagt/local-data'
 
 /**
@@ -62,6 +62,9 @@ export interface Failure {
 
 /** Anything else failed: the error's message as the detail. */
 export const FAILED: Failure = { reason: 'failed', detail: errorMessage }
+
+/** A command's git failed: git's own line about it as the detail. */
+export const GIT_FAILED: Failure = { reason: 'git-failed', detail: gitReason }
 
 export interface CommandLine<Context extends unknown[]> {
   /** The program's name as a person types it, for the pointer to its `--help`. */
@@ -172,9 +175,4 @@ export async function commandWrite<T>(cwd: string, op: (dir: string) => Promise<
   })
   if (!written.ok) throw new Error(written.error)
   return found as T
-}
-
-/** The message of a caught value, which may be anything thrown. */
-function errorMessage(err: unknown): string {
-  return err instanceof Error ? err.message : String(err)
 }

@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { mkdir, mkdtemp, readFile, realpath, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { excludeFromGit, nodeGitRunner } from '@openagt/git-branches'
+import { excludeFromGit, nodeGitRunner } from '@openagt/git'
 import { removeOwnDirectory } from './own-directory.js'
 
 // A tool's own directory in a real repository: its named files go, then the directory, then the

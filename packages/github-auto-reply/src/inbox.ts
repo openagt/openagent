@@ -1,4 +1,4 @@
-import { errorMessage } from '@openagt/git-branches'
+import { errorMessage } from '@openagt/git'
 
 /**
  * The inbox: every comment a look finds is a row here before anything is decided of it, and leaves it in two ways only: a

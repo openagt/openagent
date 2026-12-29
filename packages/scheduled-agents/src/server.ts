@@ -1,4 +1,5 @@
-import { gitAccountsOf, nodeGitRunner } from '@openagt/git-branches'
+import { gitAccountsOf } from '@openagt/git-branches'
+import { nodeGitRunner } from '@openagt/git'
 import { PROFILES, profileOf } from '@openagt/sessions'
 import { read } from '@openagt/ui/rpc'
 import { shownAutomation, whyRefused, type ShownAutomation } from './automation.js'

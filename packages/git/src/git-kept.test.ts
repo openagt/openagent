@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { gitFoldersOf, keptGit, refFiles } from './git-kept.js'
-import type { GitRunner } from './origin.js'
+import type { GitRunner } from './run.js'
 
 async function withRepo(run: (dir: string, repo: string, git: (...args: string[]) => string) => Promise<void>): Promise<void> {
   const dir = await realpath(await mkdtemp(join(tmpdir(), 'openagent-git-kept-')))

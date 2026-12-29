@@ -1,6 +1,5 @@
 import { dirname, join } from 'node:path'
-import { nodeGitRunner, originDefaultBranch } from '@openagt/git-branches'
-import type { GitRunner } from '@openagt/git'
+import { nodeGitRunner, originDefaultBranch, type GitRunner } from '@openagt/git'
 
 /**
  * Which of a project's skills a run gets: a run's checkout starts from a branch, so a skill in the

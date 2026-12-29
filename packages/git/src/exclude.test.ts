@@ -4,8 +4,8 @@ import { test } from 'node:test'
 import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { excludeFromGit, unexcludeFromGit } from './git-exclude.js'
-import { nodeGitRunner } from './git.js'
+import { excludeFromGit, unexcludeFromGit } from './exclude.js'
+import { nodeGitRunner } from './run.js'
 
 // The exclude file of a real repository: a rule written once, and taken back out without
 // touching any other line.

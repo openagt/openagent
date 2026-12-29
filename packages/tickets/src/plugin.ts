@@ -1,4 +1,4 @@
-import { nodeGitRunner } from '@openagt/git-branches'
+import { nodeGitRunner } from '@openagt/git'
 import type { GithubPlugin } from '@openagt/github/plugin'
 import { defineModule } from '@openagt/plugins'
 import type { SkillsPlugin } from '@openagt/skills/plugin'

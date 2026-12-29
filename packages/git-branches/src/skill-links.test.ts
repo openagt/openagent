@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { lstat, mkdir, mkdtemp, readFile, readlink, realpath, rm, symlink, unlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { pathToFileURL } from 'node:url'
-import { nodeGitRunner } from './git.js'
+import { nodeGitRunner } from '@openagt/git'
 import { createCheckout, relinkCheckout } from './checkout.js'
 import { HARNESS_SKILL_DIRS, linkSkill, SKILL_DIR, SKILL_NAME, skillLink, skillLinkPaths } from './skill-links.js'
 

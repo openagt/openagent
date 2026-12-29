@@ -1,5 +1,5 @@
 import { commandReader } from '@openagt/command'
-import { nodeGitRunner } from '@openagt/git-branches'
+import { nodeGitRunner } from '@openagt/git'
 import { projectId } from '@openagt/projects'
 import { SCHEDULED_COMMANDS, type SchedulePace } from '@openagt/scheduled-agents'
 import { read } from '@openagt/ui/rpc'

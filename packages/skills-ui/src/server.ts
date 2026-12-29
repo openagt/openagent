@@ -1,4 +1,5 @@
-import { gitAccountsOf, nodeGitRunner, originGit, originMainRefreshing, OWN_SKILL } from '@openagt/git-branches'
+import { gitAccountsOf, originGit, originMainRefreshing, OWN_SKILL } from '@openagt/git-branches'
+import { nodeGitRunner } from '@openagt/git'
 import { isSkillName, parseSkillAddress, INSTALLED_SKILLS, installedIn, installSkill as install, removeSkill as remove, switchSkill as switchOn, updateSkill as update, projectSkillNames, skillsOn, startBranch, readProjectSkills, type Installed, type InstalledSkill, type ProjectInstalledSkill, type Updated } from '@openagt/skills'
 import type { ModuleDefinition } from '@openagt/plugins'
 import { act, read, type RpcHost } from '@openagt/ui/rpc'
