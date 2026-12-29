@@ -29,7 +29,7 @@ export interface UiPlugin {
 /** What a module's life in the app is given. */
 export interface AppContext {
   /**
-   * The registered projects the module is on in: every one for a core module, or for a plugin kept
+   * The registered projects the module is on in: every one for a module with no switch, or for a plugin kept
    * on per person or per computer; the ones whose Enabled row is on for a plugin kept per project.
    * Ask again each time: a person may switch it meanwhile.
    */

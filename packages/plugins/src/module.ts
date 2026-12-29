@@ -21,8 +21,15 @@ export interface PluginInfo {
 export interface ModuleDefinition {
   /** Its name: its package's name without the scope (`git-branches`), as run options and settings name it. */
   name: string
-  /** For a plugin: where its Enabled row is kept. A core module, without it, is always on. */
+  /** For a plugin: where its Enabled row is kept. A module without it has no switch: it is always on. */
   plugin?: PluginInfo
+  /** For one with no switch, `computer`: this computer's and no project's, there with no project added; what it keeps is in the person's home folder. Every project's when unsaid. A plugin is whose its Enabled row is. */
+  for?: 'computer'
+}
+
+/** Whether a module is this computer's, and no project's: a plugin whose Enabled row is no project's, or one that says so (`for`). */
+export function isComputers(module: ModuleDefinition): boolean {
+  return module.plugin ? module.plugin.scope !== 'project' : module.for === 'computer'
 }
 
 /**

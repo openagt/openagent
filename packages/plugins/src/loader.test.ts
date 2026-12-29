@@ -5,8 +5,8 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Store } from '@openagt/local-data'
-import { createPlugins, DISTRIBUTION_ENV, loadDistribution, loadHandedDown, type DistributionEntry, type PluginError, type RunPlugins } from './loader.js'
-import { defineModule, type ModuleDefinition } from './module.js'
+import { createPlugins, DISTRIBUTION_ENV, loadHandedDown, type DistributionEntry, type PluginError, type RunPlugins } from './loader.js'
+import { defineModule, isComputers, type ModuleDefinition } from './module.js'
 import type { ProjectRef } from './project-ref.js'
 import { memoryStore } from '@openagt/local-data/testing'
 
@@ -30,7 +30,8 @@ test('a distribution that is wrong is refused, saying what is wrong', () => {
   const refused = (entries: DistributionEntry[], said: RegExp) => assert.throws(() => createPlugins(entries), said)
   refused([{ module: defineModule({ name: 'Git' }) }], /"Git" is no module name/)
   refused([{ module: defineModule({ name: 'github' }) }, { module: defineModule({ name: 'github' }) }], /Two modules are named github/)
-  refused([{ module: defineModule({ name: 'github' }), on: true }], /github is a core module, always on/)
+  refused([{ module: defineModule({ name: 'github' }), on: true }], /github has no switch: only a plugin starts on or off/)
+  refused([{ module: defineModule({ name: 'tips', plugin: { scope: 'person' }, for: 'computer' }) }], /tips has a switch, which says whose it is/)
   refused([{ module: { name: 'notifications-command', plugin: { scope: 'machine' } } as unknown as ModuleDefinition }], /notifications-command keeps its Enabled row nowhere/)
 })
 
@@ -60,7 +61,7 @@ test('a package that calls what a module gives it says what threw', () => {
   assert.deepEqual(messages(errors), ['tickets board.card: the disk is full'])
 })
 
-test('a plugin is off until its Enabled row is on, in the scope it keeps the row; a core module is always on', async () => {
+test('a plugin is off until its Enabled row is on, in the scope it keeps the row; a module with no switch is always on', async () => {
   const plugins = hooksOf([
     { module: defineModule({ name: 'tickets', plugin: { scope: 'project' } }) },
     { module: defineModule({ name: 'queue', plugin: { scope: 'project' } }), on: true },
@@ -85,7 +86,7 @@ test('a plugin is off until its Enabled row is on, in the scope it keeps the row
   assert.equal(await plugins.enabled('notifications-command'), true)
   assert.equal(await plugins.enabled('ask'), false)
   assert.equal(await plugins.enabled('nothing'), false)
-  await assert.rejects(plugins.setEnabled('github', false), /github is a core module, always on/)
+  await assert.rejects(plugins.setEnabled('github', false), /github has no switch: it is always on/)
   await assert.rejects(plugins.setEnabled('nothing', true), /No module is named nothing/)
 })
 
@@ -124,7 +125,7 @@ test("a question of every module's rows reads each scope's settings once", async
   assert.deepEqual(reads.sort(), ['computer settings.json', 'person settings.json', 'project settings.json'])
 })
 
-test('a run goes without the plugins its options name; a core module named there stays on', async () => {
+test('a run goes without the plugins its options name; a module with no switch named there stays on', async () => {
   const plugins = hooksOf([{ module: defineModule({ name: 'github' }) }, { module: defineModule({ name: 'browser', plugin: { scope: 'project' } }) }])
   await plugins.setEnabled('browser', true, P1)
   const names = async (project: ProjectRef, options: RunPlugins) => (await plugins.on(project, options)).map(module => module.name)
@@ -150,55 +151,77 @@ test("a leg goes with the plugins its options name, switched off where it runs: 
   assert.deepEqual(await names({ plugins: { with: ['replies'], without: ['replies'] } }), [])
 })
 
-test("a distribution is loaded from its packages' ./module entries, through the import it passes", async () => {
-  const packages: Record<string, unknown> = {
-    '@openagt/github/module': { default: defineModule({ name: 'github' }) },
-    '@openagt/tickets/module': { default: defineModule({ name: 'tickets', plugin: { scope: 'project' } }) },
-  }
-  const load = async (specifier: string): Promise<unknown> => {
-    if (!(specifier in packages)) throw new Error(`Cannot find ${specifier}`)
-    return packages[specifier]
-  }
-  const plugins = await loadDistribution([{ package: '@openagt/github' }, { package: '@openagt/tickets', on: true }], load, { store: memoryStore() })
-  assert.deepEqual(
-    plugins.modules.map(module => module.name),
-    ['github', 'tickets'],
-  )
-  assert.equal(await plugins.enabled('tickets', P1), true)
-  assert.equal(plugins.ofPackage('@openagt/tickets')?.name, 'tickets', 'a package is known by the module it is')
-  assert.equal(plugins.ofPackage('@openagt/ui-pane-files'), undefined)
-  assert.equal(plugins.packageOf('tickets'), '@openagt/tickets')
-  await assert.rejects(loadDistribution([{ package: '@openagt/nothing' }], load), /Cannot find @openagt\/nothing\/module/)
-  await assert.rejects(loadDistribution([{ package: '@openagt/bare' }], async () => ({ default: 42 })), /@openagt\/bare\/module default-exports no module/)
-})
-
-test("a distribution handed down is loaded from its file, each package resolved from the file's own place, a package with no Node part skipped, and a module it lists as it is", async () => {
+/** A folder with a distribution of `listed`, and packages installed in it, each by its name with its module and what it depends on. */
+async function installed(packages: Record<string, { module?: unknown; manifest?: object; in?: string }>, listed: string, run: (load: () => ReturnType<typeof loadHandedDown>, dir: string) => Promise<void>): Promise<void> {
   const dir = await mkdtemp(join(tmpdir(), 'plugins-distribution-'))
   try {
-    const thing = join(dir, 'node_modules', '@openagt', 'thing')
-    await mkdir(thing, { recursive: true })
-    await writeFile(join(thing, 'package.json'), JSON.stringify({ name: '@openagt/thing', type: 'module', exports: { './module': './module.js' } }))
-    await writeFile(join(thing, 'module.js'), "export default { name: 'thing' }\n")
-    // A package with a UI part alone, and one with a skill's text alone: no Node part to load.
-    const pane = join(dir, 'node_modules', '@openagt', 'pane')
-    await mkdir(pane, { recursive: true })
-    await writeFile(join(pane, 'package.json'), JSON.stringify({ name: '@openagt/pane', type: 'module', exports: { './dashboard': './dashboard.js', './package.json': './package.json' } }))
-    const skill = join(dir, 'node_modules', '@openagt', 'skill')
-    await mkdir(skill, { recursive: true })
-    await writeFile(join(skill, 'package.json'), JSON.stringify({ name: '@openagt/skill' }))
+    for (const [name, { module, manifest, in: within }] of Object.entries(packages)) {
+      const at = join(dir, ...(within !== undefined ? ['node_modules', within] : []), 'node_modules', name)
+      await mkdir(at, { recursive: true })
+      await writeFile(join(at, 'package.json'), JSON.stringify({ name, type: 'module', ...(module !== undefined ? { exports: { './module': './module.js' } } : {}), ...manifest }))
+      if (module !== undefined) await writeFile(join(at, 'module.js'), `export default ${JSON.stringify(module)}\n`)
+    }
     const file = join(dir, 'distribution.mjs')
-    await writeFile(file, "export default [{ package: '@openagt/thing' }, { package: '@openagt/pane' }, { package: '@openagt/skill' }, { module: { name: 'fake-runs' } }]\n")
-    assert.deepEqual((await loadHandedDown({ [DISTRIBUTION_ENV]: file }))?.modules.map(module => module.name), ['thing', 'fake-runs'])
-    assert.equal(await loadHandedDown({}), undefined, 'none handed down')
-    const wrong = join(dir, 'wrong.mjs')
-    await writeFile(wrong, 'export default 42\n')
-    await assert.rejects(loadHandedDown({ [DISTRIBUTION_ENV]: wrong }), /wrong\.mjs default-exports no distribution/)
-    const missing = join(dir, 'missing.mjs')
-    await writeFile(missing, "export default [{ package: '@openagt/missing' }]\n")
-    await assert.rejects(loadHandedDown({ [DISTRIBUTION_ENV]: missing }), /@openagt\/missing, which the distribution .*missing\.mjs lists, is not installed beside it/)
+    await writeFile(file, `export default ${listed}\n`)
+    await run(() => loadHandedDown({ [DISTRIBUTION_ENV]: file }, { store: memoryStore() }), dir)
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
+}
+
+const names = async (load: () => ReturnType<typeof loadHandedDown>) => (await load())!.modules.map(module => module.name)
+
+test("a distribution handed down is loaded from its file, each package's ./module resolved from the file's own place, and a module it lists as it is", async () => {
+  await installed(
+    { '@openagt/thing': { module: { name: 'thing' } }, '@openagt/tickets': { module: { name: 'tickets', plugin: { scope: 'project' } } } },
+    "[{ package: '@openagt/thing' }, { package: '@openagt/tickets', on: true }, { module: { name: 'fake-runs' } }]",
+    async load => {
+      assert.deepEqual(await names(load), ['thing', 'tickets', 'fake-runs'])
+      const plugins = (await load())!
+      assert.equal(await plugins.enabled('tickets', P1), true)
+      assert.equal(plugins.ofPackage('@openagt/tickets')?.name, 'tickets', 'a package is known by the module it is')
+      assert.equal(plugins.packageOf('tickets'), '@openagt/tickets')
+    },
+  )
+  assert.equal(await loadHandedDown({}), undefined, 'none handed down')
+  await installed({}, '42', load => assert.rejects(load(), /distribution\.mjs default-exports no distribution/))
+  await installed({}, "[{ package: '@openagt/missing' }]", load => assert.rejects(load(), /@openagt\/missing, which the distribution .*distribution\.mjs lists, is not installed beside it/))
+  await installed({ '@openagt/bare': { module: 42 } }, "[{ package: '@openagt/bare' }]", load => assert.rejects(load(), /@openagt\/bare\/module default-exports no module/))
+  await installed({ '@openagt/lib': {} }, "[{ package: '@openagt/lib' }]", load => assert.rejects(load(), /@openagt\/lib, which the distribution .* lists, is no module/))
+})
+
+test('the modules a listed package depends on run too, each before what needs it and once, found where that package has it installed; one the list names keeps its place, and a dependency that is no module is none', async () => {
+  const needing = (...packages: string[]) => ({ dependencies: Object.fromEntries(packages.map(name => [name, '*'])) })
+  await installed(
+    {
+      '@openagt/replies': { module: { name: 'replies', plugin: { scope: 'project' } }, manifest: needing('@openagt/lib', '@openagt/ui', '@openagt/automations', '@openagt/github') },
+      // Installed beside what needs it alone, as pnpm does.
+      '@openagt/automations': { module: { name: 'automations' }, manifest: needing('@openagt/github', '@openagt/sessions'), in: '@openagt/replies' },
+      '@openagt/sessions': { module: { name: 'sessions' } },
+      '@openagt/github': { module: { name: 'github' } },
+      '@openagt/lib': {},
+      // Its ./module is for the modules' pages: types, and no code to load.
+      '@openagt/ui': { manifest: { exports: { './module': { types: './index.d.ts' } } } },
+    },
+    "[{ package: '@openagt/replies' }, { package: '@openagt/github' }]",
+    async load => assert.deepEqual(await names(load), ['sessions', 'automations', 'replies', 'github']),
+  )
+})
+
+test('a module another depends on may have no switch: off, it would leave the other without what it needs', async () => {
+  await installed(
+    { '@openagt/replies': { module: { name: 'replies' }, manifest: { dependencies: { '@openagt/automations': '*' } } }, '@openagt/automations': { module: { name: 'automations', plugin: { scope: 'project' } } } },
+    "[{ package: '@openagt/replies' }]",
+    load => assert.rejects(load(), /@openagt\/replies depends on @openagt\/automations, which has a switch/),
+  )
+})
+
+test("a module is this computer's where it says so, or where its switch is no project's", () => {
+  assert.equal(isComputers(defineModule({ name: 'sessions', for: 'computer' })), true)
+  assert.equal(isComputers(defineModule({ name: 'github' })), false)
+  assert.equal(isComputers(defineModule({ name: 'tips', plugin: { scope: 'person' } })), true)
+  assert.equal(isComputers(defineModule({ name: 'safe', plugin: { scope: 'computer' } })), true)
+  assert.equal(isComputers(defineModule({ name: 'tickets', plugin: { scope: 'project' } })), false)
 })
 
 test('where the settings cannot be read, a plugin is off, and why is told', async () => {

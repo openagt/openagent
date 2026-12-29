@@ -67,7 +67,7 @@ test('the reads only read; installing, updating, removing and switching act', ()
   for (const fn of [installSkill, updateSkill, removeSkill, switchSkill]) assert.equal(rpcKind(fn), 'act')
 })
 
-test("a session picks from the plugins on that give its runs a skill or a step; the core modules' skills are no pick; the project's own skills, committed, are listed", async () => {
+test("a session picks from the plugins on that give its runs a skill or a step; the skills of those with no switch are no pick; the project's own skills, committed, are listed", async () => {
   const { root, done } = await repository()
   try {
     await skill(root, 'plan', true)
@@ -76,7 +76,7 @@ test("a session picks from the plugins on that give its runs a skill or a step; 
     await git(root, 'commit', '-q', '-m', 'skills')
     await git(root, 'push', '-q', 'origin', 'main')
     const all = [{ name: 'ask', label: 'Ask', skills: ['ask'] }, { name: 'notify', label: 'Notify', skills: [] }]
-    assert.deepEqual(await skillChoices(rpcHost({ root, plugins: modulesOf() }), {}), { core: ['github'], plugins: all, project: ['plan', 'style'], installed: [] })
+    assert.deepEqual(await skillChoices(rpcHost({ root, plugins: modulesOf() }), {}), { always: ['github'], plugins: all, project: ['plan', 'style'], installed: [] })
     // One that is off is no pick, but for a profile's editor, which asks for every plugin.
     const askOff = rpcHost({ root, plugins: modulesOf(['ask']) })
     assert.deepEqual((await skillChoices(askOff, {})).plugins, all.slice(1))

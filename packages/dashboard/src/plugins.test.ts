@@ -47,7 +47,7 @@ test("Settings › Plugins lists the distribution's plugins with their rows, and
     assert.deepEqual(await sendSwitchPlugin('tickets', true, id), { ok: true })
     assert.deepEqual(await tickets(), { everywhere: true, here: true, page: true, differs: [] }, 'it follows again')
     assert.deepEqual(await sendSwitchPlugin('tickets', true, 'nowhere-1'), { ok: false, error: 'That project is not on this computer.' })
-    assert.deepEqual(await sendSwitchPlugin('github', false, id), { ok: false, error: 'github is a core module, always on' })
+    assert.deepEqual(await sendSwitchPlugin('github', false, id), { ok: false, error: 'github has no switch: it is always on' })
     assert.deepEqual(await sendSwitchPlugin('nothing', true), { ok: false, error: 'No module is named nothing' })
     assert.equal(await onProjectPlugins('nowhere-1'), null)
   }))

@@ -18,6 +18,10 @@
     "dist"
   ],
   "exports": {
+    "./module": {
+      "types": "./dist/module.d.ts",
+      "default": "./dist/module.js"
+    },
     "./dashboard": "./dist/dashboard/dashboard.js",
     "./server": "./dist/server.js",
     "./package.json": "./package.json"

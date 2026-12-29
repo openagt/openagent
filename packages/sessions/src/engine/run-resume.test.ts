@@ -554,7 +554,7 @@ test("a run a scheduler's row starts is the scheduler's, for whose comment calle
     assert.deepEqual(starts.map(l => l['by']), [{ openagent: 'scheduler', row: 'reply', for: 'brillout' }, { openagent: 'scheduler', row: 'reply' }])
     // What its check found is named apart from what the modules hand the agent after it: the page shows it alone.
     assert.deepEqual(starts.map(l => [l['attached'], l['found']]), [[`${found}\n\nOpenAgent brings you new comments.`, found], [undefined, undefined]])
-    // And who told each part: the scheduler's plugin its check's, OpenAgent a core module's.
+    // And who told each part: the scheduler's plugin its check's, OpenAgent that of a module with no switch.
     assert.deepEqual(splitParts(starts[0]!['attached'] as string, starts[0]!['attachedParts'] as PartLength[]), [{ text: found, plugin: '@openagt/scheduled-agents' }, { text: 'OpenAgent brings you new comments.' }])
   } finally {
     await removeRepo(repo)

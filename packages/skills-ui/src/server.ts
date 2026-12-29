@@ -39,8 +39,8 @@ export interface InstalledChoice {
 
 /** What the Skills line picks from, and what a run gets where it picks nothing. */
 export interface SkillChoices {
-  /** The skills the project's runs get from its core modules, which no session goes without: github's, on GitHub. */
-  core: string[]
+  /** The skills the project's runs get from its modules with no switch, which no session goes without: github's, on GitHub. */
+  always: string[]
   /** The plugins on in the project that give its runs a skill or a step, in the distribution's order. */
   plugins: PluginChoice[]
   /** The project's own skills, by name, as a run's checkout has them; none with no project. */
@@ -62,7 +62,7 @@ async function launcherMain(host: RpcHost): Promise<string | undefined> {
 
 /**
  * What a session in the project picks from in the Skills line: the plugins on there that give its
- * runs something, the core modules' skills, and the project's own skills; with no project (a
+ * runs something, the skills of its modules with no switch, and the project's own skills; with no project (a
  * session with none), the plugins every project has; with `every` (a profile's
  * editor, for any project), every plugin that gives runs something, off or on.
  */
@@ -77,7 +77,7 @@ export const skillChoices = read(async (host: RpcHost, input: { every?: boolean 
   ])
   const skillsIn = ({ name }: ModuleDefinition): string[] => given.filter(skill => skill.module === name).map(skill => skill.name)
   return {
-    core: modules.filter(module => !module.plugin).flatMap(skillsIn),
+    always: modules.filter(module => !module.plugin).flatMap(skillsIn),
     // One that gives no skill may still do something in a session (`SessionPlugin`, of a package that builds on this one).
     plugins: modules.flatMap(module => {
       const skills = skillsIn(module)

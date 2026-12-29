@@ -12,22 +12,22 @@ async function pages(id?: string): Promise<{ computer: string[]; project: string
   return { computer: named(modules.filter(module => module.computer)), project: named(modules.filter(module => id !== undefined && module.projects.includes(id))) }
 }
 
-test("a new project has the pages of the core packages and of the plugins that start on, and so has a session with no project; a plugin's is there while it is on, this computer's alike", () =>
+test("a new project has the pages of the packages with no switch and of the plugins that start on, and so has a session with no project; a plugin's is there while it is on, this computer's alike", () =>
   onThisComputer(async dir => {
     const shop = join(dir, 'shop')
     await mkdir(shop)
     const id = await listProject(shop)
-    const core = ['git-branches-ui', 'github-ui', 'saved-prompts', 'scheduled-agents', 'skills-ui', 'ui-pane-changes', 'ui-pane-files']
+    const always = ['git-branches-ui', 'github-ui', 'saved-prompts', 'scheduled-agents', 'skills-ui', 'ui-pane-changes', 'ui-pane-files']
     assert.deepEqual(await pages(id), {
       computer: ['discover', 'notifications-browser', 'profiles', 'projects-ui', 'sessions-ui', 'ui-card-waiting', 'ui-renderer-markdown', 'user-info'],
-      project: ['ask', 'logs', ...core].sort(),
+      project: ['ask', 'logs', ...always].sort(),
     })
-    assert.deepEqual((await calls.onModules()).filter(module => module.sessions).map(module => module.package.replace('@openagt/', '')), ['ask', 'logs', ...core].sort())
+    assert.deepEqual((await calls.onModules()).filter(module => module.sessions).map(module => module.package.replace('@openagt/', '')), ['ask', 'logs', ...always].sort())
 
     for (const [name, on, project] of [['logs', false, id], ['tickets', true, id], ['designs', true, id], ['notifications-browser', false, undefined], ['notifications-command', true, undefined]] as const) assert.deepEqual(await calls.sendSwitchPlugin(name, on, project), { ok: true }, name)
     assert.deepEqual(await pages(id), {
       computer: ['discover', 'notifications-command', 'profiles', 'projects-ui', 'sessions-ui', 'ui-card-waiting', 'ui-renderer-markdown', 'user-info'],
-      project: ['ask', 'designs', 'tickets', ...core].sort(),
+      project: ['ask', 'designs', 'tickets', ...always].sort(),
     })
   }))
 

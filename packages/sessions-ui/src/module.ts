@@ -29,6 +29,7 @@ export interface SessionsUiDeps {
 export function sessionsUiWith({ spawnResume }: SessionsUiDeps = {}) {
   return defineModule<UiPlugin>({
     name: 'sessions-ui',
+    for: 'computer',
     ui: {
       attention: (args, { plugins, settings }) => agentAttention(args, settings, () => agentStates(plugins), () => updatesSoon(plugins)),
       lifecycle: {

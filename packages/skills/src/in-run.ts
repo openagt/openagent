@@ -28,7 +28,7 @@ export interface LinksFor {
 /**
  * Link a run's skills where its coding agent looks for them, once the run has where to work:
  * skills' part of a run, which sessions calls. They are the ones the run's modules give it
- * (`skills`, `skillsOf`): every core module's, and those of the plugins on in the project that the run does
+ * (`skills`, `skillsOf`): every module's with no switch, and those of the plugins on in the project that the run does
  * not go without. Into a session's folder as they are; for a run in the project's own folder, into
  * the run's own; into a checkout beside the branches skill, hidden from git, with the project's own
  * skills the run leaves out taken out of this checkout alone. A checkout kept
