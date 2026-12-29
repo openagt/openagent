@@ -2,8 +2,6 @@ import { stat } from 'node:fs/promises'
 import { projectNameOf, repositoryAddress } from '@openagt/git'
 import { DISTRIBUTION_ENV, loadHandedDown, type ProjectRef, type Settings } from '@openagt/plugins'
 import { PROJECTS, type ProjectRecord } from '@openagt/projects'
-import { SESSIONS_ID } from './project-address.js'
-import type { RunRef } from '@openagt/sessions'
 import { createApp, type App } from './app.js'
 
 /**
@@ -57,9 +55,4 @@ export async function distributionSettings(env: NodeJS.ProcessEnv = process.env)
 export async function projectRefAt(id: string, dir: string): Promise<ProjectRef> {
   const remote = await repositoryAddress(dir)
   return { id, name: await projectNameOf(dir), dir, ...(remote !== undefined ? { remote } : {}) }
-}
-
-/** A run of the project `projectId`, at `dir`, as sessions are asked about it: a session with no project names none. */
-export async function runRefAt(projectId: string, dir: string, id: string): Promise<RunRef> {
-  return projectId === SESSIONS_ID ? { id } : { id, project: await projectRefAt(projectId, dir) }
 }

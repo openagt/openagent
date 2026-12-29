@@ -1,39 +1,22 @@
-import { appendFile, mkdir, mkdtemp, realpath, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { DISTRIBUTION_ENV, loadHandedDown, settingsIn } from '@openagt/plugins'
+import { DISTRIBUTION_ENV, settingsIn } from '@openagt/plugins'
 import { PROJECTS, type ProjectRecord, projectId } from '@openagt/projects'
 import { localStore } from '@openagt/local-data'
-import { openSessions } from '@openagt/sessions'
 import { dashboardCalls, type DashboardCalls } from '@openagt/ui/testing'
 
 // What the tests of the dashboard's calls share: the packages OpenAgent ships, handed down to this
 // process as its `openagent` hands them down, and the calls themselves.
-process.env[DISTRIBUTION_ENV] = fileURLToPath(new URL('./distribution.js', import.meta.url))
+export { RESUMED_FILE } from './test-distribution.js'
+process.env[DISTRIBUTION_ENV] = fileURLToPath(new URL('./test-distribution.js', import.meta.url))
 
 /** What a call names in place of a project, for a session with none. */
 export const NO_PROJECT = 'session'
 
-/** What a resume in a test is written down as, one line per resume in the project's {@link RESUMED_FILE}: the run, its text and its answer, and `inbox` for one that goes on with what waits for it. */
-export const RESUMED_FILE = 'resumed.txt'
-
-/**
- * The dashboard's calls on this computer's sessions, whose processes are stood in for: a start is
- * refused, as no coding agent may start in a test; a resume is written down in the project's
- * {@link RESUMED_FILE}, `<id>|<text>|<answer>|<inbox>`, once the run's record is found.
- */
-export const calls: DashboardCalls = dashboardCalls(
-  openSessions({
-    plugins: (await loadHandedDown())!,
-    spawnRun: async () => {
-      throw new Error('not wired in this test')
-    },
-    spawnResume: async (repo, run) => appendFile(join(repo, RESUMED_FILE), `${run.id}|${run.text ?? ''}|${run.answer ?? ''}|${run.inbox ? 'inbox' : ''}\n`),
-    ready: async () => ({ problems: [], warnings: [] }),
-    loginFor: async () => undefined,
-  }),
-)
+/** The dashboard's calls on this computer's sessions, whose processes are stood in for (`test-distribution.ts`). */
+export const calls: DashboardCalls = await dashboardCalls()
 
 /** The projects on this computer's list. */
 export function listedProjects(): Promise<ProjectRecord[]> {

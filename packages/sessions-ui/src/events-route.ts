@@ -1,7 +1,7 @@
 import { PROJECTS } from '@openagt/projects'
 import type { Settings } from '@openagt/plugins'
 import type { AppRoute } from '@openagt/ui/plugin'
-import { isRunId, pageStream, type RunRef } from '@openagt/sessions'
+import { isRunId, pageStream, sessionsOf, type RunRef } from '@openagt/sessions'
 import { EVENTS_ROUTE, STILL_EVERY_MS } from './events-address.js'
 
 /**
@@ -16,7 +16,7 @@ import { EVENTS_ROUTE, STILL_EVERY_MS } from './events-address.js'
  */
 export const eventsRoute: AppRoute = {
   path: EVENTS_ROUTE,
-  async handle(req, res, { settings, sessions }) {
+  async handle(req, res, { settings, plugins }) {
     if (req.method !== 'GET') return void res.writeHead(405, { 'content-type': 'text/plain', allow: 'GET' }).end('events are read here')
     const asked = new URL(req.url ?? '/', 'http://localhost').searchParams
     res.writeHead(200, {
@@ -39,7 +39,7 @@ export const eventsRoute: AppRoute = {
       const run = await runAsked(asked, settings)
       // A page that holds lines of the session says from where: it is sent the ones from there on.
       const from = Number(asked.get('from') ?? Number.NaN)
-      if (run) for await (const event of pageStream(signal => sessions.events(run, signal), gone.signal, Number.isInteger(from) && from >= 0 ? from : undefined)) res.write(`data: ${JSON.stringify(event)}\n\n`)
+      if (run) for await (const event of pageStream(signal => sessionsOf(plugins).events(run, signal), gone.signal, Number.isInteger(from) && from >= 0 ? from : undefined)) res.write(`data: ${JSON.stringify(event)}\n\n`)
       res.end()
     } catch {
       res.destroy()

@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { START_FROM, agentBranchName, addWorktree } from '@openagt/git-branches'
 import { fakePlugins } from '@openagt/plugins/testing'
 import { rpcHost } from '@openagt/ui/testing'
-import { runSummary } from '@openagt/sessions/testing'
+import { pluginsWithSessions, runSummary } from '@openagt/sessions/testing'
 import type { RunStatus, RunSummary } from '@openagt/sessions'
 import type { GitBranchesPlugin, PushedAs } from '@openagt/git-branches/plugin'
 import { checkout, commit, committing, discard, handoff, merge, pickStart, push, removeCheckout, setAside, startBranches, startedFrom, startPlaces, worktree } from './server.js'
@@ -112,7 +112,7 @@ const ENDED = async () => [runSummary({ id: 'run1' })]
 
 test('Remove worktree keeps a checkout holding uncommitted work, and says so; one whose agent committed goes, its branch kept, nothing pushed (#982)', async () => {
   const at = await keptCheckout()
-  const host = rpcHost({ root: at.dir, runs: ENDED })
+  const host = rpcHost({ root: at.dir, plugins: pluginsWithSessions({ list: ENDED }) })
   try {
     assert.equal((await checkout(host, { agentId: 'run1' })).kept, true)
     const kept = await removeCheckout(host, { agentId: 'run1' })
@@ -135,7 +135,7 @@ test('Remove worktree keeps a checkout holding uncommitted work, and says so; on
 test('the presses refuse a run still going, an id that is no run, and a run with no checkout, touching nothing', async () => {
   const at = await keptCheckout()
   try {
-    const going = rpcHost({ root: at.dir, runs: async () => [runSummary({ status: 'working' })] })
+    const going = rpcHost({ root: at.dir, plugins: pluginsWithSessions({ list: async () => [runSummary({ status: 'working' })] }) })
     for (const press of [removeCheckout, discard, merge]) {
       const refused = await press(going, { agentId: 'run1' })
       assert.equal(refused.ok, false)
@@ -143,7 +143,7 @@ test('the presses refuse a run still going, an id that is no run, and a run with
     }
     assert.equal((await checkout(going, { agentId: 'run1' })).kept, false)
     assert.match(await readFile(join(at.worktree, 'index.html'), 'utf8'), /Welcome!/, 'the worktree is untouched')
-    const host = rpcHost({ root: at.dir, runs: ENDED })
+    const host = rpcHost({ root: at.dir, plugins: pluginsWithSessions({ list: ENDED }) })
     for (const press of [removeCheckout, discard, merge]) assert.deepEqual(await press(host, { agentId: '../../etc' }), { ok: false, error: 'Unknown session.' })
     const none = await removeCheckout(host, { agentId: 'nosuchrun' })
     assert.match(none.ok === false ? none.error : '', /no checkout for agent nosuchrun/)
@@ -154,7 +154,7 @@ test('the presses refuse a run still going, an id that is no run, and a run with
 
 test('Discard puts the changed files back as the branch has them and deletes the new ones; the branch and its commits stay', async () => {
   const at = await keptCheckout()
-  const host = rpcHost({ root: at.dir, runs: ENDED })
+  const host = rpcHost({ root: at.dir, plugins: pluginsWithSessions({ list: ENDED }) })
   try {
     await writeFile(join(at.worktree, 'new.txt'), 'new\n')
     assert.deepEqual(await discard(host, { agentId: 'run1' }), { ok: true, said: 'Discarded the uncommitted changes.' })
@@ -174,14 +174,10 @@ test('Discard of commits never pushed keeps them all and writes their last one o
     const tip = git(at.worktree, 'rev-parse', 'HEAD').trim()
     const recorded: unknown[] = []
     let kept: string[] = []
-    const host = rpcHost({
-      root: at.dir,
-      runs: async () => [runSummary({ branch: at.branch, facts: { 'git-branches': { setAside: kept } } })],
-      record: async (_id, facts) => {
+    const host = rpcHost({ root: at.dir, plugins: pluginsWithSessions({ list: async () => [runSummary({ branch: at.branch, facts: { 'git-branches': { setAside: kept } } })], record: async (_run, facts) => {
         recorded.push(facts)
         kept = facts['git-branches']?.setAside ?? kept
-      },
-    })
+      } }) })
     assert.equal((await handoff(host, { agentId: 'run1' }))?.setAside, undefined)
     assert.deepEqual(await setAside(host, { agentId: 'run1' }), { ok: true, said: 'Discarded: it no longer waits on you. Its branch and commits are kept.' })
     assert.deepEqual(recorded, [{ 'git-branches': { setAside: [tip] } }])
@@ -208,9 +204,9 @@ test('Discard is refused for a run still going, and for one with no commits of i
   const at = await keptCheckout()
   const recorded: unknown[] = []
   try {
-    const going = rpcHost({ root: at.dir, runs: async () => [runSummary({ status: 'working', branch: at.branch })], record: async (_id, facts) => void recorded.push(facts) })
+    const going = rpcHost({ root: at.dir, plugins: pluginsWithSessions({ list: async () => [runSummary({ status: 'working', branch: at.branch })], record: async (_run, facts) => void recorded.push(facts) }) })
     assert.deepEqual(await setAside(going, { agentId: 'run1' }), { ok: false, error: 'That session is still going; stop it first.' })
-    const empty = rpcHost({ root: at.dir, runs: async () => [runSummary({ branch: at.branch })], record: async (_id, facts) => void recorded.push(facts) })
+    const empty = rpcHost({ root: at.dir, plugins: pluginsWithSessions({ list: async () => [runSummary({ branch: at.branch })], record: async (_run, facts) => void recorded.push(facts) }) })
     assert.deepEqual(await setAside(empty, { agentId: 'run1' }), { ok: false, error: 'This session has no commits to discard.' })
     assert.deepEqual(recorded, [])
   } finally {
@@ -229,7 +225,7 @@ test('Merge on a project with no remote says what it merged into, so the bar say
     await writeFile(join(path, 'index.html'), '<h1>Welcome!</h1>\n')
     git(path, 'commit', '-q', '-am', 'work')
     const recorded: unknown[] = []
-    const host = rpcHost({ root: dir, runs: async () => [runSummary({ branch })], record: async (_id, facts) => void recorded.push(facts) })
+    const host = rpcHost({ root: dir, plugins: pluginsWithSessions({ list: async () => [runSummary({ branch })], record: async (_run, facts) => void recorded.push(facts) }) })
     assert.deepEqual(await merge(host, { agentId: 'run1' }), { ok: true, said: 'Merged into main.' })
     assert.match(git(dir, 'show', 'main:index.html'), /Welcome!/)
   } finally {
@@ -241,7 +237,7 @@ test("a session says the branch it started from as its record vouches for it, an
   const dir = await folder('git-branches-started-')
   const origin = await folder('git-branches-started-origin-')
   const said = ({ baseCommit, ...run }: Partial<RunSummary> & { baseCommit?: string }) =>
-    startedFrom(rpcHost({ root: dir, runs: async () => [runSummary({ ...run, ...(baseCommit !== undefined ? { facts: { 'git-branches': { baseCommit } } } : {}) })] }), { agentId: 'run1' })
+    startedFrom(rpcHost({ root: dir, plugins: pluginsWithSessions({ list: async () => [runSummary({ ...run, ...(baseCommit !== undefined ? { facts: { 'git-branches': { baseCommit } } } : {}) })] }) }), { agentId: 'run1' })
   try {
     git(origin, 'init', '-q', '--bare', '-b', 'trunk')
     git(dir, 'init', '-q', '-b', 'trunk')
@@ -268,7 +264,7 @@ test("a session says the branch it started from as its record vouches for it, an
 test('Commit asks the run, and the bar says it is committing while the run works on that ask; once the run is seen ended the ask is forgotten', async () => {
   let status: RunStatus = 'done'
   const said: string[] = []
-  const host = rpcHost({ root: tmpdir(), runs: async () => [runSummary({ status })], say: async (_id, line) => void said.push(line.kind === 'message' ? line.text : '') })
+  const host = rpcHost({ root: tmpdir(), plugins: pluginsWithSessions({ list: async () => [runSummary({ status })], steer: async (_run, line) => void said.push(line.kind === 'message' ? line.text : '') }) })
   assert.equal(await committing(host, { agentId: 'run1' }), false, 'nothing asked: nothing said')
   assert.deepEqual(await commit(host, { agentId: 'run1' }), { ok: true })
   assert.deepEqual(said, ['Commit your work.'])
@@ -285,16 +281,16 @@ test("where a run works: its checkout, its branch and whether it holds uncommitt
   const at = await keptCheckout()
   const found = async () => [runSummary({ status: 'working', checkout: at.worktree, branch: 'agent-recorded' })]
   try {
-    assert.deepEqual(await worktree(rpcHost({ root: at.dir, runs: found }), { agentId: 'run1' }), { checkout: { path: at.worktree, dirty: true }, branch: at.branch })
+    assert.deepEqual(await worktree(rpcHost({ root: at.dir, plugins: pluginsWithSessions({ list: found }) }), { agentId: 'run1' }), { checkout: { path: at.worktree, dirty: true }, branch: at.branch })
     git(at.worktree, 'add', '-A')
     git(at.worktree, 'commit', '-q', '-m', 'work')
-    assert.deepEqual(await worktree(rpcHost({ root: at.dir, runs: found }), { agentId: 'run1' }), { checkout: { path: at.worktree, dirty: false }, branch: at.branch })
+    assert.deepEqual(await worktree(rpcHost({ root: at.dir, plugins: pluginsWithSessions({ list: found }) }), { agentId: 'run1' }), { checkout: { path: at.worktree, dirty: false }, branch: at.branch })
     // A checkout being removed: its folder is there, its `.git` is not, and git would read the project's.
     await rm(join(at.worktree, '.git'))
-    assert.deepEqual(await worktree(rpcHost({ root: at.dir, runs: found }), { agentId: 'run1' }), { branch: 'agent-recorded' })
-    assert.deepEqual(await worktree(rpcHost({ root: at.dir, runs: async () => [runSummary()] }), { agentId: 'run1' }), {}, 'a record that names no branch')
-    assert.equal(await worktree(rpcHost({ root: at.dir, runs: async () => [] }), { agentId: 'run1' }), null, 'a run its host does not know')
-    assert.equal(await worktree(rpcHost({ root: at.dir, runs: found }), { agentId: '../../etc' }), null, 'an id that would climb out of a folder')
+    assert.deepEqual(await worktree(rpcHost({ root: at.dir, plugins: pluginsWithSessions({ list: found }) }), { agentId: 'run1' }), { branch: 'agent-recorded' })
+    assert.deepEqual(await worktree(rpcHost({ root: at.dir, plugins: pluginsWithSessions({ list: async () => [runSummary()] }) }), { agentId: 'run1' }), {}, 'a record that names no branch')
+    assert.equal(await worktree(rpcHost({ root: at.dir, plugins: pluginsWithSessions({ list: async () => [] }) }), { agentId: 'run1' }), null, 'a run its host does not know')
+    assert.equal(await worktree(rpcHost({ root: at.dir, plugins: pluginsWithSessions({ list: found }) }), { agentId: '../../etc' }), null, 'an id that would climb out of a folder')
   } finally {
     await rm(at.dir, { recursive: true, force: true })
   }
@@ -307,7 +303,7 @@ test("what a run's branch holds, off its record: its commits and files from wher
     git(at.worktree, 'commit', '-q', '-m', 'welcome')
     const start = git(at.dir, 'rev-parse', 'main').trim()
     const tip = git(at.worktree, 'rev-parse', 'HEAD').trim()
-    const read = (run: Partial<RunSummary>) => handoff(rpcHost({ root: at.dir, runs: async () => [runSummary(run)] }), { agentId: 'run1' })
+    const read = (run: Partial<RunSummary>) => handoff(rpcHost({ root: at.dir, plugins: pluginsWithSessions({ list: async () => [runSummary(run)] }) }), { agentId: 'run1' })
     const held = await read({ branch: at.branch, facts: { 'git-branches': { baseCommit: start } } })
     assert.deepEqual([held?.branch, held?.exists, held?.commits.map(commit => commit.subject), held?.files.map(file => file.path), held?.insertions, held?.deletions, held?.empty, held?.landed], [at.branch, true, ['welcome'], ['index.html'], 1, 1, false, undefined])
     assert.equal(held?.commits[0]?.short, tip.slice(0, 7))
@@ -335,11 +331,7 @@ test("Publish branch goes where the module answering for origin's git host pushe
     const asked: string[] = []
     const pressed = (answer: PushedAs | undefined) =>
       push(
-        rpcHost({
-          root: dir,
-          runs: async () => [runSummary({ branch: 'agent-x' })],
-          plugins: fakePlugins<GitBranchesPlugin>({ 'git-branches': { accounts: { push: async (at, branch) => (asked.push(`${at} ${branch}`), answer) } } }),
-        }),
+        rpcHost({ root: dir, plugins: pluginsWithSessions<GitBranchesPlugin>({ list: async () => [runSummary({ branch: 'agent-x' })] }, { 'git-branches': { accounts: { push: async (at, branch) => (asked.push(`${at} ${branch}`), answer) } } }) }),
         { agentId: 'r1' },
       )
     const onOrigin = () => git(origin, 'for-each-ref', '--format=%(refname:short)', 'refs/heads').trim()

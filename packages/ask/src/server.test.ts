@@ -3,6 +3,7 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import type { RunQuestion } from '@openagt/sessions'
 import type { InboxLine } from '@openagt/agent-driver'
+import { pluginsWithSessions } from '@openagt/sessions/testing'
 import { rpcHost } from '@openagt/ui/testing'
 import { answer } from './server.js'
 
@@ -15,15 +16,11 @@ const SEVERAL: RunQuestion = { id: 'q2', title: 'Which checks?', multi: true, op
 /** A project whose run `run-1` waits on `open`, and the lines said to it; `refuse` says why a line is not taken. */
 function project(root: string, open: RunQuestion[], refuse?: string) {
   const said: InboxLine[] = []
-  const host = rpcHost({
-    root,
-    questions: async agentId => (agentId === 'run-1' ? open : []),
-    say: async (agentId, line) => {
+  const host = rpcHost({ root, plugins: pluginsWithSessions({ questions: async ({ id }) => (id === 'run-1' ? open : []), steer: async ({ id }, line) => {
       if (refuse) throw new Error(refuse)
-      assert.equal(agentId, 'run-1')
+      assert.equal(id, 'run-1')
       said.push(line)
-    },
-  })
+    } }) })
   return { host, said }
 }
 

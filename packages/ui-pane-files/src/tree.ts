@@ -1,3 +1,4 @@
+import { projectSessions } from '@openagt/sessions'
 import { existsSync } from 'node:fs'
 import { hostname } from 'node:os'
 import { changedNothing } from '@openagt/git-branches'
@@ -66,10 +67,10 @@ async function defaultBranch(ask: (args: string[]) => Promise<string>): Promise<
  * as, else the commit its record kept when it was landed, else, for a run that changed
  * nothing, the default branch, else gone.
  */
-export async function resolveAgentFiles(host: Pick<RpcHost, 'root' | 'runs' | 'plugins'>, agentId: string, git: GitRunner = nodeGitRunner(), thisHost: string = hostname()): Promise<AgentFilesAt> {
+export async function resolveAgentFiles(host: Pick<RpcHost, 'root' | 'project' | 'caller' | 'plugins'>, agentId: string, git: GitRunner = nodeGitRunner(), thisHost: string = hostname()): Promise<AgentFilesAt> {
   const root = host.root
   const ask = asker(git, root)
-  const [run] = await host.runs({ ids: [agentId] }).catch(() => [])
+  const [run] = await projectSessions(host).runs({ ids: [agentId] }).catch(() => [])
   // A checkout listed a moment ago may have been reclaimed since, as the run ended: then it is no
   // source, and the run is not starting either: it just ended, and its record may not say so yet.
   const reclaimed = run?.checkout !== undefined && !existsSync(run.checkout)

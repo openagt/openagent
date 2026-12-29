@@ -1,6 +1,6 @@
 import { givenFolder, type CleanupReport, type GivenFolder, type ProjectRemoval, type ProjectsLifecycle } from '@openagt/projects'
 import type { Plugins, ModuleDefinition, ProjectRef } from '@openagt/plugins'
-import { runsAlive, type LocalSessions } from '@openagt/sessions'
+import { runsAlive } from '@openagt/sessions'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { AppContext, AppRoute, AppStopping, AttentionArgs, AttentionItem, UiPlugin } from './plugin.js'
 
@@ -45,8 +45,6 @@ export interface AppOptions {
 export interface App {
   /** The modules, which are on, and their settings. */
   readonly plugins: Plugins
-  /** Hand over this computer's sessions, opened with these plugins: what the modules are given as {@link AppContext.sessions}. Before anything of the app is asked. */
-  opened(sessions: LocalSessions): void
   /** The addresses the modules on answer; a second route at a path is left out. */
   routes(): Promise<AnsweredRoute[]>
   /**
@@ -87,11 +85,6 @@ export function createApp(plugins: Plugins, opts: AppOptions = {}): App {
   const { report, settings } = plugins
 
   let app: AppStart | undefined
-  let sessions: LocalSessions | undefined
-  const opened = (): LocalSessions => {
-    if (sessions === undefined) throw new Error("this computer's sessions were not handed to the app (App.opened)")
-    return sessions
-  }
   /** The modules started, in the order they were, each with what aborts its signal. */
   const live = new Map<UiModule, AbortController>()
   const contextOf = (module: UiModule): AppContext => ({
@@ -107,10 +100,6 @@ export function createApp(plugins: Plugins, opts: AppOptions = {}): App {
     },
     ...(app !== undefined ? { url: app.url } : {}),
     plugins,
-    get sessions() {
-      return opened()
-    },
-    runs: async project => opened().list(project),
   })
 
   /** The modules on where the plugin `name` came on are told. */
@@ -191,7 +180,6 @@ export function createApp(plugins: Plugins, opts: AppOptions = {}): App {
 
   return {
     plugins,
-    opened: given => void (sessions = given),
     async routes() {
       const kept = new Map<string, { module: string; route: AnsweredRoute }>()
       for (const module of await plugins.on<UiPlugin>()) {

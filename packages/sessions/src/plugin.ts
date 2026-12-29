@@ -2,7 +2,8 @@
 // plugin's module loads nothing of sessions.
 import type { Question, RunAgent, ToldPart } from '@openagt/agent-driver'
 import type { By } from './by.js'
-import type { ProjectRef, Settings } from '@openagt/plugins'
+import type { LocalSessions } from './engine/host.js'
+import type { Plugins, ProjectRef, Settings } from '@openagt/plugins'
 import type { Publish } from './on-git-host.js'
 import type { RunFacts } from './run-summary.js'
 import type { RunOptions } from './run-options.js'
@@ -19,6 +20,8 @@ export interface SessionPlugin {
      * that names none is on the distribution's first; a second agent of an id is left out.
      */
     agents?: readonly RunAgent[]
+    /** How this computer's sessions are opened (`sessionsOf`), said by sessions' own module where a demo scripts their processes: the first module that says it counts. */
+    open?(plugins: Plugins): LocalSessions
     /** The session begins, and nothing of it is made yet: a git host's module has it work as its account there. */
     start?(ctx: RunContext): void | Promise<void>
     /** The agent starts next. The session's checkout is made and its skills are linked. */

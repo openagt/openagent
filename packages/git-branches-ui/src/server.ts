@@ -2,7 +2,7 @@ import { realpath, stat } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
 import { isAgentBranch, bringBranch, checkoutDir, reclaimAgent, reclaimRefusalLine, bringRefusalLine, mergeRefusalLine, pushRefusalLine, updateFolder, changedInFolder, readFolderHandoff, readHandoff, sessionCopies, reposOfCopies, workAt, mergeBranch, originGit, pushBranchByName, currentBranch, deleteBranch, isWorktreeRoot, worktreeSize, type CopyRepo, type Handoff, START_FROM, isBranchName, worksInFolder, type StartFrom } from '@openagt/git-branches'
 import { checkoutRoot, errorMessage, nodeGitRunner, originDefaultBranch, type GitRunner } from '@openagt/git'
-import { isRunId, type RunSummary } from '@openagt/sessions'
+import { projectSessions, isRunId, type RunSummary } from '@openagt/sessions'
 import { act, read, type RpcHost } from '@openagt/ui/rpc'
 import { readGitStatus } from './git-status.js'
 import { branchesOnOrigin } from './origin-branches.js'
@@ -24,13 +24,13 @@ export type Pressed = { ok: true; said?: string } | { ok: false; error: string }
 
 /** A press's answer, and once it did what it did, its words in the session's log, by whoever pressed it: "Branch pushed by Rom". */
 async function noted<P extends Pressed>(host: RpcHost, agentId: string, act: string, pressed: P): Promise<P> {
-  if (pressed.ok) await host.note(agentId, act)
+  if (pressed.ok) await projectSessions(host).note(agentId, act)
   return pressed
 }
 
 /** One run of the project, as its host lists it; none for an id that names no run. */
 async function runOf(host: RpcHost, agentId: string): Promise<RunSummary | undefined> {
-  return (await host.runs({ ids: [agentId] }))[0]
+  return (await projectSessions(host).runs({ ids: [agentId] }))[0]
 }
 
 /** The ended run a press acts on, as its host lists it; why the press is refused otherwise: no run by that id, or one still writing its branch. */
@@ -106,7 +106,7 @@ export const commit = act(async (host: RpcHost, { agentId }: { agentId: string }
   if (!isRunId(agentId)) return { ok: false, error: 'Unknown session.' }
   try {
     const inFolder = worksInFolder((await runOf(host, agentId))?.options)
-    await host.say(agentId, { kind: 'message', text: inFolder ? COMMIT_IN_FOLDER_ASK : COMMIT_ASK })
+    await projectSessions(host).say(agentId, { kind: 'message', text: inFolder ? COMMIT_IN_FOLDER_ASK : COMMIT_ASK })
     commitAsked.add(agentId)
     return { ok: true }
   } catch (err) {
@@ -158,7 +158,7 @@ export const merge = act(async (host: RpcHost, { agentId }: { agentId: string })
   const merged = await mergeBranch(host.root, branch)
   if (!merged.ok) return { ok: false, error: `Could not merge the branch: ${mergeRefusalLine(merged)}` }
   const said = `Merged into ${merged.into}.`
-  await host.note(agentId, `Merged into ${merged.into}`)
+  await projectSessions(host).note(agentId, `Merged into ${merged.into}`)
   // The run's own checkout still held its branch: its work is in, so both go, as they would have without the checkout.
   if (!merged.deleted && isAgentBranch(branch)) {
     const git = nodeGitRunner()
@@ -168,7 +168,7 @@ export const merge = act(async (host: RpcHost, { agentId }: { agentId: string })
   if (!merged.deleted) return { ok: true, said }
   try {
     // Its work is read from the commit it landed as once the branch is gone, measured from where it began.
-    await host.record(agentId, { 'git-branches': { landed: merged.commit, baseCommit: merged.from } })
+    await projectSessions(host).record(agentId, { 'git-branches': { landed: merged.commit, baseCommit: merged.from } })
     return { ok: true, said }
   } catch (err) {
     // The merge is in whatever the record says; a record that could not be written is said, since the page reads the record.
@@ -229,7 +229,7 @@ export const setAside = act(async (host: RpcHost, { agentId, repo }: { agentId: 
   if (tip === undefined) return { ok: false, error: 'This session has no commits to discard.' }
   const kept = ended.run?.facts?.['git-branches']?.setAside ?? []
   try {
-    if (!kept.includes(tip)) await host.record(agentId, { 'git-branches': { setAside: [...kept, tip] } })
+    if (!kept.includes(tip)) await projectSessions(host).record(agentId, { 'git-branches': { setAside: [...kept, tip] } })
     return noted(host, agentId, repo !== undefined ? `${repo}'s work set aside` : 'Work set aside', { ok: true, said: 'Discarded: it no longer waits on you. Its branch and commits are kept.' })
   } catch (err) {
     return { ok: false, error: `Could not discard it: ${errorMessage(err)}` }

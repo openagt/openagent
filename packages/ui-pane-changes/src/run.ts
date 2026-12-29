@@ -1,3 +1,4 @@
+import { projectSessions } from '@openagt/sessions'
 import { existsSync } from 'node:fs'
 import { hostname } from 'node:os'
 import { join } from 'node:path'
@@ -160,10 +161,10 @@ export async function resolveCopyWork(agentId: string, repo: string, git: GitRun
  * has their last commit, or, for a branch, its pull request merged at that very commit (a squash
  * leaves the branch outside the default branch; a commit made after the merge is not merged).
  */
-export async function resolveAgentWork(host: Pick<RpcHost, 'root' | 'runs' | 'plugins'>, agentId: string, git: GitRunner = nodeGitRunner(), thisHost: string = hostname()): Promise<AgentWorkAt> {
+export async function resolveAgentWork(host: Pick<RpcHost, 'root' | 'project' | 'caller' | 'plugins'>, agentId: string, git: GitRunner = nodeGitRunner(), thisHost: string = hostname()): Promise<AgentWorkAt> {
   const root = host.root
   const ask = asker(git, root)
-  const [run] = await host.runs({ ids: [agentId] }).catch(() => [])
+  const [run] = await projectSessions(host).runs({ ids: [agentId] }).catch(() => [])
   const facts = run?.facts?.['git-branches']
   // A checkout listed a moment ago may have been reclaimed since, as the run ended: then it is no
   // source, and the run is not starting either: it just ended, and its record may not say so yet.

@@ -10,7 +10,7 @@ import type { RunSummary } from '@openagt/sessions'
 import type { RpcHost } from '@openagt/ui/rpc'
 import { fakePlugins, memorySettings } from '@openagt/plugins/testing'
 import { rpcHost } from '@openagt/ui/testing'
-import { runSummary } from '@openagt/sessions/testing'
+import { pluginsWithSessions, runSummary } from '@openagt/sessions/testing'
 import { readAgentChanges as readChanges, readAgentCommitChanges as readCommitChanges, readAgentCommitFileDiff, readAgentCommits, readAgentFileDiff, resolveAgentWork, resolveCopyWork, type AgentChanges, type FileMark } from './run.js'
 
 const SETTINGS = memorySettings()
@@ -42,29 +42,20 @@ const run = ({ pr, baseCommit, landed, ...said }: Said): RunSummary =>
 
 /** The host for a run that has a checkout at `path`, and the record given, when one is. */
 const inCheckout = (path: string, record?: { baseCommit?: string }): RpcHost =>
-  rpcHost({
-  settings: SETTINGS,
-  root,
-  runs: async () => [run({ checkout: path, ...record })],
-})
+  rpcHost({ settings: SETTINGS, root, plugins: pluginsWithSessions({ list: async () => [run({ checkout: path, ...record })] }) })
 
 /** A pull request on a run's branch, as the git host answers it. */
 type Pr = { number: number; mergeCommit?: string } & Record<string, unknown>
 
 /** The host for a run with no checkout, the given record, and the given pull requests on its branch. */
 function deps(agent: Said, prs: { value?: Pr[]; pending?: boolean } = {}): RpcHost {
-  return rpcHost({
-    settings: SETTINGS,
-    root,
-    runs: async () => [run(agent)],
-    plugins: fakePlugins<GitBranchesPlugin>({ 'git-branches': { accounts: {
+  return rpcHost({ settings: SETTINGS, root, plugins: pluginsWithSessions<GitBranchesPlugin>({ list: async () => [run(agent)] }, { 'git-branches': { accounts: {
       mergeCommit: async (_dir, _branch, number) => {
         if (prs.pending && prs.value === undefined) return { pending: true }
         const pr = prs.value?.find(pr => pr.number === number)
         return pr?.mergeCommit ? { pending: false, commit: pr.mergeCommit, ...(typeof pr['headRefOid'] === 'string' ? { head: pr['headRefOid'] } : {}) } : { pending: false }
       },
-    } } }),
-  })
+    } } }) })
 }
 
 /** Where the run with no checkout that `host` describes has its work. */
@@ -123,7 +114,7 @@ test("a run in the project's own folder shows what is not committed there, and n
   commit(path, 'the person’s commit', { 'a.txt': 'a2\n' })
   await writeFile(join(path, 'b.txt'), 'b\n')
   await writeFile(join(path, 'src/d.txt'), 'd2\n')
-  const host = rpcHost({ settings: SETTINGS, root: path, runs: async () => [run({ checkout: path, options: { 'git-branches': { worksIn: 'folder' } } })] })
+  const host = rpcHost({ settings: SETTINGS, root: path, plugins: pluginsWithSessions({ list: async () => [run({ checkout: path, options: { 'git-branches': { worksIn: 'folder' } } })] }) })
   const at = await resolveAgentWork(host, 'run-folder')
   assert.deepEqual(at, { source: 'folder', path })
   assert.deepEqual(await readAgentChanges(path, at), { source: 'folder', changes: { 'b.txt': { status: 'untracked', committed: false }, 'src/d.txt': { status: 'modified', committed: false } } })
@@ -225,7 +216,7 @@ test('no checkout, no branch and no merge commit on this machine: gone', async (
 })
 
 test('a run starting here has changed nothing yet; one running elsewhere is pending', async () => {
-  const unknown: RpcHost = rpcHost({ settings: SETTINGS, root, runs: async () => [] })
+  const unknown: RpcHost = rpcHost({ settings: SETTINGS, root, plugins: pluginsWithSessions({ list: async () => [] }) })
   assert.deepEqual(await resolve(unknown), { source: 'starting' }, 'the page opened before the run wrote its record')
   assert.deepEqual(await resolve(deps({ status: 'working', computer: 'this-machine' })), { source: 'starting' }, 'recorded, its checkout not made yet')
   assert.deepEqual(await resolve(deps({ status: 'working', computer: 'other-machine', branch: 'agent-not-here' })), { source: 'pending' }, 'running elsewhere, its branch not here yet')
@@ -234,7 +225,7 @@ test('a run starting here has changed nothing yet; one running elsewhere is pend
 
 test('a run whose record names a branch to start from that is not here is pending: it will fail on it, and a later read says so', async () => {
   const recorded = (record: Said): RpcHost =>
-  rpcHost({ settings: SETTINGS, root, runs: async () => [run(record)] })
+  rpcHost({ settings: SETTINGS, root, plugins: pluginsWithSessions({ list: async () => [run(record)] }) })
   assert.deepEqual(await resolve(recorded({ status: 'working', computer: 'this-machine', base: 'main' })), { source: 'starting' })
   assert.deepEqual(await resolve(recorded({ status: 'working', computer: 'this-machine', base: 'deleted-branch' })), { source: 'pending' })
   assert.deepEqual(await resolve(recorded({ status: 'working', computer: 'other-machine', base: 'main' })), { source: 'pending' }, 'starting elsewhere: that machine’s branch, not this one’s')
@@ -243,11 +234,7 @@ test('a run whose record names a branch to start from that is not here is pendin
 test('a checkout reclaimed since it was listed is no source: its branch is read, else pending, never an empty list or a start', async () => {
   const gone = join(dir, 'reclaimed-checkout')
   const withGone = (record: Said): RpcHost =>
-  rpcHost({
-    settings: SETTINGS,
-    root,
-    runs: async () => [run({ checkout: gone, ...record })],
-  })
+  rpcHost({ settings: SETTINGS, root, plugins: pluginsWithSessions({ list: async () => [run({ checkout: gone, ...record })] }) })
   assert.deepEqual(await resolve(withGone({ status: 'working', computer: 'this-machine' })), { source: 'pending' }, 'its record not caught up: it ended, it is not starting')
   git(root, 'branch', '-f', 'agent-reclaimed', 'HEAD')
   commit(root, 'on main after', { 'after.txt': 'x\n' })

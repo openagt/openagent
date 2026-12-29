@@ -3,7 +3,8 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { createPlugins, defineModule } from '@openagt/plugins'
 import { fakeSessions } from '@openagt/sessions/testing'
-import type { RunQuestion, RunSummary } from '@openagt/sessions'
+import { sessionsOf, type RunQuestion, type RunSummary } from '@openagt/sessions'
+import { sessionsWith } from '@openagt/sessions/module'
 import { memoryStore } from '@openagt/local-data/testing'
 import { createApp, type App } from '../app.js'
 import type { AttentionItem, UiPlugin, WaitingRun } from '../plugin.js'
@@ -48,7 +49,7 @@ const github = (prs: (cwd: string) => Promise<OpenPr[]>) =>
     ui: {
       attention: async ({ project }, app) => {
         if (!project) return []
-        const [open, runs] = await Promise.all([prs(project.dir), app.runs(project).catch(() => [])])
+        const [open, runs] = await Promise.all([prs(project.dir), sessionsOf(app.plugins).list(project).catch(() => [])])
         return open.map((pr): AttentionItem => {
           const run = runs.find(one => pr.headRefName !== undefined && one.branch === pr.headRefName)
           return {
@@ -113,22 +114,21 @@ function summaryOf(meta: AgentMeta): RunSummary {
 
 /**
  * The modules of `base`, with {@link github} on, the projects' open pull requests `prs`'s. The
- * project's runs, as the app lists them to a module (`AppContext.runs`), are the test's, by the
+ * project's runs, as `sessions` lists them to a module (`sessionsOf`), are the test's, by the
  * project's folder.
  */
 const withGithub = (prs: (cwd: string) => Promise<OpenPr[]>, base: () => Promise<App> = noModules, runs: (dir: string | undefined) => Promise<AgentMeta[]> = async () => []) => async (): Promise<App> => {
-  const app = createApp(
+  return createApp(
     createPlugins(
       [
         // A plugin of `base` stays on; github has no switch, on with no row.
         ...(await base()).plugins.modules.map(module => (module.plugin ? { module, on: true } : { module })),
         { module: github(prs) },
+        { module: sessionsWith({ open: () => fakeSessions({ list: async project => (await runs(project?.dir)).map(summaryOf) }) }) },
       ],
       { onError: () => {} },
     ),
   )
-  app.opened(fakeSessions({ list: async project => (await runs(project?.dir)).map(summaryOf) }))
-  return app
 }
 
 /** What waits on the person in `projects`, with the modules of `deps.app`, none unless said, and github's with `deps.prs`. */

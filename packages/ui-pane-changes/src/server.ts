@@ -1,3 +1,4 @@
+import { projectSessions } from '@openagt/sessions'
 import { sessionCopies } from '@openagt/git-branches'
 import { read, type RpcHost } from '@openagt/ui/rpc'
 import { readFileStatuses, type FileGitStatus } from './status.js'
@@ -43,7 +44,7 @@ export const run = read(async (host: RpcHost, input: { agentId: string; repo?: s
       const [from, to] = await Promise.all([defaultBranchName(at.path), checkoutBranch(at.path)])
       return { ...changes, ...(from ? { from } : {}), ...(to ? { to } : {}) }
     }
-    const [found, at] = await Promise.all([host.runs({ ids: [agentId] }).then(([run]) => run, () => undefined), resolveAgentWork(host, agentId)])
+    const [found, at] = await Promise.all([projectSessions(host).runs({ ids: [agentId] }).then(([run]) => run, () => undefined), resolveAgentWork(host, agentId)])
     const changes = await readAgentChanges(host.root, at)
     if (!('changes' in changes)) return changes
     // The project's own folder is shown against its last commit, so between no two branches.
@@ -86,7 +87,7 @@ export const diff = read(async (host: RpcHost, input: { path: string; agentId?: 
  */
 export const counts = read(async (host: RpcHost, input: { agentId: string }): Promise<FileChange[]> => {
   const agentId = text(input.agentId)
-  const checkout = agentId !== undefined ? (await host.runs({ ids: [agentId] }).catch(() => []))[0]?.checkout : undefined
+  const checkout = agentId !== undefined ? (await projectSessions(host).runs({ ids: [agentId] }).catch(() => []))[0]?.checkout : undefined
   if (!checkout) return []
   return readFileChanges(checkout, await readFileStatuses(checkout)).catch(() => [])
 })

@@ -2,7 +2,7 @@ import { accountLogins, accountsRoot, branchesWorked, cachedChecks, cachedOpenPr
 import type { PullRequestCheck } from '@openagt/sessions'
 import { callerNow, sameLogin } from '@openagt/team'
 import { defineModule, type ModuleDefinition } from '@openagt/plugins'
-import { runName, type RunSummary } from '@openagt/sessions'
+import { sessionsOf, runName, type RunSummary } from '@openagt/sessions'
 import { worksInFolder } from '@openagt/git-branches'
 import type { AppContext, AttentionItem, UiPlugin } from '@openagt/ui/plugin'
 import { COMPUTER, localStore, type Store } from '@openagt/local-data'
@@ -132,7 +132,7 @@ export function githubUiModule(deps: GithubUiDeps = {}): ModuleDefinition & UiPl
       attention: async (args, app) => {
         // No project: the sessions that have none. A request one opened from its copy of a project waits as that session's, as a project's session's does.
         if (args.project === undefined) {
-          const [missing, runs] = await Promise.all([accounts(), app.runs().catch(() => [])])
+          const [missing, runs] = await Promise.all([accounts(), sessionsOf(app.plugins).list().catch(() => [])])
           return [...accountsMissing(missing), ...copyRequestsWaiting(runs, requestsRead())]
         }
         if (!(await onGithub(args.project.dir))) return []
@@ -145,7 +145,7 @@ export function githubUiModule(deps: GithubUiDeps = {}): ModuleDefinition & UiPl
         // Runs that cannot be listed tell no request apart: each is still said, as the project's.
         const [open, runs, agents] = await Promise.all([
           (deps.openRequests ?? cachedOpenPrs)(args.project.dir),
-          app.runs(args.project).catch(() => []),
+          sessionsOf(app.plugins).list(args.project).catch(() => []),
           agentLogins().catch((): string[] => []),
           (deps.requestStates ?? cachedPrStates)(args.project.dir).catch(() => undefined),
           // Every open request's checks and conflicts, in one read, on every page: the marks beside their numbers fill as they end.

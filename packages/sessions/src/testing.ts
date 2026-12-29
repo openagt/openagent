@@ -1,8 +1,9 @@
 // `@openagt/sessions/testing`: a session for a plugin's tests, so what it does in one (`SessionPlugin`)
 // is tested alone, a session as a list has it, and a project for a test that works on a real repository.
-import { memorySettings } from '@openagt/plugins/testing'
+import { fakePlugins, memorySettings } from '@openagt/plugins/testing'
+import type { Plugins } from '@openagt/plugins'
 import type { LocalSessions } from './engine/host.js'
-import type { RunContext } from './plugin.js'
+import type { RunContext, SessionPlugin } from './plugin.js'
 import type { RunSummary } from './run-summary.js'
 
 export { git, removeRepo, testRepo } from './engine/test-repo.js'
@@ -47,4 +48,9 @@ export function fakeSessions(given: Partial<LocalSessions> = {}): LocalSessions 
     kept: async () => undefined,
     ...given,
   }
+}
+
+/** The modules a test hands a function, with {@link fakeSessions} of `given` for this computer's sessions (`sessionsOf`, `projectSessions`), and what `gives` says a module gives packages. */
+export function pluginsWithSessions<Gives = unknown>(given: Partial<LocalSessions> = {}, gives?: NoInfer<Gives>): Plugins {
+  return fakePlugins<SessionPlugin>({ ...gives, sessions: { open: () => fakeSessions(given) } })
 }

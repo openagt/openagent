@@ -23,7 +23,7 @@ export type StartedInHandler = (folder: string) => StartedInResult | undefined |
  */
 export interface DashboardContext {
   startedIn: StartedInHandler
-  /** This computer's sessions, as the dashboard reads them, and as it hands them to its modules. */
+  /** This computer's sessions, as the dashboard reads them. */
   sessions: LocalSessions
   /** Those sessions, watched for the pages that list them. */
   runsWatch: RunsWatch

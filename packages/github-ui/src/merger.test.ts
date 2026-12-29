@@ -6,7 +6,7 @@ import { basename, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { excludeFromGit, nodeGitRunner } from '@openagt/git'
 import { rpcHost } from '@openagt/ui/testing'
-import { runSummary } from '@openagt/sessions/testing'
+import { pluginsWithSessions, runSummary } from '@openagt/sessions/testing'
 import { accountsChanged, cachedChecks, type GhRunner, type GithubAccounts } from '@openagt/github'
 import { clearCache, accountsWiring, cliWiring, type ChecksSource } from '@openagt/github/testing'
 import { fixPr, mergePr, pullRequest } from './server.js'
@@ -91,7 +91,7 @@ afterEach(async () => {
 
 function host() {
   const found = runSummary({ id: RUN, status: 'done', startedAt: '2026-12-04T01:00:00.000Z', endedAt: '2026-12-04T01:00:40.000Z', branch: 'agent-footer', pr: { number: 8, url: URL } })
-  return rpcHost({ root: folder, runs: async () => [found], record: async () => {} })
+  return rpcHost({ root: folder, plugins: pluginsWithSessions({ list: async () => [found], record: async () => {} }) })
 }
 
 test('an account here may merge: the bar names it, and the press merges as it, not as the account runs use', async () => {

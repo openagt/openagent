@@ -1,3 +1,4 @@
+import { projectSessions } from '@openagt/sessions'
 import { keepImage } from '@openagt/agent-driver'
 import { errorMessage, nodeGitRunner } from '@openagt/git'
 import { gitAccountsOf, type HostPerson } from '@openagt/git-branches/plugin'
@@ -271,9 +272,9 @@ async function send(host: RpcHost, design: Design, comments: readonly Comment[],
     .sort((a, b) => b.at.localeCompare(a.at))
     .map(each => each.session)
   for (const session of [...new Set([...sent, ...(design.session !== undefined ? [design.session] : [])])]) {
-    if ((await host.runs({ ids: [session] }).catch(() => [])).length === 0) continue
+    if ((await projectSessions(host).runs({ ids: [session] }).catch(() => [])).length === 0) continue
     try {
-      await host.say(session, { kind: 'message', text, ...(images.length > 0 ? { images } : {}) })
+      await projectSessions(host).say(session, { kind: 'message', text, ...(images.length > 0 ? { images } : {}) })
       return { sent: session }
     } catch (err) {
       return { unsent: errorMessage(err) }

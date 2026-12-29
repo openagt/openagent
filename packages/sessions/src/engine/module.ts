@@ -8,11 +8,13 @@ import type { SessionPlugin } from '../plugin.js'
 export interface SessionsDeps {
   /** The coding agents a session can be on, the first the one a session names none: Claude Code and Codex. */
   agents?: readonly RunAgent[]
+  /** How this computer's sessions are opened: a demo scripts their processes. */
+  open?: SessionPlugin['sessions']['open']
 }
 
-/** sessions, the module (#2394): the coding agents a session can be on. A demo scripts them (`deps`). */
-export function sessionsWith({ agents = [claudeCodeAgent(), codexAgent()] }: SessionsDeps = {}) {
-  return defineModule<SessionPlugin>({ name: 'sessions', for: 'computer', sessions: { agents } })
+/** sessions, the module (#2394): the coding agents a session can be on, and this computer's sessions. A demo scripts both (`deps`). */
+export function sessionsWith({ agents = [claudeCodeAgent(), codexAgent()], open }: SessionsDeps = {}) {
+  return defineModule<SessionPlugin>({ name: 'sessions', for: 'computer', sessions: { agents, ...(open ? { open } : {}) } })
 }
 
 const sessions = sessionsWith()

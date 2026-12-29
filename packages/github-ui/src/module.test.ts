@@ -10,6 +10,7 @@ import type { ProjectRef } from '@openagt/plugins'
 import type { RunSummary } from '@openagt/sessions'
 import { memoryStore } from '@openagt/local-data/testing'
 import { COMPUTER } from '@openagt/local-data'
+import { pluginsWithSessions } from '@openagt/sessions/testing'
 import { fakeApp } from '@openagt/ui/testing'
 import { ADD_ACCOUNT } from './ids.js'
 import { MERGES_WATCHED, copyRequestsWaiting, githubUiModule, requestsWaiting } from './module.js'
@@ -96,7 +97,7 @@ test("a session sent one task after another waits on the person with each reques
       runRequests: async () => [],
       agentLogins: async () => ['me-agent'],
       branchesWorked: async (dir, since) => (asked.push(`${dir} ${since}`), left.get('r1')!),
-    }).ui.attention!({ project: SHOP } as never, { runs: async () => runs } as never)
+    }).ui.attention!({ project: SHOP } as never, fakeApp({ plugins: pluginsWithSessions({ list: async () => runs }) }))
   assert.deepEqual(named(await attention([queued])), expected)
   assert.deepEqual(asked, ['/projects/r/.branches/r1 2026-12-05T21:38:42.875Z'])
   assert.deepEqual(named(await attention([ended])), expected)
@@ -112,7 +113,7 @@ test("an open request of no session of the person's, opened by someone else or a
     requestStates: async () => undefined,
     agentLogins: async () => ['suleimansh-agent'],
   }).ui.attention!
-  const items = await attention({ project: SHOP } as never, { runs: async () => [] } as never)
+  const items = await attention({ project: SHOP } as never, fakeApp({ plugins: pluginsWithSessions() }))
   assert.deepEqual(items.map(item => item.detail), ['#3820'])
 })
 
@@ -127,7 +128,7 @@ test("a pull request with no session that the person opened by hand, with their 
     const pr = (number: number, author: string) => ({ number, title: `Request ${number}`, url: `https://github.com/openagt/openagent/pull/${number}`, isDraft: false, createdAt: '2026-12-06T03:00:00Z', author })
     const attention = githubUiModule({ onGithub: async () => true, openRequests: async () => [pr(2519, 'suleimansh'), pr(2521, 'suleimansh-agent')], requestStates: async () => undefined, runRequests: async () => [] }).ui.attention!
     // The person's own login is known here: the one their profile was copied from.
-    const app = { runs: async () => [], settings: { get: async () => ({ login: 'suleimansh' }) } }
+    const app = { plugins: pluginsWithSessions(), settings: { get: async () => ({ login: 'suleimansh' }) } }
     assert.deepEqual((await attention({ project: SHOP } as never, app as never)).map(item => item.detail), ['#2521'])
   } finally {
     if (before === undefined) delete process.env['XDG_CONFIG_HOME']
@@ -159,7 +160,7 @@ test("above the box that would start a run in a project on GitHub, OpenAgent wit
       agentLogins: async () => [],
       accounts: async () => ({ installed: true, accounts }) as never,
     }).ui.attention!
-  const app = { runs: async () => [] } as never
+  const app = fakeApp({ plugins: pluginsWithSessions() })
   const [item, ...rest] = await attention([])({ project: SHOP, options: {} } as never, app)
   assert.deepEqual(rest, [])
   assert.deepEqual(item, {
@@ -187,7 +188,7 @@ test("a session with no project waits on the request it opened from its copy of 
   await prStates('/projects/test-project', async () => ({ requests: async () => ({ ok: true, requests: [{ number: 53, url, state: 'open', title: 'Bring README in line', draft: false, branch: 'agent-x', head: 'abc', createdAt: '2026-12-02T20:10:00Z' }] }) }))
   const run: RunSummary = { id: 's1', status: 'done', startedAt: '2026-12-02T20:04:36Z', endedAt: '2026-12-02T20:12:00Z', prompt: '', title: 'Update README', copyPrs: [{ repo: 'test-project', number: 53, url }] }
   const attention = githubUiModule({ accounts: async () => ({ installed: true, accounts: [{ login: 'me', ok: true }] }) as never }).ui.attention!
-  const items = await attention({ waiting: async () => [] } as never, { runs: async () => [run] } as never)
+  const items = await attention({ waiting: async () => [] } as never, fakeApp({ plugins: pluginsWithSessions({ list: async () => [run] }) }))
   assert.deepEqual(
     items.map(item => [item.kind === 'waiting' && item.scope, item.kind === 'waiting' && item.scope === 'run' && item.run, item.id]),
     [['run', 's1', url]],

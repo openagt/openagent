@@ -1,9 +1,9 @@
 // `@openagt/ui/plugin`: what a plugin gives the dashboard and the `openagent` command (#3194). Types only,
 // so a plugin's module loads nothing of ui.
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import type { PackagePlugins, ProjectRef, Settings } from '@openagt/plugins'
+import type { Plugins, ProjectRef, Settings } from '@openagt/plugins'
 import type { ProjectCleanup, ProjectRemoval } from '@openagt/projects'
-import type { LocalSessions, RunOptions, RunQuestion, RunSummary } from '@openagt/sessions'
+import type { RunOptions, RunQuestion } from '@openagt/sessions'
 
 /**
  * What a plugin gives ui (#3220): `defineModule<UiPlugin>({ ..., ui: { attention } })`. The dashboard calls
@@ -40,14 +40,7 @@ export interface AppContext {
   /** Where the app answers on this computer, for a module's own process to call it at; none before the app started. */
   readonly url?: string
   /** The modules on, for a package to call the functions they give it. */
-  readonly plugins: PackagePlugins
-  /** This computer's sessions, those of every project: started, steered and read through these. */
-  readonly sessions: LocalSessions
-  /**
-   * The runs of `project`, or with none the sessions with no project's: a working run as it stands
-   * now. Throws where they cannot be listed, so "no runs" is never a guess.
-   */
-  runs(project?: ProjectRef): Promise<RunSummary[]>
+  readonly plugins: Plugins
 }
 
 /** How the app stops. */
@@ -165,7 +158,7 @@ export interface AttentionItem {
 /**
  * What a module is asked what needs the person with: the project shown, the run options picked
  * when there are some, and, with a project, its runs that wait on the person. Its runs themselves
- * are the app's to list (`AppContext.runs`).
+ * are the app's to list (`sessionsOf(app.plugins)`).
  */
 export interface AttentionArgs {
   project?: ProjectRef

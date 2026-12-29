@@ -17,7 +17,7 @@ export { waitingKey } from './keys.js'
 // What waits on the person (#632, #2394), across the projects: the `waiting` items of
 // `ui.attention`, every module's (a run waiting on its question, an open pull request, a run's
 // work never published), asked with the project's runs that wait (the others are the app's to list,
-// `AppContext.runs`). Each is said by the module it is whose (`AttentionItem`). #627 notifications ride this whole set.
+// `sessionsOf(app.plugins)`). Each is said by the module it is whose (`AttentionItem`). #627 notifications ride this whole set.
 
 /**
  * One thing waiting on the person, as every list of them shows it ("Waiting on human" on the Overview
