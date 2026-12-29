@@ -1,12 +1,10 @@
 import { copiesLine, copyRepos, makeCheckout, openScratch, projectsToAdd, readBranch, reclaim, worksInFolder, type GitBranchesFacts } from '@openagt/git-branches'
 import { sessionsHome } from '@openagt/local-data'
 import { nodeGitRunner, type GitRunner } from '@openagt/git'
-import { linkSkills } from '@openagt/skills'
-import type { RunSkill } from '@openagt/skills/plugin'
 import type { RunContext } from '../plugin.js'
 
-// The steps of a session that the packages under this one do: git-branches and skills.
-// They know no session: each function of theirs is handed what it asks for, and what it
+// The steps of a session that git-branches does.
+// It knows no session: each function of its is handed what it asks for, and what it
 // answers is put on the session's context here, for the steps after it.
 
 /** The agent is told `line` with its first prompt. */
@@ -33,12 +31,6 @@ export async function makePlace(ctx: RunContext, git: GitRunner = nodeGitRunner(
   tell(ctx, checkout.tell)
   if (project) found(ctx, await copyRepos(id, { repos: options?.repos, beside: ctx.repos }, git))
   ctx.env['TMPDIR'] = await openScratch(sessionsHome(), id)
-}
-
-export async function linkItsSkills(ctx: RunContext, skills: readonly RunSkill[], git?: GitRunner): Promise<void> {
-  const { id, project, workspace, settings } = ctx
-  if (workspace === undefined) return
-  ctx.env['PATH'] = await linkSkills({ id, project, workspace, inFolder: worksInFolder(ctx.options), options: ctx.options.skills, path: ctx.env['PATH'], settings }, skills, git)
 }
 
 /**

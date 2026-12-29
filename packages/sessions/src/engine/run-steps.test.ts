@@ -22,15 +22,15 @@ import { NOW, committingDriver, fakeAccounts, testRun } from './run-test-support
 /** An agent that must never start: the run ends before its turns. */
 const unstarted = (started: { yes: boolean }): Driver => ({ id: 'fake', start: async opts => ((started.yes = true), new FakeDriver({ turns: [{ text: 'Done.' }] }).start(opts)) })
 
-test("a run's steps, in their order: its checkout and skills, where its repos are, the agent's turns, then where the work went, the record and the reclaim; a plugin's functions run where their names say", () => {
-  const module = { name: 'a-plugin', plugin: { scope: 'computer', label: 'A plugin' }, sessions: { end() {}, afterAgent() {}, beforeAgent() {}, beforeFolder() {}, start() {} } } as const
-  const { work, finish } = stepsOf({ here: { standIns: {} } } as Leg, [{ module, package: '@me/a-plugin' }, { module: { name: 'does-nothing' } }], [])
+test("a run's steps, in their order: its checkout, where its repos are, the agent's turns, then where the work went, the record and the reclaim; a plugin's functions run where their names say", () => {
+  const module = { name: 'a-plugin', plugin: { scope: 'computer', label: 'A plugin' }, sessions: { end() {}, afterAgent() {}, beforeAgent() {}, beforeFolder() {}, afterFolder() {}, start() {} } } as const
+  const { work, finish } = stepsOf({ here: { standIns: {} } } as Leg, [{ module, package: '@me/a-plugin' }, { module: { name: 'does-nothing' } }])
   assert.deepEqual(work.map(step => step.name), [
     "run A plugin's part as the session starts",
     "work in the run's environment",
     "run A plugin's part before its folder is made",
     'make the checkout',
-    'link the skills',
+    "run A plugin's part once its folder is made",
     'tell the agent where its repos are',
     'tell the agent its projects',
     "run A plugin's part before the agent starts",

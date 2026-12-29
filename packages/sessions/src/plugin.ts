@@ -38,12 +38,19 @@ export interface SessionPlugin {
      * folder ({@link RunContext.repos}), and what may be later ({@link RunContext.projects}), is said here.
      */
     beforeFolder?(ctx: RunContext): void | Promise<void>
-    /** The agent starts next. The session's checkout is made and its skills are linked. */
+    /** The folder the session works in is made, or was kept from before: what the agent finds in it beside its files is put there now, such as its skills. */
+    afterFolder?(ctx: RunContext): void | Promise<void>
+    /** The agent starts next. The folder it works in is ready. */
     beforeAgent?(ctx: RunContext): void | Promise<void>
     /** The agent is done, however it ended, and the session's checkout is still there: what it finds out about the session (`facts`) goes on its record. */
     afterAgent?(ctx: RunContext): void | Promise<void>
     /** The session is over, however it ended. Its record is saved, and its checkout reclaimed. */
     end?(ctx: RunContext): void | Promise<void>
+    /**
+     * `project` was removed with what OpenAgent left in its folder, and its sessions' folders are gone: what
+     * the module left in the project for them (`afterFolder`) goes too. Every module is asked, on there or not.
+     */
+    projectCleaned?(project: ProjectRef, plugins: Plugins): void | Promise<void>
   }
 }
 
@@ -60,6 +67,8 @@ export interface RunContext {
   /** What the run was started for, as whoever started it named it (`run --for`): a thread on the git host, by its address. */
   readonly for?: string
   readonly options: RunOptions
+  /** The coding agent it is on: its id, and whether it has a tool of its own to ask the person with. */
+  readonly agent: { readonly id: string; readonly ownQuestionTool?: boolean }
   /** What a resume brings; none on the run's first start. */
   readonly resume?: RunInput
   /** The folder the agent works in, once the run's checkout is made. */
@@ -91,6 +100,8 @@ export interface RunContext {
   /** Aborted when the run is asked to stop. */
   readonly signal: AbortSignal
   readonly settings: Settings
+  /** The modules, for a package to call the functions they give it. */
+  readonly plugins: Plugins
 }
 
 /** How a run asks the person: what the module that asks set on its context (`RunContext.asking`). */

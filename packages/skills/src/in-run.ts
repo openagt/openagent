@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { HARNESS_SKILL_DIRS, linkSkillsInFolder, OWN_SKILL, pathWithCommands, relinkCheckout, sessionCopies, sessionFolder, skillLink, type PackageLink, worktreePath, type SkillLink } from '@openagt/git-branches'
 import { nodeGitRunner, type GitRunner } from '@openagt/git'
 import type { ProjectRef, Settings } from '@openagt/plugins'
-import type { SkillsOptions } from './options.js'
+import type { SkillsOptions } from '@openagt/sessions'
 import { sessionsHome } from '@openagt/local-data'
 import { installedIn, installedInForce, installedSkillsFolder } from './installed.js'
 import { leavingOut } from './left-out.js'
@@ -27,7 +27,7 @@ export interface LinksFor {
 
 /**
  * Link a run's skills where its coding agent looks for them, once the run has where to work:
- * skills' part of a run, which sessions calls. They are the ones the run's modules give it
+ * skills' part of a session. They are the ones the run's modules give it
  * (`skills`, `skillsOf`): every module's with no switch, and those of the plugins on in the project that the run does
  * not go without. Into a session's folder as they are; for a run in the project's own folder, into
  * the run's own; into a checkout beside the branches skill, hidden from git, with the project's own

@@ -21,6 +21,8 @@ const DISTRIBUTION: DashboardDistribution = [
   { package: '@openagt/github' },
   // github-ui: a session's pull requests, the ones that wait on the person, and Settings › Accounts.
   { package: '@openagt/github-ui' },
+  // skills: the skills a session gets, linked where it works.
+  { package: '@openagt/skills' },
   // skills-ui: Settings › Skills, the skills installed on the computer, and the message box's Skills line.
   { package: '@openagt/skills-ui' },
   // sessions: the coding agents a run can be on (Claude Code and Codex, the CLIs on this computer),

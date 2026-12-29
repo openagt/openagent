@@ -19,6 +19,7 @@ test("the distribution's modules load from its own install, and sessions gives C
     'git-branches-ui',
     'github',
     'github-ui',
+    'skills',
     'skills-ui',
     'sessions',
     'sessions-ui',

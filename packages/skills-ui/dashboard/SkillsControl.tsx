@@ -24,7 +24,7 @@ import {
 import { SetupChip, SetupLine, SetupLoading, SetupRow, type UiComposerControlProps } from '@openagt/sessions-ui/parts'
 import { inWords } from './in-words.js'
 import type { RunOptions } from '@openagt/sessions'
-import type { SkillsOptions } from '@openagt/skills'
+import type { SkillsOptions } from '@openagt/sessions'
 import { readSkillChoices, SKILLS_SETTINGS, type SkillChoices } from './calls.js'
 
 // The "Skills" row of the menu under the message box (`composer.control` at `setup`), after the

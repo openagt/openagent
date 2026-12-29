@@ -10,7 +10,6 @@ import { FakeDriver, appendInbox, type Driver } from '@openagt/agent-driver'
 import { findRun, readDiary } from '../record-store.js'
 import { defineModule } from '@openagt/plugins'
 import { sessionsHome, dataDir, SESSIONS } from '@openagt/local-data'
-import type { SkillsPlugin } from '@openagt/skills/plugin'
 import { copiesLine, addSessionRepos, sessionFolder, SESSION_FOLDER_STAYS, sessionRepos, worktreePath } from '@openagt/git-branches'
 import { inboxPath, readLiveCard } from './live-card.js'
 import { resumeRun, runCommand } from './run.js'
@@ -19,7 +18,7 @@ import { markerCard, runnerMark, writeMarker } from './records.js'
 import { sweep } from './sweep.js'
 import { runCli } from './cli.js'
 import { resumeArgs, runArgs } from './runner.js'
-import { testRun, wrap } from './run-test-support.js'
+import { linking, testRun, wrap } from './run-test-support.js'
 import type { SessionPlugin } from '../plugin.js'
 import { git, removeRepo, testRepo } from './test-repo.js'
 
@@ -68,14 +67,14 @@ test('a run in the sessions home works in its own folder, keeps it, and is recor
   await mkdir(skill, { recursive: true })
   await writeFile(join(skill, 'SKILL.md'), '---\nname: a-skill\n---\n')
   const seen: { cwd?: string } = {}
-  const outcome = await runCommand(home, { prompt: 'Read the news', driver: writingDriver(seen), host: 'this-box', pid: 4242, now: () => NOW, ...testRun({ also: [defineModule<SkillsPlugin>({ name: 'a-module', skills: { runSkills: () => [{ name: 'a-skill', dir: skill }] } })] }) })
+  const outcome = await runCommand(home, { prompt: 'Read the news', driver: writingDriver(seen), host: 'this-box', pid: 4242, now: () => NOW, ...testRun({ also: [defineModule<SessionPlugin>({ name: 'a-module', sessions: { afterFolder: linking('a-skill', skill) } })] }) })
 
   assert.equal(seen.cwd, sessionFolder(home, ID), 'the agent works in the session folder')
   assert.equal(outcome.status, 'done')
   assert.equal(outcome.branch, undefined, 'a session folder has no branch')
   assert.deepEqual(outcome.checkout, { reclaimed: false, reason: SESSION_FOLDER_STAYS })
   assert.equal(await readFile(join(sessionFolder(home, ID), 'notes.md'), 'utf8'), 'what I found\n', 'what the agent made stays')
-  assert.ok((await lstat(join(sessionFolder(home, ID), '.claude/skills/a-skill'))).isSymbolicLink(), "the run's skills are linked in")
+  assert.ok((await lstat(join(sessionFolder(home, ID), '.claude/skills/a-skill'))).isSymbolicLink(), "what a module puts in the session's folder is there")
 
   const card = await findRun(home, ID)
   assert.equal(card?.status, 'done')

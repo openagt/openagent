@@ -7,10 +7,9 @@ import { projectsOf, sessionFolder } from '@openagt/git-branches'
 import { errorMessage } from '@openagt/git'
 import { sessionsHome } from '@openagt/local-data'
 import type { ModuleDefinition } from '@openagt/plugins'
-import type { RunSkill } from '@openagt/skills/plugin'
 import { checkoutOf } from './host.js'
 import type { EarlierLeg, Leg } from './leg.js'
-import { linkItsSkills, makePlace, readBranchBack, reclaimCheckout, tellCopies, tellProjects } from './package-steps.js'
+import { makePlace, readBranchBack, reclaimCheckout, tellCopies, tellProjects } from './package-steps.js'
 import { hideLiveDir, inboxPath, liveDir, readLiveCard, readLiveDiary } from './live-card.js'
 import { agentAsked, forReaders, markerCard, recordBranchGone, recordRun, writeMarker } from './records.js'
 import { detailOf, effortOf, modelOf, sessionTurns } from './session.js'
@@ -18,10 +17,10 @@ import type { Step, Steps } from './pipeline.js'
 import type { RunContext, RunOutcome, SessionPlugin } from '../plugin.js'
 
 /** A plugin's functions that run in a session. */
-type SessionPart = Exclude<keyof SessionPlugin['sessions'], 'agents' | 'open' | 'requests'>
+type SessionPart = Exclude<keyof SessionPlugin['sessions'], 'agents' | 'open' | 'requests' | 'projectCleaned'>
 
 /** When a plugin's functions run, as a failed session and the log say it. */
-const WHEN = { start: 'as the session starts', beforeFolder: 'before its folder is made', beforeAgent: 'before the agent starts', afterAgent: 'after the agent', end: 'at the end of the session' } as const satisfies Record<SessionPart, string>
+const WHEN = { start: 'as the session starts', beforeFolder: 'before its folder is made', afterFolder: 'once its folder is made', beforeAgent: 'before the agent starts', afterAgent: 'after the agent', end: 'at the end of the session' } as const satisfies Record<SessionPart, string>
 
 /** A module on for a run, with what it does in it, and its package when the distribution lists it by one. */
 export interface OnModule {
@@ -30,12 +29,11 @@ export interface OnModule {
 }
 
 /**
- * What the leg `leg` of a run goes through, in this order: the account it works as, its checkout with
- * its skills, what its agent is told, the agent's turns; then, whatever its end, where the work went
+ * What the leg `leg` of a run goes through, in this order: the account it works as, its checkout, what its agent is told, the agent's turns; then, whatever its end, where the work went
  * read back, the record saved and the checkout reclaimed. `on` is the modules on for the run, whose
- * functions (`SessionPlugin`) run where their names say; `skills` is what they give it.
+ * functions (`SessionPlugin`) run where their names say.
  */
-export function stepsOf(leg: Leg, on: readonly OnModule[], skills: readonly RunSkill[]): Steps {
+export function stepsOf(leg: Leg, on: readonly OnModule[]): Steps {
   const { git } = leg.here.standIns
   const plugins = (when: SessionPart): Step[] =>
     on.flatMap(({ module, package: name = module.name }) =>
@@ -48,7 +46,7 @@ export function stepsOf(leg: Leg, on: readonly OnModule[], skills: readonly RunS
       { name: "work in the run's environment", run: ctx => workInEnvironment(ctx, leg) },
       ...plugins('beforeFolder'),
       { name: 'make the checkout', run: ctx => makePlace(ctx, git) },
-      { name: 'link the skills', run: ctx => linkItsSkills(ctx, skills, git) },
+      ...plugins('afterFolder'),
       { name: 'tell the agent where its repos are', run: tellCopies },
       { name: 'tell the agent its projects', run: tellProjects },
       ...plugins('beforeAgent'),

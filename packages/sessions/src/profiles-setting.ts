@@ -1,7 +1,7 @@
 import type { GitBranchesOptions } from '@openagt/git-branches'
 import { PUBLISH_LEVELS, type Publish } from './on-git-host.js'
 import { MODULE_NAME, defineSetting, settingsAs, type Settings } from '@openagt/plugins'
-import { installedPicksOf } from '@openagt/skills'
+import { installedPicksOf } from './skills-options.js'
 import { isProfileId, profileOf, type Profile, type ProfileOptions } from './profiles.js'
 import type { TeamCaller } from '@openagt/team'
 import { contextPickOf, type AgentPicks } from './run-options.js'

@@ -280,6 +280,9 @@ importers:
       '@openagt/sessions-ui':
         specifier: workspace:*
         version: link:../sessions-ui
+      '@openagt/skills':
+        specifier: workspace:*
+        version: link:../skills
       '@openagt/skills-ui':
         specifier: workspace:*
         version: link:../skills-ui
@@ -329,9 +332,6 @@ importers:
       '@openagt/local-data':
         specifier: workspace:*
         version: link:../local-data
-      '@openagt/skills':
-        specifier: workspace:*
-        version: link:../skills
       '@openagt/util-chrome':
         specifier: workspace:*
         version: link:../util-chrome
@@ -1508,9 +1508,6 @@ importers:
       '@openagt/plugins':
         specifier: workspace:*
         version: link:../plugins
-      '@openagt/skills':
-        specifier: workspace:*
-        version: link:../skills
       '@openagt/team':
         specifier: workspace:*
         version: link:../team
@@ -1545,9 +1542,6 @@ importers:
       '@openagt/sessions':
         specifier: workspace:*
         version: link:../sessions
-      '@openagt/skills':
-        specifier: workspace:*
-        version: link:../skills
       '@openagt/team':
         specifier: workspace:*
         version: link:../team
@@ -1645,6 +1639,9 @@ importers:
       '@openagt/plugins':
         specifier: workspace:*
         version: link:../plugins
+      '@openagt/sessions':
+        specifier: workspace:*
+        version: link:../sessions
       yaml:
         specifier: ^2.5.0
         version: 2.9.0
