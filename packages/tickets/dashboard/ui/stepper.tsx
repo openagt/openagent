@@ -1,6 +1,6 @@
 import type { HTMLAttributes } from 'react'
 import { Minus, Plus } from 'lucide-react'
-import { cn } from '../../lib/utils.js'
+import { cn } from '@openagt/ui/module'
 
 /** A step: 28 square, and on a phone a finger's 44: 44 wide, its press reaching 8 past its own top and bottom. */
 const STEP =

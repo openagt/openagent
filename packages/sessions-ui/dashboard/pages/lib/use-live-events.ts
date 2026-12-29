@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { RunEvent, LogWindow } from '@openagt/sessions'
-import { rememberedUnder, rememberUnder } from '@openagt/ui/module'
+import { rememberedUnder, rememberUnder } from '@openagt/ui/module/sessions'
 import { NO_WINDOW, reachingBack } from '@openagt/sessions/browser'
 import { projectSessions } from '../../parts/server.js'
 import { openEvents, type EventChannel } from './open-events.js'

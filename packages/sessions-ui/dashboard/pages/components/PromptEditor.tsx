@@ -1,5 +1,6 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react'
-import { keysUntaken, pressed, ScrollArea, useProjectLabel, type ProjectSummary } from '@openagt/ui/module'
+import { pressed, ScrollArea, useProjectLabel, type ProjectSummary } from '@openagt/ui/module'
+import { keysUntaken } from '@openagt/ui/module/sessions'
 import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import { Markdown } from 'tiptap-markdown'

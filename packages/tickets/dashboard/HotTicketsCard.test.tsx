@@ -1,11 +1,19 @@
-import { afterEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { forgetRemembered, type UiActionAt } from '@openagt/ui/module'
+import { forgetRemembered } from '@openagt/ui/module'
 import { mountedOf, type MountedModules } from '@openagt/ui/module/testing'
 import { HotTicketsCard } from './HotTicketsCard.js'
 import { priorityTone } from './lib/ticket-priority.js'
 import { fakeHost, renderWithHost, NO_MODULES, type Answers, type FakeHost } from './test-host.js'
 import { hiddenAtRest } from '../../ui/dashboard/test-controls.js'
+
+// "Add to queue"'s two calls, spies: what is put on the queue, and what is on it already (nothing, unless a test says).
+const queueing = vi.hoisted(() => ({ queueLinks: vi.fn(), queuedLinks: vi.fn() }))
+vi.mock('./queue/add-to-queue.js', () => queueing)
+beforeEach(() => {
+  queueing.queueLinks.mockReset().mockResolvedValue({ ok: true })
+  queueing.queuedLinks.mockReset().mockResolvedValue(() => false)
+})
 
 // The card on the Overview, rendered from nothing but this package: a host answering the tickets
 // command and the project's runs, and, unless a test mounts one, no other module. Whether a row
@@ -114,12 +122,10 @@ describe('HotTicketsCard', () => {
     expect(within(screen.getByRole('region', { name: 'Hot tickets' })).getAllByRole('region')[0]!.getAttribute('aria-label')).toBe('Claimed, run stopped')
   })
 
-  test('a claim whose run stopped is gone on with in its run, or let go: the claim is lifted, whoever holds it, and the card reads again; it offers no link action meanwhile', async () => {
-    const run = vi.fn<NonNullable<UiActionAt<'link.menu'>['run']>>(async () => ({ ok: true as const }))
+  test('a claim whose run stopped is gone on with in its run, or let go: the claim is lifted, whoever holds it, and the card reads again; it is not offered to the queue meanwhile', async () => {
     render(
       { p1: { list: [ticket('left.md', { locked: true, lockedBy: 'run-3' })], 'release left.md --force': { ok: true } }, p2: { list: [] } },
       { p1: [{ id: 'run-3', status: 'stopped', startedAt: '2026-08-01T00:00:00.000Z' }] },
-      mountedOf({ actions: { 'link.menu': [{ place: 'link.menu', id: 'add-to-queue', label: 'Add to queue', doneLabel: 'Queued', run, package: '@x/queue', projects: ['p1'] }] } }),
     )
     await screen.findByText('left')
     expect(screen.queryByRole('button', { name: 'Add to queue' })).toBeNull()
@@ -131,36 +137,26 @@ describe('HotTicketsCard', () => {
     await waitFor(() => expect(host.call.mock.calls.length).toBeGreaterThan(reads))
   })
 
-  test('a claimed ticket in review stays in Claimed but offers no link action', async () => {
-    const run = vi.fn<NonNullable<UiActionAt<'link.menu'>['run']>>(async () => ({ ok: true as const }))
+  test('a claimed ticket in review stays in Claimed but is not offered to the queue', async () => {
     render(
       { p1: { list: [ticket('held.md', { locked: true, lockedBy: 'someone', pr: { label: '#12', url: 'u' } }), ticket('urgent.md', { priority: '8' })] }, p2: { list: [] } },
       {},
-      mountedOf({ actions: { 'link.menu': [{ place: 'link.menu', id: 'add-to-queue', label: 'Add to queue', doneLabel: 'Queued', run, package: '@x/queue', projects: ['p1'] }] } }),
     )
     expect(await screen.findByText('held')).toBeTruthy()
     // Only the ready ticket's row offers the action.
     expect(screen.getAllByRole('button', { name: 'Add to queue' })).toHaveLength(1)
   })
 
-  test('with no other module installed the rows offer nothing on the ticket; with a link action mounted, each row offers it on the ticket as a link', async () => {
-    const answers: Answers = { p1: { list: [ticket('urgent.md', { priority: '8' })] }, p2: { list: [] } }
-    render(answers)
-    await screen.findByText('urgent')
-    expect(screen.queryByRole('button', { name: /Add to queue/ })).toBeNull()
-    cleanup()
-
-    const run = vi.fn<NonNullable<UiActionAt<'link.menu'>['run']>>(async () => ({ ok: true as const }))
-    render(answers, {}, mountedOf({ actions: { 'link.menu': [{ place: 'link.menu', id: 'add-to-queue', label: 'Add to queue', doneLabel: 'Queued', run, package: '@x/queue', projects: ['p1'] }] } }))
+  test('each row offers its ticket to the queue, as a link', async () => {
+    render({ p1: { list: [ticket('urgent.md', { priority: '8' })] }, p2: { list: [] } })
     fireEvent.click(await screen.findByRole('button', { name: 'Add to queue' }))
-    await waitFor(() => expect(run).toHaveBeenCalledTimes(1))
-    expect(run.mock.calls[0]![1]).toEqual({ projectId: 'p1', links: [{ text: 'urgent', href: 'tickets/urgent.md' }] })
+    await waitFor(() => expect(queueing.queueLinks).toHaveBeenCalledTimes(1))
+    expect(queueing.queueLinks.mock.calls[0]![1]).toEqual({ projectId: 'p1', links: [{ text: 'urgent', href: 'tickets/urgent.md' }] })
     expect(await screen.findByRole('button', { name: 'Queued' })).toBeTruthy()
   })
 
   test('a row\'s press always shows, just after its priority (#2986)', async () => {
-    const run = vi.fn<NonNullable<UiActionAt<'link.menu'>['run']>>(async () => ({ ok: true as const }))
-    render({ p1: { list: [ticket('urgent.md', { priority: '8' })] }, p2: { list: [] } }, {}, mountedOf({ actions: { 'link.menu': [{ place: 'link.menu', id: 'add-to-queue', label: 'Add to queue', doneLabel: 'Queued', run, package: '@x/queue', projects: ['p1'] }] } }))
+    render({ p1: { list: [ticket('urgent.md', { priority: '8' })] }, p2: { list: [] } }, {})
     const press = await screen.findByRole('button', { name: 'Add to queue' })
     const fact = screen.getByText(/^Priority 8/)
     expect(fact.compareDocumentPosition(press) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()

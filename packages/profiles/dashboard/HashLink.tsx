@@ -1,7 +1,5 @@
 import { useEffect, useRef, type ReactNode, type Ref } from 'react'
-import { inPlace } from '../../lib/in-place.js'
-import { placeWhileDrawn } from '../../lib/place-while-drawn.js'
-import { nameInAddress } from '../../lib/use-route.js'
+import { inPlace, nameInAddress, placeWhileDrawn } from '@openagt/ui/module'
 
 /**
  * The words of a heading as a link to it on its page (`#default`), to copy or to open in a new tab.

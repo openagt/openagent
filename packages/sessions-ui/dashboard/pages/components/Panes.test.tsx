@@ -17,7 +17,7 @@ vi.mock('./DocsPanel.js', () => ({ DocsPanel: ({ docs }: { docs: { name: string 
 const { PaneLayout, PanesProvider, PaneToggles } = await import('./Panes.js')
 const { TopBar } = await import('../../../../ui/dashboard/components/TopBar.js')
 const { forgetRemembered } = await import('../../../../ui/dashboard/lib/use-async.js')
-const { forgetPanes, setPaneOpen } = await import('../../../../ui/dashboard/lib/panes.js')
+const { forgetPanes, setPaneOpen } = await import('../lib/panes.js')
 const { shortcutKeys } = await import('../../../../ui/dashboard/lib/shortcut.js')
 const { forgetReveals, revealFile, revealScreen, revealSubagent } = await import('../lib/reveal.js')
 

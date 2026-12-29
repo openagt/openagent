@@ -2,8 +2,8 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createElement, useContext, useEffect, useLayoutEffect, type ReactNode } from 'react'
 import { openMenu, phoneScreen } from './test-utils.js'
-import { defineUiModule, useModuleHost, useOpenAgentDown, usePolled, usePreferences, useSessionsAt, useWaiting, runName, type AgentMeta, type UiBannerProps, type UiCardProps, type UiPageProps, type UiView, type UiModuleDefinition, type UiOverviewStartProps, type UiSessionPagesProps } from './module/index.js'
-import type { UiSessions } from './module/session-pages.js'
+import { defineUiModule, useModuleHost, useOpenAgentDown, usePolled, usePreferences, useSessionsAt, useWaiting, runName, type AgentMeta, type UiBannerProps, type UiCardProps, type UiPageProps, type UiView, type UiModuleDefinition } from './module/index.js'
+import type { UiOverviewStartProps, UiSessionPagesProps, UiSessions } from './module/session-pages.js'
 import { projectsChanged } from './lib/shell-projects.js'
 import { onRun } from './rpc/reads.js'
 import { forgetRemembered } from './lib/use-async.js'
@@ -149,9 +149,10 @@ const start: UiSessions['start'] = async (...args) => {
   return (await answers.get('start')?.(...args)) as Awaited<ReturnType<UiSessions['start']>>
 }
 const stop: UiSessions['stop'] = async () => ({ ok: true })
+const openPane: UiSessions['openPane'] = () => {}
 
 /** Their module, this computer's. */
-const SESSION_PAGES = { package: '@openagt/sessions-ui', url: moduleOf('__sessionPages', { 'ui.sessions': { Pages: SessionPages, OverviewStart, start, stop } }), projects: [], computer: true }
+const SESSION_PAGES = { package: '@openagt/sessions-ui', url: moduleOf('__sessionPages', { 'ui.sessions': { Pages: SessionPages, OverviewStart, start, stop, openPane } }), projects: [], computer: true }
 
 /** A session as the stand-in for the logs module lists it. */
 interface Listed {

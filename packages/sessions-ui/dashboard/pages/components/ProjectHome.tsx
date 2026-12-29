@@ -1,4 +1,5 @@
-import { LauncherFrame, ProjectErrorLines, ProjectItemsLine, SESSIONS_ID, type ProjectError, type ProjectSummary, type StartPicks } from '@openagt/ui/module'
+import type { ProjectSummary } from '@openagt/ui/module'
+import { LauncherFrame, ProjectErrorLines, ProjectItemsLine, SESSIONS_ID, type ProjectError, type StartPicks } from '@openagt/ui/module/sessions'
 import { StartAgentForm } from './StartAgentForm.js'
 import { NewSessionBar } from './NewSessionBar.js'
 

@@ -14,18 +14,17 @@
 import { createContext, useContext } from 'react'
 import type { Activity as ActivityItem, AgentStatus, ProjectionRead, Waiting as WaitingItem } from '../../src/index.js'
 import type { ModuleAgent, ModuleAgentsWanted } from '../../src/dashboard/module-agents.js'
-import { callModule, runModuleCommand, type ModuleCallResult, type ModuleCommandResult } from '../rpc/modules.js'
+import { callModule, type ModuleCallResult, type ModuleCommandResult } from '../rpc/modules.js'
 import type { ComputerRpcClient, RpcClient } from '../../src/rpc.js'
 import { DaemonDown } from '../lib/use-daemon-health.js'
-import { joinLive, type LiveConnection, type LivePerson } from '../lib/live.js'
-import { panesPage, setPaneOpen } from '../lib/panes.js'
+import type { LiveConnection, LivePerson } from '../lib/live.js'
 import { SESSIONS_ID } from '../../src/project-address.js'
 
 /** Yjs, the one copy the page runs: a module's live room (`ModuleHost.live`) is a document of it, and two copies of Yjs do not read each other's. */
 export * as Y from 'yjs'
-export type { LiveConnection, LivePerson, ModuleCallResult, ModuleCommandResult, ActivityItem, AgentStatus, ModuleAgent, ModuleAgentsWanted, ProjectionRead, WaitingItem }
+export type { LiveConnection, LivePerson, ModuleCallResult, ModuleCommandResult, ActivityItem, AgentStatus, ModuleAgent, ProjectionRead, WaitingItem }
 export type * from './places.js'
-export { ACCOUNTS_SETTINGS, PLUGINS_SETTINGS, PROJECT_SETTINGS, TEAM_SETTINGS, UPDATES_SETTINGS, defineUiModule } from './places.js'
+export { ACCOUNTS_SETTINGS, PLUGINS_SETTINGS, PROJECT_SETTINGS, TEAM_SETTINGS, defineUiModule } from './places.js'
 
 /**
  * The project a module's server part is called in where its box has no project of its own: a
@@ -35,7 +34,7 @@ export { ACCOUNTS_SETTINGS, PLUGINS_SETTINGS, PROJECT_SETTINGS, TEAM_SETTINGS, U
 export const NO_PROJECT = SESSIONS_ID
 
 /** What starting a run answered: the run's id, or in words why there is none. */
-export type StartRunResult = { ok: true; agentId: string } | { ok: false; error: string }
+type StartRunResult = { ok: true; agentId: string } | { ok: false; error: string }
 
 /**
  * What the dashboard gives the module it is rendering. Every service is generic — a project, a
@@ -165,21 +164,6 @@ export interface ModuleHostPerson {
   avatar?: string
 }
 
-/** What the dashboard knows about the module it is serving: every service but the commands and the reads, which it binds to the package. */
-export type ModuleHostBase = Omit<ModuleHost, 'runCommand' | 'act' | 'call' | 'callComputer' | 'live' | 'openPane'>
-
-/** The host for one module: the dashboard's services, and its commands bound to the module's own package. */
-export function moduleHost(base: ModuleHostBase): ModuleHost {
-  return {
-    ...base,
-    runCommand: (projectId, args, command) => runModuleCommand(projectId, base.package, args, command),
-    act: (projectId, args, command, input) => runModuleCommand(projectId, base.package, args, command, input),
-    ...serverPart(base.package),
-    live: (projectId, name, room) => joinLive(base.package, name, projectId, room),
-    openPane: (projectId, agentId, pane) => setPaneOpen(panesPage(projectId, agentId), `${base.package}/${pane}`, true),
-  }
-}
-
 /**
  * The calls of the server part of `pkg`, for {@link rpcClient} and {@link computerRpcClient}: what a
  * part a package shares with others' pages calls its own package's functions through, wherever it is
@@ -245,20 +229,21 @@ export function useOpenAgentDown(): boolean {
   return useContext(DaemonDown)
 }
 
-export * from './sessions.js'
-
 // The dashboard's own building blocks, so a module looks like the rest of the page.
-export { Button, ButtonLink, buttonVariants, type ButtonLinkProps, type ButtonProps } from '../components/ui/button.js'
+export { Button, ButtonLink, buttonVariants, type ButtonProps } from '../components/ui/button.js'
 export { CopyButton } from '../components/ui/copy-button.js'
-export { Card, CardHeader, CardTitle, CardContent, HEADING_PRESS_CLASS, PageLink } from '../components/ui/card.js'
+export { Card, HEADING_PRESS_CLASS, PageLink } from '../components/ui/card.js'
 export { Skeleton, useSkeleton } from '../components/ui/skeleton.js'
-export { Slot, PanelShape, RowShapes, SentenceShape, WordsShape, type SlotRead } from '../components/ui/slot.js'
+export { Slot, PanelShape, RowShapes, SentenceShape, WordsShape } from '../components/ui/slot.js'
 export { PartDescription } from '../components/PartDescription.js'
 export { Input } from '../components/ui/input.js'
 export { GaugeFace, QuotaDot, quotaLeft, quotaTone } from '../components/ui/gauge.js'
 export { capitalized, cn } from '../lib/utils.js'
-export { PR_MARKS, partPrs, prStateOf, runPrs, type PrState, type RunPr } from '../lib/pr-marks.js'
+export { PR_MARKS, partPrs, prStateOf, runPrs, type RunPr } from '../lib/pr-marks.js'
 export { inPlace, isPlainClick } from '../lib/in-place.js'
+// A part of a page named in its address (`#default`): named there, and kept in its place while what stands over it is drawn.
+export { nameInAddress } from '../lib/use-route.js'
+export { placeWhileDrawn } from '../lib/place-while-drawn.js'
 export { usePolled, useLoaded, useAskOn, forgetRemembered, type ReadState } from '../lib/use-async.js'
 /** For a read of runs: read again the moment the runs of a project (of every one, `undefined`) change, as the dashboard's own lists are. */
 export { runsAgain } from '../lib/runs-changed.js'
@@ -268,16 +253,14 @@ export { Badge } from '../components/ui/badge.js'
 export { Checkbox } from '../components/ui/checkbox.js'
 export { Switch } from '../components/ui/switch.js'
 export { Textarea } from '../components/ui/textarea.js'
-export { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table.js'
 export { Label } from '../components/ui/label.js'
 export { RadioGroup, RadioGroupItem, RadioGroupOption } from '../components/ui/radio-group.js'
 // A radio drawn as the module draws it (a whole row the radio): the same Base UI as the group's, so the group finds it.
 export { Radio } from '@base-ui/react/radio'
 export { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select.js'
 export { Popover, PopoverContent, PopoverTrigger } from '../components/ui/popover.js'
-export { HoverCard, HoverCardContent, HoverCardTrigger, HoverDetails, type HoverDetail } from '../components/ui/hover-card.js'
-export { RangeSlider } from '../components/ui/slider.js'
-export { Separator } from '../components/ui/separator.js'
+export { HoverCard, HoverCardContent, HoverCardTrigger, HoverDetails } from '../components/ui/hover-card.js'
+export { Code } from '../components/Code.js'
 export { DiffStat } from '../components/DiffStat.js'
 export { ScrollArea } from '../components/ui/scroll-area.js'
 export { Tooltip, TooltipTrigger, TooltipContent } from '../components/ui/tooltip.js'
@@ -306,14 +289,16 @@ export {
   MENU_TRIGGER_OPEN_CLASS,
   PICKER_SEARCH_CLASS,
 } from '../components/ui/dropdown-menu.js'
+// A slider, drawn as the module draws it: the same Base UI as the dashboard's.
+export { Slider } from '@base-ui/react/slider'
 // A searchable list in a popup, drawn as the module draws it: the same Base UI as the dashboard's pickers.
 export { Combobox } from '@base-ui/react/combobox'
 export { usePickerSearch } from '../components/ui/picker-search.js'
-export { POPUP_EDGE, usePopupPosition } from '../components/ui/popup-placement.js'
+export { usePopupPosition } from '../components/ui/popup-placement.js'
 export { OptionLabel } from '../components/ui/option-label.js'
 // A row of the one menu under the message box (`composer.control`), or of a profile's editor; the menu it is drawn in.
-export { PICK_CLASS as SETUP_PICK_CLASS, SetupChip, SetupGroup, SetupLine, SetupLoading, SetupPress, SetupRow, SetupRows, SetupSaid, usePickClass, useRowSaves } from '../components/SessionSetup.js'
-export { useBoxMenu, type BoxMenuState } from '../components/BoxMenu.js'
+export { SetupChip, SetupGroup, SetupLine, SetupLoading, SetupPress, SetupRow, SetupRows, SetupSaid, usePickClass, useRowSaves } from '../components/SessionSetup.js'
+export { useBoxMenu } from '../components/BoxMenu.js'
 export { Segmented, segmentClass } from '../components/ui/segmented.js'
 // A project's mark: its logo, else its two letters on its colour.
 export { ProjectMark } from '../components/ProjectMark.js'
@@ -321,15 +306,14 @@ export { ProjectMark } from '../components/ProjectMark.js'
 export { ComposerControls, HandoffOffers, ChatParts, useViewsAt, useOptionsAt, type ControlBox } from '../components/Places.js'
 // A row of the panel of a session's work above its message box (`chat.part` at `work`): a repo's name, its branch, what it holds, its next steps.
 export { WorkRow } from '../components/WorkRow.js'
-export { ActivityPart, EnvironmentRow, prTone, repoPath } from '../components/EnvironmentRow.js'
+export { ActivityPart, EnvironmentRow, repoPath } from '../components/EnvironmentRow.js'
 /** For a read of what a pick for every next run of a project decides (the branch they start from): read again the moment one is saved, which its control tells. */
 export { nextRunAgain, tellNextRunPicked } from '../lib/next-run-picked.js'
 // The projects the shell lists, and the word a module that changes the list sends it (`projects-ui`'s).
-export { useProjects, projectsChanged, type ProjectsChange } from '../lib/shell-projects.js'
+export { useProjects, projectsChanged } from '../lib/shell-projects.js'
 export { useProjectColor } from '../lib/project-colors.js'
 export { useProjectLabel } from '../lib/project-labels.js'
 export type { ProjectSummary } from '../../src/dashboard/projects.js'
-export { inWords } from '../lib/in-words.js'
 export { formatBytes } from '../../src/format-bytes.js'
 /** For a read of what the plugins give: read again the moment a plugin is switched in Settings. */
 export { pluginsAgain } from '../lib/plugins-switched.js'
@@ -337,15 +321,11 @@ export { ContextMenu, ContextMenuTrigger } from '../components/ui/context-menu.j
 export { PaneTitle, PaneActions } from '../components/PaneHeader.js'
 export { Page, PageColumn, PagePresses } from '../components/Page.js'
 export { Section } from '../components/ui/section.js'
-export { HashLink } from '../components/ui/hash-link.js'
-export { List, Row } from '../components/ui/list.js'
-export { EmptyNote, Facts, Panel, PanelGroup, PanelGroups, PanelMore, PanelNote, PanelRow, StepNumber, type Fact } from '../components/ui/panel.js'
+export { EmptyNote, Facts, Panel, PanelGroup, PanelGroups, PanelNote, PanelRow } from '../components/ui/panel.js'
 export { PriorityBadge, StateCell, StatePill } from '../components/ui/state.js'
-export { Stepper } from '../components/ui/stepper.js'
-export { ComposedField, ComposedFieldFoot, ComposedFieldInput } from '../components/ui/composed-field.js'
 export { Empty } from '../components/ui/empty.js'
 export { SidebarCorner } from '../components/SidebarToggle.js'
-export { FilterChips, type FilterChip } from '../components/FilterChips.js'
+export { FilterChips } from '../components/FilterChips.js'
 export { FileIcon } from '../components/FileIcon.js'
 export { MiddleCut, PathCut } from '../components/MiddleCut.js'
 export { treeRow } from '../components/tree-row.js'
@@ -355,27 +335,24 @@ export { FileLinks, ImageFiles, IssueLinks } from '../lib/markdown-links.js'
 // An image large, over the page, with its name: what a click on an image in a text opens; and an image file as a pane shows it.
 export { FilePicture, ImageViewer } from '../components/ImageTiles.js'
 export { ButtonGroup, ButtonGroupSeparator } from '../components/ui/button-group.js'
-export { LinkActions, useLinkActions, type LinkActionOffer, type ProjectLinks, type LinkTargets } from '../components/LinkActions.js'
 export { ClockedPersonMark, PersonMark, SchedulerMark, personName } from '../components/PersonMark.js'
 export { waitingKey } from '../../src/client.js'
-export { needState, useWaiting, type WaitingRead } from '../lib/use-waiting.js'
+export { needState, useWaiting } from '../lib/use-waiting.js'
 // Where the person is among the sessions, for a list of them. What a session is drawn with is in `@openagt/sessions-ui/parts`.
 export { useSessionsAt, type SessionsAt } from '../lib/sessions.js'
 export { updatePreferences, usePreferences, usePreferencesLoaded } from '../lib/preferences.js'
 export type { AgentMeta, Preferences } from '../../src/index.js'
 export { SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarMenu, SidebarMenuItem } from '../components/ui/sidebar.js'
 export { runName } from '../../src/client.js'
-export { SettingsFoot, SettingsItem, SettingsItems, SettingsSection, SettingsRow, SettingsRowShapes, SettingsSelectRow, ToggleRow, type SettingsOption } from '../components/SettingsRows.js'
+export { SettingsItem, SettingsItems, SettingsSection, SettingsRow, SettingsRowShapes, ToggleRow } from '../components/SettingsRows.js'
 // "✓ Saved", next to a control whose change was just stored: the settings rows and `SetupRows` draw it themselves, given their save.
-export { SAVED_MS, SavedMark, SavedSwitch, useSaved, type SaveOutcome } from '../components/ui/saved.js'
+export { SavedMark, SavedSwitch, useSaved, type SaveOutcome } from '../components/ui/saved.js'
 export { Avatar } from '../components/PersonMenu.js'
 export { GitHubMark } from '../components/GitHubMark.js'
 export { usePerson, personChanged } from '../lib/use-person.js'
 export { CommandLine, FixAction, Linked, PackageLogo, type FixVariant } from '../components/Logins.js'
 // A web address in a sentence, as GitHub links one: the punctuation that ends the sentence stays out of it.
 export { addressIn, splitAtAddresses } from '../lib/web-address.js'
-// A "Send as" select of OpenAgent's accounts at a host (`RpcHost.accounts`).
-export { PathStrip } from '../components/PathStrip.js'
 // A commit by its short hash, then its place under its branch: "e3ef5ac (main~3)", each linked to its page.
 export { Commit } from '../components/Commit.js'
 
@@ -387,7 +364,7 @@ export { FixPress, useAttentionFixes } from '../components/Attention.js'
 // A line across the window's top, as an `app.banner` draws it.
 export { TopStrip } from '../components/TopStrip.js'
 export { FocusHome } from '../lib/focus-home.js'
-export { formatRelative, formatSince, formatDateTime, formatDuration, formatDurationLong, formatAge, formatDay, formatResetDay, formatResetMoment, formatResetTooltip } from '../lib/format-date.js'
+export { formatRelative, formatSince, formatDateTime, formatDuration, formatAge, formatDay, formatResetDay, formatResetMoment, formatResetTooltip } from '../lib/format-date.js'
 export { useNarrow } from '../lib/use-narrow.js'
 export { useIsMobile, useIsNarrow, isMobileScreen } from '../lib/use-mobile.js'
 export { Waiting } from '../components/Waiting.js'
@@ -395,7 +372,7 @@ export { useHighlighted, useHighlightedIn, languageOfFence, Pieces, ColouredLine
 export { useAction } from '../lib/use-action.js'
 // OpenAgent did not answer, as against a refusal: a read that meets it lets it through, so it keeps what it showed and asks again.
 export { isUnreachable, UNREACHABLE_SAID } from '../lib/rpc.js'
-export { useFileNames, pathsIn, type FileNames, type NamedFile } from '../lib/use-file-names.js'
+export { useFileNames, pathsIn, type FileNames } from '../lib/use-file-names.js'
 export { ConfirmDialog } from '../components/ui/confirm-dialog.js'
 // The dashboard's keys, as its keyboard shortcuts list names them: a module's are the same.
 export { overlayOpen, MOD_KEY, pressed, typedInto, type ShortcutId } from '../lib/shortcut.js'

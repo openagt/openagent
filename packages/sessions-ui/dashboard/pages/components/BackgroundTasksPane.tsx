@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { SquareTerminal } from 'lucide-react'
 import type { BackgroundTask } from '@openagt/agent-driver/browser'
 import { StopTask } from './StopTask.js'
-import { useNow } from '@openagt/ui/module'
+import { useNow } from '@openagt/ui/module/sessions'
 
 // The side panel's Background tasks tab, as Claude Code on the web has it: what the agent leaves
 // running in the background while it waits (a test run, a server), each with how long it has gone

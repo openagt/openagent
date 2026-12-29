@@ -11,13 +11,12 @@ import {
   runName,
   Skeleton,
   Slot,
-  useActiveAgents,
   useModuleHost,
   useProjectLabel,
   useSessionsAt,
-  type ActiveAgent,
   type ReadState,
 } from '@openagt/ui/module'
+import { useActiveAgents, type ActiveAgent } from '@openagt/ui/module/sessions'
 import type { AgentDoing } from '../src/log/doing.js'
 import { awaitingName, RunMark, useAgents, useNamesRuns, type AgentOffered } from '@openagt/sessions-ui/parts'
 import { goingOnWords } from './pages/lib/tool-calls.js'

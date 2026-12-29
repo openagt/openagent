@@ -577,14 +577,6 @@ export type ViewPlace = keyof ViewPlaces
 /** A component at a place. */
 export type UiView = { [P in ViewPlace]: { place: P; View: ComponentType<ViewPlaces[P]['props']> } & ViewPlaces[P]['entry'] }[ViewPlace]
 
-/** A link a page shows: the name of some work and where it points. */
-export interface UiLink {
-  /** The link's text: the name of the work. */
-  text: string
-  /** Where it points: a path in the project's repository (`tickets/2026-01-01_x.md`) or an absolute URL; absent for text that points nowhere. */
-  href?: string
-}
-
 /** What an action did: done, with what it did in a few words when the place says it ("Opened PR #12."), or stopped, with the reason. */
 export type UiActionResult = { ok: true; said?: string } | { ok: false; error: string }
 
@@ -626,8 +618,6 @@ export interface UiOffer {
 
 /** The action places, by name: what an action there is done on. */
 export interface ActionPlaces {
-  /** Beside a link a page shows, of a project that has the module: the queue's "Add to queue". */
-  'link.menu': { projectId: string; links: UiLink[] }
   /**
    * The bar above an ended run's message box: its work's next step (Commit, Open PR, Merge…),
    * for the run's own checkout, or for one of its copies of repos (`repo`, by its name).
@@ -657,19 +647,15 @@ export interface UiActionAt<P extends ActionPlace> {
   place: P
   /** Which action this is among the module's own. */
   id: string
-  /** Its label, a short verb phrase: "Add to queue". */
+  /** Its label, a short verb phrase: "Publish branch". */
   label: string
-  /** What it says while it runs: "Adding…". The label with a spinner otherwise. */
+  /** What it says while it runs: "Publishing…". The label with a spinner otherwise. */
   busyLabel?: string
-  /** What it says once done: "Queued". The label with a check mark otherwise. */
-  doneLabel?: string
   icon?: UiIcon
   /** Its place among the place's actions, lower first; 50 when unsaid, ties by package name. */
   order?: number
-  /** Do it, through the module's own commands or server; a batch stops at its first failure and says why. None for one that only opens a link or a dialog. */
+  /** Do it, through the module's own commands or server. None for one that only opens a link or a dialog. */
   run?(host: ModuleHost, on: ActionPlaces[P]): Promise<UiActionResult>
-  /** What of the place it is done on already: an action whose targets all are rests on its done label. */
-  done?(host: ModuleHost, on: Omit<ActionPlaces[P], 'links'>): Promise<(link: UiLink) => boolean>
   /** Whether it is offered now, and how: offered as it is declared when unsaid. */
   offer?(host: ModuleHost, on: ActionPlaces[P]): UiOffer | undefined | Promise<UiOffer | undefined>
   /** What it opens when pressed, in place of running: a dialog of the module's own, told when it is done. */

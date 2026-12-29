@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
-import type { UiSessionPagesProps } from '@openagt/ui/module'
+import type { UiSessionPagesProps } from '@openagt/ui/module/sessions'
 import { fakeHost, renderWithHost } from '@openagt/ui/module/testing'
 import { NO_RUN_STARTED } from '../../../../ui/dashboard/lib/started-from.js'
 

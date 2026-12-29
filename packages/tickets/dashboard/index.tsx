@@ -4,8 +4,7 @@
 // a file path); and Queue, at `/queue`: the open entries of every project's agent queue, by priority
 // section. Two Overview cards: Hot tickets, what agents hold and what is flagged high priority, and AI
 // Queue, which lists the entries and starts agents on them. Each ticket by its title in the jump (⌘K);
-// "Update tickets", which fixes the onboarding's "Populate the tickets"; and "Add to queue" on the links
-// its pages show. It reads both through its server part, exactly what an agent reads with `tickets list`
+// and "Update tickets", which fixes the onboarding's "Populate the tickets". It reads both through its server part, exactly what an agent reads with `tickets list`
 // and `queue`, and changes them through those commands in each project, as an agent does. What the pages
 // compose with the rest of the dashboard — a run started, a claim's holder as a run, a plan's author —
 // comes from the dashboard's own services.
@@ -16,7 +15,6 @@ import { HotTicketsCard } from './HotTicketsCard.js'
 import { namesOf, unlistedOf, POPULATE_ACTION, populatedProject, UPDATE_TICKETS_PROMPT } from '../src/module.js'
 import { closedTickets, listTickets } from './lib/list.js'
 import { ticketsCards } from './prompt-cards.js'
-import { ADD_TO_QUEUE } from './queue/add-to-queue.js'
 import { queueCards } from './queue/prompt-cards.js'
 import { QueueCard } from './queue/QueueCard.js'
 import { QueuePage } from './queue/QueuePage.js'
@@ -60,7 +58,6 @@ export default defineUiModule({
       },
     ],
     'ui.action': [
-      ADD_TO_QUEUE,
       {
         // "Populate the tickets", the module's first step of this computer's (`../src/attention.ts`):
         // a run on the update prompt in the project the step names, landed on.

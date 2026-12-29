@@ -23,7 +23,6 @@ import {
   cn,
   formatRelative,
   inPlace,
-  inWords,
   isUnreachable,
   useAction,
   useModuleHost,
@@ -32,6 +31,7 @@ import {
   type UiProject,
   type UiSettingsProps,
 } from '@openagt/ui/module'
+import { inWords } from './in-words.js'
 import { readInstalled, readProjectSkills, readStanding, sendInstall, sendRemove, sendSwitch, sendUpdate, SKILLS_SETTINGS, type ListedSkill, type SkillStanding } from './calls.js'
 
 // Settings › Skills (#2847, in Settings since #2917): the skills installed on this computer, which

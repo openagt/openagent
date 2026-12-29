@@ -1,5 +1,5 @@
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
-import { DaemonDown, NotFound, PageMain, SESSIONS_ID, type UiSessionPagesProps } from '@openagt/ui/module'
+import { DaemonDown, NotFound, PageMain, SESSIONS_ID, type UiSessionPagesProps } from '@openagt/ui/module/sessions'
 import { agentLabel, awaitingName, useNamesRuns, useRun, useRunCalls } from '@openagt/sessions-ui/parts'
 import { CallDetailsOf } from '../lib/call-details.js'
 import { backgroundWait } from '../lib/session-log.js'

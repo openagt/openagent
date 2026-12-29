@@ -1,12 +1,19 @@
-import { afterEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { openMenu } from '../../ui/dashboard/test-utils.js'
 import type { ReactElement } from 'react'
 import { forgetRemembered, type ModuleAgent } from '@openagt/ui/module'
-import { mountedOf, type MountedAction, type MountedModules } from '@openagt/ui/module/testing'
-import { fakeHost, MARKDOWN, renderWithHost, type FakeHost } from './test-host.js'
+import { fakeHost, renderWithHost, type FakeHost } from './test-host.js'
 import { TicketDetailPage } from './TicketDetailPage.js'
 import { planTicketPrompt, workOnTicketPrompt } from '../src/module.js'
+
+// "Add to queue"'s two calls, spies: what is put on the queue, and what is on it already (nothing, unless a test says).
+const queueing = vi.hoisted(() => ({ queueLinks: vi.fn(), queuedLinks: vi.fn() }))
+vi.mock('./queue/add-to-queue.js', () => queueing)
+beforeEach(() => {
+  queueing.queueLinks.mockReset().mockResolvedValue({ ok: true })
+  queueing.queuedLinks.mockReset().mockResolvedValue(() => false)
+})
 
 // The page reads one ticket with the server part's `show` through the host, and lifts a claim
 // with `tickets release <file> --force` as an act. `shown` is what `show` answers: the ticket, or
@@ -18,13 +25,8 @@ let host: FakeHost
 const onTicket = { mockResolvedValue: (value: Record<string, unknown> | null) => (shown = value) }
 const sendReleaseTicketLock = { mockResolvedValue: (value: { ok: true } | { ok: false; error: string }) => (released = value) }
 
-// The one link action offered here (#1774): this package's own "Add to queue",
-// present in project p1. Its `run` is the spy the queueing tests read. The ticket's text is drawn by
-// the module that draws markdown, as in the dashboard.
-const addToQueue = vi.fn()
-const queueAction = (projects: string[]): MountedAction<'link.menu'> => ({ place: 'link.menu', id: 'add-to-queue', label: 'Add to queue', doneLabel: 'Queued', run: addToQueue, package: '@x/queue', projects })
-const modules = (projects: string[] = ['p1'], action = queueAction(projects)): MountedModules => mountedOf({ actions: { 'link.menu': [action] }, renders: MARKDOWN })
-const render = (ui: ReactElement, mounted: MountedModules = modules()) => {
+const addToQueue = queueing.queueLinks
+const render = (ui: ReactElement) => {
   const slug = (ui.props as { slug: string }).slug
   host = fakeHost(shown ? { p1: { [`show ${slug}`]: { ticket: shown } } } : {}, { p1: agents })
   // A ticket the project does not have reads as none.
@@ -33,7 +35,7 @@ const render = (ui: ReactElement, mounted: MountedModules = modules()) => {
     expect(args).toEqual(['release', slug, '--force'])
     return released.ok ? { ok: true, output: { ok: true, file: `tickets/${slug}` } } : released
   })
-  return renderWithHost(ui, host, mounted)
+  return renderWithHost(ui, host)
 }
 
 /** Queue the ticket's next step: its press beside the start. */
@@ -63,7 +65,6 @@ afterEach(() => {
   shown = null
   agents = []
   released = { ok: true }
-  addToQueue.mockReset()
 })
 
 // One ticket's own page (#1144): the entire file, read by the same slug the list row and the
@@ -174,8 +175,8 @@ describe('TicketDetailPage (#1144)', () => {
 
   test('a ticket already on the queue opens as Queued, its menu item off: the module reads it so', async () => {
     onTicket.mockResolvedValue(ticket())
-    const onQueue = { ...queueAction(['p1']), done: async () => (link: { text: string }) => link.text === 'Create tickets/2026-07-20_do-the-thing.plan.md' }
-    render(<TicketDetailPage projectId="p1" slug="2026-07-20_do-the-thing.md" />, modules(['p1'], onQueue))
+    queueing.queuedLinks.mockResolvedValue((link: { text: string }) => link.text === 'Create tickets/2026-07-20_do-the-thing.plan.md')
+    render(<TicketDetailPage projectId="p1" slug="2026-07-20_do-the-thing.md" />)
     expect((await screen.findByRole('button', { name: 'Queued: plan' })).getAttribute('aria-disabled')).toBe('true')
     expect(addToQueue).not.toHaveBeenCalled()
   })
@@ -188,15 +189,6 @@ describe('TicketDetailPage (#1144)', () => {
     expect(await screen.findByText(/could not be written/i)).toBeTruthy()
     expect(screen.queryByText('Queued: plan')).toBeNull()
     expect(screen.getByRole('button', { name: 'Add to queue: plan' }).getAttribute('aria-disabled')).toBeNull()
-  })
-
-  test('no module offering an action on links in this project, no button (#1774)', async () => {
-    onTicket.mockResolvedValue(ticket())
-    render(<TicketDetailPage projectId="p1" slug="2026-07-20_do-the-thing.md" />, modules(['p2']))
-    await screen.findByRole('heading', { name: 'Do the thing' })
-    await openMenu(screen.getByRole('button', { name: 'Other ways to plan Do the thing' }))
-    expect(await screen.findByText('Configure first, then run')).toBeTruthy()
-    expect(screen.queryByText('Add to queue')).toBeNull()
   })
 
   test('a missing ticket says so rather than rendering blank', async () => {

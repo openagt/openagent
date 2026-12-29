@@ -1,8 +1,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { hiddenAtRest } from '../../test-controls.js'
+import { hiddenAtRest } from '../../../ui/dashboard/test-controls.js'
 import { List, Row } from './list.js'
-import { InSection, Section } from './section.js'
 
 afterEach(cleanup)
 
@@ -68,40 +67,5 @@ describe('Row', () => {
     expect(withPresses!.className.split(' ')).toEqual(expect.arrayContaining(['hover:bg-accent', 'has-[:focus-visible]:bg-accent', 'has-[[aria-expanded=true]]:bg-accent']))
     expect(bare!.className).not.toContain('hover:bg-accent')
     expect(hiddenAtRest(withPresses!)).toEqual([])
-  })
-})
-
-describe('Section', () => {
-  test('is named by its heading, not the count beside it', () => {
-    render(
-      <Section title="Runs" count="4 runs">
-        <p>rows</p>
-      </Section>,
-    )
-    expect(screen.getByRole('region', { name: 'Runs' }).textContent).toContain('rows')
-    expect(screen.getByRole('heading', { name: 'Runs 4 runs' })).toBeTruthy()
-  })
-
-  test('inside another section, its heading is one level down', () => {
-    render(
-      <Section title="shop">
-        <Section title="Priority 8">
-          <p>rows</p>
-        </Section>
-      </Section>,
-    )
-    expect(screen.getByRole('heading', { name: 'shop', level: 2 })).toBeTruthy()
-    expect(screen.getByRole('heading', { name: 'Priority 8', level: 3 })).toBeTruthy()
-  })
-
-  test('under a heading said elsewhere (a dialog\'s title), a section is a group: one level down and a size smaller', () => {
-    render(
-      <InSection>
-        <Section title="Every agent starts with">
-          <p>skills</p>
-        </Section>
-      </InSection>,
-    )
-    expect(screen.getByRole('heading', { name: 'Every agent starts with', level: 3 }).className).toContain('text-sm')
   })
 })

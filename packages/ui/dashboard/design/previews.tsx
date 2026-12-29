@@ -10,21 +10,16 @@ import { Label } from '../components/ui/label.js'
 import { RadioGroup, RadioGroupItem, RadioGroupOption } from '../components/ui/radio-group.js'
 import { Select, SelectTrigger, SelectValue } from '../components/ui/select.js'
 import { Switch } from '../components/ui/switch.js'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table.js'
 import { Textarea } from '../components/ui/textarea.js'
 import { OptionLabel } from '../components/ui/option-label.js'
 import { DisclosureToggle } from '../components/DisclosureToggle.js'
 import { Section } from '../components/ui/section.js'
-import { List, Row } from '../components/ui/list.js'
 import { Facts, Panel, PanelGroup, PanelMore, PanelNote, PanelRow } from '../components/ui/panel.js'
 import { PriorityBadge, StateCell, StatePill } from '../components/ui/state.js'
-import { Stepper } from '../components/ui/stepper.js'
-import { ButtonGroup } from '../components/ui/button-group.js'
-import { ComposedField, ComposedFieldFoot, ComposedFieldInput } from '../components/ui/composed-field.js'
 import { Empty } from '../components/ui/empty.js'
 import { FilterChips } from '../components/FilterChips.js'
 import { RowShapes, Slot } from '../components/ui/slot.js'
-import { ChevronRight, CornerDownLeft, Ellipsis, Folder, Play, Trash2 } from 'lucide-react'
+import { ChevronRight, Ellipsis, Folder, Play } from 'lucide-react'
 import { SettingsItem, SettingsItems, SettingsRow, SettingsSection } from '../components/SettingsRows.js'
 import { JumpPalette, openJump } from '../components/JumpPalette.js'
 import { ShortcutList } from '../components/ShortcutList.js'
@@ -402,34 +397,10 @@ function FormControls() {
   )
 }
 
-/** A list with columns, and a card whose title opens the card's page. */
-function Tables() {
+/** A card whose title opens the card's page. */
+function CardTitleLink() {
   return (
     <div className="space-y-5">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Status</TableHead>
-            <TableHead>Asked</TableHead>
-            <TableHead className="text-right">Cost</TableHead>
-            <TableHead>Started</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          <TableRow>
-            <TableCell className="text-success">done</TableCell>
-            <TableCell>/plan-tickets</TableCell>
-            <TableCell className="text-right tabular-nums">$0.15</TableCell>
-            <TableCell className="text-muted-foreground">4h ago</TableCell>
-          </TableRow>
-          <TableRow>
-            <TableCell className="text-danger">failed</TableCell>
-            <TableCell>/triage quick</TableCell>
-            <TableCell className="text-right tabular-nums">$0.15</TableCell>
-            <TableCell className="text-muted-foreground">1d ago</TableCell>
-          </TableRow>
-        </TableBody>
-      </Table>
       <Section title="A part of the Overview" count={3} action={<PageLink href="/queue" onOpen={() => {}}>Queue</PageLink>} className="max-w-sm">
         <p className="text-sm text-muted-foreground">A summary; the whole is on the page its link opens.</p>
         <Section title="A group of it" count={1} className="mt-4">
@@ -482,11 +453,11 @@ const RUNS = ['Add a login page', 'Fix the flaky upload test']
 
 function Slots() {
   const runs = (names: string[]) => (
-    <List aria-label="Runs">
+    <Panel aria-label="Runs">
       {names.map(name => (
-        <Row key={name} leading={<Folder className="size-4" aria-hidden />} title={name} meta="4h ago" />
+        <PanelRow key={name} title={name} fact="4h ago" />
       ))}
-    </List>
+    </Panel>
   )
   return (
     <div className="space-y-8">
@@ -640,40 +611,6 @@ function Filters() {
   return <FilterChips chips={chips} total={12} picked={picked} onPick={setPicked} />
 }
 
-function Composing() {
-  return (
-    <div className="max-w-xl space-y-6">
-      <ComposedField>
-        <ComposedFieldInput aria-label="A task" placeholder="Add a task: what should an agent do?" />
-        <ComposedFieldFoot>
-          <Select items={[{ value: '5', label: 'Priority 5' }]} value="5">
-            <SelectTrigger aria-label="Priority" className="h-7 w-auto border-transparent bg-accent px-2">
-              <SelectValue />
-            </SelectTrigger>
-          </Select>
-          <p className="min-w-0 flex-1 text-xs text-faint-foreground">Goes to the end of priority 5</p>
-          <span className="inline-flex items-center gap-1 text-xs text-faint-foreground max-md:hidden">
-            <kbd className="inline-flex h-4.5 items-center rounded-sm px-1 ring-1 ring-hairline ring-inset">
-              <CornerDownLeft className="size-3" aria-hidden />
-            </kbd>
-            to add
-          </span>
-          <Button variant="secondary" size="sm">Add</Button>
-        </ComposedFieldFoot>
-      </ComposedField>
-      <Labelled label="A stepper joined to its press">
-        <ButtonGroup>
-          <Stepper value={2} max={5} unit="agents" label="How many agents" fewer="One fewer" more="One more" onChange={() => {}} />
-          <Button>
-            <Play className="size-3.5" aria-hidden />
-            Start 2
-          </Button>
-        </ButtonGroup>
-      </Labelled>
-    </div>
-  )
-}
-
 function Empties() {
   return (
     <div className="max-w-xl space-y-8">
@@ -689,35 +626,9 @@ function Empties() {
 
 const LONG_TITLE = 'Move the release notes for every package into one page the website renders, and link each version from the changelog of its own'
 
-function Lists() {
-  const remove = (
-    <Button variant="ghost" size="icon-sm" aria-label="Remove">
-      <Trash2 className="size-4" aria-hidden />
-    </Button>
-  )
+function Sections() {
   return (
     <div className="space-y-8">
-      <Section title="Runs" count="4" action={<Button variant="secondary" size="sm">New run</Button>}>
-        <List aria-label="Runs">
-          <Row leading={<Folder className="size-4" aria-hidden />} title="A link: the whole row opens it, Ctrl+click in a new tab" meta="4h ago" href="#row" onClick={() => {}} actions={remove} />
-          <Row leading={<Folder className="size-4" aria-hidden />} title="A press: the whole row does it" meta={<ChevronRight className="size-4" aria-hidden />} onClick={() => {}} />
-          <Row title="Neither: only its own action" meta="12 files" actions={remove} />
-          <Row leading={<Folder className="size-4" aria-hidden />} title="Two lines: its name" detail="and, under it, what it was asked: the row is 48 high" meta="2d ago" href="#two" onClick={() => {}} actions={remove} />
-          <Row leading={<Folder className="size-4" aria-hidden />} title={LONG_TITLE} meta={<Facts facts={['$0.15', '2d ago']} />} href="#long" actions={remove} />
-        </List>
-      </Section>
-      <Section title="Boxed: in something with no edge of its own" count="2">
-        <List boxed aria-label="Boxed">
-          <Row leading={<Folder className="size-4" aria-hidden />} title="shop" meta={<ChevronRight className="size-4" aria-hidden />} onClick={() => {}} />
-          <Row leading={<Folder className="size-4" aria-hidden />} title="blog" meta={<ChevronRight className="size-4" aria-hidden />} onClick={() => {}} />
-        </List>
-      </Section>
-      <Section title="Two lines on a phone" count="2">
-        <List aria-label="Stacked on a phone">
-          <Row stackOnPhone title={LONG_TITLE} meta={<Facts facts={['shop', 'done', '$0.15', '12:04']} />} href="#stacked" onClick={() => {}} />
-          <Row stackOnPhone title="A short one stays one line, 44 high" meta="12:01" href="#short" onClick={() => {}} />
-        </List>
-      </Section>
       <Section title="Nothing in it" count="0">
         <p className="text-sm text-muted-foreground">No run yet. Start one from the message box.</p>
       </Section>
@@ -836,20 +747,20 @@ export const PREVIEWS: Preview[] = [
     node: <FormControls />,
   },
   {
-    path: 'components/table.html',
+    path: 'components/card-title.html',
     group: 'Components',
-    name: 'Table + card title link',
-    subtitle: 'A list with columns, and a card that opens its page',
+    name: 'Card title link',
+    subtitle: 'A card that opens its page',
     width: 900,
-    node: <Tables />,
+    node: <CardTitleLink />,
   },
   {
-    path: 'components/list.html',
+    path: 'components/section.html',
     group: 'Components',
-    name: 'Section + list',
-    subtitle: 'A heading with its count and press, then rows on the page or boxed, a link, a press, or holding their own action',
+    name: 'Section',
+    subtitle: 'A heading with its count and press, then what it holds',
     width: 900,
-    node: <Lists />,
+    node: <Sections />,
   },
   {
     path: 'components/state.html',
@@ -874,14 +785,6 @@ export const PREVIEWS: Preview[] = [
     subtitle: 'A list told apart by one field: All and a segment per value, each with its count, the picked one a card on the track',
     width: 900,
     node: <Filters />,
-  },
-  {
-    path: 'components/composed-field.html',
-    group: 'Components',
-    name: 'Composed field + stepper',
-    subtitle: 'The text, a pick and the send in one card; a count joined to the press it counts for',
-    width: 900,
-    node: <Composing />,
   },
   {
     path: 'components/empty.html',

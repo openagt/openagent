@@ -2,7 +2,8 @@ import { createContext, useContext, useEffect, useMemo, useState, type Component
 import { flushSync } from 'react-dom'
 import { RENDER_KINDS, UPDATES_SETTINGS } from '../module/places.js'
 import { onModules, type DashboardModule } from '../rpc/modules.js'
-import type { ActionPlace, UiSessions, OptionPlace, RenderKind, RenderKinds, UiAction, UiActionAt, UiModuleDefinition, UiOption, UiRender, UiSettingsEntry, UiSettingsPart, UiTextRender, UiView, ViewPlace } from '../module/index.js'
+import type { ActionPlace, OptionPlace, RenderKind, RenderKinds, UiAction, UiActionAt, UiModuleDefinition, UiOption, UiRender, UiSettingsEntry, UiSettingsPart, UiTextRender, UiView, ViewPlace } from '../module/index.js'
+import type { UiSessions } from '../module/session-pages.js'
 import { storedAnswer, usePolled } from './use-async.js'
 import { knowModuleReads } from './rpc.js'
 import { missingFile } from './build-watch.js'
@@ -65,7 +66,7 @@ export interface MountedModules {
 }
 
 const VIEW_PLACES: readonly ViewPlace[] = ['app.page', 'app.sidebar', 'app.overlay', 'app.banner', 'overview.card', 'chat.pane', 'chat.part', 'chat.call', 'chat.message', 'pr.checks', 'composer.control', 'settings.section', 'sidebar.project', 'rail.press']
-const ACTION_PLACES: readonly ActionPlace[] = ['link.menu', 'chat.handoff', 'chat.menu', 'project.menu', 'attention.fix']
+const ACTION_PLACES: readonly ActionPlace[] = ['chat.handoff', 'chat.menu', 'project.menu', 'attention.fix']
 const OPTION_PLACES: readonly OptionPlace[] = ['composer.auto', 'composer.where', 'composer.attachments', 'composer.menu', 'chat.references', 'chat.promptCards', 'project.add', 'jump.places', 'usage.line']
 
 /** Nothing mounted at any place. */
@@ -395,7 +396,7 @@ export function withoutBlocks(text: string, languages: readonly string[]): strin
 
 /**
  * The mounted modules, for any component in the shell (#1774): the shell reads them once with
- * {@link useModules} and provides them here, so a page deep in the tree finds the link actions
+ * {@link useModules} and provides them here, so a page deep in the tree finds their parts
  * without the shell threading them through every prop. Outside the provider there are no modules
  * to wait for: nothing mounted, and loaded, so a text is drawn as written there.
  */

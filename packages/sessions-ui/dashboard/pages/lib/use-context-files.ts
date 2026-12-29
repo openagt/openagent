@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
-import { SESSIONS_ID, usePolled } from '@openagt/ui/module'
+import { usePolled } from '@openagt/ui/module'
+import { SESSIONS_ID } from '@openagt/ui/module/sessions'
 import { useContextSet, type ContextSet } from './use-context-set.js'
 import { projectSessions } from '../../parts/server.js'
 

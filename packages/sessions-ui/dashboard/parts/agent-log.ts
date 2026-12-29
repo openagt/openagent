@@ -1,4 +1,4 @@
-import { readAhead } from '@openagt/ui/module'
+import { readAhead } from '@openagt/ui/module/sessions'
 import { projectSessions } from './server.js'
 
 // An ended agent's saved log, as the agent's page remembers it between visits.

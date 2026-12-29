@@ -4,7 +4,8 @@ import type { RunEvent } from '@openagt/sessions'
 import { AgentActionsMenu } from './AgentActionsMenu.js'
 import { AgentErrorCount } from './AgentErrorCount.js'
 import { PaneToggles } from './Panes.js'
-import { Button, capitalized, ShowSidebarButton, StatePill, TopBar, useNow } from '@openagt/ui/module'
+import { Button, capitalized, StatePill } from '@openagt/ui/module'
+import { ShowSidebarButton, TopBar, useNow } from '@openagt/ui/module/sessions'
 import { inBackground, runCell } from '@openagt/sessions-ui/parts'
 
 // One agent's top bar: on a phone a back arrow first, which goes to the page shown before; its name with a small ⌄, which is the session's menu (AgentActionsMenu), and

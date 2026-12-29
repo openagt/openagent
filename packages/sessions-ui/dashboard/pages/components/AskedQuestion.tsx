@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
-import { InlineMarkdown, ModuleSlot, renderFor, useMountedModules, type UiQuestionProps } from '@openagt/ui/module'
+import { InlineMarkdown, type UiQuestionProps } from '@openagt/ui/module'
+import { ModuleSlot, renderFor, useMountedModules } from '@openagt/ui/module/sessions'
 
 /**
  * A question a run stopped on, in the chat: drawn by the module that asks (`ui.render`, kind

@@ -114,7 +114,7 @@ function openagentDevDaemon(): Plugin {
 //
 // React ships as CommonJS, and a re-export of CommonJS (`export * from 'react'`) keeps none of its
 // names, so each React entry is generated: its names are read off the very package the build uses,
-// here, so an upgrade that adds a name can never leave it out. `@openagt/ui/module` is a real file.
+// here, so an upgrade that adds a name can never leave it out. `@openagt/ui/module` and `@openagt/ui/module/sessions` are real files.
 
 const HOST_MODULES: Record<string, string> = {
   react: 'react',
@@ -123,7 +123,10 @@ const HOST_MODULES: Record<string, string> = {
   'react-dom/client': 'react-dom-client',
 }
 const HOST_PREFIX = 'virtual:openagent-host:'
-const MODULE_API = fileURLToPath(new URL('./module/index.ts', import.meta.url))
+const MODULE_APIS: Record<string, { entry: string; file: string }> = {
+  '@openagt/ui/module': { entry: 'host/module', file: fileURLToPath(new URL('./module/index.ts', import.meta.url)) },
+  '@openagt/ui/module/sessions': { entry: 'host/module-sessions', file: fileURLToPath(new URL('./module/sessions.ts', import.meta.url)) },
+}
 
 function openagentHostModules(): Plugin {
   const require = createRequire(import.meta.url)
@@ -153,7 +156,7 @@ function openagentHostModules(): Plugin {
         }
         const imports: Record<string, string> = {}
         for (const [spec, file] of Object.entries(HOST_MODULES)) imports[spec] = serving ? `/@id/${HOST_PREFIX}${spec}` : built(`host/${file}`)
-        imports['@openagt/ui/module'] = serving ? `/@fs${MODULE_API}` : built('host/module')
+        for (const [spec, { entry, file }] of Object.entries(MODULE_APIS)) imports[spec] = serving ? `/@fs${file}` : built(entry)
         return [{ tag: 'script', attrs: { type: 'importmap' }, children: JSON.stringify({ imports }, null, 2), injectTo: 'head-prepend' }]
       },
     },
@@ -223,7 +226,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: fileURLToPath(new URL('./index.html', import.meta.url)),
-        'host/module': MODULE_API,
+        ...Object.fromEntries(Object.values(MODULE_APIS).map(({ entry, file }) => [entry, file])),
         ...Object.fromEntries(Object.entries(HOST_MODULES).map(([spec, file]) => [`host/${file}`, `${HOST_PREFIX}${spec}`])),
       },
       // The host entries are imported by name from outside the bundle, so their exports must survive.

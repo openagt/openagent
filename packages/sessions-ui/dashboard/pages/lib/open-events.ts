@@ -1,4 +1,4 @@
-import { heard, SESSIONS_ID } from '@openagt/ui/module'
+import { heard, SESSIONS_ID } from '@openagt/ui/module/sessions'
 import { eventsAddress, SILENT_AT_MOST_MS } from '../../../src/events-address.js'
 import type { PageFeedEvent } from '@openagt/sessions'
 

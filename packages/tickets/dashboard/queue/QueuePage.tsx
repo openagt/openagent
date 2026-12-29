@@ -2,8 +2,6 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Ellipsis, FastForward, Play } from 'lucide-react'
 import {
   Button,
-  ComposedField,
-  ComposedFieldInput,
   ConfirmDialog,
   DropdownMenu,
   DropdownMenuContent,
@@ -39,6 +37,7 @@ import {
   type UiPageProps,
   type UiProject,
 } from '@openagt/ui/module'
+import { ComposedField, ComposedFieldInput } from '../ui/composed-field.js'
 import { StartAgentButton, StartAgentPress } from '../StartAgentButton.js'
 import { SCHEDULED_COMMANDS_PAGE } from '@openagt/scheduled-agents/browser'
 import type { PlacedEntry } from '../../src/queue/queue.js'

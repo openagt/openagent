@@ -1,5 +1,5 @@
 import type { ComponentProps } from 'react'
-import { ChatNote } from '@openagt/ui/module'
+import { ChatNote } from '@openagt/ui/module/sessions'
 import { EventList } from './EventList.js'
 
 // One agent's feed: the live/replayed event log, or a waiting placeholder before anything has

@@ -10,7 +10,7 @@ import { SidebarProvider } from './components/ui/sidebar.js'
 import { setSidebarHidden, useSidebarHidden, useSidebarWidth } from './lib/sidebar-width.js'
 import { LauncherShape } from './components/LauncherFrame.js'
 import { ComposerShape } from './components/ComposerFrame.js'
-import type { ShownSession } from './module/index.js'
+import type { ShownSession } from './module/session-pages.js'
 import { PageMain, PhoneBarOf } from './components/PageMain.js'
 import { DashboardPage } from './components/DashboardPage.js'
 import { SettingsList, SettingsMain, type SettingsProps } from './components/SettingsPage.js'
@@ -378,7 +378,7 @@ export function App() {
   /** A project's own page, whichever page is on: its Overview. */
   const openProject = (inProject: string) => go({ projectId: null, agentId: null, scope: inProject })
 
-  // The shell's services for modules (#1774): what a module page or a link action may ask of the
+  // The shell's services for modules (#1774): what a module page may ask of the
   // dashboard, none of it naming a skill. Bound to each module's package where its host is built.
   // The daemon's questions are the same on every page (`daemon-services.ts`); what navigates is
   // the shell's own.
@@ -411,6 +411,7 @@ export function App() {
       return result
     },
     stopRun: async (inProject, id) => (modules.sessions ? modules.sessions.stop(inProject, id) : NO_SESSIONS),
+    openPane: (inProject, id, pane) => modules.sessions?.openPane(inProject, id, pane),
     // The launcher rehydrates a stashed draft once as it mounts (#1066): the same carry every
     // "Configure first, then run" uses.
     configureRun: (inProject, prompt) => {
@@ -605,7 +606,7 @@ export function App() {
     // The whole shell lives inside the SidebarProvider so the sidebar's context (state + Cmd/Ctrl+B,
     // the `--sidebar-width` var) is available on every route, home and session alike. Its wrapper is
     // the column that used to be a plain div. The installed modules (#1774) are provided around it
-    // all, so the link actions they offer reach any page that shows a link.
+    // all, so the parts they bring reach any page.
     <ModulesContext.Provider value={modules}>
     <WaitingContext.Provider value={waitingShown}>
     <SessionsContext.Provider value={pageSessions}>

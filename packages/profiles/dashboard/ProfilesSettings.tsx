@@ -4,7 +4,6 @@ import {
   Button,
   ComposerControls,
   ConfirmDialog,
-  HashLink,
   Input,
   PanelGroup,
   PanelShape,
@@ -18,6 +17,7 @@ import {
   useRowSaves,
   type ControlBox,
 } from '@openagt/ui/module'
+import { HashLink } from './HashLink.js'
 import { AutoMenu, autoPickIn, useAutoLevels } from '@openagt/sessions-ui/parts'
 import { DEFAULT_PROFILE } from '@openagt/sessions/browser'
 import type { RunOptions } from '@openagt/sessions'

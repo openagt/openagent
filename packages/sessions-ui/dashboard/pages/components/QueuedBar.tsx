@@ -1,6 +1,7 @@
 import { useContext, type ReactNode } from 'react'
 import { CornerDownLeft, PencilLine, X } from 'lucide-react'
-import { Linked, DaemonDown, Tooltip, TooltipContent, TooltipTrigger } from '@openagt/ui/module'
+import { Linked, Tooltip, TooltipContent, TooltipTrigger } from '@openagt/ui/module'
+import { DaemonDown } from '@openagt/ui/module/sessions'
 
 // The messages queued for after the agent's turn (⌘Enter), as Claude Code on the web keeps them: not
 // in the chat, which they are no part of yet, but in a thin bar right above the message box, under

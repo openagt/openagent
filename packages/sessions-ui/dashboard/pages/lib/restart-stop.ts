@@ -1,6 +1,6 @@
 import { restartOf, isPrompt } from '@openagt/sessions/browser'
 import type { RunEvent } from '@openagt/sessions'
-import { formatElapsed } from '@openagt/ui/module'
+import { formatElapsed } from '@openagt/ui/module/sessions'
 
 // OpenAgent stopping a session to start again (#2452), as the chat shows it: a restart alone, a slim
 // card saying OpenAgent is restarting and the session goes on by itself, then that it went on, and

@@ -1,9 +1,9 @@
 import { createContext, useContext, useMemo, useRef } from 'react'
-import type { ModuleHostBase } from '../module/index.js'
+import type { ModuleHostBase } from './module-host.js'
 import { settingsPath } from './route.js'
 
 // The dashboard's services for modules (#1774), as the shell provides them once: navigation, a
-// run's start, a project's runs. Every module page and every link action gets the same services,
+// run's start, a project's runs. Every module page gets the same services,
 // bound to its own package by whoever builds the host. Nothing here names a skill.
 
 /** The services, minus the package they are bound to: what the shell has, before a module is known. */
@@ -43,6 +43,7 @@ export const INERT_HOST_SERVICES: HostServices = {
   async sendToScreen() {
     return false
   },
+  openPane() {},
 }
 
 /** Set by the shell around the whole dashboard: the services every module's host is built from. */
