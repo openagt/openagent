@@ -1054,7 +1054,7 @@ export interface UiHooks {
   'ui.action'?: readonly UiAction[]
   'ui.option'?: readonly UiOption[]
   'ui.render'?: readonly UiRender[]
-  /** The pages of sessions: `@openagt/sessions` has them. */
+  /** The pages of sessions: `@openagt/sessions-ui` has them. */
   'ui.sessions'?: UiSessions
 }
 

@@ -38,7 +38,7 @@ export interface CleanupDeps {
 
 const NOT_OURS = 'not made by agent-runner'
 
-export async function cleanup(repo: string, deps: CleanupDeps = {}): Promise<CleanupOutcome> {
+export async function cleanupRuns(repo: string, deps: CleanupDeps = {}): Promise<CleanupOutcome> {
   const isAlive = deps.isAlive ?? isPidAlive
   const git = deps.git ?? nodeGitRunner()
   const dir = join(repo, RUNNER_DIR)

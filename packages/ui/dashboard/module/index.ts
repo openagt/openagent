@@ -359,7 +359,7 @@ export { LinkActions, useLinkActions, type LinkActionOffer, type ProjectLinks, t
 export { ClockedPersonMark, PersonMark, SchedulerMark, personName } from '../components/PersonMark.js'
 export { waitingKey } from '../../src/client.js'
 export { needState, useWaiting, type WaitingRead } from '../lib/use-waiting.js'
-// Where the person is among the sessions, for a list of them. What a session is drawn with is in `@openagt/sessions/parts`.
+// Where the person is among the sessions, for a list of them. What a session is drawn with is in `@openagt/sessions-ui/parts`.
 export { useSessionsAt, type SessionsAt } from '../lib/sessions.js'
 export { updatePreferences, usePreferences, usePreferencesLoaded } from '../lib/preferences.js'
 export type { AgentMeta, Preferences } from '../../src/index.js'

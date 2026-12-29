@@ -1,7 +1,7 @@
-// What the dashboard lends the pages of sessions (`@openagt/sessions`, the place `ui.sessions`), beside
+// What the dashboard lends the pages of sessions (`@openagt/sessions-ui`, the place `ui.sessions`), beside
 // what `index.ts` offers every module: parts the shell draws too, and a session's row, which is still
 // this package's. Nothing else should use them: what is here goes to
-// `@openagt/sessions` as the shell stops using it (#3194).
+// `@openagt/sessions-ui` as the shell stops using it (#3194).
 export type * from './session-pages.js'
 export type { Attention } from '../../src/index.js'
 export { attentionKey, ProjectItemsLine, RunSetupSteps } from '../components/Attention.js'

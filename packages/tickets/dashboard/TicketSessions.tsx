@@ -1,5 +1,5 @@
 import { List, Row, formatAge, type ModuleAgent } from '@openagt/ui/module'
-import { RunMark, runSaid, runState } from '@openagt/sessions/parts'
+import { RunMark, runSaid, runState } from '@openagt/sessions-ui/parts'
 import { holderAgent, planAgentFor, workAgentFor } from '../src/module.js'
 import { holdingRun } from './lib/holding-run.js'
 

@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { mkdir, mkdtemp, readFile, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { cleanup } from './cleanup.js'
+import { cleanupRuns } from './cleanup.js'
 import { createHooks } from '@openagt/hooks'
 import { memoryStore } from '@openagt/hooks/testing'
 import { fakeApp } from '@openagt/ui/testing'
@@ -38,12 +38,12 @@ test('the runs\' files, the directory and the rule hiding it go; the project and
     await ranOnce(repo, 'r1')
     assert.match(await excludeOf(repo), /^\/\.agent-runner$/m)
 
-    assert.deepEqual(await cleanup(repo), { ok: true, removed: ['.agent-runner/runs', '.agent-runner'], kept: [] })
+    assert.deepEqual(await cleanupRuns(repo), { ok: true, removed: ['.agent-runner/runs', '.agent-runner'], kept: [] })
     assert.equal(await exists(join(repo, '.agent-runner')), false)
     assert.doesNotMatch(await excludeOf(repo), /agent-runner/)
     assert.equal(await outside(repo), before)
 
-    assert.deepEqual(await cleanup(repo), { ok: true, removed: [], kept: [] }, 'a second pass finds nothing')
+    assert.deepEqual(await cleanupRuns(repo), { ok: true, removed: [], kept: [] }, 'a second pass finds nothing')
   } finally {
     await removeRepo(repo)
   }
@@ -56,7 +56,7 @@ test('the settings file is the person\'s and stays, with the directory and the r
     await writeFile(join(repo, '.agent-runner', 'config.yml'), 'personal:\n  memory: off\n')
     await writeFile(join(repo, '.agent-runner', 'notes.txt'), 'mine\n')
 
-    assert.deepEqual(await cleanup(repo), {
+    assert.deepEqual(await cleanupRuns(repo), {
       ok: true,
       removed: ['.agent-runner/runs'],
       kept: [
@@ -78,11 +78,11 @@ test('while a run\'s process is alive nothing is removed', async () => {
   try {
     await ranOnce(repo, 'r1')
     await acquireRunLock(repo, 'r2', { pid: 11, isAlive: () => true })
-    assert.deepEqual(await cleanup(repo, { isAlive: pid => pid === 11 }), { ok: false, reason: 'running', runs: ['r2'] })
+    assert.deepEqual(await cleanupRuns(repo, { isAlive: pid => pid === 11 }), { ok: false, reason: 'running', runs: ['r2'] })
     assert.deepEqual((await readdir(join(repo, '.agent-runner', 'runs'))).sort(), ['r1.stderr', 'r2.lock'])
 
     // The process died: its lock holds nothing.
-    assert.deepEqual(await cleanup(repo, { isAlive: () => false }), { ok: true, removed: ['.agent-runner/runs', '.agent-runner'], kept: [] })
+    assert.deepEqual(await cleanupRuns(repo, { isAlive: () => false }), { ok: true, removed: ['.agent-runner/runs', '.agent-runner'], kept: [] })
   } finally {
     await removeRepo(repo)
   }
@@ -97,7 +97,7 @@ test('files git tracks are never removed', async () => {
     await git(['commit', '-q', '-m', 'track a run file'], repo)
 
     await writeFile(join(repo, '.agent-runner', 'runs', 'gone.stderr'), 'not tracked\n')
-    assert.deepEqual(await cleanup(repo), { ok: true, removed: [], kept: [{ path: '.agent-runner/runs/kept.stderr', reason: 'git tracks it' }] })
+    assert.deepEqual(await cleanupRuns(repo), { ok: true, removed: [], kept: [{ path: '.agent-runner/runs/kept.stderr', reason: 'git tracks it' }] })
     assert.deepEqual(await readdir(join(repo, '.agent-runner', 'runs')), ['kept.stderr'])
     assert.equal(await readFile(join(repo, '.agent-runner', 'runs', 'kept.stderr'), 'utf8'), 'tracked\n')
   } finally {
@@ -153,7 +153,7 @@ test('only the tool\'s own kinds of file go from the runs\' directory: a person\
   try {
     await ranOnce(repo, 'r1')
     await writeFile(join(repo, '.agent-runner', 'runs', 'notes.txt'), 'mine\n')
-    assert.deepEqual(await cleanup(repo), { ok: true, removed: [], kept: [{ path: '.agent-runner/runs/notes.txt', reason: 'not made by agent-runner' }] })
+    assert.deepEqual(await cleanupRuns(repo), { ok: true, removed: [], kept: [{ path: '.agent-runner/runs/notes.txt', reason: 'not made by agent-runner' }] })
     assert.deepEqual(await readdir(join(repo, '.agent-runner', 'runs')), ['notes.txt'])
     assert.match(await excludeOf(repo), /^\/\.agent-runner$/m)
   } finally {
@@ -168,7 +168,7 @@ test('a link in the directory\'s place is followed nowhere: what it points at is
     await mkdir(join(elsewhere, 'runs'))
     await writeFile(join(elsewhere, 'runs', 'r1.stderr'), 'someone else\'s\n')
     await symlink(elsewhere, join(repo, '.agent-runner'))
-    assert.deepEqual(await cleanup(repo), { ok: true, removed: [], kept: [{ path: '.agent-runner', reason: 'not made by agent-runner' }] })
+    assert.deepEqual(await cleanupRuns(repo), { ok: true, removed: [], kept: [{ path: '.agent-runner', reason: 'not made by agent-runner' }] })
     assert.equal(await readFile(join(elsewhere, 'runs', 'r1.stderr'), 'utf8'), 'someone else\'s\n')
   } finally {
     await removeRepo(repo)
@@ -181,7 +181,7 @@ test('the rule hiding the directory is the repository\'s: it stays while another
   try {
     // A project the tool never worked in, with the same rule written by hand.
     await writeFile(join(repo, '.git', 'info', 'exclude'), '/.agent-runner\n')
-    assert.deepEqual(await cleanup(repo), { ok: true, removed: [], kept: [] })
+    assert.deepEqual(await cleanupRuns(repo), { ok: true, removed: [], kept: [] })
     assert.equal(await excludeOf(repo), '/.agent-runner\n')
 
     // A second checkout of the same repository, a project of its own, with the person's settings.
@@ -190,7 +190,7 @@ test('the rule hiding the directory is the repository\'s: it stays while another
     await mkdir(join(other, '.agent-runner'))
     await writeFile(join(other, '.agent-runner', 'config.yml'), 'personal:\n  memory: off\n')
     await ranOnce(repo, 'r1')
-    assert.deepEqual(await cleanup(repo), { ok: true, removed: ['.agent-runner/runs', '.agent-runner'], kept: [] })
+    assert.deepEqual(await cleanupRuns(repo), { ok: true, removed: ['.agent-runner/runs', '.agent-runner'], kept: [] })
     assert.equal(await excludeOf(repo), '/.agent-runner\n', 'the other checkout\'s directory is still hidden')
     assert.equal((await git(['status', '--porcelain'], other)).trim(), '')
   } finally {

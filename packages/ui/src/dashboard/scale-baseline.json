@@ -1,14 +1,14 @@
 {
-  "sessions/dashboard/pages/components/AgentDetails.tsx": {
+  "sessions-ui/dashboard/pages/components/AgentDetails.tsx": {
     "text-muted-foreground/70": 4
   },
-  "sessions/dashboard/pages/components/AgentView.tsx": {
+  "sessions-ui/dashboard/pages/components/AgentView.tsx": {
     "py-2.5": 1
   },
-  "sessions/dashboard/pages/components/prompt-editor/SuggestionList.tsx": {
+  "sessions-ui/dashboard/pages/components/prompt-editor/SuggestionList.tsx": {
     "rounded": 1
   },
-  "sessions/dashboard/pages/components/ui/resizable.tsx": {
+  "sessions-ui/dashboard/pages/components/ui/resizable.tsx": {
     "group-aria-[orientation=horizontal]/handle:h-[3px]": 1
   },
   "ui-renderer-markdown/dashboard/Markdown.tsx": {

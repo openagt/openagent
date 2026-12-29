@@ -1,0 +1,74 @@
+import { cleanupRuns, codingAgents, detachResume, handedDownSettings, modelsOf, pauseRuns, projectFolders, resumePaused, runsAlive, type spawnResume } from '@openagt/sessions'
+import { liftSkillRules, skillLink } from '@openagt/git-branches'
+import { sessionsHome } from '@openagt/local-data'
+import { defineModule, type ProjectCleanup, type ProjectRef } from '@openagt/hooks'
+import type { AppContext, UiPlugin } from '@openagt/ui/plugin'
+import { skillsOf } from '@openagt/skills/plugin'
+import { sweepSessions } from './sessions-sweep.js'
+import { imagesRoute } from './images-route.js'
+import { filesRoute } from './files-route.js'
+import { eventsRoute } from './events-route.js'
+import { agentAttention } from './attention.js'
+import { endInstalls } from './setup.js'
+
+/** What the module works with; the real ones when absent. */
+export interface SessionsUiDeps {
+  /** What starts the process a session it paused for a restart goes on in. */
+  spawnResume?: typeof spawnResume
+}
+
+/**
+ * sessions-ui, the module: what the coding agents need of the person (`attention.ts`), with the installs a press started
+ * ended as the app stops; the sessions with no project swept while the app runs (`sessions-sweep.ts`); and the
+ * images a person's messages go with, served to the page (`images-route.ts`). The runs at work are
+ * paused as the app's service stops, and go on once it is back; an update leaves them at work. A project is not
+ * taken off the list while a run's process is alive there, and one taken off with its files loses
+ * what sessions left in it. A demo scripts the processes its paused runs go on in (`deps`).
+ */
+export function sessionsUiWith({ spawnResume }: SessionsUiDeps = {}) {
+  return defineModule<UiPlugin>({
+    name: 'sessions-ui',
+    ui: {
+      attention: async args => agentAttention(args, await handedDownSettings()),
+      lifecycle: {
+        // Once the app is back, the runs it paused go on; as its service stops, it pauses them.
+        started: app => {
+          sweepSessions(app)
+          // Each agent's models are asked once now, so the first page that names one finds them known: a CLI takes a second to say them.
+          void codingAgents().then(agents => agents.forEach(agent => void modelsOf(agent)), () => {})
+          void runFolders().then(dirs => resumePaused(dirs, { log: console.log, resume: (repo, run) => detachResume(repo, run, spawnResume ? { spawn: spawnResume } : {}) }))
+        },
+        stopping: async how => {
+          endInstalls()
+          if (how?.pause) await pauseRuns(await runFolders())
+        },
+        refuseRemoval: async project => ((await runsAlive(project.dir)).length > 0 ? 'An agent is working in this project. Stop it, then remove the project.' : undefined),
+        projectRemoved: (project, app, { files }) => (files ? removeOwnFiles(project, app) : undefined),
+      },
+      routes: [imagesRoute, filesRoute, eventsRoute],
+    },
+  })
+}
+
+const sessionsUi = sessionsUiWith()
+
+export default sessionsUi
+
+/** Where this computer's runs are: the projects on its list, and the sessions home. */
+async function runFolders(): Promise<string[]> {
+  const projects = await projectFolders(() => handedDownSettings())().catch((): string[] => [])
+  return [...projects, sessionsHome()]
+}
+
+/**
+ * What sessions left in `project`, removed (`cleanupRuns`), and the rules that hid the links of the
+ * skills the runs there got: whichever modules were on for them, every module's. Refused while a
+ * run's process is alive there: nothing is removed.
+ */
+async function removeOwnFiles(project: ProjectRef, app: AppContext): Promise<ProjectCleanup> {
+  const outcome = await cleanupRuns(project.dir)
+  if (!outcome.ok) throw new Error(`a run is still working here (${outcome.runs.join(', ')}): stop it first`)
+  const given = await skillsOf(app.hooks, { project }, { every: true })
+  await liftSkillRules(project.dir, await Promise.all(given.map(skillLink)))
+  return { removed: outcome.removed, kept: outcome.kept }
+}

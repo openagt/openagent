@@ -25,8 +25,10 @@ const DISTRIBUTION: DashboardDistribution = [
   { package: '@openagt/skills-ui' },
   // sessions: the coding agents a run can be on (Claude Code and Codex, the CLIs on this computer),
   // their turns and the run's record, and their accounts with their rotation. This computer's: the
-  // accounts are its person's, and its card and command are in no project.
+  // accounts are its person's.
   { package: '@openagt/sessions', for: 'computer' },
+  // sessions-ui: the pages of sessions, what is at work, and the agents' accounts, limits and updates.
+  { package: '@openagt/sessions-ui', for: 'computer' },
   // The Changes and Files panes.
   { package: '@openagt/ui-pane-changes' },
   { package: '@openagt/ui-pane-files' },

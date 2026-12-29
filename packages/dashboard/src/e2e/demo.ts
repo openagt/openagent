@@ -206,7 +206,7 @@ export async function startDemo(options: DemoOptions = {}): Promise<Demo> {
     const projects = await call<Array<{ id: string }>>('onProjects').catch(() => [])
     for (const { id: project } of projects) {
       const working = (await call<ModuleAgent[]>('onModuleAgents', project).catch(() => [])).filter(agent => agent.status === 'running')
-      for (const agent of working) await callPart('@openagt/sessions', 'stop', project, { agentId: agent.id }).catch(() => {})
+      for (const agent of working) await callPart('@openagt/sessions-ui', 'stop', project, { agentId: agent.id }).catch(() => {})
       const deadline = Date.now() + 10_000
       while (Date.now() < deadline) {
         const still = (await call<ModuleAgent[]>('onModuleAgents', project).catch(() => [])).some(agent => agent.status === 'running')
@@ -244,7 +244,7 @@ export async function startDemo(options: DemoOptions = {}): Promise<Demo> {
     }
     if (options.seed) {
       for (const { prompt, until } of SEEDED) {
-        const started = await callPart<{ ok: true; agentId: string }>('@openagt/sessions', 'start', id, { prompt, options: { 'git-branches': { worksIn: 'branch' } } })
+        const started = await callPart<{ ok: true; agentId: string }>('@openagt/sessions-ui', 'start', id, { prompt, options: { 'git-branches': { worksIn: 'branch' } } })
         if (!started.ok) throw new Error(`could not start "${prompt}": ${started.error}`)
         await waitAgent(started.agentId, until)
       }

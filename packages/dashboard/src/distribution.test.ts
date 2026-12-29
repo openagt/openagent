@@ -18,6 +18,7 @@ test("the distribution's modules load from its own install, and sessions gives C
     'github',
     'github-ui',
     'sessions',
+    'sessions-ui',
     'safe',
     'notifications-command',
     'notifications-browser',

@@ -66,7 +66,7 @@ export interface Dashboard {
 
 /**
  * Start the localhost dashboard: a tiny `node:http` server that serves the built SPA (#405) and
- * mounts its RPC surface at `/_rpc`. It knows nothing of a session's events: `@openagt/sessions`
+ * mounts its RPC surface at `/_rpc`. It knows nothing of a session's events: `@openagt/sessions-ui`
  * streams them, by a route of its own. The RPCs run in the
  * daemon's own process, so `sendStartedAgain` calls the daemon's own closure through
  * {@link DashboardOptions.context}.
