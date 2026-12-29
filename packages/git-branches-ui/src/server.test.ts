@@ -6,11 +6,11 @@ import { mkdtemp, readFile, realpath, rm, stat, writeFile } from 'node:fs/promis
 import { hostname, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { START_FROM, agentBranchName, addWorktree } from '@openagt/git-branches'
+import { fakePlugins } from '@openagt/plugins/testing'
 import { rpcHost } from '@openagt/ui/testing'
 import { runSummary } from '@openagt/sessions/testing'
 import type { RunStatus, RunSummary } from '@openagt/sessions'
-import { standInAccounts } from '@openagt/github/testing'
-import type { PushedAs } from '@openagt/github'
+import type { GitBranchesPlugin, PushedAs } from '@openagt/git-branches/plugin'
 import { checkout, commit, committing, discard, handoff, merge, pickStart, push, removeCheckout, setAside, startBranches, startedFrom, startPlaces, worktree } from './server.js'
 
 // What the launcher's start menu reads and saves, against real repositories.
@@ -323,7 +323,7 @@ test("what a run's branch holds, off its record: its commits and files from wher
   }
 })
 
-test("Publish branch goes where OpenAgent's GitHub account pushes it, as its Open PR does (an account's fork), with its refusal; for an origin that is not on GitHub, to origin", async () => {
+test("Publish branch goes where the module answering for origin's git host pushes it, as its Open PR does (an account's fork), with its refusal; with none answering, to origin", async () => {
   const dir = await folder('git-branches-push-')
   const origin = await folder('git-branches-push-origin-')
   try {
@@ -333,20 +333,19 @@ test("Publish branch goes where OpenAgent's GitHub account pushes it, as its Ope
     git(dir, 'remote', 'add', 'origin', origin)
     git(dir, 'branch', 'agent-x')
     const asked: string[] = []
-    const pressed = (answer: PushedAs | undefined) => {
-      standInAccounts({ push: async (at, branch) => (asked.push(`${at} ${branch}`), answer) })
-      return push(
+    const pressed = (answer: PushedAs | undefined) =>
+      push(
         rpcHost({
           root: dir,
           runs: async () => [runSummary({ branch: 'agent-x' })],
+          plugins: fakePlugins<GitBranchesPlugin>({ 'git-branches': { accounts: { push: async (at, branch) => (asked.push(`${at} ${branch}`), answer) } } }),
         }),
         { agentId: 'r1' },
       )
-    }
     const onOrigin = () => git(origin, 'for-each-ref', '--format=%(refname:short)', 'refs/heads').trim()
     assert.deepEqual(await pressed({ ok: true, fork: 'brillout-agent/vike' }), { ok: true, said: 'Pushed to brillout-agent/vike.' })
     assert.deepEqual(asked, [`${dir} agent-x`])
-    assert.equal(onOrigin(), '', 'pushed as the account, not to origin')
+    assert.equal(onOrigin(), '', 'pushed by the module, not to origin')
     const refused = 'your GitHub account cannot write to vikejs/vike, and its fork could not be made ready: HTTP 403'
     assert.deepEqual(await pressed({ ok: false, error: refused }), { ok: false, error: `Could not push the branch: ${refused}` })
     assert.equal(onOrigin(), '')

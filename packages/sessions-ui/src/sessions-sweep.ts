@@ -16,14 +16,14 @@ import { machineBooted, sweep, projectFolders } from '@openagt/sessions'
 const SWEEP_EVERY_MS = 60_000
 
 /** Sweep the sessions home now and every minute after, and the scratch folders waiting to go, until the app stops (`ui.lifecycle`'s `started`). */
-export function sweepSessions(app: Pick<AppContext, 'signal' | 'settings'>, log: (line: string) => void = console.log): void {
+export function sweepSessions(app: Pick<AppContext, 'signal' | 'settings' | 'plugins'>, log: (line: string) => void = console.log): void {
   const home = sessionsHome()
   // A session's record goes to the projects it has copies of too, as its own process writes it.
   const logs = { projects: projectFolders(app.settings) }
   let sweeping: Promise<unknown> = Promise.resolve()
   const once = (): void => {
     sweeping = sweeping
-      .then(() => sweep(home, { host: hostname(), isAlive: isPidAlive, bootedAt: machineBooted(), log, logs }))
+      .then(() => sweep(home, { plugins: app.plugins, host: hostname(), isAlive: isPidAlive, bootedAt: machineBooted(), log, logs }))
       .catch((err: unknown) => log(`[openagent] the sessions home could not be swept: ${errorMessage(err)}`))
       .then(() => dropLeftScratches(home))
       .catch((err: unknown) => log(`[openagent] the scratch folders left in use could not be swept: ${errorMessage(err)}`))

@@ -1,5 +1,4 @@
-import { gitAccounts } from '@openagt/github'
-import { originGit, originMainRefreshing, OWN_SKILL } from '@openagt/git-branches'
+import { gitAccountsOf, originGit, originMainRefreshing, OWN_SKILL } from '@openagt/git-branches'
 import { nodeGitRunner } from '@openagt/git'
 import { isSkillName, parseSkillAddress, INSTALLED_SKILLS, installedIn, installSkill as install, removeSkill as remove, switchSkill as switchOn, updateSkill as update, projectSkillNames, skillsOn, startBranch, readProjectSkills, type Installed, type InstalledSkill, type ProjectInstalledSkill, type Updated } from '@openagt/skills'
 import type { ModuleDefinition } from '@openagt/plugins'
@@ -55,7 +54,7 @@ export interface SkillChoices {
  * (`originMainRefreshing`): a switch between sessions waits on no network for it.
  */
 async function launcherMain(host: RpcHost): Promise<string | undefined> {
-  const origin = await originGit(host.root, gitAccounts.git)
+  const origin = await originGit(host.root, gitAccountsOf(host.plugins).git)
   const ref = await originMainRefreshing(host.root, { origin })
   return ref === undefined ? undefined : `refs/remotes/${ref}`
 }
@@ -113,7 +112,7 @@ async function reservedNames(host: RpcHost): Promise<string[]> {
 /** Git as it reaches `address`'s repository: with the computer's account there when it has one, and never asking a person for a password. */
 async function gitFor(host: RpcHost, address: string) {
   const repo = parseSkillAddress(address)?.repo
-  const access = repo !== undefined ? await gitAccounts.git(repo) : undefined
+  const access = repo !== undefined ? await gitAccountsOf(host.plugins).git(repo) : undefined
   return nodeGitRunner({ ...access?.env, GIT_TERMINAL_PROMPT: '0' })
 }
 

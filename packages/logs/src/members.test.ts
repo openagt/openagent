@@ -1,7 +1,7 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import type { GitHubPerson } from '@openagt/github'
+import type { HostPerson } from '@openagt/git-branches/plugin'
 import type { ProjectRef } from '@openagt/plugins'
 import type { RunSummary } from '@openagt/sessions'
 import type { Team } from '@openagt/team'
@@ -70,7 +70,7 @@ test('counted: the sessions of the days and the projects asked for, those with n
 
 test("sessions kept under a member's own email, from before Team mode, are theirs when their project's git host knows the account; only such emails are asked of it", async () => {
   const asked: [string, readonly string[]][] = []
-  const people = async (dir: string, emails: readonly string[]): Promise<GitHubPerson[]> => {
+  const people = async (dir: string, emails: readonly string[]): Promise<HostPerson[]> => {
     asked.push([dir, emails])
     if (dir === BLOG.dir) throw new Error('offline')
     return [{ email: 'S@averotech.com', login: 'Suleimansh' }]

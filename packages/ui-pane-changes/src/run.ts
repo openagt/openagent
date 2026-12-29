@@ -5,7 +5,7 @@ import { changedNothing } from '@openagt/git-branches'
 import { sessionsHome } from '@openagt/local-data'
 import { worksInFolder } from '@openagt/git-branches/browser'
 import { nodeGitRunner, originDefaultBranch, type GitRunner } from '@openagt/git'
-import { gitAccounts, type MergeLookup } from '@openagt/github'
+import { gitAccountsOf, type MergeLookup } from '@openagt/git-branches/plugin'
 import type { RpcHost } from '@openagt/ui/rpc'
 import { readFileStatuses, type FileGitStatus } from './status.js'
 import { safeRepoPath } from '@openagt/ui/checkout-file'
@@ -180,7 +180,7 @@ export async function resolveAgentWork(host: Pick<RpcHost, 'root' | 'runs' | 'pl
   if (!run) return starting(ask, root, git, undefined)
   const branch = run.branch
 
-  const lookup: MergeLookup | undefined = run.pr && branch !== undefined ? await gitAccounts.mergeCommit(root, branch, run.pr.number).catch((): MergeLookup => ({ pending: false })) : undefined
+  const lookup: MergeLookup | undefined = run.pr && branch !== undefined ? await gitAccountsOf(host.plugins).mergeCommit(root, branch, run.pr.number).catch((): MergeLookup => ({ pending: false })) : undefined
   let onBranch: AgentWorkAt | undefined
   if (branch !== undefined) {
     for (const ref of [`refs/heads/${branch}`, `refs/remotes/origin/${branch}`]) {

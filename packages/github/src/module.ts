@@ -1,16 +1,70 @@
+import { homedir } from 'node:os'
+import type { GitAccess, GitBranchesPlugin, RunAccount } from '@openagt/git-branches/plugin'
+import { callerNow } from '@openagt/team'
+import { remoteHostOf, nodeGitRunner } from '@openagt/git'
 import { defineModule, type ModuleDefinition } from '@openagt/plugins'
 import type { SkillsPlugin } from '@openagt/skills/plugin'
-import { isOnGithub, type GithubRunDeps } from './in-run.js'
+import { mergeLookup } from './pulls.js'
+import { HOST, accountLogins, accountsRoot, readFacts, runEnv } from './accounts.js'
+import { teamLogin } from './team.js'
+import { nodeGhRunner } from './gh.js'
+import { isOnGithub, pushTargetAs, type GithubRunDeps } from './in-run.js'
+import { cliAnswer, hostAccounts } from './host-accounts.js'
+import { keptPeople, type GitHubPerson } from './people.js'
+import { pushAsAccount } from './publish.js'
+import { accountNamed, tokenOf } from './working-account.js'
 
 /**
- * github, the module (#2394): its skill, with the command it teaches, is in every run of a project
- * on GitHub: its text says the project's pull requests are there, which is wrong anywhere else.
- * What a run does on GitHub is `in-run.ts`'s, which sessions calls; OpenAgent's accounts there,
- * outside a run, are `git-accounts.ts`'s.
+ * github, the module (#2394): its accounts outside a run (`GitBranchesPlugin`): the one git work goes
+ * as on GitHub (a push or a fetch a person's press makes), where a person's push goes (its fork, for
+ * an account that cannot write to the project), whether a run could work as one before it starts,
+ * and the people GitHub knows behind a project's commit emails. Its skill, with the command it
+ * teaches, is in every run of a project on GitHub: its text says the project's pull requests are
+ * there, which is wrong anywhere else. What a run does on GitHub is `in-run.ts`'s, which sessions calls.
  */
-export function githubModule({ onGithub = isOnGithub }: Pick<GithubRunDeps, 'onGithub'> = {}): ModuleDefinition & SkillsPlugin {
-  return defineModule<SkillsPlugin>({
+
+/** What the module works with; the real one when absent. */
+export interface GithubDeps extends Pick<GithubRunDeps, 'onGithub' | 'pushTarget'> {
+  /** How git outside a run reaches a repository on GitHub: as the account runs use; none when OpenAgent has none. */
+  reach?: () => Promise<GitAccess | undefined>
+  /** What a run, its git and gh asked in `dir`, gets to work as OpenAgent's account `login`, else the one runs use; in words why not. */
+  runAs?: (dir: string, login: string | undefined) => Promise<RunAccount | { ok: false; error: string }>
+  /** The GitHub accounts behind these commit emails of the repository at `dir`. */
+  people?: (dir: string, emails: readonly string[]) => Promise<GitHubPerson[]>
+}
+
+/** The GitHub accounts behind a repository's commit emails, kept a day: `github people` in this process. */
+const githubPeople = keptPeople(async (dir, emails) => {
+  const said = await cliAnswer(['people', ...emails], dir)
+  if (!said.ok) throw new Error(said.error)
+  return said.output as GitHubPerson[]
+})
+
+export function githubModule(deps: GithubDeps = {}): ModuleDefinition & GitBranchesPlugin & SkillsPlugin {
+  const onGithub = deps.onGithub ?? isOnGithub
+  const forkFor = deps.pushTarget ?? pushTargetAs
+  const reach = deps.reach ?? runsAccountAccess
+  const runAs = deps.runAs ?? accountEnv
+  const people = deps.people ?? githubPeople
+  return defineModule<GitBranchesPlugin & SkillsPlugin>({
     name: 'github',
+    'git-branches': {
+      accounts: {
+        git: async remote => (remoteHostOf(remote) === HOST ? reach() : undefined),
+        hosts: hostAccounts,
+        mergeCommit: async (dir, branch, number) => ((await onGithub(dir)) ? mergeLookup(dir, branch, number) : undefined),
+        // A session with no project is asked in the person's home folder: its folder is on no host, and the sessions home is not made before its first session.
+        runAs: async (dir, login) => (dir === undefined ? runAs(homedir(), login) : (await onGithub(dir)) ? runAs(dir, login) : undefined),
+        people: async (dir, emails) => ((await onGithub(dir)) ? people(dir, emails) : undefined),
+        // A person's Publish branch: where Open PR pushes, the account's fork where it cannot write to the project (publish.ts).
+        push: async (dir, branch) => {
+          if (!(await onGithub(dir))) return undefined
+          const access = await reach()
+          if (!access) return { ok: false, error: 'OpenAgent has no account to push this branch as: add one in Settings › Accounts.' }
+          return pushAsAccount(dir, branch, nodeGitRunner(access.env), cwd => forkFor(cwd, access.env))
+        },
+      },
+    },
     skills: {
       // A session with no project too: it works on GitHub in its copies of repos (its pull requests, their comments) as a project's session does in its checkout.
       runSkills: async ({ project }) => (!project || (await onGithub(project.dir)) ? [{ name: 'github', dir: new URL('../', import.meta.url), command: 'github' }] : []),
@@ -19,3 +73,31 @@ export function githubModule({ onGithub = isOnGithub }: Pick<GithubRunDeps, 'onG
 }
 
 export default githubModule()
+
+/** What `github env` gives a run in `dir` to work as `login`, else as the account runs use: in this process, as an agent would run it. */
+async function accountEnv(dir: string, login: string | undefined): Promise<RunAccount | { ok: false; error: string }> {
+  const said = await cliAnswer(['env', ...(login !== undefined ? ['--user', login] : [])], dir)
+  if (!said.ok) return said
+  const { env, login: named } = (said.output ?? {}) as { env?: Record<string, string>; login?: string }
+  return { ok: true, login: named ?? '', env: env ?? {} }
+}
+
+/**
+ * git's way to GitHub as the account runs use, for git work outside a run: its token, never the
+ * person's own login; no commit is made with it, so no name on commits. None when OpenAgent has no
+ * account there, or its token cannot be read: the work is then refused by git, not done as someone else.
+ */
+async function runsAccountAccess(): Promise<GitAccess | undefined> {
+  const gh = nodeGhRunner()
+  const home = homedir()
+  // On a machine shared by a team, git reaches GitHub as an account of the person's, or a shared one; with none, as nobody: public repositories only.
+  const caller = callerNow()
+  const login = caller ? teamLogin(caller, undefined, accountLogins(accountsRoot(process.env))) : undefined
+  if (caller && login === undefined) return undefined
+  try {
+    const account = await accountNamed(login, home, gh, process.env)
+    return { env: runEnv(await tokenOf(account.login, account.dir, home, gh), account.dir, readFacts(account.dir), process.env) }
+  } catch {
+    return undefined
+  }
+}

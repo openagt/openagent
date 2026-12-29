@@ -1,4 +1,4 @@
-import type { GitHubPerson } from '@openagt/github'
+import type { HostPerson } from '@openagt/git-branches/plugin'
 import { noreplyEmail, sameLogin, teammateOf, type Team } from '@openagt/team'
 import { sessionsOf, type SessionsDeps } from './sessions.js'
 
@@ -29,7 +29,7 @@ export interface Member {
 export interface MembersDeps extends SessionsDeps {
   team: () => Promise<Team>
   /** The people behind the emails sessions are kept under, as the git host of the project at `dir` knows them. */
-  people: (dir: string, emails: readonly string[]) => Promise<GitHubPerson[]>
+  people: (dir: string, emails: readonly string[]) => Promise<HostPerson[]>
 }
 
 /**
@@ -51,7 +51,7 @@ export async function teamMembers(projectIds: readonly string[], since: number, 
   for (const { project, session } of sessions) {
     if (project && !loginOf.has(session.person!.toLowerCase())) unknown.set(project.dir, (unknown.get(project.dir) ?? new Set()).add(session.person!))
   }
-  const known = await Promise.all([...unknown].map(([dir, emails]) => deps.people(dir, [...emails]).catch((): GitHubPerson[] => [])))
+  const known = await Promise.all([...unknown].map(([dir, emails]) => deps.people(dir, [...emails]).catch((): HostPerson[] => [])))
   for (const { email, login } of known.flat()) loginOf.set(email.toLowerCase(), login)
 
   return people

@@ -3,7 +3,7 @@ import { lstat, mkdir, mkdtemp, rename, rm } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { basename, join } from 'node:path'
 import { repositoryAddress, spellingOfRemote, typedRepository } from '@openagt/git'
-import type { GitAccess } from '@openagt/git-branches'
+import type { GitAccess } from '@openagt/git-branches/plugin'
 
 /**
  * A project added by its repository's address, for a computer that does not have its folder: a
@@ -13,8 +13,8 @@ import type { GitAccess } from '@openagt/git-branches'
  * already, its owner goes before its name (`~/projects/openagt-skills`, #3080). Nothing is asked
  * about where: the page says where it went.
  *
- * git clones as one of OpenAgent's accounts at the repository's host (`access`, the account runs
- * use there), never with the
+ * git clones as one of OpenAgent's accounts at the repository's host (`access`, the account a
+ * module gives through `GitBranchesPlugin`), never with the
  * person's own logins: their credential helpers are dropped, and an SSH address, which would use
  * their own key, is refused unless the account's settings take it over the web. With no account
  * there, only a public repository can be cloned. git is never let ask a person for a login: a
