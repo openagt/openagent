@@ -10,7 +10,6 @@ export type * from '../../src/dashboard-rpc/reads.js'
 // These used to be re-export shims whose only job was pinning Telefunc's baked RPC keys to this
 // file's path; the transport addresses calls by name now, so the path carries no meaning.
 
-export const onRun = rpc<typeof impl.onRun>('onRun')
 export const onModuleAgents = rpc<typeof impl.onModuleAgents>('onModuleAgents')
 export const onOverview = rpc<typeof impl.onOverview>('onOverview')
 export const onWaiting = rpc<typeof impl.onWaiting>('onWaiting')

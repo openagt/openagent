@@ -16,7 +16,6 @@ import type { RpcComputerHost, RpcHost } from './rpc.js'
 
 export { createApp } from './app.js'
 export type { ModuleAgent } from './dashboard/module-agents.js'
-export type { AgentMeta, AgentStatus } from './store/index.js'
 
 /** The dashboard's calls, by name, as its page makes them: each of the page's own, and `callModule`, a function of a module's server part. */
 export type DashboardCalls = { readonly [K in keyof typeof RPCS]: RpcCall<(typeof RPCS)[K]> } & { callModule: RpcCall<typeof callModule> }

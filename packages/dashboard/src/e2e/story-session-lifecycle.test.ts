@@ -236,7 +236,7 @@ test("two sessions in the project's folder: beside the person's uncommitted chan
     assert.equal(await readFile(join(project.cwd, 'mine.txt'), 'utf8'), 'not committed\n')
     const left = await branchesRead<{ inFolder?: true; pendingFiles?: string[] }>(rpc, project.id, 'handoff', edits)
     assert.deepEqual([left.inFolder, left.pendingFiles], [true, ['README.md']], "the session's change, not the person's")
-    assert.equal((await rpc.onRun(project.id, edits))?.branch, undefined, 'its record names no branch')
+    assert.equal((await world.run(project, edits))?.branch, undefined, 'its record names no branch')
 
     await release(project, held)
     await world.waitAgent(project, held, 'done')

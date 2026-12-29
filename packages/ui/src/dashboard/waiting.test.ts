@@ -3,14 +3,13 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { createPlugins, defineModule } from '@openagt/plugins'
 import { fakeSessions } from '@openagt/sessions/testing'
-import { sessionsOf, type RunQuestion, type RunSummary } from '@openagt/sessions'
+import { sessionsOf, type AgentMeta, type RunQuestion, type RunSummary } from '@openagt/sessions'
 import { sessionsWith } from '@openagt/sessions/module'
 import { memoryStore } from '@openagt/local-data/testing'
 import { createApp, type App } from '../app.js'
 import type { AttentionItem, UiPlugin, WaitingRun } from '../plugin.js'
 import { buildWaiting, waitingKey, type Waiting, type WaitingDeps } from './waiting.js'
 import type { ProjectSummary } from './projects.js'
-import type { AgentMeta } from '../store/index.js'
 
 const project = (id: string, path: string): ProjectSummary => ({ id, path, addedAt: '2026-01-01T00:00:00.000Z', name: id })
 

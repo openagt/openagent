@@ -1,7 +1,7 @@
 import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import type { AgentMeta } from '../store/index.js'
+import type { AgentMeta } from '@openagt/sessions'
 import { RunsWatch } from './runs-watch.js'
 import { FRESH_WAIT_MS, forgetKept, keptRead } from './kept-reads.js'
 

@@ -18,7 +18,7 @@ vi.mock('../../ui/dashboard/lib/preferences.js', async original => ({ ...(await 
 const LOGO = '<svg viewBox="0 0 1 1"><path d="M0 0h1v1z"/></svg>'
 const namesRuns = vi.hoisted(() => ({ current: true }))
 const removeSession = vi.hoisted(() => vi.fn(async () => ({ ok: true as const })))
-vi.mock('../../sessions-ui/dashboard/parts/server.js', () => ({ projectSessions: { remove: removeSession, log, menuFacts }, sessionsServer: {
+vi.mock('../../sessions-ui/dashboard/parts/server.js', () => ({ projectSessions: { remove: removeSession, session: async () => null, log, menuFacts }, sessionsServer: {
   agents: async () => [
     { id: 'claude-code', label: 'Claude Code', logo: LOGO, models: { models: [{ id: 'opus', name: 'Opus 5.5' }] } },
     { id: 'codex', label: 'Codex', logo: LOGO, models: { models: [] } },

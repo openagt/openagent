@@ -4,7 +4,7 @@ import { projectNameOf, repositoryAddress } from '@openagt/git'
 import { sessionsHome } from '@openagt/local-data'
 import { listProjects } from '../distribution-app.js'
 import { nodeFs } from '../node-fs.js'
-import type { AgentMeta } from '../store/index.js'
+import type { AgentMeta } from '@openagt/sessions'
 import type { ProjectError, ProjectNote } from '../project-state.js'
 import { SESSIONS_ID } from '../project-address.js'
 

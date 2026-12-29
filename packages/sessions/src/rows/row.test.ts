@@ -1,8 +1,8 @@
 import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import type { RunSummary } from '@openagt/sessions'
-import { metaOf, readRun, readRuns } from './runs.js'
+import type { RunSummary } from '../run-summary.js'
+import { metaOf, readRow, readRows } from './row.js'
 
 const summary = (id: string, over: Partial<RunSummary> = {}): RunSummary => ({ id, status: 'done', startedAt: '2026-07-04T00:00:00.000Z', prompt: 'fix it', ...over })
 
@@ -65,11 +65,11 @@ test('a run as its sessions say it, in the page shape: where its work is and its
 test("a project's runs are read as the sessions list them, one of them by its id; none where they cannot be read", async () => {
   const runs = [summary('2026-07-04T00-00-02-000Z'), summary('2026-07-04T00-00-01-000Z', { prompt: 'first' })]
   const sessions = { list: async (_project: unknown, wanted: { ids?: readonly string[] } = {}) => runs.filter(run => !wanted.ids || wanted.ids.includes(run.id)) }
-  assert.deepEqual((await readRuns(sessions, undefined)).map(run => [run.id, run.intent]), [
+  assert.deepEqual((await readRows(sessions, undefined)).map(run => [run.id, run.intent]), [
     ['2026-07-04T00-00-02-000Z', 'fix it'],
     ['2026-07-04T00-00-01-000Z', 'first'],
   ])
-  assert.equal((await readRun(sessions, undefined, '2026-07-04T00-00-01-000Z'))?.intent, 'first')
-  assert.equal(await readRun(sessions, undefined, 'gone'), undefined)
-  assert.deepEqual(await readRuns({ list: async () => Promise.reject(new Error('the disk is gone')) }, undefined), [])
+  assert.equal((await readRow(sessions, undefined, '2026-07-04T00-00-01-000Z'))?.intent, 'first')
+  assert.equal(await readRow(sessions, undefined, 'gone'), undefined)
+  assert.deepEqual(await readRows({ list: async () => Promise.reject(new Error('the disk is gone')) }, undefined), [])
 })

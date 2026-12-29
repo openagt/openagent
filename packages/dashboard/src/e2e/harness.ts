@@ -8,11 +8,11 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { DISTRIBUTION_ENV, loadHandedDown } from '@openagt/plugins'
-import { type RunEvent, type LogWindow, findRun } from '@openagt/sessions'
+import { type AgentMeta, type AgentStatus, type RunEvent, type LogWindow, findRun } from '@openagt/sessions'
 import { projectId } from '@openagt/projects'
 import type { Done, SessionStart, SessionStarted } from '@openagt/sessions-ui/server'
 import { worktreePath } from '@openagt/git-branches'
-import { dashboardCalls, type AgentMeta, type AgentStatus, type DashboardCalls } from '@openagt/ui/testing'
+import { dashboardCalls, type DashboardCalls } from '@openagt/ui/testing'
 import { FIXTURE_PLUGINS, makeFixtureRepo } from './fixture.js'
 import { scriptedSessions, STARTS_FILE_ENV, type HostCall } from './fake-runs.js'
 
@@ -63,7 +63,9 @@ export interface StoryWorld {
   addProject(files?: Record<string, string>): Promise<StoryProject>
   /** Start an agent through the same function the launcher calls (sessions' `start`), on a branch of its own unless `picks` say it works in the project's folder; returns the agent id. */
   startAgent(project: StoryProject, prompt: string, picks?: Omit<SessionStart, 'prompt'>): Promise<string>
-  /** Poll `onRun` until the agent reports one of `until`, failing after `timeoutMs`. */
+  /** A session as its page shows it; none for one that is not there. */
+  run(project: StoryProject, agentId: string): Promise<AgentMeta | undefined>
+  /** Poll {@link run} until the agent reports one of `until`, failing after `timeoutMs`. */
   waitAgent(project: StoryProject, agentId: string, until: AgentStatus | AgentStatus[], timeoutMs?: number): Promise<AgentMeta>
   /**
    * Wait until the run's tool has reclaimed the run's checkout. A run's card says `done` before
@@ -165,12 +167,18 @@ export async function makeWorld(): Promise<StoryWorld> {
       return result.agentId
     },
 
+    async run(project, agentId) {
+      const read = await world.sessions<AgentMeta | null>(project.id, 'session', { agentId })
+      if (read && 'error' in read) throw new Error(`run ${agentId} was not read: ${read.error}`)
+      return read ?? undefined
+    },
+
     async waitAgent(project, agentId, until, timeoutMs = 30_000) {
       const wanted = Array.isArray(until) ? until : [until]
       let last: AgentMeta | undefined
       return waitFor(
         async () => {
-          last = (await rpc.onRun(project.id, agentId)) ?? undefined
+          last = await world.run(project, agentId)
           return last && wanted.includes(last.status) ? last : undefined
         },
         `run ${agentId} to be ${wanted.join('/')} (last seen: ${JSON.stringify(last?.status)})`,
@@ -227,7 +235,7 @@ export async function makeWorld(): Promise<StoryWorld> {
       // A run is its own process and outlives the story: one still working is stopped the way
       // the Stop button stops it, and waited out, so no git of its own runs under the `rm` below.
       for (const { project, agentId } of started) {
-        const working = async () => (await rpc.onRun(project.id, agentId))?.status === 'running'
+        const working = async () => (await world.run(project, agentId))?.status === 'running'
         if (!(await working())) continue
         await world.sessions(project.id, 'stop', { agentId })
         await waitFor(

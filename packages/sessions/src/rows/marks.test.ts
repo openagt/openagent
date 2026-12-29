@@ -1,8 +1,8 @@
 import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { markOtherHost, withPrStates } from './run-rows.js'
-import type { AgentMeta } from '../store/index.js'
+import { markOtherHost, withPrStates } from './marks.js'
+import type { AgentMeta } from './row.js'
 
 test('a run another computer\'s daemon started is handed to the dashboard as from another computer (#1648)', () => {
   const run = (host?: string): AgentMeta => ({ status: 'done', id: 'r', startedAt: '', updatedAt: '', ...(host ? { host } : {}) }) as AgentMeta

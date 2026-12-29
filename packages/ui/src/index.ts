@@ -15,7 +15,7 @@
 
 export type { Preferences } from './registry.js'
 export type { Attention } from './app.js'
-export type { AgentMeta, AgentStatus } from './store/runs.js'
+export type { AgentMeta, AgentStatus } from '@openagt/sessions'
 export type { Activity } from './dashboard/activity.js'
 export type { DashboardData } from './dashboard/dashboard.js'
 export type { Waiting } from './dashboard/waiting.js'

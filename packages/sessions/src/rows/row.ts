@@ -1,12 +1,13 @@
 import type { ProjectRef } from '@openagt/plugins'
-import type { PullRequestCheck } from '@openagt/sessions'
-import type { LocalSessions, RunOptions, RunSummary, RunsWanted } from '@openagt/sessions'
+import type { LocalSessions } from '../engine/host.js'
+import type { PullRequestCheck } from '../pull-request.js'
+import type { RunOptions } from '../run-options.js'
+import type { RunSummary, RunsWanted } from '../run-summary.js'
 
 /**
- * The runs, as the shell reads them (#2394, decision 14): this computer's sessions say them
- * (`@openagt/sessions`), and the shell reads no run's files itself. A run here is the shell's page shape,
- * {@link AgentMeta}, made from what they say ({@link metaOf}); what a module adds to a run's row (how
- * its pull request stands, the work it left on this machine) is that module's read, marked on it beside.
+ * A session as the dashboard's lists and pages show it, {@link AgentMeta}: made from what this computer's sessions
+ * say of it ({@link metaOf}). What a module adds to its row (how its pull request stands) is marked on it
+ * beside (`marks.ts`).
  */
 
 /** How a run stands, as the pages say it. */
@@ -50,7 +51,7 @@ export interface AgentMeta {
   options?: RunOptions
   /**
    * A session with no project: the projects it is listed under, each one it has a copy of
-   * (`dashboard/projects-under.ts`). Its row opens on its own page, the sessions'.
+   * (`projects-under.ts`). Its row opens on its own page, the sessions'.
    */
   under?: { id: string; name: string }[]
   /** The folder the run's agent works or worked in. */
@@ -100,7 +101,7 @@ export interface AgentMeta {
 /** The origin's name a published branch it started from is kept under, which a page names the branch without. */
 const ON_ORIGIN = 'origin/'
 
-/** A run as its sessions say it, in the shell's page shape. */
+/** A run as its sessions say it, in the shape of a row. */
 export function metaOf(run: RunSummary): AgentMeta {
   const base = run.base
   return {
@@ -139,11 +140,11 @@ export function metaOf(run: RunSummary): AgentMeta {
 }
 
 /** A project's runs, or the sessions with no project, newest first, one row per run; none where they cannot be read. */
-export async function readRuns(sessions: Pick<LocalSessions, 'list'>, project: ProjectRef | undefined, wanted: RunsWanted = {}): Promise<AgentMeta[]> {
+export async function readRows(sessions: Pick<LocalSessions, 'list'>, project: ProjectRef | undefined, wanted: RunsWanted = {}): Promise<AgentMeta[]> {
   return (await sessions.list(project, wanted).catch((): RunSummary[] => [])).map(metaOf)
 }
 
 /** One run; none when it is not there. */
-export async function readRun(sessions: Pick<LocalSessions, 'list'>, project: ProjectRef | undefined, id: string): Promise<AgentMeta | undefined> {
-  return (await readRuns(sessions, project, { ids: [id] }))[0]
+export async function readRow(sessions: Pick<LocalSessions, 'list'>, project: ProjectRef | undefined, id: string): Promise<AgentMeta | undefined> {
+  return (await readRows(sessions, project, { ids: [id] }))[0]
 }

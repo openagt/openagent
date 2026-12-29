@@ -2,13 +2,12 @@ import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { projectsUnder, withProjectsUnder } from './projects-under.js'
-import { moduleAgentOf } from './module-agents.js'
 
 // The projects a session with no project is listed under: each one it has a copy of.
 
 const projects = [
-  { id: 'shop-1', name: 'shop', path: '/w/shop' },
-  { id: 'blog-1', name: 'blog', path: '/w/blog' },
+  { id: 'shop-1', name: 'shop', dir: '/w/shop' },
+  { id: 'blog-1', name: 'blog', dir: '/w/blog' },
 ]
 
 test("a session is under each project it has a copy of, found by the folder the copy was made from; a repo that is no project of the person's counts for none", () => {
@@ -23,7 +22,4 @@ test("a session is under each project it has a copy of, found by the folder the 
   )
   assert.deepEqual(listed?.under, [{ id: 'blog-1', name: 'blog' }])
   assert.equal(alone?.under, undefined)
-  // A module that lists it under the project opens it as the sessions'.
-  assert.equal(moduleAgentOf(listed!).in, 'session')
-  assert.equal(moduleAgentOf(alone!).in, undefined)
 })
