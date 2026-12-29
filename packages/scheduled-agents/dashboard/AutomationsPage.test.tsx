@@ -336,7 +336,7 @@ describe('the Automations page: its rows', () => {
     // The next visit, after a reload: the read does not answer yet.
     let answer: (result: ModuleCommandResult) => void = () => {}
     const call = vi.fn(() => new Promise<ModuleCommandResult>(resolve => (answer = resolve)))
-    show(fakeHost('@openagt/scheduled-agents-ui', { call }))
+    show(fakeHost('@openagt/scheduled-agents', { call }))
     expect(screen.getByRole('listitem', { name: '/work-queue' })).toBeTruthy()
     expect(screen.queryByText('Loading…')).toBeNull()
     answer({ ok: true, output: STATUS })
@@ -373,7 +373,7 @@ describe('the Automations page: its rows', () => {
   test("a row's switch moves at the press and is held while it saves; one the command refused goes back, with why", async () => {
     let answer: (result: ModuleCommandResult) => void = () => {}
     const runCommand = vi.fn((_projectId: string, _args: string[]): Promise<ModuleCommandResult> => new Promise(resolve => (answer = resolve)))
-    show(fakeHost('@openagt/scheduled-agents-ui', { call: async (projectId, name) => (name === 'scheduler' ? runCommand(projectId, []) : { ok: true, output: STATUS }) }))
+    show(fakeHost('@openagt/scheduled-agents', { call: async (projectId, name) => (name === 'scheduler' ? runCommand(projectId, []) : { ok: true, output: STATUS }) }))
     await screen.findByRole('region', { name: 'gemstack' })
     const toggle = screen.getByRole('switch', { name: 'Run /work-queue by itself' })
     fireEvent.click(toggle)
@@ -543,13 +543,13 @@ describe('the Automations page: its rows', () => {
     await waitFor(() => expect(row('/post-merge-cleanup').className).not.toMatch(/opacity-60/))
   })
 
-  test('a row switched on says who switched it on: a teammate, their agent (its run a link), the plugin it came with, or you; nothing where it was not kept, nor once off', async () => {
+  test('a row switched on says who switched it on: a teammate, their agent (its run a link), or you; nothing where it was not kept, nor once off', async () => {
     const at = '2026-10-03T08:00:00.000Z'
-    const commands = ['post-merge-cleanup', 'work-queue', 'reply', 'tidy', 'old']
+    const commands = ['post-merge-cleanup', 'work-queue', 'tidy', 'old']
     const status = {
       ...STATUS,
       switches: Object.fromEntries(commands.map(command => [command, at])),
-      switchedBy: { 'post-merge-cleanup': { login: 'rom', name: 'Rom' }, 'work-queue': { login: 'rom', agent: 'run-7' }, reply: { plugin: 'github-auto-reply' }, tidy: {}, gone: { login: 'x' } },
+      switchedBy: { 'post-merge-cleanup': { login: 'rom', name: 'Rom' }, 'work-queue': { login: 'rom', agent: 'run-7' }, tidy: {}, gone: { login: 'x' } },
       schedule: commands.map(command => ({ command, every: '1d', ...ON_CLAUDE })),
     }
     const { host } = hostAnswering(() => ({ ok: true, output: status }))
@@ -560,9 +560,24 @@ describe('the Automations page: its rows', () => {
     expect(agent.getAttribute('href')).toBe('/p1/run-7')
     fireEvent.click(agent)
     expect(host.openAgent).toHaveBeenCalledWith('p1', 'run-7')
-    expect(within(row('/reply')).getByText('Switched on with its plugin')).toBeTruthy()
     expect(within(row('/tidy')).getByText('Switched on by you')).toBeTruthy()
     expect(within(row('/old')).queryByText(/^Switched on/)).toBeNull()
+  })
+
+  test("a row that comes and goes with its plugin: its switch cannot be pressed, and its line says which plugin to switch off instead, a link there; it is edited as any", async () => {
+    const at = '2026-10-03T08:00:00.000Z'
+    const status = { ...STATUS, switches: { reply: at }, switchedBy: { reply: { plugin: 'github-auto-reply' } }, schedule: [{ command: 'reply', every: '1d', ...ON_CLAUDE, plugin: 'github-auto-reply', withPlugin: 'GitHub replies' }] }
+    const { host } = hostAnswering(() => ({ ok: true, output: status }))
+    show(host, [GEMSTACK])
+    await screen.findByRole('region', { name: 'gemstack' })
+    const toggle = within(row('/reply')).getByRole('switch', { name: 'Run /reply by itself' })
+    expect(toggle.getAttribute('aria-checked')).toBe('true')
+    expect(disabled(toggle)).toBe(true)
+    expect(row('/reply').textContent).toContain('Part of GitHub replies: switch that off instead')
+    expect(within(row('/reply')).queryByText(/^Switched on/)).toBeNull()
+    fireEvent.click(within(row('/reply')).getByRole('link', { name: 'switch that off instead' }))
+    expect(host.openSettings).toHaveBeenCalledWith('plugins', 'p1')
+    expect(disabled(within(row('/reply')).getByRole('button', { name: 'Edit /reply', hidden: true }))).toBe(false)
   })
 
   test("two projects: each under its own name with its scheduler's status, and a row saves in its own project", async () => {

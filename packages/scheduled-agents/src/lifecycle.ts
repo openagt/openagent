@@ -1,5 +1,6 @@
 import type { ProjectRef, Settings } from '@openagt/plugins'
 import type { AppContext, AppLifecycle } from '@openagt/ui/plugin'
+import type { PluginRow } from './plugin-rows.js'
 
 /** How often the projects are looked at again: one an automation was switched on in starts its scheduler, one whose last automation was switched off stops it. */
 export const LOOK_AGAIN_MS = 60_000
@@ -14,8 +15,8 @@ export interface SchedulersDeps {
   log: (line: string) => void
   /** How often the projects are looked at again. */
   everyMs: number
-  /** Switch on, at `now`, the scheduled rows of the plugin `plugin`'s skills in `project`, but those that start off; answers their names. */
-  switchOnRows: (project: ProjectRef, plugin: string, now: Date, app: AppContext) => Promise<string[]>
+  /** Have the automations of `project` that come and go with their plugin stand as it does; answers those that are on. */
+  follow: (project: ProjectRef, now: Date, app: AppContext) => Promise<PluginRow[]>
 }
 
 /**
@@ -30,13 +31,20 @@ export interface SchedulersDeps {
  */
 export function schedulersLifecycle(deps: Partial<SchedulersDeps> = {}): AppLifecycle {
   // Read only once it is needed: OpenAgent loads every module as it starts.
-  const scheduler = () => import('@openagt/scheduled-agents')
+  const scheduler = () => import('./index.js')
   const start = deps.start ?? (async (repo, settings) => (await scheduler()).startScheduler(repo, settings))
   const stop = deps.stop ?? (async (repo, settings, opts) => (await scheduler()).stopScheduler(repo, settings, opts))
   const isOn = deps.isOn ?? (async (repo, settings) => (await scheduler()).isAutomationOn(repo, settings))
   const log = deps.log ?? (line => console.log(line))
-  const switchOnRows = deps.switchOnRows ?? (async (project, plugin, now, app) => (await scheduler()).switchOnPluginRows(project, plugin, now, app))
   const said = (err: unknown): string => (err instanceof Error ? err.message : String(err))
+  const follow = async (project: ProjectRef, app: AppContext): Promise<PluginRow[]> => {
+    try {
+      return await (deps.follow ?? (await scheduler()).followPlugins)(project, new Date(), app)
+    } catch (err) {
+      log(`[scheduler] could not have the automations of ${project.dir} follow their plugins: ${said(err)}`)
+      return []
+    }
+  }
   /** The projects whose scheduler this OpenAgent keeps running, by folder: the only ones it stops. */
   const started = new Set<string>()
   const startIn = async (repo: string, { settings }: AppContext): Promise<void> => {
@@ -63,6 +71,7 @@ export function schedulersLifecycle(deps: Partial<SchedulersDeps> = {}): AppLife
     (looking = looking
       .then(async () => {
         if (app.signal.aborted) return
+        for (const project of await app.projects()) await follow(project, app)
         const on = await whereOn(app)
         for (const repo of on) await startIn(repo, app)
         // Its last automation was switched off: nothing is left to start there, kept alive or not.
@@ -85,17 +94,12 @@ export function schedulersLifecycle(deps: Partial<SchedulersDeps> = {}): AppLife
     async projectAdded(project, app) {
       if (await isOn(project.dir, app.settings)) await startIn(project.dir, app)
     },
-    // A plugin whose skills have scheduled rows (GitHub replies' /reply) was switched on, or is on in a project just
-    // added: its rows come on, but those that start off (`starts-off`), and the project's scheduler is started now, not at the next look, so its checks run.
-    // One switch is enough, for the projects added later too.
+    // A plugin that has an automation come and go with it (GitHub replies' /reply) was switched on, or is on in a project
+    // just added: the automation is on and the project's scheduler started now, not at the next look.
     async pluginSwitchedOn(name, project, app) {
       for (const one of project ? [project] : await app.projects()) {
         const repo = one.dir
-        const rows = await switchOnRows(one, name, new Date(), app).catch((err: unknown) => {
-          log(`[scheduler] could not switch on the rows of ${name} in ${repo}: ${said(err)}`)
-          return []
-        })
-        if (rows.length === 0) continue
+        if (!(await follow(one, app)).some(row => row.plugin === name)) continue
         started.add(repo)
         // `start` leaves one that runs as it is: also one a person stopped, which this switch asks to run.
         await start(repo, app.settings).catch((err: unknown) => log(`[scheduler] could not start the scheduler of ${repo}: ${said(err)}`))

@@ -9,9 +9,10 @@ import { memoryStore } from '@openagt/local-data/testing'
 import type { AppContext, UiPlugin } from '@openagt/ui/plugin'
 import { createApp } from '@openagt/ui/testing'
 import { memorySettings } from '@openagt/plugins/testing'
-import { readState, switchedOnBy } from '@openagt/scheduled-agents'
-import { removeRepo, testRepo } from '@openagt/scheduled-agents/testing'
+import { removeRepo, testRepo } from './testing.js'
 import { schedulersLifecycle, type SchedulersDeps } from './lifecycle.js'
+import { followPlugins } from './plugin-rows.js'
+import { readState, switchedOnBy, updateState, withSwitchedOff, withSwitchedOn } from './state.js'
 
 const project = (dir: string): ProjectRef => ({ id: dir.slice(1), name: dir.slice(1), dir })
 const sleep = (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms))
@@ -31,6 +32,7 @@ function scheduling(on: string[], deps: Partial<SchedulersDeps> = {}) {
     start: async repo => void calls.push(`start ${repo}`),
     stop: async (repo, _settings, opts) => void calls.push(`stop ${repo}${opts.unlessKeepAlive ? ' unless kept alive' : ''}`),
     isOn: async repo => app.on.includes(repo),
+    follow: async () => [],
     log: line => void logged.push(line),
     everyMs: 20,
     ...deps,
@@ -99,18 +101,10 @@ test('a start that fails is told, the other projects start, and it is tried agai
   await lifecycle.stopping!({ pause: false }, context)
 })
 
-test("a plugin switched on whose skills have scheduled rows has them switched on, and the scheduler started at once, in the project, or in every one", async () => {
-  const switched: string[] = []
-  const { app, context, lifecycle, calls } = scheduling([], {
-    switchOnRows: async (one, plugin) => {
-      if (plugin !== 'github-auto-reply' || one.dir === '/b') return []
-      switched.push(`${plugin} ${one.dir}`)
-      return ['reply']
-    },
-  })
+test("a plugin switched on that an automation comes and goes with has the scheduler started at once, in the project, or in every one", async () => {
+  const { app, context, lifecycle, calls } = scheduling([], { follow: async one => (one.dir === '/b' ? [] : [{ command: 'reply', plugin: 'github-auto-reply' }]) })
   app.listed = ['/a', '/b']
   await lifecycle.pluginSwitchedOn!('github-auto-reply', project('/a'), context)
-  assert.deepEqual(switched, ['github-auto-reply /a'])
   assert.deepEqual(calls, ['start /a'])
   // In every project: where the plugin has no row, nothing is started.
   await lifecycle.pluginSwitchedOn!('github-auto-reply', undefined, context)
@@ -119,7 +113,7 @@ test("a plugin switched on whose skills have scheduled rows has them switched on
   assert.equal(calls.length, 2)
 })
 
-test('a project added after a plugin was switched on for every project has the automations of that plugin on, but one that starts off, and none of a plugin that is off', async () => {
+test('a project added after a plugin was switched on for every project has the automations of that plugin that come and go with it on, its others off; one of them someone switched off is on again at the next look, and goes off with its plugin', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'scheduler-added-'))
   try {
     const plugin = async (name: string, skills: Record<string, string>) => {
@@ -132,9 +126,9 @@ test('a project added after a plugin was switched on for every project has the a
     const started: string[] = []
     const lifecycle = schedulersLifecycle({ start: async repo => void started.push(repo), stop: async () => {} })
     const plugins = createPlugins([
-      { module: defineModule<UiPlugin>({ name: 'scheduled-agents-ui', ui: { lifecycle } }) },
-      await plugin('github-auto-reply', { reply: '  every: 1d\n' }),
-      await plugin('tickets', { triage: '  every: 1d\n', 'work-queue': '  every: 1d\n  starts-off: true\n' }),
+      { module: defineModule<UiPlugin>({ name: 'scheduled-agents', ui: { lifecycle } }) },
+      await plugin('github-auto-reply', { reply: '  every: 1d\n  with-plugin: true\n' }),
+      await plugin('tickets', { triage: '  every: 1d\n' }),
       await plugin('logs', { report: '  every: 1d\n' }),
     ], { store: memoryStore() })
     const app = createApp(plugins)
@@ -144,9 +138,20 @@ test('a project added after a plugin was switched on for every project has the a
     await mkdir(added.dir)
     await app.lifecycle.added(added)
     const state = await readState(added.dir, plugins.settings)
-    assert.deepEqual(Object.keys(state.switches ?? {}), ['reply', 'triage'])
+    assert.deepEqual(Object.keys(state.switches ?? {}), ['reply'])
     assert.deepEqual(switchedOnBy(state, 'reply'), { plugin: 'github-auto-reply' })
     assert.ok(started.includes(added.dir))
+
+    const follow = () => followPlugins(added, new Date(), { plugins, settings: plugins.settings })
+    const switches = async () => Object.keys((await readState(added.dir, plugins.settings)).switches ?? {})
+    await updateState(added.dir, plugins.settings, state => withSwitchedOn(withSwitchedOff(state, 'reply'), 'triage', new Date(), {}))
+    assert.deepEqual(await follow(), [{ command: 'reply', plugin: 'github-auto-reply' }])
+    assert.deepEqual((await switches()).sort(), ['reply', 'triage'])
+    // Off with its plugin; one a person switched on by itself stays as they left it, its plugin off or not.
+    await app.switchPlugin('github-auto-reply', false)
+    await app.switchPlugin('tickets', false)
+    assert.deepEqual(await follow(), [])
+    assert.deepEqual(await switches(), ['triage'])
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

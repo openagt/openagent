@@ -1,7 +1,7 @@
 export { cleanup } from './cleanup.js'
 export { SCHEDULED_COMMANDS } from './commands-setting.js'
 export { isAutomationOn } from './picks.js'
-export { switchOnPluginRows } from './plugin-rows.js'
+export { followPlugins, type PluginRow } from './plugin-rows.js'
 export { SCHEDULER_BIN, schedulerStatus, startScheduler, stopScheduler, type Status } from './scheduler.js'
 export { addAutomation, shownAutomation, whyRefused, type ShownAutomation } from './automation.js'
 export { readState, switchedOnBy } from './state.js'

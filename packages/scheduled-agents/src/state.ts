@@ -56,6 +56,8 @@ export interface ListedCommand {
   editable?: true
   /** The plugin whose skill schedules the command, for one of a plugin's skills, not the project's. */
   plugin?: string
+  /** That plugin as a person reads it, for a command that comes and goes with it and has no switch of its own. */
+  withPlugin?: string
   /** How its runs end, in one line, for a row whose runs publish nothing a person picks. */
   finishes?: string
   /** The coding agent the command is made for: the one its skill names, else Claude Code when it can run the command, else the one that can. */
@@ -70,7 +72,7 @@ export interface ListedCommand {
 
 /** A command as a dashboard lists it: what its skill says; not this machine's switch or picks, which the state carries, nor its runs, which the records do. */
 export function listed(command: ScheduledCommand): ListedCommand {
-  return { command: command.name, ...(command.each ? { each: true as const } : {}), ...(command.every ? { every: command.every.text } : {}), ...(command.when !== undefined ? { when: command.when } : {}), ...(command.waitsFor !== undefined ? { waitsFor: command.waitsFor } : {}), ...(command.checkEvery ? { checkEvery: command.checkEvery.text } : {}), ...(command.description !== undefined ? { description: command.description } : {}), ...(command.cap > 1 ? { agents: command.cap } : {}), ...(command.text !== undefined ? { onThisMachine: true as const } : {}), ...(command.editable ? { editable: true as const } : {}), ...(command.plugin !== undefined ? { plugin: command.plugin } : {}), ...(command.finishes !== undefined ? { finishes: command.finishes } : {}), agent: homeAgent(command), ...(command.model !== undefined ? { model: command.model, modelAgent: command.agent ?? DEFAULT_AGENT } : {}), able: ableAgents(command) }
+  return { command: command.name, ...(command.each ? { each: true as const } : {}), ...(command.every ? { every: command.every.text } : {}), ...(command.when !== undefined ? { when: command.when } : {}), ...(command.waitsFor !== undefined ? { waitsFor: command.waitsFor } : {}), ...(command.checkEvery ? { checkEvery: command.checkEvery.text } : {}), ...(command.description !== undefined ? { description: command.description } : {}), ...(command.cap > 1 ? { agents: command.cap } : {}), ...(command.text !== undefined ? { onThisMachine: true as const } : {}), ...(command.editable ? { editable: true as const } : {}), ...(command.plugin !== undefined ? { plugin: command.plugin } : {}), ...(command.withPlugin !== undefined ? { withPlugin: command.withPlugin } : {}), ...(command.finishes !== undefined ? { finishes: command.finishes } : {}), agent: homeAgent(command), ...(command.model !== undefined ? { model: command.model, modelAgent: command.agent ?? DEFAULT_AGENT } : {}), able: ableAgents(command) }
 }
 
 /** One tick as the state remembers it. */

@@ -3,7 +3,6 @@ name: update-tickets
 description: Bring the project's tickets up to date with its issue tracker, and queue the work of the plain quick wins among the new issues, unattended.
 disable-model-invocation: true
 schedule:
-  starts-off: true
   every: 5m
   waits-for: when an issue changed since the last import, other than only comments of OpenAgent's agents, open or with an open ticket, and no agent at work is assigned to it, or nothing was imported yet
   when: |-

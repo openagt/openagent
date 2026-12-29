@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Badge, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Facts, Page, Panel, PanelGroup, PanelShape, SavedSwitch, Skeleton, Slot, WordsShape, Tooltip, TooltipContent, TooltipTrigger, Button, cn, formatAge, formatDateTime, inPlace, useIsMobile, useModuleHost, useOpenAgentDown, usePolled, type ModuleCommandResult, type ModuleHost, type UiProject, type UiPageProps } from '@openagt/ui/module'
+import { Badge, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Facts, Page, Panel, PanelGroup, PanelShape, SavedSwitch, Skeleton, Slot, WordsShape, Tooltip, TooltipContent, TooltipTrigger, Button, cn, formatAge, formatDateTime, PLUGINS_SETTINGS, inPlace, useIsMobile, useModuleHost, useOpenAgentDown, usePolled, type ModuleCommandResult, type ModuleHost, type UiProject, type UiPageProps } from '@openagt/ui/module'
 import { RunMark, useCodingAgents } from '@openagt/sessions-ui/parts'
 import { MoreHorizontal, Play, Plus } from 'lucide-react'
 import { AutomationForm } from './AutomationForm.js'
 import { CodeWords, Command } from './CodeWords.js'
 import { EditPanel } from './EditPanel.js'
 import { openedAutomation, type OpenedAutomation } from './automation-form.js'
-import { TICK_MS } from '@openagt/scheduled-agents/browser'
+import { TICK_MS } from '../src/browser.js'
 import { atOnce, atOnceWords, switchedOnWords, cannotRun, checkFailed, decided, heldBy, notAsked, startedNow, type Answered, isOwn, pace, publishes, saysAtOnce, readSchedulers, runScheduler, schedulersKey, rowTitle, schedulerStatus, schedulerStopped, server, unlistedWords, type AgentModels, type SchedulerCommand, type SchedulerRow } from './schedulers.js'
 
 // The Automations page: what starts by itself while nobody is at the keyboard. One part per
@@ -26,7 +26,8 @@ import { atOnce, atOnceWords, switchedOnWords, cannotRun, checkFailed, decided, 
 //
 // "New automation", the page's primary (beside each project's name when it shows several), opens a form for a prompt of the person's own
 // (`AutomationForm.tsx`). The rest is this machine's, read with `scheduler status`: no
-// tracked file changes. A command is off until its switch is flipped here.
+// tracked file changes. A command is off until its switch is flipped here, but one that comes and goes
+// with its plugin: its switch only shows where the plugin's stands, and its line says which to press.
 
 const EMPTY: SchedulerRow[] = []
 
@@ -336,7 +337,7 @@ export function AutomationsPage({ projects }: UiPageProps) {
                                       )}
                                       <SavedSwitch
                                         checked={switched[id] ?? scheduled.on}
-                                        disabled={saving || down}
+                                        disabled={saving || down || scheduled.withPlugin !== undefined}
                                         onSwitch={async next => {
                                           setSwitched(current => ({ ...current, [id]: next }))
                                           const answer = await save(id, switchRow(row, scheduled.command, next), answer => (answer.ok ? undefined : { failed: `The switch was not saved: ${answer.error}` }))
@@ -586,6 +587,18 @@ function SwitchedOn({ host, project, at, agent, words }: { host: ModuleHost; pro
   )
 }
 
+/** Why a row's switch cannot be pressed: it comes and goes with its plugin, whose own switch the link opens. */
+function PartOf({ host, project, plugin }: { host: ModuleHost; project: UiProject; plugin: string }) {
+  return (
+    <span>
+      Part of {plugin}:{' '}
+      <a href={host.settingsHref(PLUGINS_SETTINGS, project.id)} onClick={inPlace(() => host.openSettings(PLUGINS_SETTINGS, project.id))} className="focus-ring relative rounded-sm underline underline-offset-2 hover:text-foreground after:absolute after:-inset-y-1.5 after:inset-x-0">
+        switch that off instead
+      </a>
+    </span>
+  )
+}
+
 function Stands({ host, project, scheduled, stopped }: { host: ModuleHost; project: UiProject; scheduled: SchedulerCommand; /** Why nothing starts by itself in its project, while that is so ({@link schedulerStopped}). */ stopped: string | undefined }) {
   const last = scheduled.lastRun
   const idle = scheduled.on && stopped !== undefined && cannotRun(scheduled) === undefined
@@ -613,7 +626,8 @@ function Stands({ host, project, scheduled, stopped }: { host: ModuleHost; proje
             <CodeWords text={decision} />
           </span>
         ),
-        switcher !== undefined && <SwitchedOn host={host} project={project} at={scheduled.switchedOn!.at} agent={scheduled.switchedOn!.by?.agent} words={switcher} />,
+        scheduled.withPlugin !== undefined && <PartOf host={host} project={project} plugin={scheduled.withPlugin} />,
+        scheduled.withPlugin === undefined && switcher !== undefined && <SwitchedOn host={host} project={project} at={scheduled.switchedOn!.at} agent={scheduled.switchedOn!.by?.agent} words={switcher} />,
         pace(scheduled),
         saysAtOnce(scheduled) && atOnceWords(atOnce(scheduled), scheduled.each),
       ]}

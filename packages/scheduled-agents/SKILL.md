@@ -16,7 +16,7 @@ scheduler status                  on, running, the switches, and schedule: every
                                                           that can run on a schedule, with its pace (every), its check (when)
 scheduler start                   the scheduler on, ticking every minute in its own process
 scheduler stop                    the scheduler off; runs in flight go to their end
-scheduler switch <command> on|off whether a command runs on this machine; every one starts off
+scheduler switch <command> on|off whether a command runs on this machine; every one starts off, but one with withPlugin in status: it is on wherever that plugin is
 scheduler pace <command> <N<m|h|d|w|mo>|work|skill> [HH:MM]
                                                           how often at most it starts; work: whenever its check finds work;
                                                           skill: its skill's own pace again

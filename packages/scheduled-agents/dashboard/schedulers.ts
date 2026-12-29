@@ -1,6 +1,6 @@
 import { rpcClient, type ModuleCommandResult, type ModuleHost, type UiProject } from '@openagt/ui/module'
 import { effortLabel } from '@openagt/sessions-ui/parts'
-import { AGENTS, AGENT_LABELS, AGENT_SKILLS_DIR, DEFAULT_AGENT, DEFAULT_PUBLISH, MAX_COUNT, dueFrom, isAgent, isAgents, isTime, paceInForce, parseInterval, parseTimeOfDay, switchedOnByOf, takesTimeOfDay, type AgentName, type PacePick, type PaceUnit, type PublishPick, type SwitchedOnBy, type TickDecision } from '@openagt/scheduled-agents/browser'
+import { AGENTS, AGENT_LABELS, AGENT_SKILLS_DIR, DEFAULT_AGENT, DEFAULT_PUBLISH, MAX_COUNT, dueFrom, isAgent, isAgents, isTime, paceInForce, parseInterval, parseTimeOfDay, switchedOnByOf, takesTimeOfDay, type AgentName, type PacePick, type PaceUnit, type PublishPick, type SwitchedOnBy, type TickDecision } from '../src/browser.js'
 import type { DriverEffort } from '@openagt/agent-driver/browser'
 
 // What the module shows of each project's scheduler: the server part's `status`, as the command's
@@ -58,6 +58,8 @@ export interface SchedulerCommand {
   editable?: true
   /** The plugin whose skill schedules the command, for one of a plugin's skills, not the project's. */
   plugin?: string
+  /** That plugin as a person reads it, for a command that comes and goes with it: its own switch cannot be pressed. */
+  withPlugin?: string
   /** A shared automation whose file git never had: removing it takes it from nobody else. */
   untracked?: true
   /** A shared automation whose file is not where a run's checkout starts, as this machine last saw it: that start point. A run of it would start nothing. */
@@ -219,15 +221,14 @@ function byOf(value: unknown): { by?: SwitchedOnBy } {
 }
 
 /**
- * Who switched a row on, in words for its line: a teammate by name, their agent, an agent, the
- * plugin it came with, or, on a machine of one person, "you". Nothing where it was not kept.
+ * Who switched a row on, in words for its line: a teammate by name, their agent, an agent, or, on a
+ * machine of one person, "you". Nothing where it was not kept, or where its plugin did.
  */
 export function switchedOnWords(by: SwitchedOnBy | undefined): string | undefined {
-  if (by === undefined) return undefined
+  if (by === undefined || by.plugin !== undefined) return undefined
   const person = by.name ?? by.login
   if (by.agent !== undefined) return person !== undefined ? `Switched on by ${person}’s agent` : 'Switched on by an agent'
   if (person !== undefined) return `Switched on by ${person}`
-  if (by.plugin !== undefined) return 'Switched on with its plugin'
   return 'Switched on by you'
 }
 
@@ -300,6 +301,7 @@ export function schedulerRow(project: UiProject, output: unknown): SchedulerRow 
       ...(row['onThisMachine'] === true ? { onThisMachine: true as const } : {}),
       ...(row['editable'] === true ? { editable: true as const } : {}),
       ...(typeof row['plugin'] === 'string' ? { plugin: row['plugin'] } : {}),
+      ...(typeof row['withPlugin'] === 'string' ? { withPlugin: row['withPlugin'] } : {}),
       ...(row['untracked'] === true ? { untracked: true as const } : {}),
       ...(typeof row['notOn'] === 'string' ? { notOn: row['notOn'] } : {}),
       ...(lastRunOf(row['lastRun']) ? { lastRun: lastRunOf(row['lastRun'])! } : {}),

@@ -288,7 +288,7 @@ test("a module's app lists the runs of a project, or of no project, as the sessi
 test('a plugin switched on in a project: the modules on there are told it came on', async () => {
   const told: string[] = []
   const app = appOf([
-    { module: defineModule<UiPlugin>({ name: 'scheduled-agents-ui', ui: { lifecycle: { pluginSwitchedOn: (name, project) => void told.push(`${name} in ${project?.id ?? 'every project'}`) } } }) },
+    { module: defineModule<UiPlugin>({ name: 'scheduled-agents', ui: { lifecycle: { pluginSwitchedOn: (name, project) => void told.push(`${name} in ${project?.id ?? 'every project'}`) } } }) },
     { module: defineModule({ name: 'github-auto-reply', plugin: { scope: 'project' } }) },
   ])
   await app.switchPlugin('github-auto-reply', true, P1)
@@ -305,7 +305,7 @@ test('a project added tells the modules on in it of each plugin on there, as its
   const app = appOf([
     {
       module: defineModule<UiPlugin>({
-        name: 'scheduled-agents-ui',
+        name: 'scheduled-agents',
         ui: { lifecycle: { projectAdded: project => void told.push(`added ${project.id}`), pluginSwitchedOn: (name, project) => void told.push(`${name} in ${project?.id ?? 'every project'}`) } },
       }),
     },

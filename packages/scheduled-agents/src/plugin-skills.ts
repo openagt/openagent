@@ -12,6 +12,8 @@ export interface PluginSkill {
   /** Its folder, `SKILL.md` and the files beside it. */
   dir: string
   plugin: string
+  /** The plugin's name as a person reads it (`GitHub replies`). */
+  label: string
   /** The folders of the commands it names, which every row's check runs by name, as a run's agent does: on the check's PATH. */
   commands?: string[]
 }
@@ -38,7 +40,7 @@ export async function pluginSkills(repo: string, plugins: PackagePlugins, git: G
       skills.map(async (skill): Promise<PluginSkill> => {
         const link = await skillLink(skill).catch(() => undefined)
         const commands = link?.package ? commandDirs([link.package]) : []
-        return { name: skill.name, dir: skill.dir instanceof URL ? fileURLToPath(skill.dir) : skill.dir, plugin: skill.module, ...(commands.length > 0 ? { commands } : {}) }
+        return { name: skill.name, dir: skill.dir instanceof URL ? fileURLToPath(skill.dir) : skill.dir, plugin: skill.module, label: plugins.modules.find(module => module.name === skill.module)?.plugin?.label ?? skill.module, ...(commands.length > 0 ? { commands } : {}) }
       }),
     )
     return { skills: listed, unreadable }
