@@ -19,7 +19,8 @@ import { ACCOUNT_ENV, GIT_ACCOUNT_ENV, detachResume, detachRun, driverFor, ready
 import { lockHolder, runStderrPath } from './run-lock.js'
 import { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV } from './names.js'
 import { removeRepo, testRepo } from './test-repo.js'
-import type { AccountAccess, GitBranchesPlugin } from '@openagt/git-branches/plugin'
+import { standInAccounts } from '@openagt/github/testing'
+import type { GitAccounts } from '@openagt/github'
 import { fakeGithub, testAgent, testRun } from './run-test-support.js'
 import { NAME_FILE_ENV, TITLE_SYSTEM } from './title.js'
 import type { RunContext, SessionPlugin } from '../plugin.js'
@@ -394,18 +395,20 @@ test('ready to run: the computer\u2019s account at the git host, or the one pick
   try {
     const agent = testAgent('claude-code', { accounts: 'claude' })
     const asked: (string | undefined)[] = []
-    const on = (runAs: NonNullable<AccountAccess['runAs']>) => fakePlugins<SessionPlugin & GitBranchesPlugin>({ sessions: { agents: [agent] }, 'git-branches': { accounts: { runAs } } })
-    const plugins = on(async (_dir, user) => {
+    const plugins = fakePlugins<SessionPlugin>({ sessions: { agents: [agent] } })
+    const runAs: GitAccounts['runAs'] = async (_dir, user) => {
       asked.push(user)
       return user === 'stranger' ? { ok: false, error: 'gh knows no account stranger' } : { ok: true, env: { GH_TOKEN: `tok-${user ?? 'computer'}` }, login: user ?? 'computer-login' }
-    })
+    }
+    standInAccounts({ runAs })
     assert.deepEqual(await readyToRun(plugins, repo, 'claude-code'), { problems: [], warnings: [] })
     assert.deepEqual(asked, [undefined], 'no account named: the computer\u2019s is asked for')
     // OpenAgent has no account there: refused, in the git host's words, never the person's own login.
-    const none = on(async () => ({ ok: false, error: "OpenAgent has no GitHub account: add one in OpenAgent's Settings › Accounts" }))
-    assert.deepEqual((await readyToRun(none, repo, 'claude-code')).problems, ["OpenAgent has no GitHub account: add one in OpenAgent's Settings › Accounts"])
+    standInAccounts({ runAs: async () => ({ ok: false, error: "OpenAgent has no GitHub account: add one in OpenAgent's Settings › Accounts" }) })
+    assert.deepEqual((await readyToRun(plugins, repo, 'claude-code')).problems, ["OpenAgent has no GitHub account: add one in OpenAgent's Settings › Accounts"])
 
     // The account picked for this session: asked for by its login.
+    standInAccounts({ runAs })
     assert.deepEqual(await readyToRun(plugins, repo, 'claude-code', { login: 'octo-agent' }), { problems: [], warnings: [] })
     assert.deepEqual(asked, [undefined, 'octo-agent'])
 

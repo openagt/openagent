@@ -6,7 +6,7 @@ import { runName, type RunSummary } from '@openagt/sessions'
 import { sessionsHome } from '@openagt/local-data'
 import type { AppContext, AttentionArgs, AttentionItem, UiPlugin } from '@openagt/ui/plugin'
 import { branchesOnOrigin } from './origin-branches.js'
-import { gitAccountsOf } from '@openagt/git-branches/plugin'
+import { gitAccounts } from '@openagt/github'
 import { unpublishedItems, unpublishedRuns, withCopies, type CopyWork, type Unpublished } from './unpublished.js'
 import { keptRead, type Kept } from './kept-read.js'
 
@@ -53,7 +53,7 @@ async function attention(args: AttentionArgs, app: AppContext, git: GitRunner): 
   const project = args.project
   // No project: the sessions that have none, whose work is all in their copies of repos.
   if (!project) return workLeft(undefined, app, git)
-  const [origin, unpublished] = await Promise.all([originGit(project.dir, gitAccountsOf(app.plugins).git, git).catch(() => undefined), workLeft(project, app, git)])
+  const [origin, unpublished] = await Promise.all([originGit(project.dir, gitAccounts.git, git).catch(() => undefined), workLeft(project, app, git)])
   const items: AttentionItem[] = [...unpublished]
   const behind = await syncProjectFolder(project.dir, { git, origin }).catch(() => undefined)
   if (behind) {

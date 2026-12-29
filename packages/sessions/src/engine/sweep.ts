@@ -3,7 +3,6 @@ import { uptime } from 'node:os'
 import { dropInFolder, isInFolder, listSessionFolders, sessionFolder, agentBranchName, reclaimWorktree, SESSION_FOLDER_STAYS, worktreeDirEntries, worktreePath } from '@openagt/git-branches'
 import { sessionsHomeOf } from '@openagt/local-data'
 import { nodeGitRunner, type GitRunner } from '@openagt/git'
-import type { PackagePlugins } from '@openagt/plugins'
 import { listRuns, type RecordDeps } from '../record-store.js'
 import type { AnyDiaryLine, RunCard } from '../record.js'
 import { endLiveCard, readLiveCard, readLiveDiary } from './live-card.js'
@@ -41,8 +40,6 @@ import { PAUSED_DETAIL } from './session.js'
  */
 
 export interface SweepDeps {
-  /** The modules, which know the project's git host: whether a finished run's pull request was merged there. */
-  plugins: PackagePlugins
   host: string
   isAlive: (pid: number) => boolean
   now?: () => Date
@@ -127,7 +124,7 @@ export async function sweep(repo: string, deps: SweepDeps): Promise<SweepResult>
       birthBranch: agentBranchName(entry.agentId),
       ...startOf(card),
       // The record's request is its branch's: a checkout left on another branch has none to ask about.
-      keepWork: { empty: endedLately(card, now()), merged: async (branch, tip) => pr !== undefined && branch === card.branch && askedNow(repo, card.id, now()) && requestMerged(deps.plugins, repo, branch, pr.number, tip) },
+      keepWork: { empty: endedLately(card, now()), merged: async (branch, tip) => pr !== undefined && branch === card.branch && askedNow(repo, card.id, now()) && requestMerged(repo, branch, pr.number, tip) },
       git,
     })
     if (reclaimed.ok) {

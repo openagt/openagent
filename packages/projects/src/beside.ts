@@ -1,4 +1,4 @@
-import type { GitAccess } from '@openagt/git-branches/plugin'
+import type { GitAccess } from '@openagt/git-branches'
 import { addressOfRemote, repositoryAddress } from '@openagt/git'
 import { PROJECTS } from './record.js'
 import type { ProjectRef, Settings } from '@openagt/plugins'
