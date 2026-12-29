@@ -1,7 +1,9 @@
-// The places of a session's page, and of its usage card, that other modules fill, beside the dashboard's own
+// The places of a session's page, of its message box and of the usage card that other modules fill, beside the dashboard's own
 // (`@openagt/ui/module`): each is declared in the dashboard's lists of places, so a module fills it with the same
 // hooks (`ui.view`, `ui.action`, `ui.option`).
-import type { PullRequest, PullRequestCheck, PullRequestDiff, PullRequestState } from '@openagt/sessions'
+import type { ComponentType } from 'react'
+import type { WorksIn } from '@openagt/git-branches'
+import type { PullRequest, PullRequestCheck, PullRequestDiff, PullRequestState, RunOptions } from '@openagt/sessions'
 import type { ModuleHost, UiActionResult, UiIcon, UiProject } from '@openagt/ui/module'
 
 declare module '@openagt/ui/module' {
@@ -59,6 +61,17 @@ declare module '@openagt/ui/module' {
      * then passed or failed, with each check in its hover. None while the request has no checks.
      */
     'pr.checks': { entry: { id: string }; props: UiPrChecksProps }
+    /**
+     * A control of the message box, writing its module's run options, in the one menu the button
+     * under the box opens: its left column (`project`: where the session works, the launcher's
+     * only), or a part of its right column: its head, a band over the parts (`head`: the agent
+     * profile, which every pick under it starts from), "Agent" (`agent`: the coding agent, its model
+     * and effort), then "This session", the session's setup (`setup`) and, after the shell's own
+     * lines there, what the run works with and starts from (`context`: its repos, its branch). Drawn
+     * in the launcher, in a session's box, and in a profile's editor (all but `project` and `head`),
+     * each as a row of a form (`SetupRows`).
+     */
+    'composer.control': { entry: { id: string; at: 'project' | 'head' | 'agent' | 'setup' | 'context'; order?: number }; props: UiComposerControlProps }
   }
   interface ActionPlaces {
     /** The menu of a session, under its name. */
@@ -76,6 +89,30 @@ declare module '@openagt/ui/module' {
     }
   }
   interface OptionPlaces {
+    /**
+     * The Auto menu's levels: how far a run takes its work (the sentence each adds to the prompt is
+     * sessions', `PUBLISH_LINES`). The option's id is the level it picks (`RunOptions.publish`); a project is offered
+     * it where `offered` says so (a pull request where the project is on the module's git host), and a session with no project
+     * (`project` none) where its copies of repos may be.
+     */
+    'composer.auto': {
+      label: string
+      /** What the menu says under the label: what the agent does when it finishes. */
+      description?: string
+      offered?(project: UiProject | undefined): boolean
+    }
+    /**
+     * Entries of the message box's `/` menu and its Commands menu, each putting its text in the box:
+     * a project's commands (skills'), the prompts a person saved (saved-prompts').
+     */
+    'composer.menu': {
+      /** The entries it offers now in the project `projectId`, or in a session with no project where the module is on there, in the order the menus list them. */
+      list(host: ModuleHost, projectId: string): Promise<UiMenuEntry[]>
+      /** Delete one of them, by its id: each of the module's entries then has the press. */
+      remove?(host: ModuleHost, projectId: string, id: string): Promise<UiActionResult>
+      /** The panel that saves what the box holds as an entry: the first module's that has one, which the menus' "Save prompt…" opens. */
+      Save?: ComponentType<UiPromptSaveProps>
+    }
     /**
      * Where a reference in a session's chat leads: `#12`, the issue or pull request of that number at
      * the project's git host, which the project's address says (`project.remote`). The first module's
@@ -292,4 +329,105 @@ export interface UiPromptCard {
   entries?: string[]
   /** Its small last lines, as written, one a line: what there is besides (`2 more wait in the queue`). */
   note?: string
+}
+
+/** An entry of the message box's `/` menu and its Commands menu: a pick puts its text in the box. */
+export interface UiMenuEntry {
+  /** Which entry this is among the module's own: what deleting it names. */
+  id: string
+  /** Its name, as the menus list it and as it is typed to find it: a command's with its slash ("/deploy"). */
+  label: string
+  /** What a pick puts in the box, word for word: a command's ends in a space, for what is typed after it. */
+  text: string
+  /** What the Commands menu lists it under: "Your saved prompts"; its commands when unsaid. */
+  group?: string
+  /** What it does, in a sentence: said in its hover. */
+  description?: string
+  /**
+   * The branch it has yet to reach, by name, when a run started now would not have it: the `/`
+   * menu leaves it out, and the Commands menu says it waits.
+   */
+  waiting?: string
+}
+
+/** What the panel that saves a prompt is given: the box's project, what the box holds, and how it says it is done. */
+export interface UiPromptSaveProps {
+  /** The project the box is in: where a prompt saved as the project's is kept. */
+  projectId: string
+  /** What the box holds as the panel opens: what is saved, unless the person changes it. */
+  text: string
+  /** The panel is done, `saved` when it saved a prompt: the box reads its prompts again. */
+  onDone(saved: boolean): void
+}
+
+/** Which box a control under the message box is drawn in. */
+export type UiComposerIn =
+  /** The launcher's: the picks of the next run, which go with its Start. */
+  | 'launcher'
+  /** A session's: the picks it started with, as its record keeps them; said, and not offered, unless the control can change them for its next message. */
+  | 'session'
+  /** A profile's editor: the profile's options, which a run on it gets where it picks none. */
+  | 'profile'
+
+/**
+ * One entry of what a control says on the box's menu button: its few words, and the one icon drawn
+ * before them, quiet as the project's mark is: a package's `logo` (SVG markup, drawn in the text's
+ * colour: the coding agent's mark before its model), or an `icon`. Both kept the same from render to
+ * render: a module's own icon, or a logo's text. With a `share`, a ring stands in the icon's place,
+ * filled as far as what is left: of the account a run takes (#2674).
+ */
+export interface UiSaidEntry {
+  words: string
+  logo?: string
+  icon?: UiIcon
+  /** How much of what the entry names is used, 0-100: what is left is drawn as a ring instead of the icon. */
+  share?: number
+}
+
+/** What a control says of its pick with the box's menu shut, in the menu button's hover; and whether a run needs a press of it first. */
+export interface UiControlSaid {
+  /** A few words: "3 skills", "@octocat". */
+  words: string
+  /**
+   * Fewer words, said on the menu button itself, after the project: one entry each, its icon before
+   * it (#2501): the model and its effort ("Opus 5.5 Low") after the coding agent's mark, the account
+   * after a person's.
+   */
+  short?: readonly UiSaidEntry[]
+  /** It needs a press before a run can do its work (no account to push as): the menu button's gear is in the warning's colour. */
+  warn?: boolean
+}
+
+/** What a control under the message box is given: the box it is in, the run options picked there, and how it changes them. */
+export interface UiComposerControlProps {
+  in: UiComposerIn
+  /** The project the box is in; none for a session with no project, and in a profile's editor, which is for any project. */
+  projectId?: string
+  /** The session whose box it is, in a session's box. */
+  agentId?: string
+  /** The coding account recorded for that session. */
+  codingAccount?: string
+  /**
+   * The options picked: the next run's in the launcher, for that run alone, the session's as its
+   * next message goes with them, the profile's in its editor.
+   */
+  options: RunOptions
+  /**
+   * What holds where `options` says nothing, so what the control shows as picked: in the launcher
+   * and in a session the options of the profile it is on, in a profile's editor Default's (none in
+   * Default's own). Absent until they are read.
+   */
+  defaults?: RunOptions
+  /** In a session's box: its options as its record keeps them, which its next message can add to and not take back. */
+  recorded?: RunOptions
+  /** In the launcher: where the run these picks start would work, once read (its "When it finishes" decides it); none where it is not known (no project). */
+  worksIn?: WorksIn
+  /** Change the options picked, whole: the next run's, the next message's in a session's box, the profile's in its editor. */
+  onChange(options: RunOptions): void
+  /** A start or a send is under way: the control takes no pick. */
+  busy: boolean
+  /** In the launcher: move it to another project, or to no project (`undefined`), what is typed in the box taken along. */
+  pickProject?(projectId: string | undefined): void
+  /** Say what the control picks, for the menu button with its menu shut; nothing to say when it is not drawn. A control in the box's menu stays mounted while the menu is shut. */
+  say(said: UiControlSaid | undefined): void
 }

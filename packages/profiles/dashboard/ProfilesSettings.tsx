@@ -2,23 +2,18 @@ import { useEffect, useId, useRef, useState, type Ref } from 'react'
 import { Plus, Tag } from 'lucide-react'
 import {
   Button,
-  ComposerControls,
   ConfirmDialog,
   Input,
   PanelGroup,
   PanelShape,
-  SetupRow,
-  SetupRows,
   Slot,
   cn,
   useAction,
   useModuleHost,
   useOpenAgentDown,
-  useRowSaves,
-  type ControlBox,
 } from '@openagt/ui/module'
 import { HashLink } from './HashLink.js'
-import { AutoMenu, autoPickIn, useAutoLevels } from '@openagt/sessions-ui/parts'
+import { AutoMenu, autoPickIn, useAutoLevels, ComposerControls, SetupRow, SetupRows, useRowSaves, type ControlBox } from '@openagt/sessions-ui/parts'
 import { DEFAULT_PROFILE } from '@openagt/sessions/browser'
 import type { RunOptions } from '@openagt/sessions'
 import { removeProfile, saveProfile, useProfiles, type Profile, type ProfileChange, type ProfileOptions, type ProfileSaved } from './calls.js'

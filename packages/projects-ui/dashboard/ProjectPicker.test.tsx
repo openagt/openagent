@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import type { ReactElement } from 'react'
-import { fakeHost, InBoxMenu, mountedOf, renderWithHost, ShellProjectsContext, type MountedModules } from '@openagt/ui/module/testing'
+import { fakeHost, mountedOf, renderWithHost, ShellProjectsContext, type MountedModules } from '@openagt/ui/module/testing'
 import { forgetRemembered, type ProjectSummary, type UiWhereRepo } from '@openagt/ui/module'
+import { InBoxMenu } from '@openagt/sessions-ui/parts/testing'
 import { browseTree, HOME_REFUSED } from './folder-tree.testing.js'
 
 const readRepos = vi.hoisted(() => vi.fn())
@@ -42,14 +43,14 @@ afterEach(() => {
 
 const NO_PROJECT = { label: 'No project', tip: 'The session works in a folder of its own' }
 
-/** The repos a module offers (`composer.where`), mounted as the dashboard mounts a computer's module's. */
+/** The repos a module offers (`project.repos`), mounted as the dashboard mounts a computer's module's. */
 type Where = { id: string; label: string; loadingWords?: string; repos: () => Promise<{ repos: UiWhereRepo[]; loading?: boolean; unreached?: string; hint?: string }> }
 
 /** The modules beside the picker: this one's repos on this computer, and any other module's `where`. */
 function modulesWith(...others: Where[]): MountedModules {
-  const own = (projectsUi.hooks['ui.option'] ?? []).filter(option => option.place === 'composer.where').map(option => ({ ...option, package: '@openagt/projects-ui', projects: [], computer: true as const }))
-  const more = others.map((where, i) => ({ place: 'composer.where' as const, order: 10 + i, ...where, package: '@openagt/github-ui', projects: [], computer: true as const }))
-  return mountedOf({ options: { 'composer.where': [...own, ...more] } })
+  const own = (projectsUi.hooks['ui.option'] ?? []).filter(option => option.place === 'project.repos').map(option => ({ ...option, package: '@openagt/projects-ui', projects: [], computer: true as const }))
+  const more = others.map((where, i) => ({ place: 'project.repos' as const, order: 10 + i, ...where, package: '@openagt/github-ui', projects: [], computer: true as const }))
+  return mountedOf({ options: { 'project.repos': [...own, ...more] } })
 }
 
 type PickerProps = Parameters<typeof ProjectList>[0]

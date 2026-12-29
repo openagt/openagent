@@ -89,7 +89,7 @@ export const stopLogin = act(async (): Promise<Pressed> => press(['stop-login'])
 /** Install gh, with no admin; the page follows the install. */
 export const install = act(async (): Promise<Pressed> => press(['install']))
 
-/** The repositories OpenAgent's accounts and the owners the person named have on GitHub: what the project picker offers to add (`composer.where`). */
+/** The repositories OpenAgent's accounts and the owners the person named have on GitHub: what the project picker offers to add (`project.repos`). */
 export const repos = read(async (host: RpcHost): Promise<HostedRead> => readHosted(host.caller))
 
 /** The users and organizations on GitHub whose repositories the picker lists, by name. */

@@ -1,5 +1,6 @@
 import { useRef, type ComponentType } from 'react'
-import { useOptionsAt, usePolled, type UiMenuEntry, type UiPromptSaveProps } from '@openagt/ui/module'
+import { useOptionsAt, usePolled } from '@openagt/ui/module'
+import type { UiMenuEntry, UiPromptSaveProps } from '@openagt/sessions-ui/parts'
 
 // What the message box's `/` menu and its Commands menu offer (#2394): what the modules at
 // `composer.menu` list in the box's project, which a pick puts in the box, and the panel that saves

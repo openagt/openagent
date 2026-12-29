@@ -4,7 +4,7 @@ import { Linked, Button, Input, NO_PROJECT, Section, SettingsItem, SettingsItems
 import { server } from './calls.js'
 
 // Settings › GitHub: the users and organizations on GitHub whose repositories the project picker
-// lists beside the ones on this computer and OpenAgent's accounts' own (`composer.where`). They are
+// lists beside the ones on this computer and OpenAgent's accounts' own (`project.repos`). They are
 // kept in the person's own folder.
 
 export function RepoOwnersSettings() {

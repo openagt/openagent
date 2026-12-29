@@ -1,8 +1,8 @@
 import type { Mounted } from './lib/use-modules.js'
 import type { UiMarkdownProps, UiRender } from './module/index.js'
 
-// The box's menu and its rows, a tooltip's hover and a menu's opening: the SDK's own test helpers, which a module's tests use too.
-export { hoverTooltip, openMenu, GearMenu, gear, loadingLines, setupLine, linePress, openSetupLine } from './module/testing.js'
+// A tooltip's hover and a menu's opening: the SDK's own test helpers, which a module's tests use too.
+export { hoverTooltip, openMenu } from './module/testing.js'
 
 /**
  * Make the test's screen a phone's until the returned undo is called. jsdom has no `matchMedia`, so

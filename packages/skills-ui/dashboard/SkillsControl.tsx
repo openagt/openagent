@@ -13,10 +13,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   PLUGINS_SETTINGS,
-  SetupChip,
-  SetupLine,
-  SetupLoading,
-  SetupRow,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
@@ -24,8 +20,8 @@ import {
   useModuleHost,
   usePolled,
   type ModuleHost,
-  type UiComposerControlProps,
 } from '@openagt/ui/module'
+import { SetupChip, SetupLine, SetupLoading, SetupRow, type UiComposerControlProps } from '@openagt/sessions-ui/parts'
 import { inWords } from './in-words.js'
 import type { RunOptions } from '@openagt/sessions'
 import type { SkillsOptions } from '@openagt/skills'

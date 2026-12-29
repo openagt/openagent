@@ -28,9 +28,9 @@ const SHOP: ProjectSummary = { id: 'shop-1', path: '/home/me/shop', addedAt: '20
 
 /** The modules beside the page: this one's repos on this computer, and GitHub's. */
 function modules(github: UiWhereRepo[]) {
-  const own = (projectsUi.hooks['ui.option'] ?? []).filter(option => option.place === 'composer.where').map(option => ({ ...option, package: '@openagt/projects-ui', projects: [], computer: true as const }))
-  const hosted = { place: 'composer.where' as const, id: 'github', label: 'On GitHub', order: 10, repos: async () => ({ repos: github }), package: '@openagt/github-ui', projects: [], computer: true as const }
-  return mountedOf({ options: { 'composer.where': [...own, hosted] } })
+  const own = (projectsUi.hooks['ui.option'] ?? []).filter(option => option.place === 'project.repos').map(option => ({ ...option, package: '@openagt/projects-ui', projects: [], computer: true as const }))
+  const hosted = { place: 'project.repos' as const, id: 'github', label: 'On GitHub', order: 10, repos: async () => ({ repos: github }), package: '@openagt/github-ui', projects: [], computer: true as const }
+  return mountedOf({ options: { 'project.repos': [...own, hosted] } })
 }
 
 function shown(project: ProjectSummary = SHOP, github: UiWhereRepo[] = []) {

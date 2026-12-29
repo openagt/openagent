@@ -1,10 +1,10 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import type { UiMenuEntry } from '@openagt/ui/module'
 import { SESSIONS_ID } from '../../../../ui/src/project-address.js'
 import { forgetRemembered } from '../../../../ui/dashboard/lib/use-async.js'
 import { ModulesContext, mountedOf, type MountedOption } from '@openagt/ui/module/testing'
+import type { UiMenuEntry } from '@openagt/sessions-ui/parts'
 import { useMenuEntries } from './use-menu-entries.js'
 
 afterEach(() => {

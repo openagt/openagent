@@ -206,10 +206,10 @@ export function JumpPalette({ waiting, pages, projects, scope, here, hrefOf, go 
   )
   const recents = useMemo(() => found.filter(({ finder }) => finder.recent), [found])
 
-  // Every repo the modules offer (`composer.where`: this computer's, a module's accounts'), read at
+  // Every repo the modules offer (`project.repos`: this computer's, a module's accounts'), read at
   // each opening, and again shortly while one is still looking: listed last, so what comes in is
   // under what is shown. One that is no project is offered to be added by the panel that adds one (`project.add`).
-  const where = useOptionsAt('composer.where', undefined)
+  const where = useOptionsAt('project.repos', undefined)
   const adder = useOptionsAt('project.add', undefined)[0]
   const [repos, setRepos] = useState<UiWhereRepo[]>([])
   useEffect(() => {

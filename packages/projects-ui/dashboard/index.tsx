@@ -1,5 +1,5 @@
 // projects' UI part: the package's `./dashboard` export. The list of where a session works, the left
-// column of the menu under the launcher's box, with the repos on this computer among every module's (`composer.where`), and the
+// column of the menu under the launcher's box, with the repos on this computer among every module's (`project.repos`), and the
 // same list as the sidebar's project select (`sidebar.project`); the panel that makes a repo a
 // project, for another module's menu (`project.add`); "Remove
 // project…" in a project's menu; what fixes "Add your first project" (`ui.attention`);
@@ -48,7 +48,7 @@ export default defineUiModule({
       { place: 'attention.fix', id: ADD_PROJECT, label: 'Add a project', Dialog: AddFirstProject },
     ],
     'ui.option': [
-      { place: 'composer.where', id: 'this-computer', label: 'Repos', loadingWords: 'Looking for repos on this computer…', order: 0, repos: reposHere },
+      { place: 'project.repos', id: 'this-computer', label: 'Repos', loadingWords: 'Looking for repos on this computer…', order: 0, repos: reposHere },
       // A repo only at an address, made a project where another module's menu picks it: the Repos menu's.
       { place: 'project.add', id: 'add', Panel: AddProjectPanel },
     ],

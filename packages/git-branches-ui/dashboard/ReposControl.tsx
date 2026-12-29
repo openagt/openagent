@@ -12,20 +12,17 @@ import {
   MiddleCut,
   ModuleHostContext,
   ScrollArea,
-  SetupLoading,
-  SetupRow,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
   useLoaded,
   useOptionsAt,
-  usePickClass,
   usePickerSearch,
   usePopupPosition,
   useProjects,
   type ProjectSummary,
-  type UiComposerControlProps,
 } from '@openagt/ui/module'
+import { SetupLoading, SetupRow, usePickClass, type UiComposerControlProps } from '@openagt/sessions-ui/parts'
 import type { RunOptions } from '@openagt/sessions'
 import { folderName, nameRepos } from '@openagt/git-branches/browser'
 import type { SessionRepo } from '@openagt/git-branches'
@@ -45,7 +42,7 @@ const REPOS_SHOWN = 20
 /** How soon the menu asks again while the repos on this computer are still being looked for. */
 const ASK_AGAIN_MS = 2000
 
-/** A repo on this computer that is no project, as a module offers it (`composer.where`). */
+/** A repo on this computer that is no project, as a module offers it (`project.repos`). */
 interface RepoHere {
   path: string
   name: string
@@ -53,7 +50,7 @@ interface RepoHere {
   detail: string
 }
 
-/** A repo a module offers only at an address (`composer.where`), not on this computer: a pick makes it a project first (`project.add`). */
+/** A repo a module offers only at an address (`project.repos`), not on this computer: a pick makes it a project first (`project.add`). */
 interface RepoAway {
   address: string
   name: string
@@ -69,14 +66,14 @@ interface ReposRead {
 }
 
 /**
- * The repos the modules offer (`composer.where`), as the launcher's project picker lists them: the
+ * The repos the modules offer (`project.repos`), as the launcher's project picker lists them: the
  * ones on this computer, by folder, and those only at an address (on GitHub), each under its
  * module's heading, which a pick clones here as a project before it is copied into the session
  * (his pick, 2026-11-26: as the launcher). Read each time the menu opens, and again shortly while
  * one is still being read.
  */
 function useReposHere(open: boolean): ReposRead | null {
-  const where = useOptionsAt('composer.where', undefined)
+  const where = useOptionsAt('project.repos', undefined)
   const [again, setAgain] = useState(0)
   const read = useLoaded<ReposRead | null>(
     async () => {

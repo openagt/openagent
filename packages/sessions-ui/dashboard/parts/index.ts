@@ -5,6 +5,8 @@
 // (`exports["./parts"]`, `packages/ui/src/dashboard/page.ts`). This package's own pages import it by
 // that name too, so they share that copy.
 export { agentLabel, awaitingName } from './agent-label.js'
+export { BoxMenu, useBoxMenu } from './BoxMenu.js'
+export { ComposerControls, type ControlBox } from './ComposerControls.js'
 export { ChatParts, RowsOfRun } from './ChatParts.js'
 export { ActivityPart, EnvironmentRow, repoPath } from './EnvironmentRow.js'
 export { HandoffOffers, usePressSaid } from './HandoffOffers.js'
@@ -18,7 +20,11 @@ export type {
   UiCallProps,
   UiChatPartAt,
   UiChatPartProps,
+  UiComposerControlProps,
+  UiComposerIn,
   UiContext,
+  UiControlSaid,
+  UiMenuEntry,
   UiMessageProps,
   UiPaneProps,
   UiPrChecksProps,
@@ -27,7 +33,9 @@ export type {
   UiPromptCardLine,
   UiPromptCardPlace,
   UiPromptCards,
+  UiPromptSaveProps,
   UiRunProps,
+  UiSaidEntry,
 } from './places.js'
 export { PR_MARKS, partPrs, prStateOf, runPrs, type RunPr } from './pr-marks.js'
 export { RevealedTitle } from './RevealedTitle.js'
@@ -35,6 +43,7 @@ export { inBackground, runCell, runLineTone, runSaid, runState, runTone, runWord
 export { RunMark } from './RunMark.js'
 export { sendToScreen, watchScreen } from './screen.js'
 export { readSessionMenuAhead } from './session-menu-facts.js'
+export { SetupChip, SetupGroup, SetupLine, SetupLoading, SetupPress, SetupRow, SetupRows, SetupSaid, usePickClass, useRowSaves, type SessionSetup } from './SessionSetup.js'
 export { SessionRowMenu, useSessionMenu, type MenuAt } from './SessionMenu.js'
 export { readSessionAhead, useRun } from './use-run.js'
 export { useStop } from './use-stop.js'

@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { useState } from 'react'
-import { forgetRemembered, type ModuleCallResult, type UiComposerControlProps, type UiControlSaid } from '@openagt/ui/module'
-import { GearMenu, fakeHost, gear, openMenu, openSetupLine, renderWithHost, setupLine } from '@openagt/ui/module/testing'
+import { forgetRemembered, type ModuleCallResult } from '@openagt/ui/module'
+import { fakeHost, openMenu, renderWithHost } from '@openagt/ui/module/testing'
+import type { UiComposerControlProps, UiControlSaid } from '@openagt/sessions-ui/parts'
+import { GearMenu, gear, openSetupLine, setupLine } from '@openagt/sessions-ui/parts/testing'
 import type { RunOptions } from '@openagt/sessions'
 import { PrBaseControl } from './PrBaseControl.js'
 

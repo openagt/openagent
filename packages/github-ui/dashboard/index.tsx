@@ -3,7 +3,7 @@
 // GitHub" wherever its Node part says it (`attention.fix`); the account a run works as, a line of
 // the gear's menu under the message box (`composer.control` at `setup`), with the levels of the
 // Auto menu that open a pull request (`composer.auto`) and the branch it goes into; the repos its accounts
-// reach and the person's own public ones, in the project picker (`composer.where`), with the users and organizations named in
+// reach and the person's own public ones, in the project picker (`project.repos`), with the users and organizations named in
 // Settings › GitHub (`settings.section`); the pull request presses of an ended run's work, in the
 // bar above its message box (`chat.handoff`), a row there for each request of the project the run
 // opened before its last (`chat.part` at `work`), and the run's requests at the end of the row above it
@@ -63,7 +63,7 @@ export default defineUiModule({
       },
       { place: 'chat.references', id: 'issues', issue: (project, number) => (project.remote?.split('/')[0] === 'github.com' ? `https://${project.remote}/issues/${number}` : undefined) },
       {
-        place: 'composer.where',
+        place: 'project.repos',
         id: 'repos',
         order: 100,
         label: 'On GitHub',

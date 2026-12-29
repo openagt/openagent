@@ -15,22 +15,15 @@ import {
   DropdownMenuTrigger,
   PackageLogo,
   Segmented,
-  SetupGroup,
-  SetupLine,
-  SetupLoading,
-  SetupRow,
-  SetupSaid,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
   cn,
   segmentClass,
   useModuleHost,
-  type UiComposerControlProps,
-  type UiSaidEntry,
   ACCOUNTS_SETTINGS,
 } from '@openagt/ui/module'
-import { effortLabel } from '@openagt/sessions-ui/parts'
+import { effortLabel, SetupGroup, SetupLine, SetupLoading, SetupRow, SetupSaid, type UiComposerControlProps, type UiSaidEntry } from '@openagt/sessions-ui/parts'
 import { AccountRing, AgentAccountsRow, standingWords } from './AgentAccounts.js'
 import { accountUse, firstAccount, runAccounts, startingOn, useAccounts, useAllAccounts, type AccountRow } from './accounts.js'
 import { agentOptions, listedId, modelEfforts, modelName, modelWindow, newestAndMore, sharedStart, type AgentOption, type ModelOption } from './models.js'

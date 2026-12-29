@@ -3,8 +3,10 @@ import { UserRound } from 'lucide-react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { AgentDriverOptions, ProfileAgentOptions, RunOptions } from '@openagt/sessions'
-import { SetupRows, forgetRemembered, type ModuleCallResult, type UiComposerControlProps, type UiComposerIn } from '@openagt/ui/module'
-import { fakeHost, loadingLines, openMenu, renderWithHost } from '@openagt/ui/module/testing'
+import { forgetRemembered, type ModuleCallResult } from '@openagt/ui/module'
+import { fakeHost, openMenu, renderWithHost } from '@openagt/ui/module/testing'
+import { SetupRows, type UiComposerControlProps, type UiComposerIn } from '@openagt/sessions-ui/parts'
+import { loadingLines } from '@openagt/sessions-ui/parts/testing'
 import { AgentControl, ModelWords } from './AgentMenu.js'
 
 afterEach(() => {

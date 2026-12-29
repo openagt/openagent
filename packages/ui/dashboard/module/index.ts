@@ -275,14 +275,11 @@ export { Combobox } from '@base-ui/react/combobox'
 export { usePickerSearch } from '../components/ui/picker-search.js'
 export { usePopupPosition } from '../components/ui/popup-placement.js'
 export { OptionLabel } from '../components/ui/option-label.js'
-// A row of the one menu under the message box (`composer.control`), or of a profile's editor; the menu it is drawn in.
-export { SetupChip, SetupGroup, SetupLine, SetupLoading, SetupPress, SetupRow, SetupRows, SetupSaid, usePickClass, useRowSaves } from '../components/SessionSetup.js'
-export { useBoxMenu } from '../components/BoxMenu.js'
 export { Segmented, segmentClass } from '../components/ui/segmented.js'
 // A project's mark: its logo, else its two letters on its colour.
 export { ProjectMark } from '../components/ProjectMark.js'
-// The places a module draws itself: a profile's editor draws every control of the message box, the usage card the usage bar's line, and a package those it declares.
-export { ComposerControls, useViewsAt, useOptionsAt, type ControlBox } from '../components/Places.js'
+// What fills a place, for the package that declares it to draw.
+export { useViewsAt, useOptionsAt } from '../components/Places.js'
 /** For a read of what a pick for every next run of a project decides (the branch they start from): read again the moment one is saved, which its control tells. */
 export { nextRunAgain, tellNextRunPicked } from '../lib/next-run-picked.js'
 // The projects the shell lists, and the word a module that changes the list sends it (`projects-ui`'s).
