@@ -1,12 +1,9 @@
-import type { LocalSessions } from '@openagt/sessions'
-import { SESSIONS_ID } from '../project-address.js'
 import { defaultProjectsProvider, type ProjectsProvider } from '../dashboard/projects.js'
 import type { App } from '../app.js'
 import type { PreferencesStore } from '../registry.js'
 import type { Updater } from '../update/updater.js'
 import type { ProjectStateReader } from '../project-state.js'
 import type { StartedInResult } from '../dashboard/types.js'
-import type { ProjectRef } from '@openagt/plugins'
 
 /** Wired by the daemon so `sendStartedAgain` can find or add the project a second `openagent` was started in. */
 export type StartedInHandler = (folder: string) => StartedInResult | undefined | Promise<StartedInResult | undefined>
@@ -24,8 +21,6 @@ export interface DashboardContext {
   startedIn: StartedInHandler
   /** The app, as its modules take part in it. */
   app: App
-  /** This computer's sessions, as the dashboard reads them. */
-  sessions: LocalSessions
   /** The user-preferences store (#410), over the registry file. */
   preferences: PreferencesStore
   /** OpenAgent's own update (#2452), from GitHub main or npm's releases as it is installed; null when it runs with no distribution. */
@@ -45,28 +40,4 @@ export function contextProjects(): ProjectsProvider {
 /** The workspace path for a project id, or undefined when no project has that id. */
 export function resolveProjectPath(projectId: string): Promise<string | undefined> {
   return contextProjects().resolvePath(projectId)
-}
-
-/**
- * A project as sessions are asked about it, by its id: its name and folder off the list, the sessions
- * with no project none. Undefined for an id no project has.
- */
-export async function contextProject(projectId: string): Promise<{ project: ProjectRef | undefined } | undefined> {
-  if (projectId === SESSIONS_ID) return { project: undefined }
-  const listed = (await contextProjects().list().catch(() => [])).find(project => project.id === projectId)
-  return listed ? { project: { id: listed.id, name: listed.name, dir: listed.path } } : undefined
-}
-
-/**
- * The checkout a call should act on: a run's own while it has one (#738/#749), else
- * the project's folder. A run reads and writes inside its checkout, so anything addressed at a
- * run resolves here; once the checkout is gone, the project's own state is the sane thing to act on.
- */
-export async function resolveAgentPath({ sessions }: Pick<DashboardContext, 'sessions'>, projectId: string, agentId?: string): Promise<string | undefined> {
-  const cwd = await resolveProjectPath(projectId)
-  if (!cwd || !agentId) return cwd
-  const at = await contextProject(projectId)
-  if (!at) return cwd
-  const [run] = await sessions.list(at.project, { ids: [agentId] }).catch(() => [])
-  return run?.checkout ?? cwd
 }

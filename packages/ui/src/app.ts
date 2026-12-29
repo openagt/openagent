@@ -1,6 +1,5 @@
 import { givenFolder, type CleanupReport, type GivenFolder, type ProjectRemoval, type ProjectsLifecycle } from '@openagt/projects'
 import type { Plugins, ModuleDefinition, ProjectRef } from '@openagt/plugins'
-import { runsAlive } from '@openagt/sessions'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { somethingChanged } from './dashboard/kept-reads.js'
 import type { AppChange, AppContext, AppRoute, AppStopping, AttentionArgs, AttentionItem, AttentionRun, AppWatch, UiPlugin } from './plugin.js'
@@ -161,7 +160,16 @@ export function createApp(plugins: Plugins, opts: AppOptions = {}): App {
       for (const module of await plugins.on(project)) if (module.plugin) await cameOn(module.name, project)
     },
     async refusal(project) {
-      return (await runsAlive(project.dir)).length > 0 ? 'An agent is working in this project. Stop it, then remove the project.' : undefined
+      for (const module of modules) {
+        try {
+          const refused = await module.ui?.lifecycle?.removalRefused?.(project, contextOf(module))
+          if (refused !== undefined) return refused
+        } catch (error) {
+          report(module.name, 'ui.lifecycle.removalRefused', error)
+          return `${module.name} could not check whether the project may be removed: ${error instanceof Error ? error.message : String(error)}`
+        }
+      }
+      return undefined
     },
     async removed(project: ProjectRef, removal: ProjectRemoval) {
       const cleaned: CleanupReport = { removed: [], kept: [], failed: [] }

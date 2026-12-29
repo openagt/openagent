@@ -4,7 +4,6 @@
 // The app of a test's own modules, what a plugin's function is handed of it, and the host a function of a
 // plugin's server part is handed.
 import { fakePlugins, memorySettings } from '@openagt/plugins/testing'
-import { sessionsOf } from '@openagt/sessions'
 import { distributionApp } from './distribution-app.js'
 import type { DashboardContext, RpcCall } from './dashboard-rpc/context.js'
 import { callRpc, RPCS } from './dashboard-rpc/index.js'
@@ -19,14 +18,13 @@ export { createApp } from './app.js'
 export type DashboardCalls = { readonly [K in keyof typeof RPCS]: RpcCall<(typeof RPCS)[K]> } & { callModule: RpcCall<typeof callModule> }
 
 /**
- * The dashboard's calls, on the sessions of the distribution handed down to the process, with the
+ * The dashboard's calls, on the distribution handed down to the process, with the
  * preferences this computer keeps, no update of OpenAgent and nothing said of any project.
  */
 export async function dashboardCalls(): Promise<DashboardCalls> {
   const app = await distributionApp()
   const context: DashboardContext = {
     app,
-    sessions: sessionsOf(app.plugins),
     startedIn: () => undefined,
     preferences: registryPreferencesStore(),
     openAgentUpdate: null,

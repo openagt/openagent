@@ -1,12 +1,9 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
 import { createPlugins, defineModule, type DistributionEntry, type PluginError, type ProjectRef } from '@openagt/plugins'
 import { memoryStore } from '@openagt/local-data/testing'
-import { acquireRunLock, releaseRunLock } from '@openagt/sessions'
-import { fakeSessions, removeRepo, runSummary, testRepo } from '@openagt/sessions/testing'
+import { removeRepo, testRepo } from '@openagt/sessions/testing'
 import { createApp } from './app.js'
 import { FRESH_WAIT_MS, forgetKept, keptRead } from './dashboard/kept-reads.js'
 import type { AppContext, AppLifecycle, AttentionRun, UiPlugin } from './plugin.js'
@@ -315,21 +312,19 @@ test("the folder the command was typed in: the repository it is in is made a pro
   }
 })
 
-test("a project is not taken off the list while a run's process holds its lock there; a lock a dead process left does not count", async () => {
-  const dir = await testRepo()
-  const project: ProjectRef = { id: 'repo-1', name: 'repo', dir }
-  const { lifecycle } = appOf([])
-  try {
-    assert.equal(await lifecycle.refusal(project), undefined, 'no run ever ran here')
-    await acquireRunLock(dir, 'r2', { pid: process.pid, isAlive: () => true })
-    assert.equal(await lifecycle.refusal(project), 'An agent is working in this project. Stop it, then remove the project.')
-    await releaseRunLock(dir, 'r2', process.pid)
-    assert.equal(await lifecycle.refusal(project), undefined, 'a run that ended holds no lock')
-    await writeFile(join(dir, '.agent-runner', 'runs', 'r3.lock'), `${2 ** 31 - 1}\n`)
-    assert.equal(await lifecycle.refusal(project), undefined)
-  } finally {
-    await removeRepo(dir)
-  }
+test('a project a module refuses to have removed is not: the first reason is the one said, a module that is off is asked too, and one that cannot check refuses', async () => {
+  let words: string | undefined
+  let broken = false
+  const app = appOf([
+    { module: defineModule<UiPlugin>({ name: 'silent', ui: { lifecycle: {} } }) },
+    { module: defineModule<UiPlugin>({ name: 'off', plugin: { scope: 'project' }, ui: { lifecycle: { removalRefused: () => words } } }) },
+    { module: defineModule<UiPlugin>({ name: 'checks', ui: { lifecycle: { removalRefused: async () => (broken ? Promise.reject(new Error('disk gone')) : undefined) } } }) },
+  ])
+  assert.equal(await app.lifecycle.refusal(P1), undefined)
+  broken = true
+  assert.equal(await app.lifecycle.refusal(P1), 'checks could not check whether the project may be removed: disk gone')
+  words = 'Stop it first.'
+  assert.equal(await app.lifecycle.refusal(P1), 'Stop it first.')
 })
 
 test('a plugin switched on in a project: the modules on there are told it came on', async () => {

@@ -16,7 +16,7 @@ import {
   useOpenAgentDown,
   useSkeleton,
 } from '@openagt/ui/module'
-import { PreferredEditorItems, sendOpenInApp, useMenuActions } from '@openagt/ui/module/sessions'
+import { PreferredEditorItems, useMenuActions } from '@openagt/ui/module/sessions'
 import type { SessionInfo } from '../../src/log/facts.js'
 import { usePin } from './pinned-runs.js'
 import { describeSessionLink } from './session-link.js'
@@ -63,7 +63,7 @@ export function useSessionMenu({ projectId, agentId, live, name, session, resume
   // Whether this session still has a checkout of its own. A live agent is working in one; a finished
   // run only keeps one while its work has not reached the remote (#737/E5), since that is what
   // teardown waits for before reclaiming it. Without this the folder item promised the session's
-  // folder and silently opened the project root instead, because `resolveAgentCheckout` falls back
+  // folder and silently opened the project root instead, because the server part's `open` falls back
   // there once the worktree is gone.
   const hasOwnFolder = live || ownFolder
   const folderGone = hasOwnFolder === false ? 'This session no longer has its own checkout' : undefined
@@ -92,7 +92,7 @@ export function useSessionMenu({ projectId, agentId, live, name, session, resume
 
   const [confirmDelete, setConfirmDelete] = useState(false)
 
-  const openApp = (target: 'files' | 'editor') => run(() => sendOpenInApp(projectId, target, agentId), 'Failed to open.')
+  const openApp = (target: 'files' | 'editor') => run(() => projectSessions.open(projectId, { agentId, target }), 'Failed to open.')
 
   const deletable = !!onDeleted && !live
   // What the modules offer in the session's menu (`chat.menu`), asked again as it opens.

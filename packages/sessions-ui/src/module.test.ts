@@ -51,6 +51,22 @@ test('a project taken off the list with its files: the module removes what the f
   }
 })
 
+test("a project is not removed while a run's process holds its lock there; a lock a dead process left does not count", async () => {
+  const dir = await testRepo()
+  const project = { id: 'repo-1', name: 'repo', dir }
+  const refused = async () => sessionsUi.ui.lifecycle!.removalRefused!(project, fakeApp())
+  try {
+    assert.equal(await refused(), undefined, 'no run ever ran here')
+    await acquireRunLock(dir, 'r2', { pid: process.pid, isAlive: () => true })
+    assert.equal(await refused(), 'An agent is working in this project. Stop it, then remove the project.')
+    await releaseRunLock(dir, 'r2', process.pid)
+    assert.equal(await refused(), undefined, 'a run that ended holds no lock')
+    await writeFile(join(dir, '.agent-runner', 'runs', 'r3.lock'), `${2 ** 31 - 1}\n`)
+    assert.equal(await refused(), undefined)
+  } finally {
+    await removeRepo(dir)
+  }
+})
 
 test('an update leaves the runs at work: only a service that stops pauses them (#3244)', async () => {
   // Stands in for a run's process: one the pause's signal ends.

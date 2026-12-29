@@ -1,5 +1,7 @@
 import { platform } from 'node:os'
 import { delimiter, join } from 'node:path'
+import type { Preferences, PreferencesStore } from '../registry.js'
+import { teamPreferencesStore } from '../team/preferences.js'
 
 // The project panel's "Open in Finder / editor" (#490, part of #488). Localhost-only: the
 // daemon spawns a local command to reveal the repo in the OS file manager or open it in an
@@ -103,6 +105,15 @@ export function fileManagerCommand(path: string, os: NodeJS.Platform = platform(
 export function editorCommand(path: string, editor = process.env.OPENAGENT_EDITOR): { command: string; args: string[] } {
   const bin = editor && editor.trim() ? editor.trim() : 'code'
   return { command: bin, args: [path] }
+}
+
+/**
+ * Open `folder` in the file manager, or in the editor the caller prefers (#727): absent, `$OPENAGENT_EDITOR`,
+ * then `code`. For a server part too (`@openagt/ui/rpc`): the folder is one it found itself, never one a page names.
+ */
+export async function openFolder(folder: string, target: OpenTarget, preferences: Pick<PreferencesStore, 'read'> = teamPreferencesStore()): Promise<OpenResult> {
+  const editor = target === 'editor' ? (await preferences.read().catch((): Preferences => ({}))).editor : undefined
+  return openInApp(folder, target, undefined, editor)
 }
 
 /**

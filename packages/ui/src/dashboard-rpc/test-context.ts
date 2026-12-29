@@ -3,7 +3,6 @@ import { registryPreferencesStore } from '../registry.js'
 import type { DashboardOptions } from '../dashboard/server.js'
 import { handDownTestDistribution } from '../test-distribution.js'
 import { fakePlugins } from '@openagt/plugins/testing'
-import { fakeSessions } from '@openagt/sessions/testing'
 import { createApp } from '../app.js'
 
 handDownTestDistribution()
@@ -19,7 +18,6 @@ export function testDashboardContext(over: Partial<DashboardContext> = {}): Dash
   return {
     startedIn: () => ({ ok: false, error: 'not wired in this test' }),
     app: createApp(fakePlugins()),
-    sessions: fakeSessions(),
     preferences: registryPreferencesStore(),
     openAgentUpdate: null,
     projectState: async () => ({ errors: [], notes: [] }),

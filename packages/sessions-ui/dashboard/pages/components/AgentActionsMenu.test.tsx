@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render as renderAlone, screen, waitFor } from 
 
 // The session's menu holds the folder / editor / Stop / Delete actions, so it pulls
 // their RPC + editor reads; stub them.
-const sendOpenInApp = vi.fn(async () => ({ ok: true as const }))
+const openSession = vi.fn(async () => ({ ok: true as const }))
 const stopSession = vi.fn(async (): Promise<{ ok: true } | { ok: false; error: string }> => ({ ok: true }))
 const removeSession = vi.fn(async () => ({ ok: true as const }))
 const openSettings = vi.hoisted(() => vi.fn())
@@ -12,8 +12,7 @@ vi.mock('../../../../ui/dashboard/lib/host-services.js', async importOriginal =>
   const actual = await importOriginal<typeof import('../../../../ui/dashboard/lib/host-services.js')>()
   return { ...actual, INERT_HOST_SERVICES: { ...actual.INERT_HOST_SERVICES, openSettings } }
 })
-vi.mock('../../../../ui/dashboard/rpc/projects.js', () => ({ sendOpenInApp }))
-vi.mock('../../parts/server.js', () => ({ projectSessions: { stop: stopSession, remove: removeSession } }))
+vi.mock('../../parts/server.js', () => ({ projectSessions: { open: openSession, stop: stopSession, remove: removeSession } }))
 // The editor picker (#727) lives in the menu's editor submenu; stub the preference store and the
 // detected-editors read so the tests drive a fixed set.
 const updatePreferences = vi.hoisted(() => vi.fn())
@@ -39,7 +38,7 @@ const render = (ui: ReactElement) => renderAlone(ui, { wrapper: InModule })
 const openMenu = () => fireEvent.click(screen.getByRole('button', { name: /session actions/i }))
 
 beforeEach(() => {
-  sendOpenInApp.mockClear()
+  openSession.mockClear()
   removeSession.mockClear()
   updatePreferences.mockClear()
   prefs = {}
@@ -89,7 +88,7 @@ describe('AgentActionsMenu (#toolbar-menu)', () => {
     render(<AgentActionsMenu projectId="p1" agentId="run-1" events={[]} onDeleted={vi.fn()} />)
     openMenu()
     fireEvent.click(await screen.findByText('Open project folder'))
-    await waitFor(() => expect(sendOpenInApp).toHaveBeenCalledWith('p1', 'files', 'run-1'))
+    await waitFor(() => expect(openSession).toHaveBeenCalledWith('p1', { agentId: 'run-1', target: 'files' }))
   })
 
   test("names the folder item for what it opens once the session's worktree is gone (#1195)", async () => {
@@ -217,7 +216,7 @@ describe('the live-session action: Stop', () => {
 
   test('another press of the menu is not a Stop: Stop still reads as Stop while a folder opens', async () => {
     let opened!: (value: { ok: true }) => void
-    sendOpenInApp.mockReturnValueOnce(new Promise(resolve => (opened = resolve)))
+    openSession.mockReturnValueOnce(new Promise(resolve => (opened = resolve)))
     render(<AgentActionsMenu projectId="p1" agentId="run-menu-open" events={[]} live onDeleted={vi.fn()} />)
     openMenu()
     fireEvent.click(await screen.findByText("Open session's folder"))

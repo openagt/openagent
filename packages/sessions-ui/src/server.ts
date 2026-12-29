@@ -1,4 +1,4 @@
-import { act, read, type RpcComputerHost, type RpcHost } from '@openagt/ui/rpc'
+import { act, openFolder, read, type OpenResult, type OpenTarget, type RpcComputerHost, type RpcHost } from '@openagt/ui/rpc'
 import { buildActivity, type ActivityRead } from './activity.js'
 import { atWorkHere, type ActiveAgent } from './at-work.js'
 import { agentsHere, type ModuleAgent, type ModuleAgentsWanted } from './module-agents.js'
@@ -223,6 +223,13 @@ export const menuFacts = read((host: RpcHost, input: { agentId: string }): Promi
 
 /** The folder a session's work is in while it is there, or null: `folder`. */
 export const folder = read(async (host: RpcHost, input: { agentId: string }): Promise<string | null> => (await workFolder(sessionsOf(host.plugins), host, input.agentId)) ?? null)
+
+/**
+ * Open the folder a session works in, in the file manager or the caller's editor (#798): what the agent is doing is
+ * there, not in the project's folder, which is opened once the session's own is gone.
+ */
+export const open = act(async (host: RpcHost, input: { agentId: string; target: OpenTarget }): Promise<OpenResult> =>
+  openFolder((await workFolder(sessionsOf(host.plugins), host, input.agentId)) ?? host.root, input.target === 'editor' ? 'editor' : 'files'))
 
 /** The plan and backlog documents at the root of the project: `docs`. */
 export const docs = read((host: RpcHost, _input: object): Promise<WorkspaceDoc[]> => readDocs(host.root))
