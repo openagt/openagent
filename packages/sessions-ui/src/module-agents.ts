@@ -1,5 +1,8 @@
-import { SESSIONS_ID } from '../project-address.js'
-import type { AgentMeta, AgentStatus } from '@openagt/sessions'
+import { sessionRows, type AgentMeta, type AgentStatus } from '@openagt/sessions'
+import type { RpcHost } from '@openagt/ui/rpc'
+
+/** The project the sessions with no project are listed in: ui's `NO_PROJECT`. */
+const NO_PROJECT = 'session'
 
 /** One run of a project, as a module sees it: what a page or a card shows of a run, and no more. */
 export interface ModuleAgent {
@@ -69,7 +72,7 @@ export function moduleAgentOf(agent: AgentMeta): ModuleAgent {
     ...(agent.effort ? { effort: agent.effort } : {}),
     ...(agent.pr ? { pr: { ...agent.pr, ...(agent.prState ? { state: agent.prState } : {}) } } : {}),
     ...prsOf(agent),
-    ...(agent.under ? { in: SESSIONS_ID } : {}),
+    ...(agent.under ? { in: NO_PROJECT } : {}),
   }
 }
 
@@ -86,4 +89,15 @@ function prsOf(agent: AgentMeta): Pick<ModuleAgent, 'prs'> {
 export function moduleAgents(agents: readonly AgentMeta[], wanted: ModuleAgentsWanted = {}): ModuleAgent[] {
   const ids = wanted.ids ? new Set(wanted.ids) : undefined
   return agents.filter(agent => !ids || ids.has(agent.id)).map(moduleAgentOf)
+}
+
+/**
+ * The sessions of the project a call is in, or the ones with no project, that a module asks for, newest first. A
+ * session with no project that has a copy of the project is the project's too, after its own.
+ */
+export async function agentsHere(host: Pick<RpcHost, 'plugins' | 'projects' | 'project'>, wanted: ModuleAgentsWanted): Promise<ModuleAgent[]> {
+  const project = await host.project()
+  if (!project) return moduleAgents(await sessionRows(host, undefined), wanted)
+  const [own, others] = await Promise.all([sessionRows(host, project), sessionRows(host, undefined).catch((): AgentMeta[] => [])])
+  return moduleAgents([...own, ...others.filter(agent => agent.under?.some(({ id }) => id === project.id))], wanted)
 }

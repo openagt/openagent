@@ -46,7 +46,7 @@ describe('a design open', () => {
     let named = (_agents: Array<{ id: string; status: 'done'; startedAt: string; title: string }>): void => {}
     const read = new Promise<Array<{ id: string; status: 'done'; startedAt: string; title: string }>>(resolve => (named = resolve))
     const agents = vi.fn(() => read)
-    renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, designsHost(name => (name === 'design' ? design : null), [], { agents }))
+    renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, designsHost(name => (name === 'design' ? design : null), agents))
     const bar = (await screen.findByRole('heading', { name: 'Cart page options' })).closest('header')!
     expect(await within(bar).findByText(/2 boards/)).toBeTruthy()
     expect(bar.textContent).not.toContain('2026-12-12T20-05-09-358Z')
@@ -68,7 +68,7 @@ describe('a design open', () => {
     const design = listed('2026-12-11_cart', { title: 'Cart page options', session: 'run-1' }, { written: { 'today.html': 's1' } })
     let status: 'running' | 'done' = 'running'
     const agents = vi.fn(async () => [{ id: 'run-1', status, startedAt: '2026-12-11T10:00:00.000Z', title: 'Cart page design' }])
-    renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, designsHost(name => (name === 'design' ? design : null), [], { agents }))
+    renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, designsHost(name => (name === 'design' ? design : null), agents))
     const bar = (await screen.findByRole('heading', { name: 'Cart page options' })).closest('header')!
     expect(await within(bar).findByText(/1 of 2 boards · writing/)).toBeTruthy()
     status = 'done'
@@ -515,7 +515,7 @@ describe("a design's comments", () => {
     let status: 'done' | 'running' = 'done'
     const agents = vi.fn(async () => [{ id: 'run-1', status, startedAt: '2026-12-11T10:00:00.000Z', title: 'Cart page design' }])
     const stopRun = vi.fn(async () => (status === 'running' ? { ok: true as const } : { ok: false as const, error: 'Nothing to stop.' }))
-    renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, designsHost(answer, [], { agents, stopRun }))
+    renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, designsHost(answer, agents, { stopRun }))
     const pill = await screen.findByRole('status', { name: 'Cart page design is working on your ask' })
     expect(pill.textContent).toBe('Thinking…')
     // Nothing to stop yet: Stop waits for the session, and says nothing of it.
@@ -549,7 +549,7 @@ describe("a design's comments", () => {
       fireEvent.click(await screen.findByRole('button', { name: "The agent's answers" }))
       return screen.getByRole('region', { name: "The agent's answers" })
     }
-    renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, designsHost(answer, [], { agents }))
+    renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, designsHost(answer, agents))
     const list = await asks()
     await waitFor(() => expect(list.textContent).toContain('Sending…'))
     expect(list.querySelector('.animate-spin')).not.toBeNull()
@@ -563,7 +563,7 @@ describe("a design's comments", () => {
     // Its session never came: once the time an ask is on its way is over, it is not answered, and can be asked again.
     status = 'done'
     made = new Date(Date.now() - WAKING_MS + 1_500).toISOString()
-    const host = designsHost(answer, [], { agents })
+    const host = designsHost(answer, agents)
     renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, host)
     const late = await asks()
     await waitFor(() => expect(late.textContent).toContain('Sending…'))
@@ -579,7 +579,7 @@ describe("a design's comments", () => {
     // Not listed for its first second.
     const since = Date.now()
     const agents = vi.fn(async () => (Date.now() - since < 1_000 ? [] : [{ id: 'run-1', status: 'running' as const, startedAt: '2026-12-11T10:00:00.000Z', title: 'Cart page design' }]))
-    renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, designsHost(answer, [], { agents }))
+    renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, designsHost(answer, agents))
     expect(await screen.findByRole('status', { name: 'Cart page design is working on your ask' }, { timeout: 3_500 })).toBeTruthy()
   })
 

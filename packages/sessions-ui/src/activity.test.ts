@@ -1,11 +1,11 @@
-import '../../../../scripts/only-by-test-node.mjs'
+import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { buildActivity } from './activity.js'
-import type { ProjectSummary } from './projects.js'
+import type { ProjectRef } from '@openagt/plugins'
 import type { AgentMeta } from '@openagt/sessions'
 
-const project = (id: string, path: string): ProjectSummary => ({ id, path, addedAt: '2026-01-01T00:00:00.000Z', name: id })
+const project = (id: string, dir: string): ProjectRef => ({ id, name: id, dir })
 
 const agent = (over: Partial<AgentMeta> = {}): AgentMeta => ({
   status: 'running',
@@ -21,7 +21,7 @@ test('buildActivity maps a running run to started and a terminal run to finished
     '/a': [agent({ id: 'r1', status: 'running', intent: 'add cart', updatedAt: '2026-07-16T03:00:00Z' })],
     '/b': [agent({ id: 'r2', status: 'done', intent: 'fix login', updatedAt: '2026-07-16T01:00:00Z' })],
   }
-  const readAgents = async ({ path }: ProjectSummary): Promise<AgentMeta[]> => agentsByPath[path] ?? []
+  const readAgents = async ({ dir }: ProjectRef): Promise<AgentMeta[]> => agentsByPath[dir] ?? []
   const { items } = await buildActivity([project('a', '/a'), project('b', '/b')], { readAgents })
 
   // Newest first.
@@ -59,8 +59,8 @@ test('buildActivity caps each project to the most recent runs', async () => {
 })
 
 test('buildActivity skips a project whose run read throws, and does not call it read (#1623)', async () => {
-  const readAgents = async ({ path }: ProjectSummary): Promise<AgentMeta[]> => {
-    if (path === '/boom') throw new Error('disk exploded')
+  const readAgents = async ({ dir }: ProjectRef): Promise<AgentMeta[]> => {
+    if (dir === '/boom') throw new Error('disk exploded')
     return [agent({ id: 'ok', status: 'done' })]
   }
   const { items, whole } = await buildActivity([project('boom', '/boom'), project('ok', '/ok')], { readAgents })

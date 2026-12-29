@@ -49,6 +49,7 @@
     "@openagt/plugins": "workspace:*",
     "@openagt/projects": "workspace:*",
     "@openagt/sessions": "workspace:*",
+    "@openagt/sessions-ui": "workspace:*",
     "@openagt/skills": "workspace:*",
     "@openagt/team": "workspace:*",
     "@openagt/ui": "workspace:*",

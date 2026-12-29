@@ -3,8 +3,8 @@ import { asCaller } from '../team/caller.js'
 import { onAttention } from './attention.js'
 import { onModules } from './modules.js'
 import { onProjects } from './projects.js'
-import { onModuleAgents, onOverview, onWaiting } from './reads.js'
-import { contextProjects, type DashboardContext } from './context.js'
+import { onOverview, onWaiting } from './reads.js'
+import type { DashboardContext } from './context.js'
 
 // An OpenAgent just started has read nothing yet, and every update starts it again: the first page
 // then waited for all of it, 1.5 to 1.9 s on the daemon against 0.2 s once it was read (the pull
@@ -21,10 +21,5 @@ const FIRST_READS: readonly ((ctx: DashboardContext) => Promise<unknown>)[] = [o
  * is the page's to ask again. Never throws.
  */
 export async function readAhead(ctx: DashboardContext, people: readonly (TeamCaller | undefined)[]): Promise<void> {
-  for (const person of people) await asCaller(person, () => Promise.allSettled([...FIRST_READS.map(async read => read(ctx)), runsOfEachProject(ctx)]))
-}
-
-/** Each project's runs: what a list of its sessions shows. */
-async function runsOfEachProject(ctx: DashboardContext): Promise<void> {
-  await Promise.allSettled((await contextProjects().list()).map(project => onModuleAgents(ctx, project.id)))
+  for (const person of people) await asCaller(person, () => Promise.allSettled(FIRST_READS.map(async read => read(ctx))))
 }

@@ -1,5 +1,6 @@
+import { readAgents, type ModuleAgent } from '@openagt/sessions-ui/parts'
 import { useEffect, useRef, useState } from 'react'
-import { runsAgain, usePolled, type ModuleAgent, type ModuleHost } from '@openagt/ui/module'
+import { runsAgain, usePolled, type ModuleHost } from '@openagt/ui/module'
 import type { DesignRead, DesignStatus } from '../../src/design.js'
 import type { Comment } from '../../src/thread.js'
 import { designsClient } from './client.js'
@@ -33,7 +34,7 @@ export async function projectDesigns(host: ModuleHost, project: { id: string; na
     return { designs: [], sessions: {}, error: err instanceof Error ? err.message : String(err) }
   }
   const ids = [...new Set(listed.flatMap(design => (design.design?.session !== undefined ? [design.design.session] : [])))]
-  const agents = ids.length === 0 ? [] : await host.agents(project.id, { ids }).catch((): ModuleAgent[] => [])
+  const agents = ids.length === 0 ? [] : await readAgents(project.id, { ids }).catch((): ModuleAgent[] => [])
   return {
     designs: listed.map(design => ({ ...design, projectId: project.id, projectName: project.name })),
     sessions: Object.fromEntries(agents.map(agent => [agent.id, sessionName(agent)])),
@@ -72,7 +73,7 @@ export function useSessions(host: ModuleHost, projectId: string, ids: readonly s
   const since = useRef({ key, at: Date.now() })
   if (since.current.key !== key) since.current = { key, at: Date.now() }
   const { value } = usePolled<Sessions>(
-    key === '' ? null : async () => Object.fromEntries((await host.agents(projectId, { ids: key.split(',') })).map(agent => [agent.id, agent])),
+    key === '' ? null : async () => Object.fromEntries((await readAgents(projectId, { ids: key.split(',') })).map(agent => [agent.id, agent])),
     {},
     // A session just started may not be listed yet: asked again soon, until it is.
     missing ? SOON_MS : 30_000,
@@ -95,7 +96,7 @@ export function useAgent(host: ModuleHost, projectId: string, id: string | undef
   const since = useRef({ id, at: Date.now() })
   if (since.current.id !== id) since.current = { id, at: Date.now() }
   const { value } = usePolled<ModuleAgent | null | undefined>(
-    id === undefined ? null : async () => (await host.agents(projectId, { ids: [id] }))[0] ?? null,
+    id === undefined ? null : async () => (await readAgents(projectId, { ids: [id] }))[0] ?? null,
     undefined,
     // One just started may not be listed yet: asked again soon, for a while, until it is; sooner still when the page reads it that often anyway.
     missing ? Math.min(SOON_MS, everyMs) : everyMs,

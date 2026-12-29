@@ -1,3 +1,4 @@
+import { readAgents } from '@openagt/sessions-ui/parts'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { forgetRemembered } from '@openagt/ui/module'
@@ -52,8 +53,8 @@ describe('HotTicketsCard', () => {
     expect(screen.getByText(/beta/)).toBeTruthy()
     expect(host.call).toHaveBeenCalledWith('p1', 'list', {})
     // Only the runs holding a claim are asked for; a project with none claimed asks for no run.
-    expect(host.agents).toHaveBeenCalledWith('p1', { ids: ['someone'] })
-    expect(host.agents).toHaveBeenCalledTimes(1)
+    expect(readAgents).toHaveBeenCalledWith('p1', { ids: ['someone'] })
+    expect(readAgents).toHaveBeenCalledTimes(1)
   })
 
   test('a high-priority ticket in review stays off the card; a waiting one, of any priority, is in Waiting with what it waits on', async () => {

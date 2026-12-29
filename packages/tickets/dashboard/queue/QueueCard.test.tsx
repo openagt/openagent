@@ -1,3 +1,4 @@
+import { readAgents } from '@openagt/sessions-ui/parts'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { QueueCard } from './QueueCard.js'
@@ -98,7 +99,7 @@ describe('QueueCard', () => {
 
   test('the fan-out starts the entries nobody is on: an entry a working agent was asked gets no second agent', async () => {
     host = fakeHost({ p1: placed(LOGIN, 'Tidy the loader', 'Third'), p2: [] })
-    host.agents.mockImplementation(async (projectId: string) => (projectId === 'p1' ? [{ id: 'run-7', status: 'running', startedAt: '2026-10-01T10:00:00.000Z', ask: workOnEntryPrompt(LOGIN) }] : []))
+    vi.mocked(readAgents).mockImplementation(async (projectId: string) => (projectId === 'p1' ? [{ id: 'run-7', status: 'running', startedAt: '2026-10-01T10:00:00.000Z', ask: workOnEntryPrompt(LOGIN) }] : []))
     renderWithHost(<QueueCard projects={[alpha, beta]} />, host)
     fireEvent.click(await screen.findByRole('button', { name: 'Start 2 agents' }))
     await waitFor(() =>
@@ -111,7 +112,7 @@ describe('QueueCard', () => {
 
   test('an agent waiting on the person\'s answer is on its entry too: the fan-out gives that entry no second agent', async () => {
     host = fakeHost({ p1: placed(LOGIN, 'Tidy the loader'), p2: [] })
-    host.agents.mockImplementation(async (projectId: string) => (projectId === 'p1' ? [{ id: 'run-7', status: 'waiting', startedAt: '2026-10-01T10:00:00.000Z', ask: workOnEntryPrompt(LOGIN) }] : []))
+    vi.mocked(readAgents).mockImplementation(async (projectId: string) => (projectId === 'p1' ? [{ id: 'run-7', status: 'waiting', startedAt: '2026-10-01T10:00:00.000Z', ask: workOnEntryPrompt(LOGIN) }] : []))
     renderWithHost(<QueueCard projects={[alpha, beta]} />, host)
     // The entry it waits on is at work: one is left up next.
     fireEvent.click(await screen.findByRole('button', { name: 'Start 1 agent' }))
@@ -121,7 +122,7 @@ describe('QueueCard', () => {
 
   test('an entry a working agent was asked is at work, not up next: the card starts from the next free entry', async () => {
     host = fakeHost({ p1: placed(LOGIN, 'Tidy the loader'), p2: [] })
-    host.agents.mockImplementation(async (projectId: string) => (projectId === 'p1' ? [{ id: 'run-7', status: 'running', startedAt: '2026-10-01T10:00:00.000Z', ask: workOnEntryPrompt(LOGIN) }] : []))
+    vi.mocked(readAgents).mockImplementation(async (projectId: string) => (projectId === 'p1' ? [{ id: 'run-7', status: 'running', startedAt: '2026-10-01T10:00:00.000Z', ask: workOnEntryPrompt(LOGIN) }] : []))
     renderWithHost(<QueueCard projects={[alpha, beta]} />, host)
     const next = await screen.findByText('Tidy the loader')
     expect(screen.queryByText('Login page')).toBeNull()

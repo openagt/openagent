@@ -1,3 +1,5 @@
+import { vi } from 'vitest'
+import { readAgents } from '@openagt/sessions-ui/parts'
 import { answering, answeringCalls, fakeHost as hostFor, type Answers, type FakeHost } from '@openagt/ui/module/testing'
 import type { ModuleCallResult } from '@openagt/ui/module'
 import type { PlacedEntry } from '../../src/queue/queue.js'
@@ -18,6 +20,8 @@ export const placed = (...lines: string[]): PlacedEntry[] => lines.map(entry => 
  * `commands`. A call or a command line with no answer fails, naming itself.
  */
 export function fakeHost(queues: Record<string, PlacedEntry[]> = {}, taker?: Taker | 'pending', commands: Answers = {}): FakeHost {
+  // No session, until the test gives some.
+  vi.mocked(readAgents).mockReset().mockImplementation(async () => [])
   const entries = answeringCalls(Object.fromEntries(Object.entries(queues).map(([projectId, placed]) => [projectId, { queueEntries: placed }])))
   const answer = answering('queue', commands)
   let runs = 0

@@ -12,8 +12,7 @@
 // This file IS `@openagt/ui/module`: the dashboard's build emits it as its own entry (`/assets/host/module-<hash>.js`),
 // sharing every chunk with the dashboard itself. Nothing here names a skill.
 import { createContext, useContext } from 'react'
-import type { Activity as ActivityItem, AgentStatus, ProjectionRead, Waiting as WaitingItem } from '../../src/index.js'
-import type { ModuleAgent, ModuleAgentsWanted } from '../../src/dashboard/module-agents.js'
+import type { AgentStatus, ProjectionRead, Waiting as WaitingItem } from '../../src/index.js'
 import { callModule, type ModuleCallResult, type ModuleCommandResult } from '../rpc/modules.js'
 import type { ComputerRpcClient, RpcClient } from '../../src/rpc.js'
 import { DaemonDown } from '../lib/use-daemon-health.js'
@@ -22,7 +21,7 @@ import { SESSIONS_ID } from '../../src/project-address.js'
 
 /** Yjs, the one copy the page runs: a module's live room (`ModuleHost.live`) is a document of it, and two copies of Yjs do not read each other's. */
 export * as Y from 'yjs'
-export type { LiveConnection, LivePerson, ModuleCallResult, ModuleCommandResult, ActivityItem, AgentStatus, ModuleAgent, ProjectionRead, WaitingItem }
+export type { LiveConnection, LivePerson, ModuleCallResult, ModuleCommandResult, AgentStatus, ProjectionRead, WaitingItem }
 export type * from './places.js'
 export { ACCOUNTS_SETTINGS, PLUGINS_SETTINGS, PROJECT_SETTINGS, TEAM_SETTINGS, defineUiModule } from './places.js'
 
@@ -129,17 +128,6 @@ export interface ModuleHost {
   stopRun(projectId: string, agentId: string): Promise<{ ok: true } | { ok: false; error: string }>
   /** Open the project's launcher with this prompt drafted in, to set it up before sending: "Configure first, then run". */
   configureRun(projectId: string, prompt: string): void
-  /**
-   * The project's runs the dashboard knows: the ones running, and the recorded ones when the
-   * project records them. `wanted` narrows them to the ones a card shows (those holding
-   * a claim): a project keeps hundreds, and the page reads every one asked for.
-   */
-  agents(projectId: string, wanted?: ModuleAgentsWanted): Promise<ModuleAgent[]>
-  /**
-   * The runs that started or ended lately, in every project of this computer's, with the projects
-   * the read reached whole: what a part that tells of activity compares.
-   */
-  activity(): Promise<ProjectionRead<ActivityItem>>
   /**
    * What the live screen of a run shows, as the screen's own stream of bytes, until `signal` ends
    * it; nothing when the run has no live screen. The bytes are the screen's, to read as data and

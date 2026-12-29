@@ -9,7 +9,7 @@ import { mkdir } from 'node:fs/promises'
 import { after, before } from 'node:test'
 import { resolveChromePath } from '@openagt/util-chrome'
 import { chromium, type Browser, type Page } from 'playwright-core'
-import type { ModuleAgent } from '@openagt/ui/testing'
+import type { ModuleAgent } from '@openagt/sessions-ui/server'
 import { startDemo, type Demo } from './demo.js'
 
 const chrome = resolveChromePath()
@@ -86,7 +86,7 @@ export function smoke(): Smoke {
     if (!demo) throw new Error('no demo: the stories run only once it is up')
     return demo
   }
-  const runs = (): Promise<ModuleAgent[]> => theDemo().call<ModuleAgent[]>('onModuleAgents', theDemo().project.id)
+  const runs = (): Promise<ModuleAgent[]> => theDemo().agentsOf(theDemo().project.id)
 
   return {
     demo: theDemo,

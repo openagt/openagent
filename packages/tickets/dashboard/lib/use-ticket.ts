@@ -1,3 +1,4 @@
+import { readAgents } from '@openagt/sessions-ui/parts'
 import { useState } from 'react'
 import { rpcClient, runsAgain, usePolled, useModuleHost, type ReadState } from '@openagt/ui/module'
 import { holderAgent, withHolder } from '../../src/module.js'
@@ -26,7 +27,7 @@ export function useTicket(projectId: string, slug: string): { read: TicketRead |
           shown => ({ shown }),
           (err: unknown) => ({ error: err instanceof Error ? err.message : String(err) }),
         ),
-        host.agents(projectId).catch(() => []),
+        readAgents(projectId).catch(() => []),
       ])
       if ('error' in shown) return shown
       if (!shown.shown) return { ticket: null, plan: null, sessions: [] }

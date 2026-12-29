@@ -72,12 +72,12 @@ test("start a run, watch it live, and read the recorded row when it ends", async
       return events.some(e => e.kind === 'end') ? events : undefined
     }, 'the recorded replay to carry the whole diary')
     assert.ok(replay.some(e => e.kind === 'driver' && e.event.type === 'text'))
-    const activity = await rpc.onActivity()
+    const activity = await world.activity()
     assert.ok(activity.items.some(a => a.agentId === agentId && a.kind === 'finished' && a.status === 'done'))
     // The feed also names the project as read whole, which is what lets the browser's notifier tell
     // this apart from a poll that simply could not reach it (#1625).
     assert.ok(activity.whole.includes(project.id))
-    assert.ok((await rpc.onModuleAgents(project.id)).some(r => r.id === agentId))
+    assert.ok((await world.agents(project)).some(r => r.id === agentId))
 
     // The project's row reads the branch off the repository: it exists, and it is not pushed.
     const handoff = await waitFor(async () => {
@@ -106,7 +106,7 @@ test('two runs at once, each in its own checkout (#736)', async () => {
 
     // Both rows are live in the sidebar, and each names its own checkout under the project's
     // worktrees dir — the user's checkout is neither.
-    const agents = await rpc.onModuleAgents(project.id)
+    const agents = await world.agents(project)
     assert.equal(agents.filter(r => [runA, runB].includes(r.id) && r.status === 'running').length, 2)
     const [wtA, wtB] = [await world.folder(project, runA), await world.folder(project, runB)]
     assert.ok(wtA && wtB, 'each run reports a checkout of its own')
@@ -210,7 +210,7 @@ test("a start the sessions refuse says why, and nothing is started", async () =>
     const project = await world.addProject()
     // The sessions' own refusal is what the person reads.
     assert.deepEqual(await world.sessions(project.id, 'start', { prompt: 'refuse this one' }), { ok: false, error: 'the project has no such command' })
-    assert.deepEqual(await rpc.onModuleAgents(project.id), [], 'nothing was started')
+    assert.deepEqual(await world.agents(project), [], 'nothing was started')
   } finally {
     await world.close()
   }

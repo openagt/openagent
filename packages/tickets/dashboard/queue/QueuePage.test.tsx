@@ -1,3 +1,4 @@
+import { readAgents } from '@openagt/sessions-ui/parts'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { HostServicesContext, INERT_HOST_SERVICES, type HostServices } from '../../../ui/dashboard/lib/host-services.js'
@@ -148,7 +149,7 @@ describe('QueuePage', () => {
 
     test('beside a free entry\'s "Start now", its menu sets a run up first or removes it; one an agent is on, only removes it', async () => {
       host = fakeHost({ p1: FULL })
-      host.agents.mockImplementation(async () => [{ id: 'run-7', status: 'running', startedAt: '2026-10-01T10:00:00.000Z', ask: workOnEntryPrompt('Hand-written on top') }])
+      vi.mocked(readAgents).mockImplementation(async () => [{ id: 'run-7', status: 'running', startedAt: '2026-10-01T10:00:00.000Z', ask: workOnEntryPrompt('Hand-written on top') }])
       renderWithHost(<QueuePage projects={[alpha]} projectId={null} path={[]} />, host)
       await screen.findByRole('link', { name: /^An agent is on it/ })
       await openMenu(screen.getByRole('button', { name: 'More for entry 1' }))
@@ -208,7 +209,7 @@ describe('QueuePage', () => {
 
     test('an entry a working agent was asked says so, and opens that agent; one that only waits does not', async () => {
       host = fakeHost({ p1: FULL })
-      host.agents.mockImplementation(async () => [
+      vi.mocked(readAgents).mockImplementation(async () => [
         { id: 'run-7', status: 'running', startedAt: '2026-10-01T10:00:00.000Z', ask: workOnEntryPrompt('Hot fix') },
         { id: 'run-6', status: 'done', startedAt: '2026-10-01T09:00:00.000Z', ask: workOnEntryPrompt('Later') },
       ])
@@ -224,7 +225,7 @@ describe('QueuePage', () => {
 
     test('an agent waiting on the person\'s answer is on its entry too: the row offers no start, and the batch starts the entries nobody is on', async () => {
       host = fakeHost({ p1: FULL })
-      host.agents.mockImplementation(async () => [{ id: 'run-7', status: 'waiting', startedAt: '2026-10-01T10:00:00.000Z', ask: workOnEntryPrompt('Hand-written on top') }])
+      vi.mocked(readAgents).mockImplementation(async () => [{ id: 'run-7', status: 'waiting', startedAt: '2026-10-01T10:00:00.000Z', ask: workOnEntryPrompt('Hand-written on top') }])
       renderWithHost(<QueuePage projects={[alpha]} projectId={null} path={[]} />, host)
       await screen.findByRole('link', { name: /^(An agent is on it|Waiting on human) · / })
       expect(screen.queryByRole('button', { name: 'Start now: entry 1' })).toBeNull()
@@ -240,7 +241,7 @@ describe('QueuePage', () => {
 
     test('an entry an agent is on gets no second one: its row offers no start, and the batch starts the entries nobody is on', async () => {
       host = fakeHost({ p1: FULL })
-      host.agents.mockImplementation(async () => [{ id: 'run-7', status: 'running', startedAt: '2026-10-01T10:00:00.000Z', ask: workOnEntryPrompt('Hand-written on top') }])
+      vi.mocked(readAgents).mockImplementation(async () => [{ id: 'run-7', status: 'running', startedAt: '2026-10-01T10:00:00.000Z', ask: workOnEntryPrompt('Hand-written on top') }])
       renderWithHost(<QueuePage projects={[alpha]} projectId={null} path={[]} />, host)
       await screen.findByRole('link', { name: /^(An agent is on it|Waiting on human) · / })
       expect(screen.queryByRole('button', { name: 'Start now: entry 1' })).toBeNull()

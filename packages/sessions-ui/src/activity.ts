@@ -1,10 +1,10 @@
 import type { AgentMeta, AgentStatus } from '@openagt/sessions'
-import type { ProjectSummary, ProjectionRead } from './projects.js'
+import type { ProjectRef } from '@openagt/plugins'
 
 // The "New activity" feed (#627): the cross-project stream of run lifecycle transitions that
-// do NOT need the human — an agent started, an agent finished. A page reads it through its host
-// (`ModuleHost.activity`): the notifications-browser plugin's opt-in kind, the counterpart to what
-// waits on the person. Same shape and same "only genuinely new" diff as waiting.ts, so the plugin
+// do NOT need the human — an agent started, an agent finished. A page reads it with
+// `readActivity` (`@openagt/sessions-ui/parts`): the notifications-browser plugin's opt-in kind, the counterpart to what
+// waits on the person. Same shape and same "only genuinely new" diff as ui's `waiting.ts`, so the plugin
 // folds it into a baseline on first look and then notifies once per transition — you hear an
 // agent kick off and an agent land, nothing when the page opens.
 
@@ -33,14 +33,20 @@ export interface Activity {
   updatedAt?: string
 }
 
+/** What started or ended lately, newest first, and the projects that were read whole. */
+export interface ActivityRead {
+  items: Activity[]
+  whole: string[]
+}
+
 /** Injectable seam so {@link buildActivity} is unit-testable off disk. */
 export interface ActivityDeps {
   /** A project's runs, live prepended to the archived history, newest-first. */
-  readAgents: (project: ProjectSummary) => Promise<AgentMeta[]>
+  readAgents: (project: ProjectRef) => Promise<AgentMeta[]>
 }
 
 /** Map one agent to its current activity item: `started` while running, else `finished`. */
-function activityFor(project: ProjectSummary, agent: AgentMeta): Activity {
+function activityFor(project: ProjectRef, agent: AgentMeta): Activity {
   const kind = agent.status === 'running' ? 'started' : 'finished'
   return {
     projectId: project.id,
@@ -66,9 +72,9 @@ function activityFor(project: ProjectSummary, agent: AgentMeta): Activity {
  * (finished) — one quick agent, one line.
  */
 export async function buildActivity(
-  projects: ProjectSummary[],
+  projects: ProjectRef[],
   deps: ActivityDeps,
-): Promise<ProjectionRead<Activity>> {
+): Promise<ActivityRead> {
   const readAgents = deps.readAgents
   const items: Activity[] = []
   const whole: string[] = []

@@ -1,4 +1,4 @@
-import { cleanupRuns, codingAgents, detachResume, modelsOf, pauseRuns, projectFolders, resumePaused, type spawnResume } from '@openagt/sessions'
+import { cleanupRuns, codingAgents, detachResume, modelsOf, pauseRuns, projectFolders, readRows, resumePaused, sessionsOf, type spawnResume } from '@openagt/sessions'
 import { liftSkillRules, skillLink } from '@openagt/git-branches'
 import { sessionsHome } from '@openagt/local-data'
 import { defineModule, type ProjectRef, type Settings } from '@openagt/plugins'
@@ -38,6 +38,8 @@ export function sessionsUiWith({ spawnResume }: SessionsUiDeps = {}) {
           sweepSessions(app)
           // Each agent's models are asked once now, so the first page that names one finds them known: a CLI takes a second to say them.
           void codingAgents(app.plugins).then(agents => agents.forEach(agent => void modelsOf(agent)), () => {})
+          // Each project's sessions too, for the first page that lists them.
+          void app.projects().then(projects => Promise.allSettled(projects.map(project => readRows(sessionsOf(app.plugins), project))), () => {})
           void runFolders(app.settings).then(dirs => resumePaused(dirs, { log: console.log, resume: (repo, run) => detachResume(repo, run, spawnResume ? { spawn: spawnResume } : {}) }))
         },
         stopping: async (how, app) => {

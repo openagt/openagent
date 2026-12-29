@@ -8,6 +8,7 @@ export { AutoMenu, autoPickIn, autoSaid, IN_FOLDER, levelsWithFolder, useAutoLev
 export { agentLogKey, readAgentLogAhead } from './agent-log.js'
 export { agentOf, anyModelName, cappedWindow, modelContextWindow, modelName, useAgents, useCodingAgents, useNamesRuns, useRunCalls, type AgentOffered, type CodingAgent } from './agents.js'
 export { effortLabel } from './effort.js'
+export { readActivity, readAgents, type ActivityItem, type ActivityRead, type ModuleAgent, type ModuleAgentsWanted } from './lists.js'
 export { usePinnedRuns } from './pinned-runs.js'
 export { RevealedTitle } from './RevealedTitle.js'
 export { inBackground, runCell, runLineTone, runSaid, runState, runTone, runWord, STATE_GROUPS, stateGroupOf } from './run-words.js'

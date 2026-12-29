@@ -20,7 +20,6 @@ import {
   useAction,
   usePolled,
   useModuleHost,
-  type ModuleAgent,
 } from '@openagt/ui/module'
 import { boardShort, boardsOn, choicesOf, pageOf, pagesIn, statusWords, type CanvasPage, type DesignRead } from '../src/design.js'
 import { AsksCard } from './AsksCard.js'

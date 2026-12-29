@@ -1,11 +1,14 @@
+import type { ActivityItem } from '@openagt/sessions-ui/parts'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, waitFor } from '@testing-library/react'
-import type { ActivityItem, ModuleCallResult, ModuleHost, ProjectionRead, ReadState, WaitingItem } from '@openagt/ui/module'
+import type { ModuleCallResult, ModuleHost, ProjectionRead, ReadState, WaitingItem } from '@openagt/ui/module'
 import { fakeHost, ProjectLabelsContext, renderWithHost } from '@openagt/ui/module/testing'
 import type { Kinds } from '../src/kinds.js'
 
 // What waits on the person as the shell read it, a test's: the notifier reads the shell's read, never one of its own.
 const shell = vi.hoisted(() => ({ state: 'fresh' as ReadState, all: { items: [], whole: [] } as ProjectionRead<WaitingItem> }))
+const activity = vi.hoisted(() => vi.fn(async (): Promise<{ items: ActivityItem[]; whole: string[] }> => ({ items: [], whole: ['p'] })))
+vi.mock('@openagt/sessions-ui/parts', async original => ({ ...(await original<object>()), readActivity: activity }))
 vi.mock('@openagt/ui/module', async original => ({
   ...(await original<typeof import('@openagt/ui/module')>()),
   useWaiting: () => ({ items: shell.all.items, state: shell.state, all: shell.all }),
@@ -44,8 +47,8 @@ const question = (run: string): WaitingItem => ({ kind: 'waiting', module: 'ask'
 /** The kinds as the package's server part answers them, from `kinds`. */
 const callComputer = vi.fn(async (name: string): Promise<ModuleCallResult> => (name === 'kinds' ? { ok: true, output: kinds } : { ok: false, error: `no ${name} here` }))
 
-const render = (services: Partial<Omit<ModuleHost, 'package'>> = {}) => {
-  const host = fakeHost('@openagt/notifications-browser', { callComputer, ...services })
+const render = () => {
+  const host = fakeHost('@openagt/notifications-browser', { callComputer })
   const view = renderWithHost(<Notifier />, host)
   return { host, waiting: (state: ReadState, items: WaitingItem[]) => ((shell.state = state), (shell.all = { items, whole: ['p'] }), view.rerender(<Notifier />)) }
 }
@@ -97,8 +100,7 @@ describe('the notifier', () => {
   })
 
   test('the runs are not read while New activity is off; on, a run that starts is told', async () => {
-    const activity = vi.fn(async (): Promise<ProjectionRead<ActivityItem>> => ({ items: [], whole: ['p'] }))
-    const off = render({ activity })
+    const off = render()
     await waitFor(() => expect(callComputer).toHaveBeenCalled())
     await act(async () => {})
     expect(activity).not.toHaveBeenCalled()
@@ -109,7 +111,7 @@ describe('the notifier', () => {
     kinds = { waiting: true, activity: true }
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] })
     try {
-      render({ activity })
+      render()
       await act(async () => vi.advanceTimersByTimeAsync(0))
       expect(activity).toHaveBeenCalledTimes(1)
       activity.mockResolvedValue({ items: [{ kind: 'started', agentId: 'r3', title: 'Add a cart', projectId: 'p', projectName: 'p' }], whole: ['p'] })

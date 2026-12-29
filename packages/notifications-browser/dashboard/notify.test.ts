@@ -1,8 +1,9 @@
+import type { ActivityItem } from '@openagt/sessions-ui/parts'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { renderHook } from '@testing-library/react'
-import type { ActivityItem, ProjectionRead, WaitingItem } from '@openagt/ui/module'
+import type { ProjectionRead, WaitingItem } from '@openagt/ui/module'
 import { ACTIVITY, NOTIFICATION_ICON, WAITING, activityKey, useNewItemNotifications } from './notify.js'
 
 const made = vi.fn()

@@ -8,6 +8,7 @@ import { worktreePath, addWorktree, agentBranchName } from '@openagt/git-branche
 import { nodeGitRunner } from '@openagt/git'
 import { dataDir, dataScopeAt } from '@openagt/local-data'
 import { OPENAGENT_DIR } from '@openagt/plugins'
+import type { ModuleAgent } from '@openagt/sessions-ui/server'
 import { INBOX_FILE, waitingPath, writeRun, type AgentMeta } from '@openagt/sessions'
 import { RESUMED_FILE, calls, listProject } from './test-support.js'
 
@@ -36,6 +37,13 @@ const answer = (run: { projectId: string; agentId: string }, question: string, p
 
 /** The Stop button, and a message sent from the page's box: sessions' own server part. */
 const stop = (projectId: string, agentId: string): Promise<Done> => press(projectId, '@openagt/sessions-ui', 'stop', { agentId })
+/** The project's sessions, as a module lists them. */
+async function listed(projectId: string): Promise<ModuleAgent[]> {
+  const called = await calls.callModule(projectId, '@openagt/sessions-ui', 'listed', {})
+  if (!called.ok) throw new Error(called.error)
+  return called.output as ModuleAgent[]
+}
+
 /** A session as its page reads it. */
 async function session(projectId: string, agentId: string): Promise<AgentMeta | null> {
   const called = await calls.callModule(projectId, '@openagt/sessions-ui', 'session', { agentId })
@@ -264,7 +272,7 @@ test('a resumed run reads as running, not as its recorded first leg (#768)', asy
     const recorded = join(await dataDir(await dataScopeAt(ctx.dir)), 'agents', 'someone@example.com')
     await mkdir(recorded, { recursive: true })
     await writeFile(join(recorded, `${ctx.agentId}.json`), JSON.stringify({ id: ctx.agentId, startedAt: '2026-07-19T10:00:00.000Z', status: 'waiting' }))
-    const agents = await calls.onModuleAgents(ctx.projectId)
+    const agents = await listed(ctx.projectId)
     const mine = agents.filter(agent => agent.id === ctx.agentId)
     assert.equal(mine.length, 1, 'still one row, not two')
     assert.equal(mine[0]?.status, 'running', 'and it reads as live, not as the recorded first leg')

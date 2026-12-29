@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url'
 import { foldersOf } from '@openagt/local-data'
 import { projectId } from '@openagt/projects'
 import type { AgentMeta, AgentStatus } from '@openagt/sessions'
-import type { ModuleAgent } from '@openagt/ui/testing'
+import type { ModuleAgent } from '@openagt/sessions-ui/server'
 import { DEMO_UPDATES_ENV } from './fake-updates.js'
 import { FIXTURE_PLUGINS, makeFixtureRepo } from './fixture.js'
 import { designFiles, SHOP_DESIGNS } from './demo-designs.js'
@@ -42,6 +42,8 @@ export interface Demo {
   call<T = unknown>(name: string, ...args: unknown[]): Promise<T>
   /** Call function `name` of the server part of the package `pkg`, in `project` or, with null, in none: what it answers, or why the call was refused. */
   callPart<T>(pkg: string, name: string, project: string | null, input: object): Promise<T | { ok: false; error: string }>
+  /** The sessions of `project`, as a module lists them. */
+  agentsOf(project: string): Promise<ModuleAgent[]>
   /** Poll the project's runs until one is in one of `states`. */
   waitAgent(agentId: string, states: AgentStatus[], timeoutMs?: number): Promise<AgentMeta>
   /** Settles when the dashboard's process ends, by `stop()` or on its own: its exit code, or the signal that ended it. */
@@ -202,17 +204,23 @@ export async function startDemo(options: DemoOptions = {}): Promise<Demo> {
     }
   }
 
+  async function agentsOf(project: string): Promise<ModuleAgent[]> {
+    const read = await callPart<ModuleAgent[]>('@openagt/sessions-ui', 'listed', project, {})
+    if ('error' in read) throw new Error(`the sessions of ${project} were not read: ${read.error}`)
+    return read
+  }
+
   async function stop(): Promise<void> {
     process.removeListener('exit', killCli)
     // A run is a process of its own and outlives the dashboard: each one still working is stopped
     // the way the Stop button stops it, and waited out, so none writes into the home being removed.
     const projects = await call<Array<{ id: string }>>('onProjects').catch(() => [])
     for (const { id: project } of projects) {
-      const working = (await call<ModuleAgent[]>('onModuleAgents', project).catch(() => [])).filter(agent => agent.status === 'running')
+      const working = (await agentsOf(project).catch(() => [])).filter(agent => agent.status === 'running')
       for (const agent of working) await callPart('@openagt/sessions-ui', 'stop', project, { agentId: agent.id }).catch(() => {})
       const deadline = Date.now() + 10_000
       while (Date.now() < deadline) {
-        const still = (await call<ModuleAgent[]>('onModuleAgents', project).catch(() => [])).some(agent => agent.status === 'running')
+        const still = (await agentsOf(project).catch(() => [])).some(agent => agent.status === 'running')
         if (!still) break
         await new Promise(r => setTimeout(r, 200))
       }
@@ -264,6 +272,7 @@ export async function startDemo(options: DemoOptions = {}): Promise<Demo> {
     toAdd,
     call,
     callPart,
+    agentsOf,
     waitAgent,
     get exited() {
       return exited

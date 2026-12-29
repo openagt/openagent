@@ -3,7 +3,7 @@ import type { ModuleHostBase } from './module-host.js'
 import { settingsPath } from './route.js'
 
 // The dashboard's services for modules (#1774), as the shell provides them once: navigation, a
-// run's start, a project's runs. Every module page gets the same services,
+// run's start. Every module page gets the same services,
 // bound to its own package by whoever builds the host. Nothing here names a skill.
 
 /** The services, minus the package they are bound to: what the shell has, before a module is known. */
@@ -11,7 +11,7 @@ export type HostServices = Omit<ModuleHostBase, 'package'>
 
 /**
  * Services for a shell that provides none (a unit test renders a page or a slot alone): nothing
- * navigates, a start answers that there is no dashboard, no project has runs.
+ * navigates, a start answers that there is no dashboard.
  */
 export const INERT_HOST_SERVICES: HostServices = {
   openAgent() {},
@@ -31,12 +31,6 @@ export const INERT_HOST_SERVICES: HostServices = {
     return { ok: false, error: 'no dashboard to stop a run from' }
   },
   configureRun() {},
-  async agents() {
-    return []
-  },
-  async activity() {
-    return { items: [], whole: [] }
-  },
   async watchScreen() {
     return undefined
   },
