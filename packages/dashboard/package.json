@@ -67,7 +67,6 @@
     "@openagt/sessions": "workspace:*",
     "@openagt/sessions-ui": "workspace:*",
     "@openagt/skills": "workspace:*",
-    "@openagt/skills-ui": "workspace:*",
     "@openagt/tickets": "workspace:*",
     "@openagt/ui": "workspace:*",
     "@openagt/ui-card-waiting": "workspace:*",

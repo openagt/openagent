@@ -2,7 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { GitRunner } from '@openagt/git'
-import { followedBy, parseSkillAddress, readRefs } from '@openagt/skills'
+import { followedBy, parseSkillAddress, readRefs } from './fetch-skill.js'
 
 // Where an installed skill's commit stands on the branch its Update follows (#2919), read from
 // GitHub by git, so a private repository works as it does for installing: the branch's newest

@@ -25,7 +25,7 @@ let choices: Omit<SkillChoices, 'installed'> & { installed?: SkillChoices['insta
 const answer = async (_projectId: string, name: string, _input: object): Promise<ModuleCallResult> =>
   name === 'skillChoices' ? { ok: true, output: { installed: [], ...choices } } : { ok: false, error: `no ${name} here` }
 const call = vi.fn(answer)
-const host = fakeHost('@openagt/skills-ui', { call })
+const host = fakeHost('@openagt/skills', { call })
 const say = vi.fn()
 
 beforeEach(() => {

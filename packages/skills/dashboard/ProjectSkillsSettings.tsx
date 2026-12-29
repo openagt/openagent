@@ -1,5 +1,5 @@
 import { Linked, SettingsRowShapes, SettingsSection, Slot, ToggleRow, inPlace, isUnreachable, useAction, useModuleHost, usePolled, useProjectLabel, type UiProject, type UiSettingsProps } from '@openagt/ui/module'
-import type { ProjectInstalledSkill } from '@openagt/skills'
+import type { ProjectInstalledSkill } from '../src/installed.js'
 import { readProjectInstalled, readProjectSkills, sendSwitch, SKILLS_SETTINGS } from './calls.js'
 
 // A project's own Skills tab in Settings (#3062), as its Plugins tab is: the skills installed on this
