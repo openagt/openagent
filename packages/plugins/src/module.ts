@@ -11,8 +11,6 @@ export interface PluginInfo {
   label?: string
   /** What it does, in one short sentence: what its package says of itself when unsaid. */
   about?: string
-  /** The plugins it works through, by their modules' names (`scheduled-agents`): switched on, it switches them on too, where it is. */
-  needs?: string[]
 }
 
 /**

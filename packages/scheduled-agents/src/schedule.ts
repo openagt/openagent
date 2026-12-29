@@ -76,7 +76,7 @@ import { pluginSkills } from './plugin-skills.js'
  * the run is named after its command and those as it starts. A run of any other row with no `each`
  * is named from its report, once it ends.
  *
- * A plugin's rows come on with the plugin (`lifecycle.ts`), but one with `starts-off: true`: a person
+ * A plugin's rows come on with the plugin (`plugin-rows.ts`), but one with `starts-off: true`: a person
  * switches that one on by itself, as `work-queue`, whose runs implement what others only queued.
  *
  * Whether a command runs is not the skill's to say: each person switches it on on their own

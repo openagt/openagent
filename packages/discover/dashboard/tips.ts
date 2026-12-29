@@ -36,13 +36,12 @@ const WORDS: Record<TipId, Pick<Tip, 'icon' | 'name' | 'line' | 'about'>> = {
 /**
  * The tips, each with where it leads: in the picked project `projectId`, or with none picked in
  * them all. What a plugin that is off brings is not there to go to: its tip leads to its switch.
- * The tip about a project's repos is left out while there is no project.
+ * The tips about automations and about a project's repos are left out while there is no project.
  */
 export function useTips(projectId: string | undefined): Tip[] {
   const host = useModuleHost()
   const [first] = useProjects()
   const project = projectId ?? first?.id
-  const automationsOn = useViewsAt('app.page', projectId).some(page => page.id === 'automations')
   const notificationsOn = useViewsAt('settings.section', projectId).some(entry => entry.id === 'notifications')
 
   const settings = (press: string, entry: string, item?: string): Pick<Tip, 'press' | 'href' | 'go'> => ({
@@ -55,7 +54,7 @@ export function useTips(projectId: string | undefined): Tip[] {
     'agent-account': settings('Add the account', ACCOUNTS_SETTINGS),
     profiles: settings('Open Agent profiles', 'agent-profiles'),
     plugins: settings('Open Plugins', PLUGINS_SETTINGS),
-    automations: automationsOn ? { press: 'Open Automations', href: host.pageHref('automations'), go: () => host.openPage('automations') } : settings('Switch on', PLUGINS_SETTINGS),
+    automations: project === undefined ? undefined : { press: 'Open Automations', href: host.pageHref('automations'), go: () => host.openPage('automations') },
     repos: project === undefined ? undefined : settings('Pick repos', PROJECT_SETTINGS, project),
     notifications: notificationsOn ? settings('Open Notifications', 'notifications') : settings('Switch on', PLUGINS_SETTINGS),
     'plugin-api': { press: 'Read the guide', href: PLUGIN_GUIDE },

@@ -335,8 +335,8 @@ describe('the Automations page: its rows', () => {
     forgetRemembered()
     // The next visit, after a reload: the read does not answer yet.
     let answer: (result: ModuleCommandResult) => void = () => {}
-    const runCommand = vi.fn(() => new Promise<ModuleCommandResult>(resolve => (answer = resolve)))
-    show(fakeHost('@openagt/scheduled-agents', { runCommand, act: runCommand }))
+    const call = vi.fn(() => new Promise<ModuleCommandResult>(resolve => (answer = resolve)))
+    show(fakeHost('@openagt/scheduled-agents-ui', { call }))
     expect(screen.getByRole('listitem', { name: '/work-queue' })).toBeTruthy()
     expect(screen.queryByText('Loading…')).toBeNull()
     answer({ ok: true, output: STATUS })
@@ -353,10 +353,27 @@ describe('the Automations page: its rows', () => {
     await waitFor(() => expect(runCommand).toHaveBeenCalledWith('p1', ['switch', 'post-merge-cleanup', 'off']))
   })
 
+  test('the first automation switched on in a project starts its scheduler; until then the page says it starts with it, and offers no start', async () => {
+    let switches: Record<string, string> = {}
+    let on = false
+    const { host, runCommand } = hostAnswering((_, args) => {
+      if (args[0] === 'status') return { ok: true, output: { ...STATUS, on, running: on, switches } }
+      if (args[0] === 'switch') switches = { [args[1]!]: '2026-10-03T08:00:00.000Z' }
+      if (args[0] === 'start') on = true
+      return { ok: true, output: { ok: true } }
+    })
+    show(host)
+    await screen.findByText('It starts with the first automation you switch on')
+    expect(screen.queryByRole('button', { name: 'Start it' })).toBeNull()
+    fireEvent.click(screen.getByRole('switch', { name: 'Run /work-queue by itself' }))
+    await waitFor(() => expect(saves(runCommand).filter(([name]) => name !== 'status')).toEqual([['switch', 'work-queue', 'on'], ['start']]))
+    await waitFor(() => expect(screen.queryByText('It starts with the first automation you switch on')).toBeNull())
+  })
+
   test("a row's switch moves at the press and is held while it saves; one the command refused goes back, with why", async () => {
     let answer: (result: ModuleCommandResult) => void = () => {}
     const runCommand = vi.fn((_projectId: string, _args: string[]): Promise<ModuleCommandResult> => new Promise(resolve => (answer = resolve)))
-    show(fakeHost('@openagt/scheduled-agents', { runCommand, act: runCommand, call: async () => ({ ok: true, output: STATUS }) }))
+    show(fakeHost('@openagt/scheduled-agents-ui', { call: async (projectId, name) => (name === 'scheduler' ? runCommand(projectId, []) : { ok: true, output: STATUS }) }))
     await screen.findByRole('region', { name: 'gemstack' })
     const toggle = screen.getByRole('switch', { name: 'Run /work-queue by itself' })
     fireEvent.click(toggle)
@@ -2088,8 +2105,7 @@ describe('one panel or form at a time', () => {
   test('a "Run now" that is still starting holds no other save: a switch flipped meanwhile is saved at once', async () => {
     let started: (result: ModuleCommandResult) => void = () => {}
     const { host, runCommand } = scheduler()
-    const plain = host.runCommand
-    host.runCommand = ((projectId: string, args: string[]) => (args[0] === 'now' ? (runCommand(projectId, args), new Promise<ModuleCommandResult>(resolve => (started = resolve))) : plain(projectId, args))) as typeof host.runCommand
+    runCommand.mockImplementation(async (_projectId, args) => (args[0] === 'now' ? new Promise<ModuleCommandResult>(resolve => (started = resolve)) : { ok: true, output: { ok: true } }))
     show(host)
     await screen.findByRole('region', { name: 'gemstack' })
     fireEvent.click(within(row('/work-queue')).getByRole('button', { name: 'Run /work-queue now', hidden: true }))
@@ -2347,7 +2363,7 @@ describe('the "New automation" form', () => {
   test('while a save runs the form takes no more typing and no second Save, and Escape does not close it; in a project whose scheduler is not running the saved panel says the same as in any other: the row is in the list', async () => {
     let answer!: (result: ModuleCommandResult) => void
     const { host, runCommand, call } = scheduler()
-    call.mockImplementation(async () => ({ ok: true, output: { ...STATUS, running: false } }))
+    call.mockImplementation(async (projectId, name, input) => (name === 'scheduler' ? runCommand(projectId, (input as { args: string[] }).args) : { ok: true, output: { ...STATUS, running: false } }))
     runCommand.mockImplementation(async (_projectId: string, args: string[]) => (args[0] === 'add' ? new Promise<ModuleCommandResult>(resolve => (answer = resolve)) : { ok: true, output: { ok: true } }))
     show(host)
     fireEvent.click(await screen.findByRole('button', { name: 'New automation in gemstack' }))

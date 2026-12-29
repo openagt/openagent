@@ -28,6 +28,11 @@ export async function readPicks(repo: string, settings: Settings | undefined): P
   return picksOf((await settings.get(SCHEDULED_COMMANDS))[projectId(repo)] ?? {})
 }
 
+/** Whether some automation is switched on on this computer in the project at `repo`: where none is, its scheduler has nothing to start. */
+export async function isAutomationOn(repo: string, settings: Settings | undefined): Promise<boolean> {
+  return (await readPicks(repo, settings)).switches !== undefined
+}
+
 /** Save in `settings` the switches and paces of the project at `repo`, in place of the ones kept: none take its entry away. */
 export async function savePicks(repo: string, settings: Settings | undefined, picks: Picks): Promise<void> {
   const commands = commandsOf(picks)

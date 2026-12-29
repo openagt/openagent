@@ -17,17 +17,17 @@ test("a new project has the pages of the core packages and of the plugins that s
     const shop = join(dir, 'shop')
     await mkdir(shop)
     const id = await listProject(shop)
-    const core = ['git-branches-ui', 'github-ui', 'saved-prompts', 'skills-ui', 'ui-pane-changes', 'ui-pane-files']
+    const core = ['git-branches-ui', 'github-ui', 'saved-prompts', 'scheduled-agents-ui', 'skills-ui', 'ui-pane-changes', 'ui-pane-files']
     assert.deepEqual(await pages(id), {
       computer: ['discover', 'notifications-browser', 'profiles', 'projects-ui', 'sessions-ui', 'ui-card-waiting', 'ui-renderer-markdown', 'user-info'],
       project: ['ask', 'logs', ...core].sort(),
     })
     assert.deepEqual((await calls.onModules()).filter(module => module.sessions).map(module => module.package.replace('@openagt/', '')), ['ask', 'logs', ...core].sort())
 
-    for (const [name, on, project] of [['logs', false, id], ['tickets', true, id], ['designs', true, id], ['scheduled-agents', true, id], ['notifications-browser', false, undefined], ['notifications-command', true, undefined]] as const) assert.deepEqual(await calls.sendSwitchPlugin(name, on, project), { ok: true }, name)
+    for (const [name, on, project] of [['logs', false, id], ['tickets', true, id], ['designs', true, id], ['notifications-browser', false, undefined], ['notifications-command', true, undefined]] as const) assert.deepEqual(await calls.sendSwitchPlugin(name, on, project), { ok: true }, name)
     assert.deepEqual(await pages(id), {
       computer: ['discover', 'notifications-command', 'profiles', 'projects-ui', 'sessions-ui', 'ui-card-waiting', 'ui-renderer-markdown', 'user-info'],
-      project: ['ask', 'designs', 'scheduled-agents', 'tickets', ...core].sort(),
+      project: ['ask', 'designs', 'tickets', ...core].sort(),
     })
   }))
 
@@ -43,8 +43,7 @@ test("a package's own command and its server's functions answer, this computer's
     assert.ok(reads['@openagt/projects-ui']?.includes('repos'))
     // The pages of Tickets, Automations and Logs read through their server parts.
     await calls.sendSwitchPlugin('tickets', true, id)
-    await calls.sendSwitchPlugin('scheduled-agents', true, id)
-    for (const name of ['tickets', 'scheduled-agents', 'logs']) assert.ok((await calls.onModules()).find(module => module.package === `@openagt/${name}`)!.reads.length > 0, name)
+    for (const name of ['tickets', 'scheduled-agents-ui', 'logs']) assert.ok((await calls.onModules()).find(module => module.package === `@openagt/${name}`)!.reads.length > 0, name)
 
     // sessions' accounts, as this computer keeps them: no sign-in under way,
     // and, on Linux with no display, no browser to sign in with.

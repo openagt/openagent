@@ -92,7 +92,7 @@ const SEEDED: Array<{ prompt: string; until: AgentStatus[] }> = [
 const DEMO_USER = { name: 'Demo', email: 'demo@example.invalid' }
 
 /** The plugins the demo's project has on: the ones with a page of their own, and the fixture's. */
-const SHOP_PLUGINS = [...FIXTURE_PLUGINS, 'logs', 'scheduled-agents', 'designs']
+const SHOP_PLUGINS = [...FIXTURE_PLUGINS, 'logs', 'designs']
 
 /** The variables an OpenAgent run hands its agent: an agent running the demo must not hand them on to it. */
 const handedToAgents = (name: string): boolean => name.startsWith('OPENAGENT_') || name === 'AGENT_ID'

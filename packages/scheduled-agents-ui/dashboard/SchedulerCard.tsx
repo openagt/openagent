@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Linked, Button, PageLink, Panel, PanelGroup, PartDescription, Skeleton, Slot, Tooltip, TooltipContent, TooltipTrigger, cn, formatAge, inPlace, formatDateTime, useModuleHost, useOpenAgentDown, usePolled, type UiCardProps, type UiProject } from '@openagt/ui/module'
 import { CodeWords } from './CodeWords.js'
-import { cannotRun, checkFailed, heldBy, notAsked, readSchedulers, schedulersKey, rowTitle, schedulerStatus, schedulerStopped, startedNow, startsNext, unlistedWords, type Answered, type SchedulerCommand, type SchedulerRow } from './schedulers.js'
+import { cannotRun, checkFailed, heldBy, readSchedulers, runScheduler, schedulersKey, rowTitle, schedulerStatus, schedulerStopped, startedNow, startsNext, unlistedWords, type Answered, type SchedulerCommand, type SchedulerRow } from './schedulers.js'
 
 // The Overview's Automations card: what starts by itself in every project that has this package,
 // read with `scheduler status` every 10 seconds. It is called what its page is called, and
@@ -13,7 +13,7 @@ import { cannotRun, checkFailed, heldBy, notAsked, readSchedulers, schedulersKey
 //
 // One button, at the end of each row: "Run now", as the page's (`scheduler now`), for a
 // row the person wants once, now, without going to the page. A row is switched on its own page;
-// the scheduler is started and stopped by OpenAgent as it starts and stops (the plugin's
+// the scheduler is started and stopped by OpenAgent as it starts and stops (the module's
 // `ui.lifecycle`), and by hand from the page or the command line.
 
 const EMPTY: SchedulerRow[] = []
@@ -135,7 +135,7 @@ function OnRow({ project, command, stopped, lookedAt, runHref, onOpenRun, reload
   const runNow = async (): Promise<void> => {
     setBusy(true)
     setSaid(undefined)
-    const answer = await host.runCommand(project.id, ['now', command.command]).catch(notAsked)
+    const answer = await runScheduler(host, project.id, ['now', command.command])
     await reload().catch(() => {})
     setBusy(false)
     setSaid(startedNow(answer))

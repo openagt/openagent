@@ -5,7 +5,7 @@ const row = (name: string, label: string, on: boolean) => ({ name, label, about:
 const PLUGINS = {
   projects: [
     { ...row('queue', 'Queue', false), differs: ['app'] },
-    { ...row('scheduled-agents', 'Automations', true), differs: ['app'] },
+    { ...row('tickets', 'Tickets', true), differs: ['app'] },
   ],
   computer: [row('safe', 'Safe', false), row('discover', 'Discover', true)],
 }
@@ -14,8 +14,8 @@ test("a plugin that is off is found by its page's address, its name or its label
   expect(pluginOffAt(PLUGINS, 'queue', null)).toEqual({ label: 'Queue' })
   expect(pluginOffAt(PLUGINS, 'queue', 'site')).toEqual({ label: 'Queue', projectId: 'site' })
   expect(pluginOffAt(PLUGINS, 'queue', 'app')).toBeUndefined()
-  expect(pluginOffAt(PLUGINS, 'automations', null)).toBeUndefined()
-  expect(pluginOffAt(PLUGINS, 'automations', 'app')).toEqual({ label: 'Automations', projectId: 'app' })
+  expect(pluginOffAt(PLUGINS, 'tickets', null)).toBeUndefined()
+  expect(pluginOffAt(PLUGINS, 'tickets', 'app')).toEqual({ label: 'Tickets', projectId: 'app' })
 })
 
 test('one kept per computer has the one switch, whatever the project; a word no plugin has finds none', () => {

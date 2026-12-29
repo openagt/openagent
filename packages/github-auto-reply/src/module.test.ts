@@ -23,7 +23,7 @@ const people = async () => ['suleimansh']
 
 // GitHub replies: its skill's row is the scheduler's, whose check runs this package's command.
 
-test('its check runs the command OpenAgent ships, by name, never npx: the package is on no registry; its skill names that command, and switched on it brings Automations', async () => {
+test('its check runs the command OpenAgent ships, by name, never npx: the package is on no registry; its skill names that command', async () => {
   const skill = await readFile(new URL('../SKILL.md', import.meta.url), 'utf8')
   const when = /^\s*when: (.+)$/m.exec(skill)?.[1]
   assert.equal(when, 'github-auto-reply replies --since "$SWITCHED_ON"')
@@ -32,7 +32,6 @@ test('its check runs the command OpenAgent ships, by name, never npx: the packag
   const given = await replies.skills.runSkills!({ options: {} })
   // One row answers both calls and new issues (#3024): no answer-issue row of its own.
   assert.deepEqual(given.map(one => ({ name: one.name, command: one.command, dir: fileURLToPath(one.dir) })), [{ name: 'reply', command: 'github-auto-reply', dir: fileURLToPath(new URL('../', import.meta.url)) }])
-  assert.deepEqual(replies.plugin?.needs, ['scheduled-agents'])
 })
 
 test("its skill tells a woken agent to answer every comment of its own pull request, /agent or not, each where it was written", async () => {

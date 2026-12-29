@@ -5,7 +5,7 @@ import { markerCard, recordRun, writeMarker, listRuns } from '@openagt/sessions'
 import { commandOf, inFlight, lastRuns, lastStart } from './records.js'
 import { parseInterval } from './pace.js'
 import type { Schedule } from './schedule.js'
-import { removeRepo, testRepo } from './test-repo.js'
+import { removeRepo, testRepo } from './testing.js'
 
 // The runs a command has, counted off agent-runner's records on the real branch, every machine's.
 

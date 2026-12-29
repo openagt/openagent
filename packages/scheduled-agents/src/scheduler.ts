@@ -46,8 +46,8 @@ export function fetchingAsRunsAccount(repo: string, git: GitRunner, asAccount: (
  * a restart would lose.
  */
 
-/** This package's executable, for the scheduler's own process: the bin beside `dist/`. */
-const BIN = fileURLToPath(new URL('../bin/scheduler', import.meta.url))
+/** This package's command, `scheduler`: the bin beside `dist/`, for the scheduler's own process and for the page that runs it. */
+export const SCHEDULER_BIN = fileURLToPath(new URL('../bin/scheduler', import.meta.url))
 
 /** What a tick of the real project is run with: what OpenAgent handed it, and where whoever runs it says, its git (node's, else), where its lines go (nowhere, else), and whether the scheduler was told to stop. */
 interface Wiring extends Handed {
@@ -230,7 +230,7 @@ export async function startScheduler(repo: string, settings: Settings | undefine
   const logPath = join(stateDir(repo), SCHEDULER_LOG)
   mkdirSync(stateDir(repo), { recursive: true })
   const fd = openSync(logPath, 'a')
-  const child = spawn(process.execPath, [BIN, 'start', '--foreground'], { cwd: repo, detached: true, stdio: ['ignore', fd, fd] })
+  const child = spawn(process.execPath, [SCHEDULER_BIN, 'start', '--foreground'], { cwd: repo, detached: true, stdio: ['ignore', fd, fd] })
   closeSync(fd)
   child.unref()
   await new Promise<void>((resolve, reject) => {

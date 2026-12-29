@@ -53,3 +53,14 @@ test('a pull request merged closes the tickets it closes, there and then (#3003)
     await rm(root, { recursive: true, force: true, maxRetries: 10 })
   }
 })
+
+test("switching Tickets on starts no agent: each of its automations starts off, until a person switches it on (#3284)", async () => {
+  const scheduled: string[] = []
+  for (const { name, dir } of await plugin.skills.runSkills!({})) {
+    const [, head = ''] = (await readFile(new URL('SKILL.md', dir as URL), 'utf8')).split(/^---$/m)
+    if (!/^schedule:$/m.test(head)) continue
+    scheduled.push(name)
+    assert.equal(head.match(/^ +starts-off: true$/gm)?.length, head.match(/^ +- word: /gm)?.length ?? 1, name)
+  }
+  assert.deepEqual(scheduled, ['plan-tickets', 'triage', 'update-tickets', 'work-queue'])
+})

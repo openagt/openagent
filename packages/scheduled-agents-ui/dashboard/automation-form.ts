@@ -1,5 +1,4 @@
-import { AGENTS, DEFAULT_AGENT, DEFAULT_PUBLISH, MAX_NAME, isCommandName } from '../src/names.js'
-import { parseInterval } from '../src/pace.js'
+import { AGENTS, DEFAULT_AGENT, DEFAULT_PUBLISH, MAX_NAME, isCommandName, parseInterval } from '@openagt/scheduled-agents/browser'
 import { draftOf, pace, paceArgs, paceProblem, record, type PaceDraft, type SchedulerCommand } from './schedulers.js'
 
 // A person's own automation as data: what they have typed so far, into the "New automation" form

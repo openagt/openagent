@@ -21,6 +21,8 @@ test("the distribution's modules load from its own install, and sessions gives C
     'github-ui',
     'sessions',
     'sessions-ui',
+    'scheduled-agents',
+    'scheduled-agents-ui',
     'safe',
     'notifications-command',
     'notifications-browser',
@@ -33,7 +35,6 @@ test("the distribution's modules load from its own install, and sessions gives C
     'tickets',
     'designs',
     'browser',
-    'scheduled-agents',
     'discord',
     'github-auto-reply',
   ])

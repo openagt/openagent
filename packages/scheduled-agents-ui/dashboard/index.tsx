@@ -9,7 +9,7 @@ import { AutomationsPage } from './AutomationsPage.js'
 import { SchedulerCard } from './SchedulerCard.js'
 
 export default defineUiModule({
-  name: 'scheduled-agents',
+  name: 'scheduled-agents-ui',
   hooks: {
     'ui.view': [
       { place: 'app.page', id: 'automations', label: 'Automations', icon: CalendarClock, View: AutomationsPage },

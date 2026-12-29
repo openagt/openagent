@@ -1,12 +1,12 @@
 import { gitAccounts } from '@openagt/github'
 import { nodeGitRunner } from '@openagt/git'
 import { PROFILES, profileOf } from '@openagt/sessions'
-import { read } from '@openagt/ui/rpc'
-import { shownAutomation, whyRefused, type ShownAutomation } from './automation.js'
-import { schedulerStatus, type Status } from './scheduler.js'
+import { SCHEDULER_BIN, schedulerStatus, shownAutomation, whyRefused, type ShownAutomation, type Status } from '@openagt/scheduled-agents'
+import { callerEnv } from '@openagt/team'
+import { act, read, runPackageCommand } from '@openagt/ui/rpc'
 
 // The scheduler's server part (`@openagt/ui/rpc`): what the Automations page and the Overview's
-// card read. They change the scheduler through its command, as a person does from the command line.
+// card read, and the scheduler's command, which they change it through, as a person does from the command line.
 
 /**
  * The project's scheduler, as `status` says it: the state with this computer's switches and paces,
@@ -44,3 +44,16 @@ export const opensAs = read(async (host, _input: object): Promise<OpensAs> => {
   if (!said.ok) return { error: said.error }
   return said.login !== '' ? { login: said.login } : { none: true }
 })
+
+/** The most arguments a page gives the command, and how long each: a command line, not a payload. */
+const MAX_ARGS = 32
+const MAX_ARG_LENGTH = 4096
+
+/** The `scheduler` command run in the project with `args`, as an agent runs it: its JSON answer, or a refusal with why. */
+export const scheduler = act(async (host, { args }: { args: string[] }): Promise<unknown> => {
+  if (!Array.isArray(args) || args.length > MAX_ARGS || args.some(arg => typeof arg !== 'string' || arg.length > MAX_ARG_LENGTH)) throw new Error('too many or too long arguments')
+  // Run for a person of a team, it knows whom for: what it switches on is theirs.
+  const answer = await runPackageCommand(host.root, { name: 'scheduler', bin: SCHEDULER_BIN }, args, host.caller ? callerEnv(host.caller) : undefined)
+  if (!answer.ok) throw new Error(answer.error)
+  return answer.output
+}, { maxInput: 64 * 1024 })

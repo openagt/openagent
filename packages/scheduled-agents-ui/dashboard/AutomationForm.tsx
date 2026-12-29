@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Button, Input, RadioGroup, RadioGroupOption, cn, useKeptDraft, useOpenAgentDown, type ModuleCommandResult, type UiProject } from '@openagt/ui/module'
 import { EMPTY_DRAFT, addArgs, draftProblem, draftSentence, isUntouched, nameProblem, ownPaceArgs, savedFile, savedWords, whereHint, type AutomationDraft, type OwnPace } from './automation-form.js'
 import { FormFoot, LineFields, PHONE_FIELD, PaceFields, PromptField, SaveWords, Section } from './fields.js'
-import { DEFAULT_AGENT } from '../src/names.js'
+import { DEFAULT_AGENT } from '@openagt/scheduled-agents/browser'
 
 // The "New automation" form of the Automations page: a person's own prompt, saved as a command of
 // the project with a row like any skill's. A name; what it does, the same fields a row's Edit panel

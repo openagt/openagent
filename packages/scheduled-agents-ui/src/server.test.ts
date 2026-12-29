@@ -2,12 +2,11 @@ import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { projectId } from '@openagt/projects'
-import { SCHEDULED_COMMANDS } from './commands-setting.js'
+import { SCHEDULED_COMMANDS, addAutomation } from '@openagt/scheduled-agents'
+import { git, removeRepo, testRepo, writeSkill } from '@openagt/scheduled-agents/testing'
 import { memorySettings } from '@openagt/plugins/testing'
 import { rpcHost } from '@openagt/ui/testing'
-import { addAutomation } from './automation.js'
-import { show, status } from './server.js'
-import { git, removeRepo, testRepo, writeSkill } from './test-repo.js'
+import { scheduler, show, status } from './server.js'
 
 
 test("status is the project's scheduler with this computer's switches and paces read from the settings it is handed, in this project alone", async () => {
@@ -44,3 +43,15 @@ test('show answers an automation saved with add as its file says it now; anythin
   }
 })
 
+test('scheduler runs the command in the project, as an agent does: its JSON answer, its refusal, and no command line too long', async () => {
+  const repo = await testRepo()
+  try {
+    const host = rpcHost({ root: repo, settings: memorySettings() })
+    const { ok, on, schedule } = (await scheduler(host, { args: ['status'] })) as { ok: boolean; on: boolean; schedule: unknown[] }
+    assert.deepEqual({ ok, on, schedule }, { ok: true, on: false, schedule: [] })
+    await assert.rejects(scheduler(host, { args: ['now', 'never-saved'] }), { message: 'no skill of this project schedules never-saved' })
+    await assert.rejects(scheduler(host, { args: Array.from({ length: 33 }, () => 'x') }), { message: 'too many or too long arguments' })
+  } finally {
+    await removeRepo(repo)
+  }
+})

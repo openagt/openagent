@@ -80,7 +80,7 @@ export interface Plugins {
   /**
    * Save a plugin's Enabled row: for one kept per project, in `project`, else in every project
    * that has no row of its own. A project switched to what every project has follows it again. The
-   * row alone: the plugins it needs, and its work, are switched with it by the dashboard's switch.
+   * row alone: its work is switched with it by the dashboard's switch.
    */
   setEnabled(name: string, on: boolean, project?: ProjectRef): Promise<void>
   /** Say that a function `module` gives a package threw, `call` naming it (`github.pullRequestMerged`), as `onError` is told of it: the package that called it goes on without it. */

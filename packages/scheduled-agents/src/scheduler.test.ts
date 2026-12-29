@@ -9,7 +9,7 @@ import { writeRun } from '@openagt/sessions'
 import { fakePlugins, memorySettings } from '@openagt/plugins/testing'
 import { checkPath, runHome, runScheduler } from './scheduler.js'
 import { readState, switcherOf, updateState, withSwitchedOn } from './state.js'
-import { removeRepo, testRepo, writeSkill } from './test-repo.js'
+import { removeRepo, testRepo, writeSkill } from './testing.js'
 
 test('a stop ends the scheduler after the tick in flight: ticks that outlasted the interval do not wait in a line it has to run first', async () => {
   const repo = await testRepo()
