@@ -29,6 +29,14 @@ test("a route at a path that is none, and a command that is no word, are refused
   refused({ commands: [{ name: '--vm', about: 'The VM.', run: async () => 0 }] }, /acme's command "--vm" is no word of the openagent command/)
 })
 
+test('where something works is what every module on says, each project once; one that throws is told, and says none', async () => {
+  const errors: PluginError[] = []
+  const working = (name: string, say: () => string[]) => ({ module: defineModule<UiPlugin>({ name, ui: { working: say } }) })
+  const app = appOf([working('sessions', () => ['p1', 'p2']), working('broken', () => { throw new Error('no idea') }), working('deploys', () => ['p2'])], errors)
+  assert.deepEqual(await app.working(), ['p1', 'p2'])
+  assert.deepEqual(messages(errors), ['broken ui.working: no idea'])
+})
+
 test('a run goes without the plugins its options name: nothing they say needs the person', async () => {
   const app = appOf([{ module: defineModule<UiPlugin>({ name: 'browser', plugin: { scope: 'project' }, ui: { attention: () => [{ kind: 'setup', scope: 'project', words: 'Chrome is missing' }] } }) }])
   await app.switchPlugin('browser', true, P1)

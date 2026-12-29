@@ -1,13 +1,12 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, screen } from '@testing-library/react'
 import { forgetRemembered } from '@openagt/ui/module'
-import type { ActiveAgent } from '@openagt/ui/module/sessions'
 import { fakeHost, renderWithHost, SessionsContext } from '@openagt/ui/module/testing'
 import { SAMPLE_CALLS } from '../../ui/dashboard/test-utils.js'
+import type { ActiveAgent } from './use-at-work.js'
 
-const onOverview = vi.hoisted(() => vi.fn(async (): Promise<unknown> => ({ active: [], recent: [] })))
-vi.mock('../../ui/dashboard/rpc/reads.js', async original => ({ ...(await original<object>()), onOverview }))
-vi.mock('./parts/server.js', () => ({ projectSessions: { doing: async () => ({}) }, sessionsServer: { naming: async () => true, agents: async () => [] } }))
+const atWork = vi.hoisted(() => vi.fn(async (): Promise<unknown> => []))
+vi.mock('./parts/server.js', () => ({ projectSessions: { doing: async () => ({}) }, sessionsServer: { naming: async () => true, agents: async () => [], atWork } }))
 const { AtWork, AtWorkPanel } = await import('./AtWork.js')
 
 // The Overview's At work card (#1139), which replaced Working now — since trimmed to the sessions
@@ -106,7 +105,7 @@ test('says it is loading until the agents are read, then that none is at work', 
 })
 
 test("with a project picked, only its sessions are at work, and those with no project that have a copy of it; on Home, every one", async () => {
-  onOverview.mockResolvedValue({ active: [active('r1'), active('s1', { projectId: 'session', under: [{ id: 'p2', name: 'beta' }] })], recent: [] })
+  atWork.mockResolvedValue([active('r1'), active('s1', { projectId: 'session', under: [{ id: 'p2', name: 'beta' }] })])
   const at = (projectId: string | null) => (
     <SessionsContext.Provider value={{ projectId, open: null, starting: null, gone: new Set(), deleted: () => {} }}>
       <AtWork />

@@ -1,12 +1,8 @@
 import { useState, type ReactNode } from 'react'
-import type { DashboardData } from '../../src/index.js'
 import { X } from 'lucide-react'
-import { onDashboard } from '../rpc/reads.js'
-import { usePolled } from '../lib/use-async.js'
 import { cn } from '../lib/utils.js'
 import { Button } from './ui/button.js'
 import { Panel, PanelGroup, STEP_ROW, StepNumber } from './ui/panel.js'
-import { Skeleton } from './ui/skeleton.js'
 import { updatePreferences } from '../lib/preferences.js'
 import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip.js'
 import { useAttention } from '../lib/use-attention.js'
@@ -40,18 +36,16 @@ interface Step {
 }
 
 export function OnboardingChecklist() {
-  // Slower than the Overview's own 5s poll: these change at human speed.
-  // Kept for the next visit: the steps open where they stood, not as titles that then grow.
-  const { reload, state } = usePolled<DashboardData | null>(onDashboard, null, 10_000, [], { remember: 'onboarding:dashboard', stored: true })
+  /** How many fixes ran here: what the modules say is asked again after each. */
+  const [fixed, setFixed] = useState(0)
   // The step the person opened; by default, the first.
   const [picked, setPicked] = useState<string | undefined>()
-  const attention = useAttention(null)
+  const attention = useAttention(null, undefined, fixed)
   const setupItems = (attention ?? []).filter(item => item.kind === 'setup' && item.scope === 'computer')
-  const fixes = useAttentionFixes(undefined, () => void reload())
-
+  const fixes = useAttentionFixes(undefined, () => setFixed(count => count + 1))
 
   // What the modules say needs setting up on this computer (`ui.attention`), each a step with its fix.
-  const moduleSteps: Step[] = setupItems.map(item => {
+  const steps: Step[] = setupItems.map(item => {
     const fix = fixes.fixOf(item)
     const detail = attentionDetail(item)
     return {
@@ -62,18 +56,15 @@ export function OnboardingChecklist() {
     }
   })
 
-  const steps = moduleSteps
-
-  // No step before its reads have said where it stands: the steps are what the modules say.
-  const loginsRead = attention !== null
-  const reading = state === 'unknown' || !loginsRead
+  // No step before the modules have said where this computer stands.
+  const reading = attention === null
   // In words, beside a name that says no number's meaning: each step leaves the card once it is done.
   const left = `${steps.length} ${steps.length === 1 ? 'step' : 'steps'} left`
   const open = picked !== undefined && steps.some(step => step.key === picked) ? picked : steps[0]?.key
 
   // No step left: nothing to set up, and the box under it is how a session starts. Only once what the modules
   // say is read: it can add a step, and the card waits for it rather than coming late.
-  if (loginsRead && steps.length === 0) return null
+  if (!reading && steps.length === 0) return null
   return (
     <>
     {fixes.overlay}
@@ -101,35 +92,7 @@ export function OnboardingChecklist() {
       }
     >
       {reading ? (
-        <>
-          <p className="sr-only">Loading…</p>
-          {/* The steps as they will stand once read, so nothing in them moves when the answer comes: each its mark and its
-              title, the open step its words under its name (read with what the modules say, or fixed) and its presses' shapes at
-              the row's end, centred on the row. Only once what the modules say is read (it can add a
-              step at the top, which would push the rows drawn): nothing under the steps is drawn before they are. */}
-          {loginsRead && (
-            <Panel ordered aria-hidden>
-              {steps.map((step, at) => (
-                <li key={step.key} className={STEP_ROW}>
-                  <StepNumber at={at} current={step.key === open} />
-                  {step.key === open ? (
-                    <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2">
-                      <div className="min-w-0 flex-[1_1_16rem] space-y-1">
-                        <span className="block text-sm font-medium">{step.label}</span>
-                        {typeof step.description === 'string' ? <p className="text-xs text-muted-foreground">{step.description}</p> : step.description}
-                      </div>
-                      <div className="flex max-w-full shrink-0 flex-wrap items-center gap-3">
-                        <Skeleton className="h-8 w-36" />
-                      </div>
-                    </div>
-                  ) : (
-                    <span className="text-sm text-muted-foreground">{step.label}</span>
-                  )}
-                </li>
-              ))}
-            </Panel>
-          )}
-        </>
+        <p className="sr-only">Loading…</p>
       ) : (
         <Panel ordered aria-label={left}>
           {steps.map((step, at) => {

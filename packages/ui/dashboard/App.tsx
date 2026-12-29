@@ -20,8 +20,7 @@ import { OpenProjectContext } from './lib/preferences.js'
 import { useDocumentTitle } from './lib/document-title.js'
 import { ProjectLabelsContext } from './lib/project-labels.js'
 import { ShellProjectsContext } from './lib/shell-projects.js'
-import { useActiveAgents } from './lib/use-working.js'
-import { workingInProjects } from './components/ProjectRail.js'
+import { useWorkingIn } from './lib/use-working.js'
 import { useFavicon } from './lib/favicon.js'
 import { DaemonDown, useDaemonHealth } from './lib/use-daemon-health.js'
 import { UpdateNoticeContext, useUpdateNoticeOf } from './lib/update-notice.js'
@@ -90,12 +89,9 @@ export function App() {
   // showed before it, and to the Overview when there is none (a link opened cold).
   const backFromSession = () => back(() => true, showDashboard)
 
-  // Is an agent working (#875)? Drives the mark and the tab icon.
-  const activeAgents = useActiveAgents()
-  const working = activeAgents.active.length > 0
-  // The projects an agent works in now, for the rail's marks.
-  const workingIn = useMemo(() => workingInProjects(activeAgents.active), [activeAgents.active])
-  useFavicon(working)
+  // Is an agent working (#875)? Drives the mark, the tab icon, and the marks of the rail's projects.
+  const workingIn = useWorkingIn()
+  useFavicon(workingIn.size > 0)
 
   // Whether the daemon answers at all (#948). Without this, a dead daemon froze every surface
   // silently: the channels retry their transport without a verdict and the polls keep their

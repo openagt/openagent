@@ -2,7 +2,7 @@ import { sessionRows, type AgentMeta, type AgentStatus } from '@openagt/sessions
 import type { RpcHost } from '@openagt/ui/rpc'
 
 /** The project the sessions with no project are listed in: ui's `NO_PROJECT`. */
-const NO_PROJECT = 'session'
+export const NO_PROJECT = 'session'
 
 /** One run of a project, as a module sees it: what a page or a card shows of a run, and no more. */
 export interface ModuleAgent {

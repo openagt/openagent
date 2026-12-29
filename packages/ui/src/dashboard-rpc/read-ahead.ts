@@ -3,7 +3,7 @@ import { asCaller } from '../team/caller.js'
 import { onAttention } from './attention.js'
 import { onModules } from './modules.js'
 import { onProjects } from './projects.js'
-import { onOverview, onWaiting } from './reads.js'
+import { onWorking, onWaiting } from './reads.js'
 import type { DashboardContext } from './context.js'
 
 // An OpenAgent just started has read nothing yet, and every update starts it again: the first page
@@ -13,7 +13,7 @@ import type { DashboardContext } from './context.js'
 // their answers are kept (`kept-reads.ts`), and what is read beneath them is read.
 
 /** The reads of a page's first batch that are slow before anything was read, the slowest first: each took 0.3 to 1.5 s alone. */
-const FIRST_READS: readonly ((ctx: DashboardContext) => Promise<unknown>)[] = [onWaiting, ctx => onAttention(ctx, null), onProjects, onModules, onOverview]
+const FIRST_READS: readonly ((ctx: DashboardContext) => Promise<unknown>)[] = [onWaiting, ctx => onAttention(ctx, null), onProjects, onModules, onWorking]
 
 /**
  * Ask what a page asks first, for each of `people` in turn, as their page will (none: the one

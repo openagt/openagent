@@ -1,7 +1,7 @@
 import { usePolled } from '@openagt/ui/module'
-import type { ActiveAgent } from '@openagt/ui/module/sessions'
 import type { AgentDoing } from '../src/log/doing.js'
 import { projectSessions } from './parts/server.js'
+import type { ActiveAgent } from './use-at-work.js'
 
 /** How often what runs at work are doing is read: their last step, as a chat's live line moves. */
 const DOING_EVERY_MS = 2_000
