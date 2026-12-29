@@ -9,7 +9,7 @@ afterEach(cleanup)
 /** Settings › Repos' folders, over a server that keeps `folders` and answers what each press asks. */
 function shown(folders: string[]) {
   const listed = { folders }
-  const host = fakeHost('@openagt/projects-ui', {
+  const host = fakeHost('@openagt/projects', {
     callComputer: vi.fn(async (name: string, input: object) => {
       if (name === 'repoFolders') return { ok: true as const, output: { folders: listed.folders } }
       if (name === 'browseFolder') return { ok: true as const, output: browseTree((input as { path: string }).path) }
@@ -50,7 +50,7 @@ test('a folder added to search in can be taken off', async () => {
 })
 
 test('a list that cannot be read says so', async () => {
-  const host = fakeHost('@openagt/projects-ui', { callComputer: vi.fn(async () => ({ ok: false as const, error: 'down' })) })
+  const host = fakeHost('@openagt/projects', { callComputer: vi.fn(async () => ({ ok: false as const, error: 'down' })) })
   renderWithHost(<RepoFolders />, host)
   expect((await screen.findByRole('alert')).textContent).toBe('Where the picker looks could not be read.')
 })

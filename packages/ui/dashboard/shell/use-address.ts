@@ -102,7 +102,7 @@ export function useAddress({ projects, projectsState, modules, reloadProjects }:
     navigate({ ...page, ...(next !== null ? { scope: next } : {}) }, { keepQuery: !pagePath?.length })
   }
 
-  // A module changed the list of projects (`projectsChanged`: `projects-ui`'s Add project
+  // A module changed the list of projects (`projectsChanged`: `projects`'s Add project
   // and Remove project): it is read again at once. A project removed while its page shows, while
   // every page shows it, or while Settings shows it, leaves for the Overview of every project, since it is gone.
   const listChanged = useRef<(change: ProjectsChange) => void>(() => {})

@@ -73,7 +73,7 @@ vi.mock('./components/SettingsPage.js', async () => {
     useSettingsEntries: () => entries,
   }
 })
-// The rail's "Add a project" is a module's (`projects-ui`'s, tested there): here a press that says the project `app` was added.
+// The rail's "Add a project" is a module's (`projects`'s, tested there): here a press that says the project `app` was added.
 vi.mock('./components/SidebarProject.js', async importOriginal => ({
   ...(await importOriginal<typeof import('./components/SidebarProject.js')>()),
   SidebarProject: ({ onAdded }: { onAdded: (projectId: string) => void }) => createElement('button', { onClick: () => onAdded('app-abc') }, 'add app'),
@@ -112,7 +112,7 @@ let sessionPage: ((props: UiSessionPagesProps) => ReactNode) | null = null
 
 /**
  * The pages of sessions, as sessions' (tested there). A project's launcher has a press that removes the project, as
- * `projects-ui`'s Remove project does, and one that picks the project `app` in its box. A session's page reads the
+ * `projects`'s Remove project does, and one that picks the project `app` in its box. A session's page reads the
  * session, says what it is called and whether it is gone, and has a phone's back arrow.
  */
 function SessionPages(props: UiSessionPagesProps) {

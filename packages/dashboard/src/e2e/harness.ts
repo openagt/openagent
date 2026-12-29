@@ -57,7 +57,7 @@ export interface StoryWorld {
   hostCalls(): Promise<HostCall[]>
   /**
    * Create a real git repo (initial commit included) and add it through the same function of
-   * `projects-ui` (`addProject`) the dashboard's Add-project dialog calls.
+   * `projects` (`addProject`) the dashboard's Add-project dialog calls.
    */
   addProject(files?: Record<string, string>): Promise<StoryProject>
   /** Start an agent through the same function the launcher calls (sessions' `start`), on a branch of its own unless `picks` say it works in the project's folder; returns the agent id. */
@@ -151,7 +151,7 @@ export async function makeWorld(): Promise<StoryWorld> {
       const cwd = mkdtempSync(join(tmpdir(), 'openagent-e2e-repo-'))
       repos.push(cwd)
       await makeFixtureRepo(cwd, files)
-      const adding = await rpc.callModule(null, '@openagt/projects-ui', 'addProject', { path: cwd })
+      const adding = await rpc.callModule(null, '@openagt/projects', 'addProject', { path: cwd })
       const added = adding.ok ? (adding.output as { ok: boolean; error?: string }) : adding
       if (!added.ok) throw new Error(`could not add the fixture repo: ${added.error}`)
       const id = projectId(resolve(cwd))

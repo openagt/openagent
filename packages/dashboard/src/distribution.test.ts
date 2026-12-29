@@ -15,7 +15,7 @@ test("the distribution's modules load from its own install, and sessions gives C
   const plugins = (await loadHandedDown({ [DISTRIBUTION_ENV]: DISTRIBUTION }, { store: memoryStore() }))!
   const { modules } = plugins
   assert.deepEqual(modules.map(module => module.name), [
-    'projects-ui',
+    'projects',
     'git-branches-ui',
     'github',
     'github-ui',

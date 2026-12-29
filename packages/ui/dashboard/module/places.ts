@@ -109,7 +109,7 @@ export interface UiCardProps {
 }
 
 /**
- * The Settings entry about one project, `projects-ui`'s: its name, its logo and its repos.
+ * The Settings entry about one project, `projects`'s: its name, its logo and its repos.
  * A link to a project's settings opens it for that project (`openSettings(PROJECT_SETTINGS, projectId)`).
  */
 export const PROJECT_SETTINGS = 'project'
@@ -257,7 +257,7 @@ export interface ViewPlaces {
   'settings.section': { entry: UiSettingsEntry | UiSettingsPart; props: UiSettingsProps }
   /**
    * The projects' rail's "Add a project" press, at the top of its projects: the repos that could
-   * be one, as the launcher offers them, made a project on a pick (`projects-ui`'s). The
+   * be one, as the launcher offers them, made a project on a pick (`projects`'s). The
    * first module's that has one.
    */
   'sidebar.project': { entry: { id: string }; props: UiSidebarProjectProps }
@@ -383,7 +383,7 @@ export interface OptionPlaces {
   }
   /**
    * The panel that makes a repository a project as it opens, with no question first: cloned to this
-   * computer from its address, or taken as it is from its folder here, and added (`projects-ui`'s). The
+   * computer from its address, or taken as it is from its folder here, and added (`projects`'s). The
    * Repos menu under a message box opens it for a repo only at an address, then copies the project's
    * folder into the session; the jump (⌘K) for a repo that is no project, then opens it. The first
    * module's.

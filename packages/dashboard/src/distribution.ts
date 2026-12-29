@@ -12,9 +12,9 @@ import type { DashboardDistribution } from '@openagt/ui/cli'
  * that say `on`.
  */
 const DISTRIBUTION: DashboardDistribution = [
-  // projects-ui: the project picker, a project added and removed, a project's settings and
+  // projects: the project picker, a project added and removed, a project's settings and
   // Settings › Repos. This computer's: the list of projects is.
-  { package: '@openagt/projects-ui' },
+  { package: '@openagt/projects' },
   // git-branches-ui: what a session's branch and copies of repos hold, and its next steps: commit, publish, merge.
   { package: '@openagt/git-branches-ui' },
   // github: OpenAgent's GitHub accounts, which git works as; its skill is in every run of a project on GitHub.

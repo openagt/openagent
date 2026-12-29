@@ -19,14 +19,14 @@ test("a new project has the pages of the packages with no switch and of the plug
     const id = await listProject(shop)
     const always = ['git-branches-ui', 'github-ui', 'saved-prompts', 'scheduled-agents', 'skills-ui', 'ui-pane-changes', 'ui-pane-files']
     assert.deepEqual(await pages(id), {
-      computer: ['discover', 'notifications-browser', 'profiles', 'projects-ui', 'sessions-ui', 'ui-card-waiting', 'ui-renderer-markdown', 'user-info'],
+      computer: ['discover', 'notifications-browser', 'profiles', 'projects', 'sessions-ui', 'ui-card-waiting', 'ui-renderer-markdown', 'user-info'],
       project: ['ask', 'logs', ...always].sort(),
     })
     assert.deepEqual((await calls.onModules()).filter(module => module.sessions).map(module => module.package.replace('@openagt/', '')), ['ask', 'logs', ...always].sort())
 
     for (const [name, on, project] of [['logs', false, id], ['tickets', true, id], ['designs', true, id], ['notifications-browser', false, undefined], ['notifications-command', true, undefined]] as const) assert.deepEqual(await calls.sendSwitchPlugin(name, on, project), { ok: true }, name)
     assert.deepEqual(await pages(id), {
-      computer: ['discover', 'notifications-command', 'profiles', 'projects-ui', 'sessions-ui', 'ui-card-waiting', 'ui-renderer-markdown', 'user-info'],
+      computer: ['discover', 'notifications-command', 'profiles', 'projects', 'sessions-ui', 'ui-card-waiting', 'ui-renderer-markdown', 'user-info'],
       project: ['ask', 'designs', 'tickets', ...always].sort(),
     })
   }))
@@ -40,7 +40,7 @@ test("a package's own command and its server's functions answer, this computer's
     const reads = Object.fromEntries((await calls.onModules()).map(module => [module.package, module.reads]))
     assert.ok(reads['@openagt/sessions-ui']?.includes('usage'))
     assert.ok(!reads['@openagt/sessions-ui']?.includes('recheck'), 'an act is no read')
-    assert.ok(reads['@openagt/projects-ui']?.includes('repos'))
+    assert.ok(reads['@openagt/projects']?.includes('repos'))
     // The pages of Tickets, Automations and Logs read through their server parts.
     await calls.sendSwitchPlugin('tickets', true, id)
     for (const name of ['tickets', 'scheduled-agents', 'logs']) assert.ok((await calls.onModules()).find(module => module.package === `@openagt/${name}`)!.reads.length > 0, name)

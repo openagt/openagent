@@ -215,7 +215,7 @@ export function ReposMenu({
     [repos, projectAddresses],
   )
   const groups = repoGroups(projectRows, repoRows, picked, typed, awayGroups)
-  // The panel that makes a repo only at an address a project (`project.add`, `projects-ui`'s), open for that address.
+  // The panel that makes a repo only at an address a project (`project.add`, `projects`'s), open for that address.
   const [adding, setAdding] = useState<string | null>(null)
   // Drawn as its own module's: what it asks of its server is that module's, not this one's.
   const adder = useOptionsAt('project.add', undefined)[0]

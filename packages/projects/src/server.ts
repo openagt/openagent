@@ -6,13 +6,17 @@ import { addressOfRemote, repositoryAddress } from '@openagt/git'
 import { anyOwner } from '@openagt/team'
 import { PROJECTS } from '@openagt/plugins'
 import { checkoutsOf, type Checkouts } from '@openagt/git-branches'
-import { addFolder, cloneProject, typedAddress, addRepoFolder, changeProject, isFolder, REPO_FOLDERS, removeRepoFolder, removeListed, thisComputersRepos, type AddResult, type ProjectIdentity, type RemoveResult, type FoundRepo } from '@openagt/projects'
+import { addFolder, type AddResult } from './add.js'
+import { cloneProject, typedAddress } from './clone.js'
+import { addRepoFolder, changeProject, isFolder, REPO_FOLDERS, removeRepoFolder, type ProjectIdentity } from './list.js'
+import { removeListed, type RemoveResult } from './remove.js'
+import { thisComputersRepos, type FoundRepo } from './repos.js'
 import { act, read, type RpcComputerHost } from '@openagt/ui/rpc'
 import { describedIn, type ReadDescription } from './about.js'
 import { browseFolder as browse, expandHome, type Browsed } from './browse-folder.js'
 import { picturesFor, type FoundPicture } from './find-picture.js'
 
-// `projects-ui`'s server part (`@openagt/ui/rpc`), this computer's: what the picker, Add
+// `projects`'s server part (`@openagt/ui/rpc`), this computer's: what the picker, Add
 // project, Remove project, Settings › Repos and Settings › Project call, at `/_rpc/@openagt/projects/<name>`. Each
 // changes the list through the settings it is handed, and tells the other modules through the
 // app's lifecycle it is handed (`host.lifecycle`).

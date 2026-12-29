@@ -1,7 +1,7 @@
 import { stat } from 'node:fs/promises'
 import type { ProjectRef } from '@openagt/plugins'
 import type { AttentionItem } from '@openagt/ui/plugin'
-import { gitignorePath } from '@openagt/projects'
+import { gitignorePath } from './openagent-gitignore.js'
 
 /**
  * A listed project whose folder is no longer made ready for OpenAgent: it lacks the

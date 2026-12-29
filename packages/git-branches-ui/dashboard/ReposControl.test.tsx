@@ -14,7 +14,7 @@ import { repoGroups, ReposControl, ReposMenu, reposLabel, reposSaid, withRepos }
 const onRepos = vi.fn()
 
 /**
- * The repos on this computer as `projects-ui` offers them (`project.repos`), each by its
+ * The repos on this computer as `projects` offers them (`project.repos`), each by its
  * folder, read from `onRepos` as the test answers it: what the Context menu lists beside the projects.
  */
 const THIS_COMPUTER = mountedOf({
@@ -29,7 +29,7 @@ const THIS_COMPUTER = mountedOf({
           const read = (await onRepos()) as { repos: { path: string; name: string; url?: string }[]; reposLoading: boolean }
           return { repos: read.repos.map(repo => ({ folder: repo.path, label: repo.name, detail: repo.url ? repo.url.replace(/^https:\/\//, '').replace(/\.git$/, '') : repo.path })), loading: read.reposLoading }
         },
-        package: '@openagt/projects-ui',
+        package: '@openagt/projects',
         projects: [],
         computer: true,
       },
@@ -260,7 +260,7 @@ describe('repos only on GitHub', () => {
         </button>
       </div>
     )
-    return mountedOf({ options: { 'project.repos': [here, github], 'project.add': [{ place: 'project.add', id: 'add', Panel, package: '@openagt/projects-ui', projects: [], computer: true }] } })
+    return mountedOf({ options: { 'project.repos': [here, github], 'project.add': [{ place: 'project.add', id: 'add', Panel, package: '@openagt/projects', projects: [], computer: true }] } })
   }
 
   test("GitHub's repos follow, under its heading, as the launcher lists them: one here or a project's left out; ticked, it is made a project first, then its folder is copied", async () => {
@@ -274,7 +274,7 @@ describe('repos only on GitHub', () => {
     expect(screen.getAllByRole('option').map(option => option.textContent?.split(/[/\s]|github/)[0])).toEqual(['notes', 'shop', 'vike', 'me'])
     fireEvent.click(away)
     expect(onChange).not.toHaveBeenCalled()
-    expect((await screen.findByRole('dialog', { name: 'Add github.com/me/recipe-box' })).getAttribute('data-host')).toBe('@openagt/projects-ui')
+    expect((await screen.findByRole('dialog', { name: 'Add github.com/me/recipe-box' })).getAttribute('data-host')).toBe('@openagt/projects')
     fireEvent.click(await screen.findByRole('button', { name: 'Add it' }))
     expect(added).toHaveBeenCalledWith('github.com/me/recipe-box')
     expect(onChange).toHaveBeenLastCalledWith([{ from: '/home/me/notes', name: 'notes' }, { from: '/home/me/recipe-box', name: 'recipe-box' }])

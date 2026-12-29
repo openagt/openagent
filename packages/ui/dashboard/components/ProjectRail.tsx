@@ -25,7 +25,7 @@ import { ScrollArea } from './ui/scroll-area.js'
 // sidebar's first column, a press per project. Home, a house (Rom's, agreed 12-02), is every project:
 // the Overview and the sessions with no project, as Discord's Direct Messages are; its press opens
 // the Overview, `/`, from any page (his #2506). A project's press shows that project on every page, its sessions in the column
-// beside the rail. Over the projects, under Home's line, "Add a project" (`projects-ui`'s,
+// beside the rail. Over the projects, under Home's line, "Add a project" (`projects`'s,
 // `sidebar.project`; at their top, Rom's #3010, where it stays however many there are); at the foot,
 // the presses modules put there (`rail.press`: a report of a bug, #2768), Search, Settings (the one
 // press) and the person's menu. The bar on the left is a picked project's or Home's alone (his ask,

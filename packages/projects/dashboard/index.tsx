@@ -30,7 +30,7 @@ function AddFirstProject({ onDone }: { onDone(): void }) {
 }
 
 export default defineUiModule({
-  name: 'projects-ui',
+  name: 'projects',
   hooks: {
     'ui.view': [
       // The left column of the box's menu: where the session works.

@@ -3,7 +3,7 @@ import { ModuleSlot } from './ModulePageView.js'
 import { useViewsAt } from './Places.js'
 
 // The projects' rail's "Add a project" (ProjectRail): the press a module draws there
-// (`sidebar.project`, `projects-ui`'s: the launcher's picker of the repos that could be a
+// (`sidebar.project`, `projects`'s: the launcher's picker of the repos that could be a
 // project). None drawn, none shown.
 export function SidebarProject(props: UiSidebarProjectProps) {
   const [view] = useViewsAt('sidebar.project', undefined)

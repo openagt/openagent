@@ -1,5 +1,7 @@
 import { defineModule, PROJECTS } from '@openagt/plugins'
-import { findBeside, givenFolder, listedProjects, repositoryHere } from '@openagt/projects'
+import { findBeside } from './beside.js'
+import { givenFolder } from './add.js'
+import { listedProjects, repositoryHere } from './in-run.js'
 import type { SessionPlugin } from '@openagt/sessions/plugin'
 import type { UiPlugin } from '@openagt/ui/plugin'
 import { noProjectYet } from './attention.js'
@@ -11,7 +13,7 @@ import { notActivated } from './not-activated.js'
  * the dashboard's picker, Add project, Remove project and Settings › Repos call.
  */
 export default defineModule<UiPlugin & SessionPlugin>({
-  name: 'projects-ui',
+  name: 'projects',
   for: 'computer',
   sessions: {
     // In a project: its repository is here, and the repos it adds beside its own are found, or cloned as the

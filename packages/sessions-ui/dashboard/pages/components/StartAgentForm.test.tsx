@@ -614,7 +614,7 @@ describe('StartAgentForm (#1774)', () => {
     await waitFor(() => expect(onAttention.mock.calls.length).toBeGreaterThan(asked))
   })
 
-  test("where the session works is `projects-ui`'s control, before the row's own: the launcher's box lets it move the launcher to another project, or to none, the typed prompt taken along", () => {
+  test("where the session works is `projects`'s control, before the row's own: the launcher's box lets it move the launcher to another project, or to none, the typed prompt taken along", () => {
     onRemote.mockResolvedValue({ remote: true })
     const onPickProject = vi.fn()
     render(<StartAgentForm {...props} projectName="gemstack" onPickProject={onPickProject} />)

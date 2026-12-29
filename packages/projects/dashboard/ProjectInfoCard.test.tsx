@@ -20,7 +20,7 @@ const PLATFORM: ProjectSummary = { id: 'tp-2', path: '/home/me/ticket-platform',
 const LOCAL: ProjectSummary = { id: 'notes-3', path: '/home/me/notes', addedAt: ADDED, name: 'notes' }
 
 function shown(listed: ProjectSummary[], picked: ProjectSummary[] = listed) {
-  const host = fakeHost('@openagt/projects-ui')
+  const host = fakeHost('@openagt/projects')
   renderWithHost(
     <ShellProjectsContext.Provider value={listed}>
       <ProjectInfoCard projects={picked.map(project => ({ id: project.id, name: project.name }))} />
@@ -101,7 +101,7 @@ test("on a project's page, that one alone, titled Project; with no project, no c
     <ShellProjectsContext.Provider value={[]}>
       <ProjectInfoCard projects={[]} />
     </ShellProjectsContext.Provider>,
-    fakeHost('@openagt/projects-ui'),
+    fakeHost('@openagt/projects'),
   )
   expect(container.textContent).toBe('')
 })
