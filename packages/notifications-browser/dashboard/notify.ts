@@ -1,5 +1,6 @@
+import type { ActivityItem } from '@openagt/sessions-ui/parts'
 import { useEffect, useRef } from 'react'
-import { waitingKey, type ActivityItem, type ProjectionRead, type WaitingItem } from '@openagt/ui/module'
+import { waitingKey, type ProjectionRead, type WaitingItem } from '@openagt/ui/module'
 import { SeenTracker } from './seen.js'
 
 // Browser notifications for the two feeds (#627): what waits on the person, which the shell reads

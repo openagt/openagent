@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url'
 import { DISTRIBUTION_ENV, loadHandedDown } from '@openagt/plugins'
 import { type AgentMeta, type AgentStatus, type RunEvent, type LogWindow, findRun } from '@openagt/sessions'
 import { projectId } from '@openagt/projects'
-import type { Done, SessionStart, SessionStarted } from '@openagt/sessions-ui/server'
+import type { ActivityRead, Done, ModuleAgent, SessionStart, SessionStarted } from '@openagt/sessions-ui/server'
 import { worktreePath } from '@openagt/git-branches'
 import { dashboardCalls, type DashboardCalls } from '@openagt/ui/testing'
 import { FIXTURE_PLUGINS, makeFixtureRepo } from './fixture.js'
@@ -63,6 +63,10 @@ export interface StoryWorld {
   addProject(files?: Record<string, string>): Promise<StoryProject>
   /** Start an agent through the same function the launcher calls (sessions' `start`), on a branch of its own unless `picks` say it works in the project's folder; returns the agent id. */
   startAgent(project: StoryProject, prompt: string, picks?: Omit<SessionStart, 'prompt'>): Promise<string>
+  /** The project's sessions, as a module lists them. */
+  agents(project: StoryProject): Promise<ModuleAgent[]>
+  /** What started or ended lately in every project. */
+  activity(): Promise<ActivityRead>
   /** A session as its page shows it; none for one that is not there. */
   run(project: StoryProject, agentId: string): Promise<AgentMeta | undefined>
   /** Poll {@link run} until the agent reports one of `until`, failing after `timeoutMs`. */
@@ -165,6 +169,18 @@ export async function makeWorld(): Promise<StoryWorld> {
       if (!result.ok) throw new Error(`start refused: ${result.error}`)
       started.push({ project, agentId: result.agentId })
       return result.agentId
+    },
+
+    async agents(project) {
+      const read = await world.sessions<ModuleAgent[]>(project.id, 'listed')
+      if ('error' in read) throw new Error(`the sessions of ${project.id} were not read: ${read.error}`)
+      return read
+    },
+
+    async activity() {
+      const called = await rpc.callModule(null, '@openagt/sessions-ui', 'activity', {})
+      if (!called.ok) throw new Error(`the activity was not read: ${called.error}`)
+      return called.output as ActivityRead
     },
 
     async run(project, agentId) {

@@ -1,4 +1,5 @@
-import type { ModuleAgent, ModuleHost } from '@openagt/ui/module'
+import type { ModuleAgent } from '@openagt/sessions-ui/parts'
+import type { ModuleHost } from '@openagt/ui/module'
 import type { Design } from '../../src/design.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { asksOf, owed, type Comment } from '../../src/thread.js'

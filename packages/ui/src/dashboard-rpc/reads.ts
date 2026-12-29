@@ -1,11 +1,9 @@
 import { SESSIONS_ID } from '../project-address.js'
-import { moduleAgents, type ModuleAgent, type ModuleAgentsWanted } from '../dashboard/module-agents.js'
 import { sessionRows, type AgentMeta, type RowsOf } from '@openagt/sessions'
 import { buildOverview, type Overview } from '../dashboard/overview.js'
 import { buildWaiting, type Waiting } from '../dashboard/waiting.js'
 import { keptRead } from '../dashboard/kept-reads.js'
 import type { ProjectionRead, ProjectSummary } from '../dashboard/projects.js'
-import { buildActivity, type Activity } from '../dashboard/activity.js'
 import { buildDashboard, type DashboardData } from '../dashboard/dashboard.js'
 import { contextProject, contextProjects, contextRuns, resolveProjectPath, type DashboardContext } from './context.js'
 import { callerNow } from '@openagt/team'
@@ -28,32 +26,9 @@ const rowsFrom = (ctx: DashboardContext): RowsOf => ({
   projects: async () => (await contextProjects().list()).map(({ id, name, path }) => ({ id, name, dir: path })),
 })
 
-/**
- * The project's runs, most-recent first (or `[]`): a working
- * run as it stands now, the moment it starts, and every recorded one, with what the modules read
- * of each marked on it. The sessions with no project are a project of their own here.
- */
-async function projectRuns(ctx: DashboardContext, projectId: string): Promise<AgentMeta[]> {
-  if (projectId === SESSIONS_ID) return noProjectRows(ctx)
-  const at = await contextProject(projectId)
-  const cwd = await resolveProjectPath(projectId)
-  const [own, sessions] = await Promise.all([at && cwd ? sessionRows(rowsFrom(ctx), at.project) : [], noProjectRows(ctx).catch((): AgentMeta[] => [])])
-  // A session with no project that has a copy of this one is listed here too.
-  return [...own, ...sessions.filter(agent => agent.under?.some(project => project.id === projectId))]
-}
-
 /** The sessions with no project, as their list shows them, each with the projects it is listed under. */
 async function noProjectRows(ctx: DashboardContext): Promise<AgentMeta[]> {
   return (await resolveProjectPath(SESSIONS_ID)) ? sessionRows(rowsFrom(ctx), undefined) : []
-}
-
-/**
- * A project's runs as a module sees them ({@link ModuleAgent}), only the ones it asks for: a card
- * shows a few of the hundreds a project keeps, and each run in the few fields a module reads, so
- * what the page reads for it is that much smaller.
- */
-export async function onModuleAgents(ctx: DashboardContext, projectId: string, wanted: ModuleAgentsWanted = {}): Promise<ModuleAgent[]> {
-  return moduleAgents(await projectRuns(ctx, projectId), wanted)
 }
 
 /** The cross-project Overview (#437): what is running now, and recent projects. */
@@ -77,14 +52,6 @@ export function onWaiting(ctx: DashboardContext): Promise<ProjectionRead<Waiting
   return keptRead(`onWaiting:${callerNow()?.login ?? ''}`, () =>
     withProjects(async projects => buildWaiting(projects, { agents: project => contextRuns(ctx, project), questions: (project, id) => ctx.sessions.questions({ id, ...(project ? { project: { id: project.id, dir: project.path } } : {}) }) }, await resolveProjectPath(SESSIONS_ID).catch(() => undefined))),
   )
-}
-
-/**
- * The cross-project "New activity" feed (#627): recent run started/finished transitions, newest
- * first, with the projects that were read whole beside them (#1625) — see {@link onWaiting}.
- */
-export async function onActivity(ctx: DashboardContext): Promise<ProjectionRead<Activity>> {
-  return withProjects(projects => buildActivity(projects, { readAgents: project => contextRuns(ctx, project) }))
 }
 
 /** The Overview dashboard page (#471): the {@link onOverview} rollup, and how many projects there are. */

@@ -91,7 +91,7 @@ test('say something to a working run: the message is its next turn; said to an e
     assert.deepEqual(await world.sessions(project.id, 'message', { agentId, text: 'Ship it', publish: 'pr' }), { ok: true })
     assert.deepEqual((await world.hostCalls()).at(-1), { call: 'resume', id: agentId, text: 'Ship it', publish: 'pr' })
     assert.deepEqual(await world.sessions(project.id, 'message', { agentId, text: 'Ship it', publish: 'push' }), { ok: false, error: 'unknown publish level' })
-    assert.equal((await rpc.onModuleAgents(project.id)).filter(r => r.id === agentId).length, 1, 'one run, one row')
+    assert.equal((await world.agents(project)).filter(r => r.id === agentId).length, 1, 'one run, one row')
   } finally {
     await world.close()
   }
@@ -116,14 +116,14 @@ test('stop a run; its checkout is reclaimed, then the run is deleted (#737/#1032
     // One rule (E5): the checkout goes once its work is on the remote, whatever the run did.
     await world.waitRetired(project, agentId)
     assert.equal(await world.folder(project, agentId), null, 'no checkout of its own is left')
-    assert.ok((await rpc.onModuleAgents(project.id)).some(r => r.id === agentId && r.status === 'stopped'), 'the run\'s row survives')
+    assert.ok((await world.agents(project)).some(r => r.id === agentId && r.status === 'stopped'), 'the run\'s row survives')
 
     // Delete is the destructive sibling: the row itself disappears from the dashboard, and the page takes its pin with it.
     await rpc.pinSession(agentId, true)
     assert.deepEqual((await rpc.onPreferences()).pinnedRuns, [agentId])
     const deleted = await world.sessions(project.id, 'remove', { agentId })
     assert.equal(deleted.ok, true, `delete failed: ${'error' in deleted ? deleted.error : ''}`)
-    assert.equal((await rpc.onModuleAgents(project.id)).some(r => r.id === agentId), false)
+    assert.equal((await world.agents(project)).some(r => r.id === agentId), false)
     await rpc.unpinDeleted(agentId)
     assert.equal((await rpc.onPreferences()).pinnedRuns, undefined)
   } finally {
@@ -165,7 +165,7 @@ test('a waiting run’s kept checkout can be removed by hand (#737)', async () =
     const removed = await rpc.callModule(project.id, '@openagt/git-branches-ui', 'removeCheckout', { agentId })
     assert.equal(removed.ok && (removed.output as { ok: boolean }).ok, true, `remove failed: ${JSON.stringify(removed)}`)
     assert.equal(await kept(), false)
-    assert.ok((await rpc.onModuleAgents(project.id)).some(r => r.id === agentId && r.status === 'waiting'), 'the run\'s row survives, still waiting')
+    assert.ok((await world.agents(project)).some(r => r.id === agentId && r.status === 'waiting'), 'the run\'s row survives, still waiting')
   } finally {
     await world.close()
   }

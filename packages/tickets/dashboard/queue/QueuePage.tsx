@@ -1,3 +1,4 @@
+import { readAgents, type ModuleAgent } from '@openagt/sessions-ui/parts'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Ellipsis, FastForward, Play } from 'lucide-react'
 import {
@@ -33,9 +34,8 @@ import {
   usePolled,
   WordsShape,
   type FileNames,
-  type ModuleAgent,
   type UiPageProps,
-  type UiProject,
+  type UiProject
 } from '@openagt/ui/module'
 import { ComposedField, ComposedFieldInput } from '../ui/composed-field.js'
 import { StartAgentButton, StartAgentPress } from '../StartAgentButton.js'
@@ -110,7 +110,7 @@ export function QueuePage({ projects }: UiPageProps) {
                 return { error: err instanceof Error ? err.message : String(err) }
               },
             ),
-            host.agents(project.id).catch(() => []),
+            readAgents(project.id).catch(() => []),
           ])
           const working = agents.filter(agent => agent.status === 'running' || agent.status === 'waiting')
           return 'error' in read ? { project, working, error: read.error } : { project, working, entries: read.entries }

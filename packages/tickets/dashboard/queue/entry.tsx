@@ -1,4 +1,5 @@
-import { Tooltip, TooltipContent, TooltipTrigger, cn, formatDuration, inPlace, pathsIn, useModuleHost, type FileNames, type ModuleAgent } from '@openagt/ui/module'
+import type { ModuleAgent } from '@openagt/sessions-ui/parts'
+import { Tooltip, TooltipContent, TooltipTrigger, cn, formatDuration, inPlace, pathsIn, useModuleHost, type FileNames } from '@openagt/ui/module'
 import { entryLabel } from '../../src/queue/module.js'
 
 // How one queue entry reads, on the Queue page and on the Overview's card alike. An entry is a

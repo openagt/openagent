@@ -22,6 +22,8 @@ test('the server part reads with reads and changes with acts', () => {
     update: 'act',
     keepImage: 'act',
     session: 'read',
+    listed: 'read',
+    activity: 'read',
     log: 'read',
     logBefore: 'read',
     callDetail: 'read',

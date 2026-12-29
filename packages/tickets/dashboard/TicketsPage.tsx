@@ -1,3 +1,4 @@
+import { readAgents } from '@openagt/sessions-ui/parts'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 import { Button, Empty, Page, PanelShape, Section, Slot, cn, runsAgain, usePolled, useAction, useIsMobile, useModuleHost, type UiProject } from '@openagt/ui/module'
@@ -45,7 +46,7 @@ export function TicketsPage({ projects }: { projects: UiProject[] }) {
     () =>
       Promise.all(
         projects.map(async (project): Promise<ProjectRead> => {
-          const [listed, agents] = await Promise.all([listTickets(host, project.id), host.agents(project.id).catch(() => [])])
+          const [listed, agents] = await Promise.all([listTickets(host, project.id), readAgents(project.id).catch(() => [])])
           if ('error' in listed) return { projectId: project.id, projectName: project.name, tickets: [], error: listed.error }
           const tickets = listed.tickets.map(ticket => {
             const holder = holderAgent(agents, ticket.lockedBy)

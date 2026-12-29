@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { ArrowUp, Bot, CirclePause, Clock, Ticket, type LucideIcon } from 'lucide-react'
 import { Button, ButtonLink, Card, Facts, PageLink, Panel, PanelGroup, PanelNote, Skeleton, Slot, cn, inPlace, usePolled, useModuleHost, useOpenAgentDown, type UiCardProps, type UiProject, type ReadState } from '@openagt/ui/module'
 import { AddToQueue } from './queue/AddToQueue.js'
-import { runSaid } from '@openagt/sessions-ui/parts'
+import { runSaid, readAgents } from '@openagt/sessions-ui/parts'
 import { claimState, heldBack, holderAgent, hotLane, ticketLink, withHolder, type ClaimState, type HotLane } from '../src/module.js'
 import { holdingRun } from './lib/holding-run.js'
 import { listTickets } from './lib/list.js'
@@ -59,7 +59,7 @@ export function HotTicketsCard({ projects }: UiCardProps) {
           if ('error' in listed) return { project, hot: [], error: listed.error }
           // Only the runs holding a claim, the few this card names, and none when nothing is claimed.
           const holders = listed.tickets.flatMap(ticket => (ticket.locked && ticket.lockedBy !== undefined ? [ticket.lockedBy] : []))
-          const agents = holders.length > 0 ? await host.agents(project.id, { ids: holders }).catch(() => []) : []
+          const agents = holders.length > 0 ? await readAgents(project.id, { ids: holders }).catch(() => []) : []
           const hot: HotTicket[] = []
           for (const ticket of listed.tickets) {
             const hotIn = hotLane(ticket)

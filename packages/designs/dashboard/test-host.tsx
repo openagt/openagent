@@ -1,5 +1,6 @@
+import { readAgents, type ModuleAgent } from '@openagt/sessions-ui/parts'
 import { vi } from 'vitest'
-import type { ModuleAgent, ModuleCallResult, ModuleHost } from '@openagt/ui/module'
+import type { ModuleCallResult, ModuleHost } from '@openagt/ui/module'
 import { fakeHost } from '@openagt/ui/module/testing'
 import type { Design, DesignRead } from '../src/design.js'
 
@@ -17,8 +18,9 @@ export function listed(folder: string, design: Partial<Design> & { title: string
   }
 }
 
-/** A host of the designs' module, its server answering by `answer`, its runs `agents`. */
-export function designsHost(answer: (name: string, input: Record<string, unknown>) => unknown, agents: ModuleAgent[] = [], more: Partial<ModuleHost> = {}) {
+/** A host of the designs' module, its server answering by `answer`, its sessions `agents` (`readAgents`, stood in for by `vitest.setup.ts`). */
+export function designsHost(answer: (name: string, input: Record<string, unknown>) => unknown, agents: ModuleAgent[] | typeof readAgents = [], more: Partial<ModuleHost> = {}) {
   const call = vi.fn(async (_projectId: string, name: string, input: object): Promise<ModuleCallResult> => ({ ok: true, output: answer(name, input as Record<string, unknown>) ?? (name === 'comments' || name === 'people' ? [] : null) }))
-  return fakeHost('@openagt/designs', { call, agents: async () => agents, ...more })
+  vi.mocked(readAgents).mockReset().mockImplementation(typeof agents === 'function' ? agents : async () => agents)
+  return fakeHost('@openagt/designs', { call, ...more })
 }

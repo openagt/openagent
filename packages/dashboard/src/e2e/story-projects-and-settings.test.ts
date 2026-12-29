@@ -26,7 +26,7 @@ test('add a project: it is installed, registered, and readable like the sidebar 
 
     // The project's reads answer: an empty docs rail, an empty agent history.
     assert.deepEqual(await world.sessions(project.id, 'docs'), [])
-    assert.deepEqual(await rpc.onModuleAgents(project.id), [])
+    assert.deepEqual(await world.agents(project), [])
 
     // Adding the same repo again is a no-op that says where it is, not a duplicate.
     const addProject = (path: string) => rpc.callModule(null, '@openagt/projects-ui', 'addProject', { path })
@@ -46,7 +46,7 @@ test('unknown projects degrade quietly: reads are empty, writes are refused (#42
   const rpc = world.rpc
   try {
     await world.addProject()
-    assert.deepEqual(await rpc.onModuleAgents('no-such-project'), [])
+    assert.deepEqual('error' in (await world.sessions('no-such-project', 'listed')), true)
     const refused = await world.sessions('no-such-project', 'start', { prompt: 'do something' })
     assert.equal(refused.ok, false)
   } finally {

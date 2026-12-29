@@ -28,7 +28,7 @@ export type FakeHost = { [K in keyof ModuleHost]: ModuleHost[K] extends (...args
 
 /**
  * A host for the module of `pkg`. Each service answers as a dashboard with nothing to give would
- * (no commands, no agents), unless `services` says how it answers in this test.
+ * (no commands), unless `services` says how it answers in this test.
  */
 export function fakeHost(pkg: string, services: Partial<Omit<ModuleHost, 'package'>> = {}): FakeHost {
   const nothing = async () => ({ ok: false as const, error: 'not in this test' })
@@ -51,8 +51,6 @@ export function fakeHost(pkg: string, services: Partial<Omit<ModuleHost, 'packag
     startRun: nothing,
     stopRun: nothing,
     configureRun: () => {},
-    agents: async () => [],
-    activity: async () => ({ items: [], whole: [] }),
     watchScreen: async () => undefined,
     sendToScreen: async () => false,
     openPane: () => {},

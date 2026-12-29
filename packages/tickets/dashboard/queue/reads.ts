@@ -1,4 +1,5 @@
-import { isUnreachable, pathsIn, rpcClient, runsAgain, useFileNames, usePolled, useModuleHost, type FileNames, type ModuleAgent, type UiProject, type ReadState } from '@openagt/ui/module'
+import { readAgents, type ModuleAgent } from '@openagt/sessions-ui/parts'
+import { isUnreachable, pathsIn, rpcClient, runsAgain, useFileNames, usePolled, useModuleHost, type FileNames, type UiProject, type ReadState } from '@openagt/ui/module'
 
 /** One project's open entries as read, or why they could not be, and its agents at work. */
 export interface ProjectRead {
@@ -33,7 +34,7 @@ export function useQueueReads(projects: UiProject[]): { reads: ProjectRead[]; st
                 return { error: err instanceof Error ? err.message : String(err) }
               },
             ),
-            host.agents(project.id).catch(() => []),
+            readAgents(project.id).catch(() => []),
           ])
           const working = agents.filter(agent => agent.status === 'running' || agent.status === 'waiting')
           return 'error' in read ? { project, entries: [], working, error: read.error } : { project, entries: read.entries, working }

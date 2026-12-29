@@ -1,4 +1,5 @@
-import { runName, type ModuleAgent } from '@openagt/ui/module'
+import type { ModuleAgent } from '@openagt/sessions-ui/parts'
+import { runName } from '@openagt/ui/module'
 import type { HoldingRun } from '../../src/module.js'
 
 /** The run behind a claim, named as every list of runs names it ({@link runName}). */
