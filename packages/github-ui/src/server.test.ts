@@ -195,7 +195,7 @@ test("a failed check: a press asks the run, with the end of the check's log, nev
     assert.deepEqual(await checksHelp(host, { agentId: RUN, url }), { asked: true }, 'its hover says it is on it')
 
     // A conflict with the branch it goes into is fixed as a red check is.
-    const other = { ...host, runs: async () => [runSummary({ status, branch: 'agent-fix', pr: { number: 7, url: conflicting } })] }
+    const other = { ...host, plugins: pluginsWithSessions({ list: async () => [runSummary({ status, branch: 'agent-fix', pr: { number: 7, url: conflicting } })], steer: async (_run, line) => void said.push(line) }) }
     assert.deepEqual(await fixPr(other, { agentId: RUN, url: conflicting }), { ok: true })
     const conflict = said[1]!
     assert.equal(
