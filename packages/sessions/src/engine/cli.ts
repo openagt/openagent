@@ -217,9 +217,9 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
 
   async check(args, io, git) {
     const { values } = parseWithTexts(args, { driver: { type: 'string' } }, 0)
+    const repo = await project(io.cwd, git)
     const plugins = await handedDown()
     await knownAgent(plugins, values.driver)
-    const repo = await project(io.cwd, git)
     return { ok: true, ...(await readyToRun(plugins, repo, values.driver)) }
   },
 }

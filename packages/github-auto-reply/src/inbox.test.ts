@@ -1,5 +1,6 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
+import { fakePlugins } from '@openagt/plugins/testing'
 import { test } from 'node:test'
 import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -107,7 +108,7 @@ async function fixture(world: World, session?: Partial<RunCard>, over: { log?: s
   }
   const look = (at: string): Promise<Told[]> => {
     now = Date.parse(at)
-    return listReplies(dir, {
+    return listReplies(dir, fakePlugins(), {
       gh, host: 'this-box', since: ON, now: () => now, cache, runs: async () => runs, working: async (_dir, card) => card, worked: async () => [], assignedAgents: async () => [],
       agents: () => ['octo-agent', 'other-agent'], people: async () => ['rom'], calledAs: async (_writer, named) => named, runsAs: () => 'octo-agent', dashboard: async () => HERE,
       diary: async () => [{ kind: 'output', id: 't', text: over.log ?? url, at: '2026-12-20T08:00:03Z' }],

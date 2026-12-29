@@ -491,7 +491,7 @@ async function runLeg(given: Omit<Leg, 'killed'>, start: LegStart): Promise<RunR
   try {
     const { plugins } = start
     // A run is recorded in the other projects it has copies of too, the ones on this computer's list: a session with no project, or a run of a project.
-    leg.here.logs = { projects: projectFolders(async () => plugins.settings), ...leg.here.logs }
+    leg.here.logs = { projects: projectFolders(plugins.settings), ...leg.here.logs }
     const project = await projectOf(leg.repo, leg.here.git)
     const options = withPlugin(optionsOf(leg.mark, start.branch, start.profile), leg.mark.resumed?.plugin)
     // The skills the modules on for this run give it, for the agent it is on: linked where it works.

@@ -1,7 +1,7 @@
-import { cleanupRuns, codingAgents, detachResume, handedDownSettings, modelsOf, pauseRuns, projectFolders, resumePaused, runsAlive, type spawnResume } from '@openagt/sessions'
+import { cleanupRuns, codingAgents, detachResume, modelsOf, pauseRuns, projectFolders, resumePaused, runsAlive, type spawnResume } from '@openagt/sessions'
 import { liftSkillRules, skillLink } from '@openagt/git-branches'
 import { sessionsHome } from '@openagt/local-data'
-import { defineModule, type ProjectRef } from '@openagt/plugins'
+import { defineModule, type ProjectRef, type Settings } from '@openagt/plugins'
 import type { ProjectCleanup } from '@openagt/projects'
 import type { AppContext, UiPlugin } from '@openagt/ui/plugin'
 import { skillsOf } from '@openagt/skills/plugin'
@@ -9,8 +9,8 @@ import { sweepSessions } from './sessions-sweep.js'
 import { imagesRoute } from './images-route.js'
 import { filesRoute } from './files-route.js'
 import { eventsRoute } from './events-route.js'
-import { agentAttention } from './attention.js'
-import { endInstalls } from './setup.js'
+import { agentAttention, updatesSoon } from './attention.js'
+import { agentStates, endInstalls } from './setup.js'
 
 /** What the module works with; the real ones when absent. */
 export interface SessionsUiDeps {
@@ -30,18 +30,18 @@ export function sessionsUiWith({ spawnResume }: SessionsUiDeps = {}) {
   return defineModule<UiPlugin>({
     name: 'sessions-ui',
     ui: {
-      attention: async args => agentAttention(args, await handedDownSettings()),
+      attention: (args, { plugins, settings }) => agentAttention(args, settings, () => agentStates(plugins), () => updatesSoon(plugins)),
       lifecycle: {
         // Once the app is back, the runs it paused go on; as its service stops, it pauses them.
         started: app => {
           sweepSessions(app)
           // Each agent's models are asked once now, so the first page that names one finds them known: a CLI takes a second to say them.
-          void codingAgents().then(agents => agents.forEach(agent => void modelsOf(agent)), () => {})
-          void runFolders().then(dirs => resumePaused(dirs, { log: console.log, resume: (repo, run) => detachResume(repo, run, spawnResume ? { spawn: spawnResume } : {}) }))
+          void codingAgents(app.plugins).then(agents => agents.forEach(agent => void modelsOf(agent)), () => {})
+          void runFolders(app.settings).then(dirs => resumePaused(dirs, { log: console.log, resume: (repo, run) => detachResume(repo, run, spawnResume ? { spawn: spawnResume } : {}) }))
         },
-        stopping: async how => {
+        stopping: async (how, app) => {
           endInstalls()
-          if (how?.pause) await pauseRuns(await runFolders())
+          if (how.pause) await pauseRuns(await runFolders(app.settings))
         },
         refuseRemoval: async project => ((await runsAlive(project.dir)).length > 0 ? 'An agent is working in this project. Stop it, then remove the project.' : undefined),
         projectRemoved: (project, app, { files }) => (files ? removeOwnFiles(project, app) : undefined),
@@ -56,8 +56,8 @@ const sessionsUi = sessionsUiWith()
 export default sessionsUi
 
 /** Where this computer's runs are: the projects on its list, and the sessions home. */
-async function runFolders(): Promise<string[]> {
-  const projects = await projectFolders(() => handedDownSettings())().catch((): string[] => [])
+async function runFolders(settings: Settings): Promise<string[]> {
+  const projects = await projectFolders(settings)().catch((): string[] => [])
   return [...projects, sessionsHome()]
 }
 

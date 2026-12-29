@@ -216,7 +216,7 @@ test("a request seen merged since the app started is told to the plugins at once
   listener!(SHOP.dir, merged(2700, '2026-12-01T09:00:00Z'))
   listener!(SHOP.dir, merged(2701))
   assert.deepEqual(closed, [['/projects/openagent/.branches/agent-x', 2811]])
-  await lifecycle.stopping!()
+  await lifecycle.stopping!({ pause: false }, fakeApp())
   assert.equal(listener, undefined, 'stopped with the app')
 })
 
@@ -248,7 +248,7 @@ test('the pull requests merged while the app was off are told as it starts, from
   await settled()
   assert.deepEqual([closed, asked, await until()], [[], [], '2026-12-24T10:00:00.000Z'])
   clock = Date.parse('2026-12-24T11:00:00Z')
-  await first.stopping!()
+  await first.stopping!({ pause: false }, app)
   assert.equal(await until(), '2026-12-24T11:00:00.000Z', 'kept as it stopped')
 
   // Off for a night: #7 merged meanwhile; #8 merged after it started again, which the listener tells.
@@ -259,7 +259,7 @@ test('the pull requests merged while the app was off are told as it starts, from
   assert.deepEqual(asked, [[SHOP.dir, '2026-12-24T11:00:00.000Z']], 'asked of the projects on GitHub, since it stopped')
   assert.deepEqual(closed, [[SHOP.dir, 7]])
   assert.equal(await until(), '2026-12-25T08:00:00.000Z')
-  await second.stopping!()
+  await second.stopping!({ pause: false }, app)
 
   // GitHub cannot answer: the time stays, even as the app stops, so the next start tells them.
   const kept = await until()
@@ -267,6 +267,6 @@ test('the pull requests merged while the app was off are told as it starts, from
   const third = module(new Error('gh: HTTP 502'))
   await third.started!(app)
   await settled()
-  await third.stopping!()
+  await third.stopping!({ pause: false }, app)
   assert.equal(await until(), kept)
 })

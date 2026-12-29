@@ -6,7 +6,7 @@ import type { AddressInfo } from 'node:net'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { computerRpcHost } from '@openagt/ui/testing'
+import { computerRpcHost, fakeApp } from '@openagt/ui/testing'
 import { imageAddress } from './image-address.js'
 import { imagesRoute } from './images-route.js'
 import { keepAnyImage } from '@openagt/agent-driver'
@@ -22,7 +22,7 @@ test('an image sent as base64 is kept and served at its address for good; a name
   const dir = await mkdtemp(join(tmpdir(), 'agent-driver-route-'))
   const before = process.env['XDG_CONFIG_HOME']
   process.env['XDG_CONFIG_HOME'] = dir
-  const server = createServer((req, res) => void imagesRoute.handle(req, res))
+  const server = createServer((req, res) => void imagesRoute.handle(req, res, fakeApp()))
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
   const at = (path: string) => `http://127.0.0.1:${(server.address() as AddressInfo).port}${path}`
   try {

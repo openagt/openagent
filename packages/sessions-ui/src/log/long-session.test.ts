@@ -10,9 +10,10 @@ import { addWorktree, agentBranchName, sessionFolder, worktreePath } from '@open
 import { OPENAGENT_DIR } from '@openagt/plugins'
 import { PROJECTS } from '@openagt/projects'
 import { sessionsHome } from '@openagt/local-data'
-import { handedDownSettings, writeRun, type RunEvent, type PageFeedEvent } from '@openagt/sessions'
+import { openSessions, writeRun, type RunEvent, type PageFeedEvent } from '@openagt/sessions'
 import { git, removeRepo, testRepo } from '@openagt/sessions/testing'
-import { rpcHost } from '@openagt/ui/testing'
+import { fakeApp, rpcHost } from '@openagt/ui/testing'
+import { fakePlugins } from '@openagt/plugins/testing'
 import { eventsAddress, EVENTS_ROUTE } from '../events-address.js'
 import { eventsRoute } from '../events-route.js'
 import { callDetail, kept, log, logBefore } from '../server.js'
@@ -66,8 +67,10 @@ before(async () => {
   await addWorktree(dir, { agentId: AGENT, branch: agentBranchName(AGENT) }, git)
   diary = await working(worktreePath(dir, AGENT), DIARY)
   assert.ok((await writeRun(dir, CARD, [])).ok, 'the record landed')
-  await (await handedDownSettings()).set(PROJECTS, [{ id: PROJECT, path: dir, addedAt: CARD.startedAt }])
-  server = createServer((req, res) => void eventsRoute.handle(req, res))
+  const app = fakeApp()
+  openSessions({ plugins: fakePlugins() })
+  await app.settings.set(PROJECTS, [{ id: PROJECT, path: dir, addedAt: CARD.startedAt }])
+  server = createServer((req, res) => void eventsRoute.handle(req, res, app))
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
 })
 

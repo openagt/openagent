@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process'
 import type { DriverFix, DriverReadiness, RunAgent } from '@openagt/agent-driver'
+import type { PackagePlugins } from '@openagt/plugins'
 import { codingAgents, OWN_SETUP, hasAddedAccount } from '@openagt/sessions'
 
 // Whether each coding agent can run on this computer (`RunAgent.ready`): installed, logged in,
@@ -31,7 +32,6 @@ export interface AgentState {
 
 /** What the states are read with, swapped in tests. */
 export interface SetupDeps {
-  agents: () => Promise<readonly RunAgent[]>
   /** Run an install's command to its end. Rejects with its last lines. */
   install: (command: string) => Promise<void>
   now: () => number
@@ -41,7 +41,6 @@ export interface SetupDeps {
 const KEPT_MS = 5_000
 
 export const setupWiring: SetupDeps = {
-  agents: () => codingAgents(),
   install: runInstall,
   now: Date.now,
 }
@@ -80,9 +79,9 @@ export async function agentState(agent: RunAgent): Promise<AgentState> {
   }
 }
 
-/** The state of every coding agent of the distribution, in its order. */
-export async function agentStates(): Promise<AgentState[]> {
-  return Promise.all((await setupWiring.agents()).map(agentState))
+/** The state of every coding agent of `plugins`, in their order. */
+export async function agentStates(plugins: PackagePlugins): Promise<AgentState[]> {
+  return Promise.all((await codingAgents(plugins)).map(agentState))
 }
 
 /**
@@ -90,8 +89,8 @@ export async function agentStates(): Promise<AgentState[]> {
  * once; the page follows it in {@link agentState}. An agent that is installed and has no account
  * gets one in the accounts' window, not here.
  */
-export async function installAgent(id: string): Promise<{ ok: true } | { ok: false; error: string }> {
-  const agent = (await setupWiring.agents()).find(one => one.id === id)
+export async function installAgent(plugins: PackagePlugins, id: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const agent = (await codingAgents(plugins)).find(one => one.id === id)
   if (!agent) return { ok: false, error: `No coding agent ${id}.` }
   if (installs.get(id)?.fixing) return { ok: false, error: 'It is being installed: wait for it to end.' }
   kept.delete(id)

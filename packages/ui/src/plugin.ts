@@ -74,7 +74,7 @@ export interface AppLifecycle {
    * the last started first. Without `pause`, what works outside the app's process goes on
    * without it, also while the app starts again into an update (#3244).
    */
-  stopping?(how?: AppStopping): void | Promise<void>
+  stopping?(how: AppStopping, app: AppContext): void | Promise<void>
   /**
    * The plugin `name` came on, in `project`, else in every project or for everyone: it was switched on, or `project`
    * was added where it is on already (after `projectAdded`). Called for the modules on there, so one it works through
@@ -112,7 +112,7 @@ export interface AppRoute {
   /** Where it answers: `/_` and a name (`/_bridge`), and every path below that. */
   path: string
   /** Answer a request at the path or below it. */
-  handle(req: IncomingMessage, res: ServerResponse): void | Promise<void>
+  handle(req: IncomingMessage, res: ServerResponse, app: AppContext): void | Promise<void>
   /**
    * Absent, the route is for the app's own pages, as the dashboard's own calls are: what a page of
    * another site asks for is refused before the route is asked, and so is, in Team mode, a caller

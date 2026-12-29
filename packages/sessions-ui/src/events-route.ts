@@ -1,7 +1,8 @@
 import { PROJECTS } from '@openagt/projects'
+import type { Settings } from '@openagt/plugins'
 import type { AppRoute } from '@openagt/ui/plugin'
 import { isRunId } from '@openagt/agent-driver'
-import { sessionsHere, handedDownSettings, pageStream, type RunRef } from '@openagt/sessions'
+import { sessionsHere, pageStream, type RunRef } from '@openagt/sessions'
 import { EVENTS_ROUTE, STILL_EVERY_MS } from './events-address.js'
 
 /**
@@ -16,7 +17,7 @@ import { EVENTS_ROUTE, STILL_EVERY_MS } from './events-address.js'
  */
 export const eventsRoute: AppRoute = {
   path: EVENTS_ROUTE,
-  async handle(req, res) {
+  async handle(req, res, { settings }) {
     if (req.method !== 'GET') return void res.writeHead(405, { 'content-type': 'text/plain', allow: 'GET' }).end('events are read here')
     const asked = new URL(req.url ?? '/', 'http://localhost').searchParams
     res.writeHead(200, {
@@ -36,7 +37,7 @@ export const eventsRoute: AppRoute = {
       gone.abort()
     })
     try {
-      const run = await runAsked(asked)
+      const run = await runAsked(asked, settings)
       // A page that holds lines of the session says from where: it is sent the ones from there on.
       const from = Number(asked.get('from') ?? Number.NaN)
       if (run) for await (const event of pageStream(signal => sessionsHere().events(run, signal), gone.signal, Number.isInteger(from) && from >= 0 ? from : undefined)) res.write(`data: ${JSON.stringify(event)}\n\n`)
@@ -48,11 +49,11 @@ export const eventsRoute: AppRoute = {
 }
 
 /** The session a page asks for: in the project `projectId`, on this computer's list, or in none where it names none. */
-async function runAsked(asked: URLSearchParams): Promise<RunRef | undefined> {
+async function runAsked(asked: URLSearchParams, settings: Settings): Promise<RunRef | undefined> {
   const id = asked.get('agentId')
   if (id === null || !isRunId(id)) return undefined
   const projectId = asked.get('projectId')
   if (projectId === null) return { id }
-  const project = (await (await handedDownSettings()).get(PROJECTS)).find(record => record.id === projectId)
+  const project = (await settings.get(PROJECTS)).find(record => record.id === projectId)
   return project && { id, project: { id: project.id, dir: project.path } }
 }

@@ -75,9 +75,9 @@ test('an update leaves the runs at work: only a service that stops pauses them (
     await acquireRunLock(sessionsHome(), '2026-12-28T21-20-00-000Z', { pid: run.pid!, isAlive: () => true })
     const ended = new Promise<NodeJS.Signals | null>(resolve => run.once('exit', (_code, signal) => resolve(signal)))
     const stopping = sessionsUi.ui.lifecycle!.stopping!
-    await stopping({ pause: false })
+    await stopping({ pause: false }, fakeApp())
     assert.ok(isPidAlive(run.pid!))
-    await stopping({ pause: true })
+    await stopping({ pause: true }, fakeApp())
     assert.equal(await ended, 'SIGUSR2')
   } finally {
     run.kill()

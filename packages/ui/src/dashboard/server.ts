@@ -1,5 +1,5 @@
 import { createServer, type Server, type IncomingMessage, type ServerResponse } from 'node:http'
-import type { AppRoute } from '../plugin.js'
+import type { AnsweredRoute } from '../app.js'
 import { createServer as createSecureServer } from 'node:https'
 import type { AddressInfo } from 'node:net'
 import { serveClientBundle } from './static.js'
@@ -41,7 +41,7 @@ export interface DashboardOptions {
    * a plugin switched on or off answers, or stops, at once. One that does not check its callers
    * itself (`AppRoute.callers`) answers this dashboard's own pages only.
    */
-  routes?: () => Promise<readonly AppRoute[]>
+  routes?: () => Promise<readonly AnsweredRoute[]>
   /**
    * The secure address: also answer over HTTPS on `port`, with the certificate kept on this
    * computer for `name`. Absent serves plain HTTP only.

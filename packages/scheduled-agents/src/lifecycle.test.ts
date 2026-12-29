@@ -47,7 +47,7 @@ test('the scheduler runs in each project the plugin is on in for as long as Open
   await sleep(60)
   assert.equal(calls.length, 4)
   app.stop.abort()
-  await lifecycle.stopping!()
+  await lifecycle.stopping!({ pause: false }, context)
   assert.deepEqual(calls.slice(4), ['stop /b unless kept alive', 'stop /c unless kept alive'])
   // No look once OpenAgent stopped.
   app.on = ['/d']
@@ -68,7 +68,7 @@ test('a project added has its scheduler started where the plugin is on, once; a 
   await lifecycle.projectRemoved!(project('/b'), context, { files: false })
   assert.deepEqual(calls, ['start /a', 'stop /a unless kept alive'])
   app.stop.abort()
-  await lifecycle.stopping!()
+  await lifecycle.stopping!({ pause: false }, context)
   assert.equal(calls.length, 2)
 })
 
@@ -91,7 +91,7 @@ test('a start that fails is told, the other projects start, and it is tried agai
   await eventually(() => logged.includes('[scheduler] could not read where the plugin is on: the settings cannot be read'))
   assert.deepEqual(calls, ['start /b', 'start /a'], 'nothing stopped for it')
   app.stop.abort()
-  await lifecycle.stopping!()
+  await lifecycle.stopping!({ pause: false }, context)
 })
 
 test("a plugin switched on whose skills have scheduled rows has them switched on, and the scheduler started at once, in the project, or in every one the plugin is on in", async () => {

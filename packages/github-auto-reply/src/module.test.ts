@@ -160,7 +160,7 @@ test("the watcher of pings off this machine's projects looks while the plugin is
   await new Promise(resolve => setTimeout(resolve, 30))
   assert.ok(looks > 0)
   stop.abort()
-  await lifecycle.stopping!()
+  await lifecycle.stopping!({ pause: false }, app)
   const after = looks
   await new Promise(resolve => setTimeout(resolve, 30))
   assert.equal(looks, after, 'stopped')

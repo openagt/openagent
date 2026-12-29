@@ -7,7 +7,7 @@ import { readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { DISTRIBUTION_ENV } from '@openagt/plugins'
+import { DISTRIBUTION_ENV, loadHandedDown } from '@openagt/plugins'
 import { type RunEvent, type LogWindow, findRun, sessionsHere } from '@openagt/sessions'
 import { projectId } from '@openagt/projects'
 import type { Done, SessionStart, SessionStarted } from '@openagt/sessions-ui/server'
@@ -118,7 +118,7 @@ export async function makeWorld(): Promise<StoryWorld> {
   // The demo's distribution, as its openagent hands it down: the packages the dashboard reads.
   process.env[DISTRIBUTION_ENV] = fileURLToPath(new URL('./distribution.js', import.meta.url))
 
-  const rpc = dashboardCalls(scriptedSessions())
+  const rpc = dashboardCalls(scriptedSessions((await loadHandedDown())!))
 
   const repos: string[] = []
   const tails: AgentTail[] = []

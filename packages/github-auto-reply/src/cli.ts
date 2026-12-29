@@ -1,3 +1,4 @@
+import { createPlugins, loadHandedDown } from '@openagt/plugins'
 import { Refused, UsageError, helpRows, helpText, parseCommandArgs, runCommandLine, type Command, type Failure } from '@openagt/command'
 import { errorMessage } from '@openagt/git-branches'
 import { accountToken, ghAs, nodeGhRunner, workingGh, type GhRunner } from '@openagt/github'
@@ -60,10 +61,12 @@ const COMMANDS: Record<string, Command<[Context]>> = {
     if (values.since !== undefined && Number.isNaN(Date.parse(values.since))) throw new UsageError(`--since is a time, like 2026-10-09T10:00:00Z, not "${values.since}"`)
     const working = await workingGh({ gh, cwd, env })
     const actAs = accountGh(working, { cwd, gh, env })
+    // The plugins of the OpenAgent that started this command: none outside it, and its settings alone.
+    const plugins = (await loadHandedDown()) ?? createPlugins([])
     try {
-      const replies = await listReplies(cwd, { gh: working, actAs, log, ...(values.since !== undefined ? { since: values.since } : {}) })
+      const replies = await listReplies(cwd, plugins, { gh: working, actAs, log, ...(values.since !== undefined ? { since: values.since } : {}) })
       // A new issue no run is on yet starts one, as a call does: one row answers both (#3024).
-      return values.since === undefined ? replies : [...replies, ...(await listNewIssues(cwd, { gh: working, actAs, since: values.since }))]
+      return values.since === undefined ? replies : [...replies, ...(await listNewIssues(cwd, plugins.settings, { gh: working, actAs, since: values.since }))]
     } catch (err) {
       const detail = errorMessage(err)
       throw new Refused({ ok: false, reason: 'git-host-failed', detail }, `the pull requests could not be read: ${detail}`)

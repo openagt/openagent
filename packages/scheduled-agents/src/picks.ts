@@ -28,9 +28,15 @@ export const picksSettings: { of: () => Promise<Settings | undefined> } = { of: 
 let loaded: Promise<Plugins | undefined> | undefined
 /** The distribution handed down to this process, loaded once; none outside OpenAgent. */
 function handedPlugins(): Promise<Plugins | undefined> {
-  loaded ??= loadHandedDown().then(modules => (modules ? createPlugins(modules) : undefined))
+  loaded ??= loadHandedDown()
   return loaded
 }
+
+/** The plugins this process works with: none outside OpenAgent. */
+export async function pluginsHere(): Promise<Plugins> {
+  return (await handedPlugins()) ?? createPlugins([])
+}
+
 function handedDown(): Promise<Settings | undefined> {
   return handedPlugins().then(plugins => plugins?.settings)
 }

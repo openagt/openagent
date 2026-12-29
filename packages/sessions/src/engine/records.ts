@@ -253,8 +253,8 @@ export function startOf(card: RunCard): { from?: string } {
  * asked: what a session with no project is recorded in beside the sessions home, of the ones it
  * has a copy of (`RecordDeps.projects`).
  */
-export function projectFolders(settings: () => Promise<Pick<Settings, 'get'>>): () => Promise<string[]> {
-  return async () => (await (await settings()).get(PROJECTS)).map(record => record.path)
+export function projectFolders(settings: Pick<Settings, 'get'>): () => Promise<string[]> {
+  return async () => (await settings.get(PROJECTS)).map(record => record.path)
 }
 
 /** Record the run's card before its agent exists. */

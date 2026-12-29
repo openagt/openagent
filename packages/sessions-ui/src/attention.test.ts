@@ -34,22 +34,22 @@ test('with no coding agent that can run here, one to connect is about this compu
 test("asked with the launcher's picks, what stops the agent they would run on is about the run to start: the one named, else the Default profile's, else the first", async () => {
   const settings = memorySettings()
   const states = async () => [CLAUDE, CODEX_OUT]
-  assert.deepEqual(await agentAttention({ options: {} }, settings, states), [], 'the first can run')
+  assert.deepEqual(await agentAttention({ options: {} }, settings, states, NO_UPDATES), [], 'the first can run')
   // Logged out, one step with the press that takes it in the app, not the command the check would have typed.
   const codex = { kind: 'setup', scope: 'run', id: 'agent:codex', words: 'Connect Codex', detail: 'Sessions run on Codex, with your own account.', fix: { label: 'Connect Codex', action: 'connect' } }
-  assert.deepEqual(await agentAttention({ options: { 'agent-driver': { driver: 'codex' } } }, settings, states), [codex])
+  assert.deepEqual(await agentAttention({ options: { 'agent-driver': { driver: 'codex' } } }, settings, states, NO_UPDATES), [codex])
   await settings.set(PROFILES, [{ id: 'default', name: 'Default', options: { 'agent-driver': { driver: 'codex' } } }])
-  assert.deepEqual(await agentAttention({ options: {} }, settings, states), [codex])
-  assert.deepEqual(await agentAttention({ options: { 'agent-driver': { driver: 'claude-code' } } }, settings, states), [], 'the run names its own')
+  assert.deepEqual(await agentAttention({ options: {} }, settings, states, NO_UPDATES), [codex])
+  assert.deepEqual(await agentAttention({ options: { 'agent-driver': { driver: 'claude-code' } } }, settings, states, NO_UPDATES), [], 'the run names its own')
   assert.equal(agentOfItem(codex.id), 'codex')
 })
 
 test("an agent whose program is missing is installed by its package's command, said under its words; while it installs, there is nothing to press", async () => {
-  const items = await agentAttention({ options: {} }, memorySettings(), async () => [CLAUDE_MISSING, { ...CODEX_OUT, ready: true }])
+  const items = await agentAttention({ options: {} }, memorySettings(), async () => [CLAUDE_MISSING, { ...CODEX_OUT, ready: true }], NO_UPDATES)
   assert.deepEqual(items, [{ kind: 'setup', scope: 'run', id: 'agent:claude-code', words: 'Claude Code is not installed.', detail: '`curl -fsSL https://claude.ai/install.sh | bash`', fix: { label: 'Install Claude Code', action: 'install' } }])
-  const installing = await agentAttention({ options: {} }, memorySettings(), async () => [{ ...CLAUDE_MISSING, fixing: 'install' }, { ...CODEX_OUT, ready: true }])
+  const installing = await agentAttention({ options: {} }, memorySettings(), async () => [{ ...CLAUDE_MISSING, fixing: 'install' }, { ...CODEX_OUT, ready: true }], NO_UPDATES)
   assert.deepEqual(installing, [{ kind: 'setup', scope: 'run', id: 'agent:claude-code', words: 'Installing Claude Code…', detail: '`curl -fsSL https://claude.ai/install.sh | bash`' }])
-  const failed = await agentAttention({ options: {} }, memorySettings(), async () => [{ ...CLAUDE_MISSING, failed: 'curl: (6) Could not resolve host' }, { ...CODEX_OUT, ready: true }])
+  const failed = await agentAttention({ options: {} }, memorySettings(), async () => [{ ...CLAUDE_MISSING, failed: 'curl: (6) Could not resolve host' }, { ...CODEX_OUT, ready: true }], NO_UPDATES)
   assert.equal(failed[0]?.detail, '`curl -fsSL https://claude.ai/install.sh | bash` curl: (6) Could not resolve host')
 })
 

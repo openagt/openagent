@@ -73,7 +73,7 @@ test('the requests sessions name that the listing does not have are read in one 
 
   const kept = JSON.parse((await store.read(COMPUTER, MERGED_REQUESTS))!) as Record<string, GitHostRequest>
   assert.deepEqual(Object.keys(kept).sort(), [url(12), url(13)])
-  await lifecycle.stopping!()
+  await lifecycle.stopping!({ pause: false }, fakeApp())
 
   // Another process: its store has a request this one has not read.
   const other = memoryStore()
@@ -83,7 +83,7 @@ test('the requests sessions name that the listing does not have are read in one 
   assert.equal(stateOf(14), 'merged')
   await readNamed([url(14)], { cwd, gitHost })
   assert.equal(asked.length, 2, 'kept merged: not asked')
-  await again.stopping!()
+  await again.stopping!({ pause: false }, fakeApp())
 })
 
 test("the project's read of what waits asks for every request its sessions name, and tells the lists again once they are read", async () => {

@@ -15,7 +15,7 @@ import { inFlight, lastRuns, lastStart, type LastRun } from './records.js'
 import { readSchedule, type Schedule, type ScheduledCommand, type Unlisted } from './schedule.js'
 import { isSwitchedOn, listed, namesGivenUp, readState, stateDir, updateState, withoutListed, withoutName, withoutPid, type ListedCommand, type State, type TickRecord } from './state.js'
 import { atStartOf, startRef } from './start-point.js'
-import { picksSettings, roomFor } from './picks.js'
+import { picksSettings, pluginsHere, roomFor } from './picks.js'
 import { sharedInGit } from './automation.js'
 import { glance, startNow, tick, type StartedNow, type TickDeps } from './tick.js'
 import { runCheck } from './check.js'
@@ -32,7 +32,7 @@ export function fetchingAsRunsAccount(repo: string, git: GitRunner, asAccount: (
     // A remote that is a folder on this disk asks no login.
     const url = await originUrl(cwd, git)
     if (!url || remoteHostOf(url) === undefined) return git(args, cwd)
-    const account = await gitHostEnv(repo)
+    const account = await gitHostEnv(await pluginsHere(), repo)
     if (!account.ok) throw new Error(account.error)
     if (!account.env['GIT_CONFIG_COUNT']) throw new Error('no account of OpenAgent\'s to fetch as')
     return asAccount(account.env)(args, cwd)
@@ -79,7 +79,7 @@ export function checkAsRuns(schedule: Pick<Schedule, 'commandDirs'>): typeof run
 
 /** The environment a check runs with, or why there is none. */
 async function checkEnv(repo: string, schedule: Pick<Schedule, 'commandDirs'>): Promise<Record<string, string> | string> {
-  const account = await gitHostEnv(repo)
+  const account = await gitHostEnv(await pluginsHere(), repo)
   return account.ok ? { ...account.env, PATH: checkPath(schedule, account.env['PATH'] ?? process.env['PATH']) } : account.error
 }
 
@@ -107,7 +107,7 @@ async function defaultsOf(agent: AgentName, caller?: TeamCaller): Promise<{ mode
 
 /** What a run on `agent` in `repo` is on where `named` leaves its model or its effort out: what that coding agent runs where nothing is picked, as a session started from the launcher; `named` as it is outside OpenAgent, where no coding agent is handed down. */
 async function startsOnOf(repo: string, agent: AgentName, named: { model?: string; effort?: string }): Promise<{ model?: string; effort?: string }> {
-  const on = (await codingAgents()).find(one => one.id === agent)
+  const on = (await codingAgents(await pluginsHere())).find(one => one.id === agent)
   return on ? startsOn(on, named, repo) : named
 }
 
@@ -122,7 +122,7 @@ function projectDeps(repo: string, state: State, schedule: Schedule, checkMs: nu
     schedule,
     host,
     now,
-    sweep: () => sweep(repo, { host, isAlive: isPidAlive, bootedAt: machineBooted(), now, git, log }),
+    sweep: async () => sweep(repo, { plugins: await pluginsHere(), host, isAlive: isPidAlive, bootedAt: machineBooted(), now, git, log }),
     atStart: atStartOf(repo, fetchingAsRunsAccount(repo, git)),
     check: (shell, lastRun, switchedOn) => checkAsRuns(schedule)(repo, shell, checkMs, lastRun, switchedOn),
     stillOn: async command => isSwitchedOn(await readState(repo), command),
@@ -130,7 +130,7 @@ function projectDeps(repo: string, state: State, schedule: Schedule, checkMs: nu
     inFlight: command => inFlight(repo, command, schedule, host),
     findRun: async id => findRun(await runHome(repo, id), id).catch(() => undefined),
     busy: async id => (await lockHolder(await runHome(repo, id), id, isPidAlive)) !== undefined,
-    ready: agent => readyToRun(repo, agent),
+    ready: async agent => readyToRun(await pluginsHere(), repo, agent),
     // All of the person's accounts on the agent; a teammate's and the shared ones for a run that is theirs.
     accounts: async (agent, caller) => agentAccounts(agent, caller, (await defaultsOf(agent, caller)).account),
     // Where the plugins that limit unattended work let a run go, the usage limit's among them.

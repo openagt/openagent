@@ -113,7 +113,7 @@ export function localHost(deps: LocalHostDeps) {
   const here = deps.host ?? hostname()
   const startingMs = deps.startingMs ?? STARTING_AT_MOST_MS
   // A session with no project is recorded in the projects it has copies of too: a delete or a late fact goes to each.
-  const logs = { projects: projectFolders(async () => plugins.settings) }
+  const logs = { projects: projectFolders(plugins.settings) }
   /** The naming sessions this process keeps waiting for the runs it starts, made at the first that is named. */
   let readyNaming: ReadyNaming | undefined
   const naming = (): Pick<ReadyNaming, 'names' | 'name' | 'prepare'> => deps.naming ?? (readyNaming ??= new ReadyNaming({ setup: (repo, driver) => namingSetup(plugins, repo, driver) }))
