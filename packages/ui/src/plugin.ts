@@ -3,7 +3,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Plugins, ProjectRef, Settings } from '@openagt/plugins'
 import type { ProjectCleanup, ProjectRemoval } from '@openagt/projects'
-import type { RunOptions, RunQuestion } from '@openagt/sessions'
+import type { RunOptions } from '@openagt/sessions'
 
 /**
  * What a plugin gives ui (#3220): `defineModule<UiPlugin>({ ..., ui: { attention } })`. The dashboard calls
@@ -17,6 +17,8 @@ export interface UiPlugin {
     lifecycle?: AppLifecycle
     /** What it says needs the person. */
     attention?: AppAttention
+    /** What it says of the runs items are about. */
+    runs?: AppRuns
     /** Where something of it works now. */
     working?: AppWorking
     /** The addresses it answers. */
@@ -158,27 +160,15 @@ export interface AttentionItem {
 }
 
 /**
- * What a module is asked what needs the person with: the project shown, the run options picked
- * when there are some, and, with a project, its runs that wait on the person. Its runs themselves
- * are the app's to list (`sessionsOf(app.plugins)`).
+ * What a module is asked what needs the person with: the project shown, and the run options picked
+ * when there are some.
  */
 export interface AttentionArgs {
   project?: ProjectRef
   /** The options picked in a launcher. */
   options?: RunOptions
-  /** The project's runs that ended waiting on the person, newest first, each with what it waits on. */
-  waiting?: () => Promise<WaitingRun[]>
-}
-
-/** A run that ended waiting on the person, as a module that says what needs them reads it. */
-export interface WaitingRun {
-  id: string
-  /** What every list names it by: its short name, else what it was asked; none for a run that has neither yet. */
-  name?: string
-  /** When it ended, ISO. */
-  endedAt?: string
-  /** The questions it still waits on, in the order asked: the last is the one it asks now. */
-  questions: RunQuestion[]
+  /** The `waiting` items are listed: without it, a module may leave out the ones that take long to read. */
+  waiting?: true
 }
 
 /**
@@ -188,6 +178,22 @@ export interface WaitingRun {
  * and says what it says of them all.
  */
 export type AppAttention = (args: AttentionArgs, app: AppContext) => AttentionItem[] | Promise<AttentionItem[]>
+
+/** What the list of what waits on the person has to know of a run, to list the items about it. */
+export interface AttentionRun {
+  /** It works now, so nothing of it waits on the person yet: its items are left out until it stops. */
+  working?: true
+  /** Whose it is, on a computer shared by a team, where it is not the reader's: said before its items' words ("Rom · Needs merge"). */
+  whose?: string
+  /** A run with no project: the projects it is listed under too, by id. */
+  under?: string[]
+}
+
+/**
+ * The project's runs the module knows, by id, or with none the ones with no project: those the list
+ * of what waits on the person has something to know of ({@link AttentionRun}). Throws when they cannot be read.
+ */
+export type AppRuns = (project: ProjectRef | undefined, app: AppContext) => Promise<ReadonlyMap<string, AttentionRun>>
 
 /**
  * The projects something of the module works in now, by id (`SESSIONS_ID` for work in none): the dashboard

@@ -5,6 +5,7 @@ import { defineModule, type ProjectRef, type Settings } from '@openagt/plugins'
 import type { ProjectCleanup } from '@openagt/projects'
 import type { AppContext, UiPlugin } from '@openagt/ui/plugin'
 import { skillsOf } from '@openagt/skills/plugin'
+import { attentionRuns } from './attention-runs.js'
 import { atWorkHere, projectsAtWork } from './at-work.js'
 import { sweepSessions } from './sessions-sweep.js'
 import { imagesRoute } from './images-route.js'
@@ -21,7 +22,7 @@ export interface SessionsUiDeps {
 
 /**
  * sessions-ui, the module: what the coding agents need of the person (`attention.ts`), with the installs a press started
- * ended as the app stops; the projects a session is at work in (`at-work.ts`); the sessions with no project swept while the app runs (`sessions-sweep.ts`); and the
+ * ended as the app stops; what the list of what waits on the person has to know of a session (`attention-runs.ts`); the projects a session is at work in (`at-work.ts`); the sessions with no project swept while the app runs (`sessions-sweep.ts`); and the
  * images a person's messages go with, served to the page (`images-route.ts`). The runs at work are
  * paused as the app's service stops, and go on once it is back; an update leaves them at work. A project is not
  * taken off the list while a run's process is alive there, and one taken off with its files loses
@@ -33,6 +34,7 @@ export function sessionsUiWith({ spawnResume }: SessionsUiDeps = {}) {
     for: 'computer',
     ui: {
       attention: (args, { plugins, settings }) => agentAttention(args, settings, () => agentStates(plugins), () => updatesSoon(plugins)),
+      runs: (project, app) => attentionRuns(project, app),
       working: async app => projectsAtWork(await atWorkHere(app)),
       lifecycle: {
         // Once the app is back, the runs it paused go on; as its service stops, it pauses them.

@@ -8,7 +8,7 @@ import { memoryStore } from '@openagt/local-data/testing'
 import { acquireRunLock, releaseRunLock } from '@openagt/sessions'
 import { fakeSessions, removeRepo, runSummary, testRepo } from '@openagt/sessions/testing'
 import { createApp } from './app.js'
-import type { AppContext, AppLifecycle, UiPlugin } from './plugin.js'
+import type { AppContext, AppLifecycle, AttentionRun, UiPlugin } from './plugin.js'
 
 // The app: what the modules give ui called in the distribution's order, a plugin's only where it is
 // on, and one that throws told and gone past.
@@ -35,6 +35,16 @@ test('where something works is what every module on says, each project once; one
   const app = appOf([working('sessions', () => ['p1', 'p2']), working('broken', () => { throw new Error('no idea') }), working('deploys', () => ['p2'])], errors)
   assert.deepEqual(await app.working(), ['p1', 'p2'])
   assert.deepEqual(messages(errors), ['broken ui.working: no idea'])
+})
+
+test('what is known of the runs is what every module on says; one that throws is told, and they are not read whole', async () => {
+  const errors: PluginError[] = []
+  const knows = (name: string, runs: () => Promise<Map<string, AttentionRun>>) => ({ module: defineModule<UiPlugin>({ name, ui: { runs } }) })
+  const sessions = knows('sessions', async () => new Map([['r1', { working: true }]]))
+  assert.deepEqual(await appOf([sessions]).runs(P1), { runs: new Map([['r1', { working: true }]]), whole: true })
+  const app = appOf([sessions, knows('broken', async () => Promise.reject(new Error('no idea')))], errors)
+  assert.deepEqual(await app.runs(undefined), { runs: new Map([['r1', { working: true }]]), whole: false })
+  assert.deepEqual(messages(errors), ['broken ui.runs: no idea'])
 })
 
 test('a run goes without the plugins its options name: nothing they say needs the person', async () => {

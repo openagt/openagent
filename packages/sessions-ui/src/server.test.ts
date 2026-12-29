@@ -3,6 +3,7 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { rpcKind } from '@openagt/ui/rpc'
 import { computerRpcHost } from '@openagt/ui/testing'
+import { pluginsWithSessions } from '@openagt/sessions/testing'
 import * as server from './server.js'
 
 test('the server part reads with reads and changes with acts', () => {
@@ -62,4 +63,10 @@ test('naming is a switch', async () => {
   assert.equal(await server.naming(host, {}), true)
   await server.setNaming(host, { on: false })
   assert.equal(await server.naming(host, {}), false)
+})
+
+test('a project whose sessions cannot be read is not said read whole: what started there meanwhile is not taken for nothing', async () => {
+  const [shop, site] = ['shop', 'site'].map(id => ({ id, name: id, dir: `/${id}` }))
+  const host = computerRpcHost({ projects: async () => [shop!, site!], plugins: pluginsWithSessions({ list: async project => (project?.id === 'shop' ? Promise.reject(new Error('disk gone')) : []) }) })
+  assert.deepEqual(await server.activity(host, {}), { items: [], whole: ['site'] })
 })
