@@ -1,23 +1,26 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode, type RefObject } from 'react'
-import { QuotaDot, quotaLeft } from './ui/gauge.js'
-import { Popover } from '@base-ui/react/popover'
-import { Drawer } from '@base-ui/react/drawer'
 import { ChevronDown, Settings, Sparkles } from 'lucide-react'
-import { SESSIONS_ID } from '../../src/project-address.js'
-import { cn } from '../lib/utils.js'
-import { useIsMobile } from '../lib/use-mobile.js'
-import { useProjects } from '../lib/shell-projects.js'
-import { useProjectLabel } from '../lib/project-labels.js'
-import type { UiSaidEntry } from '../module/index.js'
-import { ComposerControls, useControlsSaid, useViewsAt, type ControlBox } from './Places.js'
-import { ProjectMark } from './ProjectMark.js'
-import { PackageLogo } from './Logins.js'
-import { useMountedModules } from '../lib/use-modules.js'
+import {
+  BACKDROP_CLASS,
+  cn,
+  MENU_SURFACE_CLASS,
+  PackageLogo,
+  ProjectMark,
+  QuotaDot,
+  quotaLeft,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+  useIsMobile,
+  usePopupPosition,
+  useProjectLabel,
+  useProjects,
+  useViewsAt,
+} from '@openagt/ui/module'
+import { BasePopover as Popover, Drawer, POPUP_MOTION_CLASS, SESSIONS_ID, TooltipsPastBox, useMountedModules } from '@openagt/ui/module/sessions'
+import { ComposerControls, useControlsSaid, type ControlBox } from './ComposerControls.js'
+import type { UiSaidEntry } from './places.js'
 import { LoadingIcon, type SessionSetup } from './SessionSetup.js'
-import { Tooltip, TooltipContent, TooltipTrigger, TooltipsPastBox } from './ui/tooltip.js'
-import { MENU_SURFACE_CLASS } from './ui/dropdown-menu.js'
-import { BACKDROP_CLASS } from './ui/dialog.js'
-import { POPUP_MOTION_CLASS, usePopupPosition } from './ui/popup-placement.js'
 
 // The one button under the message box (Rom's "it's only one button", his pick A, 2026-11-27): it
 // says what the next run uses, one icon before each entry so the line reads at a glance (#2501):
@@ -264,7 +267,7 @@ function keepFocusButInFields(event: ReactMouseEvent) {
  * it. Shut, by a pick, Escape, its button or a press beside it, it gives the focus `back`; what took
  * the focus elsewhere keeps it (the box, a field or a link pressed, a dialog the pick opened), and a
  * touch leaves it on the button, as the keyboard would come up. An Esc that Vimium keeps from the
- * page in the box still shuts it (`data-caret-outside`, lib/vimium-escape.ts).
+ * page in the box still shuts it (`data-caret-outside`, ui's lib/vimium-escape.ts).
  */
 function DesktopMenu({ side, wide, box, over, button, back, children }: { side: 'bottom' | 'top'; wide: boolean; box?: RefObject<HTMLElement | null> | undefined; /** Stand over the box rather than by the button. */ over: boolean; button: RefObject<HTMLElement | null>; back: RefObject<HTMLElement | null>; children: ReactNode }) {
   const position = usePopupPosition()

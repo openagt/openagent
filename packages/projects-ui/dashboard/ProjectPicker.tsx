@@ -17,7 +17,6 @@ import {
   MenuMark,
   MiddleCut,
   ProjectMark,
-  useBoxMenu,
   useLoaded,
   useModuleHost,
   useOptionsAt,
@@ -25,10 +24,10 @@ import {
   useProjects,
   type ModuleHost,
   type ProjectSummary,
-  type UiComposerControlProps,
   type UiSidebarProjectProps,
   type UiWhereRepo,
 } from '@openagt/ui/module'
+import { useBoxMenu, type UiComposerControlProps } from '@openagt/sessions-ui/parts'
 import { addressOfRemote, typedRepository } from '@openagt/git/repository-address'
 import type { ReposRead } from '../src/server.js'
 import { newProject, readRepos } from './calls.js'
@@ -87,7 +86,7 @@ const matches = (row: Row, query: string): boolean => `${row.label}\n${row.searc
 
 /**
  * The groups the list shows for a search: the first row (no project), the projects, then each
- * module's repos (`composer.where`) under its own heading: the repos on this computer that are not
+ * module's repos (`project.repos`) under its own heading: the repos on this computer that are not
  * projects (this module's), and those a module's accounts reach. With nothing typed, only the first
  * {@link REPOS_SHOWN} repos of each; a search finds any of them, by name, folder or address. A
  * group with nothing that matches is not listed. Typed as a repository's address that no row has,
@@ -108,7 +107,7 @@ function pickerGroups(none: Row | null, projects: readonly Row[], where: readonl
   return groups.filter(group => group.items.length > 0)
 }
 
-/** What a module's repos (`composer.where`) answered: its heading, its repos, and whether it is still reading or could not. */
+/** What a module's repos (`project.repos`) answered: its heading, its repos, and whether it is still reading or could not. */
 interface WhereRead {
   key: string
   label: string
@@ -175,12 +174,12 @@ function detailOf(repo: UiWhereRepo): ReactNode {
 }
 
 /**
- * The repos every module offers (`composer.where`): read as the list is drawn, each time it opens
+ * The repos every module offers (`project.repos`): read as the list is drawn, each time it opens
  * or `again` changes, and again shortly while it is open and one is still being read. A module
  * whose read fails lists nothing, and says it could not be read.
  */
 export function useWhere(open: boolean, again: number, known: ReadonlySet<string>): WhereRead[] {
-  const where = useOptionsAt('composer.where', undefined)
+  const where = useOptionsAt('project.repos', undefined)
   const [read, setRead] = useState<WhereRead[]>([])
   const [more, setMore] = useState(0)
   // Read as the list is drawn, so the crawl that finds this computer's repos has run by the time it opens.
@@ -213,7 +212,7 @@ export function useWhere(open: boolean, again: number, known: ReadonlySet<string
   return read.map(one => ({ ...one, repos: one.repos.filter(repo => repo.folder !== undefined || repo.address === undefined || !here.has(repo.address.toLowerCase())) }))
 }
 
-/** This computer's repos that are not projects yet, as the list shows a module's (`composer.where`): each by its folder. */
+/** This computer's repos that are not projects yet, as the list shows a module's (`project.repos`): each by its folder. */
 export async function reposHere(host: ModuleHost): Promise<{ repos: UiWhereRepo[]; loading: boolean }> {
   const read = await readRepos(host)
   return {
@@ -236,7 +235,7 @@ interface NoneRow {
 
 /**
  * Where a session works, as a list picks it — no project, one of the projects, any repo on this
- * computer, or one a module's accounts reach (`composer.where`) — for the sidebar's select and the
+ * computer, or one a module's accounts reach (`project.repos`) — for the sidebar's select and the
  * box's menu alike. A repo that is not a project is made one (a sticky repo) by the pick,
  * and picked. The repos are read when the list is drawn,
  * so the crawl that finds them has run by the time it is opened, and again each time it opens.
@@ -494,7 +493,7 @@ const SOURCES: { source: Source; label: string; detail: string; Icon: typeof Plu
   { source: 'new', label: 'New project', detail: 'An empty repo from a name', Icon: Plus },
 ]
 
-/** The group of this computer's own repos (`projects-ui`'s `composer.where`). */
+/** The group of this computer's own repos (`projects-ui`'s `project.repos`). */
 const HERE = 'where:@openagt/projects-ui/this-computer'
 
 /** One row of the dialog: where to start from, or a repo that could be a project. */

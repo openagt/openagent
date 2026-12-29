@@ -1,4 +1,5 @@
-import { NO_PROJECT, rpcClient, type ModuleHost, type UiMenuEntry } from '@openagt/ui/module'
+import { NO_PROJECT, rpcClient, type ModuleHost } from '@openagt/ui/module'
+import type { UiMenuEntry } from '@openagt/sessions-ui/parts'
 
 // The module's calls of its own server part (`../src/server.ts`), typed by it, in the project each
 // is about, or with none in {@link NO_PROJECT}: what is installed on the computer is no project's,

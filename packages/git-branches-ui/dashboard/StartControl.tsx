@@ -22,9 +22,6 @@ import {
   MenuMark,
   OptionLabel,
   ScrollArea,
-  SetupLoading,
-  SetupRow,
-  SetupSaid,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
@@ -32,12 +29,11 @@ import {
   tellNextRunPicked,
   useLoaded,
   useModuleHost,
-  usePickClass,
   usePickerSearch,
   usePopupPosition,
   type ProjectSummary,
-  type UiComposerControlProps,
 } from '@openagt/ui/module'
+import { SetupLoading, SetupRow, SetupSaid, usePickClass, type UiComposerControlProps } from '@openagt/sessions-ui/parts'
 import type { StartFrom, SessionRepo } from '@openagt/git-branches'
 import { server, type StartPlaces } from './calls.js'
 import { reposIn, withRepos } from './ReposControl.js'

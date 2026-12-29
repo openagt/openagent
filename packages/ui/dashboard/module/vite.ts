@@ -102,7 +102,7 @@ function classList(dir: string): Plugin {
 
 /**
  * The module's unit tests: the JSX transform, a DOM, and `@openagt/ui/module` with what it lends the pages of sessions and its test
- * kit, `@openagt/ui/module/testing`, and what a package shares, resolved to OpenAgent's own source,
+ * kit, `@openagt/ui/module/testing`, and what a package shares, with its own test kit (`./parts/testing`), resolved to OpenAgent's own source,
  * since the tests render the module inside a fake host and never load the dashboard.
  */
 export function moduleTests(configUrl: string): ViteUserConfig {
@@ -115,6 +115,7 @@ export function moduleTests(configUrl: string): ViteUserConfig {
         { find: /^@openagt\/ui\/module$/, replacement: here('./index.ts') },
         { find: /^@openagt\/ui\/module\/sessions$/, replacement: here('./sessions.ts') },
         { find: /^@openagt\/ui\/module\/testing$/, replacement: here('./testing.tsx') },
+        { find: /^@openagt\/([^/]+)\/parts\/testing$/, replacement: here('../../../$1/dashboard/parts/testing.tsx') },
         { find: /^@openagt\/([^/]+)\/parts$/, replacement: here('../../../$1/dashboard/parts/index.ts') },
       ],
     },

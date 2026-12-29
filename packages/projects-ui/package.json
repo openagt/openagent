@@ -38,6 +38,7 @@
     "@openagt/git-branches": "workspace:*",
     "@openagt/plugins": "workspace:*",
     "@openagt/projects": "workspace:*",
+    "@openagt/sessions-ui": "workspace:*",
     "@openagt/team": "workspace:*",
     "@openagt/ui": "workspace:*"
   },

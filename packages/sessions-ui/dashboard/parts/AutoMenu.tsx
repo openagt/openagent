@@ -1,6 +1,7 @@
 import { GitMerge } from 'lucide-react'
 import type { WorksIn } from '@openagt/git-branches'
-import { Segmented, SetupRow, useOptionsAt, type UiProject } from '@openagt/ui/module'
+import { Segmented, useOptionsAt, type UiProject } from '@openagt/ui/module'
+import { SetupRow } from './SessionSetup.js'
 import { pickIn, type PublishPick } from '../../src/publish-levels.js'
 
 /** A level of the menu: its pick, and what the menu says of it. */

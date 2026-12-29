@@ -7,5 +7,5 @@
     "rootDir": "..",
     "outDir": "../dist/parts-types"
   },
-  "include": ["parts/index.ts"]
+  "include": ["parts/index.ts", "parts/testing.tsx"]
 }

@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { ExternalLink, IdCard, Settings2 } from 'lucide-react'
-import { MenuTick, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuLinkItem, DropdownMenuSeparator, SetupLine, SetupLoading, SetupSaid, isPlainClick, useBoxMenu, useModuleHost, usePickClass, type UiComposerControlProps } from '@openagt/ui/module'
+import { MenuTick, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuLinkItem, DropdownMenuSeparator, isPlainClick, useModuleHost } from '@openagt/ui/module'
+import { SetupLine, SetupLoading, SetupSaid, useBoxMenu, usePickClass, type UiComposerControlProps } from '@openagt/sessions-ui/parts'
 import { DEFAULT_PROFILE } from '@openagt/sessions/browser'
 import type { RunOptions } from '@openagt/sessions'
 import { PROFILES_SETTINGS, useProfiles } from './calls.js'

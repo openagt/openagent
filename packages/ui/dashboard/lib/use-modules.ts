@@ -66,9 +66,9 @@ export interface MountedModules {
 }
 
 /** The dashboard's own places, each there with nothing in it; one a package declares is there once a module fills it. */
-const VIEW_PLACES: readonly ViewPlace[] = ['app.page', 'app.sidebar', 'app.overlay', 'app.banner', 'overview.card', 'composer.control', 'settings.section', 'sidebar.project', 'rail.press']
+const VIEW_PLACES: readonly ViewPlace[] = ['app.page', 'app.sidebar', 'app.overlay', 'app.banner', 'overview.card', 'settings.section', 'sidebar.project', 'rail.press']
 const ACTION_PLACES: readonly ActionPlace[] = ['project.menu', 'attention.fix']
-const OPTION_PLACES: readonly OptionPlace[] = ['composer.auto', 'composer.where', 'composer.menu', 'project.add', 'jump.places']
+const OPTION_PLACES: readonly OptionPlace[] = ['project.repos', 'project.add', 'jump.places']
 
 /** Nothing mounted at any place. */
 function nothingAt(loaded: boolean): MountedModules {
@@ -280,7 +280,7 @@ function beforeNextFrame(then: () => void): () => void {
 /**
  * `next`, keeping each place's list of `was` where it holds the same entries: a module coming in,
  * or the module list read again unchanged, leaves the other places as they were, so what is read
- * off a place's list (the repos the modules offer, `composer.where`) is not read again for it. A
+ * off a place's list (the repos the modules offer, `project.repos`) is not read again for it. A
  * page's load mounts the modules one by one, and every list made anew had each such read asked
  * again, once per module.
  */

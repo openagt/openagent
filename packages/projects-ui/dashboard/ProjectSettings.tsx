@@ -503,7 +503,7 @@ interface Row {
 type Group = { value: string; label?: string; items: Row[] }
 
 /**
- * "+ Add repo": the repos the modules offer, as the launcher's pickers list them (`composer.where`:
+ * "+ Add repo": the repos the modules offer, as the launcher's pickers list them (`project.repos`:
  * the ones on this computer, and the ones the person's GitHub accounts reach), each by its address,
  * and an address pasted into the search. The project's own and the ones added already are not offered.
  */

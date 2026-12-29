@@ -3,7 +3,8 @@ import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import type { RunOptions } from '@openagt/sessions'
 import { forgetRemembered, useModuleHost } from '@openagt/ui/module'
-import { fakeHost, hoverTooltip, loadingLines, mountedOf, openMenu, renderWithHost } from '@openagt/ui/module/testing'
+import { fakeHost, hoverTooltip, mountedOf, openMenu, renderWithHost } from '@openagt/ui/module/testing'
+import { loadingLines } from '@openagt/sessions-ui/parts/testing'
 import { folderName } from '@openagt/git-branches/browser'
 import { repoGroups, ReposControl, ReposMenu, reposLabel, reposSaid, withRepos } from './ReposControl.js'
 
@@ -13,14 +14,14 @@ import { repoGroups, ReposControl, ReposMenu, reposLabel, reposSaid, withRepos }
 const onRepos = vi.fn()
 
 /**
- * The repos on this computer as `projects-ui` offers them (`composer.where`), each by its
+ * The repos on this computer as `projects-ui` offers them (`project.repos`), each by its
  * folder, read from `onRepos` as the test answers it: what the Context menu lists beside the projects.
  */
 const THIS_COMPUTER = mountedOf({
   options: {
-    'composer.where': [
+    'project.repos': [
       {
-        place: 'composer.where',
+        place: 'project.repos',
         id: 'this-computer',
         label: 'Repos',
         order: 0,
@@ -232,7 +233,7 @@ describe('repos only on GitHub', () => {
   const added = vi.fn()
   function withGitHub(): ReturnType<typeof mountedOf> {
     const github = {
-      place: 'composer.where' as const,
+      place: 'project.repos' as const,
       id: 'github',
       label: 'On GitHub',
       order: 10,
@@ -248,7 +249,7 @@ describe('repos only on GitHub', () => {
       computer: true as const,
     }
     const here = {
-      ...THIS_COMPUTER.options['composer.where'][0]!,
+      ...THIS_COMPUTER.options['project.repos'][0]!,
       repos: async () => ({ repos: [{ folder: '/home/me/oss/vike', label: 'vike', detail: 'github.com/me/vike', address: 'github.com/me/vike' }] }),
     }
     // It says whose host it is drawn with: its own module's, which its server answers.
@@ -259,7 +260,7 @@ describe('repos only on GitHub', () => {
         </button>
       </div>
     )
-    return mountedOf({ options: { 'composer.where': [here, github], 'project.add': [{ place: 'project.add', id: 'add', Panel, package: '@openagt/projects-ui', projects: [], computer: true }] } })
+    return mountedOf({ options: { 'project.repos': [here, github], 'project.add': [{ place: 'project.add', id: 'add', Panel, package: '@openagt/projects-ui', projects: [], computer: true }] } })
   }
 
   test("GitHub's repos follow, under its heading, as the launcher lists them: one here or a project's left out; ticked, it is made a project first, then its folder is copied", async () => {
