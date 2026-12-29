@@ -5,7 +5,8 @@ import { remoteHostOf, nodeGitRunner } from '@openagt/git'
 import { defineModule, type ModuleDefinition } from '@openagt/plugins'
 import type { SessionPlugin } from '@openagt/sessions/plugin'
 import type { SkillsPlugin } from '@openagt/skills/plugin'
-import { mergeLookup } from './pulls.js'
+import { mergeLookup, onPrMoved } from './pulls.js'
+import { ownedRequests } from './session-requests.js'
 import { HOST, accountLogins, accountsRoot, readFacts, runEnv } from './accounts.js'
 import { teamLogin } from './team.js'
 import { nodeGhRunner } from './gh.js'
@@ -22,7 +23,8 @@ import { accountNamed, tokenOf } from './working-account.js'
  * an account that cannot write to the project), whether a run could work as one before it starts,
  * and the people GitHub knows behind a project's commit emails. Its skill, with the command it
  * teaches, is in every run of a project on GitHub: its text says the project's pull requests are
- * there, which is wrong anywhere else. What it does in a run on GitHub is `in-session.ts`'s.
+ * there, which is wrong anywhere else. What it does in a run on GitHub is `in-session.ts`'s, and the pull
+ * requests it read are what the lists of sessions mark theirs by.
  */
 
 /** What the module works with; the real one when absent. */
@@ -67,7 +69,7 @@ export function githubModule(deps: GithubDeps = {}): ModuleDefinition & GitBranc
         },
       },
     },
-    sessions: inSession(deps),
+    sessions: { ...inSession(deps), requests: { read: ownedRequests, onMoved: onPrMoved } },
     skills: {
       // A session with no project too: it works on GitHub in its copies of repos (its pull requests, their comments) as a project's session does in its checkout.
       runSkills: async ({ project }) => (!project || (await onGithub(project.dir)) ? [{ name: 'github', dir: new URL('../', import.meta.url), command: 'github' }] : []),

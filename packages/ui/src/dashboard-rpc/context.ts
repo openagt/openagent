@@ -7,7 +7,7 @@ import type { PreferencesStore } from '../registry.js'
 import type { Updater } from '../update/updater.js'
 import type { ProjectStateReader } from '../project-state.js'
 import type { StartedInResult } from '../dashboard/types.js'
-import type { ProjectRef } from '@openagt/plugins'
+import type { Plugins, ProjectRef } from '@openagt/plugins'
 
 /** Wired by the daemon so `sendStartedAgain` can find or add the project a second `openagent` was started in. */
 export type StartedInHandler = (folder: string) => StartedInResult | undefined | Promise<StartedInResult | undefined>
@@ -23,6 +23,8 @@ export type StartedInHandler = (folder: string) => StartedInResult | undefined |
  */
 export interface DashboardContext {
   startedIn: StartedInHandler
+  /** The app's modules: what they read of pull requests marks the rows of sessions. */
+  plugins: Plugins
   /** This computer's sessions, as the dashboard reads them. */
   sessions: LocalSessions
   /** Those sessions, watched for the pages that list them. */

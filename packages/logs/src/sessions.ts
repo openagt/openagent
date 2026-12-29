@@ -1,12 +1,11 @@
 import { hostname } from 'node:os'
 import { resolve } from 'node:path'
-import type { SessionRequest } from '@openagt/github'
 import { worksInFolder } from '@openagt/git-branches'
 import type { ProjectRef } from '@openagt/plugins'
-import type { RunSummary, RunsWanted } from '@openagt/sessions'
+import type { RunSummary, RunsWanted, SessionPullRequest } from '@openagt/sessions'
 
 // The sessions the sidebar's Log and the Logs page list, and the search finds: the sessions package's of one project,
-// or of every one, each with its pull requests as github last read them.
+// or of every one, each with its pull requests as its git host's module last read them.
 
 /** A session, as a row of a list says it. */
 export interface SessionRow {
@@ -48,7 +47,7 @@ export interface SessionRow {
   /** The other computer it runs or ran on, by its name; none for one of this computer's. */
   elsewhere?: string
   /** Its pull requests, each once: the earlier ones, the one its work is on, then its copies'. */
-  prs: SessionRequest[]
+  prs: SessionPullRequest[]
   /** With no project: the projects it has a copy of, which list it too. */
   under?: { id: string; name: string }[]
 }
@@ -88,7 +87,7 @@ export interface SessionsDeps {
   /** A project's sessions, or with none the ones with no project; throws where they cannot be read. */
   sessions: (project: ProjectRef | undefined, wanted?: RunsWanted) => Promise<RunSummary[]>
   /** Their pull requests, by session. */
-  requests: (sessions: readonly RunSummary[]) => Map<string, SessionRequest[]>
+  requests: (sessions: readonly RunSummary[]) => Map<string, SessionPullRequest[]>
   /** This computer's name. */
   here?: string
 }
@@ -97,7 +96,7 @@ export interface SessionsDeps {
 export interface Read {
   project: ProjectRef | undefined
   session: RunSummary
-  prs: SessionRequest[]
+  prs: SessionPullRequest[]
   under: { id: string; name: string }[]
 }
 
@@ -157,7 +156,7 @@ export interface FoundSession {
   backgroundSince?: string
   saving?: true
   /** The pull request its work is on. */
-  pr?: Pick<SessionRequest, 'number' | 'title' | 'state'>
+  pr?: Pick<SessionPullRequest, 'number' | 'title' | 'state'>
 }
 
 /**
