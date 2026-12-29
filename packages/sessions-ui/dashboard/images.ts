@@ -1,7 +1,9 @@
-import type { OptionPlaces } from '@openagt/ui/module'
-import { IMAGE_KINDS, IMAGE_MAX_BYTES, IMAGE_MAX_EDGE, IMAGE_TYPES, IMAGES_PER_MESSAGE } from '@openagt/agent-driver/browser'
+import { IMAGE_MAX_BYTES, IMAGE_MAX_EDGE, IMAGE_TYPES, IMAGES_PER_MESSAGE } from '@openagt/agent-driver/browser'
 import { imageAddress } from '../src/image-address.js'
-import { server } from './reads.js'
+import { sessionsServer } from './parts/server.js'
+
+/** What keeping an image or a file answers: the name it is kept under, or why it was not. */
+export type Kept = { ok: true; name: string } | { ok: false; error: string }
 
 /** The image's bytes as base64, the way a call carries them. */
 async function base64(image: Blob): Promise<string> {
@@ -12,16 +14,19 @@ async function base64(image: Blob): Promise<string> {
 }
 
 /**
- * Where the images a message goes with are kept (`composer.attachments`): this computer's store, which a
+ * Where the images a message goes with are kept: this computer's store, which a
  * run here is handed them from. The message box keeps each through the server part as it comes in,
- * and shows a kept one from the module's route.
+ * and shows a kept one from the package's route.
  */
-export const images: { place: 'composer.attachments'; id: string } & OptionPlaces['composer.attachments'] = {
-  place: 'composer.attachments',
-  id: 'images',
-  images: { types: IMAGE_TYPES, kinds: IMAGE_KINDS, maxEdge: IMAGE_MAX_EDGE },
+export const images = {
+  /** The media types it keeps: an image of another goes as a file. */
+  types: IMAGE_TYPES as readonly string[],
+  /** The most pixels one is wide or high: the box draws a larger one smaller. */
+  maxEdge: IMAGE_MAX_EDGE,
   maxBytes: IMAGE_MAX_BYTES,
   perMessage: IMAGES_PER_MESSAGE,
-  keep: async (host, { data }) => server(host).keepImage({ type: data.type, data: await base64(data) }),
+  /** Keep the image, its bytes and its media type as `data` has them: the name a message names it by, or why it was not kept, in words. */
+  keep: async (data: Blob): Promise<Kept> => sessionsServer.keepImage({ type: data.type, data: await base64(data) }),
+  /** Where the page loads the one kept under a name. */
   src: imageAddress,
 }

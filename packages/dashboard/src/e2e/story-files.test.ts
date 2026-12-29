@@ -7,7 +7,7 @@ import { filesDir, keepFile } from '@openagt/agent-driver'
 import { makeWorld, waitFor } from './harness.js'
 
 // A file of any kind dropped into the box (README.md): the page sends its bytes to sessions'
-// route (`composer.attachments`), which keeps it on this computer under its hash and its own name, and a
+// route, which keeps it on this computer under its hash and its own name, and a
 // Start or a message names it. The run is handed the names, the agent told each one's path, and its
 // record keeps them with the prompt they went with; the file stays in the store, never in the checkout.
 

@@ -61,7 +61,6 @@ function Views<P extends ViewPlace>({ views, props, label }: { views: readonly M
 
 /** What a part of a run's page that failed is called. */
 const PART_NAMES: Record<UiChatPartAt, string> = {
-  notice: 'run notice',
   work: "session's work",
   summary: 'run summary',
   labels: 'session labels',

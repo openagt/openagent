@@ -1,10 +1,10 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
-import { execFileSync, spawnSync } from 'node:child_process'
+import { execFileSync } from 'node:child_process'
 import { test } from 'node:test'
 import { mkdtemp, writeFile, rm, mkdir, readdir, realpath } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { basename, join, resolve } from 'node:path'
+import { join, resolve } from 'node:path'
 import { createPlugins, defineModule, OPENAGENT_DIR } from '@openagt/plugins'
 import { createApp } from './app.js'
 import type { AppContext, UiPlugin } from './plugin.js'
@@ -12,7 +12,6 @@ import { fakeSessions } from '@openagt/sessions/testing'
 import type { LocalSessions } from '@openagt/sessions'
 import { runDaemon, type DaemonState, type RunDaemonOptions } from './daemon.js'
 import { handDownTestDistribution } from './test-distribution.js'
-import { listTestProject } from './test-projects.js'
 
 handDownTestDistribution()
 
@@ -228,21 +227,7 @@ test('the repository the caller starts in is added once the dashboard listens, b
   const told: ({ id: string; path: string; added: boolean; address: string } | undefined)[] = []
   // The modules are told of the project added (`ui.lifecycle`): a scheduler starts with it.
   const added: string[] = []
-  // Stands in for `projects-ui`: the repository the folder is in, put on the list.
-  const folderGiven = async (given: string) => {
-    const root = spawnSync('git', ['rev-parse', '--show-toplevel'], { cwd: given, encoding: 'utf8' })
-    if (root.status !== 0) return undefined
-    const path = root.stdout.trim()
-    const there = (await listProjects()).some(project => project.path === path)
-    const { id } = await listTestProject(path)
-    return { project: { id, name: basename(path), dir: path }, added: !there }
-  }
-  const app = createApp(
-    createPlugins([
-      { module: defineModule<UiPlugin>({ name: 'fake-projects', ui: { lifecycle: { folderGiven } } }) },
-      { module: defineModule<UiPlugin>({ name: 'fake-module', ui: { lifecycle: { projectAdded: project => void added.push(project.dir) } } }) },
-    ]),
-  )
+  const app = createApp(createPlugins([{ module: defineModule<UiPlugin>({ name: 'fake-module', ui: { lifecycle: { projectAdded: project => void added.push(project.dir) } } }) }]))
   try {
     // Aborted as soon as it listens: the add comes before the daemon waits, so it has run once it is done.
     for (const project of [folder, join(folder, 'src'), outside]) {

@@ -4,8 +4,8 @@
 // it thinks (and says them in a session); the Overview's card of the agents at work, and its usage card; Settings › Coding agent;
 // the coding agents' versions and their updates, in Settings › Updates; the accounts card, on the Overview and the Accounts
 // page; what sessions left running on this computer, on the Overview and in a session's Activity
-// panel, and a disk almost full, as a notice on the Overview (#2608); the strip on a session its usage limit stopped, with its press to go on; the presses that fix what its `ui.attention` items say (installing an agent, adding an
-// account); and where the message box keeps the images and the files a message goes with. Each reads through the
+// panel, and a disk almost full, as a notice on the Overview (#2608); the presses that fix what its `ui.attention` items say (installing an agent, adding an
+// account). Each reads through the
 // package's server part, which answers for this computer.
 import { Bot } from 'lucide-react'
 import { defineUiModule } from '@openagt/ui/module'
@@ -15,13 +15,10 @@ import { AgentSettings } from './AgentSettings.js'
 import { AgentUpdates, agentsUpToDate } from './AgentUpdates.js'
 import { AtWork } from './AtWork.js'
 import { LeftPart, LeftRunningCard } from './LeftRunning.js'
-import { LimitNotice } from './LimitNotice.js'
 import { DiskNotice } from './DiskNotice.js'
 import { Usage } from './Usage.js'
 import { connectFix, installFix } from './setup.js'
 import { AGENT_SETTINGS } from '../src/attention-items.js'
-import { images } from './images.js'
-import { files } from './files.js'
 import { SessionPages } from './pages/components/SessionPages.js'
 import { OverviewStart } from './pages/components/OverviewStart.js'
 import { projectSessions } from './parts/server.js'
@@ -32,7 +29,6 @@ export default defineUiModule({
   hooks: {
     'ui.view': [
       { place: 'composer.control', id: 'agent', at: 'agent', View: AgentControl },
-      { place: 'chat.part', at: 'notice', id: 'usage-limit', View: LimitNotice },
       { place: 'overview.card', id: 'working', label: 'At work', order: 6, width: '1/2', minWidth: '1/2', View: AtWork },
       { place: 'overview.card', id: 'usage', label: 'Usage', order: 9, width: '1/2', minWidth: '1/3', View: Usage },
       { place: 'overview.card', id: 'left-running', label: 'Left running', order: 7.5, width: '1/2', minWidth: '1/3', everyProject: true, View: LeftRunningCard },
@@ -44,7 +40,6 @@ export default defineUiModule({
       { place: 'settings.section', in: 'accounts', id: 'accounts', title: 'Coding agent accounts', order: 40, View: () => <AccountsCard /> },
     ],
     'ui.action': [installFix, connectFix],
-    'ui.option': [images, files],
     'ui.sessions': {
       Pages: SessionPages,
       OverviewStart,

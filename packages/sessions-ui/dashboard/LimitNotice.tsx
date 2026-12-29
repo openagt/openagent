@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Hourglass } from 'lucide-react'
 import { limitWindowWords } from '@openagt/sessions/browser'
-import { Linked, Button, formatResetMoment, rpcClient, usePolled, useModuleHost, type UiChatPartProps } from '@openagt/ui/module'
+import { Linked, Button, formatResetMoment, usePolled, type UiChatPartProps } from '@openagt/ui/module'
+import { projectSessions } from './parts/server.js'
 
 // The strip above the chat of a session its coding agent's usage limit stopped: which limit, when
 // it resets, and one press that has the session go on from where it stopped, once it can — at the
@@ -26,13 +27,12 @@ function inWords(until: number, now: number): string {
 }
 
 /** The strip, on a session that has ended; nothing on one at work. */
-export function LimitNotice({ ended, projectId, agentId }: UiChatPartProps) {
+export function LimitNotice({ ended, projectId, agentId }: Pick<UiChatPartProps, 'ended' | 'projectId' | 'agentId'>) {
   return ended ? <Stopped projectId={projectId} agentId={agentId} /> : null
 }
 
 function Stopped({ projectId, agentId }: Pick<UiChatPartProps, 'projectId' | 'agentId'>) {
-  const server = rpcClient<typeof import('../src/server.js')>(useModuleHost())
-  const { value: stop, reload } = usePolled(() => server.limitStop(projectId, { agentId }).catch(() => null), null, EVERY_MS, [projectId, agentId])
+  const { value: stop, reload } = usePolled(() => projectSessions.limitStop(projectId, { agentId }).catch(() => null), null, EVERY_MS, [projectId, agentId])
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), TICK_MS)
@@ -53,7 +53,7 @@ function Stopped({ projectId, agentId }: Pick<UiChatPartProps, 'projectId' | 'ag
   const goOn = async () => {
     setGoing(true)
     setError(null)
-    const result = await server.goOn(projectId, { agentId }).catch((err: unknown) => ({ ok: false as const, error: err instanceof Error ? err.message : String(err) }))
+    const result = await projectSessions.goOn(projectId, { agentId }).catch((err: unknown) => ({ ok: false as const, error: err instanceof Error ? err.message : String(err) }))
     setGoing(false)
     if (!result.ok) setError(result.error)
     else reload()

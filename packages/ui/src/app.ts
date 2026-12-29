@@ -1,8 +1,8 @@
-import type { CleanupReport, ProjectRemoval, ProjectsLifecycle } from '@openagt/projects'
+import { givenFolder, type CleanupReport, type GivenFolder, type ProjectRemoval, type ProjectsLifecycle } from '@openagt/projects'
 import type { Plugins, ModuleDefinition, ProjectRef } from '@openagt/plugins'
-import type { LocalSessions } from '@openagt/sessions'
+import { runsAlive, type LocalSessions } from '@openagt/sessions'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import type { AppContext, AppRoute, AppStopping, AttentionArgs, AttentionItem, GivenFolder, UiPlugin } from './plugin.js'
+import type { AppContext, AppRoute, AppStopping, AttentionArgs, AttentionItem, UiPlugin } from './plugin.js'
 
 /** What the app says of itself as it starts its modules ({@link AppContext}). */
 export interface AppStart {
@@ -27,7 +27,7 @@ export interface AttentionRead {
 }
 
 /** A route of a module's (`AppRoute`), as the dashboard's server has it answer: its module is handed the app. */
-export interface AnsweredRoute extends Pick<AppRoute, 'path' | 'callers'> {
+export interface AnsweredRoute extends Pick<AppRoute, 'path'> {
   handle(req: IncomingMessage, res: ServerResponse): void | Promise<void>
 }
 
@@ -47,7 +47,7 @@ export interface App {
   readonly plugins: Plugins
   /** Hand over this computer's sessions, opened with these plugins: what the modules are given as {@link AppContext.sessions}. Before anything of the app is asked. */
   opened(sessions: LocalSessions): void
-  /** The addresses the modules on answer for callers that are no page of the app's; a second route at a path is left out. */
+  /** The addresses the modules on answer; a second route at a path is left out. */
   routes(): Promise<AnsweredRoute[]>
   /**
    * What needs the person, every module's items in the distribution's order, and whether every module answered.
@@ -66,7 +66,7 @@ export interface App {
    * Switch a plugin: its Enabled row ({@link Plugins.setEnabled}), its work, and the modules on there told that it came on.
    */
   switchPlugin(name: string, on: boolean, project?: ProjectRef): Promise<void>
-  /** The folder `openagent` was typed in, made a project by the first module that answers for it: the modules on in it are told when it was added just now. */
+  /** The folder `openagent` was typed in, made a project (`givenFolder`): the modules on in it are told when it was added just now. */
   folderGiven(folder: string): Promise<GivenFolder | undefined>
   /** What the module that keeps the list of projects tells the others through. */
   readonly lifecycle: ProjectsLifecycle
@@ -136,19 +136,8 @@ export function createApp(plugins: Plugins, opts: AppOptions = {}): App {
       // A plugin on in every project comes on in this one as it is added: told as its switch is.
       for (const module of await plugins.on(project)) if (module.plugin) await cameOn(module.name, project)
     },
-    // Every module, on or not there now, as each is told of the removal: the first that refuses
-    // keeps the project. One that cannot tell refuses too, in its words: a run of its may be at work.
     async refusal(project) {
-      for (const module of modules) {
-        try {
-          const reason = await module.ui?.lifecycle?.refuseRemoval?.(project, contextOf(module))
-          if (reason !== undefined) return reason
-        } catch (error) {
-          report(module.name, 'ui.lifecycle.refuseRemoval', error)
-          return `${module.name} could not tell whether the project may go: ${error instanceof Error ? error.message : String(error)}`
-        }
-      }
-      return undefined
+      return (await runsAlive(project.dir)).length > 0 ? 'An agent is working in this project. Stop it, then remove the project.' : undefined
     },
     async removed(project: ProjectRef, removal: ProjectRemoval) {
       const cleaned: CleanupReport = { removed: [], kept: [], failed: [] }
@@ -247,16 +236,7 @@ export function createApp(plugins: Plugins, opts: AppOptions = {}): App {
       for (const module of [...live.keys()].reverse()) await stopOne(module, how)
     },
     switchPlugin,
-    async folderGiven(folder) {
-      for (const module of modules) {
-        // Not caught: the folder is asked about by the person who typed the command, and told why it is no project.
-        const given = await module.ui?.lifecycle?.folderGiven?.(folder, contextOf(module))
-        if (!given) continue
-        if (given.added) await lifecycle.added(given.project)
-        return given
-      }
-      return undefined
-    },
+    folderGiven: folder => givenFolder({ settings, lifecycle }, folder),
     lifecycle,
   }
 }

@@ -20,15 +20,14 @@ export interface ProjectRuntimeOptions {
   env: NodeJS.ProcessEnv
   /** This computer's sessions. */
   sessions: Pick<LocalSessions, 'screen'>
-  /** What makes the folder `openagent` was typed in a project: the distribution's modules (`ui.lifecycle`). */
+  /** What makes the folder `openagent` was typed in a project. */
   folderGiven?: App['folderGiven']
 }
 
 /** The per-project surface the dashboard drives, plus its teardown. */
 export interface ProjectRuntime {
   /**
-   * The folder `openagent` was started in, made a project by the modules (`folderGiven`,
-   * `projects-ui`'s): the listed project that holds it, or the repository it is in, added; none
+   * The folder `openagent` was started in, made a project (`folderGiven`): the listed project that holds it, or the repository it is in, added; none
    * outside a repository. Asked in-process by the daemon that starts there, and over RPC
    * (`sendStartedAgain`) by a second `openagent` that finds the dashboard running already.
    */

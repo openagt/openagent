@@ -1,7 +1,7 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { type PullRequestRead, cachedChecks, cachedPrStates, cachedPrsForBranch, FIX_CHECK_ASK, FIX_COMMENT_ASK, FIX_CONFLICT_ASK, type Request } from '@openagt/github'
+import { ownedRequests, cachedChecks, cachedPrStates, cachedPrsForBranch, FIX_CHECK_ASK, FIX_COMMENT_ASK, FIX_CONFLICT_ASK, type Request } from '@openagt/github'
 import type { RunStatus, RunSummary } from '@openagt/sessions'
 import { rpcHost } from '@openagt/ui/testing'
 import { runSummary } from '@openagt/sessions/testing'
@@ -46,7 +46,7 @@ test("a run's copies' pull requests are its own too, after the project's: a sess
   assert.deepEqual(await runPrs(copiesOnly, { agentId: RUN }), [{ number: 9, url: copy.url }])
 })
 
-test("a working session's requests are read off its checkout, as soon as each is opened: the one on the branch it is on, after the ones its account opened on the branches it left; the dashboard is told they are its own", async () => {
+test("a working session's requests are read off its checkout, as soon as each is opened: the one on the branch it is on, after the ones its account opened on the branches it left; they are kept as its own", async () => {
   const dir = mkdtempSync(join(tmpdir(), 'run-prs-'))
   try {
     const git = (at: string, ...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: dir, encoding: 'utf8', env: { ...process.env, GIT_COMMITTER_DATE: at } })
@@ -70,15 +70,14 @@ test("a working session's requests are read off its checkout, as soon as each is
     const gitHost = async () => ({ requests: async (query: { branch?: string }) => ({ ok: true as const, requests: listed.filter(pr => query.branch === undefined || pr.branch === query.branch) }) })
     await cachedPrStates(dir, gitHost)
     await cachedPrsForBranch(dir, 'agent-home-button-opens-home', gitHost)
-    const told: PullRequestRead[][] = []
     const record: Partial<RunSummary> = { status: 'working', startedAt: '2026-12-05T21:38:42.875Z', branch: 'agent-home-button-opens-home', options: { github: { account: 'Me-Agent' } } }
-    const working = rpcHost({ root: dir, runs: found({ ...record, checkout: dir }), pullRequestsRead: prs => void told.push([...prs]) })
+    const working = rpcHost({ root: dir, runs: found({ ...record, checkout: dir }) })
     assert.deepEqual(await runPrs(working, { agentId: RUN }), [
       { number: 2508, url: 'https://github.com/o/shop/pull/2508', state: 'open' },
       { number: 2509, url: 'https://github.com/o/shop/pull/2509', state: 'open' },
       { number: 2510, url: 'https://github.com/o/shop/pull/2510', state: 'open' },
     ])
-    const theirs = (told.at(-1) ?? []).filter(pr => pr.run !== undefined).map(pr => [pr.number, pr.branch, pr.run])
+    const theirs = ownedRequests().filter(pr => pr.session === RUN && pr.url.includes('/o/shop/')).map(pr => [pr.number, pr.branch, pr.session])
     assert.deepEqual(theirs.sort(), [
       [2508, 'agent-merged-pr-leaves-queue', RUN],
       [2509, 'agent-session-copies-like-project', RUN],
@@ -113,14 +112,13 @@ test("a working session's requests from any branch of its copies are its own as 
     ]
     // The copy's repository, as this process last read it.
     await cachedPrStates(vike, async () => ({ requests: async () => ({ ok: true as const, requests: listed }) }))
-    const told: PullRequestRead[][] = []
     const record: Partial<RunSummary> = { status: 'working', startedAt: '2026-12-08T06:57:33.642Z', copyPrs: [{ repo: 'vike', number: 3857, url: listed[0]!.url }], options: { github: { account: 'brillout-agent' } } }
-    const working = rpcHost({ root: '/nowhere', runs: found(record), pullRequestsRead: prs => void told.push([...prs]) })
+    const working = rpcHost({ root: '/nowhere', runs: found(record) })
     assert.deepEqual((await runPrs(working, { agentId: RUN })).map(pr => [pr.number, pr.state]), [
       [3857, 'open'],
       [3858, 'open'],
     ])
-    const theirs = (told.at(-1) ?? []).filter(pr => pr.run !== undefined).map(pr => [pr.number, pr.repo, pr.run])
+    const theirs = ownedRequests().filter(pr => pr.session === RUN && pr.url.includes('/vikejs/vike/pull/385')).map(pr => [pr.number, pr.repo, pr.session])
     assert.deepEqual(theirs.sort(), [
       [3857, 'vike', RUN],
       [3858, 'vike', RUN],
@@ -144,18 +142,17 @@ test("a working session's requests opened from a clone outside it are its own as
     const row = (pr: typeof react) => ({ number: pr.number, url: pr.url, state: 'OPEN', title: 'Bump', isDraft: false, headRefName: pr.branch, headRefOid: '', createdAt: '2026-12-09T16:00:00Z' })
     GH_LISTS['vikejs/vike-react'] = [row(react)]
     await cachedPrStates(dir, async () => ({ requests: async () => ({ ok: true as const, requests: [{ ...row(own), state: 'open' as const, title: 'Bump', draft: false, branch: own.branch, head: '' }] }) }))
-    const told: PullRequestRead[][] = []
     const record: Partial<RunSummary> = { status: 'working', startedAt: '2026-12-09T15:09:32.276Z', branch: 'agent-assets' }
-    const working = rpcHost({ root: dir, runs: found({ ...record, checkout: dir }), pullRequestsRead: prs => void told.push([...prs]) })
+    const working = rpcHost({ root: dir, runs: found({ ...record, checkout: dir }) })
     assert.deepEqual((await runPrs(working, { agentId: RUN })).map(pr => pr.number), [3873, 263])
     assert.deepEqual(ghAsked.filter(repo => repo.startsWith('vikejs/')), ['vikejs/vike-react'], 'the project is read as it always is; the other repository by its name')
     assert.deepEqual(checksAsked.filter(repo => repo.startsWith('vikejs/')), ['vikejs/vike-react'], "its open requests' checks too, in one read")
-    // Read again, each stands as GitHub said, and the dashboard is told both are the run's.
+    // Read again, each stands as GitHub said, and both are kept as the run's.
     assert.deepEqual((await runPrs(working, { agentId: RUN })).map(pr => [pr.number, pr.state]), [
       [3873, 'open'],
       [263, 'open'],
     ])
-    const theirs = (told.at(-1) ?? []).filter(pr => pr.run !== undefined).map(pr => [pr.number, pr.repo, pr.run])
+    const theirs = ownedRequests().filter(pr => pr.session === RUN && (pr.number === 263 || pr.number === 3873)).map(pr => [pr.number, pr.repo, pr.session])
     assert.deepEqual(theirs.sort(), [
       [263, 'vike-react', RUN],
       [3873, undefined, RUN],

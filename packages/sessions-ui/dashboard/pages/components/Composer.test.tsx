@@ -2,11 +2,13 @@ import { afterEach, beforeEach, describe, expect, test, vi, onTestFinished } fro
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createRef } from 'react'
 import type { Preferences } from '../../../../ui/src/index.js'
-import { gear, hoverTooltip, fileStore, imageStore, openMenu } from '../../../../ui/dashboard/test-utils.js'
+import { gear, hoverTooltip, openMenu } from '../../../../ui/dashboard/test-utils.js'
 import { ModulesContext, mountedOf, type MountedOption, type MountedView } from '../../../../ui/dashboard/lib/use-modules.js'
 import { forgetRemembered } from '../../../../ui/dashboard/lib/use-async.js'
 import { Unreachable } from '../../../../ui/dashboard/lib/rpc.js'
 import type { UiMenuEntry, UiPromptSaveProps } from '@openagt/ui/module'
+import { files as keptFiles } from '../../files.js'
+import { images as keptImages } from '../../images.js'
 
 // Preferences are the shared daemon store; stub them so the composer reads a fixed value.
 const updatePreferences = vi.hoisted(() => vi.fn())
@@ -21,7 +23,6 @@ vi.mock('../../../../ui/dashboard/lib/preferences.js', () => ({
 vi.mock('../../../../ui/dashboard/lib/editors.js', () => ({ useDetectedEditors: () => [] }))
 // Composer loads its own projects for the `@` picker (#743); stub the reads.
 vi.mock('../../../../ui/dashboard/rpc/projects.js', () => ({ onProjects: () => Promise.resolve([]) }))
-// An image dropped or pasted is kept by the dashboard: here the call answers what the test says.
 
 // Stub the Tiptap editor (it needs a real DOM/ProseMirror): a plain input driving onChange, a
 // "type-submit" button firing onSubmit, and a ref exposing the same handle the composer calls.
@@ -707,21 +708,17 @@ describe('images', () => {
     fireEvent.paste(screen.getByLabelText('prompt'), { clipboardData: { files, types: [...(text !== undefined ? ['text/plain'] : []), 'Files'], getData: () => text ?? '' } })
   const drop = (files: File[]) => fireEvent.drop(box(), { dataTransfer: { files, types: ['Files'] } })
   const tiles = () => screen.queryAllByRole('button', { name: /^Open image / })
-  // The module that keeps the images: its keep stands in for its server part.
   const sendImage = vi.fn()
-  const store = imageStore(async (_host, { data }) => sendImage(data.type, new Uint8Array(await data.arrayBuffer())))
   const renderComposer = (over: Partial<Parameters<typeof Composer>[0]> = {}) => {
     const onSubmit = vi.fn()
-    render(
-      <ModulesContext.Provider value={mountedOf({ options: { 'composer.attachments': [store] } })}>
-        <Composer files={[]} onSubmit={onSubmit} busy={false} submitLabel="Send" submitBusyLabel="Sending…" {...over} />
-      </ModulesContext.Provider>,
-    )
+    render(<Composer files={[]} onSubmit={onSubmit} busy={false} submitLabel="Send" submitBusyLabel="Sending…" {...over} />)
     return { onSubmit }
   }
 
   beforeEach(() => {
     sendImage.mockReset()
+    // Keeping one is the server part's: here it answers what the test says.
+    vi.spyOn(keptImages, 'keep').mockImplementation(async data => sendImage(data.type, new Uint8Array(await data.arrayBuffer())))
     let made = 0
     URL.createObjectURL = vi.fn(() => `blob:image-${(made += 1)}`)
     URL.revokeObjectURL = vi.fn()
@@ -792,7 +789,7 @@ describe('images', () => {
     expect(await screen.findByRole('img', { name: 'Image 2: The image could not be kept. Can’t reach OpenAgent: it may be restarting. Try again in a moment.' })).toBeTruthy()
   })
 
-  test('the X on a tile takes it out; a paste of words is the editor\'s, a kind the agent cannot read is refused on its tile, and a drop of no image says so', async () => {
+  test('the X on a tile takes it out; a paste of words is the editor\'s', async () => {
     sendImage.mockResolvedValue({ ok: true, name: kept(3) })
     renderComposer({ inAgent: true })
     drop([image('a.png'), image('b.png')])
@@ -803,10 +800,6 @@ describe('images', () => {
     // A copied page carries a picture of itself beside its words: the words go in the text.
     paste([image()], 'some words')
     expect(tiles()).toHaveLength(1)
-    paste([image('scan.heic', 'image/heic')])
-    expect(await screen.findByRole('img', { name: /^Image 2: HEIC is not an image the agent reads/ })).toBeTruthy()
-    drop([new File(['x'], 'notes.txt', { type: 'text/plain' })])
-    expect(screen.getByText('Only images go with a message.')).toBeTruthy()
   })
 
   test('the box keeps its images with its draft across a reload, and a cleared box hands them back for a restore', async () => {
@@ -825,13 +818,6 @@ describe('images', () => {
     expect(localStorage.getItem('oa.draft-attachments:p1:run-1')).toBeNull()
     act(() => ref.current!.restore(draft!))
     expect(tiles()).toHaveLength(1)
-  })
-
-  test('where no module keeps images, a box takes none: a pasted image stays out of it', () => {
-    render(<Composer files={[]} onSubmit={vi.fn()} busy={false} submitLabel="Send" submitBusyLabel="Sending…" inAgent />)
-    paste([image()])
-    expect(tiles()).toHaveLength(0)
-    expect(sendImage).not.toHaveBeenCalled()
   })
 
   test('a click on a tile shows the image large over the page; its X and Esc close it', async () => {
@@ -857,19 +843,17 @@ describe('files', () => {
   const drop = (files: File[]) => fireEvent.drop(box(), { dataTransfer: { files, types: ['Files'] } })
   const sendImage = vi.fn()
   const sendFile = vi.fn()
-  const renderComposer = (over: Partial<Parameters<typeof Composer>[0]> = {}, maxBytes?: number) => {
+  const renderComposer = (over: Partial<Parameters<typeof Composer>[0]> = {}) => {
     const onSubmit = vi.fn()
-    render(
-      <ModulesContext.Provider value={mountedOf({ options: { 'composer.attachments': [imageStore((_host, { data }) => sendImage(data.type)), fileStore((_host, file) => sendFile(file.name, file.data), maxBytes)] } })}>
-        <Composer files={[]} onSubmit={onSubmit} busy={false} submitLabel="Send" submitBusyLabel="Sending…" {...over} />
-      </ModulesContext.Provider>,
-    )
+    render(<Composer files={[]} onSubmit={onSubmit} busy={false} submitLabel="Send" submitBusyLabel="Sending…" {...over} />)
     return { onSubmit }
   }
 
   beforeEach(() => {
     sendImage.mockReset()
     sendFile.mockReset()
+    vi.spyOn(keptImages, 'keep').mockImplementation(async data => sendImage(data.type))
+    vi.spyOn(keptFiles, 'keep').mockImplementation(async file => sendFile(file.name, file.data))
     URL.createObjectURL = vi.fn(() => 'blob:image')
     URL.revokeObjectURL = vi.fn()
   })
@@ -888,7 +872,6 @@ describe('files', () => {
     expect(sendImage).toHaveBeenCalledWith('image/png')
     // Kept, it downloads from the store.
     expect((await screen.findByRole('link', { name: 'Download spec.pdf' })).getAttribute('href')).toBe(`/_files/${keptFile('spec.pdf')}`)
-    expect(screen.queryByText('Only images go with a message.')).toBeNull()
     fireEvent.change(screen.getByLabelText('prompt'), { target: { value: 'Read these' } })
     await waitFor(() => expect(screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(false))
     fireEvent.click(screen.getByRole('button', { name: 'Send' }))
@@ -897,12 +880,12 @@ describe('files', () => {
 
   test('an image the agent cannot read goes as a file; one past the bound says so on its tile and holds the send until its X takes it out', async () => {
     sendFile.mockResolvedValue({ ok: true, name: keptFile('scan.heic') })
-    const { onSubmit } = renderComposer({ inAgent: true }, 1024 * 1024)
+    const { onSubmit } = renderComposer({ inAgent: true })
     fireEvent.change(screen.getByLabelText('prompt'), { target: { value: 'Look' } })
     drop([new File(['heic'], 'scan.heic', { type: 'image/heic' })])
     await waitFor(() => expect(sendFile).toHaveBeenCalledWith('scan.heic', expect.any(File)))
-    drop([new File([new Uint8Array(2 * 1024 * 1024)], 'logs.zip', { type: 'application/zip' })])
-    expect(await screen.findByRole('group', { name: 'logs.zip: The file is larger than 1 MB' })).toBeTruthy()
+    drop([Object.defineProperty(new File(['PK'], 'logs.zip', { type: 'application/zip' }), 'size', { value: 101 * 1024 * 1024 })])
+    expect(await screen.findByRole('group', { name: 'logs.zip: The file is larger than 100 MB' })).toBeTruthy()
     expect(sendFile).toHaveBeenCalledTimes(1)
     expect(screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(true)
     fireEvent.click(screen.getByRole('button', { name: 'Remove logs.zip' }))

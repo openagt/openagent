@@ -11,7 +11,7 @@ import { FILE_NAME_HEADER, FILES_ROUTE, fileAddress } from './file-address.js'
 import { filesRoute } from './files-route.js'
 import { keptFilePath } from '@openagt/agent-driver'
 
-// What the message box's keep and the chat's chips reach (`composer.attachments`): the route keeps a file
+// What the message box's keep and the chat's chips reach: the route keeps a file
 // sent to it as it is, and downloads a kept one by its name.
 
 test('a file sent to the route is kept and downloads as an attachment; no name, a name that is none and a file not here are refused', async () => {

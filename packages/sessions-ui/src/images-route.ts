@@ -3,8 +3,8 @@ import { IMAGES_ROUTE } from './image-address.js'
 import { imageMediaType, isImageName, readImage } from '@openagt/agent-driver'
 
 /**
- * The images kept on this computer, for a message box's tile and the chat's (`composer.attachments`'
- * `src`): `GET /_images/<name>`, by its name only, which is its content's hash, so it never changes
+ * The images kept on this computer, for a message box's tile and the chat's:
+ * `GET /_images/<name>`, by its name only, which is its content's hash, so it never changes
  * and is cached for good, and only a page that was shown the image's name can ask for it.
  * An SVG, which a run's agent may have made, is a document that can hold script: it is served
  * sandboxed, so one opened by its address runs none in the dashboard's origin.

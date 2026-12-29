@@ -68,8 +68,8 @@ export interface RunDaemonOptions {
   /** Called once the server has bound, before it blocks. The only way a caller learns the port. */
   onListening?: (state: DaemonState) => void
   /**
-   * The folder `openagent` was typed in, made a project once the dashboard listens (`folderGiven`,
-   * `projects-ui`'s): the repository it is in, added as Add project adds one. One already
+   * The folder `openagent` was typed in, made a project once the dashboard listens (`folderGiven`):
+   * the repository it is in, added as Add project adds one. One already
    * on the list, or inside one that is, is left as it is. The dashboard adds no folder by itself:
    * this is the caller's.
    */
@@ -112,7 +112,6 @@ export async function runDaemon(opts: RunDaemonOptions): Promise<DaemonEnd> {
   const app = opts.app ?? (await distributionApp(env))
   const sessions = await opts.sessions(app.plugins)
   app.opened(sessions)
-  // The folder `openagent` was typed in is made a project by the modules (`ui.lifecycle`): `projects-ui`'s.
   const runtime = createProjectRuntime({ env, sessions, folderGiven: folder => app.folderGiven(folder) })
   // The daemon serves the built dashboard bundle (#405/#426). The runtime's RPCs reach the browser through the
   // context the mount is given. A missing bundle (a broken install) surfaces as a

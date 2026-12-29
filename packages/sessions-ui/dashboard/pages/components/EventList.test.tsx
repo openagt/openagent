@@ -8,7 +8,7 @@ import { updatePreferences } from '../../../../ui/dashboard/lib/preferences.js'
 import { restartedPrompt, ROOM_AGAIN_PROMPT, switchedAccountPrompt, switchedNotice, windowOf } from '@openagt/sessions/browser'
 import { formatClock, formatResetMoment } from '../../../../ui/dashboard/lib/format-date.js'
 import { ModulesContext, mountedOf } from '../../../../ui/dashboard/lib/use-modules.js'
-import { MARKDOWN_RENDER, SAMPLE_CALLS, imageStore, questionCard } from '../../../../ui/dashboard/test-utils.js'
+import { MARKDOWN_RENDER, SAMPLE_CALLS, questionCard } from '../../../../ui/dashboard/test-utils.js'
 import { CallRun, Checkout, OpenFile, RunCalls } from './ToolCalls.js'
 
 /** What a session paused by an update was told, in the logs of when updates paused them (until #3244). */
@@ -929,7 +929,7 @@ describe('EventList, the session being set up', () => {
     expect(within(message).getByRole('region', { name: 'System prompt' }).querySelector('pre')!.textContent).toBe('Be brief.')
   })
 
-  test('a message\'s images stand as tiles over its box, from the copy of the module that keeps them, for a message read mid-turn and one still waiting too; one this computer no longer keeps says so', () => {
+  test('a message\'s images stand as tiles over its box, from this computer\'s copies, for a message read mid-turn and one still waiting too; one this computer no longer keeps says so', () => {
     const shot = `${'a'.repeat(64)}.png`
     const other = `${'b'.repeat(64)}.jpg`
     const events: RunEvent[] = [
@@ -937,7 +937,6 @@ describe('EventList, the session being set up', () => {
       said,
       { kind: 'driver', event: { type: 'steered', text: 'And this one?', id: 'm1', images: [other] } },
     ]
-    card = { ...card, modules: { ...card.modules, options: { ...card.modules.options, 'composer.attachments': [imageStore()] } } }
     render(<EventList events={events} working queued={[{ id: 'm2', text: 'And a third', attachments: [shot] }]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
     // One still waiting is a bubble as a sent one is: its images stand over it too.
     const rows = screen.getAllByRole('list', { name: 'Images' })
@@ -950,7 +949,6 @@ describe('EventList, the session being set up', () => {
 
   test('a message of images alone is its tiles, sent and still waiting: no empty box under them, and nothing to copy', () => {
     const shot = `${'a'.repeat(64)}.png`
-    card = { ...card, modules: { ...card.modules, options: { ...card.modules.options, 'composer.attachments': [imageStore()] } } }
     render(<EventList events={[{ kind: 'driver', event: { type: 'start', prompt: '', images: [shot] } }]} working queued={[{ id: 'm2', text: '', attachments: [shot], onEdit: () => {} }]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
     expect(screen.getAllByRole('list', { name: 'Images' })).toHaveLength(2)
     expect(screen.queryByRole('group', { name: 'Your message' })).toBeNull()
@@ -971,7 +969,7 @@ describe('EventList, the session being set up', () => {
       { kind: 'driver', event: { type: 'output', id: 't2', text: '', images: [{ name: shot, path: '/tmp/shots/page.png' }] } },
       { kind: 'driver', event: { type: 'text', text: 'Here: ![logo](logo.svg) ![chart](/w/chart.png)', images: [{ name: logo, path: 'logo.svg' }, { name: chart, path: '/w/chart.png' }] } },
     ]
-    card = { ...card, modules: { ...card.modules, renders: [...card.modules.renders, MARKDOWN_RENDER], options: { ...card.modules.options, 'composer.attachments': [imageStore()] } } }
+    card = { ...card, modules: { ...card.modules, renders: [...card.modules.renders, MARKDOWN_RENDER] } }
     const opened: string[] = []
     const { container } = render(
       <OpenFile.Provider value={path => opened.push(path)}>
@@ -1954,7 +1952,6 @@ describe('EventList finished turns', () => {
   test("the images its steps read or made are the agent's own: not at its line, nor under their row, but in their step once it is opened", () => {
     const chart = `${'c'.repeat(64)}.png`
     const made: RunEvent = { kind: 'driver', event: { type: 'output', id: 'one', text: 'done', images: [{ name: chart, path: 'chart.png' }] }, at: at(11) }
-    card = { ...card, modules: { ...card.modules, options: { ...card.modules.options, 'composer.attachments': [imageStore()] } } }
     render(<EventList events={[...turn.slice(0, 3), made, ...turn.slice(3)]} stick={false} />)
     expect(screen.queryByRole('button', { name: 'Open chart.png' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Worked for 2m 11s' }))
@@ -1968,7 +1965,6 @@ describe('EventList finished turns', () => {
   test('a picture of its steps someone has open stays open when the turn ends and its steps fold behind its line', async () => {
     const chart = `${'c'.repeat(64)}.png`
     const made: RunEvent = { kind: 'driver', event: { type: 'output', id: 'one', text: 'done', images: [{ name: chart, path: 'chart.png' }] }, at: at(11) }
-    card = { ...card, modules: { ...card.modules, options: { ...card.modules.options, 'composer.attachments': [imageStore()] } } }
     const events = [...turn.slice(0, 3), made, ...turn.slice(3, 6)]
     const { rerender } = render(<EventList events={events} working stick={false} />)
     fireEvent.click(screen.getByRole('button', { name: /echo one/ }))

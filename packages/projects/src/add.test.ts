@@ -76,20 +76,22 @@ test("the folder openagent was typed in: the repository it is in is added, once,
   const other = await folder('projects-given-other-')
   const outside = await folder('projects-given-outside-')
   const settings = memorySettings()
+  const { said, lifecycle } = told()
   try {
     execFileSync('git', ['init', '-q'], { cwd: dir })
     await mkdir(join(dir, 'src'))
-    const given = await givenFolder(settings, join(dir, 'src'))
+    const given = await givenFolder({ settings, lifecycle }, join(dir, 'src'))
     assert.equal(given?.added, true)
     assert.equal(given?.project.dir, dir)
     assert.equal(given?.project.id, projectId(dir))
-    assert.deepEqual(await givenFolder(settings, join(dir, 'src')), { project: given!.project, added: false })
+    assert.deepEqual(await givenFolder({ settings, lifecycle }, join(dir, 'src')), { project: given!.project, added: false })
 
     execFileSync('git', ['init', '-q'], { cwd: other })
-    assert.equal((await givenFolder(settings, other))?.added, true)
+    assert.equal((await givenFolder({ settings, lifecycle }, other))?.added, true)
 
-    assert.equal(await givenFolder(settings, outside), undefined)
+    assert.equal(await givenFolder({ settings, lifecycle }, outside), undefined)
     assert.deepEqual((await settings.get(PROJECTS)).map(project => project.path), [dir, other])
+    assert.deepEqual(said, [dir, other].map(path => `${projectId(path)} ${path}`), 'the modules are told of each once, as it is added')
   } finally {
     for (const one of [dir, other, outside]) await rm(one, { recursive: true, force: true })
   }

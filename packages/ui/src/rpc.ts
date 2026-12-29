@@ -5,7 +5,6 @@
 // Whether a function only reads is its own word: after one that changes something, the project's
 // data is taken in from origin again, and what was read of it is read anew.
 import type { InboxLine } from '@openagt/agent-driver'
-import type { PullRequestRead } from '@openagt/github'
 import type { PackagePlugins, ProjectRef, Settings } from '@openagt/plugins'
 import type { ProjectsLifecycle } from '@openagt/projects'
 import type { LocalSessions, RunFacts, RunQuestion, RunSummary, RunsWanted } from '@openagt/sessions'
@@ -67,8 +66,6 @@ export interface RpcHost extends RpcComputerHost {
    * Throws, in words for the person, where the record cannot be written.
    */
   record(agentId: string, facts: RunFacts): Promise<void>
-  /** Say how pull requests stand, as the module just read them at its git host: the lists of runs mark each run's requests by it. */
-  pullRequestsRead(prs: readonly PullRequestRead[]): void
 }
 
 /** Whether a function only reads, or changes something. */
