@@ -4,7 +4,7 @@ import type { ReactElement } from 'react'
 import type { RunOptions } from '@openagt/sessions'
 import { forgetRemembered, useModuleHost } from '@openagt/ui/module'
 import { fakeHost, hoverTooltip, mountedOf, openMenu, renderWithHost } from '@openagt/ui/module/testing'
-import { loadingLines } from '@openagt/sessions-ui/parts/testing'
+import { loadingLines } from '@openagt/sessions/parts/testing'
 import { folderName } from '@openagt/git-branches/browser'
 import { repoGroups, ReposControl, ReposMenu, reposLabel, reposSaid, withRepos } from './ReposControl.js'
 

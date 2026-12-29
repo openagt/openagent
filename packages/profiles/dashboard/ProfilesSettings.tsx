@@ -13,7 +13,7 @@ import {
   useOpenAgentDown,
 } from '@openagt/ui/module'
 import { HashLink } from './HashLink.js'
-import { AutoMenu, autoPickIn, useAutoLevels, ComposerControls, SetupRow, SetupRows, useRowSaves, type ControlBox } from '@openagt/sessions-ui/parts'
+import { AutoMenu, autoPickIn, useAutoLevels, ComposerControls, SetupRow, SetupRows, useRowSaves, type ControlBox } from '@openagt/sessions/parts'
 import { DEFAULT_PROFILE } from '@openagt/sessions/browser'
 import type { RunOptions } from '@openagt/sessions'
 import { removeProfile, saveProfile, useProfiles, type Profile, type ProfileChange, type ProfileOptions, type ProfileSaved } from './calls.js'

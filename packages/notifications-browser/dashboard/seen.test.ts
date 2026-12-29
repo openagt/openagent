@@ -1,4 +1,4 @@
-import type { ActivityItem } from '@openagt/sessions-ui/parts'
+import type { ActivityItem } from '@openagt/sessions/parts'
 import { expect, test } from 'vitest'
 import { waitingKey, type WaitingItem } from '@openagt/ui/module'
 import { activityKey } from './notify.js'

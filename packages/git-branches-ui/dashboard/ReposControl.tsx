@@ -22,7 +22,7 @@ import {
   useProjects,
   type ProjectSummary,
 } from '@openagt/ui/module'
-import { SetupLoading, SetupRow, usePickClass, type UiComposerControlProps } from '@openagt/sessions-ui/parts'
+import { SetupLoading, SetupRow, usePickClass, type UiComposerControlProps } from '@openagt/sessions/parts'
 import type { RunOptions } from '@openagt/sessions'
 import { folderName, nameRepos } from '@openagt/git-branches/browser'
 import type { SessionRepo } from '@openagt/git-branches'

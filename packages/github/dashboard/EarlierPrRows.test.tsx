@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from 'vitest'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import { forgetRemembered } from '@openagt/ui/module'
-import type { UiChatPartProps } from '@openagt/sessions-ui/parts'
+import type { UiChatPartProps } from '@openagt/sessions/parts'
 import { fakeHost, mountedOf, renderWithHost, type MountedAction } from '@openagt/ui/module/testing'
 import { EarlierPrRows } from './EarlierPrRows.js'
 

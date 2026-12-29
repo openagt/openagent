@@ -1,4 +1,4 @@
-import { readAgents } from '@openagt/sessions-ui/parts'
+import { readAgents } from '@openagt/sessions/parts'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { HostServicesContext, INERT_HOST_SERVICES, type HostServices } from '../../../ui/dashboard/lib/host-services.js'

@@ -1,4 +1,4 @@
-import { readAgents, type ModuleAgent } from '@openagt/sessions-ui/parts'
+import { readAgents, type ModuleAgent } from '@openagt/sessions/parts'
 import { usePolled, type ModuleHost } from '@openagt/ui/module'
 
 /** Whether a session's agent is at work now, read every few seconds: a board it has yet to write is being written. */

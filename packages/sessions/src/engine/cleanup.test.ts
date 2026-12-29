@@ -8,7 +8,7 @@ import { cleanupRuns } from './cleanup.js'
 import { acquireRunLock, releaseRunLock, runStderrPath } from './run-lock.js'
 import { git, removeRepo, testRepo } from './test-repo.js'
 
-// The clean-up of a project removed with its files (sessions-ui's `projectRemoved`), on a real repository with a real remote: the tool's own files go, and nothing else
+// The clean-up of a project removed with its files (sessions's `projectRemoved`), on a real repository with a real remote: the tool's own files go, and nothing else
 // in the project or on the remote changes.
 
 const exists = (path: string): Promise<boolean> => stat(path).then(() => true, () => false)

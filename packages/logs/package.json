@@ -50,7 +50,6 @@
     "@openagt/local-data": "workspace:*",
     "@openagt/plugins": "workspace:*",
     "@openagt/sessions": "workspace:*",
-    "@openagt/sessions-ui": "workspace:*",
     "@openagt/skills": "workspace:*",
     "@openagt/team": "workspace:*",
     "@openagt/ui": "workspace:*"

@@ -20,7 +20,7 @@ import {
   usePolled,
   useModuleHost,
 } from '@openagt/ui/module'
-import type { UiPaneProps } from '@openagt/sessions-ui/parts'
+import type { UiPaneProps } from '@openagt/sessions/parts'
 import { boardsOn, pageOf, pagesIn, statusWords, type Design, type DesignRead } from '../src/design.js'
 import { CommentsList, CommentsMenu, keeps, type Shown } from './Comments.js'
 import { useComments } from './lib/comments.js'

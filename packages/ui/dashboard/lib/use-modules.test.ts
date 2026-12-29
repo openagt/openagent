@@ -37,7 +37,7 @@ describe('the modules of the last visit, before the page is drawn', () => {
     localStorage.setItem('openagent:read:modules', JSON.stringify({ at: Date.now(), value: null }))
     preloadModules()
     expect(links()).toEqual([])
-    localStorage.setItem('openagent:read:modules', JSON.stringify({ at: Date.now(), value: [{ package: '@openagt/logs', url: '/_computer-modules/logs/dashboard.js?v=1' }, { package: '@openagt/sessions-ui', url: '/_computer-modules/sessions/dashboard.js?v=2' }] }))
+    localStorage.setItem('openagent:read:modules', JSON.stringify({ at: Date.now(), value: [{ package: '@openagt/logs', url: '/_computer-modules/logs/dashboard.js?v=1' }, { package: '@openagt/sessions', url: '/_computer-modules/sessions/dashboard.js?v=2' }] }))
     preloadModules()
     expect(links()).toEqual(['/_computer-modules/logs/dashboard.js?v=1', '/_computer-modules/sessions/dashboard.js?v=2'])
   })

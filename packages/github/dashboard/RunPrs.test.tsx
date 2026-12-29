@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, screen, waitFor } from '@testing-library/react'
 import { forgetRemembered, type ModuleCallResult } from '@openagt/ui/module'
-import type { UiChatPartProps } from '@openagt/sessions-ui/parts'
+import type { UiChatPartProps } from '@openagt/sessions/parts'
 import { fakeHost, renderWithHost } from '@openagt/ui/module/testing'
 import { RunPrs } from './RunPrLabels.js'
 

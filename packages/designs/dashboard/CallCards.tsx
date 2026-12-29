@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { useAskOn, usePolled, useModuleHost } from '@openagt/ui/module'
-import type { UiCallProps } from '@openagt/sessions-ui/parts'
+import type { UiCallProps } from '@openagt/sessions/parts'
 import { DESIGN_FILE, firstPage, type DesignRead } from '../src/design.js'
 import type { SessionPut } from '../src/puts.js'
 import { MiniDesign } from './MiniDesign.js'

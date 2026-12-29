@@ -35,7 +35,7 @@
   },
   "dependencies": {
     "@openagt/plugins": "workspace:*",
-    "@openagt/sessions-ui": "workspace:*",
+    "@openagt/sessions": "workspace:*",
     "@openagt/ui": "workspace:*"
   },
   "devDependencies": {

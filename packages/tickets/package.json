@@ -59,12 +59,11 @@
     "@openagt/local-data": "workspace:*",
     "@openagt/plugins": "workspace:*",
     "@openagt/scheduled-agents": "workspace:*",
-    "@openagt/sessions-ui": "workspace:*",
+    "@openagt/sessions": "workspace:*",
     "@openagt/skills": "workspace:*",
     "@openagt/ui": "workspace:*"
   },
   "devDependencies": {
-    "@openagt/sessions": "workspace:*",
     "@openagt/ui-renderer-markdown": "workspace:*",
     "@tailwindcss/vite": "^4.0.0",
     "@testing-library/dom": "^10.4.1",

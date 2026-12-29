@@ -103,7 +103,7 @@ export type RunEvent = { at?: string } & (
    * `until` that it outlives the run, up to that time: a screen is a browser the person looks at
    * and clicks in, which the run ending does not take from them. Both of those are rows a reader
    * shows nothing for. A diary line a command appends itself (agent-driver's `DIARY_ENV`);
-   * OpenAgent passes a watcher's calls on to the address (sessions-ui, `screen-route.ts`) and knows nothing
+   * OpenAgent passes a watcher's calls on to the address (sessions, `screen-route.ts`) and knows nothing
    * of what the screen is.
    */
   | { kind: 'screen'; url: string; label: string; ended?: true; until?: string }

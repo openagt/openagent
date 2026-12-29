@@ -1,5 +1,5 @@
 import { useModuleHost, usePolled } from '@openagt/ui/module'
-import type { UiRunProps } from '@openagt/sessions-ui/parts'
+import type { UiRunProps } from '@openagt/sessions/parts'
 import { server } from './calls.js'
 
 // What the project's row above a session's message box says while the agent does what its Commit

@@ -1,6 +1,0 @@
-{
-  "extends": "../../tsconfig.base.json",
-  "compilerOptions": { "outDir": "dist", "rootDir": "src" },
-  "include": ["src"],
-  "exclude": ["src/**/*.test.ts", "src/accounts/test-logins.ts", "src/engine/test-repo.ts", "src/engine/run-test-support.ts"]
-}

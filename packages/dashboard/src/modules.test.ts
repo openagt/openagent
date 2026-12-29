@@ -19,14 +19,14 @@ test("a new project has the pages of the packages with no switch and of the plug
     const id = await listProject(shop)
     const always = ['git-branches-ui', 'github', 'saved-prompts', 'scheduled-agents', 'skills', 'ui-pane-changes', 'ui-pane-files']
     assert.deepEqual(await pages(id), {
-      computer: ['discover', 'notifications-browser', 'profiles', 'projects', 'sessions-ui', 'ui-card-waiting', 'ui-renderer-markdown', 'user-info'],
+      computer: ['discover', 'notifications-browser', 'profiles', 'projects', 'sessions', 'ui-card-waiting', 'ui-renderer-markdown', 'user-info'],
       project: ['ask', 'logs', ...always].sort(),
     })
     assert.deepEqual((await calls.onModules()).filter(module => module.sessions).map(module => module.package.replace('@openagt/', '')), ['ask', 'logs', ...always].sort())
 
     for (const [name, on, project] of [['logs', false, id], ['tickets', true, id], ['designs', true, id], ['notifications-browser', false, undefined], ['notifications-command', true, undefined]] as const) assert.deepEqual(await calls.sendSwitchPlugin(name, on, project), { ok: true }, name)
     assert.deepEqual(await pages(id), {
-      computer: ['discover', 'notifications-command', 'profiles', 'projects', 'sessions-ui', 'ui-card-waiting', 'ui-renderer-markdown', 'user-info'],
+      computer: ['discover', 'notifications-command', 'profiles', 'projects', 'sessions', 'ui-card-waiting', 'ui-renderer-markdown', 'user-info'],
       project: ['ask', 'designs', 'tickets', ...always].sort(),
     })
   }))
@@ -38,8 +38,8 @@ test("a package's own command and its server's functions answer, this computer's
     const id = await listProject(shop)
     // Which of a package's functions only read: a page asks each once at a time.
     const reads = Object.fromEntries((await calls.onModules()).map(module => [module.package, module.reads]))
-    assert.ok(reads['@openagt/sessions-ui']?.includes('usage'))
-    assert.ok(!reads['@openagt/sessions-ui']?.includes('recheck'), 'an act is no read')
+    assert.ok(reads['@openagt/sessions']?.includes('usage'))
+    assert.ok(!reads['@openagt/sessions']?.includes('recheck'), 'an act is no read')
     assert.ok(reads['@openagt/projects']?.includes('repos'))
     // The pages of Tickets, Automations and Logs read through their server parts.
     await calls.sendSwitchPlugin('tickets', true, id)
@@ -48,9 +48,9 @@ test("a package's own command and its server's functions answer, this computer's
     // sessions' accounts, as this computer keeps them: no sign-in under way,
     // and, on Linux with no display, no browser to sign in with.
     const where = process.platform === 'linux' && !process.env['DISPLAY'] && !process.env['WAYLAND_DISPLAY'] ? { noBrowser: true } : {}
-    assert.deepEqual(await calls.callModule(null, '@openagt/sessions-ui', 'adding', {}), { ok: true, output: { claude: where, codex: where } })
+    assert.deepEqual(await calls.callModule(null, '@openagt/sessions', 'adding', {}), { ok: true, output: { claude: where, codex: where } })
     // A change of them answers: here a sign-in's code, with no sign-in waiting for one.
-    assert.deepEqual(await calls.callModule(null, '@openagt/sessions-ui', 'changeAccounts', { args: ['add-code', 'claude'], code: 'KQ7M-4XPD' }), { ok: false, error: 'No login waits for a code: start it again.' })
+    assert.deepEqual(await calls.callModule(null, '@openagt/sessions', 'changeAccounts', { args: ['add-code', 'claude'], code: 'KQ7M-4XPD' }), { ok: false, error: 'No login waits for a code: start it again.' })
 
     // The Files pane reads the project's own files: none that git sees, in a folder that is no repository.
     await writeFile(join(shop, 'hello.txt'), 'hi')

@@ -1,5 +1,5 @@
 import { formatDay, type Preferences, type WaitingItem } from '@openagt/ui/module'
-import { STATE_GROUPS, agentLabel, stateGroupOf } from '@openagt/sessions-ui/parts'
+import { STATE_GROUPS, agentLabel, stateGroupOf } from '@openagt/sessions/parts'
 import type { SessionRow } from './sessions.js'
 
 /** An order the sidebar's list of runs offers. */

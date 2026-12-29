@@ -2,7 +2,7 @@ import type { ComponentType } from 'react'
 import type { ProjectSummary } from '../../src/index.js'
 import type { OnStarted, StartedRun } from '../lib/started-from.js'
 
-// The place `ui.sessions`: what the module with the pages of sessions (`@openagt/sessions-ui`) gives the
+// The place `ui.sessions`: what the module with the pages of sessions (`@openagt/sessions`) gives the
 // dashboard to draw, and what the dashboard's shell gives each of them.
 
 /** What the module with the pages of sessions fills: the shell draws them, the first module of this computer's that has them. */

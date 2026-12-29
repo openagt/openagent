@@ -144,7 +144,7 @@ test('a repository on the computer is added as a project from the picker, and it
 
 test("the demo's project holds its own files alone, and its commits are its person's alone", needsChrome, async () => {
   // Its origin stands outside its folder: listed among its files, a bare repository's own (HEAD, config, hooks/…) were offered by the message box's #.
-  const files = await demo().callPart<string[]>('@openagt/sessions-ui', 'files', demo().project.id, {})
+  const files = await demo().callPart<string[]>('@openagt/sessions', 'files', demo().project.id, {})
   assert.ok(Array.isArray(files))
   assert.ok(files.includes('README.md'), 'its files are listed')
   assert.deepEqual(files.filter(file => !['README.md', 'AGENTS.md', 'checkout/AGENTS.md'].includes(file) && !file.startsWith('.claude/')), [])

@@ -1,4 +1,4 @@
-import type { ModuleAgent } from '@openagt/sessions-ui/parts'
+import type { ModuleAgent } from '@openagt/sessions/parts'
 import { afterEach, describe, expect, test } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { forgetRemembered } from '@openagt/ui/module'

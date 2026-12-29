@@ -1,4 +1,4 @@
-import { readAgents } from '@openagt/sessions-ui/parts'
+import { readAgents } from '@openagt/sessions/parts'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { QueueCard } from './QueueCard.js'

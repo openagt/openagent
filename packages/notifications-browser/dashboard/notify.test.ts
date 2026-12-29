@@ -1,4 +1,4 @@
-import type { ActivityItem } from '@openagt/sessions-ui/parts'
+import type { ActivityItem } from '@openagt/sessions/parts'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'

@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Pin } from 'lucide-react'
 import { ButtonLink, ClockedPersonMark, Empty, Facts, FilterChips, MiddleCut, NO_PROJECT, Page, PanelGroup, PanelGroups, PanelRow, PanelShape, PersonMark, SchedulerMark, Skeleton, Slot, WordsShape, formatDateTime, formatDay, formatDuration, useIsMobile, useModuleHost, useSessionsAt } from '@openagt/ui/module'
-import { RunMark, runLineTone, runState, useCodingAgents, runWord, usePinnedRuns, type CodingAgent, runName } from '@openagt/sessions-ui/parts'
+import { RunMark, runLineTone, runState, useCodingAgents, runWord, usePinnedRuns, type CodingAgent, runName } from '@openagt/sessions/parts'
 import { useEndReached } from './log-shown.js'
 import { sortRuns } from './recents-sort.js'
 import { leftOf, sessionKey, useNeeds, useProjectsOf, useSessionPeople, useSessionList, type ListedSession, type SessionPerson, type SessionRow } from './sessions.js'

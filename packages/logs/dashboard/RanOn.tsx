@@ -1,5 +1,5 @@
 import { PackageLogo, cn } from '@openagt/ui/module'
-import { effortLabel, type AgentOffered } from '@openagt/sessions-ui/parts'
+import { effortLabel, type AgentOffered } from '@openagt/sessions/parts'
 
 /**
  * What ran a session, as the sidebar Log's session card says it at the right of its foot: the

@@ -3,7 +3,7 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { StartPlace } from '@openagt/sessions-ui/server'
+import type { StartPlace } from '@openagt/sessions/server'
 import { makeWorld, waitFor, release, git } from './harness.js'
 
 // The run lifecycle stories (README.md): what a user sees between clicking Start and reading the

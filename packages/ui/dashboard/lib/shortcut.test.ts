@@ -89,8 +89,8 @@ describe('which key press is which shortcut', () => {
 })
 
 // Every source file of the dashboard and of its pages of sessions, read as text: what a handler takes is read off it.
-const PAGES = '../../../sessions-ui/dashboard/pages'
-const SOURCES = import.meta.glob<string>(['../**/*.{ts,tsx}', '../../../sessions-ui/dashboard/pages/**/*.{ts,tsx}', '!../**/*.test.{ts,tsx}', '!../../../sessions-ui/dashboard/pages/**/*.test.{ts,tsx}', '!../**/node_modules/**'], { query: '?raw', import: 'default', eager: true })
+const PAGES = '../../../sessions/dashboard/pages'
+const SOURCES = import.meta.glob<string>(['../**/*.{ts,tsx}', '../../../sessions/dashboard/pages/**/*.{ts,tsx}', '!../**/*.test.{ts,tsx}', '!../../../sessions/dashboard/pages/**/*.test.{ts,tsx}', '!../**/node_modules/**'], { query: '?raw', import: 'default', eager: true })
 
 describe('the table holds every key the dashboard takes', () => {
   test('the sources are read', () => {

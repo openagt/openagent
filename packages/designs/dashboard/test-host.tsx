@@ -1,4 +1,4 @@
-import { readAgents, type ModuleAgent } from '@openagt/sessions-ui/parts'
+import { readAgents, type ModuleAgent } from '@openagt/sessions/parts'
 import { vi } from 'vitest'
 import type { ModuleCallResult, ModuleHost } from '@openagt/ui/module'
 import { fakeHost } from '@openagt/ui/module/testing'

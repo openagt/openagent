@@ -2,7 +2,7 @@ import type { RunEvent } from '@openagt/sessions'
 import { expect, test } from 'vitest'
 import { ListTodo } from 'lucide-react'
 import { GitHubMark } from '@openagt/ui/module'
-import type { UiPrompt, UiPromptCard } from '@openagt/sessions-ui/parts'
+import type { UiPrompt, UiPromptCard } from '@openagt/sessions/parts'
 import { ticketsCards } from './prompt-cards.js'
 
 // The scheduler's texts as runs' logs have them, after the scheduler's opening sentence, which the dashboard takes off

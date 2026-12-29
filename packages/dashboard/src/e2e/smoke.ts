@@ -9,7 +9,7 @@ import { mkdir } from 'node:fs/promises'
 import { after, before } from 'node:test'
 import { resolveChromePath } from '@openagt/util-chrome'
 import { chromium, type Browser, type Page } from 'playwright-core'
-import type { ModuleAgent } from '@openagt/sessions-ui/server'
+import type { ModuleAgent } from '@openagt/sessions/server'
 import { startDemo, type Demo } from './demo.js'
 
 const chrome = resolveChromePath()

@@ -1,4 +1,4 @@
-import { readAgents, type ModuleAgent } from '@openagt/sessions-ui/parts'
+import { readAgents, type ModuleAgent } from '@openagt/sessions/parts'
 import { isUnreachable, pathsIn, rpcClient, runsAgain, useFileNames, usePolled, useModuleHost, type FileNames, type UiProject, type ReadState } from '@openagt/ui/module'
 
 /** One project's open entries as read, or why they could not be, and its agents at work. */
