@@ -28,7 +28,7 @@ export const MAIN_PACKAGE = '@openagt/dashboard'
  */
 export const INSTALLED_PACKAGES = ['@openagt/install', MAIN_PACKAGE]
 /** What a release reaches: a push that changes none of these publishes nothing new. */
-export const RELEASED_PATHS = ['packages', 'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'tsconfig.base.json']
+export const RELEASED_PATHS = ['packages', 'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'tsconfig.base.json', 'tsconfig.dashboard.json']
 
 export const REGISTRY = 'https://registry.npmjs.org'
 

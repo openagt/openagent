@@ -30,6 +30,7 @@
       "default": "./dist/index.js"
     },
     "./SKILL.md": "./SKILL.md",
+    "./assets/*": "./assets/*",
     "./module": {
       "types": "./dist/module.d.ts",
       "default": "./dist/module.js"

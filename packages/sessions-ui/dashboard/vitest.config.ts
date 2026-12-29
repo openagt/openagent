@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import { mergeConfig } from 'vitest/config'
-import { moduleTests } from '../../ui/dashboard/module/vite.ts'
+import { moduleTests } from '@openagt/ui/vite'
 
 const at = (path: string) => fileURLToPath(new URL(path, import.meta.url))
 

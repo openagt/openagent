@@ -7,5 +7,5 @@
     "rootDir": "..",
     "outDir": "../dist/module-types"
   },
-  "include": ["module/index.ts"]
+  "include": ["module/index.ts", "module/testing.tsx"]
 }

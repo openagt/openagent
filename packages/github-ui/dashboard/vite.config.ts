@@ -1,3 +1,3 @@
-import { moduleBuild } from '../../ui/dashboard/module/vite.ts'
+import { moduleBuild } from '@openagt/ui/vite'
 
 export default moduleBuild(import.meta.url)
