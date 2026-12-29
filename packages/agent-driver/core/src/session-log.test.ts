@@ -7,7 +7,6 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { FileSessionLog, diaryLine } from './session-log.js'
 import type { DriverEvent, GivenItem } from './agent.js'
-import type { AnyDiaryLine } from './record.js'
 
 const kinds = async (log: FileSessionLog): Promise<string[]> =>
   (await readFile(log.diaryPath, 'utf8')).trim().split('\n').filter(Boolean).map(line => JSON.parse(line).kind)
@@ -284,7 +283,7 @@ test('what the agent loaded is a line of the diary once, and again only when it 
     await second.record(more)
     await second.settled()
     assert.deepEqual(await kinds(second), ['start', 'loaded', 'start', 'start', 'loaded'])
-    const line = JSON.parse((await readFile(second.diaryPath, 'utf8')).trim().split('\n').at(-1)!) as AnyDiaryLine
+    const line = JSON.parse((await readFile(second.diaryPath, 'utf8')).trim().split('\n').at(-1)!) as { kind: string } & Record<string, unknown>
     const { type: kind, ...said } = more
     assert.match(String(line['at']), /^\d{4}-/)
     assert.deepEqual(line, { kind, ...said, at: line['at'] })

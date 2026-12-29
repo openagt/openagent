@@ -19,10 +19,6 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
-    "./record": {
-      "types": "./dist/run-record.d.ts",
-      "default": "./dist/run-record.js"
-    },
     "./browser": {
       "types": "./dist/browser.d.ts",
       "default": "./dist/browser.js"

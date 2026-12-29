@@ -1,7 +1,13 @@
-import type { DriverEvent, By } from '@openagt/agent-driver'
+import type { DriverEvent } from '@openagt/agent-driver'
+import type { By } from '../by.js'
 
 // A run's timeline: the events a page replays and
 // follows, whatever wrote the run's diary.
+
+/** What happened in the agent, as its driver says it, with who sent it a message: the driver hands that back as it was given ({@link By}). */
+export type AgentEvent = WithBy<DriverEvent>
+
+type WithBy<Event> = Event extends { type: string; by?: object } ? ('by' extends keyof Event ? Omit<Event, 'by'> & { by?: By } : Event) : never
 
 /** One selectable option in an interactive {@link ChoiceRequest} (#304). */
 export interface ChoiceOption {
@@ -89,7 +95,7 @@ export type RunEvent = { at?: string } & (
    */
   | { kind: 'title'; text: string }
   /** The wrapped agent's own progress, forwarded verbatim (never gated on). */
-  | { kind: 'driver'; event: DriverEvent }
+  | { kind: 'driver'; event: AgentEvent }
   /**
    * A live screen something the agent ran is showing: where it answers, on the loopback of the
    * computer the run is on, live while it is the newest open screen at that address. `label`

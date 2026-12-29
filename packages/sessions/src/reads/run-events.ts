@@ -1,5 +1,7 @@
-import type { ChoiceOption, RunEvent } from '../log/run-event.js'
-import { byField, byOf, type AnyDiaryLine, type DriverEvent, type KeptImage } from '@openagt/agent-driver'
+import type { AgentEvent, ChoiceOption, RunEvent } from '../log/run-event.js'
+import type { KeptImage } from '@openagt/agent-driver'
+import { byField, byOf } from '../by.js'
+import type { AnyDiaryLine } from '../record.js'
 
 /**
  * A run's diary, read as the events its page follows (`localHost`'s `events`, #1769): what the run page
@@ -59,7 +61,7 @@ function eventOf(line: AnyDiaryLine): RunEvent | undefined {
       return { kind: 'driver', event: { type: 'text', text: String(line['text']), ...(typeof line['subagent'] === 'string' ? { subagent: line['subagent'] } : {}), ...keptImages(line['images']) } }
     case 'result': {
       const { kind: _kind, ...rest } = line
-      return { kind: 'driver', event: { type: 'result', ...rest } as DriverEvent }
+      return { kind: 'driver', event: { type: 'result', ...rest } as AgentEvent }
     }
     case 'ended':
       return {
@@ -78,7 +80,7 @@ function eventOf(line: AnyDiaryLine): RunEvent | undefined {
         return { kind: 'error', headline: line['headline'], ...(typeof line['detail'] === 'string' ? { detail: line['detail'] } : {}) }
       }
       const { kind: _kind, ...rest } = line
-      return { kind: 'driver', event: { type: 'error', ...rest } as DriverEvent }
+      return { kind: 'driver', event: { type: 'error', ...rest } as AgentEvent }
     }
     // The lines agent-driver's own log writes (its `session-log.ts`): a driver event per kind, the
     // agent's session id, and the question a turn ended on as the gate the dashboard shows.
@@ -86,14 +88,14 @@ function eventOf(line: AnyDiaryLine): RunEvent | undefined {
     case 'start':
     case 'steered': {
       const { kind, by, ...rest } = line
-      return { kind: 'driver', event: { type: kind, ...rest, ...byField(byOf(by)) } as DriverEvent }
+      return { kind: 'driver', event: { type: kind, ...rest, ...byField(byOf(by)) } as AgentEvent }
     }
     case 'act':
       return typeof line['act'] === 'string' && line['act'] !== '' ? { kind: 'act', act: line['act'], ...byField(byOf(line['by'])) } : undefined
     // One written before the things an agent was given had one shape has none of it: nothing to show.
     case 'loaded': {
       const { kind, ...rest } = line
-      return Array.isArray(line['given']) ? { kind: 'driver', event: { type: kind, ...rest } as DriverEvent } : undefined
+      return Array.isArray(line['given']) ? { kind: 'driver', event: { type: kind, ...rest } as AgentEvent } : undefined
     }
     case 'queued':
     case 'unqueued':
@@ -107,7 +109,7 @@ function eventOf(line: AnyDiaryLine): RunEvent | undefined {
     case 'rate-limit':
     case 'notice': {
       const { kind, ...rest } = line
-      return { kind: 'driver', event: { type: kind, ...rest } as DriverEvent }
+      return { kind: 'driver', event: { type: kind, ...rest } as AgentEvent }
     }
     case 'session':
       if (typeof line['sessionId'] === 'string' && line['driver'] === undefined) return { kind: 'session-update', sessionId: line['sessionId'] }

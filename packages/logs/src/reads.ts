@@ -2,8 +2,7 @@ import { inRepo } from '@openagt/command'
 import { openData, dataScopeAt } from '@openagt/local-data'
 import { runsRootOf } from '@openagt/git-branches'
 import type { GitRunner } from '@openagt/git'
-import { COPIES_DIR, RUNS_DIR, newestFirst, type ListedRun } from '@openagt/agent-driver'
-import { findEntry, readCard, runEntries, type RecordsReader, type RunEntry } from '@openagt/sessions'
+import { COPIES_DIR, RUNS_DIR, newestFirst, findEntry, readCard, runEntries, type ListedRun, type RecordsReader, type RunEntry } from '@openagt/sessions'
 import { peopleOf, readCommitLines, type PersonActivity } from './people.js'
 
 // The reads the command prints and the package's own pages show, from wherever they are read: a

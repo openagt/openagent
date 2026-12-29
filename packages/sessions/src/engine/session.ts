@@ -1,4 +1,5 @@
-import { AgentExitError, ConversationGoneError, appendInbox, attachments, attachmentsOf, promptLines, promptOf, takeInbox, type DriverModel, FOR_RESTART, byField, isOpenAgent, type ToldPart, type By, type DriverPromptOptions, type DriverSession, type DriverTurn, type InboxLine, type LogEndStatus, type PromptLine, type Question } from '@openagt/agent-driver'
+import { AgentExitError, ConversationGoneError, appendInbox, attachments, attachmentsOf, promptLines, promptOf, takeInbox, type DriverModel, FOR_RESTART, type ToldPart, type DriverPromptOptions, type DriverSession, type DriverTurn, type InboxLine, type LogEndStatus, type PromptLine, type Question } from '@openagt/agent-driver'
+import { byField, byOf, isOpenAgent, type By } from '../by.js'
 import { givenAccount, givenAgent, givenContext, givenRepos, pickedFrom, type AgentPick } from './given.js'
 import { waitingPath } from './run-lock.js'
 import { watch } from 'node:fs'
@@ -191,7 +192,7 @@ function queued(line: PromptLine): Queued {
     ...(givenAgent(line) !== undefined ? { agent: givenAgent(line)! } : {}),
     ...(givenAccount(line) !== undefined ? { account: givenAccount(line)! } : {}),
     ...attachmentsOf(line),
-    ...byField(line.by),
+    ...byField(byOf(line.by)),
   }
 }
 
@@ -496,7 +497,7 @@ function publishLevel(
     onInboxLine: async (line, sent) => {
       if (line.kind === 'message') await take(line.publish)
       const where = givenRepos(line).length > 0 ? await repos.add(givenRepos(line)) : undefined
-      const attached = [fromLine(line.by, leg.mark.startedFor), where].flatMap(text => (text !== undefined ? [{ text }] : []))
+      const attached = [fromLine(byOf(line.by), leg.mark.startedFor), where].flatMap(text => (text !== undefined ? [{ text }] : []))
       const { added: _was, attached: _attached, ...rest } = sent
       return { ...rest, ...added(), ...(attached.length > 0 ? { attached } : {}) }
     },

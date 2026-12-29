@@ -1,8 +1,7 @@
 import { runsRootOf } from '@openagt/git-branches'
 import { GIT_FAILED, Refused, UsageError, inRepo, parseCommandArgs, runCommandLine, helpRows, helpText, type Command } from '@openagt/command'
 import { nodeGitRunner, type GitRunner } from '@openagt/git'
-import { agentLines, isRunId, publicCard, type RunPatch } from '@openagt/agent-driver'
-import { deleteRun, patchRun, readCard, readRunDiary, runFiles } from '@openagt/sessions'
+import { agentLines, isRunId, publicCard, deleteRun, patchRun, readCard, readRunDiary, runFiles, type RunPatch } from '@openagt/sessions'
 import { newestRuns, peopleAt, records, runAt, type ListedRunHere } from './reads.js'
 import { skillUseOf } from './skill-use.js'
 

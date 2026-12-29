@@ -2,7 +2,8 @@ import { hostname } from 'node:os'
 import { leftOf, scanProcesses, stopProcesses, type Listening, type SeenProcess, type StopDeps } from '../leftovers.js'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { parseDiary, type AnyDiaryLine, type RunStatus, logDiaryFile, type BackgroundTask } from '@openagt/agent-driver'
+import { logDiaryFile, type BackgroundTask } from '@openagt/agent-driver'
+import { parseDiary, type AnyDiaryLine, type CardStatus } from '../record.js'
 import { liveDir } from './live-card.js'
 import { cardOf, checkoutOf, processOf } from './host.js'
 
@@ -51,7 +52,7 @@ export interface LeftRun {
   noProject?: true
   /** Its name, as its list shows it. */
   title?: string
-  status: RunStatus
+  status: CardStatus
   endedAt?: string
   /** What it left running outside its run's own process. */
   processes: LeftProcess[]
@@ -169,7 +170,7 @@ interface RunFound {
   place?: RunPlace
   pid?: number
   title?: string
-  status?: RunStatus
+  status?: CardStatus
   endedAt?: string
 }
 

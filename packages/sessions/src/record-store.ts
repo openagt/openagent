@@ -3,7 +3,7 @@ import { basename, dirname, join, resolve } from 'node:path'
 import { nodeDataFiles, dataDir, writeData, type DataFiles, type DataWrite, sessionsHome, sessionsHomeOf, dataScopeAt } from '@openagt/local-data'
 import { nodeGitRunner, addressOfRemote, repositoryAddress, type GitRunner } from '@openagt/git'
 import { noreplyEmail, teamCallerOf, type TeamCaller } from '@openagt/team'
-import { COPIES_DIR, RUNS_DIR, type ListedRun, formatDiary, formatRunCard, parseDiary, parseRunCard, personDir, runCardFile, runDiaryFile, isRunId, type AnyDiaryLine, type RunCard, type RunPatch } from '@openagt/agent-driver'
+import { COPIES_DIR, RUNS_DIR, formatDiary, formatRunCard, parseDiary, parseRunCard, personDir, runCardFile, runDiaryFile, isRunId, type ListedRun, type AnyDiaryLine, type RunCard, type RunPatch } from './record.js'
 import { findEntry, readCard, readCards, type RecordsReader } from './records.js'
 
 // Where the runs live: `agents/<who>/<id>.json` and `<id>.jsonl` in the project's data directory

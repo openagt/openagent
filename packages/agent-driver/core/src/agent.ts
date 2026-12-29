@@ -6,7 +6,13 @@
 
 import type { AgentCalls } from './calls.js'
 import type { PartLength, ToldPart } from './told-part.js'
-import type { By } from './by.js'
+
+/**
+ * Who did something to a session from outside its agent (sent a message, answered, ended it): an object of
+ * the caller's own, which this package never reads. It hands it back in the event and the line of the log
+ * that the message or the end becomes.
+ */
+export type Sender = object
 
 /**
  * The **driver** seam: the one abstraction a coding-agent CLI is wrapped behind.
@@ -98,8 +104,8 @@ export interface RunAgent {
   /** How its tool calls read in the chat, by the labels its `action` events give them: none, each is said by its label. */
   readonly calls?: AgentCalls
   /**
-   * Its accounts on this computer: the list its turns take, the accounts a person added for it in
-   * OpenAgent beside its own login, and a profile's picks among them.
+   * Its accounts on this computer: the list its turns take, the accounts a person added for it
+   * beside its own login, and a profile's picks among them.
    * None: it runs on whatever login it has.
    */
   readonly accounts?: AgentLogins
@@ -113,7 +119,7 @@ export interface RunAgent {
   /**
    * The model and the effort its own settings on this computer name, the project's in `cwd` and the
    * person's, which `personal.skills` off leaves out: what a run takes where none is picked.
-   * `effort` is the one for a model, by its full id. Absent: it has no settings OpenAgent reads.
+   * `effort` is the one for a model, by its full id. Absent: it has no settings that are read.
    */
   saved?(opts: { cwd?: string; personal: PersonalSetup }): Promise<AgentSaved>
   /** What would stop a run on it here, asked before a run spends a checkout: its CLI missing or logged out. */
@@ -229,7 +235,7 @@ export interface DriverStartOptions {
    * agent only waits on that work, its conversation keeps everything up to there, and the turn
    * resolves with {@link DriverTurn.stopped} rather than failing. A driver that cannot ask its agent
    * ends the process instead, as {@link signal} does. Fired with {@link FOR_RESTART} as its reason,
-   * OpenAgent stops for a restart, and the run pauses rather than stopping.
+   * the program that runs it stops to start again, and the run pauses rather than stopping.
    */
   stop?: AbortSignal
   /**
@@ -380,8 +386,8 @@ export interface DriverPromptOptions {
    * alone; the `start` event names them.
    */
   files?: string[]
-  /** Who the prompt is from: a person, or OpenAgent itself. The `start` event names them; the agent is told only what the caller hands over. */
-  by?: By
+  /** Who the prompt is from. The `start` event names them; the agent is told only what the caller hands over. */
+  by?: Sender
   /**
    * The model this prompt's turn runs on, by an id the agent takes ({@link DriverModel.id}, or the
    * full id it resolves to), when the agent can be told one; its own default when absent. Given
@@ -443,7 +449,7 @@ export interface DriverTurn {
   /** The turn was ended on purpose ({@link DriverStartOptions.stop}): over, not failed. */
   stopped?: true
   /**
-   * What the agent was still running when OpenAgent's restart ended its turn ({@link FOR_RESTART}):
+   * What the agent was still running when a restart of the program that runs it ended its turn ({@link FOR_RESTART}):
    * the command it waited on and those in the background, as it wrote them, in the order they began.
    */
   cutOff?: string[]
@@ -669,7 +675,7 @@ export type DriverEvent =
    * handed over with it and put after it, as a `start` event names them, `attachedParts` who told
    * each part of `attached`, and `by` who sent it.
    */
-  | { type: 'steered'; text: string; id?: string; images?: string[]; files?: string[]; attached?: string; attachedParts?: PartLength[]; added?: string; by?: By }
+  | { type: 'steered'; text: string; id?: string; images?: string[]; files?: string[]; attached?: string; attachedParts?: PartLength[]; added?: string; by?: Sender }
   /**
    * A message queued for after the turn (its inbox line's `later`) is held by the run now, as `id`,
    * its inbox line's: what the session's page shows waiting over its box, wherever it was queued
@@ -679,7 +685,7 @@ export type DriverEvent =
   /** The queued message `id` is no longer waiting for the turn's end: taken back, or sent at the agent's next step. */
   | { type: 'unqueued'; id: string }
   /** A prompt was sent; the agent's loop is starting. `attached` is the text the caller handed over with it ({@link DriverPromptOptions.attached}), `attachedParts` who told each part of it, `added` the sentence the caller put after it ({@link DriverPromptOptions.added}) `images` the images it went with ({@link DriverPromptOptions.images}) and `files` the files ({@link DriverPromptOptions.files}): the agent got all of it. `by` is who it is from ({@link DriverPromptOptions.by}), and `found` what the scheduler's check found that started the run, the start of `attached` ({@link DriverPromptOptions.found}). */
-  | { type: 'start'; prompt: string; attached?: string; attachedParts?: PartLength[]; found?: string; added?: string; images?: string[]; files?: string[]; by?: By }
+  | { type: 'start'; prompt: string; attached?: string; attachedParts?: PartLength[]; found?: string; added?: string; images?: string[]; files?: string[]; by?: Sender }
   /**
    * What the agent was given beside its prompt, as its own program says it loaded it for the conversation (#2820):
    * `given`, group by group (its files, its MCP servers, its skills), each under its `label`, with a `note` on all of the
@@ -874,12 +880,12 @@ export type InboxLine =
    * `options` are the caller's own, what changes with this message for it and the ones after it (a
    * repo given to the session, say): a driver reads none of them, and hands them back with the line
    * ({@link DriverPromptOptions.onInboxLine}), for the caller to act on before it is sent. `by` is
-   * who sent it: a person signed in, on a machine shared by a team, or OpenAgent itself; the
+   * who sent it, in the caller's own words; the
    * `start` or `steered` event it becomes says so.
    */
-  | { kind: 'message'; text: string; publish?: string; id?: string; later?: true; images?: string[]; files?: string[]; options?: object; by?: By }
+  | { kind: 'message'; text: string; publish?: string; id?: string; later?: true; images?: string[]; files?: string[]; options?: object; by?: Sender }
   /** The user's answer to the question the agent stopped on: the question's title and the chosen label or labels. `by` as on a message. */
-  | { kind: 'answer'; question: string; answer: string; by?: By }
+  | { kind: 'answer'; question: string; answer: string; by?: Sender }
   /** Take back the message `id`, which has not reached the agent yet: the person edits it instead. */
   | { kind: 'cancel'; id: string }
   /**
@@ -899,15 +905,15 @@ export type PromptLine = Extract<InboxLine, { kind: 'message' | 'answer' }>
 
 // The session's log: two files in the shape of a run record, written as the agent works.
 
-/** How the run ended: finished, stopped, failed, waiting on an answer to the question its last turn asked, or paused for an OpenAgent restart. */
+/** How the run ended: finished, stopped, failed, waiting on an answer to the question its last turn asked, or paused while the program that runs it starts again. */
 export type LogEndStatus = 'done' | 'stopped' | 'failed' | 'waiting' | 'paused'
 
 /**
  * The reason a run's stop ({@link DriverStartOptions.stop}) and its steps' signal are aborted with
- * when OpenAgent stops to start again (#2452): the run pauses where it can go on, rather than
- * stopping, and the next OpenAgent resumes it.
+ * when the program that runs it stops to start again (#2452): the run pauses where it can go on,
+ * rather than stopping, and that program resumes it.
  */
-export const FOR_RESTART = 'openagent-restart'
+export const FOR_RESTART = 'restart'
 
 /** What the card holds; every field but `id` is optional and the caller's to give or patch. */
 export interface LogCard {
@@ -977,8 +983,8 @@ export interface SessionLog {
   patch(fields: { [K in keyof Omit<LogCard, 'id'>]?: LogCard[K] | undefined }): Promise<void>
   /** Name the run: its title on the card, and a line in the diary. */
   title(text: string): Promise<void>
-  /** End the log: the card's status and end time, and an `ended` line, saying who ended it when that was not its agent (OpenAgent pausing it for an update). */
-  end(status: LogEndStatus, detail?: string, by?: By): Promise<void>
+  /** End the log: the card's status and end time, and an `ended` line, saying who ended it when that was not its agent (the program that runs it, pausing it for a restart). */
+  end(status: LogEndStatus, detail?: string, by?: Sender): Promise<void>
   /** Open an ended log again, for more turns of the same session. */
   reopen(): Promise<void>
   /** Resolves once every write so far has landed. */

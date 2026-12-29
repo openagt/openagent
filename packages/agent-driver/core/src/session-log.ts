@@ -1,10 +1,8 @@
 import { appendFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { writeFileWhole } from './write-whole.js'
-import type { BackgroundTask, DriverEvent, LogCard, LogEndStatus, SessionLog, SessionLogOptions, WrittenCard } from './agent.js'
-import type { By } from './by.js'
+import type { BackgroundTask, DriverEvent, LogCard, LogEndStatus, Sender, SessionLog, SessionLogOptions, WrittenCard } from './agent.js'
 import { withKnownTexts, type LoadedEvent } from './loaded.js'
-import type { AnyDiaryLine } from './record.js'
 import { RunImages } from './run-images.js'
 
 /**
@@ -210,7 +208,7 @@ export class FileSessionLog implements SessionLog {
   private async writeLoaded(event: LoadedEvent): Promise<void> {
     if (this.loaded === undefined) {
       const last = (await readFile(this.diaryPath, 'utf8')).split('\n').filter(one => one.startsWith('{"kind":"loaded"')).at(-1)
-      if (last !== undefined) this.loaded = loadedIn(JSON.parse(last) as AnyDiaryLine)
+      if (last !== undefined) this.loaded = loadedIn(JSON.parse(last) as LogLine)
     }
     const now = this.loaded === undefined ? event : withKnownTexts(event, this.loaded)
     if (this.loaded !== undefined && JSON.stringify(now) === JSON.stringify(this.loaded)) return
@@ -260,7 +258,7 @@ export class FileSessionLog implements SessionLog {
   }
 
   /** Close the log: the `ended` line and the card's status and end time. */
-  end(status: LogEndStatus, detail?: string, by?: By): Promise<void> {
+  end(status: LogEndStatus, detail?: string, by?: Sender): Promise<void> {
     const at = this.clock()
     this.card = { ...withoutBackground(this.card), status, endedAt: at }
     // A run stopped mid-message leaves its pieces unfinished: they go, like the message.
@@ -305,8 +303,11 @@ function withoutBackground(card: WrittenCard): WrittenCard {
   return rest
 }
 
+/** A line of the diary: one thing that happened. */
+type LogLine = { kind: string } & Record<string, unknown>
+
 /** What the agent had loaded, as a `loaded` line of the diary says it; nothing for a line from before the things an agent was given had one shape. */
-function loadedIn({ kind: _kind, at: _at, ...said }: AnyDiaryLine): LoadedEvent | undefined {
+function loadedIn({ kind: _kind, at: _at, ...said }: LogLine): LoadedEvent | undefined {
   return Array.isArray(said['given']) ? ({ type: 'loaded', ...said } as LoadedEvent) : undefined
 }
 

@@ -9,7 +9,8 @@ import type { InstalledSkillsPick, ProjectSkillsPick } from './profile.js'
 import { isPublish, type Publish } from '@openagt/github'
 import { publishedBranch, type SessionProject, type SessionRepo } from '@openagt/git-branches'
 import { deleteRun, writeRun, type RecordDeps } from '../record-store.js'
-import { type AnyDiaryLine, type RunCard, byOf } from '@openagt/agent-driver'
+import { byOf } from '../by.js'
+import type { AnyDiaryLine, RunCard } from '../record.js'
 import type { AgentPick } from './given.js'
 
 /**

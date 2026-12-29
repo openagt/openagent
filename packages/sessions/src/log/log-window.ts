@@ -1,6 +1,6 @@
 import { limitGoOn } from './go-on.js'
-import type { RunEvent } from './run-event.js'
-import { byField, type By, type DriverEvent } from '@openagt/agent-driver/browser'
+import type { AgentEvent, RunEvent } from './run-event.js'
+import { byField, type By } from '../by.js'
 
 // The part of a run's log its page holds. A run's log only grows, and a page that was sent all of
 // it, from its first line, before it showed anything waited longer the longer the run was: 1,800
@@ -63,7 +63,7 @@ const WINDOW_MAX = 400
 const WINDOW_REST = 40
 
 /** A prompt's line: the start of a turn. */
-export type PromptEvent = Extract<RunEvent, { kind: 'driver' }> & { event: Extract<DriverEvent, { type: 'start' }> }
+export type PromptEvent = Extract<RunEvent, { kind: 'driver' }> & { event: Extract<AgentEvent, { type: 'start' }> }
 
 /** Whether a line is a prompt's: the start of a turn. */
 export function isPrompt(e: RunEvent | undefined): e is PromptEvent {

@@ -1,5 +1,5 @@
 import { personOf, type TeamCaller } from '@openagt/team'
-import { byWords, isOpenAgent, sameBy, type By } from '@openagt/agent-driver'
+import { byWords, isOpenAgent, sameBy, type By } from '../by.js'
 
 /**
  * What the agent is told of who acts on its session, on a machine shared by a team: a message from

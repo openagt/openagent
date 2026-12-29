@@ -5,7 +5,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import type { RunCard } from '@openagt/agent-driver'
+import type { RunCard } from '@openagt/sessions'
 import { ISSUES_READ_EVERY_MS, issuesArgs, listNewIssues, listRunsOnIssues, newIssues, runsOnIssues, writesArgs } from './issues.js'
 import { readOwed } from './owed.js'
 

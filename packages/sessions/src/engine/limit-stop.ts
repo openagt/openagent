@@ -1,6 +1,7 @@
 import type { PackagePlugins } from '@openagt/plugins'
 import type { TeamCaller } from '@openagt/team'
-import type { AnyDiaryLine, AgentAccount, AgentLogins } from '@openagt/agent-driver'
+import type { AgentAccount, AgentLogins } from '@openagt/agent-driver'
+import type { AnyDiaryLine } from '../record.js'
 import { accountsFor, accountsPath, isLimited, readAccounts, withLogin } from '../accounts/accounts.js'
 import { codingAgent } from '../agents.js'
 import { findRun } from '../record-store.js'

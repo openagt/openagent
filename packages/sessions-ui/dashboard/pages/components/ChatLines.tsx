@@ -1,4 +1,4 @@
-import type { By } from '@openagt/agent-driver/browser'
+import type { By } from '@openagt/sessions/browser'
 import type { ReactNode } from 'react'
 import { ChevronRight, CircleStop } from 'lucide-react'
 import { Linked, formatClock, formatElapsed, Tooltip, TooltipContent, TooltipTrigger, useNow } from '@openagt/ui/module'

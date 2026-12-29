@@ -19,7 +19,7 @@ export const RUNS_DIR = 'agents'
 export const COPIES_DIR = 'sessions'
 
 /** How a run stands: still going, or how it ended; `paused` while OpenAgent restarts, which resumes it (`engine/restart.ts`). */
-export type RunStatus = 'running' | 'done' | 'stopped' | 'failed' | 'waiting' | 'paused'
+export type CardStatus = 'running' | 'done' | 'stopped' | 'failed' | 'waiting' | 'paused'
 
 /**
  * The card: what was asked, where the work went, how it ended, what it cost. The package's
@@ -47,7 +47,7 @@ export interface RunCard {
   turnStartedAt?: string
   /** ISO timestamp: when the agent was last prompted, a message it got while it worked too. */
   promptedAt?: string
-  status: RunStatus
+  status: CardStatus
   /** What the agent was asked to do. */
   intent?: string
   /** The run's short name, two to five words, as a list of runs shows it. */
@@ -110,16 +110,16 @@ export type DiaryLine =
   /** The agent's final answer for a turn. */
   | { kind: 'result'; text: string }
   /** How the run ended, and why when it did not end well. */
-  | { kind: 'ended'; status: Exclude<RunStatus, 'running'>; detail?: string }
+  | { kind: 'ended'; status: Exclude<CardStatus, 'running'>; detail?: string }
   /** What a stretch of the run cost, in US dollars. */
   | { kind: 'cost'; usd?: number }
 
 /** Any line of a diary: a JSON object with a `kind`, the package's or the writer's. */
 export type AnyDiaryLine = { kind: string } & Record<string, unknown>
 
-const STATUSES: readonly RunStatus[] = ['running', 'done', 'stopped', 'failed', 'waiting', 'paused']
+const STATUSES: readonly CardStatus[] = ['running', 'done', 'stopped', 'failed', 'waiting', 'paused']
 
-function isStatus(value: unknown): value is RunStatus {
+function isStatus(value: unknown): value is CardStatus {
   return typeof value === 'string' && (STATUSES as readonly string[]).includes(value)
 }
 
