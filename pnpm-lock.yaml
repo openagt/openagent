@@ -2199,6 +2199,9 @@ importers:
 
   packages/ui-renderer-markdown:
     dependencies:
+      '@openagt/github':
+        specifier: workspace:*
+        version: link:../github
       '@openagt/ui':
         specifier: workspace:*
         version: link:../ui

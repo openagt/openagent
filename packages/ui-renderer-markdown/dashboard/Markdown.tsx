@@ -26,9 +26,9 @@ import {
 import { asCsv, asHtml, tableImage, tableRows } from './table-copy.js'
 // OpenAgent's own marks of the coding agents, which a pull request's first line opens with: drawn
 // from these files, built into the module, never fetched from where the line points.
-import claudeMark from '../../github/assets/claude.svg'
-import codexDarkMark from '../../github/assets/codex-dark.svg'
-import codexLightMark from '../../github/assets/codex-light.svg'
+import claudeMark from '@openagt/github/assets/claude.svg'
+import codexDarkMark from '@openagt/github/assets/codex-dark.svg'
+import codexLightMark from '@openagt/github/assets/codex-light.svg'
 
 // A tiny, dependency-free Markdown renderer for an agent's replies, the surfaced PLAN/TODO docs
 // and the agent's pushed views (#441), and for every other text in markdown the dashboard shows:

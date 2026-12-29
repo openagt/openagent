@@ -32,6 +32,10 @@
     "./module": {
       "types": "./dist/module-types/dashboard/module/index.d.ts"
     },
+    "./module/testing": {
+      "types": "./dist/module-types/dashboard/module/testing.d.ts"
+    },
+    "./vite": "./dashboard/module/vite.ts",
     "./module.css": "./dist/module.css",
     "./join-dashboard": {
       "types": "./dist/join-dashboard.d.ts",

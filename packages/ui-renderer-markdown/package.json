@@ -18,11 +18,14 @@
     "dist"
   ],
   "exports": {
-    "./dashboard": "./dist/dashboard/dashboard.js",
+    "./dashboard": {
+      "types": "./dist/dashboard-types/dashboard/index.d.ts",
+      "default": "./dist/dashboard/dashboard.js"
+    },
     "./package.json": "./package.json"
   },
   "scripts": {
-    "build": "vite build -c dashboard/vite.config.ts",
+    "build": "vite build -c dashboard/vite.config.ts && tsc -p dashboard/tsconfig.types.json",
     "prepack": "node -e \"if(!process.env.npm_config_user_agent?.startsWith('pnpm/')){console.error('Pack and publish with pnpm: it replaces workspace:* with the real version, npm does not');process.exit(1)}\"",
     "typecheck": "tsc --noEmit -p dashboard/tsconfig.json",
     "test": "cd dashboard && vitest run",
@@ -45,6 +48,7 @@
     "vitest": "^4.1.10"
   },
   "dependencies": {
+    "@openagt/github": "workspace:*",
     "@openagt/ui": "workspace:*"
   }
 }
