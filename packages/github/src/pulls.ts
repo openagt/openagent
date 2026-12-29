@@ -6,7 +6,7 @@ import type { PullRequestCheck, PullRequestRead, SessionWithRequests } from './p
 import { isRequestOf } from './opened.js'
 import { checksGoing, type RequestChecks } from './checks.js'
 import { nodeGitRunner } from '@openagt/git'
-import type { MergeLookup } from '@openagt/git-branches/plugin'
+import type { MergeLookup } from './git-accounts.js'
 import { REQUESTS_LIMIT, type Request, type RequestsQuery } from './requests.js'
 
 /**

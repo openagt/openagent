@@ -48,9 +48,9 @@ test('on a machine shared by a team, a person has their accounts and the shared 
   writeFileSync(join(dir, 'openagent-github.json'), JSON.stringify({ runs: {}, team: { owners: { 'rom-bot': 'brillout' }, shared: [] } }))
   try {
     readCallersWith(() => ({ login: 'brillout', owner: false, owners: ['suleimansh'] }))
-    assert.deepEqual((await hostAccounts())[0]?.logins, ['rom-bot'])
+    assert.deepEqual(await hostAccounts(), ['rom-bot'])
     readCallersWith(() => ({ login: 'suleimansh', owner: true, first: true, owners: ['suleimansh'] }))
-    assert.deepEqual((await hostAccounts())[0]?.logins, ['owner-bot'])
+    assert.deepEqual(await hostAccounts(), ['owner-bot'])
   } finally {
     readCallersWith(() => undefined)
     accountsWiring.read = real

@@ -3,7 +3,7 @@ import { readdir } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname } from 'node:path'
 import { readTeam, sameLogin, teamPath, type TeamCaller } from '@openagt/team'
-import { HOST, isGithubLogin, nodeGhRunner, cliAnswer, hostAccounts, listPublicRepos, isTeammate, loginsFor, readTeammateOwners, teammateFolder, writeTeammateOwners } from '@openagt/github'
+import { HOST, isGithubLogin, nodeGhRunner, cliAnswer, gitAccounts, listPublicRepos, isTeammate, loginsFor, readTeammateOwners, teammateFolder, writeTeammateOwners } from '@openagt/github'
 
 // The repositories on GitHub the project picker lists beside the ones on this computer (Rom's
 // design: "GitHub users/orgs, and the OA accounts' repos", `composer.where`): each of OpenAgent's
@@ -49,7 +49,7 @@ export interface HostedRead {
 /** What a listing is asked through: the package's own command, and OpenAgent's accounts and the person's owners. */
 export const hostedWiring = {
   run: (_host: string, args: string[]) => cliAnswer(args),
-  hosts: () => hostAccounts(),
+  hosts: async () => [{ host: HOST, logins: await gitAccounts.logins() }],
   owners: () => readRepoOwners(),
   /** On a machine shared by a team, the owners each teammate named: listed beside the machine's, each shown to whoever named it. */
   teammatesOwners: () => everyTeammatesOwners(),

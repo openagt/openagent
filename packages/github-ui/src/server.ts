@@ -1,8 +1,8 @@
 import { join } from 'node:path'
 import { act, read, type RpcHost } from '@openagt/ui/rpc'
-import { START_FROM, worksInFolder, currentBranch, gitAccountsOf, followMerge, localBranches, originGit, sessionCopies, sessionFolder, workAt, worktreePath } from '@openagt/git-branches'
+import { START_FROM, worksInFolder, currentBranch, followMerge, localBranches, originGit, sessionCopies, sessionFolder, workAt, worktreePath } from '@openagt/git-branches'
 import { nodeGitRunner, originDefaultBranch } from '@openagt/git'
-import { type CopyPullRequest, type PullRequest, type PullRequestRead, type PullRequestState, homeUrlFor, pushAsAccount, cachedChecks, checksRead, requestAt, cachedPrStates, cachedPrsForBranch, cachedRepositoryStates, holdRequest, pickAgentPr, readNamed, repositoryGitHost, requestsRead, requestsReadOn, isRequestOf, openedNoteIn, readOpened, repositoryOf, branchesWorked, keptByCopy, keepOwners, HOST, picksPath, accountsFor, addingFor, mayForget, shareAs, accountsChanged, cliAnswer, githubAccounts, fixText, type LinkedPr, type GithubAccounts } from '@openagt/github'
+import { type CopyPullRequest, type PullRequest, type PullRequestRead, type PullRequestState, homeUrlFor, pushAsAccount, cachedChecks, checksRead, requestAt, cachedPrStates, cachedPrsForBranch, cachedRepositoryStates, holdRequest, pickAgentPr, readNamed, repositoryGitHost, requestsRead, requestsReadOn, isRequestOf, openedNoteIn, readOpened, repositoryOf, branchesWorked, keptByCopy, keepOwners, HOST, picksPath, accountsFor, addingFor, mayForget, shareAs, accountsChanged, cliAnswer, githubAccounts, gitAccounts, fixText, type LinkedPr, type GithubAccounts } from '@openagt/github'
 import { isRunId, type RunSummary } from '@openagt/sessions'
 import { sessionsHome } from '@openagt/local-data'
 import { earlierPrHandoff, forgetRequests, prHandoffOf, readEarlierPr, readRunPr, requestText, type EarlierPrRead, type PrHandoff } from './handoff.js'
@@ -206,7 +206,7 @@ export const openPr = act(async (host: RpcHost, { agentId, repo, draft }: { agen
   const offered = await prHandoffOf(read, async () => undefined)
   if (!read || !offered.open || read.at.branch === undefined) return { ok: false, error: offered.pr ? `This session already has PR #${offered.pr.number}.` : 'This session has no work to open a pull request for.' }
   const { cwd, branch } = { cwd: read.at.cwd, branch: read.at.branch }
-  const git = await originGit(cwd, gitAccountsOf(host.plugins).git)
+  const git = await originGit(cwd, gitAccounts.git)
   if (!git) return { ok: false, error: 'OpenAgent has no account to push this branch as: add one in Settings › Accounts.' }
   // An account that cannot write to the project pushes to its fork, made ready now (publish.ts).
   const pushed = await pushAsAccount(cwd, branch, git)
@@ -238,7 +238,7 @@ export const updatePr = act(async (host: RpcHost, { agentId, repo }: { agentId: 
   if ('refused' in ended) return ended.refused
   const read = await readRunPr(host.root, agentId, ended.run, repo)
   if (!read || read.at.branch === undefined) return { ok: false, error: 'This session recorded no branch to push.' }
-  const git = await originGit(read.at.cwd, gitAccountsOf(host.plugins).git)
+  const git = await originGit(read.at.cwd, gitAccounts.git)
   if (!git) return { ok: false, error: 'OpenAgent has no account to push this branch as: add one in Settings › Accounts.' }
   // Where Open PR pushed: the account's fork where it cannot write to the project.
   const pushed = await pushAsAccount(read.at.cwd, read.at.branch, git)
@@ -272,7 +272,7 @@ export const mergePr = act(async (host: RpcHost, { agentId, repo, pr: number }: 
   if (outcome === 'watching') watched.add(pr.url)
   if (outcome === 'merged' && read.branch !== undefined) holdRequest(read.cwd, read.branch, { ...pr, state: 'MERGED' })
   // Merged into the project's main branch: its folder comes up to it with the merge, where it can.
-  if (outcome === 'merged' && repo === undefined) await followMerge(host.root, { origin: await originGit(host.root, gitAccountsOf(host.plugins).git) }).catch(() => false)
+  if (outcome === 'merged' && repo === undefined) await followMerge(host.root, { origin: await originGit(host.root, gitAccounts.git) }).catch(() => false)
   return noted(host, agentId, outcome === 'merged' ? `Pull request #${pr.number} merged` : `Pull request #${pr.number} set to merge when its checks pass`, { ok: true, said: outcome === 'merged' ? `Merged PR #${pr.number}.` : `PR #${pr.number} merges when its checks pass.` })
 })
 

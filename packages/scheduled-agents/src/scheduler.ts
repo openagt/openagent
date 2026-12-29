@@ -26,13 +26,13 @@ import { Signals } from './signals.js'
  * person's own login: with no account to go as, a fetch is refused, and the start point is this
  * clone's own copy, as offline. A remote that is a folder on this disk is fetched as it is.
  */
-export function fetchingAsRunsAccount(repo: string, plugins: PackagePlugins, git: GitRunner, asAccount: (env: Record<string, string>) => GitRunner = nodeGitRunner): GitRunner {
+export function fetchingAsRunsAccount(repo: string, git: GitRunner, asAccount: (env: Record<string, string>) => GitRunner = nodeGitRunner): GitRunner {
   return async (args, cwd) => {
     if (args[0] !== 'fetch') return git(args, cwd)
     // A remote that is a folder on this disk asks no login.
     const url = await originUrl(cwd, git)
     if (!url || remoteHostOf(url) === undefined) return git(args, cwd)
-    const account = await gitHostEnv(plugins, repo)
+    const account = await gitHostEnv(repo)
     if (!account.ok) throw new Error(account.error)
     if (!account.env['GIT_CONFIG_COUNT']) throw new Error('no account of OpenAgent\'s to fetch as')
     return asAccount(account.env)(args, cwd)
@@ -70,16 +70,16 @@ export function checkPath(schedule: Pick<Schedule, 'commandDirs'>, path: string 
  * at the git host, never the person's own `gh`, with the plugins' commands on its PATH. With no
  * account to go as, nothing is asked.
  */
-export function checkAsRuns(plugins: PackagePlugins, schedule: Pick<Schedule, 'commandDirs'>): typeof runCheck {
+export function checkAsRuns(schedule: Pick<Schedule, 'commandDirs'>): typeof runCheck {
   return async (repo, shell, timeoutMs, lastRun, switchedOn) => {
-    const env = await checkEnv(repo, plugins, schedule)
+    const env = await checkEnv(repo, schedule)
     return typeof env === 'string' ? { ok: false, stdout: '', stderr: env } : runCheck(repo, shell, timeoutMs, lastRun, switchedOn, env)
   }
 }
 
 /** The environment a check runs with, or why there is none. */
-async function checkEnv(repo: string, plugins: PackagePlugins, schedule: Pick<Schedule, 'commandDirs'>): Promise<Record<string, string> | string> {
-  const account = await gitHostEnv(plugins, repo)
+async function checkEnv(repo: string, schedule: Pick<Schedule, 'commandDirs'>): Promise<Record<string, string> | string> {
+  const account = await gitHostEnv(repo)
   return account.ok ? { ...account.env, PATH: checkPath(schedule, account.env['PATH'] ?? process.env['PATH']) } : account.error
 }
 
@@ -122,9 +122,9 @@ function projectDeps(repo: string, state: State, schedule: Schedule, checkMs: nu
     schedule,
     host,
     now,
-    sweep: () => sweep(repo, { plugins, host, isAlive: isPidAlive, bootedAt: machineBooted(), now, git, log }),
-    atStart: atStartOf(repo, fetchingAsRunsAccount(repo, plugins, git)),
-    check: (shell, lastRun, switchedOn) => checkAsRuns(plugins, schedule)(repo, shell, checkMs, lastRun, switchedOn),
+    sweep: () => sweep(repo, { host, isAlive: isPidAlive, bootedAt: machineBooted(), now, git, log }),
+    atStart: atStartOf(repo, fetchingAsRunsAccount(repo, git)),
+    check: (shell, lastRun, switchedOn) => checkAsRuns(schedule)(repo, shell, checkMs, lastRun, switchedOn),
     stillOn: async command => isSwitchedOn(await readState(repo, settings), command),
     lastStart: command => lastStart(repo, command, schedule, host),
     inFlight: command => inFlight(repo, command, schedule, host),
@@ -200,7 +200,7 @@ async function glanceProject(repo: string, due: (command: ScheduledCommand) => b
   if (wiring.stopped?.()) return
   // With no account to go as, the check says so, each minute.
   const env = async (): Promise<Record<string, string> | undefined> => {
-    const given = await checkEnv(repo, plugins, schedule)
+    const given = await checkEnv(repo, schedule)
     return typeof given === 'string' || wiring.stopped?.() ? undefined : given
   }
   await signals.keep(state.on ? schedule.commands.flatMap(({ name, signal }) => (signal !== undefined && isSwitchedOn(state, name) ? [{ name, shell: signal }] : [])) : [], env)

@@ -4,13 +4,12 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import type { GitBranchesPlugin } from '@openagt/git-branches/plugin'
+import { standInAccounts } from '@openagt/github/testing'
 import { PERSON_INFO } from '@openagt/ui/person-info'
-import type { PackagePlugins } from '@openagt/plugins'
 import type { TeamCaller } from '@openagt/team'
 import { rpcKind, type RpcComputerHost } from '@openagt/ui/rpc'
 import { computerRpcHost } from '@openagt/ui/testing'
-import { fakePlugins, memorySettings } from '@openagt/plugins/testing'
+import { memorySettings } from '@openagt/plugins/testing'
 import { GhFailed, type Gh } from './gh.js'
 import { GH_TOO_OLD, noWriteAccess } from './repository.js'
 import { POSTING_ALREADY, reportBugServer, type Outcome, type Report } from './server.js'
@@ -61,19 +60,22 @@ function serving({ logins = ['suleimansh-agent'], runs = logins[0], mine, help =
     created.push(made)
     return create(made)
   }
-  /** The accounts as the module that keeps them answers one caller: theirs, and the one their runs use. */
-  const accountsOf = (caller: TeamCaller | undefined): PackagePlugins => {
+  /** The accounts as github answers one caller: theirs, and the one their runs use. */
+  const accountsOf = (caller: TeamCaller | undefined): void => {
     const theirs = caller && mine ? mine(caller) : { logins, runs }
-    return fakePlugins<GitBranchesPlugin>({ 'git-branches': { accounts: {
-      hosts: async () => [{ host: 'github.com', logins: theirs.logins }],
+    standInAccounts({
+      logins: async () => theirs.logins,
       runAs: async (folder, login) => {
         assert.equal(folder, undefined, 'asked in no project')
         const as = login ?? theirs.runs
         return as !== undefined && theirs.logins.includes(as) ? { ok: true, login: as, env: envOf(as) } : { ok: false, error: 'OpenAgent has no GitHub account' }
       },
-    } } })
+    })
   }
-  const host = (given: Partial<RpcComputerHost> = {}): RpcComputerHost => computerRpcHost({ plugins: accountsOf(given.caller), ...given })
+  const host = (given: Partial<RpcComputerHost> = {}): RpcComputerHost => {
+    accountsOf(given.caller)
+    return computerRpcHost(given)
+  }
   let now = Date.parse('2026-12-20T12:00:00Z')
   const server = reportBugServer({ gh, root, version: () => '0.1.14', now: () => now })
   return { server, host, root, created, helped, asked, later: (ms: number) => (now += ms), done: () => rmSync(dir, { recursive: true, force: true }) }

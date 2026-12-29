@@ -110,7 +110,7 @@ export type LocalSessions = ReturnType<typeof localHost>
 export function localHost(deps: LocalHostDeps) {
   const { plugins } = deps
   const ready = deps.ready ?? ((dir, driver, login, publishes) => readyToRun(plugins, dir, driver, { ...(login !== undefined ? { login } : {}), ...(publishes === false ? { publishes } : {}) }))
-  const loginFor = deps.loginFor ?? (async (dir, profile) => profileLoginFor(plugins, dir, await runProfile(profile, plugins.settings)))
+  const loginFor = deps.loginFor ?? (async (dir, profile) => profileLoginFor(dir, await runProfile(profile, plugins.settings)))
   const isAlive = deps.isAlive ?? isPidAlive
   const here = deps.host ?? hostname()
   const startingMs = deps.startingMs ?? STARTING_AT_MOST_MS
@@ -155,7 +155,7 @@ export function localHost(deps: LocalHostDeps) {
     const level = PUBLISH_LEVELS.indexOf(options.publish)
     if (level <= PUBLISH_LEVELS.indexOf('commit')) return options
     if (!(await hasOrigin(project.dir))) return { ...options, publish: 'commit' }
-    return level <= PUBLISH_LEVELS.indexOf('branch') || (project.remote !== undefined && (await takesRequests(plugins, project.remote))) ? options : { ...options, publish: 'branch' }
+    return level <= PUBLISH_LEVELS.indexOf('branch') || (project.remote !== undefined && takesRequests(project.remote)) ? options : { ...options, publish: 'branch' }
   }
   /** The coding agent a run that names none is on: the distribution's first. */
   const firstAgent = async (): Promise<string | undefined> => (await codingAgents(plugins).catch(() => []))[0]?.id

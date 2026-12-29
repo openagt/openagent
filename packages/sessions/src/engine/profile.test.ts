@@ -85,20 +85,18 @@ test('a profile\'s Claude and Codex accounts apply where this computer has them:
 test("a profile's GitHub account applies where the project has a git host, and in a session with no project; in a project on another host, or a folder that is neither, the run goes as no account", async () => {
   const repo = await testRepo()
   const home = await mkdtemp(join(tmpdir(), 'oa-sessions-'))
-  // The git host is the distribution's github.
-  const plugins = createPlugins([{ module: github }])
   // The sessions home is beside the personal folder, under the configuration's.
   const config = process.env.XDG_CONFIG_HOME
   process.env.XDG_CONFIG_HOME = join(home, 'config')
   try {
     await git(['remote', 'set-url', 'origin', 'git@github.com:someone/project.git'], repo)
-    assert.equal(await profileLoginFor(plugins, repo, { options: { github: { account: 'octo-agent' } } }), 'octo-agent')
-    assert.equal(await profileLoginFor(plugins, repo, { options: {} }), undefined)
+    assert.equal(await profileLoginFor(repo, { options: { github: { account: 'octo-agent' } } }), 'octo-agent')
+    assert.equal(await profileLoginFor(repo, { options: {} }), undefined)
     await git(['remote', 'set-url', 'origin', 'https://gitlab.com/someone/project.git'], repo)
-    assert.equal(await profileLoginFor(plugins, repo, { options: { github: { account: 'octo-agent' } } }), undefined, 'not on GitHub')
-    assert.equal(await profileLoginFor(plugins, home, { options: { github: { account: 'octo-agent' } } }), undefined, 'a folder that is no project and no session')
-    assert.equal(await profileLoginFor(plugins, sessionsHome(), { options: { github: { account: 'octo-agent' } } }), 'octo-agent', 'a session with no project may reach GitHub all the same')
-    assert.equal(await profileLoginFor(plugins, sessionsHome(), { options: {} }), undefined)
+    assert.equal(await profileLoginFor(repo, { options: { github: { account: 'octo-agent' } } }), undefined, 'not on GitHub')
+    assert.equal(await profileLoginFor(home, { options: { github: { account: 'octo-agent' } } }), undefined, 'a folder that is no project and no session')
+    assert.equal(await profileLoginFor(sessionsHome(), { options: { github: { account: 'octo-agent' } } }), 'octo-agent', 'a session with no project may reach GitHub all the same')
+    assert.equal(await profileLoginFor(sessionsHome(), { options: {} }), undefined)
   } finally {
     if (config === undefined) delete process.env.XDG_CONFIG_HOME
     else process.env.XDG_CONFIG_HOME = config
@@ -107,14 +105,13 @@ test("a profile's GitHub account applies where the project has a git host, and i
   }
 })
 
-test("a session with no project is given its account's environment by the distribution's git host, its folder being on none: no account named and none there, nothing and no refusal; one named that is not there, refused", async () => {
+test("a session with no project is given its account's environment for GitHub, its folder being on none: no account named and none there, nothing and no refusal; one named that is not there, refused", async () => {
   const home = await mkdtemp(join(tmpdir(), 'oa-sessions-'))
-  const plugins = createPlugins([{ module: github }])
   const config = process.env.XDG_CONFIG_HOME
   process.env.XDG_CONFIG_HOME = join(home, 'config')
   try {
-    assert.deepEqual(await gitHostEnv(plugins, sessionsHome()), { ok: true, env: {} })
-    const refused = await gitHostEnv(plugins, sessionsHome(), 'stranger')
+    assert.deepEqual(await gitHostEnv(sessionsHome()), { ok: true, env: {} })
+    const refused = await gitHostEnv(sessionsHome(), 'stranger')
     assert.equal(refused.ok, false)
     assert.match(refused.ok ? '' : refused.error, /no GitHub account stranger/)
   } finally {

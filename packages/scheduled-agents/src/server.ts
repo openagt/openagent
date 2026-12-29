@@ -1,4 +1,4 @@
-import { gitAccountsOf } from '@openagt/git-branches'
+import { gitAccounts } from '@openagt/github'
 import { nodeGitRunner } from '@openagt/git'
 import { PROFILES, profileOf } from '@openagt/sessions'
 import { read } from '@openagt/ui/rpc'
@@ -27,7 +27,7 @@ export const show = read(async (host, input: { name: string }): Promise<ShownAut
   return shown
 })
 
-/** The account at the git host the runs a scheduler starts work as, as `opensAs` says it: its login, why none can be, or none, the project being on no host a module answers for. */
+/** The account at the git host the runs a scheduler starts work as, as `opensAs` says it: its login, why none can be, or none, the project not being on GitHub. */
 export type OpensAs = { login: string } | { error: string } | { none: true }
 
 /**
@@ -37,9 +37,9 @@ export type OpensAs = { login: string } | { error: string } | { none: true }
  */
 export const opensAs = read(async (host, _input: object): Promise<OpensAs> => {
   const named = profileOf(await host.settings.get(PROFILES).catch(() => []), undefined).options.github?.account
-  let said = await gitAccountsOf(host.plugins).runAs(host.root, named)
+  let said = await gitAccounts.runAs(host.root, named)
   // One this computer no longer has gives way to the account runs use, as in the run.
-  if (said !== undefined && !said.ok && named !== undefined) said = await gitAccountsOf(host.plugins).runAs(host.root)
+  if (said !== undefined && !said.ok && named !== undefined) said = await gitAccounts.runAs(host.root)
   if (said === undefined) return { none: true }
   if (!said.ok) return { error: said.error }
   return said.login !== '' ? { login: said.login } : { none: true }

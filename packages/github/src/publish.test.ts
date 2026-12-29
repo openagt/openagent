@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { nodeGitRunner, type GitRunner } from '@openagt/git'
 import type { PushTarget } from './fork.js'
-import { githubModule } from './module.js'
+import { gitAccountsWith } from './git-accounts.js'
 import { pushAsAccount } from './publish.js'
 
 // A person's push of a branch (Open PR, Update PR, Publish branch) goes where the account pushes: to the
@@ -82,14 +82,14 @@ test('an account that may write to the project pushes there; where the fork cann
   }
 })
 
-test("a person's Publish branch asks the module: a repository on GitHub is pushed as the account runs use, where it pushes; one elsewhere is none of its; with no account, refused", async () => {
+test("a person's Publish branch: a repository on GitHub is pushed as the account runs use, where it pushes; one elsewhere is none of its; with no account, refused", async () => {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'publish-')))
   try {
     const { hub, folder, heads } = await world(root)
     const env = { GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: `url.${hub}/.insteadOf`, GIT_CONFIG_VALUE_0: 'https://github.com/' }
     const asked: Record<string, string>[] = []
     const push = (reach: () => Promise<{ env: Record<string, string> } | undefined>) =>
-      githubModule({ onGithub: async dir => dir === folder, reach, pushTarget: async (_cwd, given) => (asked.push(given), toFork()) })['git-branches'].accounts!.push!
+      gitAccountsWith({ onGithub: async dir => dir === folder, reach, pushTarget: async (_cwd, given) => (asked.push(given), toFork()) }).push
     assert.deepEqual(await push(async () => ({ env }))(folder, 'agent-x'), { ok: true, fork: 'brillout-agent/vike' })
     assert.deepEqual(heads('brillout-agent/vike'), ['agent-x'])
     assert.deepEqual(asked, [env], 'the fork made ready as the same account')

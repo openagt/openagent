@@ -1,6 +1,5 @@
 import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
-import { fakePlugins } from '@openagt/plugins/testing'
 import { existsSync } from 'node:fs'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
@@ -70,7 +69,7 @@ test('a pause stops the turn where it is: the run recorded paused, not stopped, 
     assert.deepEqual((await readUntimedDiary(repo, outcome.id)).at(-1), { kind: 'ended', status: 'paused', detail: PAUSED_DETAIL, by: { openagent: 'restart' } }, 'paused by OpenAgent, to start again')
 
     // The sweep finds it ended and keeps its checkout, as it keeps a waiting run's.
-    const swept = await sweep(repo, { plugins: fakePlugins(), host: runnerMark(card)!.host, isAlive: () => false, now: () => NOW })
+    const swept = await sweep(repo, { host: runnerMark(card)!.host, isAlive: () => false, now: () => NOW })
     assert.deepEqual(swept.kept, [{ id: outcome.id, reason: 'paused' }])
     assert.ok(existsSync(worktreePath(repo, outcome.id)))
 

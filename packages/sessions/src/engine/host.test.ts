@@ -23,7 +23,6 @@ import { NAME_FILE_ENV } from './title.js'
 import { git, removeRepo, testRepo } from './test-repo.js'
 import { NOW, testAgent } from './run-test-support.js'
 import { fakePlugins } from '@openagt/plugins/testing'
-import type { GitBranchesPlugin, HostAccounts } from '@openagt/git-branches/plugin'
 import type { SessionPlugin } from '../plugin.js'
 
 // This computer's host, with the runs' processes stood in for: what each is spawned with, what a
@@ -33,9 +32,8 @@ import type { SessionPlugin } from '../plugin.js'
 const NOTHING_WRONG: DriverReadiness = { problems: [], warnings: [] }
 const HERE = 'this-box'
 
-/** The modules: an account at `git.example.com`, where the projects are, and the coding agents a test gives. */
-const pluginsWith = ({ agents = [], hosts = async () => [{ host: 'git.example.com', logins: ['shop-agent'] }] }: { agents?: readonly RunAgent[]; hosts?: () => Promise<HostAccounts[]> } = {}): Plugins =>
-  fakePlugins<SessionPlugin & GitBranchesPlugin>({ sessions: { agents }, 'git-branches': { accounts: { hosts } } })
+/** The modules: the coding agents a test gives. */
+const pluginsWith = ({ agents = [] }: { agents?: readonly RunAgent[] } = {}): Plugins => fakePlugins<SessionPlugin>({ sessions: { agents } })
 
 function host(deps: Partial<LocalHostDeps> = {}): { host: ReturnType<typeof localHost>; runs: SpawnedRun[]; resumes: SpawnedResume[] } {
   const runs: SpawnedRun[] = []
@@ -58,7 +56,7 @@ function host(deps: Partial<LocalHostDeps> = {}): { host: ReturnType<typeof loca
   }
 }
 
-const projectAt = (dir: string): ProjectRef => ({ id: 'shop', name: 'shop', dir, remote: 'git.example.com/me/shop' })
+const projectAt = (dir: string): ProjectRef => ({ id: 'shop', name: 'shop', dir, remote: 'github.com/me/shop' })
 
 /** A run's live card in its checkout, as its process keeps it while it works. */
 async function liveCard(repo: string, id: string, status: string, caller: Record<string, unknown>): Promise<void> {
@@ -258,12 +256,11 @@ test('a start that cannot make a run is refused before anything is spawned: a pi
   }
 })
 
-test("a run goes no further than its project can reach: with no remote the commit, the branch where no module has an account of OpenAgent's at the remote's host; with no project the pick as made", async () => {
+test("a run goes no further than its project can reach: with no remote the commit, the branch where the remote is not on GitHub; with no project the pick as made", async () => {
   const repo = await testRepo()
   try {
-    let asked = 0
     let origin = false
-    const { host: here, runs } = host({ plugins: pluginsWith({ hosts: async () => (asked++, [{ host: 'git.example.com', logins: ['shop-agent'] }]) }), hasOrigin: async () => origin })
+    const { host: here, runs } = host({ hasOrigin: async () => origin })
     const level = async (project: ProjectRef | undefined, publish: 'commit' | 'branch' | 'pr' | 'merge'): Promise<string | undefined> => {
       await here.start({ ...(project ? { project } : {}), prompt: 'x', options: { publish, 'git-branches': { repos: [{ name: 'app', from: '/me/app' }] } }, title: false })
       return runs.at(-1)?.publish
@@ -277,7 +274,6 @@ test("a run goes no further than its project can reach: with no remote the commi
     assert.equal(await level(local, 'merge'), 'branch', 'an origin with no address a host answers for: the branch')
     assert.equal(await level(projectAt(repo), 'merge'), 'merge')
     assert.equal(await level(undefined, 'merge'), 'merge')
-    assert.equal(asked, 2, 'a level that is reached anyway asks nothing')
   } finally {
     await removeRepo(repo)
   }

@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import { hostname } from 'node:os'
 import { changedNothing } from '@openagt/git-branches'
 import { gitBlob, nodeGitRunner, originDefaultBranch, type GitRunner } from '@openagt/git'
-import { gitAccountsOf, type MergeLookup } from '@openagt/git-branches/plugin'
+import { gitAccounts, type MergeLookup } from '@openagt/github'
 import type { RpcHost } from '@openagt/ui/rpc'
 import { listCommitFiles, listFiles } from './list.js'
 import { safeRepoPath } from '@openagt/ui/checkout-file'
@@ -86,7 +86,7 @@ export async function resolveAgentFiles(host: Pick<RpcHost, 'root' | 'runs' | 'p
     }
   }
   if (run.pr && branch !== undefined) {
-    const lookup = await gitAccountsOf(host.plugins).mergeCommit(root, branch, run.pr.number).catch((): MergeLookup => ({ pending: false }))
+    const lookup = await gitAccounts.mergeCommit(root, branch, run.pr.number).catch((): MergeLookup => ({ pending: false }))
     if (lookup.pending) return { source: 'pending' }
     const ref = lookup.commit ? await commitOf(ask, lookup.commit) : undefined
     if (ref) return { source: 'merge', number: run.pr.number, ref }
