@@ -1,9 +1,12 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
+import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { test } from 'node:test'
 import { rpcKind } from '@openagt/ui/rpc'
-import { computerRpcHost } from '@openagt/ui/testing'
-import { pluginsWithSessions } from '@openagt/sessions/testing'
+import { computerRpcHost, rpcHost } from '@openagt/ui/testing'
+import { pluginsWithSessions, runSummary } from '@openagt/sessions/testing'
 import * as server from './server.js'
 
 test('the server part reads with reads and changes with acts', () => {
@@ -33,6 +36,7 @@ test('the server part reads with reads and changes with acts', () => {
     doing: 'read',
     menuFacts: 'read',
     folder: 'read',
+    open: 'act',
     docs: 'read',
     files: 'read',
     limitStop: 'read',
@@ -69,4 +73,35 @@ test('a project whose sessions cannot be read is not said read whole: what start
   const [shop, site] = ['shop', 'site'].map(id => ({ id, name: id, dir: `/${id}` }))
   const host = computerRpcHost({ projects: async () => [shop!, site!], plugins: pluginsWithSessions({ list: async project => (project?.id === 'shop' ? Promise.reject(new Error('disk gone')) : []) }) })
   assert.deepEqual(await server.activity(host, {}), { items: [], whole: ['site'] })
+})
+
+test("a session's folder is opened in the editor, and the project's once the session's own is gone", async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'open-session-'))
+  const before = process.env.OPENAGENT_EDITOR
+  try {
+    const id = '2026-12-29T09-43-23-232Z'
+    const [root, own, editor, opened] = ['project', 'own', 'editor', 'opened'].map(name => join(dir, name)) as [string, string, string, string]
+    await mkdir(root)
+    await mkdir(own)
+    // Stands in for an editor: it writes down the folder it is given.
+    await writeFile(editor, `#!/bin/sh\nprintf %s "$1" > "${opened}.part" && mv "${opened}.part" "${opened}"\n`)
+    await chmod(editor, 0o755)
+    process.env.OPENAGENT_EDITOR = editor
+    const host = rpcHost({ root, plugins: pluginsWithSessions({ list: async () => [runSummary({ id, checkout: own })] }) })
+    const openedFolder = async (): Promise<string> => {
+      assert.deepEqual(await server.open(host, { agentId: id, target: 'editor' }), { ok: true })
+      for (;;) {
+        const folder = await readFile(opened, 'utf8').catch(() => undefined)
+        if (folder !== undefined) return rm(opened).then(() => folder)
+        await new Promise(resolve => setTimeout(resolve, 10))
+      }
+    }
+    assert.equal(await openedFolder(), own)
+    await rm(own, { recursive: true })
+    assert.equal(await openedFolder(), root)
+  } finally {
+    if (before === undefined) delete process.env.OPENAGENT_EDITOR
+    else process.env.OPENAGENT_EDITOR = before
+    await rm(dir, { recursive: true, force: true })
+  }
 })

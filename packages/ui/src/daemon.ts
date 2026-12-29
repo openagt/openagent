@@ -10,7 +10,6 @@ import { distributionApp } from './distribution-app.js'
 import { readCallersWith, teamPath } from '@openagt/team'
 import { sessionsHome } from '@openagt/local-data'
 import type { Plugins } from '@openagt/plugins'
-import { sessionsOf } from '@openagt/sessions'
 import { readSecureAddress, SECURE_PORT, type SecureAddress } from '@openagt/local-data/secure-address'
 import type { StartedProject } from './dashboard/types.js'
 import { pageCallers, teamGate } from './team/team-gate.js'
@@ -107,7 +106,6 @@ export async function runDaemon(opts: RunDaemonOptions): Promise<DaemonEnd> {
   await refreshLoginShellPath()
   // What the daemon does for a project lives in the runtime, so this body stays about the daemon's own lifecycle.
   const app = opts.app ?? (await distributionApp(env))
-  const sessions = sessionsOf(app.plugins)
   const runtime = createProjectRuntime({ env, folderGiven: folder => app.folderGiven(folder) })
   // The daemon serves the built dashboard bundle (#405/#426). The runtime's RPCs reach the browser through the
   // context the mount is given. A missing bundle (a broken install) surfaces as a
@@ -125,7 +123,6 @@ export async function runDaemon(opts: RunDaemonOptions): Promise<DaemonEnd> {
   const context: DashboardContext = {
     startedIn: runtime.onStartedIn,
     app,
-    sessions,
     // Each person's own, on a machine shared by a team (team/preferences.ts).
     preferences: teamPreferencesStore(env),
     openAgentUpdate,

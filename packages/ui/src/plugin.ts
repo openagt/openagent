@@ -88,6 +88,11 @@ export interface AppLifecycle {
   /** A project was added: called for the modules that are on in it. */
   projectAdded?(project: ProjectRef, app: AppContext): void | Promise<void>
   /**
+   * Why `project` may not be removed now, in words that say what to do first; none when it may. Every module is
+   * asked before anything is touched, on there or not. Throwing refuses it too: what cannot be checked is not removed.
+   */
+  removalRefused?(project: ProjectRef, app: AppContext): string | undefined | Promise<string | undefined>
+  /**
    * A project was removed: called for every module, each cleaning up its own data, and, with
    * `removal.files`, what it left in the project's folder, answering what it removed and kept
    * there. One that may not clean up now (a run of its own is alive there) throws why, in words.

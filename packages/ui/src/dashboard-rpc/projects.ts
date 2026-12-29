@@ -1,6 +1,5 @@
-import { contextProjects, resolveAgentPath, resolveProjectPath, type DashboardContext } from './context.js'
-import { openInApp, type OpenResult, type OpenTarget } from '../dashboard/open-in-app.js'
-import type { Preferences } from '../registry.js'
+import { contextProjects, resolveProjectPath, type DashboardContext } from './context.js'
+import { openFolder, type OpenResult, type OpenTarget } from '../dashboard/open-in-app.js'
 import { openagentVersion } from '../version.js'
 import type { ProjectSummary } from '../dashboard/projects.js'
 import type { StartedInResult } from '../dashboard/types.js'
@@ -38,18 +37,12 @@ export async function sendStartedAgain(ctx: DashboardContext, folder: string | n
 }
 
 /**
- * Open a project in the OS file manager or an editor (#490). Localhost-only: the daemon
+ * Open a project's folder in the OS file manager or an editor (#490). Localhost-only: the daemon
  * spawns a local command against the project's own registered path. A project with no folder
  * here returns an error rather than spawning anything.
- *
- * With a `agentId` it opens that session's own checkout instead (#798) — the whole point of
- * opening it is to look at what the agent is doing, which is not in the project's tree.
  */
-export async function sendOpenInApp(ctx: DashboardContext, projectId: string, target: OpenTarget, agentId?: string): Promise<OpenResult> {
-  const cwd = agentId ? await resolveAgentPath(ctx, projectId, agentId) : await resolveProjectPath(projectId)
-  if (!cwd) return { ok: false, error: 'this project has no local path on this server' }
-  // #727: honour the stored editor preference; absent falls back to $OPENAGENT_EDITOR, then `code`.
-  const editor =
-    target === 'editor' ? (await ctx.preferences.read().catch((): Preferences => ({}))).editor : undefined
-  return openInApp(cwd, target, undefined, editor)
+export async function sendOpenInApp(ctx: DashboardContext, projectId: string, target: OpenTarget): Promise<OpenResult> {
+  const folder = await resolveProjectPath(projectId)
+  if (!folder) return { ok: false, error: 'this project has no local path on this server' }
+  return openFolder(folder, target, ctx.preferences)
 }

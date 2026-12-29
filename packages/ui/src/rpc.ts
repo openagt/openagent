@@ -11,6 +11,9 @@ import type { TeamCaller } from '@openagt/team'
 /** Run the command of a package the module's own builds on, as an agent runs it, and read the JSON it prints. */
 export { runPackageCommand, type PackageCommandResult } from './package-command.js'
 
+/** Open a folder of this computer in the file manager, or in the caller's editor: one the function found itself, never one a page names. */
+export { openFolder, type OpenResult, type OpenTarget } from './dashboard/open-in-app.js'
+
 /**
  * What every function is handed: the settings, read and saved through the store, the registered
  * projects, the modules on, and the app's word to the modules. What a package keeps, such as this

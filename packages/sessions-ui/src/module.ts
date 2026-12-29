@@ -1,4 +1,4 @@
-import { cleanupRuns, codingAgents, detachResume, modelsOf, onRequestMoved, pauseRuns, projectFolders, readRows, resumePaused, sessionsOf, type spawnResume } from '@openagt/sessions'
+import { cleanupRuns, codingAgents, detachResume, modelsOf, onRequestMoved, pauseRuns, projectFolders, readRows, resumePaused, runsAlive, sessionsOf, type spawnResume } from '@openagt/sessions'
 import { liftSkillRules, skillLink } from '@openagt/git-branches'
 import { sessionsHome } from '@openagt/local-data'
 import { defineModule, type ProjectRef, type Settings } from '@openagt/plugins'
@@ -59,6 +59,7 @@ export function sessionsUiWith({ spawnResume }: SessionsUiDeps = {}) {
           watch.end()
           if (how.pause) await pauseRuns(await runFolders(app.settings))
         },
+        removalRefused: async project => ((await runsAlive(project.dir)).length > 0 ? 'An agent is working in this project. Stop it, then remove the project.' : undefined),
         projectRemoved: (project, app, { files }) => (files ? removeOwnFiles(project, app) : undefined),
       },
       routes: [imagesRoute, filesRoute, eventsRoute, screenRoute()],
