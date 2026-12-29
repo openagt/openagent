@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { forgetRemembered, rpcClient, useAskOn, usePolled, type ModuleHost, type ReadState } from '@openagt/ui/module'
-import type { Handoff } from '@openagt/git-branches'
+import type { Handoff } from '../src/handoff.js'
 import type { Worktree } from '../src/server.js'
 
 // The module's calls of its own server part (`../src/server.ts`), typed by it, in the project the

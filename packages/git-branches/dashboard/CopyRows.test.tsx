@@ -2,7 +2,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import { forgetRemembered, type ModuleCallResult } from '@openagt/ui/module'
 import { fakeHost, mountedOf, renderWithHost, type MountedAction } from '@openagt/ui/module/testing'
-import type { Handoff } from '@openagt/git-branches'
+import type { Handoff } from '../src/handoff.js'
 import { COPIES_WORKING_MS, CopyRows } from './CopyRows.js'
 
 // The session's copies of repos in the panel of its work (`chat.part` at `work`): a row per copy that holds
@@ -28,7 +28,7 @@ const call = vi.fn(async (_projectId: string, name: string, input: { repo?: stri
   if (name === 'handoff') return { ok: true, output: held[input.repo ?? ''] ?? null }
   return { ok: false, error: `no ${name} here` }
 })
-const host = fakeHost('@openagt/git-branches-ui', { call: call as never })
+const host = fakeHost('@openagt/git-branches', { call: call as never })
 
 // A module's next step for a copy: offered for the copy it is asked about, by its name.
 const offeredFor: string[] = []

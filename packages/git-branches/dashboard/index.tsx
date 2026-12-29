@@ -51,7 +51,7 @@ const updateFolder: UiActionAt<'attention.fix'> = {
 }
 
 export default defineUiModule({
-  name: 'git-branches-ui',
+  name: 'git-branches',
   hooks: {
     'ui.view': [
       { place: 'chat.part', at: 'work', id: 'project', order: 10, View: ProjectRow },

@@ -15,7 +15,7 @@ import { makeFixtureRepo } from './fixture.js'
 
 const BIN = fileURLToPath(new URL('./small-collection-bin.js', import.meta.url))
 
-test('OpenAgent runs any collection of modules, with those they depend on (#3284): projects and GitHub replies bring Automations, skills, sessions and GitHub, and no other', async () => {
+test('OpenAgent runs any collection of modules, with those they depend on (#3284): projects and GitHub replies bring Automations, skills, sessions, branches and GitHub, and no other', async () => {
   const home = await realpath(await mkdtemp(join(tmpdir(), 'openagent-small-')))
   const shop = join(home, 'shop')
   const config = join(home, '.config')
@@ -55,6 +55,7 @@ test('OpenAgent runs any collection of modules, with those they depend on (#3284
     assert.deepEqual(modules.map(module => [module.package, module.computer === true ? 'computer' : module.projects]), [
       ['@openagt/projects', 'computer'],
       ['@openagt/sessions', 'computer'],
+      ['@openagt/git-branches', [id]],
       ['@openagt/github', [id]],
       ['@openagt/github-auto-reply', [id]],
       ['@openagt/scheduled-agents', [id]],

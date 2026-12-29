@@ -193,8 +193,8 @@ test("a letter typed on the launcher's branch picker starts its search and picks
   await flow('typed-branch-picker', async page => {
     // The demo's project has no origin, so git-branches offers no branch to start from: here it says it has one.
     const answer = (output: unknown) => ({ contentType: 'application/json', body: JSON.stringify({ ret: { ok: true, output } }) })
-    await page.route('**/_rpc/%40openagt%2Fgit-branches-ui/startPlaces', route => route.fulfill(answer({ main: 'main', local: 'main' })))
-    await page.route('**/_rpc/%40openagt%2Fgit-branches-ui/startBranches', route => route.fulfill(answer({ branches: ['black', 'blue'] })))
+    await page.route('**/_rpc/%40openagt%2Fgit-branches/startPlaces', route => route.fulfill(answer({ main: 'main', local: 'main' })))
+    await page.route('**/_rpc/%40openagt%2Fgit-branches/startBranches', route => route.fulfill(answer({ branches: ['black', 'blue'] })))
     // Only a session on a branch of its own starts from one: Commit takes one.
     await pickFinish(page, 'Commit')
     await openBoxMenu(page)

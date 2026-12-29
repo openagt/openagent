@@ -5,7 +5,7 @@ import { fakeHost, hoverTooltip, openMenu, renderWithHost } from '@openagt/ui/mo
 import type { UiComposerControlProps } from '@openagt/sessions/parts'
 import { loadingLines } from '@openagt/sessions/parts/testing'
 import type { RunOptions } from '@openagt/sessions'
-import type { StartFrom } from '@openagt/git-branches'
+import type { StartFrom } from '../src/start-from.js'
 import { StartControl } from './StartControl.js'
 
 // The branch a run starts from, in the row under the message box (`composer.control` at
@@ -27,7 +27,7 @@ const call = vi.fn(async (_projectId: string, name: string, input: object): Prom
   if (name === 'repoBranches') return { ok: true, output: { main: 'trunk', branches: ['dev', 'release'] } }
   return { ok: false, error: `no ${name} here` }
 })
-const host = fakeHost('@openagt/git-branches-ui', { call })
+const host = fakeHost('@openagt/git-branches', { call })
 
 beforeEach(() => {
   onStartBranches.mockReset()

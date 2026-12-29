@@ -3,7 +3,7 @@ import { useModuleHost, usePolled } from '@openagt/ui/module'
 import { EnvironmentRow, repoPath, type UiRunProps } from '@openagt/sessions/parts'
 import { COPIES_WORKING_MS } from './CopyRows.js'
 import { server } from './calls.js'
-import type { CopyRepo } from '@openagt/git-branches'
+import type { CopyRepo } from '../src/handoff.js'
 
 // The session's copies of repos in its Activity panel's Environment (`chat.part` at `environment`), after its
 // project, as Claude Code on the web lists a session's repos: each by the repository it is a copy

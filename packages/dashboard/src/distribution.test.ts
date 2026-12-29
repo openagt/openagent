@@ -17,7 +17,6 @@ test("the distribution's modules load from its own install, and sessions gives C
   assert.deepEqual(modules.map(module => module.name), [
     'projects',
     'git-branches',
-    'git-branches-ui',
     'github',
     'skills',
     'sessions',

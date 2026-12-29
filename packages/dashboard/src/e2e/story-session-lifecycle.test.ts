@@ -12,7 +12,7 @@ import { makeWorld, waitFor, release, git } from './harness.js'
 
 /** What git-branches' server part answers about a run, as the project's row above its message box calls it. */
 async function branchesRead<T>(rpc: Awaited<ReturnType<typeof makeWorld>>['rpc'], projectId: string, name: 'worktree' | 'handoff', agentId: string): Promise<T> {
-  const said = await rpc.callModule(projectId, '@openagt/git-branches-ui', name, { agentId })
+  const said = await rpc.callModule(projectId, '@openagt/git-branches', name, { agentId })
   assert.ok(said.ok, `${name}: ${said.ok ? '' : said.error}`)
   return said.output as T
 }
@@ -61,7 +61,7 @@ test("start a run, watch it live, and read the recorded row when it ends", async
     // the user's own checkout's branch and "clean".
     assert.deepEqual(await branchesRead<Worktree>(rpc, project.id, 'worktree', agentId), { checkout: { path: kept, dirty: false }, branch: `agent-${agentId}` })
     // Remove worktree, in the session's menu, takes it: then only the branch its record names is left to say.
-    const removed = await rpc.callModule(project.id, '@openagt/git-branches-ui', 'removeCheckout', { agentId })
+    const removed = await rpc.callModule(project.id, '@openagt/git-branches', 'removeCheckout', { agentId })
     assert.equal(removed.ok && (removed.output as { ok: boolean }).ok, true, `remove failed: ${JSON.stringify(removed)}`)
     await world.waitRetired(project, agentId)
     assert.deepEqual(await branchesRead<Worktree>(rpc, project.id, 'worktree', agentId), { branch: `agent-${agentId}` })
@@ -158,7 +158,7 @@ test("the Changes and Files panes find a run's work: in its checkout while it wo
     assert.equal(kept['source'], 'checkout')
     assert.deepEqual(Object.keys(kept['changes'] as object), ['work.txt'])
     // The checkout removed (Remove worktree): its work is read on its branch.
-    const removed = await rpc.callModule(project.id, '@openagt/git-branches-ui', 'removeCheckout', { agentId })
+    const removed = await rpc.callModule(project.id, '@openagt/git-branches', 'removeCheckout', { agentId })
     assert.equal(removed.ok && (removed.output as { ok: boolean }).ok, true, `remove failed: ${JSON.stringify(removed)}`)
     await world.waitRetired(project, agentId)
     const ended = await pane('@openagt/ui-pane-changes', 'run', agentId)

@@ -1,7 +1,7 @@
 import { describe, expect, test, vi } from 'vitest'
 import type { ModuleCallResult } from '@openagt/ui/module'
 import { fakeHost } from '@openagt/ui/module/testing'
-import type { Handoff } from '@openagt/git-branches'
+import type { Handoff } from '../src/handoff.js'
 import { handoffActions, nextSteps } from './handoff.js'
 
 // The next steps of an ended run's work (`chat.handoff`): what each is offered as, for what the
@@ -97,7 +97,7 @@ describe('the presses', () => {
       asked.push([name, input])
       return name === 'handoff' ? { ok: true, output: worked } : { ok: true, output: { ok: true } }
     })
-    return { host: fakeHost('@openagt/git-branches-ui', { call }), asked }
+    return { host: fakeHost('@openagt/git-branches', { call }), asked }
   }
 
   test('each press asks the server part its step, of the run or of the copy it is on', async () => {

@@ -11,7 +11,7 @@ const action = <P extends 'chat.menu' | 'attention.fix'>(place: P, id: string) =
 describe("the session's menu: Remove worktree", () => {
   const removing = (checkout: { kept: boolean; sizeBytes?: number }) => {
     const call = vi.fn(async (_projectId: string, name: string): Promise<ModuleCallResult> => ({ ok: true, output: name === 'checkout' ? checkout : { ok: true, said: 'Removed the worktree.' } }))
-    return { host: fakeHost('@openagt/git-branches-ui', { call }), call }
+    return { host: fakeHost('@openagt/git-branches', { call }), call }
   }
   const on = { projectId: 'p1', agentId: 'r1' }
 
@@ -30,7 +30,7 @@ describe("the session's menu: Remove worktree", () => {
 
 test("the fix of a project's folder behind its remote is Pull, which brings the folder up; with no project there is none to pull", async () => {
   const call = vi.fn(async (): Promise<ModuleCallResult> => ({ ok: true, output: { ok: true } }))
-  const host = fakeHost('@openagt/git-branches-ui', { call })
+  const host = fakeHost('@openagt/git-branches', { call })
   expect(await action('attention.fix', 'update-folder').run!(host, { projectId: 'p1' })).toEqual({ ok: true })
   expect(call).toHaveBeenCalledWith('p1', 'updateProjectFolder', {})
   expect(await action('attention.fix', 'update-folder').run!(host, {})).toEqual({ ok: false, error: 'No project to pull.' })

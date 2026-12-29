@@ -1,5 +1,5 @@
 import { DiffStat, Facts } from '@openagt/ui/module'
-import type { Handoff } from '@openagt/git-branches'
+import type { Handoff } from '../src/handoff.js'
 
 // What an ended session left on its branch, in a few words, in its row of the panel above its
 // message box, beside the branch they are about (#799, #1023): the next step is offered beside it

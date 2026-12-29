@@ -35,7 +35,7 @@ const Rows = () => (
     ))}
   </>
 )
-const rows: MountedView<'chat.part'> = { place: 'chat.part', at: 'work', id: 'rows', View: Rows, package: '@openagt/git-branches-ui', projects: ['p1'] }
+const rows: MountedView<'chat.part'> = { place: 'chat.part', at: 'work', id: 'rows', View: Rows, package: '@openagt/git-branches', projects: ['p1'] }
 /** The session's pull requests as the git host's module labels them: a link each, with its address. */
 const Labels = ({ working, ...run }: UiChatPartProps) => (
   <>
@@ -333,9 +333,9 @@ describe('the card after a press', () => {
       merged = true
       return { ok: true as const, said }
     })
-    const merge: MountedAction<'chat.handoff'> = { place: 'chat.handoff', id: 'merge', label: pressed, run, offer: () => (merged ? undefined : {}), package: '@openagt/git-branches-ui', module: 'git-branches', projects: ['p1'] }
+    const merge: MountedAction<'chat.handoff'> = { place: 'chat.handoff', id: 'merge', label: pressed, run, offer: () => (merged ? undefined : {}), package: '@openagt/git-branches', module: 'git-branches', projects: ['p1'] }
     const Row = (props: UiChatPartProps) => <WorkRow name="ticket-platform" branch="agent-x" pr={props.pr} actions={<HandoffOffers projectId={props.projectId} agentId={props.agentId} again={props.pr?.state} />} />
-    const row: MountedView<'chat.part'> = { place: 'chat.part', at: 'work', id: 'row', View: Row, package: '@openagt/git-branches-ui', projects: ['p1'] }
+    const row: MountedView<'chat.part'> = { place: 'chat.part', at: 'work', id: 'row', View: Row, package: '@openagt/git-branches', projects: ['p1'] }
     const modules = mountedOf({ views: { 'chat.part': [row, labels] }, actions: { 'chat.handoff': [merge] } })
     const page = (props: UiChatPartProps = work) => (
       <ModulesContext.Provider value={modules}>
@@ -406,7 +406,7 @@ describe('after a refused press', () => {
     let reads = 0
     const open: MountedAction<'chat.handoff'> = { place: 'chat.handoff', id: 'open-pr', label: 'Open PR', run, offer: () => (reads++, {}), package: '@openagt/github', module: 'github', projects: ['p1'] }
     const Row = (props: UiChatPartProps) => <WorkRow name="ticket-platform" branch="agent-x" actions={<HandoffOffers projectId={props.projectId} agentId={props.agentId} again={props.saving} />} />
-    const row: MountedView<'chat.part'> = { place: 'chat.part', at: 'work', id: 'row', View: Row, package: '@openagt/git-branches-ui', projects: ['p1'] }
+    const row: MountedView<'chat.part'> = { place: 'chat.part', at: 'work', id: 'row', View: Row, package: '@openagt/git-branches', projects: ['p1'] }
     const modules = mountedOf({ views: { 'chat.part': [row] }, actions: { 'chat.handoff': [open] } })
     const page = (props: UiChatPartProps) => (
       <ModulesContext.Provider value={modules}>

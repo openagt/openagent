@@ -325,7 +325,7 @@ test("work a run left uncommitted is what waits on the person, as the module tha
     await writeFile(card, JSON.stringify({ ...JSON.parse(await readFile(card, 'utf8')), branch: agentBranchName(ctx.agentId) }))
     await writeFile(join(worktreePath(ctx.dir, ctx.agentId), 'draft.md'), 'not committed\n')
     const items = (await calls.onWaiting()).items.filter(item => item.run === ctx.agentId)
-    assert.deepEqual(items.map(item => [item.module, item.id, item.words]), [['git-branches-ui', `uncommitted:${ctx.agentId}`, 'Needs commit']])
+    assert.deepEqual(items.map(item => [item.module, item.id, item.words]), [['git-branches', `uncommitted:${ctx.agentId}`, 'Needs commit']])
   } finally {
     ctx.restore()
     await rm(ctx.dir, { recursive: true, force: true })

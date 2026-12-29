@@ -3,7 +3,7 @@ import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import { forgetRemembered, type ModuleCallResult } from '@openagt/ui/module'
 import type { UiChatPartProps, UiRunProps } from '@openagt/sessions/parts'
 import { fakeHost, hoverTooltip, mountedOf, renderWithHost, type MountedAction, type MountedView } from '@openagt/ui/module/testing'
-import type { Handoff } from '@openagt/git-branches'
+import type { Handoff } from '../src/handoff.js'
 import type { Worktree } from './calls.js'
 import { ProjectRow } from './ProjectRow.js'
 
@@ -33,7 +33,7 @@ const call = vi.fn(async (_projectId: string, name: string): Promise<ModuleCallR
   if (name === 'committing') return { ok: true, output: false }
   return { ok: false, error: `no ${name} here` }
 })
-const host = fakeHost('@openagt/git-branches-ui', { call: call as never })
+const host = fakeHost('@openagt/git-branches', { call: call as never })
 const reads = (name: string) => call.mock.calls.filter(([, called]) => called === name)
 
 /** A module's next step for the run's work (`chat.handoff`), offered whenever it is asked. */

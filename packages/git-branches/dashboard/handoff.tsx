@@ -1,6 +1,6 @@
 import { Archive, GitBranchPlus, GitCommitHorizontal, GitMerge, Undo2, Upload } from 'lucide-react'
 import type { ModuleHost, UiActionAt, UiActionResult, UiOffer } from '@openagt/ui/module'
-import type { Handoff } from '@openagt/git-branches'
+import type { Handoff } from '../src/handoff.js'
 import { forgetHandoff, mainBranchName, readHandoff, server, type Pressed, type WorkOn } from './calls.js'
 
 // The next steps of an ended run's work, in the bar above its message box (`chat.handoff`): for

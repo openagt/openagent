@@ -1,6 +1,6 @@
 {
   "name": "@openagt/git-branches",
-  "description": "Branch management for coding agents: one git checkout per agent under .branches/, named as its branch, reclaimed once its work is on the remote.",
+  "description": "A coding agent's git work: one checkout and branch per session under .branches/, with copies of the other repos it is given, reclaimed once its work is safe; and what the OpenAgent dashboard shows and does of it: the session's branch and copies above the message box, with Commit, Publish branch and Merge, the repos and the branch a session starts from, and what is left on this computer, uncommitted or never pushed.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -27,21 +27,19 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
-    "./browser": {
-      "types": "./dist/browser.d.ts",
-      "default": "./dist/browser.js"
-    },
     "./module": {
       "types": "./dist/module.d.ts",
       "default": "./dist/module.js"
     },
+    "./server": "./dist/server.js",
+    "./dashboard": "./dist/dashboard/dashboard.js",
     "./package.json": "./package.json"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && vite build -c dashboard/vite.config.ts",
     "prepack": "node -e \"if(!process.env.npm_config_user_agent?.startsWith('pnpm/')){console.error('Pack and publish with pnpm: it replaces workspace:* with the real version, npm does not');process.exit(1)}\"",
-    "typecheck": "tsc --noEmit",
-    "test": "tsc -p tsconfig.test.json && node ../../scripts/test-node.mjs",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p dashboard/tsconfig.json",
+    "test": "tsc -p tsconfig.test.json && node ../../scripts/test-node.mjs && cd dashboard && vitest run",
     "clean": "rm -rf dist dist-test"
   },
   "dependencies": {
@@ -49,11 +47,24 @@
     "@openagt/git": "workspace:*",
     "@openagt/local-data": "workspace:*",
     "@openagt/plugins": "workspace:*",
-    "@openagt/sessions": "workspace:*"
+    "@openagt/sessions": "workspace:*",
+    "@openagt/ui": "workspace:*"
   },
   "devDependencies": {
     "@openagt/agent-driver": "workspace:*",
+    "@tailwindcss/vite": "^4.0.0",
+    "@testing-library/dom": "^10.4.1",
+    "@testing-library/react": "^16.3.2",
     "@types/node": "^20.0.0",
-    "typescript": "^7.0.2"
+    "@types/react": "^19.2.0",
+    "@vitejs/plugin-react": "^6.0.3",
+    "jsdom": "^29.1.1",
+    "lucide-react": "^0.469.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "tailwindcss": "^4.0.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.0.0",
+    "vitest": "^4.1.10"
   }
 }

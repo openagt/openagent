@@ -1,6 +1,7 @@
 import { runName, type RunSummary } from '@openagt/sessions'
+import type { Handoff } from './handoff.js'
 import type { AttentionItem } from '@openagt/ui/plugin'
-import type { BranchAhead, Handoff } from '@openagt/git-branches'
+import type { BranchAhead } from './branch-ahead.js'
 
 /**
  * A finished run's work that never left this machine: the branch it is on, the commits it holds
