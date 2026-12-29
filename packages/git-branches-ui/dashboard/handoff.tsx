@@ -1,6 +1,7 @@
 import { Archive, GitBranchPlus, GitCommitHorizontal, GitMerge, Undo2, Upload } from 'lucide-react'
 import type { ModuleHost, UiActionAt, UiActionResult, UiOffer } from '@openagt/ui/module'
-import { forgetHandoff, mainBranchName, readHandoff, server, type Handoff, type Pressed, type WorkOn } from './calls.js'
+import type { Handoff } from '@openagt/git-branches'
+import { forgetHandoff, mainBranchName, readHandoff, server, type Pressed, type WorkOn } from './calls.js'
 
 // The next steps of an ended run's work, in the bar above its message box (`chat.handoff`): for
 // the run's own checkout, and for each of its copies of repos (`repo`). Each action says, through

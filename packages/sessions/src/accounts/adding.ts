@@ -64,10 +64,10 @@ export function addingPath(list: string, env: NodeJS.ProcessEnv = process.env): 
   return configFile(`openagent-${list}-adding.json`, env)
 }
 
-/** Start the sign-in's own process: this package's command, on its own, holding on to nothing of the one that started it. */
-export function startAddingProcess(list: string, name: string): void {
+/** Start the sign-in's own process, for the user `env` is: this package's command, on its own, holding on to nothing of the one that started it. */
+export function startAddingProcess(list: string, name: string, env: NodeJS.ProcessEnv): void {
   const bin = fileURLToPath(new URL('../../bin/account-rotation', import.meta.url))
-  spawn(process.execPath, [bin, 'add-worker', list, name], { detached: true, stdio: 'ignore' }).unref()
+  spawn(process.execPath, [bin, 'add-worker', list, name], { detached: true, stdio: 'ignore', env }).unref()
 }
 
 function readFile(path: string): AddingFile | undefined {

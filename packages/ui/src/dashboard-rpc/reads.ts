@@ -17,7 +17,7 @@ import { markOtherHost, withPrStates } from '../dashboard/run-rows.js'
 // across the projects, each backed by the readers that own the files, so the dashboard stays a
 // projection of the same files. They live beside the daemon rather than in the browser's own tree so
 // it can serve them in-process; the dashboard calls them by name over `POST /_rpc/<name>`. What a
-// session's own page reads of it (its log, its live stream) is `@openagt/sessions`'.
+// session's own page reads of it (its log, its live stream) is `@openagt/sessions-ui`'s.
 
 /** Run a cross-project rollup over every registered project, tolerating a failed registry read. */
 async function withProjects<T>(build: (projects: ProjectSummary[]) => Promise<T>): Promise<T> {

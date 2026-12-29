@@ -27,7 +27,7 @@ test('a screenshot goes with the start and with a message to the ended run, and 
     const project = await world.addProject()
     // What the box's keep calls: sessions' server part, in no project.
     const keep = async (type: string, data: string): Promise<Kept> => {
-      const called = await rpc.callModule(null, '@openagt/sessions', 'keepImage', { type, data })
+      const called = await rpc.callModule(null, '@openagt/sessions-ui', 'keepImage', { type, data })
       if (!called.ok) throw new Error(called.error)
       return called.output as Kept
     }

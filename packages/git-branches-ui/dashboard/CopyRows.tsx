@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { DiffStat, HandoffOffers, useModuleHost, usePolled, WorkRow, type UiChatPartProps } from '@openagt/ui/module'
-import { handoffSays, readHandoff, server, useHandoff, type Handoff } from './calls.js'
+import type { Handoff } from '@openagt/git-branches'
+import { handoffSays, readHandoff, server, useHandoff } from './calls.js'
 import { HandoffSummary } from './HandoffSummary.js'
 
 // The session's copies of repos (its Context) in the panel of its work above the message box

@@ -1,7 +1,7 @@
 import { describe, expect, test, vi } from 'vitest'
 import type { ModuleCallResult } from '@openagt/ui/module'
 import { fakeHost } from '@openagt/ui/module/testing'
-import type { Handoff } from './calls.js'
+import type { Handoff } from '@openagt/git-branches'
 import { handoffActions, nextSteps } from './handoff.js'
 
 // The next steps of an ended run's work (`chat.handoff`): what each is offered as, for what the

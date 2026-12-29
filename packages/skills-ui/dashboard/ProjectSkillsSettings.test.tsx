@@ -2,7 +2,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { forgetRemembered, type ModuleCallResult } from '@openagt/ui/module'
 import { fakeHost, renderWithHost } from '@openagt/ui/module/testing'
-import type { ProjectInstalledSkill } from './calls.js'
+import type { ProjectInstalledSkill } from '@openagt/skills'
 import { ProjectSkillsSettings } from './ProjectSkillsSettings.js'
 
 // A project's own Skills tab (#3062), its server part's answers as a test gives them: the skills

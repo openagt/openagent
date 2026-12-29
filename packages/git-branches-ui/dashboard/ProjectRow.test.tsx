@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import { forgetRemembered, type ModuleCallResult, type UiRunProps, type UiChatPartProps } from '@openagt/ui/module'
 import { fakeHost, hoverTooltip, mountedOf, renderWithHost, type MountedAction, type MountedView } from '@openagt/ui/module/testing'
-import type { Handoff, Worktree } from './calls.js'
+import type { Handoff } from '@openagt/git-branches'
+import type { Worktree } from './calls.js'
 import { ProjectRow } from './ProjectRow.js'
 
 // The project's row in the panel of a session's work above its message box (`chat.part` at `work`): when it

@@ -2,7 +2,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import { forgetRemembered, type ModuleCallResult } from '@openagt/ui/module'
 import { fakeHost, mountedOf, renderWithHost, type MountedAction } from '@openagt/ui/module/testing'
-import type { Handoff } from './calls.js'
+import type { Handoff } from '@openagt/git-branches'
 import { COPIES_WORKING_MS, CopyRows } from './CopyRows.js'
 
 // The session's copies of repos in the panel of its work (`chat.part` at `work`): a row per copy that holds

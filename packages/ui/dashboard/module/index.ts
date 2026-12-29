@@ -14,7 +14,7 @@
 import { createContext, useContext } from 'react'
 import type { Activity as ActivityItem, AgentStatus, ProjectionRead, Waiting as WaitingItem } from '../../src/index.js'
 import type { ModuleAgent, ModuleAgentsWanted } from '../../src/dashboard/module-agents.js'
-import { callModule, runComputerCommand, runModuleCommand, type ModuleCallResult, type ModuleCommandResult } from '../rpc/modules.js'
+import { callModule, runModuleCommand, type ModuleCallResult, type ModuleCommandResult } from '../rpc/modules.js'
 import type { ComputerRpcClient, RpcClient } from '@openagt/hooks/rpc'
 import { DaemonDown } from '../lib/use-daemon-health.js'
 import { joinLive, type LiveConnection, type LivePerson } from '../lib/live.js'
@@ -56,14 +56,6 @@ export interface ModuleHost {
    * `input` is what the command reads on standard input: a whole file it writes, a ticket say.
    */
   act(projectId: string, args: string[], command?: string, input?: string): Promise<ModuleCommandResult>
-  /**
-   * Run one of the module package's own commands in no project, for a package that is this
-   * computer's (its accounts, say): what such a package keeps is the computer's, so its page reads
-   * and changes it with no project added. Refused for any other
-   * package. `input` is what the command reads on standard input: a secret, which no other
-   * program on this computer sees there, as it would among the arguments.
-   */
-  runComputerCommand(args: string[], command?: string, input?: string): Promise<ModuleCommandResult>
   /**
    * Call one of the functions of the module's own server part (its package's `./server`, each a
    * `read` or an `act` of `@openagt/hooks/rpc`) in one project, with `input`, a JSON object;
@@ -174,7 +166,7 @@ export interface ModuleHostPerson {
 }
 
 /** What the dashboard knows about the module it is serving: every service but the commands and the reads, which it binds to the package. */
-export type ModuleHostBase = Omit<ModuleHost, 'runCommand' | 'act' | 'runComputerCommand' | 'call' | 'callComputer' | 'live' | 'openPane'>
+export type ModuleHostBase = Omit<ModuleHost, 'runCommand' | 'act' | 'call' | 'callComputer' | 'live' | 'openPane'>
 
 /** The host for one module: the dashboard's services, and its commands bound to the module's own package. */
 export function moduleHost(base: ModuleHostBase): ModuleHost {
@@ -182,7 +174,6 @@ export function moduleHost(base: ModuleHostBase): ModuleHost {
     ...base,
     runCommand: (projectId, args, command) => runModuleCommand(projectId, base.package, args, command),
     act: (projectId, args, command, input) => runModuleCommand(projectId, base.package, args, command, input),
-    runComputerCommand: (args, command, input) => runComputerCommand(base.package, args, command, input),
     ...serverPart(base.package),
     live: (projectId, name, room) => joinLive(base.package, name, projectId, room),
     openPane: (projectId, agentId, pane) => setPaneOpen(panesPage(projectId, agentId), `${base.package}/${pane}`, true),
@@ -368,7 +359,7 @@ export { LinkActions, useLinkActions, type LinkActionOffer, type ProjectLinks, t
 export { ClockedPersonMark, PersonMark, SchedulerMark, personName } from '../components/PersonMark.js'
 export { waitingKey } from '../../src/client.js'
 export { needState, useWaiting, type WaitingRead } from '../lib/use-waiting.js'
-// Where the person is among the sessions, for a list of them. What a session is drawn with is in `@openagt/sessions/parts`.
+// Where the person is among the sessions, for a list of them. What a session is drawn with is in `@openagt/sessions-ui/parts`.
 export { useSessionsAt, type SessionsAt } from '../lib/sessions.js'
 export { updatePreferences, usePreferences, usePreferencesLoaded } from '../lib/preferences.js'
 export type { AgentMeta, Preferences } from '../../src/index.js'

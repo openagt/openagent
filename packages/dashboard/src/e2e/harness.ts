@@ -8,10 +8,10 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { DISTRIBUTION_ENV } from '@openagt/hooks'
-import type { RunEvent } from '@openagt/sessions'
+import type { RunEvent, LogWindow } from '@openagt/sessions'
 import { projectId } from '@openagt/projects'
 import { findRun, sessionsHere } from '@openagt/sessions'
-import type { Done, LogWindow, SessionStart, SessionStarted } from '@openagt/sessions/server'
+import type { Done, SessionStart, SessionStarted } from '@openagt/sessions-ui/server'
 import { worktreePath } from '@openagt/git-branches'
 import { dashboardCalls, type AgentMeta, type AgentStatus, type DashboardCalls } from '@openagt/ui/testing'
 import { FIXTURE_PLUGINS, makeFixtureRepo } from './fixture.js'
@@ -130,7 +130,7 @@ export async function makeWorld(): Promise<StoryWorld> {
     rpc,
 
     async sessions<T>(project: string, name: string, input: object = {}) {
-      const called = await rpc.callModule(project, '@openagt/sessions', name, input)
+      const called = await rpc.callModule(project, '@openagt/sessions-ui', name, input)
       return called.ok ? (called.output as T) : called
     },
 

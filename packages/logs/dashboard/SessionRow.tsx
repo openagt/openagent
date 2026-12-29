@@ -20,7 +20,7 @@ import {
   type RunPr,
   type WaitingItem,
 } from '@openagt/ui/module'
-import { RevealedTitle, RunMark, agentOf, runState, useAgents, type MenuAt } from '@openagt/sessions/parts'
+import { RevealedTitle, RunMark, agentOf, runState, useAgents, type MenuAt } from '@openagt/sessions-ui/parts'
 import { RanOn } from './RanOn.js'
 import { unchanged } from './unchanged.js'
 

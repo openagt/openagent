@@ -34,8 +34,8 @@ const answer = (run: { projectId: string; agentId: string }, question: string, p
   press(run.projectId, '@openagt/ask', 'answer', { agentId: run.agentId, question, picked })
 
 /** The Stop button, and a message sent from the page's box: sessions' own server part. */
-const stop = (projectId: string, agentId: string): Promise<Done> => press(projectId, '@openagt/sessions', 'stop', { agentId })
-const message = (projectId: string, text: string, agentId?: string): Promise<Done> => press(projectId, '@openagt/sessions', 'message', { agentId, text })
+const stop = (projectId: string, agentId: string): Promise<Done> => press(projectId, '@openagt/sessions-ui', 'stop', { agentId })
+const message = (projectId: string, text: string, agentId?: string): Promise<Done> => press(projectId, '@openagt/sessions-ui', 'message', { agentId, text })
 
 /** A project with one run in a checkout of its own, and its record unless `record` is false. Returns its ids and the two candidate inbox paths. */
 async function projectWithWorktreeAgent(
