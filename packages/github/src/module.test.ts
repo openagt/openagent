@@ -154,6 +154,36 @@ test('a run sent one task after another keeps the request it opened on each bran
   assert.deepEqual([await readRequest(run, STARTED, one), asked], [{ pr: PR_14 }, []])
 })
 
+test('git work outside a run reaches a repository on GitHub as the account runs use, and no repository elsewhere', async () => {
+  const access = { env: { GH_TOKEN: 'token' } }
+  const git = githubModule({ reach: async () => access })['git-branches'].accounts?.git
+  assert.ok(git)
+  assert.deepEqual(await git('https://github.com/me/shop.git'), access)
+  assert.deepEqual(await git('git@github.com:me/shop.git'), access)
+  assert.equal(await git('https://gitlab.com/me/shop.git'), undefined)
+  assert.equal(await githubModule({ reach: async () => undefined })['git-branches'].accounts?.git?.('https://github.com/me/shop.git'), undefined)
+})
+
+test("outside a run, whether a run could work as an account is asked in a project on GitHub, and in a session with no project in the person's home folder; a project elsewhere is not github's", async () => {
+  const asked: string[] = []
+  const runAs = githubModule({
+    onGithub: async dir => dir === SHOP.dir,
+    runAs: async (dir, login) => (asked.push(`${dir} ${login ?? 'runs'}`), login === 'stranger' ? { ok: false, error: 'OpenAgent has no account stranger' } : { ok: true, login: login ?? 'octo-agent', env: { GH_TOKEN: 'token' } }),
+  })['git-branches'].accounts?.runAs
+  assert.ok(runAs)
+  assert.deepEqual(await runAs(SHOP.dir), { ok: true, login: 'octo-agent', env: { GH_TOKEN: 'token' } })
+  assert.deepEqual(await runAs(undefined, 'stranger'), { ok: false, error: 'OpenAgent has no account stranger' })
+  assert.equal(await runAs('/projects/elsewhere', 'octo-agent'), undefined)
+  assert.deepEqual(asked, [`${SHOP.dir} runs`, `${homedir()} stranger`])
+})
+
+test('the people behind commit emails are asked of GitHub for a project on GitHub alone', async () => {
+  const people = githubModule({ onGithub: async dir => dir === SHOP.dir, people: async (_dir, emails) => emails.map(email => ({ email, login: 'rom' })) })['git-branches'].accounts?.people
+  assert.ok(people)
+  assert.deepEqual(await people(SHOP.dir, ['rom@y.dev']), [{ email: 'rom@y.dev', login: 'rom' }])
+  assert.equal(await people('/projects/elsewhere', ['rom@y.dev']), undefined)
+})
+
 test("the requests of the run's copies of other repositories are read back off the branch each is on, and kept beside the project's with the ones recorded before", async () => {
   const { execFileSync } = await import('node:child_process')
   const { mkdtemp, mkdir, rm } = await import('node:fs/promises')

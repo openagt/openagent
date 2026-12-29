@@ -5,7 +5,7 @@ import { mkdtemp, rm, writeFile, unlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, test } from 'node:test'
-import { standInAccounts } from '@openagt/github/testing'
+import type { GitBranchesPlugin } from '@openagt/git-branches/plugin'
 import type { RunSummary } from '@openagt/sessions'
 import type { RpcHost } from '@openagt/ui/rpc'
 import { fakePlugins, memorySettings } from '@openagt/plugins/testing'
@@ -42,14 +42,18 @@ type Pr = { number: number; mergeCommit?: string } & Record<string, unknown>
 
 /** The host for a run with no checkout, the given record, and the given pull requests on its branch. */
 function deps(agent: Said, prs: { value?: Pr[]; pending?: boolean } = {}): RpcHost {
-  standInAccounts({
-    mergeCommit: async (_dir, _branch, number) => {
-      if (prs.pending && prs.value === undefined) return { pending: true }
-      const pr = prs.value?.find(pr => pr.number === number)
-      return pr?.mergeCommit ? { pending: false, commit: pr.mergeCommit } : { pending: false }
-    },
+  return rpcHost({
+    settings: SETTINGS,
+    root,
+    runs: async () => [run(agent)],
+    plugins: fakePlugins<GitBranchesPlugin>({ 'git-branches': { accounts: {
+      mergeCommit: async (_dir, _branch, number) => {
+        if (prs.pending && prs.value === undefined) return { pending: true }
+        const pr = prs.value?.find(pr => pr.number === number)
+        return pr?.mergeCommit ? { pending: false, commit: pr.mergeCommit } : { pending: false }
+      },
+    } } }),
   })
-  return rpcHost({ settings: SETTINGS, root, runs: async () => [run(agent)] })
 }
 
 /** Where the run with no checkout that `host` describes has its files. */

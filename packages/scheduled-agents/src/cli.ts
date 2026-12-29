@@ -189,7 +189,7 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner, () => Promise<Handed>]
     if (values.when === undefined || !values.when.trim()) throw new UsageError('try needs --when, the shell line to run')
     const repo = await project(io.cwd, git)
     const { plugins } = await handed()
-    return { ok: true, ...(await tryCheck(repo, values.when.trim(), new Date(), checkAsRuns(await readSchedule(repo, plugins)))) }
+    return { ok: true, ...(await tryCheck(repo, values.when.trim(), new Date(), checkAsRuns(plugins, await readSchedule(repo, plugins)))) }
   },
 
   async 'write-line'(args, io, git, handed) {

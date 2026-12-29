@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { RpcComputerHost } from '@openagt/ui/rpc'
 import { computerRpcHost } from '@openagt/ui/testing'
-import { standInAccounts } from '@openagt/github/testing'
+import { fakePlugins } from '@openagt/plugins/testing'
 import { changeSafety, readSafety } from './safety.js'
 import { ghLogout, remove, resize, setSafeMode, setUp, start, stop, warnings, withLogouts } from './server.js'
 
@@ -24,8 +24,7 @@ test("with Safe Mode off, the red bar's read asks for no account and says the VM
   changeSafety({ safeMode: false, vm: 'on' })
   let asked = 0
   // Refused at the accounts, the first thing asked for: no look goes on to this computer's own logins.
-  standInAccounts({ logins: async () => (asked++, Promise.reject(new Error('refused'))) })
-  const host = computerRpcHost()
+  const host = computerRpcHost({ plugins: { ...fakePlugins(), on: async () => (asked++, Promise.reject(new Error('refused'))) } })
   const bar = await warnings(host, {})
   assert.deepEqual([bar.items.map(item => item.id), bar.whole, asked], [['outside-vm'], true, 0])
   const page = await warnings(host, { page: true })

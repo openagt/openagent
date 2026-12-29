@@ -1,12 +1,16 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { after, beforeEach, test } from 'node:test'
 import assert from 'node:assert/strict'
+import type { GitAccounts } from '@openagt/git-branches/plugin'
 import { changeSafety } from './safety.js'
 import { readReach } from './reach.js'
 import { OWN_FOUND_MS, REACH_MS, githubWarnings, outsideVm, type WarningsDeps } from './warnings.js'
 
-/** OpenAgent's GitHub logins. */
-const with_ = (...logins: string[]): Pick<WarningsDeps, 'logins'> => ({ logins: async () => logins })
+/** What the modules give: OpenAgent's accounts, as `logins` says them in these tests. */
+const accounts = {} as GitAccounts
+
+/** OpenAgent's GitHub logins, as the modules say them. */
+const with_ = (...logins: string[]): Pick<WarningsDeps, 'logins'> => ({ logins: async given => (assert.equal(given, accounts), logins) })
 
 const nothing: WarningsDeps = { logins: async () => [], own: async () => [], browsers: () => [], reach: async () => [], now: () => 0 }
 
@@ -16,10 +20,10 @@ after(() => changeSafety({ safeMode: false }))
 test('with Safe Mode off, nothing is looked at for the red bar, and all of it for Settings › Safe', async () => {
   changeSafety({ safeMode: false })
   const looked = githubWarnings({ ...nothing, ...with_('ann-agent'), own: async () => [{ place: 'gh', login: 'ann' }], browsers: () => ['Chrome'] })
-  assert.deepEqual((await looked({ page: true })).map(warning => warning.id), ['gh:ann', 'browser:Chrome'])
-  assert.deepEqual(await looked({}), [], 'nor is what was found for Settings › Safe said')
+  assert.deepEqual((await looked({ page: true }, accounts)).map(warning => warning.id), ['gh:ann', 'browser:Chrome'])
+  assert.deepEqual(await looked({}, accounts), [], 'nor is what was found for Settings › Safe said')
   const warnings = githubWarnings({ ...nothing, ...with_('ann'), own: async () => assert.fail('looked'), browsers: () => assert.fail('looked') })
-  assert.deepEqual(await warnings({}), [])
+  assert.deepEqual(await warnings({}, accounts), [])
 })
 
 test("the person's own accounts are critical, with how to end each, and so is an account of OpenAgent's not named for agents; what an agent's account was given and a browser are not", async () => {
@@ -38,7 +42,7 @@ test("the person's own accounts are critical, with how to end each, and so is an
           ]
         : [],
   })
-  const said = await warnings({})
+  const said = await warnings({}, accounts)
   assert.deepEqual(
     said.map(({ id, critical, words }) => [id, critical === true, words]),
     [
@@ -70,7 +74,7 @@ test('a look is kept, and "Check again" looks now, SSH too; with a login found, 
   const asked: boolean[] = []
   let reads = 0
   const warnings = githubWarnings({ ...nothing, ...with_('ann-agent'), now: () => now, own: async ssh => (asked.push(ssh), found ? [{ place: 'gh', login: 'ann' }] : []), reach: async () => (reads++, []) })
-  const ids = async (again?: true) => (await warnings(again ? { again } : {})).map(warning => warning.id)
+  const ids = async (again?: true) => (await warnings(again ? { again } : {}, accounts)).map(warning => warning.id)
   assert.deepEqual(await ids(), ['gh:ann'])
   assert.deepEqual(await ids(), ['gh:ann'])
   assert.deepEqual(asked, [false], 'kept')
@@ -89,7 +93,7 @@ test('a look is kept, and "Check again" looks now, SSH too; with a login found, 
 })
 
 test('an account GitHub does not answer for is said, and takes no other warning away', async () => {
-  const said = await githubWarnings({ ...nothing, ...with_('ann-agent'), own: async () => [{ place: 'git' }], reach: async () => Promise.reject(new Error('HTTP 401')) })({})
+  const said = await githubWarnings({ ...nothing, ...with_('ann-agent'), own: async () => [{ place: 'git' }], reach: async () => Promise.reject(new Error('HTTP 401')) })({}, accounts)
   assert.deepEqual(said.map(warning => warning.words), ['Agents can use your GitHub account: git keeps its login on this computer.', "GitHub didn't say what @ann-agent can access."])
 })
 
@@ -117,8 +121,8 @@ test("on a computer whose VM is on, every page says that agents run here aren't 
 test("once `gh` is logged out of a login here, its warning goes at once, with no new look; the others stay", async () => {
   let looks = 0
   const warnings = githubWarnings({ ...nothing, own: async () => (looks++, [{ place: 'gh', login: 'ann' }, { place: 'gh', login: 'ann-work' }, { place: 'ssh', login: 'ann' }]) })
-  assert.deepEqual((await warnings({})).map(warning => warning.id), ['gh:ann', 'gh:ann-work', 'ssh:ann'])
+  assert.deepEqual((await warnings({}, accounts)).map(warning => warning.id), ['gh:ann', 'gh:ann-work', 'ssh:ann'])
   warnings.loggedOut('Ann')
-  assert.deepEqual((await warnings({})).map(warning => warning.id), ['gh:ann-work', 'ssh:ann'])
+  assert.deepEqual((await warnings({}, accounts)).map(warning => warning.id), ['gh:ann-work', 'ssh:ann'])
   assert.equal(looks, 1)
 })

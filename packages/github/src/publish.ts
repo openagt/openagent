@@ -1,13 +1,13 @@
 import { pushedHead } from './pulls.js'
 import { forgetAddressTips, pushBranchByName, pushRefusalLine, type PushOutcome } from '@openagt/git-branches'
-import type { PushedAs } from './git-accounts.js'
+import type { PushedAs } from '@openagt/git-branches/plugin'
 import type { GitRunner } from '@openagt/git'
 import { cliAnswer } from './host-accounts.js'
 import { needsWorkflowScope, type PushTarget } from './fork.js'
 import { pushFork } from './home.js'
 
 // A branch a person's press pushes (#2481): Open PR, Update PR, and git-branches' Publish branch
-// through `GitAccounts.push`. All go the one way: as the account, to the project where it
+// through `AccountAccess.push`. All go the one way: as the account, to the project where it
 // may write there, else to its fork, made or brought up to the project first, as `github fork`
 // does; with the same refusal lines. Without it, a press from the project's folder, or from a
 // checkout whose shared push address another account set, pushed to where it is refused.

@@ -147,7 +147,7 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
     // a scheduler asks the same before it marks, and a resumed run's agent already ran once here.
     if (values.resume === undefined && values.id === undefined) {
       // The session's account, or its profile's: an account this computer cannot use stops the run here, naming it.
-      const login = gitAccount ?? (await profileLoginFor(repo, await runProfile(profile, plugins.settings, io.stderr)))
+      const login = gitAccount ?? (await profileLoginFor(plugins, repo, await runProfile(profile, plugins.settings, io.stderr)))
       const ready = await readyToRun(plugins, repo, driver, login !== undefined ? { login } : {})
       if (ready.problems.length > 0) throw new Refused({ ok: false, reason: 'not-ready', ...ready }, ready.problems.join(' '))
     }

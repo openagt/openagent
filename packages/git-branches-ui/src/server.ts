@@ -6,7 +6,7 @@ import { isRunId, type RunSummary } from '@openagt/sessions'
 import { act, read, type RpcHost } from '@openagt/ui/rpc'
 import { readGitStatus } from './git-status.js'
 import { branchesOnOrigin } from './origin-branches.js'
-import { gitAccounts } from '@openagt/github'
+import { gitAccountsOf } from '@openagt/git-branches/plugin'
 
 // git-branches' server part (`@openagt/ui/rpc`): what its places in the dashboard read and do.
 // The project's row above a run's message box reads where the run works (`worktree`) while it
@@ -16,7 +16,7 @@ import { gitAccounts } from '@openagt/github'
 // The session's menu offers Remove worktree for a checkout the run kept. The row above the box
 // says, and in the launcher picks, the branch a run starts from; and a project's folder behind its
 // remote is brought up. Every talk with a remote goes as an account of OpenAgent's
-// (`gitAccounts`), never the person's own login.
+// (`gitAccountsOf`), never the person's own login.
 
 
 /** What a press answered: done, with what it did in a few words, or why not, in words for the person. */
@@ -127,19 +127,19 @@ export const committing = read(async (host: RpcHost, { agentId }: { agentId: str
 
 /**
  * Publish the run's branch, or a copy's: pushed to origin under the clean rule (what is pushed is
- * what is committed), as an account of OpenAgent's. A branch only origin has is already there. For
- * an origin on GitHub, it goes where the account pushes (`GitAccounts.push`), as Open PR does: an account that cannot write to the project pushes to its fork.
+ * what is committed), as an account of OpenAgent's. A branch only origin has is already there. The
+ * module answering for origin's git host pushes it where its account pushes (`AccountAccess.push`), as its own Open PR does: an account that cannot write to the project pushes to its fork.
  */
 export const push = act(async (host: RpcHost, { agentId, repo }: { agentId: string; repo?: string }): Promise<Pressed> => {
   const ended = await endedRun(host, agentId)
   if ('refused' in ended) return ended.refused
   const at = await workAt(host.root, agentId, ended.run, repo)
   if (at?.branch === undefined) return { ok: false, error: 'This session recorded no branch to push.' }
-  const git = await originGit(at.cwd, gitAccounts.git)
+  const git = await originGit(at.cwd, gitAccountsOf(host.plugins).git)
   if (!git) return { ok: false, error: 'OpenAgent has no account to push this branch as: add one in Settings › Accounts.' }
   const act = repo !== undefined ? `${repo}'s branch pushed` : 'Branch pushed'
-  const onGithub = await gitAccounts.push(at.cwd, at.branch)
-  if (onGithub !== undefined) return noted(host, agentId, act, onGithub.ok ? { ok: true, said: onGithub.fork !== undefined ? `Pushed to ${onGithub.fork}.` : 'Pushed.' } : { ok: false, error: `Could not push the branch: ${onGithub.error}` })
+  const byHost = await gitAccountsOf(host.plugins).push(at.cwd, at.branch)
+  if (byHost !== undefined) return noted(host, agentId, act, byHost.ok ? { ok: true, said: byHost.fork !== undefined ? `Pushed to ${byHost.fork}.` : 'Pushed.' } : { ok: false, error: `Could not push the branch: ${byHost.error}` })
   const pushed = await pushBranchByName(at.cwd, at.branch, git)
   return noted(host, agentId, act, pushed.ok ? { ok: true, said: 'Pushed.' } : { ok: false, error: `Could not push the branch: ${pushRefusalLine(at.branch, pushed)}` })
 })
@@ -288,7 +288,7 @@ export const startPlaces = read(async (host: RpcHost, _input: object): Promise<S
  * first. `branches` is absent where origin could not be read.
  */
 export const startBranches = read(async (host: RpcHost, _input: object): Promise<{ branches?: string[]; local?: string[] }> => {
-  const git = await originGit(host.root, gitAccounts.git)
+  const git = await originGit(host.root, gitAccountsOf(host.plugins).git)
   const [listed, main, own] = await Promise.all([git ? branchesOnOrigin(host.root, git) : undefined, originDefaultBranch(host.root), localBranches(host.root)])
   const branches = listed?.filter(branch => `origin/${branch}` !== main)
   // The folder's own branches that origin lacks: one never pushed is one to start from too.
@@ -321,7 +321,7 @@ export const repoBranches = read(async (host: RpcHost, { folder }: { folder: str
   const top = await checkoutRoot(folder).catch(() => undefined)
   if (top === undefined || (await realpath(top).catch(() => top)) !== (await realpath(folder).catch(() => folder))) return {}
   const main = (await originDefaultBranch(folder).catch(() => undefined))?.slice('origin/'.length)
-  const git = await originGit(folder, gitAccounts.git)
+  const git = await originGit(folder, gitAccountsOf(host.plugins).git)
   const listed = git ? await branchesOnOrigin(folder, git) : undefined
   return { ...(main !== undefined ? { main } : {}), ...(listed ? { branches: listed.filter(branch => branch !== main) } : {}) }
 })
