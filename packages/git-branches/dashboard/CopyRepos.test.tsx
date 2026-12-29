@@ -9,7 +9,7 @@ import { CopyRepos } from './CopyRepos.js'
 const call = vi.fn(async (_projectId: string, name: string): Promise<ModuleCallResult> =>
   name === 'repos' ? { ok: true, output: [{ name: 'oa-newuser', address: 'github.com/suleimansh/oa-newuser' }, { name: 'notes' }] } : { ok: false, error: `no ${name} here` },
 )
-const host = fakeHost('@openagt/git-branches-ui', { call: call as never })
+const host = fakeHost('@openagt/git-branches', { call: call as never })
 
 afterEach(() => {
   cleanup()

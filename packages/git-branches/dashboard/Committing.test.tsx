@@ -8,7 +8,7 @@ import { Committing } from './Committing.js'
 
 let asked = true
 const call = vi.fn(async (_projectId: string, name: string): Promise<ModuleCallResult> => (name === 'committing' ? { ok: true, output: asked } : { ok: false, error: `no ${name} here` }))
-const host = fakeHost('@openagt/git-branches-ui', { call })
+const host = fakeHost('@openagt/git-branches', { call })
 
 afterEach(() => {
   cleanup()

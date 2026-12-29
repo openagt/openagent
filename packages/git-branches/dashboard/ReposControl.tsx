@@ -24,7 +24,7 @@ import {
 } from '@openagt/ui/module'
 import { SetupLoading, SetupRow, usePickClass, type UiComposerControlProps } from '@openagt/sessions/parts'
 import type { RunOptions } from '@openagt/sessions'
-import { folderName, nameRepos } from '@openagt/git-branches/browser'
+import { folderName, nameRepos } from '../src/repo-names.js'
 import type { SessionRepo } from '@openagt/sessions/folder'
 
 // The repos a session works with, a row of the box's menu (`composer.control` at `context`): each

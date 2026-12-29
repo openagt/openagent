@@ -232,9 +232,6 @@ importers:
       '@openagt/git-branches':
         specifier: workspace:*
         version: link:../git-branches
-      '@openagt/git-branches-ui':
-        specifier: workspace:*
-        version: link:../git-branches-ui
       '@openagt/github':
         specifier: workspace:*
         version: link:../github
@@ -518,38 +515,13 @@ importers:
       '@openagt/sessions':
         specifier: workspace:*
         version: link:../sessions
-    devDependencies:
-      '@openagt/agent-driver':
-        specifier: workspace:*
-        version: link:../agent-driver/core
-      '@types/node':
-        specifier: ^20.0.0
-        version: 20.19.43
-      typescript:
-        specifier: ^7.0.2
-        version: 7.0.2
-
-  packages/git-branches-ui:
-    dependencies:
-      '@openagt/git':
-        specifier: workspace:*
-        version: link:../git
-      '@openagt/git-branches':
-        specifier: workspace:*
-        version: link:../git-branches
-      '@openagt/local-data':
-        specifier: workspace:*
-        version: link:../local-data
-      '@openagt/plugins':
-        specifier: workspace:*
-        version: link:../plugins
-      '@openagt/sessions':
-        specifier: workspace:*
-        version: link:../sessions
       '@openagt/ui':
         specifier: workspace:*
         version: link:../ui
     devDependencies:
+      '@openagt/agent-driver':
+        specifier: workspace:*
+        version: link:../agent-driver/core
       '@tailwindcss/vite':
         specifier: ^4.0.0
         version: 4.3.2(vite@8.1.4(@types/node@20.19.43)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.22.4)(yaml@2.9.0))

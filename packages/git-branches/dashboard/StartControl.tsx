@@ -35,10 +35,10 @@ import {
   type ProjectSummary,
 } from '@openagt/ui/module'
 import { SetupLoading, SetupRow, SetupSaid, usePickClass, type UiComposerControlProps } from '@openagt/sessions/parts'
-import type { StartFrom } from '@openagt/git-branches'
+import type { StartFrom } from '../src/start-from.js'
 import { server, type StartPlaces } from './calls.js'
 import { reposIn, withRepos } from './ReposControl.js'
-import { folderName } from '@openagt/git-branches/browser'
+import { folderName } from '../src/repo-names.js'
 
 // The branch a run starts from, a row of the box's menu (`composer.control` at `context`), after
 // the session's repos. With repos copied into the session's folder it is

@@ -157,12 +157,12 @@ test('a waiting run’s kept checkout can be removed by hand (#737)', async () =
     await world.waitRecorded(project, agentId)
     // git-branches' read of the checkout a run kept: what offers Remove worktree.
     const kept = async () => {
-      const read = await rpc.callModule(project.id, '@openagt/git-branches-ui', 'checkout', { agentId })
+      const read = await rpc.callModule(project.id, '@openagt/git-branches', 'checkout', { agentId })
       return read.ok && (read.output as { kept: boolean }).kept
     }
     await waitFor(async () => ((await kept()) ? true : undefined), 'the kept checkout to be offered removing')
     // git-branches' Remove worktree, in the session's menu.
-    const removed = await rpc.callModule(project.id, '@openagt/git-branches-ui', 'removeCheckout', { agentId })
+    const removed = await rpc.callModule(project.id, '@openagt/git-branches', 'removeCheckout', { agentId })
     assert.equal(removed.ok && (removed.output as { ok: boolean }).ok, true, `remove failed: ${JSON.stringify(removed)}`)
     assert.equal(await kept(), false)
     assert.ok((await world.agents(project)).some(r => r.id === agentId && r.status === 'waiting'), 'the run\'s row survives, still waiting')

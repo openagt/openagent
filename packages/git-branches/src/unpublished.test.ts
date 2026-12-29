@@ -2,7 +2,7 @@ import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import type { RunSummary } from '@openagt/sessions'
-import type { BranchAhead } from '@openagt/git-branches'
+import type { BranchAhead } from './branch-ahead.js'
 import { unpublishedItems, unpublishedRuns, withCopies, type AheadOf, type CopyWork } from './unpublished.js'
 
 // #860: a finished run whose work never left this machine, as what waits on the person says it.

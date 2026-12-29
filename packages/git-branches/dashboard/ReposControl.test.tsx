@@ -5,7 +5,7 @@ import type { RunOptions } from '@openagt/sessions'
 import { forgetRemembered, useModuleHost } from '@openagt/ui/module'
 import { fakeHost, hoverTooltip, mountedOf, openMenu, renderWithHost } from '@openagt/ui/module/testing'
 import { loadingLines } from '@openagt/sessions/parts/testing'
-import { folderName } from '@openagt/git-branches/browser'
+import { folderName } from '../src/repo-names.js'
 import { repoGroups, ReposControl, ReposMenu, reposLabel, reposSaid, withRepos } from './ReposControl.js'
 
 // The repos a session works with, under the message box (`composer.control` at `context`): the
@@ -36,7 +36,7 @@ const THIS_COMPUTER = mountedOf({
     ],
   },
 })
-const render = (ui: ReactElement) => renderWithHost(ui, fakeHost('@openagt/git-branches-ui'), THIS_COMPUTER)
+const render = (ui: ReactElement) => renderWithHost(ui, fakeHost('@openagt/git-branches'), THIS_COMPUTER)
 
 afterEach(() => {
   cleanup()
@@ -266,7 +266,7 @@ describe('repos only on GitHub', () => {
   test("GitHub's repos follow, under its heading, as the launcher lists them: one here or a project's left out; ticked, it is made a project first, then its folder is copied", async () => {
     const onChange = vi.fn()
     const shop = { id: 'shop-1', path: '/home/me/work/shop', addedAt: '2026-01-01T00:00:00.000Z', name: 'shop', remote: 'github.com/me/shop' }
-    renderWithHost(<ReposMenu picked={[{ from: '/home/me/notes', name: 'notes' }]} projects={[shop]} busy={false} onChange={onChange} />, fakeHost('@openagt/git-branches-ui'), withGitHub())
+    renderWithHost(<ReposMenu picked={[{ from: '/home/me/notes', name: 'notes' }]} projects={[shop]} busy={false} onChange={onChange} />, fakeHost('@openagt/git-branches'), withGitHub())
     await openMenu(context())
     const away = await screen.findByRole('option', { name: /recipe-box/ })
     expect(screen.getByText('On GitHub')).toBeTruthy()

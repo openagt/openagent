@@ -50,7 +50,6 @@
     "@openagt/discord": "workspace:*",
     "@openagt/discover": "workspace:*",
     "@openagt/git-branches": "workspace:*",
-    "@openagt/git-branches-ui": "workspace:*",
     "@openagt/github": "workspace:*",
     "@openagt/github-auto-reply": "workspace:*",
     "@openagt/install": "workspace:*",

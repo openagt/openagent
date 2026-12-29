@@ -21,7 +21,7 @@ describe("a session's Activity panel", () => {
   test('its Environment, as Claude Code\'s: where it runs, the project as its repository names it, the copied repos the modules list, then the branch', () => {
     const Copies = () => <p>suleimansh/oa-newuser</p>
     render(
-      <ModulesContext.Provider value={mountedOf({ views: { 'chat.part': [{ place: 'chat.part', at: 'environment', id: 'copies', View: Copies, package: '@openagt/git-branches-ui', projects: ['p1'] }] } })}>
+      <ModulesContext.Provider value={mountedOf({ views: { 'chat.part': [{ place: 'chat.part', at: 'environment', id: 'copies', View: Copies, package: '@openagt/git-branches', projects: ['p1'] }] } })}>
         <ActivityPanel {...base} project={{ name: 'test-project', address: 'github.com/suleimansh/test-project' }} branch="agent-2026-11-24T15-37-40-716Z" />
       </ModulesContext.Provider>,
     )
@@ -114,7 +114,7 @@ describe("a session's Activity panel", () => {
   test("its Changes hold the modules' rows, told the session's work", () => {
     const Row = (props: UiChatPartProps) => <div data-work-row>{`${props.projectId} ${props.agentId} ${props.ended}`}</div>
     render(
-      <ModulesContext.Provider value={mountedOf({ views: { 'chat.part': [{ place: 'chat.part', at: 'work', id: 'project', View: Row, package: '@openagt/git-branches-ui', projects: ['p1'] }] } })}>
+      <ModulesContext.Provider value={mountedOf({ views: { 'chat.part': [{ place: 'chat.part', at: 'work', id: 'project', View: Row, package: '@openagt/git-branches', projects: ['p1'] }] } })}>
         <ActivityPanel {...base} />
       </ModulesContext.Provider>,
     )

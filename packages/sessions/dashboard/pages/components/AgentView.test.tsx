@@ -96,7 +96,7 @@ const view = (over: Partial<Parameters<typeof AgentView>[0]> = {}) => (
 const Work = ({ agentId, working, ended, saving, projectName, pr }: UiChatPartProps) => (
   <div data-testid="work-row" data-agent={agentId} data-working={String(working)} data-ended={String(ended)} data-saving={String(saving)} data-project={projectName ?? ''} data-pr={pr ? `${pr.number} ${pr.state ?? ''} ${pr.title ?? ''}` : ''} />
 )
-const WORK: MountedView<'chat.part'> = { place: 'chat.part', at: 'work', id: 'project', View: Work, package: '@openagt/git-branches-ui', projects: ['p1'] }
+const WORK: MountedView<'chat.part'> = { place: 'chat.part', at: 'work', id: 'project', View: Work, package: '@openagt/git-branches', projects: ['p1'] }
 const withWork = (ui: ReactNode) => <ModulesContext.Provider value={mountedOf({ views: { 'chat.part': [WORK] } })}>{ui}</ModulesContext.Provider>
 /** The row the module drew in the Activity panel's Changes (the line above the box draws the same rows). */
 const row = () => within(screen.getByRole('region', { name: 'Changes' })).getByTestId('work-row').dataset

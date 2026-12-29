@@ -1,16 +1,17 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
+import { addWorktree } from './worktree.js'
 import { test } from 'node:test'
 import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { addSessionRepos, addWorktree } from '@openagt/git-branches'
+import { addSessionRepos } from './session-folder.js'
 import { nodeGitRunner, isWorktreeRoot } from '@openagt/git'
 import type { ProjectRef } from '@openagt/plugins'
 import type { RunSummary } from '@openagt/sessions'
 import { pluginsWithSessions } from '@openagt/sessions/testing'
 import { fakeApp } from '@openagt/ui/testing'
-import { gitBranchesUiModule } from './module.js'
+import { inDashboard } from './in-dashboard.js'
 
 // What the module says needs the person of the work its sessions left, on real repositories.
 
@@ -40,7 +41,7 @@ test("a finished run's work left on this machine is what waits on the person: it
     await git(['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'cart'], p.dir)
     await git(['checkout', '-q', 'main'], p.dir)
     const done: RunSummary = { id: 'run1', status: 'done', startedAt: '2026-07-16T00:00:00Z', endedAt: '2026-07-16T01:00:00Z', prompt: 'add the cart', branch: 'agent-run1' }
-    const attention = gitBranchesUiModule({ git }).ui.attention!
+    const attention = inDashboard(git).attention!
     const items = await attention({ project: p }, fakeApp({ plugins: pluginsWithSessions({ list: async project => (project?.id === p.id ? [done] : []) }) }))
     assert.deepEqual(
       items.filter(item => item.kind === 'waiting').map(item => [item.id, item.words, item.detail, item.run]),
@@ -69,7 +70,7 @@ test("a session with no project whose copy of a project holds a commit never pus
     await git(['add', '-A'], copy)
     await git(['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'date'], copy)
     const done: RunSummary = { id: 'run7', status: 'done', startedAt: '2026-12-02T20:31:36Z', endedAt: '2026-12-02T20:33:00Z', prompt: 'add the date', options: { 'git-branches': { repos: added.repos } } }
-    const attention = gitBranchesUiModule({ git }).ui.attention!
+    const attention = inDashboard(git).attention!
     const items = await attention({}, fakeApp({ plugins: pluginsWithSessions({ list: async project => (project === undefined ? [done] : []) }) }))
     assert.deepEqual(
       items.filter(item => item.kind === 'waiting').map(item => [item.id, item.words, item.detail, item.run]),
@@ -87,7 +88,7 @@ test("a session with no project whose copy of a project holds a commit never pus
 test("a project removed with its files loses the agents' checkouts; removed without them, it keeps them", async () => {
   const p = await project()
   try {
-    const { projectRemoved } = gitBranchesUiModule({ git }).ui.lifecycle!
+    const { projectRemoved } = inDashboard(git).lifecycle!
     const { path } = await addWorktree(p.dir, { branch: 'agent-run1', agentId: 'run1' }, git)
     assert.equal(await projectRemoved!(p, fakeApp(), { files: false }), undefined)
     assert.equal(await isWorktreeRoot(path, git), true)

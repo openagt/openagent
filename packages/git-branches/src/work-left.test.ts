@@ -9,8 +9,8 @@ import type { ProjectRef } from '@openagt/plugins'
 import type { RunSummary } from '@openagt/sessions'
 import { pluginsWithSessions } from '@openagt/sessions/testing'
 import { fakeApp } from '@openagt/ui/testing'
-import { createCheckout } from '@openagt/git-branches'
-import { gitBranchesUiModule } from './module.js'
+import { createCheckout } from './checkout.js'
+import { inDashboard } from './in-dashboard.js'
 
 // What the runs left on this machine (`ui.attention`), read again only once the runs or their
 // repositories changed: every list of what waits asks it every few seconds.
@@ -50,7 +50,7 @@ test("what the runs left is read once while neither the runs nor the repository 
     }
     const done: RunSummary = { id: 'run1', status: 'done', startedAt: '2026-07-16T00:00:00Z', endedAt: '2026-07-16T01:00:00Z', prompt: 'add the cart', branch: 'agent-run1' }
     let runs = [done]
-    const attention = gitBranchesUiModule({ git: countedGit }).ui.attention!
+    const attention = inDashboard(countedGit).attention!
     const app = fakeApp({ plugins: pluginsWithSessions({ list: async () => runs }) })
     const waiting = async () => (await attention({ project }, app)).filter(item => item.kind === 'waiting').map(item => [item.id, item.detail])
 
@@ -90,7 +90,7 @@ test("once a minute old with nothing changed, what the runs left is answered as 
       return git(args, cwd)
     }
     const done: RunSummary = { id: 'run1', status: 'done', startedAt: '2026-07-16T00:00:00Z', endedAt: '2026-07-16T01:00:00Z', prompt: 'add the cart', branch: 'agent-run1' }
-    const attention = gitBranchesUiModule({ git: countedGit }).ui.attention!
+    const attention = inDashboard(countedGit).attention!
     const app = fakeApp({ plugins: pluginsWithSessions({ list: async () => [done] }) })
     const waiting = async () => (await attention({ project }, app)).filter(item => item.kind === 'waiting').map(item => item.id)
     assert.deepEqual(await waiting(), ['unpushed:run1'])
@@ -128,7 +128,7 @@ test("what a finished run's checkout left uncommitted is asked of git once while
     }
     const run2: RunSummary = { id: 'run2', status: 'done', startedAt: '2026-07-16T00:00:00Z', endedAt: '2026-07-16T01:00:00Z', prompt: 'look at the cart', branch: 'agent-run2' }
     let runs: RunSummary[] = [run2, { ...run2, id: 'run3', branch: 'agent-run3' }]
-    const attention = gitBranchesUiModule({ git: countedGit }).ui.attention!
+    const attention = inDashboard(countedGit).attention!
     const app = fakeApp({ plugins: pluginsWithSessions({ list: async () => runs }) })
     const uncommitted = async () => (await attention({ project }, app)).filter(item => item.kind === 'waiting' && item.id?.startsWith('uncommitted:')).map(item => item.id)
     const askedSince = () => asked.splice(0).length

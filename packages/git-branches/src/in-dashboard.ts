@@ -1,8 +1,14 @@
 import { basename, join } from 'node:path'
+import { START_FROM } from './start-from.js'
+import { readHandoff, sessionCopies, workAt } from './handoff.js'
+import { originGit } from './origin-git.js'
+import { syncProjectFolder } from './folder-behind.js'
+import { cleanupCheckouts } from './cleanup.js'
+import { checkoutStamp } from './branch-state.js'
 import { agentIdFromWorktreeDir, worktreeDirEntries, sessionFolder } from '@openagt/sessions/folder'
-import { readBranchesAhead, uncommittedNow, checkoutStamp, cleanupCheckouts, syncProjectFolder, originGit, readHandoff, sessionCopies, workAt, START_FROM } from '@openagt/git-branches'
+import { readBranchesAhead, uncommittedNow } from './branch-ahead.js'
 import { nodeGitRunner, repositoryStamp, type GitRunner } from '@openagt/git'
-import { defineModule, type ModuleDefinition, type ProjectRef } from '@openagt/plugins'
+import type { ProjectRef } from '@openagt/plugins'
 import { sessionsOf, runName, type RunOptions, type RunSummary } from '@openagt/sessions'
 import { sessionsHome } from '@openagt/local-data'
 import type { AppContext, AttentionArgs, AttentionItem, UiPlugin } from '@openagt/ui/plugin'
@@ -12,30 +18,18 @@ import { unpublishedItems, unpublishedRuns, withCopies, type CopyWork, type Unpu
 import { keptRead, type Kept } from './kept-read.js'
 
 /**
- * git-branches-ui, the module (#2394): the agents' checkouts of a project taken back as it is removed
+ * git-branches' part of the dashboard: the agents' checkouts of a project taken back as it is removed
  * with its files (`cleanupCheckouts`); and what needs the person (`ui.attention`): a run's work left
  * uncommitted or never pushed, a project's folder behind its remote, and a branch picked to start
- * from that origin no longer has. What a run does with git is `@openagt/git-branches`', which sessions calls.
+ * from that origin no longer has. `git`, for a test.
  */
-
-/** What the module works with; the real one when absent. */
-export interface GitBranchesUiDeps {
-  git?: GitRunner
+export function inDashboard(git: GitRunner = nodeGitRunner()): UiPlugin['ui'] {
+  return {
+    attention: (args, app) => attention(args, app, git),
+    // A project taken off the list with its files: the agents' checkouts go, under the reclaim rule.
+    lifecycle: { projectRemoved: (project, _app, { files }) => (files ? cleanupCheckouts(project.dir, git) : undefined) },
+  }
 }
-
-export function gitBranchesUiModule(deps: GitBranchesUiDeps = {}): ModuleDefinition & UiPlugin {
-  const git = deps.git ?? nodeGitRunner()
-  return defineModule<UiPlugin>({
-    name: 'git-branches-ui',
-    ui: {
-      attention: (args, app) => attention(args, app, git),
-      // A project taken off the list with its files: the agents' checkouts go, under the reclaim rule.
-      lifecycle: { projectRemoved: (project, _app, { files }) => (files ? cleanupCheckouts(project.dir, git) : undefined) },
-    },
-  })
-}
-
-export default gitBranchesUiModule()
 
 /** How long what origin was found to have is kept, per project: the launcher asks what needs the person every few seconds. */
 const ORIGIN_KEPT_MS = 60_000
