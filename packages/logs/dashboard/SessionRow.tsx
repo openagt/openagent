@@ -4,7 +4,6 @@ import {
   ClockedPersonMark,
   MENU_SURFACE_CLASS,
   MENU_TRIGGER_OPEN_CLASS,
-  PR_MARKS,
   PackageLogo,
   PersonMark,
   SchedulerMark,
@@ -17,10 +16,9 @@ import {
   inPlace,
   personName,
   type AgentStatus,
-  type RunPr,
   type WaitingItem,
 } from '@openagt/ui/module'
-import { RevealedTitle, RunMark, agentOf, runState, useAgents, type MenuAt } from '@openagt/sessions-ui/parts'
+import { RevealedTitle, RunMark, agentOf, runState, useAgents, type MenuAt, PR_MARKS, type RunPr } from '@openagt/sessions-ui/parts'
 import { RanOn } from './RanOn.js'
 import { unchanged } from './unchanged.js'
 

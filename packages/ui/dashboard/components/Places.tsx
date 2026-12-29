@@ -1,26 +1,18 @@
-import { Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { ChevronDown, Loader2 } from 'lucide-react'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Loader2 } from 'lucide-react'
 import type { RunOptions } from '@openagt/sessions'
 import type { WorksIn } from '@openagt/git-branches'
-import { Linked } from './Logins.js'
-import type { ActionPlace, ActionPlaces, ModuleHost, OptionPlace, UiActionResult, UiChatPartAt, UiChatPartProps, UiComposerControlProps, UiComposerIn, UiControlSaid, UiOffer, UiPrChecksProps, UiRunProps, ViewPlace, ViewPlaces } from '../module/index.js'
+import type { ActionPlace, ActionPlaces, ModuleHost, OptionPlace, UiActionResult, UiComposerControlProps, UiComposerIn, UiControlSaid, UiOffer, ViewPlace, ViewPlaces } from '../module/index.js'
 import { moduleHost } from '../lib/module-host.js'
 import { DEFAULT_ORDER, useMountedModules, type MountedAction, type MountedOption, type MountedView } from '../lib/use-modules.js'
 import { HostServicesContext, INERT_HOST_SERVICES } from '../lib/host-services.js'
 import { SESSIONS_ID } from '../../src/project-address.js'
 import { ModuleSlot } from './ModulePageView.js'
 import { ConfirmDialog } from './ui/confirm-dialog.js'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from './ui/dropdown-menu.js'
-import { NOTE_CLASS, PrChecksAt, StepsInMenu, WorkRowPlace, type WorkRowPr } from './WorkRow.js'
-import { Button, buttonVariants } from './ui/button.js'
-import { ButtonGroup, ButtonGroupSeparator } from './ui/button-group.js'
-import { DaemonDown } from '../lib/use-daemon-health.js'
-import { cn } from '../lib/utils.js'
-import { prStateOf } from '../lib/pr-marks.js'
+import { DropdownMenuItem } from './ui/dropdown-menu.js'
 
-// How the shell draws the places modules fill that are not pages of their own (#2394): the
-// controls of the message box, the parts of a run's page, and the actions of the hand-off bar
-// and of the menus. Each piece is drawn in its module's slot, with its module's host; a place
+// How the places modules fill that are not pages of their own are drawn (#2394), the shell's and those a
+// package declares: the controls of the message box, and the actions of the menus. Each piece is drawn in its module's slot, with its module's host; a place
 // names no module.
 
 /** What a module brings is on where a place is drawn: in the project `projectId`, in a session with no project ({@link SESSIONS_ID}), or, `undefined`, wherever it is on (a profile's editor, for any project). */
@@ -30,21 +22,24 @@ export function onIn(of: { projects: readonly string[]; sessions?: true; compute
   return projectId === SESSIONS_ID ? of.sessions === true : of.projects.includes(projectId)
 }
 
+/** What fills a place no module fills: one list, so a place drawn again reads the same. */
+const NOTHING: readonly never[] = []
+
 /** The views at `place` on where it is drawn ({@link onIn}), in the place's order. */
 export function useViewsAt<P extends ViewPlace>(place: P, projectId: string | undefined): MountedView<P>[] {
-  const views = useMountedModules().views[place] as MountedView<P>[]
+  const views = (useMountedModules().views[place] ?? NOTHING) as MountedView<P>[]
   return useMemo(() => views.filter(view => onIn(view, projectId)), [views, projectId])
 }
 
 /** The options at `place` on where it is drawn ({@link onIn}), in the place's order, each with its module's host: what a shared menu calls them with. */
 export function useOptionsAt<P extends OptionPlace>(place: P, projectId: string | undefined): { option: MountedOption<P>; host: ModuleHost }[] {
-  const options = useMountedModules().options[place] as MountedOption<P>[]
+  const options = (useMountedModules().options[place] ?? NOTHING) as MountedOption<P>[]
   const services = useContext(HostServicesContext) ?? INERT_HOST_SERVICES
   return useMemo(() => options.filter(option => onIn(option, projectId)).map(option => ({ option, host: moduleHost({ ...services, package: option.package }) })), [options, projectId, services])
 }
 
 /** Each of `views`, in its module's slot, given `props`. */
-function Views<P extends ViewPlace>({ views, props, label }: { views: readonly MountedView<P>[]; props: ViewPlaces[P]['props']; /** Names a piece that failed: "pull request labels". */ label: string }) {
+export function Views<P extends ViewPlace>({ views, props, label }: { views: readonly MountedView<P>[]; props: ViewPlaces[P]['props']; /** Names a piece that failed: "pull request labels". */ label: string }) {
   return (
     <>
       {views.map(view => {
@@ -57,33 +52,6 @@ function Views<P extends ViewPlace>({ views, props, label }: { views: readonly M
       })}
     </>
   )
-}
-
-/** What a part of a run's page that failed is called. */
-const PART_NAMES: Record<UiChatPartAt, string> = {
-  work: "session's work",
-  summary: 'run summary',
-  labels: 'session labels',
-  environment: "session's repos",
-  activity: "session's activity",
-}
-
-/** The modules' parts of the run's page at `at`, in their order: the ones on in the run's project. */
-export function ChatParts({ at, run }: { at: UiChatPartAt; run: UiChatPartProps }) {
-  const views = useViewsAt('chat.part', run.projectId).filter(view => view.at === at)
-  return <Views views={views} props={run} label={PART_NAMES[at]} />
-}
-
-/** The marks of a pull request's checks (`pr.checks`), of the modules on in the run's project. */
-function ChecksMarks(props: UiPrChecksProps) {
-  return <Views views={useViewsAt('pr.checks', props.projectId)} props={props} label="pull request checks" />
-}
-
-/** The run whose Changes rows are drawn inside: each row draws its pull request's checks (`pr.checks`) as the run's, after its number. */
-export function RowsOfRun({ run, children }: { run: UiRunProps; children: ReactNode }) {
-  const { projectId, agentId, working } = run
-  const checksOf = useCallback((pr: WorkRowPr) => <ChecksMarks projectId={projectId} agentId={agentId} working={working} pr={{ ...pr, state: pr.state === undefined ? undefined : prStateOf(pr.state) }} />, [projectId, agentId, working])
-  return <PrChecksAt.Provider value={checksOf}>{children}</PrChecksAt.Provider>
 }
 
 /** The box a message box's controls are drawn for: which box, the options picked there, and how they change. */
@@ -195,7 +163,7 @@ const lastOffered = new Map<string, readonly unknown[]>()
  * back to a session draws its next step at once rather than after the modules answer again.
  */
 export function useOffers<P extends ActionPlace>(place: P, on: ActionPlaces[P] | null, projectId: string | undefined, again: unknown = 0): { offers: Offered<P>[] | null; reask: () => void } {
-  const actions = (useMountedModules().actions[place] as MountedAction<P>[]).filter(action => onIn(action, projectId))
+  const actions = ((useMountedModules().actions[place] ?? NOTHING) as MountedAction<P>[]).filter(action => onIn(action, projectId))
   const services = useContext(HostServicesContext) ?? INERT_HOST_SERVICES
   const [asked, setAsked] = useState(0)
   const onKey = JSON.stringify(on)
@@ -330,199 +298,4 @@ export function useMenuActions<P extends 'chat.menu' | 'project.menu'>(
     )
   })
   return { items, overlay, offered: items.length }
-}
-
-/** How long a press done waits, busy, for the step after it before its button shows what is offered anyway. */
-const SETTLE_MS = 10_000
-
-/**
- * The places that show a repo's next step, by the run and the repo: the Activity panel's row and
- * the card on the message box show the same one, and a press in one changes what the other offers.
- */
-const stepShown = new Map<string, Set<() => void>>()
-
-/**
- * What the last press on a session's bar said, by the session (`<project>\n<run>`): the line above
- * the message box says it where the bar was once the press leaves nothing to press ("Merged into
- * main.", "PR #4 merges when its checks pass."), as the row that said it may be gone.
- */
-const pressSaid = new Map<string, { text: string; error: boolean }>()
-const pressSaidHeard = new Set<() => void>()
-const sessionOf = (projectId: string, agentId: string) => `${projectId}\n${agentId}`
-
-function setPressSaid(session: string, said: { text: string; error: boolean } | undefined): void {
-  if (said === undefined) {
-    if (!pressSaid.delete(session)) return
-  } else pressSaid.set(session, said)
-  for (const heard of pressSaidHeard) heard()
-}
-
-/** What the last press on the session's bar said, until it is taken back (`forget`). */
-export function usePressSaid(projectId: string, agentId: string): { said: { text: string; error: boolean } | undefined; forget: () => void } {
-  const session = sessionOf(projectId, agentId)
-  const said = useSyncExternalStore(
-    useCallback((heard: () => void) => {
-      pressSaidHeard.add(heard)
-      return () => void pressSaidHeard.delete(heard)
-    }, []),
-    () => pressSaid.get(session),
-  )
-  return { said, forget: useCallback(() => setPressSaid(session, undefined), [session]) }
-}
-
-/** The row's press, as Claude Code's Create PR: grey, 24 high, its words at 13px. Busy, it stays focusable. */
-const NEXT_STEP_CLASS = 'h-6 rounded-md bg-foreground/10 text-xs font-normal hover:bg-foreground/15 aria-disabled:pointer-events-none aria-disabled:opacity-50'
-
-/**
- * The next step of an ended run's work, in the bar above its message box (`chat.handoff`): what
- * the modules offer now for the run's checkout, for one of its copies (`repo`), or for one of the
- * pull requests it opened before its last (`pr`, by its number). The words they
- * say beside it first, then the first press; its arrow lists them all, the first too, as Claude
- * Code's Create PR does, a line above the first that loses something; what the last press did
- * is said until the work moves on. In the Activity panel's one-line rows the words beside the press
- * are its hover instead. Asked again when `again` changes (the run's work moved).
- */
-export function HandoffOffers({ projectId, agentId, repo, pr, again }: { projectId: string; agentId: string; repo?: string | undefined; pr?: number | undefined; again?: unknown }) {
-  const on = useMemo(() => ({ projectId, agentId, ...(repo !== undefined ? { repo } : {}), ...(pr !== undefined ? { pr } : {}) }), [projectId, agentId, repo, pr])
-  const { offers, reask } = useOffers('chat.handoff', on, projectId, again)
-  const [said, setSaid] = useState<{ text: string; error: boolean } | null>(null)
-  useEffect(() => setSaid(null), [agentId, repo, pr])
-  // What a press did is said until the work moves on; why it was refused, until the person dismisses it or presses again.
-  useEffect(() => setSaid(was => (was?.error ? was : null)), [again])
-  // Every place showing this repo's step, or this request's, asks again after a press in any of them.
-  const shownAs = `${projectId}\n${agentId}\n${repo ?? ''}\n${pr ?? ''}`
-  useEffect(() => {
-    const places = stepShown.get(shownAs) ?? new Set<() => void>()
-    stepShown.set(shownAs, places)
-    places.add(reask)
-    return () => {
-      places.delete(reask)
-      if (places.size === 0) stepShown.delete(shownAs)
-    }
-  }, [shownAs, reask])
-  // A press done stays busy until the step after it is known: its button never goes back to its old words meanwhile.
-  const [settling, setSettling] = useState<string | null>(null)
-  useEffect(() => setSettling(null), [offers])
-  useEffect(() => {
-    if (settling === null) return
-    const timer = setTimeout(() => setSettling(null), SETTLE_MS)
-    return () => clearTimeout(timer)
-  }, [settling])
-  const { press, pending: running, overlay } = useRunOffer<'chat.handoff'>(on, (offered, result) => {
-    const said = result.ok ? (result.said !== undefined ? { text: result.said, error: false } : null) : { text: result.error, error: true }
-    setSaid(said)
-    setPressSaid(sessionOf(projectId, agentId), said ?? undefined)
-    setSettling(offered.key)
-    for (const again of stepShown.get(shownAs) ?? []) again()
-  })
-  const pending = running ?? settling
-  const down = useContext(DaemonDown)
-  const place = useContext(WorkRowPlace)
-  const inPanel = place === 'activity'
-  const offered = offers ?? []
-  const notes = offered.filter(each => each.offer.note !== undefined)
-  const [first, ...more] = offered.filter(each => !each.offer.noteOnly)
-  // In the panel, what the bar says beside the press is its hover, after its own.
-  const hover = [first?.offer.title, ...(inPanel ? notes.map(each => each.offer.note) : [])].filter(Boolean).join('\n') || undefined
-  const labelOf = (each: Offered<'chat.handoff'>) => (pending === each.key && each.action.busyLabel ? each.action.busyLabel : (each.offer.label ?? each.action.label))
-  // Busy on a choice under the arrow, the button says that choice's work: "Closing PR…".
-  const busy = pending !== null ? offered.find(each => each.key === pending) : undefined
-  const step = { disabled: down, 'aria-disabled': pending !== null || undefined }
-  // On a row whose steps are its menu (`StepsInMenu`): no press, its chevron alone, whose menu lists them, the next one first.
-  const inMenu = useContext(StepsInMenu) && inPanel
-  const firstPress = first && !inMenu && (
-    <Button
-      size="sm"
-      variant="ghost"
-      className={cn(NEXT_STEP_CLASS, 'min-w-18 justify-center px-3', first.offer.danger && 'text-danger', first.offer.disabled && 'cursor-not-allowed aria-disabled:pointer-events-auto hover:bg-foreground/10')}
-      data-next-step
-      {...step}
-      {...(first.offer.disabled ? { 'aria-disabled': true } : {})}
-      {...(hover !== undefined ? { title: hover } : {})}
-      onClick={() => !first.offer.disabled && press(first)}
-    >
-      {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />}
-      {busy?.action.busyLabel ?? labelOf(first)}
-    </Button>
-  )
-  const choices = first ? [first, ...more] : []
-  const menu = (trigger: ReactNode) => (
-    <DropdownMenu>
-      {trigger}
-      <DropdownMenuContent align="end" className="min-w-[10rem]">
-        {/* In the menu alone, what is said with no press of its own comes first: "PR #7 merges when its checks pass." */}
-        {inMenu &&
-          offered
-            .filter(each => each.offer.noteOnly && each.offer.note !== undefined)
-            .map(each => (
-              <p key={`${each.key}:note`} className="max-w-64 px-2 py-1.5 text-xs text-muted-foreground">
-                {each.offer.note}
-              </p>
-            ))}
-        {choices.map((each, at) => {
-          const Icon = each.action.icon
-          return (
-            <Fragment key={each.key}>
-              {each.offer.danger && at > 0 && !choices[at - 1]!.offer.danger && <DropdownMenuSeparator />}
-              <DropdownMenuItem onClick={() => press(each)} disabled={each.offer.disabled === true} className={each.offer.danger ? 'text-danger' : undefined} {...(each.offer.title !== undefined ? { title: each.offer.title } : {})}>
-                {pending === each.key ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : Icon && <Icon className="h-3.5 w-3.5" aria-hidden />}
-                <span className="flex-1">{labelOf(each)}</span>
-                {/* In the menu alone, what it says beside it, at the item's right: "merges as @octo". */}
-                {inMenu && !each.offer.noteOnly && each.offer.note !== undefined && <span className="ml-auto pl-3 text-xs text-muted-foreground">{each.offer.note}</span>}
-              </DropdownMenuItem>
-            </Fragment>
-          )
-        })}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  )
-  return (
-    <>
-      {/* Why a press was refused, whole: on the message box's card it is said above the box instead (`NextStep`). */}
-      {said && !(said.error && place === 'line') && !(inMenu && !said.error) && (
-        <span role={said.error ? 'alert' : 'status'} title={said.text} className={cn('text-xs', said.error ? 'min-w-0 break-words whitespace-pre-line text-danger' : cn(NOTE_CLASS, 'text-muted-foreground'))}>
-          <Linked text={said.text} />
-        </span>
-      )}
-      {!said &&
-        !inPanel &&
-        notes.map(each => (
-          <span key={`${each.key}:note`} className={cn(NOTE_CLASS, 'text-xs text-muted-foreground')} {...(each.offer.title !== undefined ? { title: each.offer.title } : {})}>
-            {each.offer.note}
-          </span>
-        ))}
-      {first &&
-        (inMenu ? (
-          menu(
-            <DropdownMenuTrigger
-              type="button"
-              aria-label={`Next steps: ${labelOf(first)}`}
-              title={`${labelOf(first)}${choices.length > 1 ? ', and more' : ''}`}
-              data-next-step
-              {...step}
-              className={cn(buttonVariants({ size: 'sm', variant: 'ghost' }), NEXT_STEP_CLASS, 'px-1 data-[popup-open]:bg-foreground/15')}
-            >
-              {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : <ChevronDown className="h-3.5 w-3.5" aria-hidden />}
-            </DropdownMenuTrigger>,
-          )
-        ) : (
-          <ButtonGroup>
-            {/* One that cannot be pressed now is greyed and takes no press, its hover still saying why: Merge PR while the request conflicts. */}
-            {firstPress}
-            {more.length > 0 && (
-              <>
-                {/* A filled pair's halves apart by a line of the page under them, as shadcn's group of filled buttons: the border's colour on the fill was all but unseen (his report, 2026-11-26). */}
-                <ButtonGroupSeparator className="bg-background opacity-100" />
-                {menu(
-                  <DropdownMenuTrigger type="button" aria-label="Other choices" {...step} className={cn(buttonVariants({ size: 'sm', variant: 'ghost' }), NEXT_STEP_CLASS, 'px-1 data-[popup-open]:bg-foreground/15')}>
-                    <ChevronDown className="h-3.5 w-3.5" />
-                  </DropdownMenuTrigger>,
-                )}
-              </>
-            )}
-          </ButtonGroup>
-        ))}
-      {overlay}
-    </>
-  )
 }

@@ -219,7 +219,6 @@ export { PartDescription } from '../components/PartDescription.js'
 export { Input } from '../components/ui/input.js'
 export { GaugeFace, QuotaDot, quotaLeft, quotaTone } from '../components/ui/gauge.js'
 export { capitalized, cn } from '../lib/utils.js'
-export { PR_MARKS, partPrs, prStateOf, runPrs, type RunPr } from '../lib/pr-marks.js'
 export { inPlace, isPlainClick } from '../lib/in-place.js'
 // A part of a page named in its address (`#default`): named there, and kept in its place while what stands over it is drawn.
 export { nameInAddress } from '../lib/use-route.js'
@@ -282,11 +281,8 @@ export { useBoxMenu } from '../components/BoxMenu.js'
 export { Segmented, segmentClass } from '../components/ui/segmented.js'
 // A project's mark: its logo, else its two letters on its colour.
 export { ProjectMark } from '../components/ProjectMark.js'
-// The places a module draws itself: a profile's editor draws every control of the message box, the project's row of a session's work its summaries, the usage card the usage bar's line.
-export { ComposerControls, HandoffOffers, ChatParts, useViewsAt, useOptionsAt, type ControlBox } from '../components/Places.js'
-// A row of the panel of a session's work above its message box (`chat.part` at `work`): a repo's name, its branch, what it holds, its next steps.
-export { WorkRow } from '../components/WorkRow.js'
-export { ActivityPart, EnvironmentRow, repoPath } from '../components/EnvironmentRow.js'
+// The places a module draws itself: a profile's editor draws every control of the message box, the usage card the usage bar's line, and a package those it declares.
+export { ComposerControls, useViewsAt, useOptionsAt, type ControlBox } from '../components/Places.js'
 /** For a read of what a pick for every next run of a project decides (the branch they start from): read again the moment one is saved, which its control tells. */
 export { nextRunAgain, tellNextRunPicked } from '../lib/next-run-picked.js'
 // The projects the shell lists, and the word a module that changes the list sends it (`projects-ui`'s).

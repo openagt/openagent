@@ -1,8 +1,7 @@
 import type { ComponentType } from 'react'
 import { GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft } from 'lucide-react'
-import type { PullRequestCheck } from '@openagt/sessions'
-import type { AgentMeta } from '../../src/index.js'
-import type { UiChatPartProps } from '../module/index.js'
+import type { AgentMeta, PullRequestCheck } from '@openagt/sessions'
+import type { UiChatPartProps } from './places.js'
 
 /** How a run's pull request stands, as the git host last said. */
 export type PrState = NonNullable<AgentMeta['prState']>

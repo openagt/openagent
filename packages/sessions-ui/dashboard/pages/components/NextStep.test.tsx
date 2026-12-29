@@ -1,10 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { ModulesContext, mountedOf, type MountedAction, type MountedView } from '../../../../ui/dashboard/lib/use-modules.js'
-import { HandoffOffers } from '../../../../ui/dashboard/components/Places.js'
-import type { UiPrChecksProps, UiChatPartProps } from '@openagt/ui/module'
-import { WorkRow } from '../../../../ui/dashboard/components/WorkRow.js'
-import { partPrs } from '../../../../ui/dashboard/lib/pr-marks.js'
+import { ModulesContext, mountedOf, type MountedAction, type MountedView } from '@openagt/ui/module/testing'
+import { HandoffOffers, partPrs, WorkRow, type UiChatPartProps, type UiPrChecksProps } from '@openagt/sessions-ui/parts'
 
 const { useNextStep } = await import('./NextStep.js')
 

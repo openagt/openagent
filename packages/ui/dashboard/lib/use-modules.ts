@@ -50,8 +50,8 @@ export interface MountedModules {
    * The views, by place: the pages (a word two modules claim going to the first), the Overview's
    * cards and line and the Settings entries by their `order` then their package, the panes, the
    * what this computer's modules draw over every page, and the usage
-   * bar's line (the first module's that has one); the message box's controls, the
-   * parts of a run's page and the rail's presses by their `order`; every other place in package order. Actions and options by
+   * bar's line (the first module's that has one); every other place by its entries' `order` where they say one,
+   * else in package order. Actions and options by
    * their `order`, then their package.
    */
   views: { [P in ViewPlace]: MountedView<P>[] }
@@ -65,8 +65,9 @@ export interface MountedModules {
   loaded: boolean
 }
 
-const VIEW_PLACES: readonly ViewPlace[] = ['app.page', 'app.sidebar', 'app.overlay', 'app.banner', 'overview.card', 'chat.pane', 'chat.part', 'chat.call', 'chat.message', 'pr.checks', 'composer.control', 'settings.section', 'sidebar.project', 'rail.press']
-const ACTION_PLACES: readonly ActionPlace[] = ['chat.handoff', 'chat.menu', 'project.menu', 'attention.fix']
+/** The dashboard's own places, each there with nothing in it; one a package declares is there once a module fills it. */
+const VIEW_PLACES: readonly ViewPlace[] = ['app.page', 'app.sidebar', 'app.overlay', 'app.banner', 'overview.card', 'chat.pane', 'chat.call', 'chat.message', 'composer.control', 'settings.section', 'sidebar.project', 'rail.press']
+const ACTION_PLACES: readonly ActionPlace[] = ['chat.menu', 'project.menu', 'attention.fix']
 const OPTION_PLACES: readonly OptionPlace[] = ['composer.auto', 'composer.where', 'composer.menu', 'chat.references', 'chat.promptCards', 'project.add', 'jump.places', 'usage.line']
 
 /** Nothing mounted at any place. */
@@ -297,7 +298,8 @@ export function steady(was: MountedModules, next: MountedModules): MountedModule
 function steadyPlaces<Places extends object>(was: Places, next: Places): Places {
   const before = was as Record<string, object[]>
   const kept = Object.fromEntries(Object.entries(next as Record<string, object[]>).map(([place, list]) => [place, steadyList(before[place] ?? [], list)]))
-  return Object.keys(kept).every(place => kept[place] === before[place]) ? was : (kept as Places)
+  const places = Object.keys(kept)
+  return places.length === Object.keys(before).length && places.every(place => kept[place] === before[place]) ? was : (kept as Places)
 }
 
 function steadyList<Entry extends object>(was: Entry[], next: Entry[]): Entry[] {
@@ -321,15 +323,14 @@ function sameEntry(a: object, b: object): boolean {
 /** What the modules imported so far bring, in the list's order; `loaded` once every one of the list is. */
 function mount(loadedModules: { module: DashboardModule; definition: UiModuleDefinition | undefined }[], loaded: boolean): MountedModules {
   const mounted = nothingAt(loaded)
-  const views = mounted.views as Record<ViewPlace, Mounted<UiView>[]>
-  const actions = mounted.actions as Record<ActionPlace, Mounted<UiAction>[]>
-  const options = mounted.options as Record<OptionPlace, Mounted<UiOption>[]>
+  const views = mounted.views as Record<string, Mounted<UiView>[]>
+  const actions = mounted.actions as Record<string, Mounted<UiAction>[]>
+  const options = mounted.options as Record<string, Mounted<UiOption>[]>
   for (const { module, definition } of loadedModules) {
     if (!definition) continue
     const of: Of = { package: module.package, module: definition.name, projects: module.projects, ...(module.sessions ? { sessions: true as const } : {}), ...(module.computer ? { computer: true as const } : {}) }
     for (const view of definition.hooks['ui.view'] ?? []) {
-      const at = views[view.place]
-      if (!at) continue
+      const at = (views[view.place] ??= [])
       if (view.place === 'app.page' && (!isPageSegment(view.id) || at.some(page => page.id === view.id))) continue
       // A page is of projects: a plugin on in none of them, there for the sessions with no project alone, adds none.
       if (view.place === 'app.page' && !of.computer && of.projects.length === 0) continue
@@ -339,19 +340,19 @@ function mount(loadedModules: { module: DashboardModule; definition: UiModuleDef
       if (view.place === 'sidebar.project' && at.length > 0) continue
       at.push({ ...view, ...of })
     }
-    for (const action of definition.hooks['ui.action'] ?? []) actions[action.place]?.push({ ...action, ...of })
-    for (const option of definition.hooks['ui.option'] ?? []) options[option.place]?.push({ ...option, ...of })
+    for (const action of definition.hooks['ui.action'] ?? []) (actions[action.place] ??= []).push({ ...action, ...of })
+    for (const option of definition.hooks['ui.option'] ?? []) (options[option.place] ??= []).push({ ...option, ...of })
     const sessions = definition.hooks['ui.sessions']
     if (sessions && of.computer) mounted.sessions ??= { ...sessions, ...of }
     for (const render of definition.hooks['ui.render'] ?? []) if (!mounted.renders.some(each => each.kind === render.kind)) mounted.renders.push({ ...render, ...of })
   }
   // Numbers, not a list the shell keeps: a third package sits between two others without the shell knowing it exists.
-  for (const place of ['overview.card', 'settings.section', 'chat.part', 'composer.control', 'rail.press'] as const) views[place].sort(byMountOrder)
+  // The entries of the other places say no order, and stay in the order the modules are loaded.
+  for (const [place, at] of Object.entries(views)) if (place !== 'app.page' && at.some(view => 'order' in view && view.order !== undefined)) at.sort(byMountOrder)
   // The pages by their own order alone: at the same order they stay in the order the modules are loaded.
   const pages = views['app.page'] as MountedView<'app.page'>[]
   pages.sort((a, b) => (a.order ?? DEFAULT_ORDER) - (b.order ?? DEFAULT_ORDER))
-  for (const place of ACTION_PLACES) actions[place].sort(byMountOrder)
-  for (const place of OPTION_PLACES) options[place].sort(byMountOrder)
+  for (const at of [...Object.values(actions), ...Object.values(options)]) at.sort(byMountOrder)
   return mounted
 }
 

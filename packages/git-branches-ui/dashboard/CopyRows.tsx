@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
-import { DiffStat, HandoffOffers, useModuleHost, usePolled, WorkRow, type UiChatPartProps } from '@openagt/ui/module'
+import { DiffStat, useModuleHost, usePolled } from '@openagt/ui/module'
+import { HandoffOffers, WorkRow, type UiChatPartProps } from '@openagt/sessions-ui/parts'
 import type { Handoff } from '@openagt/git-branches'
 import { handoffSays, readHandoff, server, useHandoff } from './calls.js'
 import { HandoffSummary } from './HandoffSummary.js'
