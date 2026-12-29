@@ -332,7 +332,7 @@ test('merge: a number, a draft marked ready first, then armed; not-open and merg
   const landed = await run('/r', ['merge', '5'], { gh: gh({ state: 'OPEN', isDraft: true }) })
   assert.equal(landed.code, 0)
   assert.deepEqual(landed.out, { ok: true, number: 5, outcome: 'auto-armed' })
-  assert.deepEqual(calls.map(c => c[1]), ['view', 'ready', 'merge', 'view'], 'GitHub is asked whether the arming merged it at once')
+  assert.deepEqual(calls.map(c => c[1]), ['view', 'view', 'ready', 'merge', 'view'], 'GitHub is asked whether the arming merged it at once')
 
   const closed = await run('/r', ['merge', '5'], { gh: gh({ state: 'MERGED' }) })
   assert.equal(closed.code, 1)
@@ -362,6 +362,32 @@ test("merge and watch, in an agent's run: a request for an issue opened by someo
   assert.deepEqual([watched.code, (watched.out as { reason?: string }).reason], [1, 'merge-refused'])
   const pressed = await run('/r', ['merge', '5'], { gh })
   assert.deepEqual(pressed.out, { ok: true, number: 5, outcome: 'auto-armed' })
+})
+
+test('may-merge says the ruleset that forbids the account to merge; merge and watch refuse for it, said with its name and page (#3225)', async () => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'github-may-merge-')))
+  try {
+    execFileSync('git', ['init', '-q', '-b', 'main', root])
+    execFileSync('git', ['remote', 'add', 'origin', 'https://github.com/o/r.git'], { cwd: root })
+    const gh: GhRunner = async args => {
+      if (args[1] === 'repos/o/r') return 'true\tmain\n'
+      if (args[1] === 'repos/o/r/rules/branches/main?per_page=100') return '1\n'
+      if (args[1] === 'repos/o/r/rules/branches/dev?per_page=100') return ''
+      if (args[1] === 'repos/o/r/rulesets/1') return JSON.stringify({ name: 'Protect main', bypass: 'never', url: 'https://github.com/o/r/rules/1' })
+      if (args[1] === 'view') return JSON.stringify({ state: 'OPEN', isDraft: false, url: 'https://github.com/o/r/pull/5', baseRefName: 'main' })
+      throw new Error(`unexpected gh ${args.join(' ')}`)
+    }
+    const ruleset = { name: 'Protect main', branch: 'main', url: 'https://github.com/o/r/rules/1' }
+    assert.deepEqual((await run(root, ['may-merge'], { gh })).out, { ok: true, repo: 'o/r', write: true, merge: false, ruleset })
+    assert.deepEqual((await run(root, ['may-merge', '--base', 'dev'], { gh })).out, { ok: true, repo: 'o/r', write: true, merge: true })
+    for (const command of ['merge', 'watch']) {
+      const refused = await run(root, [command, '5'], { gh })
+      assert.deepEqual([refused.code, refused.out], [1, { ok: false, reason: 'merge-refused', number: 5, ruleset }])
+      assert.equal(refused.err, 'pull request 5 does not merge by itself: the ruleset "Protect main" (https://github.com/o/r/rules/1) forbids this account to merge into main: leave it to a maintainer whom the ruleset lets merge')
+    }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })
 
 test("merge: a pull request merged at once brings the project's folder, clean and on main, up to the merge, so it is not left behind, and tells the plugins on in the project it merged", async () => {

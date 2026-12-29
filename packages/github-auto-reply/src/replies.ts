@@ -965,7 +965,7 @@ export const outsiderLine = (opener: string | undefined, caller: string | undefi
  * its own fork, and the maintainer had to say it could push (vikejs/vike#3893).
  */
 export const editableForkLine = (number: number, head: { repo: string; branch: string }): string =>
-  `You are not on its branch, but you can push to it if your account can write to the project (\`github may-merge\` says \`merge: true\`): before your first change, put your branch on its head (\`git fetch origin pull/${number}/head && git reset --hard FETCH_HEAD\`), and push your commits to it with \`git push https://github.com/${head.repo} HEAD:refs/heads/${head.branch}\`, never forcing.`
+  `You are not on its branch, but you can push to it if your account can write to the project (\`github may-merge\` says \`write: true\`): before your first change, put your branch on its head (\`git fetch origin pull/${number}/head && git reset --hard FETCH_HEAD\`), and push your commits to it with \`git push https://github.com/${head.repo} HEAD:refs/heads/${head.branch}\`, never forcing.`
 
 /** What a run started for a discussion is told after its calls: how it answers there, which `github comment` takes the discussion's number for. */
 export const discussionLine = (number: number): string =>

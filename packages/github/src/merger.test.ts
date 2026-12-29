@@ -16,7 +16,8 @@ import { fixPr, mergePr, pullRequest } from './server.js'
 // Merge PR on a machine whose GitHub accounts may only read the project (an agent account working
 // through its fork): the bar names the account that will merge, or sends the person to GitHub and
 // says why, and the press never shows GitHub's own refusal. gh is scripted: each account's token
-// says who it is, and GitHub gives write access to the accounts in `writers`.
+// says who it is, and GitHub gives write access to the accounts in `writers`. The ruleset of `main`,
+// where there is one (`allowed`), lets only the accounts it names merge there.
 
 const RUN = '2026-12-04T01-00-00-000Z'
 const URL = 'https://github.com/o/r/pull/8'
@@ -24,6 +25,8 @@ const URL = 'https://github.com/o/r/pull/8'
 let root: string
 let folder: string
 let writers: Set<string>
+let allowed: Set<string> | undefined
+let base: string
 let merged: string[]
 const readAccounts = accountsWiring.read
 
@@ -32,6 +35,8 @@ beforeEach(async () => {
   clearCache()
   accountsChanged()
   writers = new Set()
+  allowed = undefined
+  base = 'main'
   merged = []
   const git = nodeGitRunner()
   const bare = join(root, 'remote.git')
@@ -61,8 +66,11 @@ beforeEach(async () => {
     if (args[0] === '--version') return 'gh version 2'
     if (args[0] === 'auth' && args[1] === 'token') return `tok-${basename(env['GH_CONFIG_DIR'] ?? '')}\n`
     if (args[0] === 'api' && args.includes('user')) return `${token.slice('tok-'.length)}\t1\t\n`
-    if (args[0] === 'api' && args[1] === 'repos/o/r') return writers.has(token.slice('tok-'.length)) ? 'true\n' : 'false\n'
-    if (args[0] === 'pr' && args[1] === 'list') return JSON.stringify([{ number: 8, url: URL, state: 'OPEN', title: 'Add a footer', isDraft: false, headRefName: 'agent-footer', headRefOid: 'abc', createdAt: '2026-12-04T01:00:30Z' }])
+    if (args[0] === 'api' && args[1] === 'repos/o/r') return `${writers.has(token.slice('tok-'.length))}\tmain\n`
+    if (args[0] === 'api' && args[1] === 'repos/o/r/rules/branches/main?per_page=100') return allowed !== undefined ? '1\n' : ''
+    if (args[0] === 'api' && args[1] === 'repos/o/r/rules/branches/dev?per_page=100') return ''
+    if (args[0] === 'api' && args[1] === 'repos/o/r/rulesets/1') return JSON.stringify({ name: 'Protect main', bypass: allowed?.has(token.slice('tok-'.length)) ? 'always' : 'never', url: 'https://github.com/o/r/rules/1' })
+    if (args[0] === 'pr' && args[1] === 'list') return JSON.stringify([{ number: 8, url: URL, state: 'OPEN', title: 'Add a footer', isDraft: false, headRefName: 'agent-footer', headRefOid: 'abc', baseRefName: base, createdAt: '2026-12-04T01:00:30Z' }])
     if (args[0] === 'pr' && args[1] === 'view') return JSON.stringify({ state: 'OPEN', isDraft: false })
     if (args[0] === 'pr' && args[1] === 'merge') {
       merged.push(token.slice('tok-'.length))
@@ -116,6 +124,27 @@ test('the one account here may only read: it is named', async () => {
     note: '@reader can’t merge here',
     why: '@reader, the GitHub account OpenAgent works as here, has no write access to o/r, so it can’t merge PR #8. Merge it on GitHub with an account that can.',
   })
+})
+
+test('a ruleset lets only some accounts merge into the branch: one it lets is named and merges; where it lets none, the bar says why, by account; a request into another branch is merged (#3225)', async () => {
+  writers.add('reader').add('writer')
+  allowed = new Set(['writer'])
+  assert.equal((await pullRequest(host(), { agentId: RUN })).mergeAs, 'writer')
+
+  clearCache()
+  allowed = new Set()
+  writers.delete('reader')
+  const none = await pullRequest(host(), { agentId: RUN })
+  assert.deepEqual(none.mergeOnGithub, {
+    note: 'no account here can merge',
+    why: 'None of OpenAgent’s GitHub accounts here can merge PR #8: @reader has no write access to o/r; @writer is forbidden to merge by the ruleset “Protect main” of o/r. Merge it on GitHub with an account that can.',
+  })
+  assert.deepEqual(await mergePr(host(), { agentId: RUN }), { ok: false, error: none.mergeOnGithub?.why })
+  assert.deepEqual(merged, [])
+
+  clearCache()
+  base = 'dev'
+  assert.equal((await pullRequest(host(), { agentId: RUN })).mergeAs, 'writer')
 })
 
 test('GitHub does not say what an account may do: Merge PR is offered as before, naming no account', async () => {

@@ -18,6 +18,8 @@ export interface Request {
   branch: string
   /** The head commit's sha. */
   head: string
+  /** The branch it goes into. */
+  base?: string
   createdAt: string
   /** Who opened it, by GitHub login; none when gh did not say (an account since deleted). */
   author?: string
@@ -47,7 +49,7 @@ export interface RequestsQuery {
 /** The most requests one read answers. */
 export const REQUESTS_LIMIT = 50
 
-const FIELDS = 'number,url,state,title,isDraft,headRefName,headRefOid,createdAt,author,mergedAt,mergeCommit,autoMergeRequest,additions,deletions'
+const FIELDS = 'number,url,state,title,isDraft,headRefName,headRefOid,baseRefName,createdAt,author,mergedAt,mergeCommit,autoMergeRequest,additions,deletions'
 
 /** The gh command line for a query: what the test checks, and what runs. */
 export function requestsArgs(query: RequestsQuery): string[] {
@@ -62,6 +64,7 @@ interface GhRequest {
   isDraft?: unknown
   headRefName?: unknown
   headRefOid?: unknown
+  baseRefName?: unknown
   createdAt?: unknown
   author?: { login?: unknown } | null
   mergedAt?: unknown
@@ -90,6 +93,7 @@ export function parseRequests(output: unknown): Request[] {
       draft: row.isDraft === true,
       branch: typeof row.headRefName === 'string' ? row.headRefName : '',
       head: typeof row.headRefOid === 'string' ? row.headRefOid : '',
+      ...(typeof row.baseRefName === 'string' && row.baseRefName ? { base: row.baseRefName } : {}),
       createdAt: typeof row.createdAt === 'string' ? row.createdAt : '',
       ...(typeof row.author?.login === 'string' && row.author.login ? { author: row.author.login } : {}),
       ...(typeof row.mergedAt === 'string' && row.mergedAt ? { mergedAt: row.mergedAt } : {}),
@@ -122,7 +126,7 @@ export async function listRequests(repo: string, query: RequestsQuery, gh: GhRun
 const NUMBERS_AT_ONCE = 100
 
 /** {@link FIELDS} as GitHub's GraphQL names them: its answer is parsed as a listing's rows are. */
-const GRAPHQL_FIELDS = 'number url state title isDraft headRefName headRefOid createdAt author{login} mergedAt mergeCommit{oid} autoMergeRequest{enabledAt} additions deletions'
+const GRAPHQL_FIELDS = 'number url state title isDraft headRefName headRefOid baseRefName createdAt author{login} mergedAt mergeCommit{oid} autoMergeRequest{enabledAt} additions deletions'
 
 /** The gh command line that reads the requests `numbers` of `slug` (`owner/name`), else of the working directory's repository. */
 function numberedArgs(numbers: readonly number[], slug: string | undefined): string[] {

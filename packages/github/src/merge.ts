@@ -1,6 +1,7 @@
 import { errorMessage } from '@openagt/git-branches'
 import { closedIssues } from './closing.js'
 import { nodeGhRunner, type GhRunner } from './gh.js'
+import { forbiddingRuleset, type ForbiddingRuleset } from './may-merge.js'
 import { spawnMergeWatch } from './merge-watch.js'
 
 /**
@@ -13,14 +14,19 @@ import { spawnMergeWatch } from './merge-watch.js'
  * A request that closes an issue opened by someone who cannot write to the project never merges by
  * itself: an agent's arming is refused, whatever its skill says, and a person merges it. Only a
  * person's own (`byPerson`, outside any agent's run) arms it: they looked.
+ *
+ * Nor is a request armed, a person's either, into a branch a ruleset forbids the account to update:
+ * GitHub would refuse it, naming no ruleset (#3225).
  */
 
 /** How arming a merge went. */
 export type MergeArming =
   | { outcome: 'auto-armed' | 'merged' | 'watching' }
   | { outcome: 'failed'; error: string }
-  /** Not armed: the request closes these issues, opened by someone who cannot write to the project. */
-  | { outcome: 'refused'; issues: OutsidersIssue[] }
+  | { outcome: 'refused'; why: MergeRefusal }
+
+/** Why a request is not armed: it closes these issues, opened by someone who cannot write to the project, or this ruleset forbids the account to merge it. */
+export type MergeRefusal = { issues: OutsidersIssue[] } | { ruleset: ForbiddingRuleset }
 
 /** An issue of the project a request closes, opened by someone who cannot write to the project: `by`, none when GitHub names no one. */
 export interface OutsidersIssue {
@@ -46,6 +52,9 @@ export type WatchStarter = (repo: string, number: number) => Promise<void>
 const AUTO_MERGE_OFF = /auto[- ]?merge is not allowed/i
 const ALREADY_GREEN = /clean status/i
 
+/** The repository of the request at `url`, as `owner/repo`. */
+const projectOf = (url: string): string | undefined => /^https:\/\/github\.com\/([^/]+\/[^/]+)\/pull\//.exec(url)?.[1]
+
 interface ClosingView {
   url?: unknown
   body?: unknown
@@ -59,7 +68,7 @@ interface ClosingView {
  */
 export async function outsidersIssues(repo: string, number: number, gh: GhRunner): Promise<OutsidersIssue[]> {
   const view = JSON.parse(await gh(['pr', 'view', String(number), '--json', 'url,body,closingIssuesReferences'], repo)) as ClosingView
-  const project = typeof view.url === 'string' ? /^https:\/\/github\.com\/([^/]+\/[^/]+)\/pull\//.exec(view.url)?.[1]?.toLowerCase() : undefined
+  const project = typeof view.url === 'string' ? projectOf(view.url)?.toLowerCase() : undefined
   const numbers = new Set<number>()
   for (const ref of view.closingIssuesReferences ?? []) {
     if (typeof ref.number === 'number' && `${String(ref.repository?.owner?.login)}/${String(ref.repository?.name)}`.toLowerCase() === project) numbers.add(ref.number)
@@ -83,18 +92,34 @@ export async function outsidersIssues(repo: string, number: number, gh: GhRunner
   return found
 }
 
-/** Why an agent's arming of request `number` is refused, or fails, before it is armed; none for a person's, or when nothing holds it back. */
-async function heldBack(repo: string, number: number, gh: GhRunner, byPerson: boolean): Promise<MergeArming | undefined> {
+/** The ruleset that forbids the account to merge request `number` into the branch it goes into. Throws when GitHub cannot say. */
+async function rulesetAgainst(repo: string, number: number, gh: GhRunner): Promise<ForbiddingRuleset | undefined> {
+  const view = JSON.parse(await gh(['pr', 'view', String(number), '--json', 'url,baseRefName'], repo)) as { url?: unknown; baseRefName?: unknown }
+  const project = typeof view.url === 'string' ? projectOf(view.url) : undefined
+  return project !== undefined && typeof view.baseRefName === 'string' ? forbiddingRuleset(project, view.baseRefName, repo, gh) : undefined
+}
+
+/** Why request `number` is not to be armed, none when nothing holds it back; a person's (`byPerson`) only for a ruleset. Throws when GitHub cannot say whom the issues it closes are by. */
+export async function mergeRefusal(repo: string, number: number, gh: GhRunner, byPerson: boolean): Promise<MergeRefusal | undefined> {
+  // Rulesets GitHub cannot tell of hold nothing back: it refuses the merge itself where one forbids it.
+  const ruleset = await rulesetAgainst(repo, number, gh).catch(() => undefined)
+  if (ruleset !== undefined) return { ruleset }
   if (byPerson) return undefined
+  const issues = await outsidersIssues(repo, number, gh)
+  return issues.length > 0 ? { issues } : undefined
+}
+
+/** Why the arming of request `number` is refused, or fails, before it is armed; none when nothing holds it back. */
+async function heldBack(repo: string, number: number, gh: GhRunner, byPerson: boolean): Promise<MergeArming | undefined> {
   try {
-    const issues = await outsidersIssues(repo, number, gh)
-    return issues.length > 0 ? { outcome: 'refused', issues } : undefined
+    const why = await mergeRefusal(repo, number, gh, byPerson)
+    return why !== undefined ? { outcome: 'refused', why } : undefined
   } catch (err) {
     return { outcome: 'failed', error: `whether the issues it closes were opened by someone who can write to the project could not be read: ${errorMessage(err)}` }
   }
 }
 
-/** Arm request `number`'s merge, unless an agent asks and it closes an issue opened by someone who cannot write to the project. */
+/** Arm request `number`'s merge, unless something holds it back ({@link mergeRefusal}). */
 export async function armMerge(repo: string, number: number, gh: GhRunner, opts: ArmOptions = {}): Promise<MergeArming> {
   return (await heldBack(repo, number, gh, opts.byPerson === true)) ?? arm(repo, number, gh, opts.watch ?? spawnMergeWatch)
 }
