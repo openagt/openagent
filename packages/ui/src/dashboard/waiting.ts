@@ -183,7 +183,7 @@ async function modulesWaiting(project: ProjectSummary | undefined, app: Pick<App
 
 /** The questions one run still waits on, as this computer's sessions say them. */
 function questionsOf(project: ProjectSummary | undefined, agentId: string): Promise<RunQuestion[]> {
-  return contextSessions().questions({ id: agentId, ...(project ? { project: { id: project.id, name: project.name, dir: project.path } } : {}) })
+  return contextSessions().questions({ id: agentId, ...(project ? { project: { id: project.id, dir: project.path } } : {}) })
 }
 
 /**

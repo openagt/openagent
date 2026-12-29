@@ -112,5 +112,5 @@ export class RunsWatch {
 
 /** This computer's own runs, watched for whoever listens: its sessions are asked for the folder's runs (a project's, or the sessions home's). */
 export const ownRunsWatch = new RunsWatch({
-  runs: async cwd => (await contextSessions().list({ id: basename(cwd), name: basename(cwd), dir: cwd })).map(metaOf),
+  runs: async cwd => (await contextSessions().list({ id: basename(cwd), dir: cwd })).map(metaOf),
 })

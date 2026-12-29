@@ -6,10 +6,9 @@
 import { spawn } from 'node:child_process'
 import { appendFileSync } from 'node:fs'
 import { appendInbox, promptLines, takeInbox, type DriverModel, type RunAgent } from '@openagt/agent-driver'
-import { sessionsHere, waitingPath, type SpawnedResume, type SpawnedRun } from '@openagt/sessions'
+import { sessionsHere, waitingPath, type LocalSessions, type SpawnedResume, type SpawnedRun } from '@openagt/sessions'
 import { AGENT_ID_ENV } from '@openagt/git-branches'
 import { sessionsHomeOf } from '@openagt/local-data'
-import type { Sessions } from '@openagt/ui/cli'
 import { FAKE_RUN } from './fixture.js'
 
 /**
@@ -76,7 +75,7 @@ function pick<T extends object, K extends keyof T>(from: T, keys: readonly K[]):
 }
 
 /** This computer's sessions with their runs scripted: nothing stands in the way of a run, which needs no coding agent's CLI and no login. */
-export function scriptedSessions(): Sessions {
+export function scriptedSessions(): LocalSessions {
   return sessionsHere({ spawnRun, spawnResume, ready: async () => ({ problems: [], warnings: [] }), loginFor: async () => undefined })
 }
 

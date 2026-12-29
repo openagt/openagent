@@ -1,7 +1,6 @@
 import { defineModule } from '@openagt/plugins'
 import type { AppAttention, AttentionItem, UiPlugin } from '@openagt/ui/plugin'
-import type { RunContext } from '@openagt/sessions/plugin'
-import type { SessionPlugin } from '@openagt/sessions/plugin'
+import type { RunContext, SessionPlugin } from '@openagt/sessions/plugin'
 import type { SkillsPlugin } from '@openagt/skills/plugin'
 import { parseQuestion } from './question.js'
 

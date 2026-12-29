@@ -1,6 +1,5 @@
 import { resolve } from 'node:path'
-import { projectId } from './project-id.js'
-import { PROJECTS, type ProjectRecord } from '@openagt/projects'
+import { projectId, PROJECTS, type ProjectRecord } from '@openagt/projects'
 import { distributionSettings } from './distribution-app.js'
 
 /**

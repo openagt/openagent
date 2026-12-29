@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import { DISTRIBUTION_ENV, distributionItems, packageDirOf, type DistributionEntry, type DistributionPackage, type ModuleDefinition, type PluginInfo, type ProjectRef } from '@openagt/plugins'
-import { projectId } from './project-id.js'
+import { projectId } from '@openagt/projects'
 import { readManifest, type ProjectPackage } from './package-command.js'
 import { distributionApp, projectRefAt } from './distribution-app.js'
 
