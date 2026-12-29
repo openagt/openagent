@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 import { nodeGitRunner, type GitRunner } from '@openagt/git'
 
-// `@openagt/skills/testing`: for a test, a repository of skills git serves as GitHub would, each address of
+// For this package's tests: a repository of skills git serves as GitHub would, each address of
 // `https://github.com/me/…` fetched from a bare repository on this computer instead.
 
 const run = promisify(execFile)

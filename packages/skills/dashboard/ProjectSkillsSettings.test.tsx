@@ -2,7 +2,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { forgetRemembered, type ModuleCallResult } from '@openagt/ui/module'
 import { fakeHost, renderWithHost } from '@openagt/ui/module/testing'
-import type { ProjectInstalledSkill } from '@openagt/skills'
+import type { ProjectInstalledSkill } from '../src/installed.js'
 import { ProjectSkillsSettings } from './ProjectSkillsSettings.js'
 
 // A project's own Skills tab (#3062), its server part's answers as a test gives them: the skills
@@ -21,7 +21,7 @@ function render(given: { installed: ProjectInstalledSkill[]; own?: string[]; ref
     installed = installed.map(one => (one.name === switched ? { ...one, on } : one))
     return { ok: true, output: { ok: true } }
   })
-  const host = fakeHost('@openagt/skills-ui', { call })
+  const host = fakeHost('@openagt/skills', { call })
   renderWithHost(<ProjectSkillsSettings projects={[{ id: 'p1', name: 'shop' }]} />, host)
   return { call, host }
 }

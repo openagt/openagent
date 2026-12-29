@@ -283,9 +283,6 @@ importers:
       '@openagt/skills':
         specifier: workspace:*
         version: link:../skills
-      '@openagt/skills-ui':
-        specifier: workspace:*
-        version: link:../skills-ui
       '@openagt/tickets':
         specifier: workspace:*
         version: link:../tickets
@@ -1642,44 +1639,16 @@ importers:
       '@openagt/sessions':
         specifier: workspace:*
         version: link:../sessions
+      '@openagt/sessions-ui':
+        specifier: workspace:*
+        version: link:../sessions-ui
+      '@openagt/ui':
+        specifier: workspace:*
+        version: link:../ui
       yaml:
         specifier: ^2.5.0
         version: 2.9.0
     devDependencies:
-      '@types/node':
-        specifier: ^20.0.0
-        version: 20.19.43
-      typescript:
-        specifier: ^7.0.2
-        version: 7.0.2
-
-  packages/skills-ui:
-    dependencies:
-      '@openagt/git':
-        specifier: workspace:*
-        version: link:../git
-      '@openagt/git-branches':
-        specifier: workspace:*
-        version: link:../git-branches
-      '@openagt/plugins':
-        specifier: workspace:*
-        version: link:../plugins
-      '@openagt/sessions':
-        specifier: workspace:*
-        version: link:../sessions
-      '@openagt/sessions-ui':
-        specifier: workspace:*
-        version: link:../sessions-ui
-      '@openagt/skills':
-        specifier: workspace:*
-        version: link:../skills
-      '@openagt/ui':
-        specifier: workspace:*
-        version: link:../ui
-    devDependencies:
-      '@openagt/local-data':
-        specifier: workspace:*
-        version: link:../local-data
       '@tailwindcss/vite':
         specifier: ^4.0.0
         version: 4.3.2(vite@8.1.4(@types/node@20.19.43)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.22.4)(yaml@2.9.0))

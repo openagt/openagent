@@ -14,7 +14,7 @@ import { SkillsControl } from './SkillsControl.js'
 import { SkillsSettings } from './SkillsSettings.js'
 
 export default defineUiModule({
-  name: 'skills-ui',
+  name: 'skills',
   hooks: {
     'ui.view': [
       // After Plugins, which bring skills of their own.

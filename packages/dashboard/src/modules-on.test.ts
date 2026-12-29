@@ -11,7 +11,7 @@ import { NO_PROJECT, calls, listProject, onThisComputer } from './test-support.j
 
 /** The plugins and the skills of modules with no switch, as skills' server part says a session picks from. */
 async function choices(projectId: string, input: object = {}): Promise<unknown> {
-  const result = await calls.callModule(projectId, '@openagt/skills-ui', 'skillChoices', input)
+  const result = await calls.callModule(projectId, '@openagt/skills', 'skillChoices', input)
   if (!result.ok) throw new Error(result.error)
   const { always, plugins } = result.output as { always: string[]; plugins: unknown[] }
   return { always, plugins }

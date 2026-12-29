@@ -35,7 +35,7 @@ function render(given: { projects?: ReturnType<typeof project>[]; installed?: Li
     return { ok: true, output: answer }
   })
   const projects = given.projects ?? [project('shop')]
-  const host = fakeHost('@openagt/skills-ui', { call })
+  const host = fakeHost('@openagt/skills', { call })
   renderWithHost(<SkillsSettings projects={projects} />, host)
   return Object.assign(call, { host })
 }

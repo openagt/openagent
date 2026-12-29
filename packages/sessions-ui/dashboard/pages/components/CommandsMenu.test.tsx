@@ -5,7 +5,7 @@ import { CommandsMenu } from './CommandsMenu.js'
 
 afterEach(cleanup)
 
-const command = (name: string, said: { description?: string; waiting?: string } = {}): MenuEntry => ({ id: name, label: `/${name}`, text: `/${name} `, from: '@openagt/skills-ui/commands', ...said })
+const command = (name: string, said: { description?: string; waiting?: string } = {}): MenuEntry => ({ id: name, label: `/${name}`, text: `/${name} `, from: '@openagt/skills/commands', ...said })
 const commands = [command('work-queue', { description: 'Work the agent queue' }), command('ux')]
 // The saved prompts a module offers, each group of them a part of the menu.
 const mine = { id: 'person:c1', label: 'My sweep', text: 'sweep it', group: 'Your saved prompts', from: '@openagt/saved-prompts/saved-prompts', removable: true as const }

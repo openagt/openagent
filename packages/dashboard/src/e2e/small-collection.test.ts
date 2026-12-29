@@ -15,7 +15,7 @@ import { makeFixtureRepo } from './fixture.js'
 
 const BIN = fileURLToPath(new URL('./small-collection-bin.js', import.meta.url))
 
-test('OpenAgent runs any collection of modules, with those they depend on (#3284): projects and GitHub replies bring Automations, sessions and GitHub, and no other', async () => {
+test('OpenAgent runs any collection of modules, with those they depend on (#3284): projects and GitHub replies bring Automations, skills, sessions and GitHub, and no other', async () => {
   const home = await realpath(await mkdtemp(join(tmpdir(), 'openagent-small-')))
   const shop = join(home, 'shop')
   const config = join(home, '.config')
@@ -57,6 +57,7 @@ test('OpenAgent runs any collection of modules, with those they depend on (#3284
       ['@openagt/sessions-ui', 'computer'],
       ['@openagt/github-auto-reply', [id]],
       ['@openagt/scheduled-agents', [id]],
+      ['@openagt/skills', [id]],
     ])
     assert.equal((await fetch(url)).status, 200)
     // Automations came with it and works: the plugin's automation is on.

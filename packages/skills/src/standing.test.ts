@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { GitRunner } from '@openagt/git'
 import { MAX_BEHIND, standingOf } from './standing.js'
-import { git, servedAs, skillsRepo } from '@openagt/skills/testing'
+import { git, servedAs, skillsRepo } from './testing.js'
 
 // Where an installed skill's commit stands on its branch, read from a repository git serves as GitHub would.
 
