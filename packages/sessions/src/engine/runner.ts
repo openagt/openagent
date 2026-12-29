@@ -40,15 +40,15 @@ const BIN = fileURLToPath(new URL('../../bin/agent-runner', import.meta.url))
  * start on this machine, asked before it spends a checkout: what the agent says stands in the way
  * (its CLI missing or logged out: the session would die before its first turn) and warns of. What
  * this computer's host checks before a Start (`host.ts`), and what a person's run and a scheduler's
- * tick refuse on. The module that answers for the project's git host is asked whether the account
- * runs work as there can be used, `login` when one is named: a project no module answers for runs
+ * tick refuse on. For a project on GitHub, github is asked whether the account
+ * runs work as there can be used, `login` when one is named: a project elsewhere runs
  * fine, and one with no account there is refused.
  */
 export async function readyToRun(plugins: PackagePlugins, repo: string, driver: string | undefined, { login, publishes }: { login?: string; publishes?: boolean } = {}): Promise<DriverReadiness> {
   const agent = await codingAgent(plugins, driver)
   // An added account is a login runs use: the CLI's own is not needed beside it.
   const ready = await agent.ready({ personal: await readPersonal(repo, () => {}), addedAccount: agent.accounts !== undefined && hasAddedAccount(agent.accounts.list) })
-  const given = await gitHostEnv(plugins, repo, login)
+  const given = await gitHostEnv(repo, login)
   // A run that publishes nothing needs no account: it goes as none, unless one was named for it.
   if (!given.ok && (login !== undefined || publishes !== false)) ready.problems.push(login !== undefined ? cannotWorkAs(login, given.error) : given.error)
   return ready
@@ -354,7 +354,7 @@ export async function runProject(repo: string, opts: ProjectRun, { plugins, gith
   // The name is asked for first of all: the run's account at the git host is read by its first
   // step, which takes a second or more, and is nothing the small model naming the run needs.
   const naming = namedAtStart({ ...rest, marked }) ? askName(driverFor(agent, undefined, setup, accounts, caller, first), rest.prompt) : undefined
-  const asked = gitAccount ?? (await profileLoginFor(plugins, repo, profile))
+  const asked = gitAccount ?? (await profileLoginFor(repo, profile))
   return runCommand(repo, {
     ...rest,
     ...(context !== undefined ? { context } : {}),
@@ -439,10 +439,10 @@ export const GIT_ACCOUNT_ENV = 'OPENAGENT_GIT_ACCOUNT'
  * refused. (A pick made for the session is another matter: it was made among the host's accounts,
  * and is asked for as it is.)
  */
-export async function profileLoginFor(plugins: PackagePlugins, repo: string, profile: Pick<Profile, 'options'>): Promise<string | undefined> {
+export async function profileLoginFor(repo: string, profile: Pick<Profile, 'options'>): Promise<string | undefined> {
   const account = profile.options.github?.account
   if (account === undefined) return undefined
-  return (await hasGitHost(plugins, repo)) ? account : undefined
+  return (await hasGitHost(repo)) ? account : undefined
 }
 
 /**

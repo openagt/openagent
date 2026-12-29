@@ -546,6 +546,9 @@ importers:
       '@openagt/git-branches':
         specifier: workspace:*
         version: link:../git-branches
+      '@openagt/github':
+        specifier: workspace:*
+        version: link:../github
       '@openagt/local-data':
         specifier: workspace:*
         version: link:../local-data
@@ -1168,9 +1171,9 @@ importers:
       '@openagt/git':
         specifier: workspace:*
         version: link:../git
-      '@openagt/git-branches':
+      '@openagt/github':
         specifier: workspace:*
-        version: link:../git-branches
+        version: link:../github
       '@openagt/plugins':
         specifier: workspace:*
         version: link:../plugins
@@ -1235,9 +1238,9 @@ importers:
 
   packages/report-bug:
     dependencies:
-      '@openagt/git-branches':
+      '@openagt/github':
         specifier: workspace:*
-        version: link:../git-branches
+        version: link:../github
       '@openagt/plugins':
         specifier: workspace:*
         version: link:../plugins
@@ -1302,9 +1305,9 @@ importers:
       '@openagt/command':
         specifier: workspace:*
         version: link:../command
-      '@openagt/git-branches':
+      '@openagt/github':
         specifier: workspace:*
-        version: link:../git-branches
+        version: link:../github
       '@openagt/install':
         specifier: workspace:*
         version: link:../install
@@ -1698,6 +1701,9 @@ importers:
       '@openagt/git-branches':
         specifier: workspace:*
         version: link:../git-branches
+      '@openagt/github':
+        specifier: workspace:*
+        version: link:../github
       '@openagt/plugins':
         specifier: workspace:*
         version: link:../plugins
@@ -2074,6 +2080,9 @@ importers:
       '@openagt/git-branches':
         specifier: workspace:*
         version: link:../git-branches
+      '@openagt/github':
+        specifier: workspace:*
+        version: link:../github
       '@openagt/local-data':
         specifier: workspace:*
         version: link:../local-data
@@ -2138,6 +2147,9 @@ importers:
       '@openagt/git-branches':
         specifier: workspace:*
         version: link:../git-branches
+      '@openagt/github':
+        specifier: workspace:*
+        version: link:../github
       '@openagt/local-data':
         specifier: workspace:*
         version: link:../local-data

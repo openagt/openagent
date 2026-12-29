@@ -1,6 +1,5 @@
 import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
-import { fakePlugins } from '@openagt/plugins/testing'
 import { after, afterEach, test } from 'node:test'
 import { lstat, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { existsSync, mkdtempSync } from 'node:fs'
@@ -104,14 +103,14 @@ test('the sweep closes a session whose process died, and leaves its folder', asy
   const card = markerCard({ id: ID, startedAt: NOW.toISOString(), prompt: 'Read the news', driver: 'fake', mark: { host: 'this-box', pid: 999_999 } })
   await writeMarker(home, card)
   await writeFile(join(folder, '.openagent', `${ID}.json`), JSON.stringify({ ...card, status: 'running' }))
-  const swept = await sweep(home, { plugins: fakePlugins(), host: 'this-box', isAlive: () => false, now: () => NOW })
+  const swept = await sweep(home, { host: 'this-box', isAlive: () => false, now: () => NOW })
   assert.deepEqual(swept.recorded, [{ id: ID, status: 'failed' }])
   assert.deepEqual(swept.kept, [{ id: ID, reason: SESSION_FOLDER_STAYS }])
   assert.equal((await findRun(home, ID))?.status, 'failed')
   assert.equal((await readLiveCard(folder, ID))?.status, 'failed')
 
   // Swept again: the session's record says how it ended, so it is left alone.
-  assert.deepEqual(await sweep(home, { plugins: fakePlugins(), host: 'this-box', isAlive: () => false, now: () => NOW }), { recorded: [], reclaimed: [], kept: [] })
+  assert.deepEqual(await sweep(home, { host: 'this-box', isAlive: () => false, now: () => NOW }), { recorded: [], reclaimed: [], kept: [] })
 })
 
 test('a run in the sessions home takes no flag about a branch', async () => {

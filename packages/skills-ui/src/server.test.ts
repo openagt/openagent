@@ -7,10 +7,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
-import type { GitBranchesPlugin } from '@openagt/git-branches/plugin'
+import { standInAccounts } from '@openagt/github/testing'
 import { createPlugins, type PackagePlugins } from '@openagt/plugins'
 import { rpcKind } from '@openagt/ui/rpc'
-import { fakePlugins, memorySettings } from '@openagt/plugins/testing'
+import { memorySettings } from '@openagt/plugins/testing'
 import { memoryStore } from '@openagt/local-data/testing'
 import { rpcHost } from '@openagt/ui/testing'
 import { INSTALLED_SKILLS } from '@openagt/skills'
@@ -155,10 +155,8 @@ test('where an installed skill stands on its branch is read from GitHub once, an
     }
     let away = true
     // Git as the computer's account has it reaches GitHub at the repository here, or nowhere.
-    const host = rpcHost({
-      project: async () => undefined,
-      plugins: fakePlugins<GitBranchesPlugin>({ 'git-branches': { accounts: { git: async () => ({ env: { GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: `url.${pathToFileURL(away ? join(base, 'nowhere') : bare).href}.insteadOf`, GIT_CONFIG_VALUE_0: 'https://github.com/me/skills' } }) } } }),
-    })
+    standInAccounts({ git: async () => ({ env: { GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: `url.${pathToFileURL(away ? join(base, 'nowhere') : bare).href}.insteadOf`, GIT_CONFIG_VALUE_0: 'https://github.com/me/skills' } }) })
+    const host = rpcHost({ project: async () => undefined })
     const address = 'https://github.com/me/skills/tree/main/style'
     const first = (await git(work, 'rev-parse', 'HEAD')).trim()
     await host.settings.set(INSTALLED_SKILLS, [

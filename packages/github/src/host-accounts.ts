@@ -1,7 +1,5 @@
 import { homedir } from 'node:os'
-import type { HostAccounts } from '@openagt/git-branches/plugin'
 import { callerNow } from '@openagt/team'
-import { HOST } from './accounts.js'
 import { readAccounts, runCli, type CliDeps, type GithubAccounts } from './cli.js'
 import { accountsFor } from './team.js'
 
@@ -88,10 +86,10 @@ export function accountsChanged(): void {
   reading = undefined
 }
 
-/** OpenAgent's GitHub accounts that GitHub still takes. */
-export async function hostAccounts(): Promise<HostAccounts[]> {
+/** The logins of OpenAgent's GitHub accounts that GitHub still takes. */
+export async function hostAccounts(): Promise<string[]> {
   // On a machine shared by a team, the person's accounts and the shared ones, their runs' one first among them (team.ts).
   const read = accountsFor(await githubAccounts(), callerNow())
-  return [{ host: HOST, logins: read.accounts.filter(account => account.ok).map(account => account.login) }]
+  return read.accounts.filter(account => account.ok).map(account => account.login)
 }
 

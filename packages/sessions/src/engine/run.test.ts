@@ -1,6 +1,5 @@
 import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
-import { fakePlugins } from '@openagt/plugins/testing'
 import { test } from 'node:test'
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -510,7 +509,7 @@ test("a run holds its lock while the agent works: a sweep of this machine leaves
           // this machine, a scheduler's tick, finds the run held and touches nothing.
           await fake.log?.settled()
           seen.holder = await lockHolder(repo, id, isAlive)
-          seen.swept = await sweep(repo, { plugins: fakePlugins(), host: 'this-box', isAlive, now: () => NOW })
+          seen.swept = await sweep(repo, { host: 'this-box', isAlive, now: () => NOW })
           seen.card = (await readLiveCard(opts.cwd, id))?.status
           seen.checkout = await stat(opts.cwd).then(s => s.isDirectory(), () => false)
         })

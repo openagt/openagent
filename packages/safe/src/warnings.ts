@@ -1,35 +1,35 @@
-import type { GitAccounts } from '@openagt/git-branches/plugin'
+import { gitAccounts } from '@openagt/github'
 import { sameLogin } from '@openagt/team'
 import { VM_URL } from './address.js'
 import { browsersSignedIn, ownLoginWords, ownLogins, type OwnLogin } from './own-logins.js'
-import { HOST, readReach, type ReachedRepo } from './reach.js'
+import { readReach, type ReachedRepo } from './reach.js'
 import { isAgentLogin, readSafety, type Safety } from './safety.js'
 import type { Warning, WarningsArgs } from './warning.js'
 
 // What Settings › Safe and the red bar warn of: on a computer whose VM is on, that agents run
 // here; and every GitHub login agents can use here that is not one of their own, each critical, and
-// what their accounts were given. Nothing is blocked: it is said. OpenAgent's accounts are the ones
-// the modules say (`GitBranchesPlugin`). With Safe Mode off, GitHub is looked at for Settings › Safe
+// what their accounts were given. Nothing is blocked: it is said. OpenAgent's accounts are
+// github's (`gitAccounts`). With Safe Mode off, GitHub is looked at for Settings › Safe
 // alone: the red bar is on every page and asks every few seconds, and would show none of it. Each
 // look is kept.
 
 /** What the warnings look with; a test gives its own. */
 export interface WarningsDeps {
   /** OpenAgent's GitHub logins. */
-  logins: (accounts: GitAccounts) => Promise<string[]>
+  logins: () => Promise<string[]>
   own: (ssh: boolean) => Promise<OwnLogin[]>
   browsers: () => string[]
-  reach: (login: string, accounts: GitAccounts) => Promise<ReachedRepo[]>
+  reach: (login: string) => Promise<ReachedRepo[]>
   now: () => number
 }
 
 const realDeps: WarningsDeps = {
-  logins: async accounts => (await accounts.hosts()).filter(at => at.host === HOST).flatMap(at => at.logins),
+  logins: () => gitAccounts.logins(),
   own: ssh => ownLogins({ ssh }),
   browsers: () => browsersSignedIn(),
-  reach: async (login, accounts) => {
-    const as = await accounts.runAs(undefined, login)
-    if (as === undefined || !as.ok) throw new Error(as?.ok === false ? as.error : `No module gives @${login}.`)
+  reach: async login => {
+    const as = await gitAccounts.runAs(undefined, login)
+    if (as === undefined || !as.ok) throw new Error(as?.ok === false ? as.error : `OpenAgent has no account @${login}.`)
     return readReach(as.env, login)
   },
   now: Date.now,
@@ -82,7 +82,7 @@ export function outsideVm({ vm }: Pick<Safety, 'vm'>): Warning[] {
 }
 
 /** GitHub's warnings, each look kept for a while; `loggedOut` says the person's `gh` was logged out of a login here, so its warning goes now. */
-export function githubWarnings(deps: Partial<WarningsDeps> = {}): ((args: WarningsArgs, accounts: GitAccounts) => Promise<Warning[]>) & { loggedOut: (login: string) => void } {
+export function githubWarnings(deps: Partial<WarningsDeps> = {}): ((args: WarningsArgs) => Promise<Warning[]>) & { loggedOut: (login: string) => void } {
   const { logins, own, browsers, reach, now } = { ...realDeps, ...deps }
   const here = keptFor(
     async again => ({ logins: await own(again), browsers: browsers() }),
@@ -91,15 +91,15 @@ export function githubWarnings(deps: Partial<WarningsDeps> = {}): ((args: Warnin
   )
   // Each account's own: one whose login GitHub takes no more says so, and the others are still said.
   const reached = new Map<string, (again: boolean) => Promise<ReachedRepo[] | 'failed'>>()
-  const reachOf = (login: string, accounts: GitAccounts) => {
+  const reachOf = (login: string) => {
     let read = reached.get(login)
-    if (!read) reached.set(login, (read = keptFor(() => reach(login, accounts).catch(() => 'failed' as const), found => (found === 'failed' ? OWN_FOUND_MS : REACH_MS), now)))
+    if (!read) reached.set(login, (read = keptFor(() => reach(login).catch(() => 'failed' as const), found => (found === 'failed' ? OWN_FOUND_MS : REACH_MS), now)))
     return read
   }
-  const look = async ({ again = false, page = false }: { again?: boolean; page?: boolean }, accounts: GitAccounts): Promise<Warning[]> => {
+  const look = async ({ again = false, page = false }: { again?: boolean; page?: boolean }): Promise<Warning[]> => {
     if (!page && !readSafety().safeMode) return []
-    const theirs = await logins(accounts)
-    const [found, reaches] = await Promise.all([here(again), Promise.all(theirs.map(async login => ({ login, reach: await reachOf(login, accounts)(again) })))])
+    const theirs = await logins()
+    const [found, reaches] = await Promise.all([here(again), Promise.all(theirs.map(async login => ({ login, reach: await reachOf(login)(again) })))])
     return [
       ...theirs.filter(login => !isAgentLogin(login)).map((login): Warning => ({ id: `account:${login}`, critical: true, words: `Agents use @${login}, and its name doesn't end in \`-agent\`.`, detail: 'It may be your own account. Add your agents\' own account, named like you-agent, and remove this one.', fix: { label: 'Open accounts', settings: 'accounts' } })),
       // A login of the person's that is their agents' own account in OpenAgent is no login of theirs.

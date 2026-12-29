@@ -2,7 +2,7 @@ import { sessionsHere } from '@openagt/sessions'
 import { requestsOfSessions } from '@openagt/github'
 import { readTeam, teamPath } from '@openagt/team'
 import { read, type RpcHost } from '@openagt/ui/rpc'
-import { gitAccountsOf, type HostPerson } from '@openagt/git-branches/plugin'
+import { gitAccounts, type GitHubPerson } from '@openagt/github'
 import { teamMembers, type Member } from './members.js'
 import { findSessions, readSessions, type FoundSession, type SessionsAsked, type SessionsDeps, type SessionsRead } from './sessions.js'
 
@@ -36,13 +36,13 @@ export const found = read(async (host: RpcHost, { projects }: { projects: string
  * email the host knows nobody for is left out. The project is named, not the one the call is in: a list
  * of every project's sessions has those of a project where the plugin is off too.
  */
-export const people = read(async (host: RpcHost, { project, emails }: { project: string; emails: string[] }): Promise<HostPerson[]> => {
+export const people = read(async (host: RpcHost, { project, emails }: { project: string; emails: string[] }): Promise<GitHubPerson[]> => {
   const of = (await host.projects()).find(({ id }) => id === project)
-  return of ? gitAccountsOf(host.plugins).people(of.dir, idsOf(emails)) : []
+  return of ? gitAccounts.people(of.dir, idsOf(emails)) : []
 })
 
 /** Everyone on the team, each with their sessions of the last `days` days in these projects; none while Team mode is off. */
 export const members = read(
   async (host: RpcHost, { projects, days }: { projects: string[]; days: number }): Promise<Member[] | null> =>
-    teamMembers(idsOf(projects), Date.now() - count('days', days) * DAY, { ...depsOf(host), team: () => readTeam(teamPath(process.env)), people: gitAccountsOf(host.plugins).people }, host.caller?.login),
+    teamMembers(idsOf(projects), Date.now() - count('days', days) * DAY, { ...depsOf(host), team: () => readTeam(teamPath(process.env)), people: gitAccounts.people }, host.caller?.login),
 )
