@@ -3,7 +3,6 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import type { RunSummary } from '@openagt/sessions'
 import { metaOf, readRun, readRuns } from './runs.js'
-import { agentIdFromStartedAt, startedAtFromAgentId } from '../agent-id.js'
 
 const summary = (id: string, over: Partial<RunSummary> = {}): RunSummary => ({ id, status: 'done', startedAt: '2026-07-04T00:00:00.000Z', prompt: 'fix it', ...over })
 
@@ -73,11 +72,4 @@ test("a project's runs are read as the sessions list them, one of them by its id
   assert.equal((await readRun(sessions, undefined, '2026-07-04T00-00-01-000Z'))?.intent, 'first')
   assert.equal(await readRun(sessions, undefined, 'gone'), undefined)
   assert.deepEqual(await readRuns({ list: async () => Promise.reject(new Error('the disk is gone')) }, undefined), [])
-})
-
-test('startedAtFromAgentId inverts agentIdFromStartedAt, and refuses foreign ids (#1251)', () => {
-  const startedAt = '2026-07-26T21:17:39.507Z'
-  assert.equal(startedAtFromAgentId(agentIdFromStartedAt(startedAt)), startedAt)
-  assert.equal(startedAtFromAgentId('not-a-run-id'), undefined)
-  assert.equal(startedAtFromAgentId(''), undefined)
 })

@@ -6,8 +6,6 @@
 export { installProject, nodeInstallFs, FIRST_COMMIT_MESSAGE, type InstallResult, type InstallDeps, type InstallFs } from './install.js'
 export { gitignorePath, openagentGitignore } from './openagent-gitignore.js'
 export { projectId } from './project-id.js'
-export { REPO_OWNERS_FILE, isRepoOwner, readRepoOwners, writeRepoOwners } from './repo-owners.js'
-export { removeOwnDirectory, type KeptEntry, type OwnDirectoryRemoval } from './own-directory.js'
 export { checkoutsOf, type Checkouts } from './checkouts.js'
 export { repositoryHere, copiesLine, listedProjects } from './in-run.js'
 export { findBeside, type BesideDeps } from './beside.js'

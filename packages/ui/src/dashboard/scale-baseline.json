@@ -16,9 +16,6 @@
     "space-y-2.5": 1,
     "text-[0.9em]": 1
   },
-  "ui/dashboard/components/ContextFiles.tsx": {
-    "rounded": 1
-  },
   "ui/dashboard/components/FadeWhileStale.tsx": {
     "duration-300": 1
   }

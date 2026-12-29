@@ -1,7 +1,7 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { ANONYMOUS_DIR, agentLines, formatDiary, formatRunCard, isRunId, newestFirst, parseDiary, parseRunCard, personDir, publicCard, runIdOfFile } from './record.js'
+import { ANONYMOUS_DIR, agentLines, formatDiary, formatRunCard, isRunId, newestFirst, parseDiary, parseRunCard, personDir, publicCard, runIdFrom, runIdOfFile, startOfId } from './record.js'
 
 test('a run id is letters, digits, dashes and underscores; a card file is named after one', () => {
   assert.equal(isRunId('2026-09-08T18-14-30-111Z'), true)
@@ -144,4 +144,10 @@ test('newest first is the id order reversed', () => {
     '2026-08-01T00-00-00-000Z',
     '2026-07-01T00-00-00-000Z',
   ])
+})
+
+test('a run id says when its run started, and an id of another shape says no time (#1251)', () => {
+  const startedAt = '2026-07-26T21:17:39.507Z'
+  assert.equal(startOfId(runIdFrom(startedAt)), Date.parse(startedAt))
+  for (const other of ['not-a-run-id', '', '2026', '2026-07-26']) assert.equal(startOfId(other), NaN, other)
 })

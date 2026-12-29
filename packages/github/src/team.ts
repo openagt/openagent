@@ -1,7 +1,7 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { inTurnFor, ownsIt, readTeam, sameLogin, teammateOf, teamPath, whoseIs, type TeamCaller } from '@openagt/team'
-import { isRepoOwner } from '@openagt/projects'
+import { isRepoOwner, REPO_OWNERS_FILE } from './repo-owners.js'
 import { homedir } from 'node:os'
 import { HOST, accountLogins, accountsRoot, changeTeamPicks, isGithubLogin, ownAlone, picksPath, readTeamPicks, type TeamPicks } from './accounts.js'
 import { nodeGhRunner, type GhRunner } from './gh.js'
@@ -144,7 +144,7 @@ export function teammateFolder(login: string, env: NodeJS.ProcessEnv = process.e
 /** The users and organizations a teammate named, whose repositories their pickers list: theirs alone, as `github.com/<name>`. */
 export async function readTeammateOwners(login: string, env?: NodeJS.ProcessEnv): Promise<string[]> {
   try {
-    const { owners } = JSON.parse(await readFile(join(teammateFolder(login, env), 'repo-owners.json'), 'utf8')) as { owners?: unknown }
+    const { owners } = JSON.parse(await readFile(join(teammateFolder(login, env), REPO_OWNERS_FILE), 'utf8')) as { owners?: unknown }
     return Array.isArray(owners) ? [...new Set(owners.filter(isRepoOwner))] : []
   } catch {
     return []
@@ -154,7 +154,7 @@ export async function readTeammateOwners(login: string, env?: NodeJS.ProcessEnv)
 export async function writeTeammateOwners(login: string, owners: readonly string[], env?: NodeJS.ProcessEnv): Promise<void> {
   const dir = teammateFolder(login, env)
   await mkdir(dir, { recursive: true })
-  await writeFile(join(dir, 'repo-owners.json'), `${JSON.stringify({ owners: [...new Set(owners.filter(isRepoOwner))] }, null, 2)}\n`, { mode: 0o600 })
+  await writeFile(join(dir, REPO_OWNERS_FILE), `${JSON.stringify({ owners: [...new Set(owners.filter(isRepoOwner))] }, null, 2)}\n`, { mode: 0o600 })
 }
 
 /** Whether `caller` is a teammate with things of their own here: on a machine shared by a team, and not its first owner, whose are the machine's. */

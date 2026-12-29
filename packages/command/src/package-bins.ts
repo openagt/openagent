@@ -1,14 +1,15 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
-/**
- * A package's commands as its package.json names them: what git-branches links into a checkout's
- * own bin directory, so a run's agent types a module's command by its name.
- */
+/** A package's commands, as its package.json names them. */
 
-/** The fields of a package.json this module reads; anything else is ignored. */
+/** What a package's package.json says, each field as it is there; anything else in it is ignored. */
 export interface PackageManifest {
   name?: unknown
+  version?: unknown
+  /** What the package says it is, in a sentence or two. */
+  description?: unknown
+  exports?: unknown
   bin?: unknown
 }
 

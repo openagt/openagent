@@ -128,8 +128,8 @@ function isStatus(value: unknown): value is CardStatus {
  * the branch and a path segment in every read, so this is the one thing that must hold: nothing
  * an id can climb out of a directory with.
  */
-export function isRunId(id: string): boolean {
-  return /^[A-Za-z0-9_-]+$/.test(id)
+export function isRunId(id: unknown): id is string {
+  return typeof id === 'string' && /^[A-Za-z0-9_-]+$/.test(id)
 }
 
 /** The card's file name under a person's directory. */
@@ -148,9 +148,15 @@ export function runIdOfFile(name: string): string | undefined {
   return id !== undefined && isRunId(id) ? id : undefined
 }
 
-/** When a run started, from its id alone: `2026-10-25T00-36-42-115Z` is that time in UTC. */
+/** The id of a run started at `startedAt`, an ISO time: safe as a file's name, and in the order of time as text is sorted. */
+export function runIdFrom(startedAt: string): string {
+  return startedAt.replace(/[:.]/g, '-')
+}
+
+/** When a run started, from its id alone: `2026-10-25T00-36-42-115Z` is that time in UTC. NaN for an id {@link runIdFrom} did not make. */
 export function startOfId(id: string): number {
-  return Date.parse(id.replace(/T(\d\d)-(\d\d)-(\d\d)-(\d{3})Z$/, 'T$1:$2:$3.$4Z'))
+  const at = /^(\d{4}-\d{2}-\d{2}T\d{2})-(\d{2})-(\d{2})-(\d{3})Z$/.exec(id)
+  return at ? Date.parse(`${at[1]}:${at[2]}:${at[3]}.${at[4]}Z`) : NaN
 }
 
 /**

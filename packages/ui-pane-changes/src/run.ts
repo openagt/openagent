@@ -8,7 +8,8 @@ import { nodeGitRunner, originDefaultBranch, type GitRunner } from '@openagt/git
 import { gitAccounts, type MergeLookup } from '@openagt/github'
 import type { RpcHost } from '@openagt/ui/rpc'
 import { readFileStatuses, type FileGitStatus } from './status.js'
-import { CONTEXT_LINES, safeRepoPath } from './confined.js'
+import { safeRepoPath } from '@openagt/ui/checkout-file'
+import { CONTEXT_LINES } from './context-lines.js'
 import { parseNumstat, readFileChanges, readFileDiff, type FileDiff } from './diff.js'
 
 // What a run changed, for the agent page's Changes pane, for as long as git still has it. The run's

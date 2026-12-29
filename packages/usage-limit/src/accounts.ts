@@ -1,4 +1,5 @@
-import { QUOTA_WEEK_MS, quotaBoundaryStatus, quotaHeadroom } from './quota-boundary.js'
+import { QUOTA_WEEK_MS } from '@openagt/agent-driver/browser'
+import { quotaBoundaryStatus, quotaHeadroom } from './quota-boundary.js'
 import type { DriverQuota, DriverQuotaWindow, DriverRateWindow, AgentAccount } from '@openagt/agent-driver'
 
 // Unattended work on the accounts of one agent: it starts when any account is under the line,

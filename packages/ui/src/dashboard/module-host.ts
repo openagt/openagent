@@ -1,6 +1,6 @@
 import { pathToFileURL } from 'node:url'
 import { callerPerson, currentCaller } from '../team/caller.js'
-import { isRunId } from '../store/index.js'
+import { isRunId } from '@openagt/sessions'
 import { pullRequestsRead } from './pr-states.js'
 import type { Plugins, PackagePlugins, ProjectRef } from '@openagt/plugins'
 import { byField, type LocalSessions, type RunFacts, type RunQuestion, type RunSummary, type RunsWanted, type By } from '@openagt/sessions'
