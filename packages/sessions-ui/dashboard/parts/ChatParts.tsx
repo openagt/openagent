@@ -1,8 +1,7 @@
 import { useCallback, type ReactNode } from 'react'
-import type { UiRunProps } from '@openagt/ui/module'
 import { useViewsAt } from '@openagt/ui/module'
 import { Views } from '@openagt/ui/module/sessions'
-import type { UiChatPartAt, UiChatPartProps, UiPrChecksProps } from './places.js'
+import type { UiChatPartAt, UiChatPartProps, UiPrChecksProps, UiRunProps } from './places.js'
 import { prStateOf } from './pr-marks.js'
 import { PrChecksAt, type WorkRowPr } from './WorkRow.js'
 

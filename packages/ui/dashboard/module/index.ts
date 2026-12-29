@@ -131,7 +131,7 @@ export interface ModuleHost {
   /**
    * Open one of the module's own panes (`chat.pane`, by its id) beside a run's chat: its tab opened
    * and shown, the side panel open, kept for the run's page as a person's own pick is. A card in the
-   * chat opens its pane by itself when the turn going on made what the pane shows (`UiCallProps.live`).
+   * chat opens its pane by itself when the turn going on made what the pane shows (`live` of `chat.call`).
    */
   openPane(projectId: string, agentId: string, pane: string): void
 }

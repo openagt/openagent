@@ -21,8 +21,8 @@ import {
   useNarrow,
   usePolled,
   Waiting,
-  type UiPaneProps,
 } from '@openagt/ui/module'
+import type { UiPaneProps } from '@openagt/sessions-ui/parts'
 import type { AgentTree } from '../src/tree.js'
 import { projectKey, treeKey } from './keys.js'
 import { readCopies, readProject, readTree } from './reads.js'

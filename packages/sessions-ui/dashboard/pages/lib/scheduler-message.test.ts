@@ -1,8 +1,8 @@
 import type { RunEvent } from '@openagt/sessions'
-import type { UiPrompt } from '@openagt/ui/module'
 import { ListTodo } from 'lucide-react'
 import { expect, test } from 'vitest'
 import { schedulerCommand, schedulerNews, schedulerPrinted, type PromptCards } from './scheduler-message.js'
+import type { UiPrompt } from '@openagt/sessions-ui/parts'
 
 // The scheduler's texts as runs' logs have them: its opening sentence, then what the automation's shell line printed, which
 // only the module that names the automation shows as cards (`chat.promptCards`; github-auto-reply's, Tickets' own

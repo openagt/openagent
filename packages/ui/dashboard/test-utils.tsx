@@ -1,32 +1,8 @@
-import { continuationPrompt, type AgentCalls } from '@openagt/agent-driver/browser'
-import { mountedOf, type Mounted, type MountedModules, type MountedOption } from './lib/use-modules.js'
-import type { UiMarkdownProps, UiQuestionProps, UiRender } from './module/index.js'
+import type { Mounted } from './lib/use-modules.js'
+import type { UiMarkdownProps, UiRender } from './module/index.js'
 
 // The box's menu and its rows, a tooltip's hover and a menu's opening: the SDK's own test helpers, which a module's tests use too.
 export { hoverTooltip, openMenu, GearMenu, gear, loadingLines, setupLine, linePress, openSetupLine } from './module/testing.js'
-
-/**
- * A coding agent's words for its calls (`RunAgent.calls`), as the chat's tests word theirs: Claude
- * Code's tools and its MCP naming, which the chat's own tests draw their calls with.
- */
-export const SAMPLE_CALLS: AgentCalls = {
-  tools: {
-    Bash: { verb: 'Ran', doing: 'Running', kind: 'command' },
-    Read: { verb: 'Read', doing: 'Reading', kind: 'read', detail: 'path' },
-    Edit: { verb: 'Edited', doing: 'Editing', kind: 'edit', detail: 'path' },
-    Write: { verb: 'Wrote', doing: 'Writing', kind: 'edit', detail: 'path' },
-    Grep: { verb: 'Searched', doing: 'Searching', kind: 'search', detail: 'query' },
-    Glob: { verb: 'Searched', doing: 'Searching', kind: 'find', detail: 'query' },
-    WebSearch: { verb: 'Searched the web', doing: 'Searching the web', kind: 'web', detail: 'query' },
-    WebFetch: { verb: 'Fetched', doing: 'Fetching', kind: 'other' },
-    Skill: { verb: 'Ran skill', doing: 'Running skill', kind: 'skill', detail: 'slash' },
-    Task: { verb: 'Started agent', doing: 'Starting agent', kind: 'other', detail: 'task' },
-    Agent: { verb: 'Started agent', doing: 'Starting agent', kind: 'other', detail: 'task' },
-    TodoWrite: { verb: 'Updated todos', doing: 'Updating todos', kind: 'other' },
-    ToolSearch: { verb: 'Loaded tools', doing: 'Loading tools', kind: 'other' },
-  },
-  families: [{ pattern: 'mcp__(.+?)__(.+)', verb: 'Used $1:', doing: 'Using $1:', target: '$2', kind: 'other' }],
-}
 
 /**
  * Make the test's screen a phone's until the returned undo is called. jsdom has no `matchMedia`, so
@@ -64,45 +40,4 @@ export const MARKDOWN_RENDER: Mounted<UiRender> = {
   package: '@openagt/ui-renderer-markdown',
   projects: [],
   computer: true,
-}
-
-/**
- * A stand-in for what the module that asks draws (ask's `ui.render`), mounted for `projects`: its
- * card (kind `question`), the question's title as a region and a press per option, which picks it
- * through the `send` the card is given, when it is given one, and else tells the chat what its
- * answer said (`onSaid`), as the module's card does once its answer is taken; once answered, the card's titles
- * and answers; and its question block, which the
- * chat leaves out of the message whose question the card asks. What the card was given is kept,
- * the last last, so a test reads it: the module's own card is tested with the module.
- */
-export function questionCard(projects: string[] = ['p1'], more: { sessions?: true } = {}): { given: UiQuestionProps[]; modules: MountedModules } {
-  const given: UiQuestionProps[] = []
-  function Render(props: UiQuestionProps) {
-    given.push(props)
-    // Answered, as the module's card is then: what was asked, and what the agent was told of it.
-    if (props.answered) {
-      const { answered } = props
-      return (
-        <section role="group" aria-label={props.question.title}>
-          {[props.question, ...(props.question.next ?? [])].map((asked, at) => (
-            <p key={at}>
-              {asked.title}
-              {answered === 'message' ? '' : (answered[at] ?? 'Not answered')}
-            </p>
-          ))}
-        </section>
-      )
-    }
-    return (
-      <section role="region" aria-label={props.question.title} data-active={props.active === true}>
-        {props.question.options.map(option => (
-          <button key={option.id} type="button" onClick={() => void (props.send ? props.send(option.id) : props.onSaid?.(continuationPrompt(props.question.title, option.label)))}>
-            {option.label}
-          </button>
-        ))}
-      </section>
-    )
-  }
-  const of = { package: '@openagt/ask', projects, ...more }
-  return { given, modules: mountedOf({ renders: [{ kind: 'question', Render, ...of }, { kind: 'await-choices', ...of }] }) }
 }

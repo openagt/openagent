@@ -14,7 +14,21 @@ export { agentOf, anyModelName, cappedWindow, modelContextWindow, modelName, use
 export { effortLabel } from './effort.js'
 export { readActivity, readAgents, type ActivityItem, type ActivityRead, type ModuleAgent, type ModuleAgentsWanted } from './lists.js'
 export { usePinnedRuns } from './pinned-runs.js'
-export type { UiChatPartAt, UiChatPartProps, UiPrChecksProps } from './places.js'
+export type {
+  UiCallProps,
+  UiChatPartAt,
+  UiChatPartProps,
+  UiContext,
+  UiMessageProps,
+  UiPaneProps,
+  UiPrChecksProps,
+  UiPrompt,
+  UiPromptCard,
+  UiPromptCardLine,
+  UiPromptCardPlace,
+  UiPromptCards,
+  UiRunProps,
+} from './places.js'
 export { PR_MARKS, partPrs, prStateOf, runPrs, type RunPr } from './pr-marks.js'
 export { RevealedTitle } from './RevealedTitle.js'
 export { inBackground, runCell, runLineTone, runSaid, runState, runTone, runWord, STATE_GROUPS, stateGroupOf } from './run-words.js'

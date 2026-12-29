@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import type { UiMenuEntry } from '@openagt/ui/module'
 import { SESSIONS_ID } from '../../../../ui/src/project-address.js'
 import { forgetRemembered } from '../../../../ui/dashboard/lib/use-async.js'
-import { ModulesContext, mountedOf, type MountedOption } from '../../../../ui/dashboard/lib/use-modules.js'
+import { ModulesContext, mountedOf, type MountedOption } from '@openagt/ui/module/testing'
 import { useMenuEntries } from './use-menu-entries.js'
 
 afterEach(() => {

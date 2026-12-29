@@ -1,8 +1,8 @@
 import type { RunEvent } from '@openagt/sessions'
-import type { UiPrompt, UiPromptCard } from '@openagt/ui/module'
 import { expect, test } from 'vitest'
 import { ListTodo } from 'lucide-react'
 import { queueCards } from './prompt-cards.js'
+import type { UiPrompt, UiPromptCard } from '@openagt/sessions-ui/parts'
 
 // The scheduler's texts as runs' logs have them, after the scheduler's opening sentence, which the dashboard takes off
 // before the module shows the output as cards (`chat.promptCards`), as `news` does here.

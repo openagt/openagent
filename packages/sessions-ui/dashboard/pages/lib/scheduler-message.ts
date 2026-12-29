@@ -1,5 +1,6 @@
 import type { RunEvent } from '@openagt/sessions'
-import type { OptionPlaces, UiPrompt, UiPromptCards } from '@openagt/ui/module'
+import type { OptionPlaces } from '@openagt/ui/module'
+import type { UiPrompt, UiPromptCards } from '@openagt/sessions-ui/parts'
 import { ListTodo } from 'lucide-react'
 import { fromScheduler } from './who-acted.js'
 

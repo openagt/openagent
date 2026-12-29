@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { callsSummary, doingOf, doneOf, summaryWords, toolCall as callOf, type ToolCall } from './tool-calls.js'
-import { SAMPLE_CALLS } from '../../../../ui/dashboard/test-utils.js'
+import { SAMPLE_CALLS } from '../../test-utils.js'
 
 // The words of each coding agent's own calls are its driver's, and tested there.
 const toolCall = (label: string, detail?: string, changed?: Parameters<typeof callOf>[3]) => callOf(SAMPLE_CALLS, label, detail, changed)

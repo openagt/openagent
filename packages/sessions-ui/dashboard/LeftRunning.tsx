@@ -18,9 +18,8 @@ import {
   useProjects,
   type ModuleHost,
   type UiCardProps,
-  type UiRunProps,
 } from '@openagt/ui/module'
-import { ActivityPart, EnvironmentRow, runSaid } from '@openagt/sessions-ui/parts'
+import { ActivityPart, EnvironmentRow, runSaid, type UiRunProps } from '@openagt/sessions-ui/parts'
 import { StopTask } from './pages/components/StopTask.js'
 import type { LeftProcess, LeftRun } from '@openagt/sessions'
 import { isOld, keptRuns, openAddress, portsSaid, shortCommand } from './left-running.js'

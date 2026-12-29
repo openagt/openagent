@@ -6,7 +6,8 @@ vi.mock('../../parts/server.js', () => ({ sessionsServer: { agents: () => new Pr
 
 const { SubagentsPanel } = await import('./SubagentsPanel.js')
 const { forgetReveals, revealSubagent } = await import('../lib/reveal.js')
-const { SAMPLE_CALLS, hoverTooltip, phoneScreen } = await import('../../../../ui/dashboard/test-utils.js')
+const { hoverTooltip, phoneScreen } = await import('../../../../ui/dashboard/test-utils.js')
+const { SAMPLE_CALLS } = await import('../../test-utils.js')
 const { RunCalls } = await import('./ToolCalls.js')
 const { FocusHome } = await import('../../../../ui/dashboard/lib/focus-home.js')
 const { PaneHeaderContext } = await import('../../../../ui/dashboard/components/PaneHeader.js')
