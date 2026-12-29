@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import { keptGit, refFiles, gitReason, nodeGitRunner, originDefaultBranch, type GitFolders, type GitRunner, currentBranch } from '@openagt/git'
-import { workingInFolder } from './in-folder.js'
+import { workingInFolder } from '@openagt/sessions/folder'
 
 /** The folder's branch, and how many of the remote's commits it lacks. */
 export interface FolderBehind {

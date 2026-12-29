@@ -12,7 +12,7 @@ import { useProjectRemote } from '../lib/use-project-remote.js'
 import { projectSessions } from '../../parts/server.js'
 import { isPublishPick, type PublishPick } from '../../../src/in-dashboard/publish-levels.js'
 import { promptWithContext, type ContextSet } from '../lib/use-context-set.js'
-import { worksInFolder } from '@openagt/git-branches/browser'
+import { worksInFolder } from '@openagt/sessions/browser'
 import type { RunOptions } from '../../../src/run-options.js'
 
 /** Why the words a run never sent came back to the box: the person stopped it first, or it went on, or tried to, and ended without them. */

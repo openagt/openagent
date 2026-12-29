@@ -1,6 +1,6 @@
 import { hostname } from 'node:os'
 import { resolve } from 'node:path'
-import { worksInFolder } from '@openagt/git-branches'
+import { worksInFolder } from '@openagt/sessions/folder'
 import type { ProjectRef } from '@openagt/plugins'
 import type { RunSummary, RunsWanted, SessionPullRequest } from '@openagt/sessions'
 

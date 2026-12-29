@@ -5,7 +5,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { deflateSync, crc32 } from 'node:zlib'
 import { test } from 'node:test'
-import { worktreePath } from '@openagt/git-branches'
+import { worktreePath } from '@openagt/sessions/folder'
 import { needsChrome, smoke, pickFinish } from './smoke.js'
 
 // A changed image in the Changes pane, laid out in a real browser (smoke.ts): its Before and its

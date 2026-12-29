@@ -1,4 +1,4 @@
-import { runsRootOf } from '@openagt/git-branches'
+import { runsRootOf } from '@openagt/sessions/folder'
 import { GIT_FAILED, Refused, UsageError, inRepo, parseCommandArgs, runCommandLine, helpRows, helpText, type Command } from '@openagt/command'
 import { nodeGitRunner, type GitRunner } from '@openagt/git'
 import { agentLines, isRunId, publicCard, deleteRun, patchRun, readCard, readRunDiary, runFiles, type RunPatch } from '@openagt/sessions'

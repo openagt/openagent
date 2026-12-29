@@ -10,10 +10,10 @@ import { memorySettings } from '@openagt/plugins/testing'
 import { cleanupCheckouts } from './cleanup.js'
 import { nodeGitRunner } from '@openagt/git'
 import { runCli } from './index.js'
-import { dropInFolder, isInFolder, leaveFolder, openInFolder, workingInFolder } from './in-folder.js'
-import { IN_FOLDER_LINE, makeCheckout, reclaim } from './in-run.js'
+import { dropInFolder, isInFolder, leaveFolder, openInFolder, workingInFolder, worktreePath } from '@openagt/sessions/folder'
+import { IN_FOLDER_LINE } from '@openagt/sessions/testing/run'
+import { makePlace, reclaim } from './in-session/support.js'
 import { linkSkillsInFolder } from './skill-links.js'
-import { worktreePath } from './worktree.js'
 
 // A run that works in the project's own folder (#2963), on real repositories. Whatever is done to
 // the run, the folder keeps what it holds: the person's changes, committed nowhere, are in it.
@@ -60,7 +60,7 @@ test("a run told to works in the project's folder, on the branch it has out, wit
     const settings = memorySettings()
     // A branch picked for the project's sessions on branches is not this one's.
     await settings.set(START_FROM, { p: { kind: 'branch', branch: 'main' } })
-    assert.deepEqual(await makeCheckout({ id: ID, project: p, options: IN_FOLDER['git-branches'], settings }, git), { workspace: p.dir, tell: IN_FOLDER_LINE })
+    assert.deepEqual(await makePlace({ id: ID, project: p, options: IN_FOLDER['git-branches'], settings }, git), { workspace: p.dir, tell: IN_FOLDER_LINE })
     assert.equal(await isInFolder(p.dir, ID), true)
     assert.deepEqual(await workingInFolder(p.dir), [ID])
     assert.deepEqual(await workingInFolder(p.dir, ID), [], 'but itself')
@@ -78,7 +78,7 @@ test("a run in the project's folder starts from no branch: a base or a branch na
   const p = await busyProject()
   try {
     for (const named of [{ base: 'main' }, { branch: 'main' }]) {
-      await assert.rejects(makeCheckout({ id: ID, project: p, options: { worksIn: 'folder', ...named }, settings: memorySettings() }, git), /it starts from no other/)
+      await assert.rejects(makePlace({ id: ID, project: p, options: { worksIn: 'folder', ...named }, settings: memorySettings() }, git), /it starts from no other/)
     }
   } finally {
     await rm(p.dir, { recursive: true, force: true })

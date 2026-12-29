@@ -5,8 +5,8 @@ import { join } from 'node:path'
 import { mkdir, mkdtemp, rm, writeFile, stat, realpath, symlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { nodeGitRunner, type GitRunner, publishedBase, isWorktreeRoot, worktreeBranch, currentBranch } from '@openagt/git'
-import { BRANCHES_DIR, agentBranchName } from './branch-names.js'
-import { addWorktree, attachWorktree, deleteBranch, listWorktrees, parseWorktreeList, removeWorktree, pruneWorktrees, worktreeClean, worktreePath, worktreeDirEntries, leaveOut, FRESH_START_FETCH_MS } from './worktree.js'
+import { BRANCHES_DIR, agentBranchName, worktreePath, worktreeDirEntries } from '@openagt/sessions/folder'
+import { addWorktree, attachWorktree, deleteBranch, listWorktrees, parseWorktreeList, removeWorktree, pruneWorktrees, worktreeClean, leaveOut, FRESH_START_FETCH_MS } from './worktree.js'
 
 const REPO = '/repo'
 

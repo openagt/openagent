@@ -1,4 +1,9 @@
 import { appendFile, mkdir, rm, stat } from 'node:fs/promises'
+import { worktreePath } from '../folder/own-folder.js'
+import { sessionFolder } from '../folder/session-folders.js'
+import { dropScratch } from '../folder/scratch.js'
+import { dropInFolder } from '../folder/in-folder.js'
+import { worksInFolder } from '../folder/branches-options.js'
 import { hostname } from 'node:os'
 import { join } from 'node:path'
 import { appendInbox, attachments, promptLines, takeInbox, logDiaryFile, isPidAlive, refusedImages, refusedFiles, readSkillFile, type InboxLine, type PromptLine, type RunAgent, type DriverReadiness } from '@openagt/agent-driver'
@@ -9,9 +14,10 @@ import { appendDiary, deleteRun, findRun, patchRun, type RecordDeps } from '../r
 import { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV } from './names.js'
 import { isSkillName } from '../skills-options.js'
 import { callerEnv, callerNow } from '@openagt/team'
-import { originUrl, isBranchName } from '@openagt/git'
+import { originUrl } from '@openagt/git'
+import type { SessionPlugin } from '../plugin.js'
 import { MODULE_NAME, type Plugins, type ProjectRef, type Settings, OPENAGENT_DIR } from '@openagt/plugins'
-import { worksInFolder, dropInFolder, dropScratch, sessionFolder, discardWorktree, worktreePath } from '@openagt/git-branches'
+import { folderPart, folderPartFor } from './folder-part.js'
 import { PROFILES } from '../profiles-setting.js'
 import { isProfileId, type Profile } from '../profiles.js'
 import type { RunFacts, RunQuestion, RunSummary, RunsWanted } from '../run-summary.js'
@@ -151,7 +157,10 @@ export function localHost(deps: LocalHostDeps) {
    * repos as far as picked, whatever host each is on.
    */
   const reachable = async (project: ProjectRef | undefined, options: RunOptions): Promise<RunOptions> => {
-    if (project === undefined || options.publish === undefined) return options
+    if (project === undefined) return options
+    // With no module that makes checkouts, a session works in the project's own folder, where nothing goes past a commit.
+    if (folderPart(plugins) === undefined) return { ...options, ...(options.publish !== undefined ? { publish: 'commit' } : {}), 'git-branches': { ...options['git-branches'], worksIn: 'folder' } }
+    if (options.publish === undefined) return options
     const level = PUBLISH_LEVELS.indexOf(options.publish)
     if (level <= PUBLISH_LEVELS.indexOf('commit')) return options
     if (!(await hasOrigin(project.dir))) return { ...options, publish: 'commit' }
@@ -230,6 +239,10 @@ export function localHost(deps: LocalHostDeps) {
     start: thenListedAnew(async ({ project, prompt, images, files, options: picked, title }: SessionRequest): Promise<{ id: string }> => {
       const given = await reachable(project, picked)
       refuse(project, given)
+      for (const module of plugins.modules as readonly Partial<SessionPlugin>[]) {
+        const refused = module.sessions?.refuse?.(given)
+        if (refused !== undefined) throw new Error(refused)
+      }
       await refuseAttachments({ images, files })
       const dir = placeOf(project)
       // The sessions home made ready, also when it was removed since OpenAgent started.
@@ -312,7 +325,7 @@ export function localHost(deps: LocalHostDeps) {
         // What it left running goes with it: the only stop nobody asks for (#2608). A process working
         // in its folder would also hold the folder.
         await stopLeft([{ dir, ...(run.project ? { projectId: run.project.id } : {}) }], run.id, undefined, deps.leftovers)
-        await dropFolder(dir, run.id)
+        await dropFolder(plugins, dir, run.id)
         // Then the record that put the row in the list. A run with none (its checkout was all there
         // was, or a delete stopped half-way) is done once its folder is.
         if (await findRun(dir, run.id).catch(() => undefined)) {
@@ -458,7 +471,7 @@ export async function checkoutOf(dir: string, id: string): Promise<string> {
  * stay: a branch may carry merged work or an open pull request, and that is git's. A folder that is
  * no git worktree is left alone, and the delete refused.
  */
-async function dropFolder(dir: string, id: string): Promise<void> {
+async function dropFolder(plugins: Plugins, dir: string, id: string): Promise<void> {
   const home = await sessionsHomeOf(dir)
   if (home !== undefined) {
     await rm(sessionFolder(home, id), { recursive: true, force: true })
@@ -466,11 +479,7 @@ async function dropFolder(dir: string, id: string): Promise<void> {
   }
   // One that worked in the project's folder has no checkout: what it did there is the person's now, and stays.
   if (await dropInFolder(dir, id, 'all')) return
-  const checkout = worktreePath(dir, id)
-  if (await stat(checkout).then(found => found.isDirectory(), () => false)) {
-    const dropped = await discardWorktree(dir, checkout)
-    if (!dropped.ok) throw new Error(`its folder ${checkout} is not a git worktree; left alone`)
-  }
+  if (await stat(worktreePath(dir, id)).then(found => found.isDirectory(), () => false)) await folderPartFor(plugins, 'This session has a checkout of its own to remove').remove({ dir }, id)
   // Its scratch folder, in its session's folder, whatever still uses it, and whether its checkout went now or before.
   await dropScratch(sessionsHome(), id, 'all')
 }
@@ -529,8 +538,6 @@ function refuse(project: ProjectRef | undefined, options: RunOptions): void {
   if (options.github?.account !== undefined && !/^\S+$/.test(options.github.account)) throw new Error('An account is named by its login.')
   const account = options['agent-driver']?.account
   if (account !== undefined && (typeof account !== 'string' || !/^[^\0-\x1f]+$/.test(account))) throw new Error("A coding agent's account is named by its name.")
-  // The branch a pull request goes into ends up on the run's command line: only a branch name goes there.
-  if (options.github?.prBase !== undefined && !isBranchName(options.github.prBase)) throw new Error(`not a branch name: ${String(options.github.prBase)}`)
   const profile = options.profiles?.profile
   if (profile !== undefined && !isProfileId(profile)) throw new Error('An agent profile is named by its id.')
   const kept = options.skills?.project

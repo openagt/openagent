@@ -1,5 +1,5 @@
 import type { Publish } from '../on-git-host.js'
-import type { WorksIn } from '@openagt/git-branches'
+import type { WorksIn } from '../folder/branches-options.js'
 
 /**
  * "When it finishes": how far a session takes its work when its agent finishes, node-free so the

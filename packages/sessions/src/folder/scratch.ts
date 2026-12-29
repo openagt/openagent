@@ -2,9 +2,8 @@ import { execFile } from 'node:child_process'
 import { mkdir, readdir, readFile, readlink, realpath, rm, rmdir, stat, writeFile } from 'node:fs/promises'
 import { join, relative } from 'node:path'
 import { AGENT_ID_ENV } from './agent-id.js'
-import { isSafeAgentId } from './branch-names.js'
-import { SCRATCH_DIR } from './repo-names.js'
-import { listSessionFolders, sessionFolder } from './sessions.js'
+import { isSafeAgentId, SCRATCH_DIR } from './names.js'
+import { listSessionFolders, sessionFolder } from './session-folders.js'
 
 // A session's scratch folder: `tmp/` in its session's folder, beside its checkout and its copies
 // of repos, never in either. Its agent's commands get it as their `TMPDIR`, so what they would

@@ -1,4 +1,4 @@
-import { projectRoot, AGENT_ID_ENV } from '@openagt/git-branches'
+import { projectRoot, AGENT_ID_ENV } from '@openagt/sessions/folder'
 import { nodeGhRunner, workingGh, type GhRunner } from '@openagt/github'
 import { callerFromEnv } from '@openagt/team'
 import { dataScopeAt, dataDir } from '@openagt/local-data'

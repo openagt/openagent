@@ -1,5 +1,25 @@
 // What a session is told of its git work, and what is found out about it: git-branches' part of its options and its facts.
 
+/**
+ * A repo a session has as context: the folder it is copied from, the name of its copy in the
+ * session's folder, and the branch of origin's its copy starts from, by its name; origin's default
+ * branch when none is named.
+ */
+export interface SessionRepo {
+  name: string
+  from: string
+  base?: string
+}
+
+/**
+ * A project the person has, which a session may bring in itself (Auto): its name, as the person
+ * knows it, and its folder on this computer.
+ */
+export interface SessionProject {
+  name: string
+  dir: string
+}
+
 /** Where a run of a project works: the project's own folder, or a checkout and a branch of its own. */
 export type WorksIn = 'folder' | 'branch'
 

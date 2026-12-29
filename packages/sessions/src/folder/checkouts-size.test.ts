@@ -1,12 +1,12 @@
-import '../../../scripts/only-by-test-node.mjs'
+import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { BRANCHES_DIR } from './branch-names.js'
+import { BRANCHES_DIR } from './names.js'
 import { SCRATCH_GOES, scratchFolder } from './scratch.js'
-import { sessionFolder } from './sessions.js'
+import { sessionFolder } from './session-folders.js'
 import { KEPT_MS, checkoutsOf, forgetCheckouts } from './checkouts-size.js'
 
 // The disk a project's checkouts take: one `du` over its `.branches` and their sessions' scratch

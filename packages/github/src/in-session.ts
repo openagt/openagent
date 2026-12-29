@@ -1,4 +1,5 @@
-import { worksInFolder } from '@openagt/git-branches'
+import { isBranchName } from '@openagt/git'
+import { worksInFolder } from '@openagt/sessions/folder'
 import { defaultLogin } from '@openagt/sessions'
 import type { RunContext, SessionPlugin } from '@openagt/sessions/plugin'
 import { humansLine } from './co-authors.js'
@@ -13,6 +14,8 @@ import { HEADER_LINE } from './session-link.js'
  */
 export function inSession(deps?: GithubRunDeps): SessionPlugin['sessions'] {
   return {
+    // The branch a pull request goes into ends up on the session's command line: only a branch name goes there.
+    refuse: ({ github }) => (github?.prBase !== undefined && !isBranchName(github.prBase) ? `not a branch name: ${String(github.prBase)}` : undefined),
     start: ctx => takeAccount(ctx, deps),
     async beforeAgent(ctx) {
       await settlePushes(ctx, deps)

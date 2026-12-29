@@ -1,36 +1,19 @@
 import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
-import { mkdtemp, realpath, rm } from 'node:fs/promises'
+import { mkdtemp, realpath, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { worktreePath } from '@openagt/git-branches'
 import { nodeGitRunner } from '@openagt/git'
 import type { ProjectRef } from '@openagt/plugins'
+import { worktreePath } from '../folder/own-folder.js'
 import type { RunOptions } from '../run-options.js'
 import { fakeRun } from '../testing.js'
-import { makePlace, reclaimCheckout, tellCopies } from './package-steps.js'
+import { makePlace, reclaimCheckout } from './package-steps.js'
 
-// What the packages under sessions answer, put on the session's context for the steps after them.
+// Where a session works with no module that makes checkouts.
 
-const SHOP: ProjectRef = { id: 'shop', name: 'shop', dir: '/projects/shop' }
-
-test('the agent is told where the copies made for this start are: in a project, or when a resume made them; with none made, nothing', () => {
-  const copies = (made: { name: string; from: string }[]) => ({ 'git-branches': { copies: { folder: '/sessions/s1', branch: 'agent-s1', made } } })
-  const lib = [{ name: 'lib', from: '/repos/lib' }]
-  const told = (given: Parameters<typeof fakeRun>[0]): number => {
-    const ctx = fakeRun(given)
-    tellCopies(ctx)
-    return ctx.context.length
-  }
-  assert.equal(told({ project: SHOP, facts: copies(lib) }), 1)
-  assert.equal(told({ resume: { text: 'go on' }, facts: copies(lib) }), 1)
-  assert.equal(told({ facts: copies(lib) }), 0, 'a session with no project starts in the folder that holds them')
-  assert.equal(told({ project: SHOP, facts: copies([]) }), 0)
-  assert.equal(told({ project: SHOP }), 0)
-})
-
-test('where a session works is on its context as soon as it is made, with its scratch folder as TMPDIR; one whose copies of repos then fail still has its checkout reclaimed', async () => {
+test("with no module that makes checkouts, a session works in the project's own folder, or in a folder of its own with no project; what takes a checkout or a copy is refused, never made in the project's folder", async () => {
   const git = nodeGitRunner()
   const home = await realpath(await mkdtemp(join(tmpdir(), 'package-steps-')))
   const before = process.env.XDG_CONFIG_HOME
@@ -39,34 +22,33 @@ test('where a session works is on its context as soon as it is made, with its sc
     const dir = join(home, 'shop')
     await git(['init', '-q', '-b', 'main', dir], home)
     await git(['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'first'], dir)
+    await writeFile(join(dir, 'notes.md'), 'the person is writing this\n')
     const project: ProjectRef = { id: 'shop', name: 'shop', dir }
-    const main = (await git(['rev-parse', 'main'], dir)).trim()
 
-    const ctx = fakeRun({ id: 'run1', project })
-    await makePlace(ctx, git)
-    assert.equal(ctx.workspace, worktreePath(dir, 'run1'))
-    assert.equal(ctx.env['TMPDIR'], join(home, 'openagent-sessions', 'run1', 'tmp'))
-    assert.deepEqual(ctx.facts['git-branches'], { branch: 'agent-run1', baseCommit: main })
-    // Resumed, it goes on from what its record has: the commit its own work begins at stays.
-    const resumed = fakeRun({ id: 'run1', project, resume: { text: 'more' }, facts: { 'git-branches': { branch: 'agent-run1', baseCommit: main } } })
-    await makePlace(resumed, git)
-    assert.deepEqual([resumed.workspace, resumed.facts['git-branches']], [ctx.workspace, { branch: 'agent-run1', baseCommit: main }])
-
-    const failing = fakeRun({ id: 'run2', project, repos: [join(home, 'gone')] })
-    await assert.rejects(makePlace(failing, git), /gone is not a git repository/)
-    assert.equal(failing.workspace, worktreePath(dir, 'run2'))
-    failing.outcome = { status: 'failed', error: 'make the checkout: no' }
-    await reclaimCheckout(failing, git)
-    assert.deepEqual(failing.facts['git-branches']?.reclaimed, { reclaimed: false, reason: 'next-message' })
-
-    // In the project's own folder, which its agent is told: no branch is its own.
     const options: RunOptions = { 'git-branches': { worksIn: 'folder' } }
-    const inFolder = fakeRun({ id: 'run3', project, options })
+    const inFolder = fakeRun({ id: 'run1', project, options })
     await makePlace(inFolder, git)
     assert.deepEqual([inFolder.workspace, inFolder.facts['git-branches'], inFolder.context.length], [dir, undefined, 1])
-    inFolder.outcome = { status: 'waiting', question: 'Ship it?' }
+    assert.equal(inFolder.env['TMPDIR'], join(home, 'openagent-sessions', 'run1', 'tmp'))
+    inFolder.outcome = { status: 'done' }
     await reclaimCheckout(inFolder, git)
-    assert.deepEqual(inFolder.facts['git-branches'], { reclaimed: { reclaimed: false, reason: 'waiting' } })
+    assert.deepEqual(inFolder.facts['git-branches'], { reclaimed: { reclaimed: false, reason: "it worked in the project's folder" } })
+    await stat(join(dir, 'notes.md'))
+
+    const alone = fakeRun({ id: 'run2' })
+    await makePlace(alone, git)
+    assert.equal(alone.workspace, join(home, 'openagent-sessions', 'run2'))
+    await writeFile(join(alone.workspace, 'notes.md'), 'work\n')
+    alone.outcome = { status: 'done' }
+    await reclaimCheckout(alone, git)
+    await stat(join(alone.workspace, 'notes.md'))
+
+    // One that had a checkout, resumed where nothing makes them.
+    const resumed = fakeRun({ id: 'run3', project, resume: { text: 'more' } })
+    await assert.rejects(makePlace(resumed, git), /works in a checkout of its own: that takes the module git-branches/)
+    assert.equal(resumed.workspace, undefined)
+    await assert.rejects(stat(worktreePath(dir, 'run3')))
+    await assert.rejects(makePlace(fakeRun({ id: 'run4', options: { 'git-branches': { repos: [{ name: 'shop', from: dir }] } } }), git), /has copies of repos: that takes the module git-branches/)
   } finally {
     if (before === undefined) delete process.env.XDG_CONFIG_HOME
     else process.env.XDG_CONFIG_HOME = before

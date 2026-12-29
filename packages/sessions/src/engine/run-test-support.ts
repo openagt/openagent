@@ -1,19 +1,18 @@
 // What the run tests share: a fixed clock, fake git hosts and the fake agents a run is started with.
 import { rmSync } from 'node:fs'
-import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
-import { hostname, tmpdir } from 'node:os'
+import { worktreePath } from '../folder/own-folder.js'
+import { mkdir, mkdtemp, symlink, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { FakeDriver, promptSent, type FakeDriverSession, type AgentLogins, type DriverModel, type DriverReadiness, type Question, type RunAgent, type RunAgentOptions, type RunAgentReadyOptions, type Driver, type DriverSession, type DriverStartOptions } from '@openagt/agent-driver'
 import { createPlugins, defineModule, type DistributionEntry, type ModuleDefinition } from '@openagt/plugins'
 import { fakePlugins } from '@openagt/plugins/testing'
 import type { PullRequest } from '../pull-request.js'
-import type { GitRunner } from '@openagt/git'
-import { linkSkillsInFolder, relinkCheckout, worksInFolder, worktreePath } from '@openagt/git-branches'
-import type { RunContext, SessionPlugin } from '../plugin.js'
+import { excludeFromGit, type GitRunner } from '@openagt/git'
+import type { RunContext, SessionFolder, SessionPlugin } from '../plugin.js'
 import type { RunDeps } from './leg.js'
 import { sessionsWith } from './module.js'
 import { git } from './test-repo.js'
-import { EMPTY_KEPT_MS, sweep } from './sweep.js'
 
 export const NOW = new Date('2026-09-16T14:01:00.000Z')
 
@@ -86,15 +85,6 @@ export function committingDriver(): Driver {
   }
 }
 
-/**
- * This machine's sweep once {@link EMPTY_KEPT_MS} went by with no message to the runs: the checkout
- * of one that committed nothing goes, and its empty branch with it. A run's own process is gone.
- * Counted from the real clock: a run's end is written by it, whatever clock the run was given.
- */
-export async function sweptWhenKeptOut(repo: string, host: string = hostname()): Promise<void> {
-  await sweep(repo, { plugins: fakePlugins(), host, isAlive: () => false, now: () => new Date(Date.now() + EMPTY_KEPT_MS) })
-}
-
 /** A clock a minute on at every reading: two runs of one process get two ids. */
 export function ticking(): () => Date {
   let minutes = 0
@@ -121,6 +111,13 @@ export function publishingDriver(gitHost: ReturnType<typeof fakeGitHost>, seen: 
     },
   }
 }
+
+const noneMade = async (): Promise<never> => {
+  throw new Error('no checkout and no copy is made in this test')
+}
+
+/** What makes checkouts and copies (`sessions.folder`), there for a test that makes none. */
+export const noFolder: SessionFolder = { make: noneMade, nameRepos: noneMade, addRepos: noneMade, foundRepos: noneMade, release: noneMade, remove: noneMade }
 
 /** OpenAgent's accounts at a test's git host, by login, each with the environment a run works as it with; the first is the one runs use. Each account worked as is kept. */
 export interface GitHostAccounts {
@@ -161,14 +158,18 @@ function gitHostModule(gitHost: GitHost, at?: GitHostAccounts): ModuleDefinition
 }
 
 /**
- * Links the skill `name`, in the folder `dir`, where the session works, as `@openagt/skills` does a module's: it builds on this package.
+ * Links the skill `name`, in the folder `dir`, in the session's own folder, hidden from git, as `@openagt/skills` does a module's: it builds on this package.
  */
 export function linking(name: string, dir: string): (ctx: RunContext) => Promise<void> {
-  return async ({ id, project, workspace, options }) => {
-    const skills = [{ name, dir }]
-    if (!project) await linkSkillsInFolder(workspace!, skills)
-    else if (worksInFolder(options)) await linkSkillsInFolder(worktreePath(project.dir, id), skills, undefined, workspace)
-    else await relinkCheckout(project.dir, workspace!, { skills })
+  return async ({ id, project, workspace }) => {
+    const own = project ? worktreePath(project.dir, id) : workspace!
+    for (const skills of ['.claude/skills', '.agents/skills']) {
+      await mkdir(join(own, skills), { recursive: true })
+      await symlink(dir, join(own, skills, name)).catch((err: NodeJS.ErrnoException) => {
+        if (err.code !== 'EEXIST') throw err
+      })
+      if (project) await excludeFromGit(project.dir, `/${skills}/${name}`)
+    }
   }
 }
 
@@ -248,10 +249,10 @@ export function testModules(also: readonly ModuleDefinition[] = [], agents: read
   return [host, sessionsWith({ agents })].map((module): DistributionEntry => ({ module })).concat(PLUGINS, also.map(module => ({ module })))
 }
 
-/** What a test's run goes through (`RunDeps`): its modules, and what the test stands in for: its git host's pull requests and accounts, git. */
-export function testRun(deps: { gitHost?: GitHost; git?: GitRunner; accounts?: GitHostAccounts; also?: readonly ModuleDefinition[] } = {}): Pick<RunDeps, 'plugins' | 'git'> {
+/** What a test's run goes through (`RunDeps`): its modules, those of `before` first, and what the test stands in for: its git host's pull requests and accounts, git. */
+export function testRun(deps: { gitHost?: GitHost; git?: GitRunner; accounts?: GitHostAccounts; before?: readonly ModuleDefinition[]; also?: readonly ModuleDefinition[] } = {}): Pick<RunDeps, 'plugins' | 'git'> {
   return {
-    plugins: createPlugins(testModules(deps.also, undefined, gitHostModule(deps.gitHost ?? noGitHost, deps.accounts))),
+    plugins: createPlugins((deps.before ?? []).map((module): DistributionEntry => ({ module })).concat(testModules(deps.also, undefined, gitHostModule(deps.gitHost ?? noGitHost, deps.accounts)))),
     ...(deps.git ? { git: deps.git } : {}),
   }
 }

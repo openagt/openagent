@@ -2,7 +2,7 @@
 // (`@openagt/ui/module`): each is declared in the dashboard's lists of places, so a module fills it with the same
 // hooks (`ui.view`, `ui.action`, `ui.option`).
 import type { ComponentType } from 'react'
-import type { WorksIn } from '@openagt/git-branches'
+import type { WorksIn } from '@openagt/sessions/folder'
 import type { PullRequest, PullRequestCheck, PullRequestDiff, PullRequestState } from '../../src/pull-request.js'
 import type { RunOptions } from '../../src/run-options.js'
 import type { ModuleHost, UiActionResult, UiIcon, UiProject } from '@openagt/ui/module'

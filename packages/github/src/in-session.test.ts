@@ -43,3 +43,10 @@ test("the pull request read back goes in the session's facts; with nothing read,
   await inSession({ requestOfBranch: async () => PR_12 }).afterAgent!(none)
   assert.deepEqual(none.facts, {})
 })
+
+test('a session whose pull request goes into something that is no branch name is refused before it starts', () => {
+  const refuse = inSession().refuse!
+  assert.equal(refuse({ github: { prBase: '--upload-pack=x' } }), 'not a branch name: --upload-pack=x')
+  assert.equal(refuse({ github: { prBase: 'develop' } }), undefined)
+  assert.equal(refuse({}), undefined)
+})

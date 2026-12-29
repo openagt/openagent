@@ -83,6 +83,8 @@ test("a process's hover is a card beside its row, not the browser's tooltip: its
   const part = await screen.findByRole('region', { name: 'Left running' })
   const row = within(part).getByText('python3 -m http.server 8765').closest('div')!
   expect(part.querySelector('[title]')).toBeNull()
+  // The row hears the pointer once its effects ran, which may be after it is found.
+  await act(async () => {})
   fireEvent.mouseEnter(row)
   fireEvent.mouseMove(row)
   const card = await screen.findByText('/work/shop')

@@ -1,13 +1,16 @@
 import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
+import { worktreePath } from '../folder/own-folder.js'
 import { test } from 'node:test'
 import { readFile, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { sessionsHome } from '@openagt/local-data'
 import type { ProjectRef } from '@openagt/plugins'
-import { sessionFolder, worktreePath } from '@openagt/git-branches'
+import { sessionFolder } from '../folder/session-folders.js'
 import { fakePlugins } from '@openagt/plugins/testing'
 import { FakeDriver, appendInbox, type Driver, type DriverSession, type DriverStartOptions } from '@openagt/agent-driver'
+import { hostname } from 'node:os'
+import { EMPTY_KEPT_MS, sweep } from './sweep.js'
 import { findRun } from '../record-store.js'
 import { localHost } from './host.js'
 import { inboxPath } from './live-card.js'
@@ -15,7 +18,8 @@ import { readRunLine } from './run-line.js'
 import { runArgs, type SpawnedRun } from './runner.js'
 import { resumeRun, runCommand } from './run.js'
 import { IN_FOLDER_COMMIT_LINE } from './session.js'
-import { sweptWhenKeptOut, testRun, ticking, wrap } from './run-test-support.js'
+import type { SessionPlugin } from '../plugin.js'
+import { noFolder, testRun, ticking, wrap } from './run-test-support.js'
 import { git, readUntimedDiary, removeRepo, testRepo } from './test-repo.js'
 
 // A run that works in the project's own folder (#2963), from its command line to its end, on a real
@@ -81,7 +85,7 @@ test("a run in the project's folder edits it where the person left it, commits n
     const left = ' M README.md\n?? fixed.txt\n?? more.txt\n'
     assert.equal((await state())[0], left)
 
-    await sweptWhenKeptOut(repo)
+    await sweep(repo, { plugins: fakePlugins(), host: hostname(), isAlive: () => false, now: () => new Date(Date.now() + EMPTY_KEPT_MS) })
     assert.equal(await exists(own), false, "the run's own folder went")
     assert.equal((await state())[0], left)
 
@@ -149,7 +153,7 @@ test("the start of a run in the project's folder: handed to its process as --in-
     const spawned: SpawnedRun[] = []
     const published: (boolean | undefined)[] = []
     const host = localHost({
-      plugins: fakePlugins(),
+      plugins: fakePlugins<SessionPlugin>({ sessions: { folder: noFolder } }),
       spawnRun: async (_repo, run) => void spawned.push(run),
       ready: async (_dir, _driver, _login, publishes) => (published.push(publishes), { problems: [], warnings: [] }),
       loginFor: async () => undefined,

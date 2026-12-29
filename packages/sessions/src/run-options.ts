@@ -1,4 +1,4 @@
-import type { GitBranchesOptions } from '@openagt/git-branches'
+import type { GitBranchesOptions } from './folder/branches-options.js'
 import type { GitHostOptions, Publish } from './on-git-host.js'
 import type { PluginsOptions } from '@openagt/plugins'
 import type { SkillsOptions } from './skills-options.js'

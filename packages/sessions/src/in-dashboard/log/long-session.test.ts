@@ -1,12 +1,14 @@
 import '../../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
+import { worktreePath } from '../../folder/own-folder.js'
+import { sessionFolder } from '../../folder/session-folders.js'
+import { agentBranchName } from '../../folder/names.js'
 import { after, before, test } from 'node:test'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { appendFile, mkdir, writeFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
-import { addWorktree, agentBranchName, sessionFolder, worktreePath } from '@openagt/git-branches'
 import { OPENAGENT_DIR, PROJECTS } from '@openagt/plugins'
 import { sessionsHome } from '@openagt/local-data'
 import { localHost as openSessions } from '../../engine/host.js'
@@ -69,7 +71,7 @@ before(async () => {
   configHome = process.env['XDG_CONFIG_HOME']
   process.env['XDG_CONFIG_HOME'] = join(dir, 'cfg')
   await mkdir(process.env['XDG_CONFIG_HOME'], { recursive: true })
-  await addWorktree(dir, { agentId: AGENT, branch: agentBranchName(AGENT) }, git)
+  await git(['worktree', 'add', '-q', '-b', agentBranchName(AGENT), worktreePath(dir, AGENT)], dir)
   diary = await working(worktreePath(dir, AGENT), DIARY)
   assert.ok((await writeRun(dir, CARD, [])).ok, 'the record landed')
   const app = fakeApp({ plugins: pluginsWithSessions(sessions) })

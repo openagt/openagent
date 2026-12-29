@@ -1,5 +1,6 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
+import { openInFolder } from '@openagt/sessions/folder'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { test } from 'node:test'
@@ -7,7 +8,7 @@ import { chmod, lstat, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { CLI_BIN_DIR, createCheckout, HARNESS_SKILL_DIRS, openInFolder } from '@openagt/git-branches'
+import { createCheckout, HARNESS_SKILL_DIRS } from '@openagt/git-branches'
 import { nodeGitRunner } from '@openagt/git'
 import type { ProjectRef } from '@openagt/plugins'
 import { memorySettings } from '@openagt/plugins/testing'
@@ -47,9 +48,9 @@ test("a run's skills are linked into its checkout for every coding agent, with t
     const commands = await linkSkills({ id: 'a1', project, workspace: checkout, options: { project: ['tickets'] }, settings: memorySettings() }, skills)
 
     for (const dir of HARNESS_SKILL_DIRS) assert.match(await readFile(join(checkout, dir, 'queue', 'SKILL.md'), 'utf8'), /^name: queue$/m, `${dir} has the module's skill`)
-    // With its command on the agent's PATH, from its package's folder, the branches skill's too; nothing of it in the checkout.
+    // With its command on the agent's PATH, from its package's folder; nothing of it in the checkout.
     const path = commands.split(delimiter)
-    assert.deepEqual(path.slice(0, 3), [CLI_BIN_DIR.replace(/[\\/]$/, ''), join(queue, 'bin'), join(tickets, 'bin')])
+    assert.deepEqual(path.slice(0, 2), [join(queue, 'bin'), join(tickets, 'bin')])
     assert.equal(await lstat(join(checkout, 'node_modules')).then(() => true, () => false), false, 'nothing in the checkout a package manager rewrites')
     assert.match(await readFile(join(checkout, '.agents', 'skills', 'tickets', 'SKILL.md'), 'utf8'), /The project's own/, "a project's own skill of the name stays")
     assert.equal(await lstat(join(checkout, '.agents', 'skills', 'deploy')).then(() => true, () => false), false, 'a skill of its own the run leaves out is out of its checkout')
@@ -78,8 +79,8 @@ test("a run's commands still run after the project installs its packages: they a
     await rm(join(checkout, 'node_modules'), { recursive: true, force: true })
     await mkdir(join(checkout, 'node_modules', '.bin'), { recursive: true })
     const env = { ...process.env, PATH: path }
-    const ran = await run('sh', ['-c', 'tickets && command -v branches'], { cwd: checkout, env })
-    assert.equal(ran.stdout, `the tickets of ${checkout}\n${join(CLI_BIN_DIR, 'branches')}\n`)
+    const ran = await run('sh', ['-c', 'tickets'], { cwd: checkout, env })
+    assert.equal(ran.stdout, `the tickets of ${checkout}\n`)
   } finally {
     await rm(base, { recursive: true, force: true })
   }

@@ -1,7 +1,8 @@
 import { nodeGitRunner, gitFoldersOf, keptGit, refFiles, remoteNames, repositoryStamp, type GitRunner, parsePorcelain } from '@openagt/git'
+import { agentIdFromWorktreeDir } from '@openagt/sessions/folder'
 import { readdir, stat } from 'node:fs/promises'
 import { basename, join } from 'node:path'
-import { agentIdFromWorktreeDir, sessionNameOf } from './branch-names.js'
+import { sessionNameOf } from './branch-names.js'
 import { checkoutsByBranch, repoHasRemote } from './worktree.js'
 import { copiedFrom } from './session-folder.js'
 

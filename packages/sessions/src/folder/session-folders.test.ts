@@ -1,11 +1,11 @@
-import '../../../scripts/only-by-test-node.mjs'
+import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { sessionsHome } from '@openagt/local-data'
-import { listSessionFolders, runsRootOf, sessionFolder } from './sessions.js'
+import { listSessionFolders, runsRootOf, sessionFolder } from './session-folders.js'
 
 test('a folder in the sessions home is about the home; any other is not', async () => {
   const home = sessionsHome()

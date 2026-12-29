@@ -2,13 +2,11 @@ import { readdir, stat } from 'node:fs/promises'
 import { hostname } from 'node:os'
 import { join } from 'node:path'
 import { nodeGitRunner, spellingOfRemote, type GitRunner, parsePorcelain, currentBranch } from '@openagt/git'
-import type { GitBranchesFacts } from './run-options.js'
+import { type GitBranchesFacts, sessionFolder, changedInFolder } from '@openagt/sessions/folder'
 import { sessionsHome } from '@openagt/local-data'
-import { sessionFolder } from './sessions.js'
 import { readBranchStates } from './branch-state.js'
 import { copyStart } from './session-folder.js'
 import { isCopyName } from './repo-names.js'
-import { changedInFolder } from './in-folder.js'
 
 // What a finished session produced (#799), as its branch holds it: the commits, the files, where
 // the branch stands, the files its checkout left uncommitted. What the bar above the message box

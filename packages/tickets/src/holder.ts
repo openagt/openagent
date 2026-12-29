@@ -1,4 +1,4 @@
-import { AGENT_ID_ENV } from '@openagt/git-branches'
+import { AGENT_ID_ENV } from '@openagt/sessions/folder'
 import { checkoutRoot, nodeGitRunner, type GitRunner } from '@openagt/git'
 
 /** Who claims, or that nobody can: see {@link holderOf}. */

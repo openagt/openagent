@@ -1,9 +1,8 @@
 import { basename } from 'node:path'
 import { realpath, stat } from 'node:fs/promises'
 import type { GitRunner } from '@openagt/git'
-import { agentBranchName, agentIdFromWorktreeDir } from './branch-names.js'
+import { agentBranchName, agentIdFromWorktreeDir, worktreePath } from '@openagt/sessions/folder'
 import { discardWorktree, reclaimWorktree, type ReclaimOutcome } from './reclaim.js'
-import { worktreePath } from './worktree.js'
 
 // One agent's checkout, by the agent's id: reclaimed or dropped, as the command line's `remove`
 // and `prune` do it, the session menu's Remove worktree (`server.ts`), and a project removed with

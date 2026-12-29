@@ -1,11 +1,13 @@
 import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
+import { worktreePath } from '../folder/own-folder.js'
+import { sessionFolder } from '../folder/session-folders.js'
 import { fakePlugins } from '@openagt/plugins/testing'
 import { test } from 'node:test'
 import { mkdir, mkdtemp, realpath, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { scratchFolder, sessionFolder, worktreePath } from '@openagt/git-branches'
+import { scratchFolder } from '../folder/scratch.js'
 import { sessionsHome } from '@openagt/local-data'
 import type { ProjectRef } from '@openagt/plugins'
 import { findRun, runFiles, writeRun } from '../record-store.js'
@@ -44,26 +46,18 @@ test('deleting a run whose checkout is already gone still takes its record, and 
   }
 })
 
-test('deleting a run whose checkout holds uncommitted work drops the work with the checkout, and its scratch folder, and keeps the branch, unpushed (#1032/#1774)', async () => {
+test('a checkout is never deleted by a session host with no module that makes them: the delete is refused, and the checkout, its work and the record stay', async () => {
   const repo = await testRepo()
-  const id = 'run1'
-  const scratch = scratchFolder(sessionsHome(), id)
   try {
-    const checkout = worktreePath(repo, id)
+    const checkout = worktreePath(repo, 'run1')
     await git(['worktree', 'add', '-q', '-b', 'agent-run1', checkout, 'main'], repo)
     await writeFile(join(checkout, 'index.html'), '<h1>Welcome!</h1>\n')
-    await mkdir(scratch, { recursive: true })
-    await writeFile(join(scratch, 'shot.png'), 'png')
-    await recordRun(repo, id)
-    await here.delete!({ id, project: projectAt(repo) })
-    await assert.rejects(() => stat(checkout), 'the checkout is gone, uncommitted edit and all')
-    await assert.rejects(() => stat(sessionFolder(sessionsHome(), id)), 'its scratch folder is gone, and the session folder it alone held')
-    assert.equal(await findRun(repo, id), undefined)
-    assert.equal((await git(['rev-parse', '--verify', 'refs/heads/agent-run1'], repo)).trim().length, 40, "the branch stays: it is git's")
-    assert.equal((await git(['ls-remote', '--heads', 'origin', 'agent-run1'], repo)).trim(), '', 'the branch was not pushed on the way out')
+    const { card } = await recordRun(repo, 'run1')
+    await assert.rejects(() => here.delete!({ id: 'run1', project: projectAt(repo) }), /takes the module git-branches/)
+    await stat(join(checkout, 'index.html'))
+    await stat(card)
   } finally {
     await removeRepo(repo)
-    await rm(sessionFolder(sessionsHome(), id), { recursive: true, force: true })
   }
 })
 

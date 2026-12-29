@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { nodeGitRunner } from '@openagt/git'
 import { createCheckout } from './checkout.js'
 import { mergeBranch } from './merge.js'
-import { leaveFolder, openInFolder } from './in-folder.js'
+import { leaveFolder, openInFolder } from '@openagt/sessions/folder'
 import { reclaimWorktree } from './reclaim.js'
 import { runCli } from './cli.js'
 

@@ -1,7 +1,7 @@
 import { isAbsolute } from 'node:path'
 import { UsageError, parseCommandArgs, type ParsedArgs } from '@openagt/command'
 import { contextPickOf, LEAST_CONTEXT_CAP, type ContextPick } from '../run-options.js'
-import type { SessionProject } from '@openagt/git-branches'
+import type { SessionProject } from '../folder/branches-options.js'
 import { isAgentImage, isFileName } from '@openagt/agent-driver'
 import { byOf } from '../by.js'
 import { NO_PUBLISH } from './records.js'

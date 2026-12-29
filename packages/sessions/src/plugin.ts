@@ -1,7 +1,7 @@
 // `@openagt/sessions/plugin`: what a plugin takes part in a session with (#3194). Types only, so a
 // plugin's module loads nothing of sessions.
 import type { Question, RunAgent, ToldPart } from '@openagt/agent-driver'
-import type { SessionProject } from '@openagt/git-branches'
+import type { GitBranchesFacts, SessionProject, SessionRepo } from './folder/branches-options.js'
 import type { By } from './by.js'
 import type { LocalSessions } from './engine/host.js'
 import type { Plugins, ProjectRef, Settings } from '@openagt/plugins'
@@ -24,6 +24,11 @@ export interface SessionPlugin {
     agents?: readonly RunAgent[]
     /** How this computer's sessions are opened (`sessionsOf`), said by sessions' own module where a demo scripts their processes: the first module that says it counts. */
     open?(plugins: Plugins): LocalSessions
+    /**
+     * What gives a session a checkout of its own and copies of repos: git-branches does, and the first module that
+     * says it counts. Without one, a session works in the project's own folder.
+     */
+    folder?: SessionFolder
     /** The pull requests a git host's module reads: the lists of sessions mark each session's by them. Kept in memory: a list asks each time it is read. */
     requests?: {
       /** Every one read since the app started. */
@@ -31,6 +36,8 @@ export interface SessionPlugin {
       /** Call `listener` each time one is read for the first time, stands otherwise than before, or is found to be a session's, until the answer is called. */
       onMoved(listener: () => void): () => void
     }
+    /** Why no session starts on these options, in words for the person; none where one can. Asked of every module before anything of the session is made or spent. */
+    refuse?(options: RunOptions): string | undefined
     /** The session begins, and nothing of it is made yet: a git host's module has it work as its account there. */
     start?(ctx: RunContext): void | Promise<void>
     /**
@@ -52,6 +59,53 @@ export interface SessionPlugin {
      */
     projectCleaned?(project: ProjectRef, plugins: Plugins): void | Promise<void>
   }
+}
+
+/** A session already going that has copies of repos, or may be given some. */
+export interface SessionCopies {
+  id: string
+  /** The repos it has. */
+  repos: readonly SessionRepo[]
+}
+
+/** A session of a project that is over, whose checkout may go ({@link SessionFolder.release}). */
+export interface EndedSession {
+  id: string
+  project: Pick<ProjectRef, 'dir'>
+  /** Its checkout; none for one that worked in the project's own folder. */
+  checkout?: string
+  /** The commit its own branch was made at; none where it is not known. */
+  baseCommit?: string
+  /** A checkout whose branch holds nothing of its own is kept too: its next message goes on there, with what it installed and built. */
+  keepEmpty: boolean
+  /** Whether the branch was merged at this last commit where git cannot tell: a pull request squashed at its git host. */
+  merged?(branch: string, tip: string): Promise<boolean>
+  /** Its copies of repos that hold no work go too: as it ends, not each time it is looked at after. */
+  copies: boolean
+}
+
+/** What became of a session's checkout: gone, with the branches that went with it, or kept and why. */
+export type ReleasedFolder = NonNullable<GitBranchesFacts['reclaimed']>
+
+/** What gives a session a checkout of its own of its project, and copies of other repos ({@link SessionPlugin}'s `folder`). */
+export interface SessionFolder {
+  /**
+   * Make where the session works, and the copies of its repos: its checkout goes in its own folder (`worktreePath`), the copies
+   * in its session's folder (`sessionFolder`). What it finds out is on the context: `workspace`, as soon as
+   * the checkout is made; the facts. For a session that works in the project's own folder, or has no project, it makes
+   * the copies alone, and sessions says where it works.
+   */
+  make(ctx: RunContext): Promise<void>
+  /** The repos in `folders`, each named beside the ones `session` has, none copied yet: the new ones alone. Throws for a folder that is no repository, saying which. */
+  nameRepos(folders: readonly string[], session?: SessionCopies): Promise<SessionRepo[]>
+  /** A message gives a session that goes on the repos in `folders`: each copied now. All it has by then, and what its agent is told of the new ones. */
+  addRepos(session: SessionCopies, folders: readonly string[]): Promise<{ repos: SessionRepo[]; tell?: string }>
+  /** The repos the session's agent copied itself since, which `session` does not name yet. */
+  foundRepos(session: SessionCopies): Promise<SessionRepo[]>
+  /** The session is over: its checkout goes once everything in it is safe. Never throws: what could not go is kept, with why. */
+  release(session: EndedSession): Promise<ReleasedFolder>
+  /** The session `id` of `project` is deleted: its checkout goes, whatever it holds. Its branch and commits stay. Throws for a folder that is no checkout, left alone. */
+  remove(project: Pick<ProjectRef, 'dir'>, id: string): Promise<void>
 }
 
 /**

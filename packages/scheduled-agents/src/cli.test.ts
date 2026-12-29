@@ -5,7 +5,7 @@ import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:
 import { hostname, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { recordRun } from '@openagt/sessions'
-import { AGENT_ID_ENV } from '@openagt/git-branches'
+import { AGENT_ID_ENV } from '@openagt/sessions/folder'
 import { CALLER_ENV, callerEnv } from '@openagt/team'
 import { fakePlugins, memorySettings } from '@openagt/plugins/testing'
 import { runCli } from './cli.js'

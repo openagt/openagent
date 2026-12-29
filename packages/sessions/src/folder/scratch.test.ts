@@ -1,11 +1,10 @@
-import '../../../scripts/only-by-test-node.mjs'
+import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { nameRepos } from './repo-names.js'
 import { diskKiB, dropLeftScratches, dropScratch, leftScratches, openScratch, readScratch, SCRATCH_GOES, scratchFolder, scratchInUse } from './scratch.js'
 
 // A session's scratch folder, `tmp/` in its session's folder: made for its agent's TMPDIR, read
@@ -74,13 +73,6 @@ test('du measures folders together, a folder that is not there adding nothing', 
   } finally {
     await rm(home, { recursive: true, force: true })
   }
-})
-
-test('no copy of a repo is named as the scratch folder', () => {
-  assert.deepEqual(
-    nameRepos(['/work/tmp', '/work/site']).map(repo => repo.name),
-    ['tmp-2', 'site'],
-  )
 })
 
 test('one its checkout left while something used it stays, marked with its project, and goes once nothing does; taken back by its session, it is no longer marked; a delete takes it all', async () => {

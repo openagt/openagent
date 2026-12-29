@@ -1,4 +1,4 @@
-import { projectRoot } from '@openagt/git-branches'
+import { projectRoot } from '@openagt/sessions/folder'
 import { agentsAssigned, type AssignedAgents } from '@openagt/github/plugin'
 import { type Plugins, type ProjectRef, projectId } from '@openagt/plugins'
 import { projectNameOf, repositoryAddress, type GitRunner } from '@openagt/git'

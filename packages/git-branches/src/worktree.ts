@@ -1,8 +1,8 @@
 import { execFile } from 'node:child_process'
-import { basename, dirname, join } from 'node:path'
-import { readdir, stat } from 'node:fs/promises'
-import { nodeGitRunner, checkoutRoot, gitReason, originDefaultBranch, publishedBranch, remoteNames, worktreeBranch, type GitRunner } from '@openagt/git'
-import { BRANCHES_DIR, isSafeAgentId, isAgentBranch, agentBranchName, agentIdFromWorktreeDir } from './branch-names.js'
+import { basename, dirname } from 'node:path'
+import { stat } from 'node:fs/promises'
+import { nodeGitRunner, gitReason, originDefaultBranch, publishedBranch, remoteNames, worktreeBranch, type GitRunner } from '@openagt/git'
+import { BRANCHES_DIR, isSafeAgentId, worktreeDirEntries, worktreePath } from '@openagt/sessions/folder'
 
 /**
  * Git-worktree lifecycle for concurrent agents (#453/#735): give each agent its own
@@ -10,43 +10,6 @@ import { BRANCHES_DIR, isSafeAgentId, isAgentBranch, agentBranchName, agentIdFro
  * over the {@link GitRunner} seam: this module only knows how to add, list, remove,
  * and prune worktrees, and to read what a retention decision needs.
  */
-
-/** The path an agent's worktree gets (#1580): `<repo>/.branches/<agent branch>`. */
-export function worktreePath(repo: string, agentId: string): string {
-  return join(repo, BRANCHES_DIR, agentBranchName(agentId))
-}
-
-/** One checkout on disk: where it is, and whose it is. */
-export interface WorktreeDirEntry {
-  path: string
-  agentId: string
-}
-
-/**
- * Lists the names of the *directories* under `path` — a symlink is not one, whatever it points
- * to. A missing or unreadable directory yields `[]`.
- */
-export type DirReader = (path: string) => Promise<string[]>
-
-async function nodeReaddir(path: string): Promise<string[]> {
-  const entries = await readdir(path, { withFileTypes: true }).catch(() => [])
-  return entries.filter(entry => entry.isDirectory()).map(entry => entry.name)
-}
-
-/**
- * Every checkout directory on disk (#1580): a directory under `.branches/` named as an agent
- * branch. Only directories count — the same place holds the rename links (#1589), symlinks named
- * as agent branches too, which are views, not checkouts. Forgiving: a missing root yields nothing.
- */
-export async function worktreeDirEntries(repo: string, readdir: DirReader = nodeReaddir): Promise<WorktreeDirEntry[]> {
-  const root = join(repo, BRANCHES_DIR)
-  const entries: WorktreeDirEntry[] = []
-  for (const name of await readdir(root).catch((): string[] => [])) {
-    const agentId = agentIdFromWorktreeDir(name)
-    if (isAgentBranch(name) && isSafeAgentId(agentId)) entries.push({ path: join(root, name), agentId })
-  }
-  return entries
-}
 
 /** One entry parsed from `git worktree list --porcelain`. */
 export interface WorktreeInfo {
@@ -286,19 +249,6 @@ export async function deleteBranch(repo: string, branch: string, git: GitRunner 
 export async function checkoutOn(repo: string, branch: string, git: GitRunner = nodeGitRunner()): Promise<string | undefined> {
   for (const entry of await worktreeDirEntries(repo)) if ((await worktreeBranch(entry.path, git)) === branch) return entry.path
   return undefined
-}
-
-/**
- * The project a directory belongs to (#1725): the checkout whose `.branches/` holds the agent
- * checkouts. From inside an agent's checkout that is two levels up, by the layout every checkout
- * is created with; from anywhere else it is the checkout itself. Read from the layout rather than
- * from git's common dir, so a project that is itself a linked worktree, or a submodule, answers
- * with the directory the caller registered. Rejects outside a repo.
- */
-export async function projectRoot(cwd: string, git: GitRunner = nodeGitRunner()): Promise<string> {
-  const checkout = await checkoutRoot(cwd, git)
-  const parent = dirname(checkout)
-  return basename(parent) === BRANCHES_DIR ? dirname(parent) : checkout
 }
 
 /**

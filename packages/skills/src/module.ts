@@ -1,4 +1,5 @@
-import { liftSkillRules, skillLink, worksInFolder } from '@openagt/git-branches'
+import { liftSkillRules, skillLink } from '@openagt/git-branches'
+import { worksInFolder } from '@openagt/sessions/folder'
 import { defineModule } from '@openagt/plugins'
 import type { SessionPlugin } from '@openagt/sessions/plugin'
 import { linkSkills } from './in-run.js'

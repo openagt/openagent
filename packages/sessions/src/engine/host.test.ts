@@ -1,5 +1,6 @@
 import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
+import { worktreePath } from '../folder/own-folder.js'
 import type { GitPlugin, HostAccounts } from '@openagt/git/plugin'
 import { test } from 'node:test'
 import { spawn } from 'node:child_process'
@@ -9,7 +10,7 @@ import { join } from 'node:path'
 import { logCardFile, appendInbox, takeInbox, type InboxLine, type DriverReadiness, type RunAgent } from '@openagt/agent-driver'
 import { patchRun, readDiary } from '../record-store.js'
 import { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV } from './names.js'
-import { sessionFolder, worktreePath } from '@openagt/git-branches'
+import { sessionFolder } from '../folder/session-folders.js'
 import { sessionsHome } from '@openagt/local-data'
 import { PROFILES } from '../profiles-setting.js'
 import type { Plugins, ProjectRef } from '@openagt/plugins'
@@ -26,6 +27,7 @@ import { NOW, testAgent } from './run-test-support.js'
 import { fakePlugins } from '@openagt/plugins/testing'
 import { publishedBase } from '@openagt/git'
 import type { SessionPlugin } from '../plugin.js'
+import { noFolder } from './run-test-support.js'
 
 // This computer's host, with the runs' processes stood in for: what each is spawned with, what a
 // person says to a run reaching it or resuming it, a Stop's signal, the runs it lists, and where a
@@ -36,7 +38,7 @@ const HERE = 'this-box'
 
 /** The modules: an account at `git.example.com`, where the projects are, and the coding agents a test gives. */
 const pluginsWith = ({ agents = [], hosts = async () => [{ host: 'git.example.com', logins: ['shop-agent'] }] }: { agents?: readonly RunAgent[]; hosts?: () => Promise<HostAccounts[]> } = {}): Plugins =>
-  fakePlugins<SessionPlugin & GitPlugin>({ sessions: { agents }, git: { accounts: { hosts } } })
+  fakePlugins<SessionPlugin & GitPlugin>({ sessions: { agents, folder: noFolder }, git: { accounts: { hosts } } })
 
 function host(deps: Partial<LocalHostDeps> = {}): { host: ReturnType<typeof localHost>; runs: SpawnedRun[]; resumes: SpawnedResume[] } {
   const runs: SpawnedRun[] = []
@@ -257,6 +259,15 @@ test('a start that cannot make a run is refused before anything is spawned: a pi
   } finally {
     await removeRepo(repo)
   }
+})
+
+test("where no module makes checkouts, a start in a project works in the project's own folder and goes no further than the commit; one that names a branch is refused", async () => {
+  const { host: here, runs } = host({ plugins: fakePlugins<SessionPlugin>({ sessions: { agents: [] } }) })
+  const project = { id: 'shop', name: 'shop', dir: '/projects/shop' }
+  await here.start({ project, prompt: 'x', options: { publish: 'pr' } })
+  assert.deepEqual([runs[0]?.inFolder, runs[0]?.publish], [true, 'commit'])
+  await assert.rejects(here.start({ project, prompt: 'x', options: { 'git-branches': { branch: 'their-work' } } }), /it starts from no other/)
+  assert.equal(runs.length, 1)
 })
 
 test("a run goes no further than its project can reach: with no remote the commit, the branch where no module has an account of OpenAgent's at the remote's host; with no project the pick as made", async () => {

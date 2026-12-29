@@ -1,6 +1,6 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { AGENT_ID_ENV } from '@openagt/git-branches'
+import { AGENT_ID_ENV } from '@openagt/sessions/folder'
 import type { Settings } from '@openagt/plugins'
 import type { SwitchedOnBy } from './scheduled-commands.js'
 import { callerFromEnv } from '@openagt/team'

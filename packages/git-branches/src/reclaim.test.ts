@@ -1,11 +1,12 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
+import { agentBranchName } from '@openagt/sessions/folder'
 import { test } from 'node:test'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { chmod, mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises'
 import { nodeGitRunner } from '@openagt/git'
-import { addWorktree, agentBranchName, reclaimWorktree, type ReclaimOptions } from './index.js'
+import { addWorktree, reclaimWorktree, type ReclaimOptions } from './index.js'
 
 // #982: one rule decides every removal — the checkout goes only once its branch holds everything
 // in it, and the branch stays. Nothing is ever pushed: publishing is a person's call. Against real

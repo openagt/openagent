@@ -1,5 +1,6 @@
 import { join } from 'node:path'
-import { localBranches, runBranches, sessionCopies, sessionFolder } from '@openagt/git-branches'
+import { sessionFolder } from '@openagt/sessions/folder'
+import { localBranches, runBranches, sessionCopies } from '@openagt/git-branches'
 import { sessionsHome } from '@openagt/local-data'
 import { nodeGitRunner, type GitRunner } from '@openagt/git'
 

@@ -1,8 +1,8 @@
 import { join } from 'node:path'
 import { stat } from 'node:fs/promises'
-import { BRANCHES_DIR } from './branch-names.js'
+import { BRANCHES_DIR } from './names.js'
 import { diskKiB, leftScratches, scratchFolder, type DiskUse } from './scratch.js'
-import { worktreeDirEntries } from './worktree.js'
+import { worktreeDirEntries } from './own-folder.js'
 import { sessionsHome } from '@openagt/local-data'
 
 /**

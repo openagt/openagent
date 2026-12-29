@@ -1,4 +1,4 @@
-import { projectRoot } from '@openagt/git-branches'
+import { projectRoot } from '@openagt/sessions/folder'
 import { projectId } from '@openagt/plugins'
 import { dashboardUrl } from '@openagt/local-data/secure-address'
 import type { GitRunner } from '@openagt/git'

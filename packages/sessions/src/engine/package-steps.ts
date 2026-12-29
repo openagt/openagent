@@ -1,67 +1,68 @@
-import { copiesLine, copyRepos, makeCheckout, openScratch, projectsToAdd, readBranch, reclaim, worksInFolder, type GitBranchesFacts } from '@openagt/git-branches'
-import { sessionsHome } from '@openagt/local-data'
+import { mkdir } from 'node:fs/promises'
 import { nodeGitRunner, type GitRunner } from '@openagt/git'
-import type { RunContext } from '../plugin.js'
+import { sessionsHome } from '@openagt/local-data'
+import { worksInFolder } from '../folder/branches-options.js'
+import { leaveFolder, openInFolder } from '../folder/in-folder.js'
+import { dropScratch, openScratch } from '../folder/scratch.js'
+import { SESSION_FOLDER_STAYS, sessionFolder } from '../folder/session-folders.js'
+import type { ReleasedFolder, RunContext } from '../plugin.js'
+import { folderPart, folderPartFor } from './folder-part.js'
 
-// The steps of a session that git-branches does.
-// It knows no session: each function of its is handed what it asks for, and what it
-// answers is put on the session's context here, for the steps after it.
+// Where a session works, and what becomes of it: a checkout of its own, which a module makes and takes back
+// (`sessions.folder`, git-branches'), the project's own folder, or, with no project, a folder of its own.
 
-/** The agent is told `line` with its first prompt. */
-function tell(ctx: RunContext, line: string | undefined): void {
-  if (line !== undefined) ctx.context.push({ text: line })
-}
-
-/** What git-branches found out, over what was known. */
-function found(ctx: RunContext, facts: GitBranchesFacts | undefined): void {
-  if (facts !== undefined) ctx.facts['git-branches'] = { ...ctx.facts['git-branches'], ...facts }
-}
+/** What an agent that works in the project's own folder is told with its prompt: the branches skill, written for a checkout of its own, says the rest. */
+export const IN_FOLDER_LINE =
+  "You work in the project's own folder, not in a checkout of your own: the person has it open, and may have uncommitted changes in it. Stay on the branch it is on, and leave what you did not change as it is. Create a branch, commit, or push only when a message asks for it."
 
 /**
  * Where the session works, the copies of its repos, and its scratch folder: its commands' scratch
- * files go there, where the person sees them, rather than loose in /tmp. The checkout is on the
+ * files go there, where the person sees them, rather than loose in /tmp. A checkout is on the
  * context as soon as it is made: a session that fails after that still has it reclaimed.
  */
 export async function makePlace(ctx: RunContext, git: GitRunner = nodeGitRunner(ctx.env)): Promise<void> {
-  const { id, project, settings } = ctx
-  const options = ctx.options['git-branches']
-  const checkout = await makeCheckout({ id, project, options, ...(ctx.resume ? { resumed: { branch: ctx.facts['git-branches']?.branch } } : {}), settings }, git)
-  ctx.workspace = checkout.workspace
-  found(ctx, checkout.facts)
-  tell(ctx, checkout.tell)
-  if (project) found(ctx, await copyRepos(id, { repos: options?.repos, beside: ctx.repos }, git))
+  const { id, project } = ctx
+  const { base, branch, repos = [] } = ctx.options['git-branches'] ?? {}
+  const inFolder = worksInFolder(ctx.options)
+  if (inFolder && (base !== undefined || branch !== undefined)) throw new Error("A session that works in the project's folder is on the branch the folder has out: it starts from no other.")
+  // The project's own folder is never what a session that is to have a checkout falls back to: one resumed would leave its work behind.
+  const takesPart = project && !inFolder ? 'This session works in a checkout of its own' : repos.length + ctx.repos.length > 0 ? 'This session has copies of repos' : undefined
+  const part = takesPart === undefined ? folderPart(ctx.plugins) : folderPartFor(ctx.plugins, takesPart)
+  await part?.make(ctx)
+  if (ctx.workspace === undefined) {
+    if (project) {
+      await openInFolder(project.dir, id, git)
+      ctx.workspace = project.dir
+      ctx.context.push({ text: IN_FOLDER_LINE })
+    } else {
+      ctx.workspace = sessionFolder(sessionsHome(), id)
+      await mkdir(ctx.workspace, { recursive: true })
+    }
+  }
   ctx.env['TMPDIR'] = await openScratch(sessionsHome(), id)
 }
 
 /**
- * Where the copies of its repos made for this start are. A session with no project starts in the
- * folder that holds them, and is told only of the ones a resume made beside the ones it had. A
- * resumed session that has its copies already is not told again.
+ * The session is over: its checkout goes once its work is safe, which the module that made it knows
+ * (`sessions.folder.release`). One that waits for an answer keeps it on purpose: the answer resumes it there;
+ * so does one paused while OpenAgent restarted, which goes on there. A session with no project works in its
+ * folder, kept for the person and for the session going on later. One that worked in the project's folder
+ * leaves it as it is, whatever it holds. Its scratch folder goes with its checkout, and here
+ * while it holds nothing: its next leg makes it again.
  */
-export function tellCopies(ctx: RunContext): void {
-  const copies = ctx.facts['git-branches']?.copies
-  if (copies && copies.made.length > 0 && (ctx.project || ctx.resume)) tell(ctx, copiesLine(copies))
-}
-
-export function tellProjects(ctx: RunContext): void {
-  const { projects: picked, repos } = ctx.options['git-branches'] ?? {}
-  // The person's projects it may bring in (Any projects): the ones its options name, else the ones a module says.
-  const projects = picked ?? ctx.projects
-  const added = projectsToAdd(ctx.id, { inProject: ctx.project !== undefined, projects, repos, resumed: ctx.resume !== undefined })
-  Object.assign(ctx.env, added.env)
-  tell(ctx, added.tell)
-}
-
-/** The branch the agent left its work on. A session's own folder has none. */
-export async function readBranchBack(ctx: RunContext, git?: GitRunner): Promise<void> {
-  const facts = ctx.facts['git-branches']
-  if (facts?.branch === undefined || ctx.workspace === undefined) return
-  facts.branch = await readBranch(ctx.workspace, facts.branch, git)
-}
-
 export async function reclaimCheckout(ctx: RunContext, git?: GitRunner): Promise<void> {
-  const { id, project, workspace, outcome } = ctx
   const facts = (ctx.facts['git-branches'] ??= {})
-  const goesOn = outcome?.status === 'waiting' || outcome?.status === 'paused' ? outcome.status : undefined
-  facts.reclaimed = await reclaim({ id, project, workspace, inFolder: worksInFolder(ctx.options), goesOn, baseCommit: facts.baseCommit }, git)
+  facts.reclaimed = await release(ctx, git)
+  await dropScratch(sessionsHome(), ctx.id, 'empty')
+}
+
+async function release({ id, project, workspace, options, outcome, facts, plugins }: RunContext, git?: GitRunner): Promise<ReleasedFolder> {
+  const inFolder = worksInFolder(options)
+  if (project && inFolder) await leaveFolder(project.dir, id, git).catch(() => {})
+  if (workspace === undefined) return { reclaimed: false, reason: 'no checkout' }
+  if (outcome?.status === 'waiting' || outcome?.status === 'paused') return { reclaimed: false, reason: outcome.status }
+  if (!project) return { reclaimed: false, reason: SESSION_FOLDER_STAYS }
+  const baseCommit = facts['git-branches']?.baseCommit
+  const released = await folderPart(plugins)?.release({ id, project, ...(inFolder ? {} : { checkout: workspace }), ...(baseCommit !== undefined ? { baseCommit } : {}), keepEmpty: true, copies: true })
+  return inFolder || released === undefined ? { reclaimed: false, reason: "it worked in the project's folder" } : released
 }
