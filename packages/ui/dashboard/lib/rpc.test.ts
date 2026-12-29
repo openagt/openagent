@@ -175,6 +175,6 @@ describe('a question the parts of a page each ask at once is asked once', () => 
     const asked = [repos(null, {}), repos(null, {}), addProject(null, { path: '/a' }), addProject(null, { path: '/a' })]
     answerAll()
     await Promise.all(asked)
-    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(['/_rpc/%40openagt%2Fprojects/repos', '/_rpc/%40openagt%2Fprojects/addProject', '/_rpc/%40openagt%2Fprojects/addProject'])
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(['/_rpc/%40openagt%2Fprojects-ui/repos', '/_rpc/%40openagt%2Fprojects-ui/addProject', '/_rpc/%40openagt%2Fprojects-ui/addProject'])
   })
 })
