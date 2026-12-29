@@ -1856,9 +1856,6 @@ importers:
       '@base-ui/react':
         specifier: 1.9.0
         version: 1.9.0(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
-      '@openagt/agent-driver':
-        specifier: workspace:*
-        version: link:../agent-driver/core
       '@openagt/command':
         specifier: workspace:*
         version: link:../command
@@ -2150,6 +2147,9 @@ importers:
       '@openagt/sessions':
         specifier: workspace:*
         version: link:../sessions
+      '@openagt/sessions-ui':
+        specifier: workspace:*
+        version: link:../sessions-ui
       '@openagt/ui':
         specifier: workspace:*
         version: link:../ui
@@ -2330,6 +2330,9 @@ importers:
       '@openagt/scheduled-agents':
         specifier: workspace:*
         version: link:../scheduled-agents
+      '@openagt/sessions-ui':
+        specifier: workspace:*
+        version: link:../sessions-ui
       '@openagt/ui':
         specifier: workspace:*
         version: link:../ui

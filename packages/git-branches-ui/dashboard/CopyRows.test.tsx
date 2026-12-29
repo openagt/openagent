@@ -128,7 +128,8 @@ test("a copy with two pull requests has a row for each: the copy's row has the o
   expect(await screen.findByRole('group', { name: 'vike #3858: its work' })).toBeTruthy()
   expect(screen.getAllByRole('group', { name: /: its work$/ })).toHaveLength(2)
   await waitFor(() => expect(asked).toContainEqual({ projectId: 'p1', agentId: 'run-4', repo: 'vike', pr: 3858 }))
-  expect(asked).toContainEqual({ projectId: 'p1', agentId: 'run-4', repo: 'vike' })
+  // Either row may ask first.
+  await waitFor(() => expect(asked).toContainEqual({ projectId: 'p1', agentId: 'run-4', repo: 'vike' }))
 })
 
 test("a copy whose branch holds no work still has a row for each of its requests", async () => {

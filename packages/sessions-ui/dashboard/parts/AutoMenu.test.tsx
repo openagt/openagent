@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, renderHook, screen, within } from '@testing
 import type { ReactNode } from 'react'
 import type { UiProject } from '@openagt/ui/module'
 import { GearMenu, setupLine } from '../../../ui/dashboard/test-utils.js'
-import { ModulesContext, mountedOf, type MountedOption } from '../../../ui/dashboard/lib/use-modules.js'
+import { ModulesContext, mountedOf, type MountedOption } from '@openagt/ui/module/testing'
 import { AutoMenu, autoSaid, IN_FOLDER, levelsWithFolder, useAutoLevels, type AutoLevel } from './AutoMenu.js'
 
 afterEach(cleanup)

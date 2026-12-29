@@ -4,7 +4,7 @@ import type { ReactElement } from 'react'
 import { takesBranch } from '../../../src/publish-levels.js'
 import { forgetRemembered } from '../../../../ui/dashboard/lib/use-async.js'
 import { MARKDOWN_RENDER } from '../../../../ui/dashboard/test-utils.js'
-import { ModulesContext, mountedOf, type MountedAction, type MountedOption } from '../../../../ui/dashboard/lib/use-modules.js'
+import { ModulesContext, mountedOf, type MountedAction, type MountedOption } from '@openagt/ui/module/testing'
 import { keepDraft, keepDraftAttachments, keptDraft, keptDraftAttachments, takePendingDraft } from '../../../../ui/dashboard/lib/draft-handoff.js'
 import { useLauncherPicks } from '../lib/launcher-picks.js'
 

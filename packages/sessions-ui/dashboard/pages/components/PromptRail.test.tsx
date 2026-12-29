@@ -3,8 +3,8 @@ import { continuationPrompt } from '@openagt/agent-driver/browser'
 import type { ReactElement, ReactNode } from 'react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, render as rendered, screen, within } from '@testing-library/react'
-import { ModulesContext } from '../../../../ui/dashboard/lib/use-modules.js'
-import { SAMPLE_CALLS, questionCard } from '../../../../ui/dashboard/test-utils.js'
+import { ModulesContext } from '@openagt/ui/module/testing'
+import { SAMPLE_CALLS, questionCard } from '../../test-utils.js'
 import { RunCalls } from './ToolCalls.js'
 
 // The jump list at the chat's left (#2503) in a session's chat: a dash per message the person sent,

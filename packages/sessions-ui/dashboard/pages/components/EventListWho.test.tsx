@@ -12,7 +12,7 @@ vi.mock('../../parts/server.js', () => ({ sessionsServer: { agents: async () => 
 vi.mock('../../../../ui/dashboard/rpc/preferences.js', () => ({ onPreferences: async () => ({}), patchPreferences: async (patch: object) => patch }))
 const { EventList } = await import('./EventList.js')
 const { HostServicesContext, INERT_HOST_SERVICES } = await import('../../../../ui/dashboard/lib/host-services.js')
-const { ModulesContext, mountedOf } = await import('../../../../ui/dashboard/lib/use-modules.js')
+const { ModulesContext, mountedOf } = await import('@openagt/ui/module/testing')
 
 afterEach(cleanup)
 

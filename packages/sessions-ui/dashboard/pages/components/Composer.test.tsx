@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { createRef } from 'react'
 import type { Preferences } from '../../../../ui/src/index.js'
 import { gear, hoverTooltip, openMenu } from '../../../../ui/dashboard/test-utils.js'
-import { ModulesContext, mountedOf, type MountedOption, type MountedView } from '../../../../ui/dashboard/lib/use-modules.js'
+import { ModulesContext, mountedOf, type MountedOption, type MountedView } from '@openagt/ui/module/testing'
 import { forgetRemembered } from '../../../../ui/dashboard/lib/use-async.js'
 import { Unreachable } from '../../../../ui/dashboard/lib/rpc.js'
 import type { UiMenuEntry, UiPromptSaveProps } from '@openagt/ui/module'

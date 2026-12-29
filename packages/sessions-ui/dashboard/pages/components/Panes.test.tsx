@@ -3,8 +3,8 @@ import { act, cleanup, fireEvent, render as rtlRender, screen, waitFor, within }
 import { hoverTooltip, openMenu, phoneScreen } from '../../../../ui/dashboard/test-utils.js'
 import { hiddenAtRest } from '../../../../ui/dashboard/test-controls.js'
 import type { ComponentProps, ReactElement, ReactNode } from 'react'
-import { ModulesContext, mountedOf, type MountedModules, type MountedView } from '../../../../ui/dashboard/lib/use-modules.js'
-import type { UiPaneProps } from '@openagt/ui/module'
+import { ModulesContext, mountedOf, type MountedModules, type MountedView } from '@openagt/ui/module/testing'
+import type { UiPaneProps } from '@openagt/sessions-ui/parts'
 
 // The panes read the project's documents themselves (#1146), so the top bar can tell a project
 // with some from one with none. Stub the read: the default project has one.

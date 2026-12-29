@@ -2,6 +2,8 @@
 // card, with its handle, and Settings › Usage limit, the same line as a number. Both read and save
 // it through the module's own server part (`../src/server.ts`), in no project.
 import { Gauge } from 'lucide-react'
+// It declares the usage card's place, `usage.line`.
+import type {} from '@openagt/sessions-ui/parts'
 import { defineUiModule } from '@openagt/ui/module'
 import { LimitSettings } from './LimitSettings.js'
 import { MAX_SPEND_OFFSET } from '../src/line.js'

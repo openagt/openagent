@@ -1,5 +1,5 @@
 import { useMemo, useSyncExternalStore } from 'react'
-import { useMountedModules } from '@openagt/ui/module/sessions'
+import { useViewsAt } from '@openagt/ui/module'
 import { panesPage } from './panes.js'
 
 // What a row of the chat asks the page's panes to show. A changed file: an edit's "Open diff" opens
@@ -114,7 +114,7 @@ export function usePaneOpeners(projectId: string, agentId: string): {
   onOpenScreen: (() => void) | undefined
   onOpenSubagent: (key: string) => void
 } {
-  const panes = useMountedModules().views['chat.pane']
+  const panes = useViewsAt('chat.pane', projectId)
   const takes = (kind: 'changes' | 'files' | 'screen'): boolean => panes.some(pane => pane[kind] && pane.projects.includes(projectId))
   const listsChanges = takes('changes')
   const showsFiles = takes('files')

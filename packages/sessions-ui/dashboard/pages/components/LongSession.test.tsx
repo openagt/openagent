@@ -2,8 +2,8 @@ import type { RunEvent, LogWindow } from '@openagt/sessions'
 import type { ReactElement, ReactNode } from 'react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render as rendered, renderHook, screen, waitFor } from '@testing-library/react'
-import { ModulesContext, mountedOf } from '../../../../ui/dashboard/lib/use-modules.js'
-import { SAMPLE_CALLS } from '../../../../ui/dashboard/test-utils.js'
+import { ModulesContext, mountedOf } from '@openagt/ui/module/testing'
+import { SAMPLE_CALLS } from '../../test-utils.js'
 
 // A long session's page (`src/log/log-window.ts`): it holds the end of the run's log, reads the lines
 // before as the reader scrolls up to them, keeps each row the same row as they land, and reads what

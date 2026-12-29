@@ -1,15 +1,16 @@
 import type { RunEvent } from '@openagt/sessions'
 import { type GivenItem, answersPrompt, continuationPrompt, joinParts } from '@openagt/agent-driver/browser'
-import type { UiCallProps } from '@openagt/ui/module'
 import type { ReactElement, ReactNode } from 'react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render as rendered, screen, waitFor, within } from '@testing-library/react'
 import { updatePreferences } from '../../../../ui/dashboard/lib/preferences.js'
 import { restartedPrompt, ROOM_AGAIN_PROMPT, switchedAccountPrompt, switchedNotice, windowOf } from '@openagt/sessions/browser'
 import { formatClock, formatResetMoment } from '../../../../ui/dashboard/lib/format-date.js'
-import { ModulesContext, mountedOf } from '../../../../ui/dashboard/lib/use-modules.js'
-import { MARKDOWN_RENDER, SAMPLE_CALLS, questionCard } from '../../../../ui/dashboard/test-utils.js'
+import { ModulesContext, mountedOf } from '@openagt/ui/module/testing'
+import { MARKDOWN_RENDER } from '../../../../ui/dashboard/test-utils.js'
+import { SAMPLE_CALLS, questionCard } from '../../test-utils.js'
 import { CallRun, Checkout, OpenFile, RunCalls } from './ToolCalls.js'
+import type { UiCallProps } from '@openagt/sessions-ui/parts'
 
 /** What a session paused by an update was told, in the logs of when updates paused them (until #3244). */
 const updatedPrompt = (cutOff: string[]): string => restartedPrompt(cutOff).replace('OpenAgent restarted', 'OpenAgent restarted (it was updated)')

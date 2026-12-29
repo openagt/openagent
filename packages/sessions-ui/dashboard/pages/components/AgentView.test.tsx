@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import type { RunEvent } from '@openagt/sessions'
 import { continuationPrompt } from '@openagt/agent-driver/browser'
 import { ModulesContext, mountedOf, type MountedView } from '@openagt/ui/module/testing'
-import { questionCard } from '../../../../ui/dashboard/test-utils.js'
+import { questionCard } from '../../test-utils.js'
 import { forgetRemembered } from '../../../../ui/dashboard/lib/use-async.js'
 import { WaitingContext } from '../../../../ui/dashboard/lib/use-waiting.js'
 import type { UiChatPartProps } from '@openagt/sessions-ui/parts'
@@ -448,7 +448,7 @@ describe('a question the agent stopped on', () => {
     { kind: 'choice', id: 'question', title: 'Which database?', options: [{ id: 'pg', label: 'Postgres' }, { id: 'lite', label: 'SQLite' }], recommended: 'pg' },
     { kind: 'end', ok: false, waiting: true },
   ] as RunEvent[]
-  const withAsk = (ui: ReactNode) => <ModulesContext.Provider value={mountedOf({ renders: questionCard().modules.renders })}>{ui}</ModulesContext.Provider>
+  const withAsk = (ui: ReactNode) => <ModulesContext.Provider value={questionCard().modules}>{ui}</ModulesContext.Provider>
 
   test('it is a card in the chat, the only place it is asked', async () => {
     readLog.mockResolvedValue(asked)

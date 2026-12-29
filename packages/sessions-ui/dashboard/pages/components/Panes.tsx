@@ -1,8 +1,9 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ComponentType, type ReactNode } from 'react'
 import { ArrowLeft, Bot, FileText, Maximize2, Minimize2, PanelRight, Plus, X } from 'lucide-react'
 import type { Layout } from 'react-resizable-panels'
-import { Button, cn, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, isMobileScreen, pressed, Tooltip, TooltipContent, TooltipTrigger, useIsMobile, useNarrow, usePolled, type ShortcutId, type UiContext, type UiPaneProps } from '@openagt/ui/module'
-import { KeyCaps, ModuleSlot, PaneHeaderContext, SESSIONS_ID, shortcutKeys, useMountedModules, type MountedView } from '@openagt/ui/module/sessions'
+import { Button, cn, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, isMobileScreen, pressed, Tooltip, TooltipContent, TooltipTrigger, useIsMobile, useNarrow, usePolled, useViewsAt, type ShortcutId } from '@openagt/ui/module'
+import type { UiContext, UiPaneProps } from '@openagt/sessions-ui/parts'
+import { KeyCaps, ModuleSlot, PaneHeaderContext, SESSIONS_ID, shortcutKeys, type MountedView } from '@openagt/ui/module/sessions'
 import { closePanes, paneSizes, paneSizesOwner, panesPage, setActivePane, setPanelExpanded, setPanelShown, setPaneOpen, setPaneSizes, useActivePane, useOpenPanes, usePanelExpanded, usePanelShown } from '../lib/panes.js'
 import type { WorkspaceDoc } from '../../../src/docs.js'
 import { DocsPanel } from './DocsPanel.js'
@@ -170,16 +171,13 @@ export function PanesProvider({
   // What the panel can show for this project: every module's pane, since the panel cannot tell a
   // module's pane is empty without rendering it; an empty one says so inside. The dashboard's own
   // Docs pane is earned by content (#1146): one that can only say "nothing yet" is not offered.
-  const { views } = useMountedModules()
-  const mounted = views['chat.pane']
+  const mounted = useViewsAt('chat.pane', shown ?? undefined)
   const page = panesPage(shown ?? '', agentId)
   const subagentAsked = useRevealedSubagent(page)
   const hasBackground = background !== undefined
   const panes = useMemo<Pane[]>(() => {
     if (!shown) return []
-    const ofModules = mounted
-      .filter(panel => panel.projects.includes(shown) || (shown === SESSIONS_ID && panel.sessions === true))
-      .map(panel => ({ id: panelId(panel), label: panel.label, icon: panel.icon, panel, ...(panel.changes ? { key: 'changesTab' as const } : panel.files ? { key: 'filesTab' as const } : {}) }))
+    const ofModules = mounted.map(panel => ({ id: panelId(panel), label: panel.label, icon: panel.icon, panel, ...(panel.changes ? { key: 'changesTab' as const } : panel.files ? { key: 'filesTab' as const } : {}) }))
     const own: Pane[] = [
       ...(docs.length > 0 ? [{ id: DOCS, label: 'Docs', icon: FileText }] : []),
       ...(hasBackground ? [{ id: BACKGROUND, label: 'Background tasks', icon: Bot }] : []),

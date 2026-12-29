@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, screen } from '@testing-library/react'
 import { forgetRemembered } from '@openagt/ui/module'
 import { fakeHost, renderWithHost, SessionsContext } from '@openagt/ui/module/testing'
-import { SAMPLE_CALLS } from '../../ui/dashboard/test-utils.js'
+import { SAMPLE_CALLS } from './test-utils.js'
 import type { ActiveAgent } from './use-at-work.js'
 
 const atWork = vi.hoisted(() => vi.fn(async (): Promise<unknown> => []))

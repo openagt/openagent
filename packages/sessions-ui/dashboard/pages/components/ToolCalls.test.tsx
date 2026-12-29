@@ -2,11 +2,11 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import type { ReactElement, ReactNode } from 'react'
 import { act, cleanup, fireEvent, render as rendered, screen } from '@testing-library/react'
 import { CallRun, Checkout, LiveRow, ModuleMessage, OpenChange, OpenFile, RunCalls, Seconds, thoughtLine, ToolCalls } from './ToolCalls.js'
-import { ModulesContext, mountedOf } from '../../../../ui/dashboard/lib/use-modules.js'
-import type { UiCallProps, UiMessageProps } from '@openagt/ui/module'
+import { ModulesContext, mountedOf } from '@openagt/ui/module/testing'
 import type { ToolStep } from '../lib/tool-calls.js'
 import { updatePreferences } from '../../../../ui/dashboard/lib/preferences.js'
-import { SAMPLE_CALLS } from '../../../../ui/dashboard/test-utils.js'
+import { SAMPLE_CALLS } from '../../test-utils.js'
+import type { UiCallProps, UiMessageProps } from '@openagt/sessions-ui/parts'
 
 // Every chat here is a run's on a coding agent that words its calls.
 const render = (ui: ReactElement) => rendered(ui, { wrapper: ({ children }: { children: ReactNode }) => <RunCalls.Provider value={SAMPLE_CALLS}>{children}</RunCalls.Provider> })

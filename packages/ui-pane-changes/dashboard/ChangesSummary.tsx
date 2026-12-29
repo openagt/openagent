@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { DiffStat, useModuleHost, type UiRunProps } from '@openagt/ui/module'
+import { DiffStat, useModuleHost } from '@openagt/ui/module'
+import type { UiRunProps } from '@openagt/sessions-ui/parts'
 import type { FileChange } from '../src/diff.js'
 import { readCounts } from './reads.js'
 

@@ -34,9 +34,9 @@ import {
   useNarrow,
   usePolled,
   Waiting,
-  type UiPaneProps,
   Facts,
 } from '@openagt/ui/module'
+import type { UiPaneProps } from '@openagt/sessions-ui/parts'
 import type { AgentCommit, FileMark } from '../src/run.js'
 import type { RunChanges } from '../src/server.js'
 import type { FileDiff } from '../src/diff.js'
