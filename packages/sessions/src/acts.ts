@@ -1,6 +1,7 @@
 import { hostname } from 'node:os'
 import { byField, type InboxLine } from '@openagt/agent-driver'
-import { personOf, worksInFolder, type RunOptions } from '@openagt/hooks'
+import { personOf } from '@openagt/team'
+import { worksInFolder, type RunOptions } from '@openagt/hooks'
 import type { RpcHost } from '@openagt/hooks/rpc'
 import { startedElsewhere, type LocalSessions, type RunRef } from './engine/host.js'
 import { isPublishPick, pickedAct, takesBranch, type PublishPick } from './publish-levels.js'

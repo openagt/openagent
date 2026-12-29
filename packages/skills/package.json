@@ -42,6 +42,7 @@
     "clean": "rm -rf dist dist-test"
   },
   "dependencies": {
+    "@openagt/git": "workspace:*",
     "@openagt/git-branches": "workspace:*",
     "@openagt/hooks": "workspace:*",
     "@openagt/local-data": "workspace:*",

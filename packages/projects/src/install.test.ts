@@ -3,7 +3,7 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { FIRST_COMMIT_MESSAGE, installProject, type InstallFs } from './install.js'
 import { openagentGitignore, gitignorePath } from './openagent-gitignore.js'
-import type { GitRunner } from '@openagt/hooks'
+import type { GitRunner } from '@openagt/git'
 
 /** An in-memory {@link InstallFs} so the install logic is tested without touching disk. */
 function memFs(seed: Record<string, string> = {}): InstallFs & { files: Map<string, string> } {

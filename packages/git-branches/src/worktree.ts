@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process'
 import { basename, dirname, join } from 'node:path'
 import { readdir, readFile, realpath, stat } from 'node:fs/promises'
 import { nodeGitRunner, checkoutRoot, gitReason, originDefaultBranch } from './git.js'
-import { gitFoldersOf, keptGit, remoteNames, type GitRunner } from '@openagt/hooks'
+import { gitFoldersOf, keptGit, remoteNames, type GitRunner } from '@openagt/git'
 import { BRANCHES_DIR, isSafeAgentId, isAgentBranch, agentBranchName, agentIdFromWorktreeDir, publishedBranch } from './branch-names.js'
 
 /**

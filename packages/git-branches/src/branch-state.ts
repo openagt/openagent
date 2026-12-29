@@ -1,5 +1,5 @@
 import { nodeGitRunner } from './git.js'
-import { gitFoldersOf, keptGit, refFiles, remoteNames, repositoryStamp, type GitRunner } from '@openagt/hooks'
+import { gitFoldersOf, keptGit, refFiles, remoteNames, repositoryStamp, type GitRunner } from '@openagt/git'
 import { readdir, stat } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { agentIdFromWorktreeDir, sessionNameOf } from './branch-names.js'

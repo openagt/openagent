@@ -1,6 +1,6 @@
 import type { StartedInResult } from './dashboard/types.js'
 import { readSecureAddress } from '@openagt/hooks/secure-address'
-import { readTeam, teamPath } from '@openagt/hooks'
+import { readTeam, teamPath } from '@openagt/team'
 
 /**
  * A second `openagent` on a port a dashboard already listens on (#2141): it asks that port whether

@@ -33,7 +33,7 @@ import {
 } from '@openagt/ui/module'
 import { RemoveProjectDialog } from './RemoveProjectDialog.js'
 import { PROJECT_COLORS, PROJECT_DESCRIPTION_MAX, PROJECT_LABEL_MAX, PROJECT_REPOS_MAX, projectColorOf, projectInitials, type ProjectColor } from '@openagt/hooks'
-import { typedRepository } from '@openagt/hooks/repository-address'
+import { typedRepository } from '@openagt/git/repository-address'
 import type { ProjectIdentity } from '../src/list.js'
 import type { FoundPicture } from '../src/find-picture.js'
 import { changeIdentity, findPictures, readAbout, readIdentityRights } from './calls.js'

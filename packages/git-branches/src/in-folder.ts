@@ -1,6 +1,7 @@
 import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { sessionsHome, type GitRunner } from '@openagt/hooks'
+import { sessionsHome } from '@openagt/local-data'
+import type { GitRunner } from '@openagt/git'
 import { BRANCHES_DIR, isSafeAgentId } from './branch-names.js'
 import { nodeGitRunner } from './git.js'
 import { excludeFromGit } from './git-exclude.js'

@@ -5,8 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { nodeGitRunner } from '@openagt/git-branches'
-import { dataScopeAt } from '@openagt/hooks'
-import { dataDir, writeFileWhole } from '@openagt/local-data'
+import { dataScopeAt, dataDir, writeFileWhole } from '@openagt/local-data'
 import plugin from './plugin.js'
 
 test('the tickets give their runs their skill and the queue\'s, each with its command, and the commands about them, each a folder holding its SKILL.md', async () => {

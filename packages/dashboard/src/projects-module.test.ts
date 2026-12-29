@@ -6,8 +6,8 @@ import { mkdir, mkdtemp, readFile, readdir, realpath, rm, stat, writeFile } from
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { excludeFromGit } from '@openagt/git-branches'
-import { dataDir, writeData, writeFileWhole } from '@openagt/local-data'
-import { OPENAGENT_DIR, dataScopeAt } from '@openagt/hooks'
+import { dataDir, writeData, writeFileWhole, dataScopeAt } from '@openagt/local-data'
+import { OPENAGENT_DIR } from '@openagt/hooks'
 import { calls, listedProjects } from './test-support.js'
 
 // Add project and Remove project, as the dashboard calls them: the projects module's functions

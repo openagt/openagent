@@ -1,5 +1,5 @@
 import { realpath, stat } from 'node:fs/promises'
-import { callerEnv } from '@openagt/hooks'
+import { callerEnv } from '@openagt/team'
 import { currentCaller } from './team/caller.js'
 import { basename, dirname, join, normalize, sep } from 'node:path'
 import { packageBins, runPackageCommand, type PackageCommandResult, type ProjectPackage } from './package-command.js'

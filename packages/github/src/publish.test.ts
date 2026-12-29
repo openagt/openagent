@@ -6,7 +6,7 @@ import { chmod, mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { nodeGitRunner } from '@openagt/git-branches'
-import type { GitRunner } from '@openagt/hooks'
+import type { GitRunner } from '@openagt/git'
 import type { PushTarget } from './fork.js'
 import { githubModule } from './module.js'
 import { pushAsAccount } from './publish.js'

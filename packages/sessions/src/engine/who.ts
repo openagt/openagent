@@ -1,4 +1,4 @@
-import { personOf, type TeamCaller } from '@openagt/hooks'
+import { personOf, type TeamCaller } from '@openagt/team'
 import { byWords, isOpenAgent, sameBy, type By } from '@openagt/agent-driver'
 
 /**

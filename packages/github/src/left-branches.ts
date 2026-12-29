@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 import { localBranches, nodeGitRunner, runBranches, sessionCopies, sessionFolder } from '@openagt/git-branches'
-import { sessionsHome, type GitRunner } from '@openagt/hooks'
+import { sessionsHome } from '@openagt/local-data'
+import type { GitRunner } from '@openagt/git'
 
 /**
  * The branches a run worked on since a time: the ones its checkout has been on, as its HEAD's reflog

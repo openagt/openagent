@@ -1,8 +1,9 @@
 import { lstat, readdir, rm, rmdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { errorMessage, nodeGitRunner } from '@openagt/git-branches'
-import { OPENAGENT_DIR, dataScopeAt, type GitRunner, type CleanupReport } from '@openagt/hooks'
-import { dataDir, removeData } from '@openagt/local-data'
+import { OPENAGENT_DIR, type CleanupReport } from '@openagt/hooks'
+import { dataScopeAt, dataDir, removeData } from '@openagt/local-data'
+import type { GitRunner } from '@openagt/git'
 
 /**
  * What OpenAgent left in a project's folder, removed: what a person asks for with the box in the

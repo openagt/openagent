@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import { stat } from 'node:fs/promises'
 import { BRANCHES_DIR, diskKiB, leftScratches, scratchFolder, worktreeDirEntries, type DiskUse } from '@openagt/git-branches'
-import { sessionsHome } from '@openagt/hooks'
+import { sessionsHome } from '@openagt/local-data'
 
 /**
  * The disk a project's checkouts take (#2608): the sessions' checkouts under its `.branches`,

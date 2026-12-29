@@ -1,5 +1,5 @@
 import { isAbsolute } from 'node:path'
-import { UsageError, parseCommandArgs, type ParsedArgs } from '@openagt/hooks/command'
+import { UsageError, parseCommandArgs, type ParsedArgs } from '@openagt/command'
 import { contextPickOf, LEAST_CONTEXT_CAP, type ContextPick } from '@openagt/hooks'
 import type { SessionProject } from '@openagt/git-branches'
 import { isAgentImage, isFileName, byOf } from '@openagt/agent-driver'

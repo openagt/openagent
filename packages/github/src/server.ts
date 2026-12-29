@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 import { act, read, type RpcHost } from '@openagt/hooks/rpc'
-import { START_FROM, sessionsHome, worksInFolder, type CopyPullRequest, type PullRequest, type RunSummary, type PullRequestRead, type PullRequestState } from '@openagt/hooks'
+import { START_FROM, worksInFolder, type CopyPullRequest, type PullRequest, type RunSummary, type PullRequestRead, type PullRequestState } from '@openagt/hooks'
+import { sessionsHome } from '@openagt/local-data'
 import { nodeGitRunner, originDefaultBranch, currentBranch, gitAccountsOf, isSafeAgentId, followMerge, localBranches, originGit, sessionCopies, sessionFolder, workAt, worktreePath } from '@openagt/git-branches'
 import { earlierPrHandoff, forgetRequests, prHandoffOf, readEarlierPr, readRunPr, requestText, type EarlierPrRead, type PrHandoff } from './handoff.js'
 import { homeUrlFor } from './home.js'

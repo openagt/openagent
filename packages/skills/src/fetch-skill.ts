@@ -1,6 +1,6 @@
 import { mkdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { GitRunner } from '@openagt/hooks'
+import type { GitRunner } from '@openagt/git'
 
 // A skill's folder, fetched from its address on GitHub (#2847): the address of its `SKILL.md`
 // (`…/blob/<branch>/<path>/SKILL.md`), of its folder (`…/tree/<branch>/<path>`), or of a

@@ -1,6 +1,6 @@
 import { basename } from 'node:path'
 import { errorMessage, nodeGitRunner } from '@openagt/git-branches'
-import { remoteNames, type GitRunner } from '@openagt/hooks'
+import { remoteNames, type GitRunner } from '@openagt/git'
 import type { GhRunner } from './gh.js'
 
 /**

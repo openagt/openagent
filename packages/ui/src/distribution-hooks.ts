@@ -1,5 +1,6 @@
 import { stat } from 'node:fs/promises'
-import { projectNameOf, repositoryAddress, createHooks, DISTRIBUTION_ENV, loadHandedDown, PROJECTS, type Hooks, type ProjectRecord, type ProjectRef, type Settings } from '@openagt/hooks'
+import { projectNameOf, repositoryAddress } from '@openagt/git'
+import { createHooks, DISTRIBUTION_ENV, loadHandedDown, PROJECTS, type Hooks, type ProjectRecord, type ProjectRef, type Settings } from '@openagt/hooks'
 import { SESSIONS_ID } from './project-address.js'
 import type { RunRef } from './sessions.js'
 import { contextSessions } from './dashboard-rpc/context.js'

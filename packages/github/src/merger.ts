@@ -1,4 +1,4 @@
-import type { TeamCaller } from '@openagt/hooks'
+import type { TeamCaller } from '@openagt/team'
 import { cachedRead } from './cache.js'
 import { homeUrlFor } from './home.js'
 import { cliAnswer, githubAccounts } from './host-accounts.js'

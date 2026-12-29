@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
-import { addressOfRemote } from '@openagt/hooks'
+import { addressOfRemote } from '@openagt/git'
 import { errorMessage } from '../error-message.js'
 import type { OpenAgentPackage } from '../version.js'
 import { hashOf, stateFolder } from './checkout.js'

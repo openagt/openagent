@@ -1,4 +1,4 @@
-import { readTeam, teamPath } from '@openagt/hooks'
+import { readTeam, teamPath } from '@openagt/team'
 import { launchedOf, updateSourceOf } from './install.js'
 import { short } from './source.js'
 import { updater as updaterOf, type OpenAgentUpdate, type Updater, type UpdateStep } from './updater.js'

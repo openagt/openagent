@@ -1,4 +1,4 @@
-import { helpRows, helpText, unknownWord, usageError } from '@openagt/hooks/command'
+import { helpRows, helpText, unknownWord, usageError } from '@openagt/command'
 import { installInVm } from './in-vm.js'
 import { defaultIO, install, uninstall, type InstallIO } from './install.js'
 

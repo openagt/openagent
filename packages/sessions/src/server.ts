@@ -1,5 +1,7 @@
 import { act, read, type RpcComputerHost, type RpcHost } from '@openagt/hooks/rpc'
-import { callerEnv, sessionsHome, type ProfileOptions, type RunOptions } from '@openagt/hooks'
+import { callerEnv } from '@openagt/team'
+import { sessionsHome } from '@openagt/local-data'
+import type { ProfileOptions, RunOptions } from '@openagt/hooks'
 import { NAME_RUNS } from './name-runs.js'
 import { ROOM_AGAIN_PROMPT } from './log/go-on.js'
 import { deleteSession, messageSession, sendMessageNow, stopSession, stopSessionTask, withdrawMessage, type Done, type SessionMessage } from './acts.js'

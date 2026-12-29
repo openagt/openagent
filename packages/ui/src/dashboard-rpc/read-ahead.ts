@@ -1,4 +1,4 @@
-import type { TeamCaller } from '@openagt/hooks'
+import type { TeamCaller } from '@openagt/team'
 import { asCaller } from '../team/caller.js'
 import { onAttention } from './attention.js'
 import { onModules } from './modules.js'

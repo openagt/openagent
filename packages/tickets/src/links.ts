@@ -1,7 +1,7 @@
 import { projectRoot } from '@openagt/git-branches'
 import { projectId } from '@openagt/projects'
 import { dashboardUrl } from '@openagt/hooks/secure-address'
-import type { GitRunner } from '@openagt/hooks'
+import type { GitRunner } from '@openagt/git'
 
 // A ticket's links, for an agent to paste where it names the ticket on the git host (#3003): its page
 // on the dashboard, and the words that link it. The git host's command knows nothing of tickets: what

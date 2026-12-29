@@ -1,6 +1,6 @@
 import { accountsFor, isLimited, markFree, markLimited, readAccounts } from './accounts.js'
 import { readingHasRoom } from './recheck.js'
-import { callerFromEnv } from '@openagt/hooks'
+import { callerFromEnv } from '@openagt/team'
 import type { LoginWiring } from './wiring.js'
 import type { AgentAccount, AgentLogins, UsageWindow } from '@openagt/agent-driver'
 

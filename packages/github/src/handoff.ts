@@ -1,5 +1,6 @@
 import { nodeGitRunner, readBranchStates, readHandoff, workAt, type Handoff, type HandoffCommit, type WorkAt } from '@openagt/git-branches'
-import type { GitRunner, RunSummary } from '@openagt/hooks'
+import type { GitRunner } from '@openagt/git'
+import type { RunSummary } from '@openagt/hooks'
 import { homeUrlFor } from './home.js'
 import { cachedPrStates, cachedPrsForBranch, forgetBranchPrs, forgetPr, linkedPrOf, pickAgentPr, prsForBranchOrThrow, projectGitHost, readNamed, requestAt, type GitHostFor, type LinkedPr } from './pulls.js'
 

@@ -1,5 +1,6 @@
 import { gitBlob, nodeGitRunner } from '@openagt/git-branches'
-import { imageDataUrl, imageFileType, type GitRunner } from '@openagt/hooks'
+import { imageDataUrl, imageFileType } from '@openagt/hooks'
+import type { GitRunner } from '@openagt/git'
 import type { FileGitStatus } from './status.js'
 import { CONTEXT_LINES, cutToPreview, readConfinedFile, safeRepoPath } from './confined.js'
 

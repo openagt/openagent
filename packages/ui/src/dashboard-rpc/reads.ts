@@ -9,7 +9,8 @@ import type { ProjectionRead, ProjectSummary } from '../dashboard/projects.js'
 import { buildActivity, type Activity } from '../dashboard/activity.js'
 import { buildDashboard, type DashboardData } from '../dashboard/dashboard.js'
 import { contextProject, contextProjects, contextSessions, resolveProjectPath } from './context.js'
-import { callerNow, type ProjectRef } from '@openagt/hooks'
+import { callerNow } from '@openagt/team'
+import type { ProjectRef } from '@openagt/hooks'
 import { markOtherHost, withPrStates } from '../dashboard/run-rows.js'
 
 // The read model behind the dashboard (#405): the lists of sessions, and what the Overview shows

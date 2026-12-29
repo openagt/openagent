@@ -1,8 +1,7 @@
 import { dirname } from 'node:path'
-import { projectScope, SESSIONS, type Scope } from '@openagt/local-data'
-import { keptGit } from './git-kept.js'
-import { readGit, repositoryAddress, type GitRunner } from './origin.js'
+import { keptGit, readGit, repositoryAddress, type GitRunner } from '@openagt/git'
 import { sessionsHomeOf } from './sessions-home.js'
+import { projectScope, SESSIONS, type Scope } from './store.js'
 
 /**
  * The clone's own directory, the same from any of its worktrees; `cwd` itself outside a repository.
@@ -14,7 +13,7 @@ async function cloneOf(cwd: string, git: GitRunner): Promise<string> {
 }
 
 /**
- * Whose data a folder's is (`@openagt/local-data`): the project the folder is in, the same from any
+ * Whose data a folder's is: the project the folder is in, the same from any
  * of the clone's worktrees, else, in the sessions home, the sessions' with no project. A folder in
  * no repository is a project of its own. Never rejects.
  */

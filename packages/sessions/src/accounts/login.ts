@@ -1,4 +1,4 @@
-import { callerFromEnv } from '@openagt/hooks'
+import { callerFromEnv } from '@openagt/team'
 import { addAccount, nameRefused, OWN_NAME, readAccounts, removeAccount, replaceLogin } from './accounts.js'
 import type { LoginWiring } from './wiring.js'
 import type { AgentAccount, AgentLogins, SignInSaid } from '@openagt/agent-driver'

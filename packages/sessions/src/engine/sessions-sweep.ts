@@ -1,6 +1,6 @@
 import { hostname } from 'node:os'
 import { dropLeftScratches, errorMessage } from '@openagt/git-branches'
-import { sessionsHome } from '@openagt/hooks'
+import { sessionsHome } from '@openagt/local-data'
 import type { AppContext } from '@openagt/ui/plugin'
 import { isPidAlive } from '@openagt/agent-driver'
 import { machineBooted, sweep } from './sweep.js'

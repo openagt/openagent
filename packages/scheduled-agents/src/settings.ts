@@ -1,4 +1,4 @@
-import { Refused, UsageError } from '@openagt/hooks/command'
+import { Refused, UsageError } from '@openagt/command'
 import { AGENTS, AGENT_LABELS, AGENT_SKILLS_DIR, DEFAULT_PUBLISH, MAX_AGENTS, isAgent, isAgents } from './names.js'
 import { parseInterval, parseTimeOfDay, takesTimeOfDay } from './pace.js'
 import { ableAgents, homeAgent, type ScheduledCommand } from './schedule.js'

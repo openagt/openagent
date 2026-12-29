@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process'
 import { homedir } from 'node:os'
-import { sameLogin } from '@openagt/hooks'
+import { sameLogin } from '@openagt/team'
 
 /** GitHub's host, the one Safe looks at. */
 export const HOST = 'github.com'

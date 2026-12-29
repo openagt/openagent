@@ -1,5 +1,5 @@
 import { posix } from 'node:path'
-import { keptGit, refFiles, type GitRunner } from '@openagt/hooks'
+import { keptGit, refFiles, type GitRunner } from '@openagt/git'
 
 /**
  * git as it is asked about the commit a ref names: what it answers stands while the ref does

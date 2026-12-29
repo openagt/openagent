@@ -5,8 +5,7 @@ import { mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from 'node
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { nodeGitRunner } from '@openagt/git-branches'
-import { dataScopeAt } from '@openagt/hooks'
-import { dataDir, writeData, writeFileWhole } from '@openagt/local-data'
+import { dataScopeAt, dataDir, writeData, writeFileWhole } from '@openagt/local-data'
 import { appendDiary, copyHome, deleteRun, findCopiedRun, findRun, listCopiedRuns, listRuns, patchRun, readDiary, runFiles, writeRun } from './record-store.js'
 import { COPIES_DIR, RUNS_DIR } from '@openagt/agent-driver'
 

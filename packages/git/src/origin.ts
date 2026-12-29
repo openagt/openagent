@@ -1,20 +1,19 @@
 import { execFile } from 'node:child_process'
 import { basename, join } from 'node:path'
 import { keptGit } from './git-kept.js'
-import type { ProjectRef } from './project.js'
 import { addressOfRemote, spellingOfRemote } from './repository-address.js'
 
 /**
  * The address of the repository in a folder, as git says its `origin` remote is
  * (`repository-address.ts` reads an address without git, for browser-side code too), and the
- * project's name that comes of it: what a project's `remote` ({@link ProjectRef}) is, the kernel's
- * one rule for every module to name a repository by.
+ * project's name that comes of it: what a project's `remote` is, one rule for every package to name a
+ * repository by.
  */
 
 /** Runs `git` in `cwd`, resolving its stdout; rejects on a non-zero exit. git-branches' runner is one. */
 export type GitRunner = (args: string[], cwd: string) => Promise<string>
 
-/** A read of git's, bounded as git-branches bounds one: the default runner of the kernel's own reads. */
+/** A read of git's, bounded as git-branches bounds one: the default runner of this package's own reads. */
 export const readGit: GitRunner = (args, cwd) =>
   new Promise((resolve, reject) => execFile('git', args, { cwd, timeout: 10_000 }, (err, stdout) => (err ? reject(err) : resolve(String(stdout)))))
 

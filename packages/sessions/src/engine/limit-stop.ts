@@ -1,4 +1,4 @@
-import type { TeamCaller } from '@openagt/hooks'
+import type { TeamCaller } from '@openagt/team'
 import type { AnyDiaryLine, AgentAccount, AgentLogins } from '@openagt/agent-driver'
 import { accountsFor, accountsPath, isLimited, readAccounts, withLogin } from '../accounts/accounts.js'
 import { codingAgent } from '../agents.js'

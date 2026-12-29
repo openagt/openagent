@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import { commandDirs, nodeGitRunner, skillLink } from '@openagt/git-branches'
-import { type GitRunner, createHooks, loadHandedDown } from '@openagt/hooks'
+import type { GitRunner } from '@openagt/git'
+import { createHooks, loadHandedDown } from '@openagt/hooks'
 import { projectOf } from '@openagt/sessions'
 import { skillsOf } from '@openagt/skills/plugin'
 import type { Unlisted } from './schedule.js'

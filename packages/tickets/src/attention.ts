@@ -1,4 +1,4 @@
-import { commandReader } from '@openagt/hooks/command'
+import { commandReader } from '@openagt/command'
 import { nodeGitRunner } from '@openagt/git-branches'
 import type { ProjectRef } from '@openagt/hooks'
 import type { AppContext, AttentionArgs, AttentionItem } from '@openagt/ui/plugin'

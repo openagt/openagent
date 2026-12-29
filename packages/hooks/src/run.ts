@@ -1,4 +1,4 @@
-import type { TeamCaller } from './team.js'
+import type { TeamCaller } from '@openagt/team'
 import type { Question } from '@openagt/agent-driver'
 
 /**

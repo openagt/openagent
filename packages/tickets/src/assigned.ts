@@ -1,8 +1,9 @@
 import { projectRoot } from '@openagt/git-branches'
 import { agentsAssigned, type AssignedAgents } from '@openagt/github/plugin'
-import { createHooks, loadHandedDown, projectNameOf, repositoryAddress, dataScopeAt, type GitRunner, type ProjectRef } from '@openagt/hooks'
+import { createHooks, loadHandedDown, type ProjectRef } from '@openagt/hooks'
+import { projectNameOf, repositoryAddress, type GitRunner } from '@openagt/git'
+import { dataScopeAt, dataDir } from '@openagt/local-data'
 import { projectId } from '@openagt/projects'
-import { dataDir } from '@openagt/local-data'
 import { holdingRun } from './holding-run.js'
 
 /** How {@link assignedAtWork} learns who is assigned, and whether one is at work: a test gives its own. */

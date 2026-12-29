@@ -41,12 +41,15 @@
   },
   "dependencies": {
     "@openagt/agent-driver": "workspace:*",
+    "@openagt/command": "workspace:*",
+    "@openagt/git": "workspace:*",
     "@openagt/git-branches": "workspace:*",
     "@openagt/github": "workspace:*",
     "@openagt/hooks": "workspace:*",
     "@openagt/local-data": "workspace:*",
     "@openagt/projects": "workspace:*",
     "@openagt/skills": "workspace:*",
+    "@openagt/team": "workspace:*",
     "@openagt/util-chrome": "workspace:*",
     "node-diff3": "^3.2.1",
     "parse5": "^8.0.1"

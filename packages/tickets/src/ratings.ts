@@ -1,5 +1,5 @@
-import { commandReader } from '@openagt/hooks/command'
-import type { GitRunner } from '@openagt/hooks'
+import { commandReader } from '@openagt/command'
+import type { GitRunner } from '@openagt/git'
 import { TICKETS_DIR } from './names.js'
 import { readTicket } from './tickets.js'
 

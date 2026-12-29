@@ -1,4 +1,4 @@
-import { anyOwner } from '@openagt/hooks'
+import { anyOwner } from '@openagt/team'
 import { distributionSettings } from '../distribution-hooks.js'
 import { currentCaller } from '../team/caller.js'
 import { UPDATE_AUTOMATICALLY } from '../update/auto-update.js'

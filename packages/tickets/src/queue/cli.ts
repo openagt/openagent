@@ -1,8 +1,8 @@
 import { join } from 'node:path'
 import { GIT_FAILED, nodeGitRunner } from '@openagt/git-branches'
-import { Refused, UsageError, parseCommandArgs, runCommandLine, helpRows, helpText, commandReader, commandWrite, type Command } from '@openagt/hooks/command'
+import { Refused, UsageError, parseCommandArgs, runCommandLine, helpRows, helpText, commandReader, commandWrite, type Command } from '@openagt/command'
 import { nodeDataFiles } from '@openagt/local-data'
-import type { GitRunner } from '@openagt/hooks'
+import type { GitRunner } from '@openagt/git'
 import { QUEUE_FILE } from '../names.js'
 import { appendQueueEntry, insertQueueEntry, parseQueueEntries, removeQueueEntry } from './queue.js'
 

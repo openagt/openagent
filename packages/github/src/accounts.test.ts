@@ -10,7 +10,7 @@ import { VERIFIED_MS, accountLogins, ghState, hasWorkflowScope, isAccountDir, ke
 import { jobState, startJob } from './job.js'
 import { gitDirsOf } from './in-run.js'
 import { sessionFolder } from '@openagt/git-branches'
-import { sessionsHome } from '@openagt/hooks'
+import { sessionsHome } from '@openagt/local-data'
 import { runCli, type CliDeps } from './cli.js'
 
 // OpenAgent's own GitHub accounts, one gh folder each, and the one runs use: the person's own gh,

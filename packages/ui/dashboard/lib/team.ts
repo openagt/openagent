@@ -3,7 +3,7 @@ import { UNREACHABLE_SAID } from './rpc.js'
 import type { SignInCode, SignInWait, TeamState } from '../../src/team/team-gate.js'
 
 export type { SignInCode, SignInWait, TeamState } from '../../src/team/team-gate.js'
-export type { TeamMember, TeamPerson } from '@openagt/hooks'
+export type { TeamMember, TeamPerson } from '@openagt/team'
 
 // Team mode, as the page sees it (src/team/team-gate.ts): read once before the dashboard is drawn
 // (main.tsx), so a browser not signed in gets the sign-in and nothing else, and read again where

@@ -3,7 +3,7 @@ import { readdirSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { sameLogin } from '@openagt/hooks'
+import { sameLogin } from '@openagt/team'
 import { HOST } from './reach.js'
 import { changeSafety, readSafety } from './safety.js'
 

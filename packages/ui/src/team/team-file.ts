@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { mkdir, rename, stat, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
-import { mayEnter, readTeam, sameLogin, type Team, type TeamPerson } from '@openagt/hooks'
+import { mayEnter, readTeam, sameLogin, type Team, type TeamPerson } from '@openagt/team'
 
 // Team mode's file (hooks' team-file.ts) as the dashboard keeps it: read again when it changed,
 // changed one change at a time, and the browsers signed in. Off, as on every laptop, nobody signs

@@ -82,7 +82,7 @@ test('a page\'s address reads as the repository the page is in (#2681)', () => {
   assert.equal(typedRepository('ssh://git@github.com/ada/shop/extra.git')?.address, 'github.com/ada/shop/extra')
 })
 
-// Browser-side code imports this entry (`@openagt/hooks/repository-address`): one node module here
+// Browser-side code imports this entry (`@openagt/git/repository-address`): one node module here
 // drags node-only code into a page's bundle, and the bundler says so only as a warning, in another
 // package's build.
 test('the repository address imports nothing, so browser-side code can import it', async () => {

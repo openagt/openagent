@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process'
-import type { GitRunner } from '@openagt/hooks'
+import type { GitRunner } from '@openagt/git'
 
 /**
  * The shell's own git: the few reads it makes itself (the person's name and email) and its tests'
