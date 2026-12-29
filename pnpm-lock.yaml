@@ -223,9 +223,9 @@ importers:
       '@openagt/discover':
         specifier: workspace:*
         version: link:../discover
-      '@openagt/git-branches':
+      '@openagt/git-branches-ui':
         specifier: workspace:*
-        version: link:../git-branches
+        version: link:../git-branches-ui
       '@openagt/github':
         specifier: workspace:*
         version: link:../github
@@ -250,9 +250,9 @@ importers:
       '@openagt/profiles':
         specifier: workspace:*
         version: link:../profiles
-      '@openagt/projects':
+      '@openagt/projects-ui':
         specifier: workspace:*
-        version: link:../projects
+        version: link:../projects-ui
       '@openagt/report-bug':
         specifier: workspace:*
         version: link:../report-bug
@@ -268,9 +268,9 @@ importers:
       '@openagt/sessions':
         specifier: workspace:*
         version: link:../sessions
-      '@openagt/skills':
+      '@openagt/skills-ui':
         specifier: workspace:*
-        version: link:../skills
+        version: link:../skills-ui
       '@openagt/tickets':
         specifier: workspace:*
         version: link:../tickets
@@ -308,9 +308,18 @@ importers:
       '@openagt/agent-driver-codex':
         specifier: workspace:*
         version: link:../agent-driver/codex
+      '@openagt/git-branches':
+        specifier: workspace:*
+        version: link:../git-branches
       '@openagt/local-data':
         specifier: workspace:*
         version: link:../local-data
+      '@openagt/projects':
+        specifier: workspace:*
+        version: link:../projects
+      '@openagt/skills':
+        specifier: workspace:*
+        version: link:../skills
       '@openagt/util-chrome':
         specifier: workspace:*
         version: link:../util-chrome
@@ -494,6 +503,28 @@ importers:
       '@openagt/git':
         specifier: workspace:*
         version: link:../git
+      '@openagt/hooks':
+        specifier: workspace:*
+        version: link:../hooks
+      '@openagt/local-data':
+        specifier: workspace:*
+        version: link:../local-data
+    devDependencies:
+      '@types/node':
+        specifier: ^20.0.0
+        version: 20.19.43
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+
+  packages/git-branches-ui:
+    dependencies:
+      '@openagt/git':
+        specifier: workspace:*
+        version: link:../git
+      '@openagt/git-branches':
+        specifier: workspace:*
+        version: link:../git-branches
       '@openagt/hooks':
         specifier: workspace:*
         version: link:../hooks
@@ -1045,6 +1076,28 @@ importers:
       '@openagt/local-data':
         specifier: workspace:*
         version: link:../local-data
+    devDependencies:
+      '@types/node':
+        specifier: ^20.0.0
+        version: 20.19.43
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+
+  packages/projects-ui:
+    dependencies:
+      '@openagt/git':
+        specifier: workspace:*
+        version: link:../git
+      '@openagt/git-branches':
+        specifier: workspace:*
+        version: link:../git-branches
+      '@openagt/hooks':
+        specifier: workspace:*
+        version: link:../hooks
+      '@openagt/projects':
+        specifier: workspace:*
+        version: link:../projects
       '@openagt/team':
         specifier: workspace:*
         version: link:../team
@@ -1498,6 +1551,31 @@ importers:
       yaml:
         specifier: ^2.5.0
         version: 2.9.0
+    devDependencies:
+      '@types/node':
+        specifier: ^20.0.0
+        version: 20.19.43
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+
+  packages/skills-ui:
+    dependencies:
+      '@openagt/git':
+        specifier: workspace:*
+        version: link:../git
+      '@openagt/git-branches':
+        specifier: workspace:*
+        version: link:../git-branches
+      '@openagt/hooks':
+        specifier: workspace:*
+        version: link:../hooks
+      '@openagt/skills':
+        specifier: workspace:*
+        version: link:../skills
+      '@openagt/ui':
+        specifier: workspace:*
+        version: link:../ui
     devDependencies:
       '@tailwindcss/vite':
         specifier: ^4.0.0

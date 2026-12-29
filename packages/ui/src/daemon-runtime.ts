@@ -10,7 +10,7 @@ import type { Sessions } from './sessions.js'
 /**
  * What the daemon does for a project (#393): find the project the folder `openagent` was typed in
  * is, and where a session's screen answers. Split from daemon.ts so that file reads as the daemon's
- * lifecycle (ports, boot, shutdown). Adding and removing a project is the projects module's; starting
+ * lifecycle (ports, boot, shutdown). Adding and removing a project is `projects-ui`'s; starting
  * a session, the sessions module's.
  */
 
@@ -27,8 +27,8 @@ export interface ProjectRuntimeOptions {
 /** The per-project surface the dashboard drives, plus its teardown. */
 export interface ProjectRuntime {
   /**
-   * The folder `openagent` was started in, made a project by the modules (`folderGiven`, the
-   * projects module's): the listed project that holds it, or the repository it is in, added; none
+   * The folder `openagent` was started in, made a project by the modules (`folderGiven`,
+   * `projects-ui`'s): the listed project that holds it, or the repository it is in, added; none
    * outside a repository. Asked in-process by the daemon that starts there, and over RPC
    * (`sendStartedAgain`) by a second `openagent` that finds the dashboard running already.
    */

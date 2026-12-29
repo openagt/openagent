@@ -6,9 +6,8 @@ import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
-import type { RpcHost } from '@openagt/hooks/rpc'
 import { skillsOn, startBranch } from './on-branch.js'
-import { projectSkills } from './server.js'
+import { projectSkillNames } from './left-out.js'
 
 /** Git in `root`, with an identity of its own: a test machine may have none. */
 const git = async (root: string, ...args: string[]): Promise<string> =>
@@ -95,7 +94,7 @@ test("runs start from origin's default branch as this clone has it, else from th
   }
 })
 
-test("Settings › Skills reads the names of the project's own skills that its runs get: none that is not yet on the branch runs start from", async () => {
+test("the names of the project's own skills that its runs get: none that is not yet on the branch runs start from", async () => {
   const origin = await repository()
   const plain = await realpath(await mkdtemp(join(tmpdir(), 'openagent-skills-')))
   const clone = `${plain}-clone`
@@ -107,14 +106,13 @@ test("Settings › Skills reads the names of the project's own skills that its r
     await skill(clone, '.agents/skills', 'lint')
     await commit(clone)
     await skill(clone, '.claude/skills', 'release')
-    const host = { root: clone } as RpcHost
-    assert.deepEqual(await projectSkills(host, {}), { names: ['deploy'] })
-    assert.equal(projectSkills.rpc, 'read', 'a read, which a computer that only lets its server watch still answers')
+    const names = async (root: string): Promise<string[]> => projectSkillNames(root, undefined, (await startBranch(root))?.ref)
+    assert.deepEqual(await names(clone), ['deploy'])
     // No remote: a run starts from the folder's last commit.
-    assert.deepEqual(await projectSkills({ root: origin } as RpcHost, {}), { names: ['deploy'] })
+    assert.deepEqual(await names(origin), ['deploy'])
     // A folder that is no repository has no checkout to give a run a skill.
     await skill(plain, '.agents/skills', 'notes')
-    assert.deepEqual(await projectSkills({ root: plain } as RpcHost, {}), { names: [] })
+    assert.deepEqual(await names(plain), [])
   } finally {
     await Promise.all([gone(origin), gone(plain), gone(clone)])
   }

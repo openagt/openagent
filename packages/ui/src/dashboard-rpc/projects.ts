@@ -5,7 +5,7 @@ import { openagentVersion } from '../version.js'
 import { lastActivityOf, type ProjectSummary } from '../dashboard/projects.js'
 import type { StartedInResult } from '../dashboard/types.js'
 
-// The Projects sidebar behind the new dashboard (#405): the list of projects the projects module
+// The Projects sidebar behind the new dashboard (#405): the list of projects `projects`
 // keeps (`PROJECTS`) — id, path, name, last activity.
 //
 // Each project also carries when it was last active, read from its runs here and nowhere else a

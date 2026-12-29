@@ -17,7 +17,7 @@ async function loadApp(env: NodeJS.ProcessEnv): Promise<App> {
   return createApp(createHooks(modules), { projects: () => listedProjects(env), runs: project => contextSessions().list(project) })
 }
 
-/** The projects on this computer's list, as the projects module keeps it (`PROJECTS`): read through the distribution's settings. */
+/** The projects on this computer's list, as `projects` keeps it (`PROJECTS`): read through the distribution's settings. */
 export async function listProjects(env: NodeJS.ProcessEnv = process.env): Promise<ProjectRecord[]> {
   return (await distributionSettings(env)).get(PROJECTS)
 }

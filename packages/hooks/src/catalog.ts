@@ -335,7 +335,7 @@ function isMap(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-/** One project on this computer's list, as the projects module keeps it. */
+/** One project on this computer's list, as `projects` keeps it. */
 export interface ProjectRecord {
   /** Stable, URL-safe, made from its folder's path: what every address and read names it by. */
   id: string

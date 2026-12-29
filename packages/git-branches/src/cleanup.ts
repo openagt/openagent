@@ -5,7 +5,7 @@ import { nodeGitRunner } from './git.js'
 import type { GitRunner } from '@openagt/git'
 import type { ProjectCleanup } from '@openagt/hooks'
 import { repositoryCheckouts, unexcludeFromGit } from './git-exclude.js'
-import { reclaimAgent, refusalLine } from './agent-checkout.js'
+import { reclaimAgent, reclaimRefusalLine } from './agent-checkout.js'
 import { dropInFolder } from './in-folder.js'
 import { reconcileBranchLinks } from './branch-links.js'
 import { OWN_SKILL, skillLinkPaths, type SkillLink } from './skill-links.js'
@@ -14,7 +14,7 @@ import { worktreeDirEntries } from './worktree.js'
 /**
  * What this tool left in a project, removed, for a person who takes the project off the list and
  * asks for the tool's files to go too (`ui.lifecycle`'s `projectRemoved`, `module.ts`). The tool
- * removes its own and nothing else: the projects module holds no list of this tool's files.
+ * removes its own and nothing else: `projects` holds no list of this tool's files.
  *
  * Every agent checkout goes under the reclaim rule, as `prune` does it: one holding uncommitted
  * work stays, named with the reason, and a branch with work on it is never deleted. The checkouts
@@ -28,7 +28,7 @@ import { worktreeDirEntries } from './worktree.js'
  */
 
 /** What a clean-up of the project at `repo` removed, and what it kept, each by its path from the project's root, with why. */
-export async function cleanup(repo: string, git: GitRunner = nodeGitRunner()): Promise<ProjectCleanup> {
+export async function cleanupCheckouts(repo: string, git: GitRunner = nodeGitRunner()): Promise<ProjectCleanup> {
   const dir = join(repo, BRANCHES_DIR)
   const removed: string[] = []
   const kept: ProjectCleanup['kept'] = []
@@ -39,7 +39,7 @@ export async function cleanup(repo: string, git: GitRunner = nodeGitRunner()): P
       continue
     }
     const outcome = await reclaimAgent(repo, agentId, git)
-    const stayed = outcome.ok ? undefined : refusalLine(agentId, outcome)
+    const stayed = outcome.ok ? undefined : reclaimRefusalLine(agentId, outcome)
     if (stayed === undefined) removed.push(`${BRANCHES_DIR}/${basename(path)}`)
     else kept.push({ path: `${BRANCHES_DIR}/${basename(path)}`, reason: stayed })
   }

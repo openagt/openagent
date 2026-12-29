@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { memorySettings } from '@openagt/hooks/testing'
 import { INSTALLED_SKILLS, installedIn, installedInForce, installSkill, PROJECT_SWITCHES, removeSkill, switchSkill, updateSkill, type InstallDeps, type InstalledSkill } from './installed.js'
-import { commitFiles, git, servedAs, skillsRepo } from './test-repo.js'
+import { commitFiles, git, servedAs, skillsRepo } from './testing.js'
 
 // Installing skills on the computer, from a repository git serves as GitHub would (each address of
 // `https://github.com/me/…` fetched from a bare repository here instead), or pasted.

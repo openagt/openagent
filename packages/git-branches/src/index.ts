@@ -20,6 +20,7 @@ export {
   pruneWorktrees,
   worktreeSize,
   branchPushed,
+  deleteBranch,
   worktreeClean,
   repoHasRemote,
   worktreeDirEntries,
@@ -39,24 +40,25 @@ export { isInFolder, dropInFolder, workingInFolder, openInFolder, leaveFolder, c
 export { makeCheckout, copyRepos, projectsToAdd, readBranch, reclaim } from './in-run.js'
 export { createCheckout, attachCheckout, relinkCheckout, type CheckoutSkills } from './checkout.js'
 export { localBranches, markRunBranch, runBranches } from './run-branch.js'
-export { liftSkillRules } from './cleanup.js'
+export { cleanupCheckouts, liftSkillRules } from './cleanup.js'
+export { checkoutDir, reclaimAgent, reclaimRefusalLine } from './agent-checkout.js'
 export { pushCheckout, pushBranchByName, FORK_NEEDS_WORKFLOW_SCOPE, type PushOutcome, type PushRefusal } from './push.js'
 export { mergeLatest, latestRefusalLine, type LatestOutcome } from './latest.js'
 export { addSessionRepos, checkedRepos, copiedFrom, copyStart, foundCopies, moreRepos, openSessionFolder, sessionRepos, SESSION_FOLDER_STAYS } from './session-folder.js'
 export { folderName, isCopyName, nameRepos, SCRATCH_DIR, type SessionRepo } from './repo-names.js'
 export { mergeBranch, type MergeOutcome, type MergeRefusal } from './merge.js'
 export { bringBranch, type BringOutcome, type BringRefusal } from './bring.js'
-export { readBranchStates, forgetAddressTips, parseCommits, parseNumstat, parsePorcelain, type BranchState, type BranchCommit, type BranchFile } from './branch-state.js'
-export { readBranchesAhead, type BranchAhead } from './branch-ahead.js'
+export { checkoutStamp, readBranchStates, forgetAddressTips, parseCommits, parseNumstat, parsePorcelain, type BranchState, type BranchCommit, type BranchFile } from './branch-state.js'
+export { readBranchesAhead, uncommittedNow, type BranchAhead } from './branch-ahead.js'
 export { runCli, USAGE, type CliIo } from './cli.js'
 export { CLI_BIN_DIR } from './bin-dir.js'
 export { commandDirs, pathWithCommands, type PackageLink } from './command-link.js'
 export { linkSkill, linkSkillsInFolder, skillLink, skillLinkPaths, HARNESS_SKILL_DIRS, SKILL_DIR, SKILL_NAME, OWN_SKILL, type SkillLink } from './skill-links.js'
-export { changedNothing, readHandoff, readFolderHandoff, workAt, sessionCopies, type Handoff, type HandoffCommit, type HandoffFile, type WorkAt } from './handoff.js'
+export { changedNothing, readHandoff, readFolderHandoff, workAt, reposOfCopies, sessionCopies, type CopyRepo, type Handoff, type HandoffCommit, type HandoffFile, type WorkAt } from './handoff.js'
 export { originGit, type ReachRemote } from './origin-git.js'
 export { gitAccountsOf, type AccountAccess, type GitAccess, type GitAccounts, type GitBranchesPlugin, type HostAccounts, type HostPerson, type MergeLookup, type PushedAs, type RunAccount } from './plugin.js'
-export { followMerge, originMainRefreshing } from './folder-behind.js'
-export { forkBehindLine, pushRefusalLine } from './cli.js'
+export { followMerge, originMainRefreshing, readFolderBehind, syncProjectFolder, updateFolder } from './folder-behind.js'
+export { bringRefusalLine, forkBehindLine, mergeRefusalLine, pushRefusalLine } from './cli.js'
 // The git every module runs: one runner with a timeout per subcommand, and the few facts about a
 // repository more than one module asks; what a project's repository hides from git; a
 // lock every process on this computer takes; git talking with origin as an account; where the sessions with no

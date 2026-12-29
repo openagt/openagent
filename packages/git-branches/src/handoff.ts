@@ -2,7 +2,7 @@ import { readdir, stat } from 'node:fs/promises'
 import { hostname } from 'node:os'
 import { join } from 'node:path'
 import { nodeGitRunner } from './git.js'
-import { type GitRunner, spellingOfRemote } from '@openagt/git'
+import { spellingOfRemote, type GitRunner } from '@openagt/git'
 import type { RunSummary } from '@openagt/hooks'
 import { sessionsHome } from '@openagt/local-data'
 import { sessionFolder } from './sessions.js'
@@ -119,7 +119,7 @@ export interface CopyRepo {
 }
 
 /** The session's copies of repos, with where each is a copy of, as its `origin` says. */
-export async function copyRepos(agentId: string, deps: { home?: string; git?: GitRunner } = {}): Promise<CopyRepo[]> {
+export async function reposOfCopies(agentId: string, deps: { home?: string; git?: GitRunner } = {}): Promise<CopyRepo[]> {
   const folder = sessionFolder(deps.home ?? sessionsHome(), agentId)
   const git = deps.git ?? nodeGitRunner()
   return Promise.all(
