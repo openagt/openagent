@@ -2,7 +2,6 @@ import type { Question } from '@openagt/agent-driver'
 import type { GitBranchesFacts } from '@openagt/git-branches'
 import type { CopyPullRequest, PullRequest } from './pull-request.js'
 import type { GitHostFacts } from './on-git-host.js'
-import type { ProjectsFacts } from '@openagt/projects'
 import type { RunOptions } from './run-options.js'
 
 /**
@@ -13,7 +12,6 @@ import type { RunOptions } from './run-options.js'
 export interface RunFacts {
   'git-branches'?: GitBranchesFacts
   github?: GitHostFacts
-  projects?: ProjectsFacts
 }
 
 /** Where a run stands: working, or how it ended. */

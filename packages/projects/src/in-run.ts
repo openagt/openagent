@@ -1,13 +1,11 @@
 import { stat } from 'node:fs/promises'
-import { join } from 'node:path'
-import { folderName, type GitBranchesFacts, type SessionProject } from '@openagt/git-branches'
-import { PROJECTS, type ProjectRef, type Settings, projectLabels } from '@openagt/plugins'
-import { projectNameOf, repositoryAddress, nodeGitRunner, type GitRunner } from '@openagt/git'
+import { folderName, type SessionProject } from '@openagt/git-branches'
+import { projectLabels, PROJECTS, type ProjectRef, type Settings } from '@openagt/plugins'
+import { nodeGitRunner, projectNameOf, repositoryAddress, type GitRunner } from '@openagt/git'
 
-// projects' part of a run, which sessions calls: the project's repository is there before anything is
-// made of it, the agent is told where the copies of the run's repos are, and a session with no project may
-// bring in the ones on this computer's list. The repos the project adds
-// beside its own are `beside.ts`'s.
+// projects' part of a session, which its module does before the session's folder is made (`beforeFolder` of
+// `@openagt/sessions/plugin`): the project's repository is there, and a session with no project may bring in
+// the projects on this computer's list. The repos the project adds beside its own are `beside.ts`'s.
 
 /**
  * The project's folder holds its repository: a run makes its checkout of it next. A project added
@@ -19,15 +17,6 @@ export async function repositoryHere({ dir, name }: Pick<ProjectRef, 'dir' | 'na
   if (top) return
   const listed = (await settings.get(PROJECTS)).some(project => project.path === dir)
   throw new Error(listed ? `${name} is not cloned on this computer yet: start the run once its clone has landed in ${dir}.` : `${dir} holds no repository.`)
-}
-
-/**
- * What the agent is told of the repos the task is about, beside the project: the copies of the
- * run's repos made for this start (git-branches' facts), where each is and where it came from.
- */
-export function copiesLine({ folder, branch, made }: NonNullable<GitBranchesFacts['copies']>): string {
-  const copies = made.map(repo => `${join(folder, repo.name)} (copied from ${repo.from})`).join(', ')
-  return `Context: this session has its own ${made.length === 1 ? 'copy of a repo' : 'copies of repos'}, on the branch ${branch}: ${copies}. Read and change ${made.length === 1 ? 'it' : 'them'} there, not in the folder${made.length === 1 ? '' : 's'} copied from.`
 }
 
 /** The projects on this computer's list (`projects.list`), by the names the dashboard shows, which no two share, and their folders: the ones whose folder is here. */

@@ -4,8 +4,10 @@ import { test } from 'node:test'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { BRANCHES_DIR, SCRATCH_GOES, scratchFolder, sessionFolder } from '@openagt/git-branches'
-import { KEPT_MS, checkoutsOf, forgetCheckouts } from './checkouts.js'
+import { BRANCHES_DIR } from './branch-names.js'
+import { SCRATCH_GOES, scratchFolder } from './scratch.js'
+import { sessionFolder } from './sessions.js'
+import { KEPT_MS, checkoutsOf, forgetCheckouts } from './checkouts-size.js'
 
 // The disk a project's checkouts take: one `du` over its `.branches` and their sessions' scratch
 // folders, kept ten minutes, an old measure answering while a new one is taken.

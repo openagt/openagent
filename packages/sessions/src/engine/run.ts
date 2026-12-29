@@ -500,6 +500,8 @@ async function runLeg(given: Omit<Leg, 'killed'>, start: LegStart): Promise<RunR
       ...(leg.mark.for !== undefined ? { for: leg.mark.for } : {}),
       options,
       ...(start.resume ? { resume: start.resume } : {}),
+      repos: [],
+      projects: [],
       context: [],
       env: {},
       facts: start.facts,

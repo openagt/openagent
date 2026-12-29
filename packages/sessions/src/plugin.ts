@@ -1,6 +1,7 @@
 // `@openagt/sessions/plugin`: what a plugin takes part in a session with (#3194). Types only, so a
 // plugin's module loads nothing of sessions.
 import type { Question, RunAgent, ToldPart } from '@openagt/agent-driver'
+import type { SessionProject } from '@openagt/git-branches'
 import type { By } from './by.js'
 import type { LocalSessions } from './engine/host.js'
 import type { Plugins, ProjectRef, Settings } from '@openagt/plugins'
@@ -32,6 +33,11 @@ export interface SessionPlugin {
     }
     /** The session begins, and nothing of it is made yet: a git host's module has it work as its account there. */
     start?(ctx: RunContext): void | Promise<void>
+    /**
+     * The folder the session works in is made next, and it works as its account by now: what is copied into that
+     * folder ({@link RunContext.repos}), and what may be later ({@link RunContext.projects}), is said here.
+     */
+    beforeFolder?(ctx: RunContext): void | Promise<void>
     /** The agent starts next. The session's checkout is made and its skills are linked. */
     beforeAgent?(ctx: RunContext): void | Promise<void>
     /** The agent is done, however it ended, and the session's checkout is still there: what it finds out about the session (`facts`) goes on its record. */
@@ -58,6 +64,10 @@ export interface RunContext {
   readonly resume?: RunInput
   /** The folder the agent works in, once the run's checkout is made. */
   workspace?: string
+  /** Folders of repos copied into the session's folder beside the ones its options pick, such as the ones its project adds: said before the folder is made (`beforeFolder`). */
+  readonly repos: string[]
+  /** The person's projects the session may bring in by itself, when its options name none: said before the folder is made (`beforeFolder`). */
+  readonly projects: SessionProject[]
   /** What the steps before the agent starts tell it: handed over with the first prompt the run's process sends, after an empty line each. A step gives the text; sessions says the plugin it is of. */
   readonly context: ToldPart[]
   /**

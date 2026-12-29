@@ -1,12 +1,14 @@
 import { join } from 'node:path'
 import { stat } from 'node:fs/promises'
-import { BRANCHES_DIR, diskKiB, leftScratches, scratchFolder, worktreeDirEntries, type DiskUse } from '@openagt/git-branches'
+import { BRANCHES_DIR } from './branch-names.js'
+import { diskKiB, leftScratches, scratchFolder, type DiskUse } from './scratch.js'
+import { worktreeDirEntries } from './worktree.js'
 import { sessionsHome } from '@openagt/local-data'
 
 /**
  * The disk a project's checkouts take (#2608): the sessions' checkouts under its `.branches`,
  * which stay, each with its `node_modules`, while they hold work not merged, and each one's
- * session's scratch folder, which goes with it (git-branches' `scratch.ts`), or after it while
+ * session's scratch folder, which goes with it (`scratch.ts`), or after it while
  * something the session left running still uses it. Measured with one
  * `du` over them, so the files pnpm hard-links into each from its store are counted once: on a
  * machine with 67 checkouts it took a second. Kept {@link KEPT_MS}, and measured again behind

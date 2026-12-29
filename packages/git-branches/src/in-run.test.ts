@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { nodeGitRunner } from '@openagt/git'
 import type { ProjectRef } from '@openagt/plugins'
 import { memorySettings } from '@openagt/plugins/testing'
-import { copyRepos, makeCheckout, projectsToAdd, readBranch, reclaim } from './in-run.js'
+import { copiesLine, copyRepos, makeCheckout, projectsToAdd, readBranch, reclaim } from './in-run.js'
 import { dropLeftScratches, openScratch } from './scratch.js'
 import { SESSION_FOLDER_STAYS } from './session-folder.js'
 import { PROJECTS_ENV, projectsLine, SESSION_ENV } from './add.js'
@@ -262,4 +262,10 @@ test("a fresh session with no project is told the names of the projects it may b
   )
   assert.equal(projectsToAdd('run11', { inProject: false, ...options, resumed: true }).tell, undefined)
   assert.equal(projectsToAdd('run12', { inProject: true, ...options, resumed: false }).tell, undefined)
+})
+
+test('what the agent is told of the copies of its repos: where each is, on which branch, and where it came from', () => {
+  const lib = { name: 'lib', from: '/repos/lib' }
+  assert.equal(copiesLine({ folder: '/sessions/s1', branch: 'agent-s1', made: [lib] }), 'Context: this session has its own copy of a repo, on the branch agent-s1: /sessions/s1/lib (copied from /repos/lib). Read and change it there, not in the folder copied from.')
+  assert.match(copiesLine({ folder: '/s', branch: 'agent-x', made: [lib, { name: 'web', from: '/repos/web' }] }), /copies of repos, on the branch agent-x: \/s\/lib \(copied from \/repos\/lib\), \/s\/web \(copied from \/repos\/web\)\. Read and change them there, not in the folders copied from\.$/)
 })

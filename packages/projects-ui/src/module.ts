@@ -1,5 +1,6 @@
 import { defineModule, PROJECTS } from '@openagt/plugins'
-import { givenFolder } from '@openagt/projects'
+import { findBeside, givenFolder, listedProjects, repositoryHere } from '@openagt/projects'
+import type { SessionPlugin } from '@openagt/sessions/plugin'
 import type { UiPlugin } from '@openagt/ui/plugin'
 import { noProjectYet } from './attention.js'
 import { notActivated } from './not-activated.js'
@@ -9,9 +10,19 @@ import { notActivated } from './not-activated.js'
  * project added (by its folder or by its repository's address) and removed, each module cleaning up its own data. Its server part (`server.ts`) is what
  * the dashboard's picker, Add project, Remove project and Settings › Repos call.
  */
-export default defineModule<UiPlugin>({
+export default defineModule<UiPlugin & SessionPlugin>({
   name: 'projects-ui',
   for: 'computer',
+  sessions: {
+    // In a project: its repository is here, and the repos it adds beside its own are found, or cloned as the
+    // session's account. With no project, the ones on the list are offered to the agent.
+    async beforeFolder(ctx) {
+      if (ctx.project) {
+        await repositoryHere(ctx.project, ctx.settings)
+        ctx.repos.push(...(await findBeside(ctx.project, ctx)))
+      } else ctx.projects.push(...(await listedProjects(ctx.settings)))
+    },
+  },
   ui: {
     folderGiven: (folder, lifecycle, { settings }) => givenFolder({ settings, lifecycle }, folder),
     // About this computer, asked with no project: a project's own pages have one already. Asked

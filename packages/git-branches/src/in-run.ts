@@ -1,3 +1,4 @@
+import { join } from 'node:path'
 import { stat } from 'node:fs/promises'
 import type { GitBranchesFacts, GitBranchesOptions } from './run-options.js'
 import { START_FROM } from './start-from.js'
@@ -127,6 +128,15 @@ async function pickedBase(projectId: string, dir: string, settings: Settings, gi
 /** What an agent that works in the project's own folder is told with its prompt: the branches skill, written for a checkout of its own, says the rest. */
 export const IN_FOLDER_LINE =
   "You work in the project's own folder, not in a checkout of your own: the person has it open, and may have uncommitted changes in it. Stay on the branch it is on, and leave what you did not change as it is. Create a branch, commit, or push only when a message asks for it."
+
+/**
+ * What the agent is told of the repos the task is about, beside the project: the copies of the
+ * run's repos made for this start, where each is and where it came from.
+ */
+export function copiesLine({ folder, branch, made }: NonNullable<GitBranchesFacts['copies']>): string {
+  const copies = made.map(repo => `${join(folder, repo.name)} (copied from ${repo.from})`).join(', ')
+  return `Context: this session has its own ${made.length === 1 ? 'copy of a repo' : 'copies of repos'}, on the branch ${branch}: ${copies}. Read and change ${made.length === 1 ? 'it' : 'them'} there, not in the folder${made.length === 1 ? '' : 's'} copied from.`
+}
 
 /**
  * The person's projects the session may bring in itself (Auto), handed to its agent's environment
