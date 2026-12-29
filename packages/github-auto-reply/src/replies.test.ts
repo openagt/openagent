@@ -443,6 +443,8 @@ test("a run called on another fork's pull request that lets the project's mainta
     outsiderLine('eve', 'rom'),
   ])
   assert.ok(editableForkLine(1, { repo: 'eve/r', branch: 'fix' }).includes('`git fetch origin pull/1/head && git reset --hard FETCH_HEAD`') && editableForkLine(1, { repo: 'eve/r', branch: 'fix' }).includes('`git push https://github.com/eve/r HEAD:refs/heads/fix`'))
+  // Not `merge`: an account a ruleset keeps from merging may push all the same (#3225).
+  assert.ok(editableForkLine(1, { repo: 'eve/r', branch: 'fix' }).includes('`github may-merge` says `write: true`'))
   assert.equal(locked?.text.split('\n')[0], 'You are called on pull request #2 (https://github.com/o/r/pull/2), "Request 2", from a fork: you are not on its branch, and cannot push to it:')
 })
 

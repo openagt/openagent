@@ -366,6 +366,8 @@ export interface LinkedPr {
    * PR already landed everything" from "the session kept working after its PR merged".
    */
   headRefOid?: string
+  /** The branch it goes into, when the read included it. */
+  base?: string
   /** The commit a merged PR landed as on the base branch, when the git host said. */
   mergeCommit?: string
   /** The git host will merge it by itself once its checks pass. */
@@ -418,6 +420,7 @@ export function linkedPrOf(request: GitHostRequest): LinkedPr {
     title: request.title,
     ...(request.createdAt ? { createdAt: request.createdAt } : {}),
     ...(request.head ? { headRefOid: request.head } : {}),
+    ...(request.base ? { base: request.base } : {}),
     ...(request.mergeCommit ? { mergeCommit: request.mergeCommit } : {}),
     ...(request.armed ? { armed: true as const } : {}),
   }

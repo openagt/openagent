@@ -6,10 +6,11 @@ import { dashboardUrl } from '@openagt/hooks/secure-address'
 import { hasBrew, installCommand, nodeGhRunner, type GhRunner } from './gh.js'
 import { listRequests } from './requests.js'
 import { failedLogTail, listChecks } from './checks.js'
-import { mayWrite, pushTarget } from './fork.js'
+import { pushTarget } from './fork.js'
+import { readMayMerge } from './may-merge.js'
 import { openRequest, type OpenOutcome } from './open.js'
 import { closingOnlyOnOwnLines } from './closing.js'
-import { closeRequest, mergeRequest, outsidersIssues, type OutsidersIssue, type WatchStarter } from './merge.js'
+import { closeRequest, mergeRefusal, mergeRequest, type MergeRefusal, type WatchStarter } from './merge.js'
 import { spawnMergeWatch, watchAndMerge } from './merge-watch.js'
 import { tellPullRequestMerged } from './merged.js'
 import type { MergedPullRequest, PullRequestMergedArgs } from './plugin.js'
@@ -45,16 +46,16 @@ import { accountNamed, ghAs, tokenOf, workingGh } from './working-account.js'
 export const USAGE = `usage: github <command>
 
 ${helpRows([
-  ['requests [--repo <owner/name>] [--branch <b>] [--state open|merged|all] [--since <iso>] [--numbers <n,n,…>]', `the project's newest pull requests, or repository <owner/name>'s with --repo, newest first, or with --numbers alone the ones of these numbers, however old: number, url, state, title, draft, branch, head, createdAt, mergedAt, mergeCommit`],
+  ['requests [--repo <owner/name>] [--branch <b>] [--state open|merged|all] [--since <iso>] [--numbers <n,n,…>]', `the project's newest pull requests, or repository <owner/name>'s with --repo, newest first, or with --numbers alone the ones of these numbers, however old: number, url, state, title, draft, branch, head, base (the branch it goes into), createdAt, mergedAt, mergeCommit`],
   ['checks [--repo <owner/name>]', `the checks of the project's open pull requests, or repository <owner/name>'s with --repo, every one's in one read: [{ url, checks: [{ name, state, startedAt, endedAt, url }] }], state waiting, running, passed, failed or skipped`],
   ['check-log <url>', `the end of the log of the failed GitHub Actions job at <url> (a check's page), its failed steps': { log }, none for a check of another app or a log GitHub no longer has`],
   ['comment --edit <comment> --body <text> [--attach <file>]...', `write a comment of an issue's or a pull request's conversation anew, by its id or its url (…#issuecomment-<id>), as \`comment <number>\` answered it: its text is <text>, opened and marked as a new comment is. An edit reaches nobody by email: for an agent saying how a fix it announced in that comment ended. --attach as for a new comment`],
   ['comment <number> --body <text> [--reply-to <comment>] [--attach <file>]...', `post a comment on issue, pull request or discussion <number>: its id and url. With --reply-to, a line comment of pull request <number> by its id or its url (…#discussion_r<id>), a reply in that line comment's thread instead, where its reviewer reads it; or a comment of discussion <number>, by its id or its url (…#discussioncomment-<id>), a reply in that comment's thread, where its writer reads it. It opens with the coding agent's logo, the model and the effort, as the agent's run record says (found through AGENT_DIARY, which its runner sets), else the line 🤖 automated, then a link to the run's session on the dashboard when the run is known, as a pull request's first line; a hidden mark after the text, so github-auto-reply never takes it for a person's. --attach, once per picture (png, jpg, gif, webp or svg, 10 MB at most), puts <file> in the comment: where <text> shows it as ![alt](<file>), else at the end, its alt text what follows a # (\`./shot.png#The new menu\`); GitHub keeps the picture, and takes one only from an account that can write to the repository. When one cannot be sent, nothing is posted`],
   ['header', `the header \`comment\` and \`open\` put on the first line of what they post, for what an agent posts any other way, such as an issue: { header }, the coding agent's logo, the model and the effort, and a link to the run's session on the dashboard. Asks GitHub nothing`],
-  ['open [--branch <b>] [--fork <owner/repo>] --title <t> [--body <text>] [--base <b>] [--draft] [--merge]', `open the pull request of branch <b> (default: the current branch), its body opened with the line a comment opens with: what wrote it, and whether an automation or a person's session started the run, a link to that run on the dashboard, at the address it is reached at (its secure address, else http://localhost:4200); it closes only the issues a line of its own closes (\`Closes #<number>\`): in a sentence, such as "does not close #12", "issue" is put before the number, since GitHub would close it, and stderr says so; an open one is answered as it is; --base names the branch it goes into (default: the repository's default branch); --merge lands it on green, except in an agent's run where it closes an issue opened by someone who cannot write to the project: then it stays open for a person to merge (merge-refused). An account that cannot write to the project pushes to its fork (\`fork\`), and the request goes from there; --fork names it where the checkout's push address does not: the branch must then be on that fork already. In an agent's run, the request it opens is noted beside the run's log (AGENT_DIARY), so its session lists it, from whichever clone it was opened. Run from the branch's own checkout, clean, the latest of the branch it goes into is merged in and the branch pushed first, so a request is never opened or left conflicting with it, nor from a branch origin lacks; elsewhere, or with such a --fork, the branch must be on the remote already; a merge that conflicts is undone, and nothing is opened or pushed (conflict, with its files)`],
+  ['open [--branch <b>] [--fork <owner/repo>] --title <t> [--body <text>] [--base <b>] [--draft] [--merge]', `open the pull request of branch <b> (default: the current branch), its body opened with the line a comment opens with: what wrote it, and whether an automation or a person's session started the run, a link to that run on the dashboard, at the address it is reached at (its secure address, else http://localhost:4200); it closes only the issues a line of its own closes (\`Closes #<number>\`): in a sentence, such as "does not close #12", "issue" is put before the number, since GitHub would close it, and stderr says so; an open one is answered as it is; --base names the branch it goes into (default: the repository's default branch); --merge lands it on green, except where a ruleset forbids the account to merge into that branch, and, in an agent's run, where it closes an issue opened by someone who cannot write to the project: then it stays open for a person to merge (merge-refused, with the ruleset or the issues). An account that cannot write to the project pushes to its fork (\`fork\`), and the request goes from there; --fork names it where the checkout's push address does not: the branch must then be on that fork already. In an agent's run, the request it opens is noted beside the run's log (AGENT_DIARY), so its session lists it, from whichever clone it was opened. Run from the branch's own checkout, clean, the latest of the branch it goes into is merged in and the branch pushed first, so a request is never opened or left conflicting with it, nor from a branch origin lacks; elsewhere, or with such a --fork, the branch must be on the remote already; a merge that conflicts is undone, and nothing is opened or pushed (conflict, with its files)`],
   ['fork', `where this checkout pushes, as the account: { fork } when the account cannot write to the project, its fork made or brought up to the project's default branch, and made this checkout's push address where the checkout is a session's own (its checkout of the project, or a clone in its session's folder); any other clone's push address is left as it is, and pushTo is the address to push to, then open with --fork; with behind, GitHub's line on why, when it could not be brought up; {} when it pushes to the project itself`],
-  ['merge <number> [--user <login>]', `land pull request <number> as the account <login> (default: the account runs use): a draft is marked ready, then the merge is armed as --merge arms it, refused in an agent's run where --merge is`],
-  ['may-merge [--user <login>]', `whether the account <login> (default: the account runs use) may merge into the project, which takes write access on GitHub: { repo, merge }`],
+  ['merge <number> [--user <login>]', `land pull request <number> as the account <login> (default: the account runs use): a draft is marked ready, then the merge is armed as --merge arms it, refused where --merge is`],
+  ['may-merge [--user <login>] [--base <branch>]', `whether the account <login> (default: the account runs use) may merge into <branch> (default: the project's default branch): { repo, write, merge, ruleset? }. It takes write access on GitHub (write), and no ruleset that forbids the account to update the branch: ruleset is the one that does, { name, branch, url }`],
   ['close <number>', 'close pull request <number> without merging it; its branch stays, and it can be reopened on GitHub'],
   ['watch <number>', `wait for pull request <number>'s checks and merge it once they pass, telling the plugins it merged as merge does; what --merge starts where the repository has no auto-merge, and refuses where --merge would`],
   ['merged <number>', `tell the plugins on in the project that pull request <number> merged, as merge tells them, so each closes what it closes: { closed }; what OpenAgent runs when it sees a request merged otherwise (GitHub's auto-merge, a person on GitHub); a request not merged is refused (not-merged)`],
@@ -150,8 +151,12 @@ interface Context extends Services {
 const byPerson = (env: NodeJS.ProcessEnv): boolean => !env[DIARY_ENV]
 
 /** Why a request does not merge by itself, as the end of a line for a person. */
-function outsidersLine(issues: OutsidersIssue[]): string {
-  const each = issues.map(issue => `#${issue.number}${issue.by !== undefined ? ` by @${issue.by}` : ''}`)
+function refusalLine(why: MergeRefusal): string {
+  if ('ruleset' in why) {
+    const { name, branch, url } = why.ruleset
+    return `the ruleset "${name}"${url !== undefined ? ` (${url})` : ''} forbids this account to merge into ${branch}: leave it to a maintainer whom the ruleset lets merge`
+  }
+  const each = why.issues.map(issue => `#${issue.number}${issue.by !== undefined ? ` by @${issue.by}` : ''}`)
   return `it closes an issue opened by someone who cannot write to the project (${each.join(', ')}): a person with write access merges it`
 }
 
@@ -461,7 +466,7 @@ const COMMANDS: Record<string, Command<[Context]>> = {
     const { cwd, git, watch, env } = ctx
     const gh = await accountGh(values.user, ctx)
     const outcome = await mergeRequest(cwd, number, { gh, watch, ...(byPerson(env) ? { byPerson: true } : {}) })
-    if (outcome.outcome === 'refused') throw new Refused({ ok: false, reason: 'merge-refused', number, issues: outcome.issues }, `pull request ${number} does not merge by itself: ${outsidersLine(outcome.issues)}`)
+    if (outcome.outcome === 'refused') throw new Refused({ ok: false, reason: 'merge-refused', number, ...outcome.why }, `pull request ${number} does not merge by itself: ${refusalLine(outcome.why)}`)
     if (outcome.outcome === 'not-open') throw new Refused({ ok: false, reason: 'not-open', number, state: outcome.state }, `pull request ${number} is ${outcome.state.toLowerCase()}, not open`)
     if (outcome.outcome === 'failed') throw new Refused({ ok: false, reason: 'merge-failed', number, detail: outcome.error }, `pull request ${number} could not be landed: ${outcome.error}`)
     // Merged: the project's folder, whose checkout this is, comes up to it with the merge, where it can, and the plugins close what it closes.
@@ -470,13 +475,14 @@ const COMMANDS: Record<string, Command<[Context]>> = {
   },
 
   async 'may-merge'(args, ctx) {
-    const { values } = parseCommandArgs(args, { user: { type: 'string' } }, 0)
+    const { values } = parseCommandArgs(args, { user: { type: 'string' }, base: { type: 'string' } }, 0)
+    if (values.base !== undefined && !values.base.trim()) throw new UsageError('--base names a branch')
     const gh = await accountGh(values.user, ctx)
     const home = await homeUrlFor(ctx.cwd, ctx.git)
     if (!home) throw new Refused({ ok: false, reason: 'no-remote' }, 'no origin remote on GitHub')
     const repo = home.slice('https://github.com/'.length)
-    const merge = await gitHostAnswer(`whether the account may merge into ${repo} could not be read`, () => mayWrite(repo, ctx.cwd, gh))
-    return { ok: true, repo, merge }
+    const may = await gitHostAnswer(`whether the account may merge into ${repo} could not be read`, () => readMayMerge(repo, values.base?.trim(), ctx.cwd, gh))
+    return { ok: true, repo, ...may }
   },
 
   close: asOpenAgent(async (args, { cwd, gh }) => {
@@ -489,10 +495,8 @@ const COMMANDS: Record<string, Command<[Context]>> = {
 
   watch: asOpenAgent(async (args, { cwd, gh, git, stderr, env, merged }) => {
     const number = numberArg(parseCommandArgs(args, {}, 1).positionals[0]!)
-    if (!byPerson(env)) {
-      const issues = await gitHostAnswer(`whether the issues pull request ${number} closes were opened by someone who can write to the project could not be read`, () => outsidersIssues(cwd, number, gh))
-      if (issues.length > 0) throw new Refused({ ok: false, reason: 'merge-refused', number, issues }, `pull request ${number} does not merge by itself: ${outsidersLine(issues)}`)
-    }
+    const why = await gitHostAnswer(`whether the issues pull request ${number} closes were opened by someone who can write to the project could not be read`, () => mergeRefusal(cwd, number, gh, byPerson(env)))
+    if (why !== undefined) throw new Refused({ ok: false, reason: 'merge-refused', number, ...why }, `pull request ${number} does not merge by itself: ${refusalLine(why)}`)
     const outcome = await watchAndMerge(cwd, number, { gh, log: stderr })
     // Merged on green: the project's folder comes up to it, and the plugins close what it closes, as for `merge`.
     const closed = outcome.outcome === 'merged' ? await landed(cwd, number, { gh, git, merged }) : []
@@ -630,7 +634,7 @@ function openRefusalLine(cwd: string, outcome: OpenOutcome & { ok: false }): str
     case 'merge-failed':
       return `pull request ${outcome.request.number} is open, but its merge could not be armed: ${outcome.detail}`
     case 'merge-refused':
-      return `pull request ${outcome.request.number} is open, and does not merge by itself: ${outsidersLine(outcome.issues)}`
+      return `pull request ${outcome.request.number} is open, and does not merge by itself: ${refusalLine(outcome)}`
   }
 }
 
