@@ -58,8 +58,8 @@ export interface StoryWorld {
   /** What every start and resume of this world was handed, oldest first. */
   hostCalls(): Promise<HostCall[]>
   /**
-   * Create a real git repo (initial commit included) and add it through the same function of the
-   * projects module (`addProject`) the dashboard's Add-project dialog calls.
+   * Create a real git repo (initial commit included) and add it through the same function of
+   * `projects-ui` (`addProject`) the dashboard's Add-project dialog calls.
    */
   addProject(files?: Record<string, string>): Promise<StoryProject>
   /** Start an agent through the same function the launcher calls (sessions' `start`), on a branch of its own unless `picks` say it works in the project's folder; returns the agent id. */

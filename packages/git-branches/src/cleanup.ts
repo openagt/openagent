@@ -14,7 +14,7 @@ import { worktreeDirEntries } from './worktree.js'
 /**
  * What this tool left in a project, removed, for a person who takes the project off the list and
  * asks for the tool's files to go too (`ui.lifecycle`'s `projectRemoved`, `module.ts`). The tool
- * removes its own and nothing else: the projects module holds no list of this tool's files.
+ * removes its own and nothing else: `projects` holds no list of this tool's files.
  *
  * Every agent checkout goes under the reclaim rule, as `prune` does it: one holding uncommitted
  * work stays, named with the reason, and a branch with work on it is never deleted. The checkouts

@@ -234,7 +234,7 @@ export async function startDemo(options: DemoOptions = {}): Promise<Demo> {
   }
 
   try {
-    // As the Add-project dialog adds one: the projects module's own function.
+    // As the Add-project dialog adds one: `projects-ui`'s own function.
     const added = await callPart<{ ok: boolean; error?: string }>('@openagt/projects-ui', 'addProject', null, { path: shop })
     if (!added.ok) throw new Error(`could not add the demo project: ${added.error}`)
     // It has on every plugin with a page of its own, so each page can be walked.

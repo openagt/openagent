@@ -11,7 +11,7 @@ import { checkoutsOf, addFolder, cloneProject, typedAddress, addRepoFolder, chan
 import { browseFolder as browse, expandHome, type Browsed } from './browse-folder.js'
 import { picturesFor, type FoundPicture } from './find-picture.js'
 
-// The projects module's server part (`@openagt/hooks/rpc`), this computer's: what the picker, Add
+// `projects-ui`'s server part (`@openagt/hooks/rpc`), this computer's: what the picker, Add
 // project, Remove project, Settings › Repos and Settings › Project call, at `/_rpc/@openagt/projects/<name>`. Each
 // changes the list through the settings it is handed, and tells the other modules through the
 // app's lifecycle it is handed (`host.lifecycle`).

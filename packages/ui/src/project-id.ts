@@ -3,7 +3,7 @@ import { basename } from 'node:path'
 /**
  * Deterministic, URL-safe id for a project path: the sanitized basename plus a
  * short hash of the full path, so two repos named alike still get distinct ids.
- * Pure; same path always yields the same id. The projects module makes a listed project's id the
+ * Pure; same path always yields the same id. `projects` makes a listed project's id the
  * same way; the shell names the folders it serves by it too.
  */
 export function projectId(path: string): string {

@@ -7,7 +7,7 @@ import { nodeFs } from './node-fs.js'
 /**
  * The user's dashboard preferences (#410), kept as a single JSON file `.bashrc`-style —
  * `$HOME/.openagent.json` — so the daemon owns one user file and the UI never needs
- * localStorage. The list of projects is the projects module's (`PROJECTS`, in the store).
+ * localStorage. The list of projects is `projects`'s (`PROJECTS`, in the store).
  */
 
 /**

@@ -13,7 +13,7 @@ import { repoGroups, ReposControl, ReposMenu, reposLabel, reposSaid, withRepos }
 const onRepos = vi.fn()
 
 /**
- * The repos on this computer as the projects module offers them (`composer.where`), each by its
+ * The repos on this computer as `projects-ui` offers them (`composer.where`), each by its
  * folder, read from `onRepos` as the test answers it: what the Context menu lists beside the projects.
  */
 const THIS_COMPUTER = mountedOf({

@@ -494,7 +494,7 @@ const SOURCES: { source: Source; label: string; detail: string; Icon: typeof Plu
   { source: 'new', label: 'New project', detail: 'An empty repo from a name', Icon: Plus },
 ]
 
-/** The group of this computer's own repos (the projects module's `composer.where`). */
+/** The group of this computer's own repos (`projects-ui`'s `composer.where`). */
 const HERE = 'where:@openagt/projects-ui/this-computer'
 
 /** One row of the dialog: where to start from, or a repo that could be a project. */
@@ -769,7 +769,7 @@ export function ProjectList({ none, picked, onPick }: { none: NoneRow; picked: s
 }
 
 /**
- * The projects module's part of the box's menu (`composer.control` at `project`): where the next
+ * `projects-ui`'s part of the box's menu (`composer.control` at `project`): where the next
  * session works, a pick moving the launcher to that project, or to none (the agent picks), with
  * what is typed. A session keeps where it works: its box's button says it. A profile is for any
  * project: it has none.

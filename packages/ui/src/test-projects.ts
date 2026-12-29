@@ -4,7 +4,7 @@ import { PROJECTS, type ProjectRecord } from '@openagt/hooks'
 import { distributionSettings } from './distribution-hooks.js'
 
 /**
- * Put the folder at `path` on this computer's list of projects, as the projects module does when
+ * Put the folder at `path` on this computer's list of projects, as `projects` does when
  * one is added, for a test that needs a project there: through the settings of the distribution
  * handed down. A folder on the list already keeps its record. Answers the record.
  */

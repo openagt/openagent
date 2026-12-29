@@ -17,16 +17,16 @@ test("a new project has the pages of the core packages and of the plugins that s
     const shop = join(dir, 'shop')
     await mkdir(shop)
     const id = await listProject(shop)
-    const core = ['git-branches', 'github', 'saved-prompts', 'skills', 'ui-pane-changes', 'ui-pane-files']
+    const core = ['git-branches-ui', 'github', 'saved-prompts', 'skills-ui', 'ui-pane-changes', 'ui-pane-files']
     assert.deepEqual(await pages(id), {
-      computer: ['discover', 'notifications-browser', 'profiles', 'projects', 'sessions', 'ui-card-waiting', 'ui-renderer-markdown', 'user-info'],
+      computer: ['discover', 'notifications-browser', 'profiles', 'projects-ui', 'sessions', 'ui-card-waiting', 'ui-renderer-markdown', 'user-info'],
       project: ['ask', 'logs', ...core].sort(),
     })
     assert.deepEqual((await calls.onModules()).filter(module => module.sessions).map(module => module.package.replace('@openagt/', '')), ['ask', 'logs', ...core].sort())
 
     for (const [name, on, project] of [['logs', false, id], ['tickets', true, id], ['designs', true, id], ['scheduled-agents', true, id], ['notifications-browser', false, undefined], ['notifications-command', true, undefined]] as const) assert.deepEqual(await calls.sendSwitchPlugin(name, on, project), { ok: true }, name)
     assert.deepEqual(await pages(id), {
-      computer: ['discover', 'notifications-command', 'profiles', 'projects', 'sessions', 'ui-card-waiting', 'ui-renderer-markdown', 'user-info'],
+      computer: ['discover', 'notifications-command', 'profiles', 'projects-ui', 'sessions', 'ui-card-waiting', 'ui-renderer-markdown', 'user-info'],
       project: ['ask', 'designs', 'scheduled-agents', 'tickets', ...core].sort(),
     })
   }))

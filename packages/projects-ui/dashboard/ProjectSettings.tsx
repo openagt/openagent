@@ -40,7 +40,7 @@ import { changeIdentity, findPictures, readAbout, readIdentityRights } from './c
 import { REPOS_SHOWN, useWhere } from './ProjectPicker.js'
 
 // Settings › Project › General (the approved mock "Project settings: name, logo, repos"): what the
-// person gives a project, the projects module's entry about each project (`PROJECT_SETTINGS`). Its
+// person gives a project, `projects-ui`'s entry about each project (`PROJECT_SETTINGS`). Its
 // name, in place of its repository's; its mark, a colour or a picture of theirs; and its repos
 // (Rom: "1 project can have multiple repos"): the project's own folder first, where the agent
 // starts, then the repos added beside it, a copy of each in every session of the project, as a

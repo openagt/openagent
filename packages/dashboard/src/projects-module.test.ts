@@ -10,11 +10,11 @@ import { dataDir, writeData, writeFileWhole, dataScopeAt } from '@openagt/local-
 import { OPENAGENT_DIR } from '@openagt/hooks'
 import { calls, listedProjects } from './test-support.js'
 
-// Add project and Remove project, as the dashboard calls them: the projects module's functions
+// Add project and Remove project, as the dashboard calls them: `projects-ui`'s functions
 // (`@openagt/projects`), with the distribution's modules behind them. The app says whether a
 // project may go (sessions': an agent at work there), and each module cleans up what it left in the folder.
 
-/** A function of the projects module, called as the page calls it; its answer, or the call's failure thrown. */
+/** A function of `projects-ui`, called as the page calls it; its answer, or the call's failure thrown. */
 async function projects<T>(name: string, input: object): Promise<T> {
   const called = await calls.callModule(null, '@openagt/projects-ui', name, input)
   if (!called.ok) throw new Error(called.error)

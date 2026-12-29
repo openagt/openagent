@@ -12,7 +12,7 @@ import { listTestProject } from './test-projects.js'
 
 handDownTestDistribution()
 
-test("the modules are told this computer's projects whose folder is there, each as a module is given it: the list the projects module keeps", async () => {
+test("the modules are told this computer's projects whose folder is there, each as a module is given it: the list `projects` keeps", async () => {
   const home = await realpath(await mkdtemp(join(tmpdir(), 'openagent-listed-')))
   const before = process.env.XDG_CONFIG_HOME
   process.env.XDG_CONFIG_HOME = join(home, 'cfg')
