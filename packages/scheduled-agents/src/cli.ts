@@ -24,7 +24,7 @@ const USAGE = `usage: scheduler <command>
 
 ${helpRows([
   ['tick', `sweep, read the commands the project's skills schedule, start what is due, each a run of agent-runner`],
-  ['start [--keep-alive]', 'the scheduler on, ticking every minute in its own process; OpenAgent starts it in each project the plugin is on in, for as long as it runs itself'],
+  ['start [--keep-alive]', 'the scheduler on, ticking every minute in its own process; OpenAgent starts it in each project where some command is switched on, for as long as it runs itself'],
   ['stop [--unless-keep-alive]', 'the scheduler off; runs in flight go to the end; with the flag a keep-alive scheduler is left running, as OpenAgent leaves it when it stops'],
   ['status', `the state file with this machine's switches and paces, whether the scheduler's process is alive, and the schedule as the project's files say it now`],
   ['model <command> <id|skill>', `the model this machine's runs of a scheduled command start on, by the id its coding agent knows it by, the command quoted when it has a word after it; kept with the agent the command runs on here, and holding only while it runs on that agent; skill for the model its skill names again, else the one the person's Default agent profile picks for that agent, with its effort, as their sessions start on, taken for any name`],

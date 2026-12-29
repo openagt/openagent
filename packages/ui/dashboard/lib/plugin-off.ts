@@ -11,7 +11,7 @@ export interface PluginOff {
 /**
  * The plugin that is off and would add the page at the address `word`, in the project `scope` or,
  * with none, in any. A plugin that is off brings no page that could name it, so it is known by its
- * name or its label: the page of Automations is at `automations`. Undefined when no plugin that is
+ * name or its label: the page of Tickets is at `tickets`. Undefined when no plugin that is
  * off is called that.
  */
 export function pluginOffAt({ projects, computer }: Plugins, word: string, scope: string | null): PluginOff | undefined {

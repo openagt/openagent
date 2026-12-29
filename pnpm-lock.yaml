@@ -271,6 +271,9 @@ importers:
       '@openagt/scheduled-agents':
         specifier: workspace:*
         version: link:../scheduled-agents
+      '@openagt/scheduled-agents-ui':
+        specifier: workspace:*
+        version: link:../scheduled-agents-ui
       '@openagt/sessions':
         specifier: workspace:*
         version: link:../sessions
@@ -1445,22 +1448,59 @@ importers:
       '@openagt/sessions':
         specifier: workspace:*
         version: link:../sessions
-      '@openagt/sessions-ui':
-        specifier: workspace:*
-        version: link:../sessions-ui
       '@openagt/skills':
         specifier: workspace:*
         version: link:../skills
       '@openagt/team':
         specifier: workspace:*
         version: link:../team
-      '@openagt/ui':
-        specifier: workspace:*
-        version: link:../ui
       yaml:
         specifier: ^2.5.0
         version: 2.9.0
     devDependencies:
+      '@types/node':
+        specifier: ^20.0.0
+        version: 20.19.43
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+
+  packages/scheduled-agents-ui:
+    dependencies:
+      '@openagt/agent-driver':
+        specifier: workspace:*
+        version: link:../agent-driver/core
+      '@openagt/git':
+        specifier: workspace:*
+        version: link:../git
+      '@openagt/github':
+        specifier: workspace:*
+        version: link:../github
+      '@openagt/plugins':
+        specifier: workspace:*
+        version: link:../plugins
+      '@openagt/scheduled-agents':
+        specifier: workspace:*
+        version: link:../scheduled-agents
+      '@openagt/sessions':
+        specifier: workspace:*
+        version: link:../sessions
+      '@openagt/sessions-ui':
+        specifier: workspace:*
+        version: link:../sessions-ui
+      '@openagt/team':
+        specifier: workspace:*
+        version: link:../team
+      '@openagt/ui':
+        specifier: workspace:*
+        version: link:../ui
+    devDependencies:
+      '@openagt/local-data':
+        specifier: workspace:*
+        version: link:../local-data
+      '@openagt/projects':
+        specifier: workspace:*
+        version: link:../projects
       '@tailwindcss/vite':
         specifier: ^4.0.0
         version: 4.3.2(vite@8.1.4(@types/node@20.19.43)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.22.4)(yaml@2.9.0))

@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { GitRunner } from '@openagt/git'
 import { atStartOf, isOnCommit, readStartPoint } from './start-point.js'
-import { RETRIED_RM, git, removeRepo, testRepo, writeSkill } from './test-repo.js'
+import { RETRIED_RM, git, removeRepo, testRepo, writeSkill } from './testing.js'
 
 // Where a run's checkout starts and whether a skill's file is there, read off real git: a remote's
 // default branch, a repository with no remote, links on the way to the file, a commit that cannot be read.

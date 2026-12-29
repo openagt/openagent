@@ -10,7 +10,7 @@ import { automationOf, automationSkill, type NewAutomation } from './automation-
 import { MAX_NAME } from './names.js'
 import { readSchedule, skillSchedule } from './schedule.js'
 import { startRef } from './start-point.js'
-import { RETRIED_RM, git, removeRepo, testRepo, writeSkill } from './test-repo.js'
+import { RETRIED_RM, git, removeRepo, testRepo, writeSkill } from './testing.js'
 
 const plugins = fakePlugins()
 

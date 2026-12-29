@@ -11,6 +11,9 @@ import type { ProjectsLifecycle } from '@openagt/projects'
 import type { LocalSessions, RunFacts, RunQuestion, RunSummary, RunsWanted } from '@openagt/sessions'
 import type { TeamCaller } from '@openagt/team'
 
+/** Run the command of a package the module's own builds on, as an agent runs it, and read the JSON it prints. */
+export { runPackageCommand, type PackageCommandResult } from './package-command.js'
+
 /**
  * What every function is handed: the settings, read and saved through the store, the registered
  * projects, this computer's sessions, the modules on, and the app's word to the modules.

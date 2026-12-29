@@ -10,7 +10,7 @@ import { CALLER_ENV, callerEnv } from '@openagt/team'
 import { fakePlugins, memorySettings } from '@openagt/plugins/testing'
 import { runCli } from './cli.js'
 import { DEFAULT_STATE, readState, statePath, writeState } from './state.js'
-import { removeRepo, testRepo, writeSkill } from './test-repo.js'
+import { removeRepo, testRepo, writeSkill } from './testing.js'
 
 // This machine's switches and paces are OpenAgent's settings: kept here as a distribution's store keeps them.
 const settings = memorySettings()

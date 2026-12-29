@@ -1,6 +1,6 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { access, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -8,8 +8,10 @@ import { createPlugins, defineModule, type ProjectRef } from '@openagt/plugins'
 import { memoryStore } from '@openagt/local-data/testing'
 import type { AppContext, UiPlugin } from '@openagt/ui/plugin'
 import { createApp } from '@openagt/ui/testing'
+import { memorySettings } from '@openagt/plugins/testing'
+import { readState, switchedOnBy } from '@openagt/scheduled-agents'
+import { removeRepo, testRepo } from '@openagt/scheduled-agents/testing'
 import { schedulersLifecycle, type SchedulersDeps } from './lifecycle.js'
-import { readState, switchedOnBy } from './state.js'
 
 const project = (dir: string): ProjectRef => ({ id: dir.slice(1), name: dir.slice(1), dir })
 const sleep = (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms))
@@ -19,15 +21,16 @@ async function eventually(ok: () => boolean): Promise<void> {
   assert.ok(ok())
 }
 
-/** An app whose plugin is on in the projects `on` names, and a scheduler that says what it was asked. */
+/** An app with the projects `listed` names, an automation on in those `on` names, and a scheduler that says what it was asked. */
 function scheduling(on: string[], deps: Partial<SchedulersDeps> = {}) {
   const calls: string[] = []
   const logged: string[] = []
-  const app = { on, stop: new AbortController() }
-  const context = { projects: async () => app.on.map(project), get signal() { return app.stop.signal } } as unknown as AppContext
+  const app = { listed: ['/a', '/b', '/c', '/d'], on, stop: new AbortController() }
+  const context = { projects: async () => app.listed.map(project), get signal() { return app.stop.signal } } as unknown as AppContext
   const lifecycle = schedulersLifecycle({
     start: async repo => void calls.push(`start ${repo}`),
     stop: async (repo, _settings, opts) => void calls.push(`stop ${repo}${opts.unlessKeepAlive ? ' unless kept alive' : ''}`),
+    isOn: async repo => app.on.includes(repo),
     log: line => void logged.push(line),
     everyMs: 20,
     ...deps,
@@ -35,7 +38,7 @@ function scheduling(on: string[], deps: Partial<SchedulersDeps> = {}) {
   return { app, context, lifecycle, calls, logged }
 }
 
-test('the scheduler runs in each project the plugin is on in for as long as OpenAgent runs: switched on there, it starts within a look; switched off, it stops, kept alive or not; as OpenAgent stops, it stops unless kept alive', async () => {
+test('the scheduler runs in each project an automation is on in for as long as OpenAgent runs: switched on there, it starts within a look; its last one switched off, it stops, kept alive or not; as OpenAgent stops, it stops unless kept alive', async () => {
   const { app, context, lifecycle, calls } = scheduling(['/a', '/b'])
   await lifecycle.started!(context)
   assert.deepEqual(calls, ['start /a', 'start /b'], 'started as OpenAgent starts')
@@ -54,15 +57,18 @@ test('the scheduler runs in each project the plugin is on in for as long as Open
   assert.equal(calls.length, 6)
 })
 
-test('a project added has its scheduler started where the plugin is on, once; a removed one stops it unless kept alive; only a scheduler this OpenAgent started is stopped', async () => {
+test('a project added has its scheduler started where an automation is on, once; a removed one stops it unless kept alive; only a scheduler this OpenAgent started is stopped', async () => {
   const { app, context, lifecycle, calls } = scheduling([])
   await lifecycle.started!(context)
-  // Told by the loader for the modules on in it alone.
+  await lifecycle.projectAdded!(project('/a'), context)
+  assert.deepEqual(calls, [], 'no automation is on in it')
+  app.on = ['/a']
   await lifecycle.projectAdded!(project('/a'), context)
   await lifecycle.projectAdded!(project('/a'), context)
   assert.deepEqual(calls, ['start /a'])
   await lifecycle.projectRemoved!(project('/a'), context, { files: false })
   assert.deepEqual(calls, ['start /a', 'stop /a unless kept alive'])
+  app.listed = ['/b']
   // Told for every module, on or not: nothing was started there, so nothing is written in its folder.
   await lifecycle.projectRemoved!(project('/b'), context, { files: false })
   assert.deepEqual(calls, ['start /a', 'stop /a unless kept alive'])
@@ -87,21 +93,22 @@ test('a start that fails is told, the other projects start, and it is tried agai
   context.projects = async () => {
     throw new Error('the settings cannot be read')
   }
-  await eventually(() => logged.includes('[scheduler] could not read where the plugin is on: the settings cannot be read'))
+  await eventually(() => logged.includes('[scheduler] could not read where an automation is on: the settings cannot be read'))
   assert.deepEqual(calls, ['start /b', 'start /a'], 'nothing stopped for it')
   app.stop.abort()
   await lifecycle.stopping!({ pause: false }, context)
 })
 
-test("a plugin switched on whose skills have scheduled rows has them switched on, and the scheduler started at once, in the project, or in every one the plugin is on in", async () => {
+test("a plugin switched on whose skills have scheduled rows has them switched on, and the scheduler started at once, in the project, or in every one", async () => {
   const switched: string[] = []
-  const { context, lifecycle, calls } = scheduling(['/a', '/b'], {
+  const { app, context, lifecycle, calls } = scheduling([], {
     switchOnRows: async (one, plugin) => {
       if (plugin !== 'github-auto-reply' || one.dir === '/b') return []
       switched.push(`${plugin} ${one.dir}`)
       return ['reply']
     },
   })
+  app.listed = ['/a', '/b']
   await lifecycle.pluginSwitchedOn!('github-auto-reply', project('/a'), context)
   assert.deepEqual(switched, ['github-auto-reply /a'])
   assert.deepEqual(calls, ['start /a'])
@@ -125,13 +132,12 @@ test('a project added after a plugin was switched on for every project has the a
     const started: string[] = []
     const lifecycle = schedulersLifecycle({ start: async repo => void started.push(repo), stop: async () => {} })
     const plugins = createPlugins([
-      { module: defineModule<UiPlugin>({ name: 'scheduled-agents', plugin: { scope: 'project', label: 'Automations', about: 'Automations' }, ui: { lifecycle } }) },
+      { module: defineModule<UiPlugin>({ name: 'scheduled-agents-ui', ui: { lifecycle } }) },
       await plugin('github-auto-reply', { reply: '  every: 1d\n' }),
       await plugin('tickets', { triage: '  every: 1d\n', 'work-queue': '  every: 1d\n  starts-off: true\n' }),
       await plugin('logs', { report: '  every: 1d\n' }),
     ], { store: memoryStore() })
     const app = createApp(plugins)
-    await app.switchPlugin('scheduled-agents', true)
     await app.switchPlugin('github-auto-reply', true)
     await app.switchPlugin('tickets', true)
     const added = project(join(dir, 'added'))
@@ -143,5 +149,40 @@ test('a project added after a plugin was switched on for every project has the a
     assert.ok(started.includes(added.dir))
   } finally {
     await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('a scheduler the page started since the last look is stopped as OpenAgent stops', async () => {
+  const { app, context, lifecycle, calls } = scheduling([], { everyMs: 60_000 })
+  await lifecycle.started!(context)
+  app.on = ['/a']
+  app.stop.abort()
+  await lifecycle.stopping!({ pause: false }, context)
+  assert.deepEqual(calls, ['stop /a unless kept alive'])
+})
+
+test('a project taken off the list with its files: what the scheduler left goes, refused in words while it runs; without its files nothing goes', async () => {
+  const repo = await testRepo()
+  const folder = join(repo, '.scheduler')
+  const ran = async (pid?: number): Promise<void> => {
+    await mkdir(folder, { recursive: true })
+    await writeFile(join(folder, 'state.json'), JSON.stringify({ on: true, keepAlive: false, ...(pid !== undefined ? { pid } : {}) }))
+  }
+  const stopped: string[] = []
+  const lifecycle = schedulersLifecycle({ stop: async dir => void stopped.push(dir) })
+  const context = { settings: memorySettings() } as unknown as AppContext
+  try {
+    await ran()
+    assert.equal(await lifecycle.projectRemoved!(project(repo), context, { files: false }), undefined)
+    await access(folder)
+    // This test's own process is alive: a state naming it reads as a scheduler that runs.
+    await ran(process.pid)
+    await assert.rejects(async () => lifecycle.projectRemoved!(project(repo), context, { files: true }), { message: `the scheduler is running here (pid ${process.pid}): stop it first with npx @openagt/scheduled-agents@0.1 stop` })
+    await ran()
+    assert.deepEqual(await lifecycle.projectRemoved!(project(repo), context, { files: true }), { removed: ['.scheduler'], kept: [] })
+    await assert.rejects(access(folder))
+    assert.deepEqual(stopped, [], 'a scheduler this OpenAgent did not start is not stopped')
+  } finally {
+    await removeRepo(repo)
   }
 })

@@ -79,9 +79,9 @@ describe('the card', () => {
     await waitFor(() => expect(screen.queryByRole('region')).toBeNull())
   })
 
-  test('with no project yet, the tip about a project’s repos is left out', async () => {
+  test('with no project yet, the tips about automations and a project’s repos are left out', async () => {
     render(<DiscoverCard projects={[]} />, { projects: [] })
-    expect(await screen.findByRole('heading', { name: 'Discover 7 new' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Discover 6 new' })).toBeTruthy()
   })
 })
 
@@ -103,15 +103,14 @@ describe('the page', () => {
   test('a tip about a plugin that is off leads to its switch; on, to what it brings', async () => {
     const view = render(<DiscoverPage projects={[]} projectId={null} path={[]} />)
     const press = (name: string) => within(screen.getByRole('listitem', { name })).getByRole('link')
-    await screen.findByRole('listitem', { name: 'Automations' })
-    fireEvent.click(press('Automations'))
+    await screen.findByRole('listitem', { name: 'Browser notifications' })
+    fireEvent.click(press('Browser notifications'))
     expect(press('Browser notifications').textContent).toBe('Switch on')
     expect(host.openSettings).toHaveBeenCalledWith('plugins', undefined)
     view.unmount()
 
     const modules = mountedOf({
       views: {
-        'app.page': [{ place: 'app.page', id: 'automations', label: 'Automations', View: () => null, package: '@openagt/scheduled-agents', projects: ['p1'] }],
         'settings.section': [{ place: 'settings.section', id: 'notifications', title: 'Notifications', icon: () => null, View: () => null, package: '@openagt/notifications-browser', projects: [], computer: true }],
       },
     })

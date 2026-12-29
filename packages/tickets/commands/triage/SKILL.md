@@ -4,6 +4,7 @@ description: Put the tickets whose plan says they are ready on the project's age
 disable-model-invocation: true
 schedule:
   - word: quick
+    starts-off: true
     description: Put the planned quick wins and settled work on the project's agent queue, unattended.
     every: 10m
     takes: all
@@ -12,6 +13,7 @@ schedule:
       tickets list | jq --argjson q "$(queue)" '[.[] | select(.planned and .pr == null and (.waiting | not) and (.locked | not) and (.outdated | not) and .effort != null and .uncertainty != null and ((.effort <= 2 and .uncertainty <= 2) or .uncertainty <= 1) and (.file as $f | $q | any(contains($f)) | not)) | "tickets/\(.file)"]'
     finishes: Only updates tickets. It never opens a pull request.
   - word: consensual
+    starts-off: true
     description: Put the planned consensual work on the project's agent queue, unattended.
     every: 7d
     takes: all

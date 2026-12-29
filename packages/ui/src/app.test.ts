@@ -279,20 +279,18 @@ test("a module's app lists the runs of a project, or of no project, as the sessi
   await assert.rejects(not!.runs(P1), /sessions were not handed to the app/)
 })
 
-test('a plugin switched on brings the plugins it needs on with it, where it is, and the modules on there are told it came on', async () => {
+test('a plugin switched on in a project: the modules on there are told it came on', async () => {
   const told: string[] = []
   const app = appOf([
-    { module: defineModule<UiPlugin>({ name: 'scheduled-agents', plugin: { scope: 'project' }, ui: { lifecycle: { pluginSwitchedOn: (name, project) => void told.push(`${name} in ${project?.id ?? 'every project'}`) } } }) },
-    { module: defineModule({ name: 'github-auto-reply', plugin: { scope: 'project', needs: ['scheduled-agents'] } }) },
+    { module: defineModule<UiPlugin>({ name: 'scheduled-agents-ui', ui: { lifecycle: { pluginSwitchedOn: (name, project) => void told.push(`${name} in ${project?.id ?? 'every project'}`) } } }) },
+    { module: defineModule({ name: 'github-auto-reply', plugin: { scope: 'project' } }) },
   ])
   await app.switchPlugin('github-auto-reply', true, P1)
   assert.equal(await app.plugins.enabled('github-auto-reply', P1), true)
-  assert.equal(await app.plugins.enabled('scheduled-agents', P1), true, 'one switch is enough: what it works through came on with it')
-  assert.equal(await app.plugins.enabled('scheduled-agents', P2), false, 'where it is alone')
+  assert.equal(await app.plugins.enabled('github-auto-reply', P2), false)
   assert.deepEqual(told, ['github-auto-reply in p1'])
-  // Switched off, what it needed stays as it is: other plugins may need it too.
   await app.switchPlugin('github-auto-reply', false, P1)
-  assert.equal(await app.plugins.enabled('scheduled-agents', P1), true)
+  assert.deepEqual(told, ['github-auto-reply in p1'], 'nothing is told of one switched off')
 })
 
 test('a project added tells the modules on in it of each plugin on there, as its switch does, after the project itself; a plugin that is off is not told of', async () => {
@@ -301,12 +299,11 @@ test('a project added tells the modules on in it of each plugin on there, as its
   const app = appOf([
     {
       module: defineModule<UiPlugin>({
-        name: 'scheduled-agents',
-        plugin: { scope: 'project' },
+        name: 'scheduled-agents-ui',
         ui: { lifecycle: { projectAdded: project => void told.push(`added ${project.id}`), pluginSwitchedOn: (name, project) => void told.push(`${name} in ${project?.id ?? 'every project'}`) } },
       }),
     },
-    { module: defineModule({ name: 'github-auto-reply', plugin: { scope: 'project', needs: ['scheduled-agents'] } }) },
+    { module: defineModule({ name: 'github-auto-reply', plugin: { scope: 'project' } }) },
     { module: defineModule({ name: 'tickets', plugin: { scope: 'project' } }) },
     { module: defineModule({ name: 'github' }) },
   ])

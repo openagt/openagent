@@ -16,7 +16,7 @@ test("Settings › Plugins lists the distribution's plugins with their rows, and
     await mkdir(shop)
     const id = await listProject(shop)
     const rows = (await onProjectPlugins(id))!
-    assert.deepEqual(said(rows), ['ask on', 'logs on', 'tickets off', 'designs off', 'browser off', 'scheduled-agents off', 'discord off', 'github-auto-reply off'], "in the distribution's order, ask and logs on as they start")
+    assert.deepEqual(said(rows), ['ask on', 'logs on', 'tickets off', 'designs off', 'browser off', 'discord off', 'github-auto-reply off'], "in the distribution's order, ask and logs on as they start")
     assert.ok(rows.every(row => row.label !== row.name && row.about.length > 0), 'each has a name a person reads, and says what it does')
     assert.deepEqual(said((await onPlugins()).projects), said(rows), 'as every project has them')
     assert.deepEqual(

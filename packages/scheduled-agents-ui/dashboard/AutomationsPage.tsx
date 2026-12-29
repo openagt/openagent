@@ -6,8 +6,8 @@ import { AutomationForm } from './AutomationForm.js'
 import { CodeWords, Command } from './CodeWords.js'
 import { EditPanel } from './EditPanel.js'
 import { openedAutomation, type OpenedAutomation } from './automation-form.js'
-import { TICK_MS } from '../src/names.js'
-import { atOnce, atOnceWords, switchedOnWords, cannotRun, checkFailed, decided, heldBy, notAsked, startedNow, type Answered, isOwn, pace, publishes, saysAtOnce, readSchedulers, schedulersKey, rowTitle, schedulerStatus, schedulerStopped, server, unlistedWords, type AgentModels, type SchedulerCommand, type SchedulerRow } from './schedulers.js'
+import { TICK_MS } from '@openagt/scheduled-agents/browser'
+import { atOnce, atOnceWords, switchedOnWords, cannotRun, checkFailed, decided, heldBy, notAsked, startedNow, type Answered, isOwn, pace, publishes, saysAtOnce, readSchedulers, runScheduler, schedulersKey, rowTitle, schedulerStatus, schedulerStopped, server, unlistedWords, type AgentModels, type SchedulerCommand, type SchedulerRow } from './schedulers.js'
 
 // The Automations page: what starts by itself while nobody is at the keyboard. One part per
 // project the page is given (every project that has this package, or the one picked in the
@@ -30,7 +30,7 @@ import { atOnce, atOnceWords, switchedOnWords, cannotRun, checkFailed, decided, 
 
 const EMPTY: SchedulerRow[] = []
 
-/** The command that starts the scheduler, run in the project. OpenAgent starts it as it starts, wherever scheduled-agents is on. */
+/** The command that starts the scheduler, run in the project. OpenAgent starts it as it starts, wherever an automation is on. */
 const START = 'npx @openagt/scheduled-agents@0.1 start'
 
 /** How long a running scheduler may go without a look before its line says so: two ticks missed. */
@@ -104,7 +104,7 @@ export function AutomationsPage({ projects }: UiPageProps) {
   // back. A command that could not even be asked is a save not taken, and the next one still runs.
   const queue = useRef<Promise<unknown>>(Promise.resolve())
   const run = (project: UiProject, args: string[]): Promise<ModuleCommandResult> => {
-    const answered = queue.current.then(() => host.runCommand(project.id, args).catch(notAsked))
+    const answered = queue.current.then(() => runScheduler(host, project.id, args))
     queue.current = answered
     return answered
   }
@@ -114,8 +114,14 @@ export function AutomationsPage({ projects }: UiPageProps) {
     await reload().catch(() => {})
     return answer
   }
+  /** A row switched on or off. The first one on in a project whose scheduler is off starts it: one press is enough. */
+  const switchRow = async (row: SchedulerRow, command: string, on: boolean): Promise<ModuleCommandResult> => {
+    const answer = await run(row.project, ['switch', command, on ? 'on' : 'off'])
+    if (answer.ok && on && !row.on && !isAnyOn(row)) await run(row.project, ['start'])
+    return answer
+  }
   /** A command asked without waiting for the saves: one that takes seconds and writes nothing a save reads. */
-  const ask = (project: UiProject, args: string[]): Promise<ModuleCommandResult> => host.runCommand(project.id, args).catch(notAsked)
+  const ask = (project: UiProject, args: string[]): Promise<ModuleCommandResult> => runScheduler(host, project.id, args)
   /** One save or start of a row's own: the row is held until what it did has been read back, so it never shows the old value as if nothing had happened. */
   const save = async (id: string, pending: Promise<ModuleCommandResult>, answered: (answer: ModuleCommandResult) => Answered | undefined): Promise<ModuleCommandResult> => {
     hold(id)
@@ -333,7 +339,7 @@ export function AutomationsPage({ projects }: UiPageProps) {
                                         disabled={saving || down}
                                         onSwitch={async next => {
                                           setSwitched(current => ({ ...current, [id]: next }))
-                                          const answer = await save(id, run(row.project, ['switch', scheduled.command, next ? 'on' : 'off']), answer => (answer.ok ? undefined : { failed: `The switch was not saved: ${answer.error}` }))
+                                          const answer = await save(id, switchRow(row, scheduled.command, next), answer => (answer.ok ? undefined : { failed: `The switch was not saved: ${answer.error}` }))
                                           setSwitched(({ [id]: _pressed, ...rest }) => rest)
                                           return answer
                                         }}
@@ -431,6 +437,9 @@ export function AutomationsPage({ projects }: UiPageProps) {
   )
 }
 
+/** Whether some automation of the project is switched on. */
+const isAnyOn = (row: SchedulerRow): boolean => row.commands.some(command => command.on)
+
 /** The scheduler's line while it is read: a bar in its likely words' room, so the line lands in its own place. */
 function StatusShape() {
   return (
@@ -446,9 +455,9 @@ const LINE_PRESS = 'focus-ring relative rounded-sm font-medium hover:underline a
 /**
  * A project's scheduler in one line: whether it runs, and the model rows on Claude Code start on where
  * nothing else names one; then, in the warning colour, a look that is late; while it is
- * off (a person stopped it: OpenAgent starts it as it starts), the ways to start it again: Start it, and
+ * off with an automation on (a person stopped it: OpenAgent starts it as it starts), the ways to start it again: Start it, and
  * "In a terminal", which shows under the line the command that does it (`start`), and why a start
- * failed. The page says it is off here alone. Under the page's line when the page shows one project,
+ * failed. Off with no automation on, it has nothing to start, and says what starts it. The page says it is off here alone. Under the page's line when the page shows one project,
  * else under the project's name.
  */
 function StatusLine({ row, onStart, className }: { row: SchedulerRow; onStart: () => Promise<ModuleCommandResult>; className?: string }) {
@@ -456,7 +465,7 @@ function StatusLine({ row, onStart, className }: { row: SchedulerRow; onStart: (
   const [commands, setCommands] = useState(false)
   const [starting, setStarting] = useState(false)
   const [failed, setFailed] = useState<string>()
-  const off = row.error === undefined && !row.on
+  const off = row.error === undefined && !row.on && isAnyOn(row)
   const start = (): void => {
     setStarting(true)
     setFailed(undefined)
@@ -484,6 +493,7 @@ function StatusLine({ row, onStart, className }: { row: SchedulerRow; onStart: (
             <span aria-hidden className="size-1.5 rounded-full bg-current" />
             Scheduler {status.label}
           </span>,
+          row.error === undefined && !row.on && !isAnyOn(row) && 'It starts with the first automation you switch on',
           row.lastTick && row.running && Date.now() - Date.parse(row.lastTick.at) > LATE && (
             <Tooltip>
               <TooltipTrigger render={<span className="text-warning" />}>

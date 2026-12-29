@@ -5,11 +5,9 @@ import { test } from 'node:test'
 import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { cleanup } from './cleanup.js'
-import type { AppContext } from '@openagt/ui/plugin'
-import { schedulersLifecycle } from './lifecycle.js'
 import { SCHEDULER_LOG, STATE_DIR } from './names.js'
 import { DEFAULT_STATE, statePath, writeState } from './state.js'
-import { git, removeRepo, testRepo } from './test-repo.js'
+import { git, removeRepo, testRepo } from './testing.js'
 
 // `cleanup` on a real repository with a real remote: the tool's own files go, and nothing else
 // in the project or on the remote changes.
@@ -98,27 +96,6 @@ test('the automations a person keeps on this machine stay, with the directory an
     assert.deepEqual(await cleanup(repo, memorySettings()), { ok: true, removed: [STATE_DIR], kept: [] })
     assert.equal(await exists(join(repo, STATE_DIR)), false)
     assert.doesNotMatch(await excludeOf(repo), /scheduler/)
-  } finally {
-    await removeRepo(repo)
-  }
-})
-
-test('a project taken off the list with its files: its scheduler is stopped, and the module removes what the function removes, refused in words while the scheduler runs; without its files nothing goes', async () => {
-  const repo = await testRepo()
-  const stopped: string[] = []
-  const lifecycle = schedulersLifecycle({ stop: async dir => void stopped.push(dir) })
-  const project = { id: 'repo-1', dir: repo, name: 'repo' }
-  const app = {} as AppContext
-  try {
-    await ran(repo)
-    assert.equal(await lifecycle.projectRemoved!(project, app, { files: false }), undefined)
-    assert.equal(await exists(join(repo, STATE_DIR)), true)
-    // This test's own process is alive: a state naming it reads as a scheduler that runs.
-    await ran(repo, process.pid)
-    await assert.rejects(async () => lifecycle.projectRemoved!(project, app, { files: true }), { message: `the scheduler is running here (pid ${process.pid}): stop it first with npx @openagt/scheduled-agents@0.1 stop` })
-    await ran(repo)
-    assert.deepEqual(await lifecycle.projectRemoved!(project, app, { files: true }), { removed: [STATE_DIR], kept: [] })
-    assert.deepEqual(stopped, [], 'a scheduler this OpenAgent did not start is not stopped')
   } finally {
     await removeRepo(repo)
   }

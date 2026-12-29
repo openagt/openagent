@@ -2,12 +2,10 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Plus } from 'lucide-react'
 import { Linked, Button, Input, Label, RadioGroup, RadioGroupItem, RadioGroupOption, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Textarea, cn, useModuleHost, type UiProject } from '@openagt/ui/module'
 import { effortLabel } from '@openagt/sessions-ui/parts'
-import type { PublishPick } from '../src/state.js'
-import { AGENTS, AGENT_LABELS, AGENT_SKILLS_DIR, DEFAULT_AGENT, MAX_AGENTS, type AgentName } from '../src/names.js'
-import { MAX_COUNT, PACE_UNITS, takesTimeOfDay, type PaceUnit } from '../src/pace.js'
+import { AGENTS, AGENT_LABELS, AGENT_SKILLS_DIR, DEFAULT_AGENT, MAX_AGENTS, MAX_COUNT, PACE_UNITS, takesTimeOfDay, type AgentName, type PaceUnit, type PublishPick } from '@openagt/scheduled-agents/browser'
 import { triedLine, writtenLine, type TriedLine } from './automation-form.js'
 import { CodeWords } from './CodeWords.js'
-import { EACH_AT_ONCE, PRINTS_SOMETHING, PUBLISH_DETAILS, PUBLISH_LABELS, PUBLISH_PICKS, UNIT_WORDS, modelEfforts, modelLabel, notAsked, stopped, type AgentModels, type AgentsDraft, type PaceDraft, type SchedulerCommand } from './schedulers.js'
+import { EACH_AT_ONCE, PRINTS_SOMETHING, PUBLISH_DETAILS, PUBLISH_LABELS, PUBLISH_PICKS, UNIT_WORDS, modelEfforts, modelLabel, runScheduler, stopped, type AgentModels, type AgentsDraft, type PaceDraft, type SchedulerCommand } from './schedulers.js'
 
 // The fields of the Automations page, shared by the Edit panel of a row and the "New automation"
 // form, so a thing is picked the same way wherever it is picked: what the agent is told and the
@@ -117,14 +115,14 @@ export function LineFields({ project, said, agent, onChange }: { project: UiProj
   const tryIt = async (): Promise<void> => {
     const mine = ++asked.current
     setTried('trying')
-    const answer = await host.runCommand(project.id, ['try', `--when=${line}`]).catch(notAsked)
+    const answer = await runScheduler(host, project.id, ['try', `--when=${line}`])
     if (asked.current !== mine) return
     setTried(answer.ok ? triedLine(answer.output) : { printed: '', verdict: `The line could not be tried: ${answer.error}`, tone: 'failed' })
   }
   const writeIt = async (): Promise<void> => {
     const mine = ++askedLine.current
     setWritten('writing')
-    const answer = await host.runCommand(project.id, ['write-line', `--words=${words}`, `--agent=${agent}`]).catch(notAsked)
+    const answer = await runScheduler(host, project.id, ['write-line', `--words=${words}`, `--agent=${agent}`])
     if (askedLine.current !== mine) return
     const read = answer.ok ? writtenLine(answer.output) : { said: `The line was not written: ${answer.error}` }
     if ('line' in read) lineChanged(read.line)

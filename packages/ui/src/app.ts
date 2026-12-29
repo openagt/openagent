@@ -63,8 +63,7 @@ export interface App {
   /** The app is stopping: the modules started stop, the last first; with `pause`, what works pauses until the app is back. */
   stopping(how?: AppStopping): Promise<void>
   /**
-   * Switch a plugin, and as it comes on, the plugins it needs: its Enabled row ({@link Plugins.setEnabled}),
-   * its work, and the modules on there told that it came on.
+   * Switch a plugin: its Enabled row ({@link Plugins.setEnabled}), its work, and the modules on there told that it came on.
    */
   switchPlugin(name: string, on: boolean, project?: ProjectRef): Promise<void>
   /** The folder `openagent` was typed in, made a project by the first module that answers for it: the modules on in it are told when it was added just now. */
@@ -192,8 +191,6 @@ export function createApp(plugins: Plugins, opts: AppOptions = {}): App {
   }
   const switchPlugin = async (name: string, on: boolean, project?: ProjectRef): Promise<void> => {
     const module: UiModule | undefined = plugins.module(name)
-    // Switched on, what it works through comes on with it, where it is: one switch is enough.
-    if (on) for (const need of module?.plugin?.needs ?? []) if (plugins.module(need)?.plugin && !(await plugins.enabled(need, project))) await switchPlugin(need, true, project)
     await plugins.setEnabled(name, on, project)
     // Once the app started, one kept per person or per computer starts or stops with its switch.
     if (module && module.plugin?.scope !== 'project' && app && !app.signal.aborted) {

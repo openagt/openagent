@@ -1,10 +1,7 @@
 import { rpcClient, type ModuleCommandResult, type ModuleHost, type UiProject } from '@openagt/ui/module'
 import { effortLabel } from '@openagt/sessions-ui/parts'
-import { switchedOnByOf, type SwitchedOnBy } from '../src/scheduled-commands.js'
+import { AGENTS, AGENT_LABELS, AGENT_SKILLS_DIR, DEFAULT_AGENT, DEFAULT_PUBLISH, MAX_COUNT, dueFrom, isAgent, isAgents, isTime, paceInForce, parseInterval, parseTimeOfDay, switchedOnByOf, takesTimeOfDay, type AgentName, type PacePick, type PaceUnit, type PublishPick, type SwitchedOnBy, type TickDecision } from '@openagt/scheduled-agents/browser'
 import type { DriverEffort } from '@openagt/agent-driver/browser'
-import type { PublishPick, TickDecision } from '../src/state.js'
-import { AGENTS, AGENT_LABELS, AGENT_SKILLS_DIR, DEFAULT_AGENT, DEFAULT_PUBLISH, isAgent, isAgents, isTime, type AgentName } from '../src/names.js'
-import { MAX_COUNT, dueFrom, paceInForce, parseInterval, parseTimeOfDay, takesTimeOfDay, type PacePick, type PaceUnit } from '../src/pace.js'
 
 // What the module shows of each project's scheduler: the server part's `status`, as the command's
 // `status` says it: the state as it stands, whether the scheduler's process is alive, and the
@@ -334,6 +331,9 @@ export function schedulersKey(projectIds: string): string {
 
 /** The module's server part, called from the page: typed by its file. */
 export const server = (host: Pick<ModuleHost, 'call'>) => rpcClient<typeof import('../src/server.js')>(host)
+
+/** The `scheduler` command run in a project (the server part's `scheduler`): its answer, or why there is none, also when it could not be asked. */
+export const runScheduler = (host: Pick<ModuleHost, 'call'>, projectId: string, args: string[]): Promise<ModuleCommandResult> => server(host).scheduler(projectId, { args }).then(output => ({ ok: true, output }), notAsked)
 
 /** Every project's scheduler, one row per project in the order given: the server part's `status` read in each. */
 export function readSchedulers(host: ModuleHost, projects: readonly UiProject[]): Promise<SchedulerRow[]> {

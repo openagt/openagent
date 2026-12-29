@@ -8,7 +8,7 @@ import { memorySettings } from '@openagt/plugins/testing'
 import { cleanup, SWITCHES_AND_PACES } from './cleanup.js'
 import { NO_SETTINGS, readPicks, savePicks } from './picks.js'
 import { DEFAULT_STATE, readState, stateDir, statePath, updateState, withPick } from './state.js'
-import { removeRepo, testRepo } from './test-repo.js'
+import { removeRepo, testRepo } from './testing.js'
 
 const ON = '2026-10-03T08:00:00.000Z'
 
