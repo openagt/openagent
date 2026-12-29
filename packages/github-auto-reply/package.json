@@ -46,6 +46,7 @@
     "@openagt/local-data": "workspace:*",
     "@openagt/plugins": "workspace:*",
     "@openagt/projects": "workspace:*",
+    "@openagt/scheduled-agents": "workspace:*",
     "@openagt/sessions": "workspace:*",
     "@openagt/skills": "workspace:*",
     "@openagt/team": "workspace:*",

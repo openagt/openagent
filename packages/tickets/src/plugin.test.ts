@@ -60,7 +60,7 @@ test("switching Tickets on starts no agent: each of its automations starts off, 
     const [, head = ''] = (await readFile(new URL('SKILL.md', dir as URL), 'utf8')).split(/^---$/m)
     if (!/^schedule:$/m.test(head)) continue
     scheduled.push(name)
-    assert.equal(head.match(/^ +starts-off: true$/gm)?.length, head.match(/^ +- word: /gm)?.length ?? 1, name)
+    assert.doesNotMatch(head, /with-plugin/, name)
   }
   assert.deepEqual(scheduled, ['plan-tickets', 'triage', 'update-tickets', 'work-queue'])
 })

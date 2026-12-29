@@ -209,22 +209,22 @@ test("the skills the plugins on in the project give its runs schedule commands t
   }
   try {
     const skills = [
-      { name: 'work-queue', dir: await write(packages, 'work-queue', 'schedule:\n  when: npx queue\n'), plugin: 'queue', commands: ['/pkgs/queue/bin'] },
-      { name: 'update-tickets', dir: await write(join(packages, 'tickets'), 'update-tickets', 'schedule:\n  every: 15m\n'), plugin: 'tickets' },
+      { name: 'work-queue', dir: await write(packages, 'work-queue', 'schedule:\n  with-plugin: true\n  when: npx queue\n'), plugin: 'queue', label: 'Queue', commands: ['/pkgs/queue/bin'] },
+      { name: 'update-tickets', dir: await write(join(packages, 'tickets'), 'update-tickets', 'schedule:\n  every: 15m\n'), plugin: 'tickets', label: 'Tickets' },
       // A plugin's skill that schedules nothing, and one whose folder holds no skill file: neither gives a command. The first's command is still a check's: update-tickets' runs `tickets`.
-      { name: 'tickets', dir: await write(packages, 'tickets', ''), plugin: 'tickets', commands: ['/pkgs/tickets/bin', '/pkgs/queue/bin'] },
-      { name: 'gone', dir: join(packages, 'gone'), plugin: 'gone' },
+      { name: 'tickets', dir: await write(packages, 'tickets', ''), plugin: 'tickets', label: 'Tickets', commands: ['/pkgs/tickets/bin', '/pkgs/queue/bin'] },
+      { name: 'gone', dir: join(packages, 'gone'), plugin: 'gone', label: 'Gone' },
     ]
     const readSkills = async (at: string) => {
       assert.equal(at, repo, "asked of the project's folder")
       return { skills, unreadable: [{ skill: "the browser plugin's skills", reason: 'no skills today' }] }
     }
-    // The project's own copy of update-tickets is the project's.
-    await write(join(repo, CLAUDE), 'update-tickets', 'schedule:\n  every: 1h\n')
+    // The project's own copy of update-tickets is the project's: it has no plugin to come and go with.
+    await write(join(repo, CLAUDE), 'update-tickets', 'schedule:\n  with-plugin: true\n  every: 1h\n')
     assert.deepEqual(await readSchedule(repo, fakePlugins(), readSkills), {
       commands: [
         { name: 'update-tickets', every: parseInterval('1h')!, cap: 1, dir: CLAUDE, dirs: [CLAUDE] },
-        { name: 'work-queue', when: 'npx queue', cap: 1, dir: CLAUDE, dirs: [CLAUDE, AGENTS], plugin: 'queue' },
+        { name: 'work-queue', when: 'npx queue', cap: 1, dir: CLAUDE, dirs: [CLAUDE, AGENTS], withPlugin: 'Queue', plugin: 'queue' },
       ],
       unreadable: [{ skill: "the browser plugin's skills", reason: 'no skills today' }],
       commandDirs: ['/pkgs/queue/bin', '/pkgs/tickets/bin'],
@@ -344,9 +344,10 @@ test('a row may have its check print one item per run: it needs the check, and n
   assert.equal(refused('schedule:\n  each: false\n  when: npx replies\n'), 'each is true, or left out')
 })
 
-test("a row of a plugin may start off: its plugin's switch leaves it to a person", () => {
-  assert.equal(read('work', skill('work', 'schedule:\n  starts-off: true\n  every: 1h\n')).commands[0]?.startsOff, true)
-  assert.equal(read('work', skill('work', 'schedule:\n  starts-off: false\n  every: 1h\n')).unreadable[0]?.reason, 'starts-off is true, or left out')
+test('a row of a plugin may come and go with it (with-plugin)', () => {
+  assert.equal(read('work', skill('work', 'schedule:\n  with-plugin: true\n  every: 1h\n')).commands[0]?.withPlugin, 'work')
+  assert.equal(read('work', skill('work', 'schedule:\n  every: 1h\n')).commands[0]?.withPlugin, undefined)
+  assert.equal(read('work', skill('work', 'schedule:\n  with-plugin: false\n  every: 1h\n')).unreadable[0]?.reason, 'with-plugin is true, or left out')
 })
 
 test('a row may say a run takes the first of what its check lists, or all of it: it needs the check, and takes no each', () => {

@@ -1,9 +1,10 @@
 import { gitAccounts } from '@openagt/github'
 import { nodeGitRunner } from '@openagt/git'
 import { PROFILES, profileOf } from '@openagt/sessions'
-import { SCHEDULER_BIN, schedulerStatus, shownAutomation, whyRefused, type ShownAutomation, type Status } from '@openagt/scheduled-agents'
 import { callerEnv } from '@openagt/team'
 import { act, read, runPackageCommand } from '@openagt/ui/rpc'
+import { shownAutomation, whyRefused, type ShownAutomation } from './automation.js'
+import { SCHEDULER_BIN, schedulerStatus, type Status } from './scheduler.js'
 
 // The scheduler's server part (`@openagt/ui/rpc`): what the Automations page and the Overview's
 // card read, and the scheduler's command, which they change it through, as a person does from the command line.

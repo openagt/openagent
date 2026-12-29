@@ -169,6 +169,24 @@ test('switch writes this machine\'s switch for a scheduled command: only a comma
   }
 })
 
+test("a command that comes and goes with its plugin is not switched off by itself: refused, with the plugin to switch off instead", async () => {
+  const repo = await testRepo()
+  const dir = await mkdtemp(join(tmpdir(), 'scheduler-with-plugin-'))
+  try {
+    await writeFile(join(dir, 'SKILL.md'), '---\nname: reply\nschedule:\n  with-plugin: true\n  every: 1d\n---\nDo the job.\n')
+    const plugins = fakePlugins({ skills: { runSkills: () => [{ name: 'reply', dir }] } })
+    const errors: string[] = []
+    const ran = (...argv: string[]) => runCli(argv, { cwd: repo, stdout: () => {}, stderr: line => errors.push(line) }, undefined, async () => ({ plugins, settings }))
+    assert.equal(await ran('switch', 'reply', 'on'), 0)
+    assert.notEqual(await ran('switch', 'reply', 'off'), 0)
+    assert.match(errors.join('\n'), /reply is part of test: switch that off instead, in OpenAgent's Settings › Plugins/)
+    assert.deepEqual(Object.keys((await readState(repo, settings)).switches ?? {}), ['reply'])
+  } finally {
+    await removeRepo(repo)
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
 test('who switched a command on is kept with its switch: the teammate it was run for, the agent whose run ran it, or on a machine of one person nobody named; switched off, it goes with the switch', async () => {
   const repo = await testRepo()
   const env = { caller: process.env[CALLER_ENV], agent: process.env[AGENT_ID_ENV] }

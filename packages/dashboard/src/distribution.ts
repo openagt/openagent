@@ -29,10 +29,9 @@ const DISTRIBUTION: DashboardDistribution = [
   { package: '@openagt/sessions', for: 'computer' },
   // sessions-ui: the pages of sessions, what is at work, and the agents' accounts, limits and updates.
   { package: '@openagt/sessions-ui', for: 'computer' },
-  // scheduled-agents: the scheduler, which starts agents on a schedule; its skill is in every project's runs.
+  // scheduled-agents: the scheduler, which starts agents on a schedule, kept running wherever an automation is on, with
+  // the Automations page and card; its skill is in every project's runs.
   { package: '@openagt/scheduled-agents' },
-  // scheduled-agents-ui: the Automations page and card, and the scheduler kept running wherever an automation is on.
-  { package: '@openagt/scheduled-agents-ui' },
   // The Changes and Files panes.
   { package: '@openagt/ui-pane-changes' },
   { package: '@openagt/ui-pane-files' },
