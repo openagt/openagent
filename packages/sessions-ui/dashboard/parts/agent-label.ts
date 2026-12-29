@@ -1,4 +1,5 @@
-import { runName, type AgentMeta } from '@openagt/ui/module'
+import type { AgentMeta } from '@openagt/sessions'
+import { runName } from './run-name.js'
 import { formatDateTimeShort } from '@openagt/ui/module/sessions'
 
 // What to call a session in a list, and when a list should wait for that name rather than show the

@@ -12,7 +12,7 @@
 // This file IS `@openagt/ui/module`: the dashboard's build emits it as its own entry (`/assets/host/module-<hash>.js`),
 // sharing every chunk with the dashboard itself. Nothing here names a skill.
 import { createContext, useContext } from 'react'
-import type { AgentStatus, ProjectionRead, Waiting as WaitingItem } from '../../src/index.js'
+import type { ProjectionRead, Waiting as WaitingItem } from '../../src/index.js'
 import { callModule, type ModuleCallResult, type ModuleCommandResult } from '../rpc/modules.js'
 import type { ComputerRpcClient, RpcClient } from '../../src/rpc.js'
 import { DaemonDown } from '../lib/use-daemon-health.js'
@@ -21,7 +21,7 @@ import { SESSIONS_ID } from '../../src/project-address.js'
 
 /** Yjs, the one copy the page runs: a module's live room (`ModuleHost.live`) is a document of it, and two copies of Yjs do not read each other's. */
 export * as Y from 'yjs'
-export type { LiveConnection, LivePerson, ModuleCallResult, ModuleCommandResult, AgentStatus, ProjectionRead, WaitingItem }
+export type { LiveConnection, LivePerson, ModuleCallResult, ModuleCommandResult, ProjectionRead, WaitingItem }
 export type * from './places.js'
 export { ACCOUNTS_SETTINGS, PLUGINS_SETTINGS, PROJECT_SETTINGS, TEAM_SETTINGS, defineUiModule } from './places.js'
 
@@ -314,9 +314,8 @@ export { needState, useWaiting } from '../lib/use-waiting.js'
 // Where the person is among the sessions, for a list of them. What a session is drawn with is in `@openagt/sessions-ui/parts`.
 export { useSessionsAt, type SessionsAt } from '../lib/sessions.js'
 export { updatePreferences, usePreferences, usePreferencesLoaded } from '../lib/preferences.js'
-export type { AgentMeta, Preferences } from '../../src/index.js'
+export type { Preferences } from '../../src/index.js'
 export { SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarMenu, SidebarMenuItem } from '../components/ui/sidebar.js'
-export { runName } from '../../src/client.js'
 export { SettingsItem, SettingsItems, SettingsSection, SettingsRow, SettingsRowShapes, ToggleRow } from '../components/SettingsRows.js'
 // "✓ Saved", next to a control whose change was just stored: the settings rows and `SetupRows` draw it themselves, given their save.
 export { SavedMark, SavedSwitch, useSaved, type SaveOutcome } from '../components/ui/saved.js'

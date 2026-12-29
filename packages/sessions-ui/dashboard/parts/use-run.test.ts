@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
-import type { AgentMeta } from '@openagt/ui/module'
+import type { AgentMeta } from '@openagt/sessions'
 
 const session = vi.hoisted(() => vi.fn(async (_projectId: string, _of: { agentId: string }): Promise<unknown> => null))
 const log = vi.hoisted(() => vi.fn(async (_projectId: string, _of: { agentId: string }): Promise<unknown> => []))

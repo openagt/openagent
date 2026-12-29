@@ -1,7 +1,7 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { projectAddresses } from './project-address.js'
+import { isSessionSegment, projectAddresses } from './project-address.js'
 
 // Two projects named `shop` (the second one added gets its id as its address), one named `app`,
 // and one named as a page's word.
@@ -34,4 +34,9 @@ test('a project is found by its address and by its id', () => {
 
 test('an id it does not know is written as it is', () => {
   assert.equal(projects.addressOf('gone-7x'), 'gone-7x')
+})
+
+test("a segment is a session's by its look: the time it started, and nothing else", () => {
+  assert.equal(isSessionSegment('2026-10-25T00-36-42-115Z'), true)
+  for (const other of ['new', 'logs', '2026-01-01_login-page', '2026-10-25T00:36:42.115Z', '2026-10-25T00-36-42-115Z.md', '']) assert.equal(isSessionSegment(other), false, other)
 })

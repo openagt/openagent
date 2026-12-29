@@ -1,7 +1,6 @@
-import { isRunId } from '@openagt/sessions'
 import type { DashboardContext } from './context.js'
 import { detectEditors, type EditorInfo } from '../dashboard/open-in-app.js'
-import type { Preferences } from '../registry.js'
+import { isPinId, type Preferences } from '../registry.js'
 
 // The user-preferences surface behind the new dashboard (#410): the driver and model the Start
 // form uses, and the rest of Settings. Persisted daemon-side in the same `openagent.json` as the
@@ -50,7 +49,7 @@ export async function patchPreferences(ctx: DashboardContext, patch: Preferences
 
 /** Pin a session, or take its pin off, among the ones the caller has stored; answers as {@link patchPreferences} does. */
 export async function pinSession(ctx: DashboardContext, agentId: string, pinned: boolean): Promise<PatchPreferencesResult<Preferences>> {
-  if (typeof agentId !== 'string' || !isRunId(agentId)) return { ok: false, error: 'unknown session' }
+  if (!isPinId(agentId)) return { ok: false, error: 'unknown session' }
   try {
     return { ok: true, preferences: await ctx.preferences.pin(agentId, pinned === true) }
   } catch {
@@ -60,7 +59,7 @@ export async function pinSession(ctx: DashboardContext, agentId: string, pinned:
 
 /** Take a deleted session's pin off, whoever pinned it. */
 export async function unpinDeleted(ctx: DashboardContext, agentId: string): Promise<void> {
-  if (typeof agentId === 'string' && isRunId(agentId)) await ctx.preferences.unpinDeleted(agentId)
+  if (isPinId(agentId)) await ctx.preferences.unpinDeleted(agentId)
 }
 
 /** The editors installed on this server (#727), for the "Preferred editor" picker. */

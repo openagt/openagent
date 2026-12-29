@@ -1,6 +1,5 @@
-import type { AgentMeta } from '@openagt/ui/module'
 import { isPrompt } from '@openagt/sessions/browser'
-import type { RunEvent } from '@openagt/sessions'
+import type { RunEvent, AgentMeta } from '@openagt/sessions'
 
 // Live-run state derived from the event stream — kept pure so it can be driven and
 // tested on its own, away from React. The dashboard is a projection of the diary the

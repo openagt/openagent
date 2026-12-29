@@ -2,7 +2,7 @@ import { accountLogins, accountsRoot, branchesWorked, cachedChecks, cachedOpenPr
 import type { PullRequestCheck } from '@openagt/sessions'
 import { callerNow, sameLogin } from '@openagt/team'
 import { defineModule, type ModuleDefinition } from '@openagt/plugins'
-import { sessionsOf, runName, type RunSummary } from '@openagt/sessions'
+import { sessionsOf, runName, type RunOptions, type RunSummary } from '@openagt/sessions'
 import { worksInFolder } from '@openagt/git-branches'
 import type { AppContext, AttentionItem, UiPlugin } from '@openagt/ui/plugin'
 import { COMPUTER, localStore, type Store } from '@openagt/local-data'
@@ -139,7 +139,8 @@ export function githubUiModule(deps: GithubUiDeps = {}): ModuleDefinition & UiPl
         // Asked about the run a box would start: with no account of OpenAgent's, what stops it, with its press, and nothing else,
         // A run that works in the project's folder publishes nothing, and needs none. Nothing else is said then,
         // since the project's requests are read as one of its accounts: those reads would refuse, and take the step down with them.
-        const toStart = args.options === undefined || worksInFolder(args.options) ? [] : await accounts().then(read => runAccountMissing(args.options?.github?.account, read), (): AttentionItem[] => [])
+        const options: RunOptions | undefined = args.options
+        const toStart = options === undefined || worksInFolder(options) ? [] : await accounts().then(read => runAccountMissing(options.github?.account, read), (): AttentionItem[] => [])
         if (toStart.length > 0) return toStart
         // Every request of the project read with them, whatever its state: the lists mark a run whose request merged.
         // Runs that cannot be listed tell no request apart: each is still said, as the project's.

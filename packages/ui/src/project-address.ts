@@ -34,6 +34,14 @@ export function isPageSegment(segment: string): boolean {
   return /^[a-z][a-z0-9]*$/.test(segment) && segment !== NEW_SEGMENT && segment !== SETTINGS_SEGMENT && segment !== SESSIONS_ID
 }
 
+/**
+ * Whether a segment after a project's is a session's, by its look: a session's id is the time it
+ * started, written so that it is safe in an address (`2026-10-25T00-36-42-115Z`).
+ */
+export function isSessionSegment(segment: string): boolean {
+  return /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z$/.test(segment)
+}
+
 /** Each registered project's address, and the project an address or an id names; the sessions with no project's too ({@link SESSIONS_ID}). */
 export interface ProjectAddresses {
   /** The project's address: its name, or its id where the name cannot be one. An unknown id is its own address. */

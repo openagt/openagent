@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { ImageFiles, IssueLinks, needState, useLoaded, useOptionsAt, useProjects, useWaiting, type AgentMeta } from '@openagt/ui/module'
+import { ImageFiles, IssueLinks, needState, useLoaded, useOptionsAt, useProjects, useWaiting } from '@openagt/ui/module'
 import { ChatNote, ChatPane, useMountedModules, type StartPicks } from '@openagt/ui/module/sessions'
 import { isPrompt, NO_WINDOW, pendingChoices } from '@openagt/sessions/browser'
-import type { LogWindow, RunEvent, ContextPick, RunOptions } from '@openagt/sessions'
+import type { LogWindow, RunEvent, ContextPick, RunOptions, AgentMeta } from '@openagt/sessions'
 import { agentOf, cappedWindow, modelContextWindow, runState, useAgents, runPrs, OpenChanges } from '@openagt/sessions-ui/parts'
 import { inFilesPane } from '../lib/file-edits.js'
 import { worksInFolder } from '@openagt/git-branches/browser'
@@ -268,7 +268,7 @@ export function AgentView({
   )
   const openChanges = useOpenChanges()
   // The session's options as the record keeps them, the launcher's until it is there; and what its next message goes with.
-  const options = card ? card.options : picks?.options
+  const options: RunOptions | undefined = card ? card.options : picks?.options
   const [next, setNext] = useNextOptions(projectId, agentId)
   // A message box under the chat: until the run's record or its feed says whether it works there is none, nor for a run another computer started.
   const hasBox = !(live === null && !feedLive) && elsewhere === undefined

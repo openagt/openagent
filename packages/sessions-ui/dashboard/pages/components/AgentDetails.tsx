@@ -1,7 +1,7 @@
-import { PackageLogo, type AgentMeta } from '@openagt/ui/module'
+import { PackageLogo } from '@openagt/ui/module'
 import { formatDateTimeShort } from '@openagt/ui/module/sessions'
 import { agentOf, modelName, useAgents } from '@openagt/sessions-ui/parts'
-import type { RunEvent } from '@openagt/sessions'
+import type { RunEvent, AgentMeta } from '@openagt/sessions'
 
 // The session-details strip behind "Show details" in the session's menu (always available now, so the
 // chevron no longer pops in and out with the git/handoff data). It shows the "about this agent"

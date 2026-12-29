@@ -18,7 +18,7 @@
 // A project's address is its folder's name, or its id where the name cannot be one: the rule is
 // `src/project-address.ts`, shared with the server, which prints it for the project `openagent` opens.
 //
-// `agentId` is the agent id (`AgentMeta.id`), not the agent's conversation id with its driver:
+// `agentId` is the agent id (the id of its record), not the agent's conversation id with its driver:
 // only the agent id is ours, stable, and already the name of its worktree directory. It is its
 // start time, so it starts with a digit, and a page's word with a letter: that is what tells
 // `/gemstack/<agentId>` from `/gemstack/logs`.
