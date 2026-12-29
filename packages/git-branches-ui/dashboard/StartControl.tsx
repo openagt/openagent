@@ -1,4 +1,5 @@
 import { useMemo, useState, type ComponentProps } from 'react'
+import type { SessionRepo } from '@openagt/sessions/folder'
 import { Check, ChevronDown, GitBranch, Search } from 'lucide-react'
 import {
   Combobox,
@@ -34,7 +35,7 @@ import {
   type ProjectSummary,
 } from '@openagt/ui/module'
 import { SetupLoading, SetupRow, SetupSaid, usePickClass, type UiComposerControlProps } from '@openagt/sessions/parts'
-import type { StartFrom, SessionRepo } from '@openagt/git-branches'
+import type { StartFrom } from '@openagt/git-branches'
 import { server, type StartPlaces } from './calls.js'
 import { reposIn, withRepos } from './ReposControl.js'
 import { folderName } from '@openagt/git-branches/browser'

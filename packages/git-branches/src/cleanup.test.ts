@@ -1,12 +1,13 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
+import { worktreePath } from '@openagt/sessions/folder'
 import { test } from 'node:test'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { mkdir, mkdtemp, readFile, readlink, realpath, rm, stat, writeFile } from 'node:fs/promises'
 import { nodeGitRunner } from '@openagt/git'
 import { cleanupCheckouts } from './cleanup.js'
-import { runCli, worktreePath } from './index.js'
+import { runCli } from './index.js'
 
 // A project removed with its files (`cleanup.ts`), on a real repository with a
 // real remote: the tool's own checkouts, directory and rules go; work, branches, the remote and

@@ -2,7 +2,7 @@ import { PROFILES } from '../profiles-setting.js'
 import type { RunOptions } from '../run-options.js'
 import { profileOptions } from '../profile-options.js'
 import type { Settings } from '@openagt/plugins'
-import type { WorksIn } from '@openagt/git-branches'
+import type { WorksIn } from '../folder/branches-options.js'
 import type { RpcHost } from '@openagt/ui/rpc'
 import { takesBranch, type PublishPick } from './publish-levels.js'
 

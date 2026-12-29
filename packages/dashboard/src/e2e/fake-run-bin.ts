@@ -42,6 +42,7 @@
 //             and answers in the comment's thread, with the real designs command. Asked for
 //             another try at it ("Rethink this"), it does the same in another colour.
 import { existsSync } from 'node:fs'
+import { AGENT_ID_ENV, agentBranchName, isInFolder, leaveFolder, openInFolder, openScratch, worktreePath } from '@openagt/sessions/folder'
 import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import { hostname, tmpdir } from 'node:os'
 import { execFile, spawn } from 'node:child_process'
@@ -51,7 +52,7 @@ import { crc32, deflateSync } from 'node:zlib'
 import { BACKGROUND_WAITS, Told, acquireRunLock, releaseRunLock, workedIn, listenForPause, parkForRestart, pausable, addedLine, findRun, readDiary, writeRun, NAME_FILE_ENV, givenName, parseRunCard, type AnyDiaryLine, type RunCard } from '@openagt/sessions'
 import { isPublish, type Publish } from '@openagt/sessions'
 import { FakeDriver, loadedEvents, isPidAlive, appendInbox, attachments, readInbox, logDiaryFile, startEvent, type PromptExtras, type DriverEvent, type LogEndStatus, type Question, type SessionLog, continuationPrompt, FOR_RESTART } from '@openagt/agent-driver'
-import { AGENT_ID_ENV, agentBranchName, attachCheckout, createCheckout, isInFolder, leaveFolder, openInFolder, openScratch, reclaimWorktree, worktreePath } from '@openagt/git-branches'
+import { attachCheckout, createCheckout, reclaimWorktree } from '@openagt/git-branches'
 import { nodeGitRunner, worktreeBranch } from '@openagt/git'
 import { OPENAGENT_DIR } from '@openagt/plugins'
 import { sessionsHome } from '@openagt/local-data'

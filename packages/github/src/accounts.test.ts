@@ -9,7 +9,7 @@ import type { GhRunner } from './gh.js'
 import { VERIFIED_MS, accountLogins, ghState, hasWorkflowScope, isAccountDir, keepVerified, loginUnderWay, runEnv, runsAccount, settleAdded, startLogin, stopLogin, verifiedToken } from './accounts.js'
 import { jobState, startJob } from './job.js'
 import { gitDirsOf } from './in-run.js'
-import { sessionFolder } from '@openagt/git-branches'
+import { sessionFolder } from '@openagt/sessions/folder'
 import { sessionsHome } from '@openagt/local-data'
 import { runCli, type CliDeps } from './cli.js'
 

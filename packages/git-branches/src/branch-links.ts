@@ -1,8 +1,7 @@
 import { lstat, mkdir, readdir, readlink, symlink, unlink } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { nodeGitRunner, type GitRunner, worktreeBranch } from '@openagt/git'
-import { BRANCHES_DIR, isAgentBranch } from './branch-names.js'
-import { worktreeDirEntries, type WorktreeDirEntry } from './worktree.js'
+import { BRANCHES_DIR, isAgentBranch, worktreeDirEntries, type WorktreeDirEntry } from '@openagt/sessions/folder'
 
 // The branches view (#1580): every checkout under `.branches/` is a directory named as the branch
 // it was created on (`agent-<id>`), and this pass keeps the *current* names reachable beside them —

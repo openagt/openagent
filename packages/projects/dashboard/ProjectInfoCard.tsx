@@ -23,7 +23,7 @@ import {
   type UiCardProps,
 } from '@openagt/ui/module'
 import type { ReadDescription } from '../src/about.js'
-import type { Checkouts } from '@openagt/git-branches'
+import type { Checkouts } from '@openagt/sessions/folder'
 import { readAbout, readCheckouts, readIdentityRights } from './calls.js'
 
 // The Overview's Projects card (#2536, Rom: "I don't know what `ticket-platform` is"): what each

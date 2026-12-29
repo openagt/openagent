@@ -1,49 +1,17 @@
-export {
-  AGENT_BRANCH_PREFIX,
-  isSafeAgentId,
-  agentBranchName,
-  agentIdFromWorktreeDir,
-  isAgentBranch,
-  sessionNameOf,
-} from './branch-names.js'
-export {
-  worktreePath,
-  leaveOut,
-  type LeaveOut,
-  addWorktree,
-  attachWorktree,
-  listWorktrees,
-  removeWorktree,
-  pruneWorktrees,
-  worktreeSize,
-  branchPushed,
-  deleteBranch,
-  worktreeClean,
-  repoHasRemote,
-  worktreeDirEntries,
-  type SizeRunner,
-  type WorktreeInfo,
-  type AddWorktreeOptions,
-  type AddedWorktree,
-  type WorktreeDirEntry,
-  type DirReader,
-} from './worktree.js'
+export { sessionNameOf } from './branch-names.js'
+export { leaveOut, type LeaveOut, addWorktree, attachWorktree, listWorktrees, removeWorktree, pruneWorktrees, worktreeSize, branchPushed, deleteBranch, worktreeClean, repoHasRemote, type SizeRunner, type WorktreeInfo, type AddWorktreeOptions, type AddedWorktree } from './worktree.js'
 export { linkDependencies, findDependencyDirs, nodeLinkFs, type LinkFs } from './worktree-deps.js'
 export { reconcileBranchLinks, type LinksFs, type BranchLinksDeps } from './branch-links.js'
 export { reclaimWorktree, discardWorktree, type ReclaimOptions, type ReclaimOutcome, type ReclaimRefusal } from './reclaim.js'
-export { projectRoot } from './worktree.js'
 export { nameBranch, isSessionName, type NameBranchOutcome, type NameBranchRefusal } from './name.js'
-export { isInFolder, dropInFolder, workingInFolder, openInFolder, leaveFolder, changedInFolder } from './in-folder.js'
-export { checkoutsOf, type Checkouts } from './checkouts-size.js'
-export { makeCheckout, copyRepos, copiesLine, projectsToAdd, readBranch, reclaim } from './in-run.js'
 export { createCheckout, attachCheckout, relinkCheckout, type CheckoutSkills } from './checkout.js'
 export { localBranches, markRunBranch, runBranches } from './run-branch.js'
 export { cleanupCheckouts, liftSkillRules, type CheckoutsCleanup } from './cleanup.js'
 export { checkoutDir, reclaimAgent, reclaimRefusalLine } from './agent-checkout.js'
 export { pushCheckout, pushBranchByName, FORK_NEEDS_WORKFLOW_SCOPE, type PushOutcome, type PushRefusal } from './push.js'
 export { mergeLatest, latestRefusalLine, type LatestOutcome } from './latest.js'
-export { addSessionRepos, checkedRepos, copiedFrom, copyStart, foundCopies, moreRepos, openSessionFolder, sessionRepos, SESSION_FOLDER_STAYS } from './session-folder.js'
-export { folderName, isCopyName, nameRepos, SCRATCH_DIR, type SessionRepo } from './repo-names.js'
+export { addSessionRepos, checkedRepos, copiedFrom, copyStart, foundCopies, moreRepos, openSessionFolder, sessionRepos } from './session-folder.js'
+export { folderName, isCopyName, nameRepos } from './repo-names.js'
 export { mergeBranch, type MergeOutcome, type MergeRefusal } from './merge.js'
 export { bringBranch, type BringOutcome, type BringRefusal } from './bring.js'
 export { checkoutStamp, readBranchStates, forgetAddressTips, parseCommits, parseNumstat, type BranchState, type BranchCommit, type BranchFile } from './branch-state.js'
@@ -56,10 +24,6 @@ export { changedNothing, readHandoff, readFolderHandoff, workAt, reposOfCopies, 
 export { originGit, type ReachRemote } from './origin-git.js'
 export { followMerge, originMainRefreshing, readFolderBehind, syncProjectFolder, updateFolder } from './folder-behind.js'
 export { bringRefusalLine, forkBehindLine, mergeRefusalLine, pushRefusalLine } from './cli.js'
-export { listSessionFolders, runsRootOf, sessionFolder } from './sessions.js'
-export { BRANCHES_DIR } from './branch-names.js'
-export { addProject, COPY_READY_ENV, PROJECTS_ENV, projectsLine, projectsOf, SESSION_ENV, type AddOutcome, type SessionProject } from './add.js'
-export { diskKiB, dropLeftScratches, dropScratch, leftScratches, openScratch, readScratch, scratchFolder, scratchInUse, SCRATCH_GOES, SCRATCH_LISTED, type DiskUse, type Scratch, type ScratchDrop, type ScratchUse } from './scratch.js'
-export { AGENT_ID_ENV } from './agent-id.js'
+export { addProject, COPY_READY_ENV, PROJECTS_ENV, projectsLine, projectsOf, SESSION_ENV, type AddOutcome } from './add.js'
+export { projectsToAdd } from './in-run.js'
 export { START_FROM, type StartFrom } from './start-from.js'
-export { worksInFolder, type GitBranchesFacts, type GitBranchesOptions, type WorksIn } from './run-options.js'

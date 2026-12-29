@@ -1,5 +1,5 @@
 import { nodeGitRunner, type GitRunner, parsePorcelain } from '@openagt/git'
-import { isAgentBranch } from './branch-names.js'
+import { isAgentBranch } from '@openagt/sessions/folder'
 import { commitOf, detectBase, soft } from './branch-state.js'
 import { checkoutsByBranch, repoHasRemote } from './worktree.js'
 

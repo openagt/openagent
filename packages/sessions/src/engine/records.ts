@@ -7,7 +7,7 @@ import { MODULE_NAME, type Settings, PROJECTS } from '@openagt/plugins'
 import { teamCallerOf, type TeamCaller } from '@openagt/team'
 import type { InstalledSkillsPick, ProjectSkillsPick } from './profile.js'
 import { isPublish, type Publish } from '../on-git-host.js'
-import type { SessionProject, SessionRepo } from '@openagt/git-branches'
+import type { SessionProject, SessionRepo } from '../folder/branches-options.js'
 import { deleteRun, writeRun, type RecordDeps } from '../record-store.js'
 import { byOf } from '../by.js'
 import type { AnyDiaryLine, RunCard } from '../record.js'
@@ -244,9 +244,9 @@ export function markOptions(mark: Lasting): RunOptions {
 }
 
 /** What the reclaim of a run's checkout is told: the commit its branch was made at, when its mark names one. */
-export function startOf(card: RunCard): { from?: string } {
-  const from = runnerMark(card)?.baseCommit
-  return from !== undefined ? { from } : {}
+export function startOf(card: RunCard): { baseCommit?: string } {
+  const baseCommit = runnerMark(card)?.baseCommit
+  return baseCommit !== undefined ? { baseCommit } : {}
 }
 
 /**

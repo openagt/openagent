@@ -1,8 +1,10 @@
 import { readFile, stat } from 'node:fs/promises'
+import { worktreeDirEntries, worktreePath } from '../folder/own-folder.js'
+import { listSessionFolders, SESSION_FOLDER_STAYS, sessionFolder } from '../folder/session-folders.js'
+import { dropInFolder, isInFolder } from '../folder/in-folder.js'
 import { uptime } from 'node:os'
-import { dropInFolder, isInFolder, listSessionFolders, sessionFolder, agentBranchName, reclaimWorktree, SESSION_FOLDER_STAYS, worktreeDirEntries, worktreePath } from '@openagt/git-branches'
+import { folderPart } from './folder-part.js'
 import { sessionsHomeOf } from '@openagt/local-data'
-import { nodeGitRunner, type GitRunner } from '@openagt/git'
 import type { PackagePlugins } from '@openagt/plugins'
 import { listRuns, type RecordDeps } from '../record-store.js'
 import type { AnyDiaryLine, RunCard } from '../record.js'
@@ -46,7 +48,6 @@ export interface SweepDeps {
   host: string
   isAlive: (pid: number) => boolean
   now?: () => Date
-  git?: GitRunner
   logs?: RecordDeps
   log?: (line: string) => void
   /** When this machine booted ({@link machineBooted}): none known when absent, and a run whose process died failed. */
@@ -63,7 +64,6 @@ export interface SweepResult {
 }
 
 export async function sweep(repo: string, deps: SweepDeps): Promise<SweepResult> {
-  const git = deps.git ?? nodeGitRunner()
   const now = deps.now ?? (() => new Date())
   const logs = deps.logs ?? {}
   const result: SweepResult = { recorded: [], reclaimed: [], kept: [] }
@@ -123,16 +123,19 @@ export async function sweep(repo: string, deps: SweepDeps): Promise<SweepResult>
       continue
     }
     const pr = card.pr
-    const reclaimed = await reclaimWorktree(repo, entry.path, {
-      birthBranch: agentBranchName(entry.agentId),
+    const reclaimed = (await folderPart(deps.plugins)?.release({
+      id: entry.agentId,
+      project: { dir: repo },
+      checkout: entry.path,
       ...startOf(card),
+      keepEmpty: endedLately(card, now()),
       // The record's request is its branch's: a checkout left on another branch has none to ask about.
-      keepWork: { empty: endedLately(card, now()), merged: async (branch, tip) => pr !== undefined && branch === card.branch && askedNow(repo, card.id, now()) && requestMerged(deps.plugins, repo, branch, pr.number, tip) },
-      git,
-    })
-    if (reclaimed.ok) {
+      merged: async (branch, tip) => pr !== undefined && branch === card.branch && askedNow(repo, card.id, now()) && requestMerged(deps.plugins, repo, branch, pr.number, tip),
+      copies: false,
+    })) ?? { reclaimed: false, reason: 'the module git-branches, which made its checkout, is not here' }
+    if (reclaimed.reclaimed) {
       result.reclaimed.push(card.id)
-      await recordBranchGone(repo, card, diary, reclaimed.branchesDeleted, logs)
+      await recordBranchGone(repo, card, diary, reclaimed.deleted, logs)
     } else result.kept.push({ id: card.id, reason: reclaimed.reason })
   }
 

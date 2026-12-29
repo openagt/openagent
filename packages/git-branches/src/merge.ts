@@ -1,7 +1,6 @@
 import { gitReason, nodeGitRunner, type GitRunner, currentBranch } from '@openagt/git'
-import { isAgentBranch } from './branch-names.js'
+import { isAgentBranch, workingInFolder } from '@openagt/sessions/folder'
 import { checkoutOn, worktreeClean } from './worktree.js'
-import { workingInFolder } from './in-folder.js'
 
 /**
  * Merging a finished agent's branch into the project's default branch, on this machine: how the

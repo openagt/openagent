@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
+import { readScratch, SCRATCH_DIR, scratchFolder, type Scratch } from '@openagt/sessions/folder'
 import { basename, join } from 'node:path'
-import { readScratch, SCRATCH_DIR, scratchFolder, sessionCopies, type Scratch } from '@openagt/git-branches'
+import { sessionCopies } from '@openagt/git-branches'
 import { sessionsHome } from '@openagt/local-data'
 import { read, type RpcHost } from '@openagt/ui/rpc'
 import { listFiles } from './list.js'

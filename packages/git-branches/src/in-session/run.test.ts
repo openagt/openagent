@@ -1,23 +1,15 @@
 import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
-import { fakePlugins } from '@openagt/plugins/testing'
+import { withCheckouts, sweptWhenKeptOut, testRun } from './support.js'
 import { test } from 'node:test'
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { AgentExitError, FakeDriver, type FakeDriverSession, type Driver } from '@openagt/agent-driver'
-import { findRun } from '../record-store.js'
-import { worktreePath } from '@openagt/git-branches'
-import type { SessionPlugin } from '../plugin.js'
+import { findRun, readLiveCard, lockHolder, runCommand, markerCard, writeMarker, sweep, NAME_FILE_ENV, git, readUntimedDiary, removeRepo, testRepo, NOW, fakeGitHost, wrap, QUESTION, committingDriver } from '@openagt/sessions/testing/run'
+import { worktreePath } from '@openagt/sessions/folder'
+import type { SessionPlugin } from '@openagt/sessions/plugin'
 import type { ModuleDefinition } from '@openagt/plugins'
-import { readLiveCard } from './live-card.js'
-import { lockHolder } from './run-lock.js'
-import { runCommand } from './run.js'
-import { markerCard, writeMarker } from './records.js'
-import { sweep } from './sweep.js'
-import { NAME_FILE_ENV } from './title.js'
-import { git, readUntimedDiary, removeRepo, testRepo } from './test-repo.js'
-import { NOW, fakeGitHost, wrap, QUESTION, committingDriver, sweptWhenKeptOut, testRun } from './run-test-support.js'
 
 
 // One run end to end on a real repository, with the agent faked: the marker, the checkout, the
@@ -509,7 +501,7 @@ test("a run holds its lock while the agent works: a sweep of this machine leaves
           // this machine, a scheduler's tick, finds the run held and touches nothing.
           await fake.log?.settled()
           seen.holder = await lockHolder(repo, id, isAlive)
-          seen.swept = await sweep(repo, { plugins: fakePlugins(), host: 'this-box', isAlive, now: () => NOW })
+          seen.swept = await sweep(repo, { plugins: withCheckouts(), host: 'this-box', isAlive, now: () => NOW })
           seen.card = (await readLiveCard(opts.cwd, id))?.status
           seen.checkout = await stat(opts.cwd).then(s => s.isDirectory(), () => false)
         })

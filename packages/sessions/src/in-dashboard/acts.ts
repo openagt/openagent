@@ -1,7 +1,7 @@
 import { hostname } from 'node:os'
 import { type InboxLine } from '@openagt/agent-driver'
 import { personOf } from '@openagt/team'
-import { worksInFolder } from '@openagt/git-branches'
+import { worksInFolder } from '../folder/branches-options.js'
 import { startedElsewhere, type LocalSessions, type RunRef } from '../engine/host.js'
 import { byField } from '../by.js'
 import type { RunOptions } from '../run-options.js'

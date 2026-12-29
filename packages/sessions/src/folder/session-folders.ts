@@ -5,7 +5,7 @@ import { checkoutRoot, nodeGitRunner, type GitRunner } from '@openagt/git'
 
 // Sessions with no project. A session that is not tied to a project works in a folder of its own,
 // `<sessions home>/<id>/` (`@openagt/local-data`'s `sessionsHome`), which holds
-// copies of the repos it picked (`session-folder.ts`), and its record is kept in the personal
+// copies of the repos it picked, and its record is kept in the personal
 // folder's `sessions/` directory (`@openagt/local-data`), which has the shape a
 // project's data directory has.
 
@@ -13,6 +13,9 @@ import { checkoutRoot, nodeGitRunner, type GitRunner } from '@openagt/git'
 export function sessionFolder(home: string, id: string): string {
   return join(home, id)
 }
+
+/** Why a session with no project keeps where it worked, whatever its end: the folder holds what the agent made, and a resumed session goes on in it. */
+export const SESSION_FOLDER_STAYS = 'a session folder stays'
 
 /** The folder whose runs a command started in `cwd` is about: the sessions home when `cwd` is in it, else the root of the git checkout `cwd` is in. Throws git's error outside both. */
 export async function runsRootOf(cwd: string, git: GitRunner = nodeGitRunner()): Promise<string> {

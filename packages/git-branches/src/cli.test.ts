@@ -1,12 +1,13 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
+import { worktreePath } from '@openagt/sessions/folder'
 import { test } from 'node:test'
 import { execFile } from 'node:child_process'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { lstat, mkdir, mkdtemp, readFile, readlink, realpath, rm, stat, writeFile } from 'node:fs/promises'
 import { nodeGitRunner } from '@openagt/git'
-import { CLI_BIN_DIR, pushRefusalLine, reconcileBranchLinks, runBranches, runCli, worktreePath } from './index.js'
+import { CLI_BIN_DIR, pushRefusalLine, reconcileBranchLinks, runBranches, runCli } from './index.js'
 
 // #1725: the command line is the package's functions for an agent in a shell, so every command
 // is checked against real git the way the functions are — and the contract on top of them: JSON

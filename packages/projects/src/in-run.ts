@@ -1,5 +1,6 @@
 import { stat } from 'node:fs/promises'
-import { folderName, type SessionProject } from '@openagt/git-branches'
+import type { SessionProject } from '@openagt/sessions/folder'
+import { basename } from 'node:path'
 import { projectLabels, PROJECTS, type ProjectRef, type Settings } from '@openagt/plugins'
 import { nodeGitRunner, projectNameOf, repositoryAddress, type GitRunner } from '@openagt/git'
 
@@ -27,7 +28,7 @@ export async function listedProjects(settings: Pick<Settings, 'get'>): Promise<S
       id,
       path,
       label,
-      name: await projectNameOf(path).catch(() => folderName(path)),
+      name: await projectNameOf(path).catch(() => basename(path)),
       remote: await repositoryAddress(path).catch(() => undefined),
       here: await stat(path).then(s => s.isDirectory(), () => false),
     })),

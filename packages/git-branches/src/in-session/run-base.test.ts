@@ -1,15 +1,12 @@
 import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
+import { testRun } from './support.js'
 import { test } from 'node:test'
 import { writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { publishedBase } from '@openagt/git'
 import { FakeDriver, type Driver, type DriverSession, type DriverStartOptions } from '@openagt/agent-driver'
-import { findRun } from '../record-store.js'
-import { resumeRun, runCommand } from './run.js'
-import { runnerMark } from './records.js'
-import { git, removeRepo, testRepo } from './test-repo.js'
-import { NOW, testRun } from './run-test-support.js'
+import { findRun, resumeRun, runCommand, runnerMark, git, removeRepo, testRepo, NOW } from '@openagt/sessions/testing/run'
 
 // A run told to start from a branch as origin has it, end to end on a real repository and a real
 // bare origin, with the agent faked. Its own file: `run.test.ts` is at the runner's time limit.

@@ -1,7 +1,7 @@
-import { moreRepos, type SessionProject, type SessionRepo } from '@openagt/git-branches'
+import type { SessionProject, SessionRepo } from '../folder/branches-options.js'
 import { projectId, type Plugins, type ProjectRef } from '@openagt/plugins'
 import { projectNameOf, repositoryAddress, errorMessage, type GitRunner } from '@openagt/git'
-import { sessionsHome, sessionsHomeOf } from '@openagt/local-data'
+import { sessionsHomeOf } from '@openagt/local-data'
 import type { ContextPick, RunOptions } from '../run-options.js'
 import type { RunFacts } from '../run-summary.js'
 import { type TeamCaller, personOf } from '@openagt/team'
@@ -11,6 +11,7 @@ import { appendInbox, attachments, attachmentsOf, promptLines, takeInbox, contin
 import { byField, byOf, type By } from '../by.js'
 import { runIdFrom, type RunCard, type CardStatus } from '../record.js'
 import { givenAccount, givenAgent, givenContext, givenRepos, type AgentPick } from './given.js'
+import { folderPart, folderPartFor } from './folder-part.js'
 import { runProcess, type Leg, type RunDeps } from './leg.js'
 import { runPipeline } from './pipeline.js'
 import { stepsOf } from './steps.js'
@@ -24,7 +25,7 @@ import { detailOf, effortOf, modelOf } from './session.js'
 import { parkForRestart, pausable } from './restart.js'
 
 /**
- * One run (#1774): one list of steps (`steps.ts`): the checkout from git-branches, the
+ * One run (#1774): one list of steps (`steps.ts`): the place it works in, the
  * agent's session with the prompt once and the agent's own loop to the end (`session.ts`), then
  * where the work went read back, the record saved and the checkout reclaimed. The plugins on for
  * the run have steps of their own in it (`SessionPlugin`): its skills linked, ask's question, the person told at its end. A
@@ -56,8 +57,8 @@ import { parkForRestart, pausable } from './restart.js'
  * life.
  *
  * A run started in the sessions home has no project: it works in a folder of its own there
- * (`session-folder.ts`), with no branch, no pull request and nothing to reclaim, and its record is
- * kept with the other sessions' (git-branches' session folders).
+ * (`../folder/session-folders.ts`), with no branch, no pull request and nothing to reclaim, and its record is
+ * kept with the other sessions'.
  */
 
 /**
@@ -173,7 +174,9 @@ export async function runCommand(repo: string, opts: RunCommandOptions): Promise
   const startedAt = opts.startedAt ?? here.clock()
   const id = opts.id ?? runIdFrom(startedAt)
   // The context it starts with is kept whatever was picked: a record with none is a run from before sessions were capped.
-  const lasts = lasting(opts)
+  // With no module that makes checkouts, it works in the project's own folder, where nothing goes past a commit.
+  const checkouts = folderPart(opts.plugins) !== undefined || (await sessionsHomeOf(repo)) !== undefined
+  const lasts = lasting(checkouts ? opts : { ...opts, inFolder: true, ...(opts.publish !== undefined ? { publish: 'commit' } : {}) })
   const mark: RunnerMark = { host: here.host, pid: here.pid, ...lasts, context: startingContext(lasts.context) }
 
   return withRunLock(repo, id, here, async () => {
@@ -354,8 +357,8 @@ export async function resumeRun(repo: string, opts: ResumeOptions): Promise<RunR
     // The level its record names, or the one this resume gives it from here on.
     const { publish: recorded, repos: had, ...lasts } = lasting(previous)
     const publish = opts.publish === undefined ? recorded : (opts.publish ?? undefined)
-    // The repos the message gives the session join the ones it has: git-branches copies them as the leg starts, and tells the agent where.
-    const given = opts.repos !== undefined && opts.repos.length > 0 ? await moreRepos(sessionsHome(), opts.id, had ?? [], opts.repos, here.git) : []
+    // The repos the message gives the session join the ones it has: they are copied as the leg starts, and the agent is told where.
+    const given = opts.repos !== undefined && opts.repos.length > 0 ? await folderPartFor(opts.plugins, 'The message gives the session repos').nameRepos(opts.repos, { id: opts.id, repos: had ?? [] }) : []
     const repos = [...(had ?? []), ...given]
     // The person's role as it stands now, and the Context the message gives the session from here on, each over the one its record keeps.
     // The model and the effort it goes on with: the ones its record says it ran on. The ones this resume picks are its first prompt's, taken

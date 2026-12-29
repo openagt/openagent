@@ -8,11 +8,10 @@ import { join } from 'node:path'
 import { nodeGitRunner } from '@openagt/git'
 import type { ProjectRef } from '@openagt/plugins'
 import { memorySettings } from '@openagt/plugins/testing'
-import { copiesLine, copyRepos, makeCheckout, projectsToAdd, readBranch, reclaim } from './in-run.js'
-import { dropLeftScratches, openScratch } from './scratch.js'
-import { SESSION_FOLDER_STAYS } from './session-folder.js'
+import { copiesLine, copyRepos, makeCheckout, projectsToAdd } from './in-run.js'
+import { makePlace, readBranch, reclaim } from './in-session/support.js'
+import { dropLeftScratches, openScratch, worktreePath, SESSION_FOLDER_STAYS } from '@openagt/sessions/folder'
 import { PROJECTS_ENV, projectsLine, SESSION_ENV } from './add.js'
-import { worktreePath } from './worktree.js'
 
 // git-branches' part of a run, on a real repository: what one step answers, the next is given, as
 // sessions does.
@@ -90,7 +89,7 @@ test('a run with no project works in a folder of its own, which stays; a run who
   process.env.XDG_CONFIG_HOME = home
   try {
     const workspace = join(home, 'openagent-sessions', 'run4')
-    assert.deepEqual(await makeCheckout({ id: 'run4', settings }, git), { workspace }, 'a folder with no branch')
+    assert.deepEqual(await makePlace({ id: 'run4', settings }, git), { workspace }, 'a folder with no branch')
     assert.deepEqual(await reclaim({ id: 'run4', workspace }, git), { reclaimed: false, reason: SESSION_FOLDER_STAYS })
     assert.deepEqual(await reclaim({ id: 'run5' }, git), { reclaimed: false, reason: 'no checkout' })
   } finally {
@@ -230,7 +229,7 @@ test('the repos a run is given are checked before anything is made: a name that 
   try {
     await mkdir(join(other.dir, 'src'))
     const refused = async (repos: { name: string; from: string }[], reason: RegExp) => {
-      await assert.rejects(makeCheckout({ id: 'run9', options: { repos }, settings }, git), reason)
+      await assert.rejects(makePlace({ id: 'run9', options: { repos }, settings }, git), reason)
       assert.equal(await exists(join(home, 'openagent-sessions', 'run9')), false, 'no folder was made')
     }
     await refused([{ name: '../escape', from: other.dir }], /not a name for a copy of a repo: \.\.\/escape/)

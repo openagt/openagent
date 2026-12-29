@@ -1,7 +1,8 @@
 import '../../../scripts/only-by-test-node.mjs'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { agentBranchName, isAgentBranch, isSafeAgentId, sessionNameOf } from './branch-names.js'
+import { agentBranchName, isAgentBranch, isSafeAgentId } from '@openagt/sessions/folder'
+import { sessionNameOf } from './branch-names.js'
 
 test('sessionNameOf reads the session name off a renamed agent branch (#1725)', () => {
   assert.equal(sessionNameOf('agent-add-comments', 'r1'), 'add-comments')

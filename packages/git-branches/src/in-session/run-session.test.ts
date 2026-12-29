@@ -1,26 +1,19 @@
 import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
-import { fakePlugins } from '@openagt/plugins/testing'
+import { worktreePath, sessionFolder, SESSION_FOLDER_STAYS } from '@openagt/sessions/folder'
+import { findRun, readDiary, inboxPath, readLiveCard, resumeRun, runCommand, addedLine, PUBLISH_LINES, markerCard, runnerMark, writeMarker, sweep, runCli, resumeArgs, runArgs, linking, wrap, git, removeRepo, testRepo } from '@openagt/sessions/testing/run'
+import { withCheckouts, testRun } from './support.js'
 import { after, afterEach, test } from 'node:test'
 import { lstat, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { existsSync, mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { FakeDriver, appendInbox, type Driver } from '@openagt/agent-driver'
-import { findRun, readDiary } from '../record-store.js'
-import { defineModule } from '@openagt/plugins'
+import { copiesLine } from '../in-run.js'
+import { defineModule, DISTRIBUTION_ENV } from '@openagt/plugins'
 import { sessionsHome, dataDir, SESSIONS } from '@openagt/local-data'
-import { copiesLine, addSessionRepos, sessionFolder, SESSION_FOLDER_STAYS, sessionRepos, worktreePath } from '@openagt/git-branches'
-import { inboxPath, readLiveCard } from './live-card.js'
-import { resumeRun, runCommand } from './run.js'
-import { addedLine, PUBLISH_LINES } from './session.js'
-import { markerCard, runnerMark, writeMarker } from './records.js'
-import { sweep } from './sweep.js'
-import { runCli } from './cli.js'
-import { resumeArgs, runArgs } from './runner.js'
-import { linking, testRun, wrap } from './run-test-support.js'
-import type { SessionPlugin } from '../plugin.js'
-import { git, removeRepo, testRepo } from './test-repo.js'
+import { addSessionRepos, sessionRepos } from '../session-folder.js'
+import type { SessionPlugin } from '@openagt/sessions/plugin'
 
 // A session with no project: a run in the sessions home works in a folder of its own there, with
 // no git, and its record is kept with the other sessions' in the personal folder.
@@ -102,14 +95,14 @@ test('the sweep closes a session whose process died, and leaves its folder', asy
   const card = markerCard({ id: ID, startedAt: NOW.toISOString(), prompt: 'Read the news', driver: 'fake', mark: { host: 'this-box', pid: 999_999 } })
   await writeMarker(home, card)
   await writeFile(join(folder, '.openagent', `${ID}.json`), JSON.stringify({ ...card, status: 'running' }))
-  const swept = await sweep(home, { plugins: fakePlugins(), host: 'this-box', isAlive: () => false, now: () => NOW })
+  const swept = await sweep(home, { plugins: withCheckouts(), host: 'this-box', isAlive: () => false, now: () => NOW })
   assert.deepEqual(swept.recorded, [{ id: ID, status: 'failed' }])
   assert.deepEqual(swept.kept, [{ id: ID, reason: SESSION_FOLDER_STAYS }])
   assert.equal((await findRun(home, ID))?.status, 'failed')
   assert.equal((await readLiveCard(folder, ID))?.status, 'failed')
 
   // Swept again: the session's record says how it ended, so it is left alone.
-  assert.deepEqual(await sweep(home, { plugins: fakePlugins(), host: 'this-box', isAlive: () => false, now: () => NOW }), { recorded: [], reclaimed: [], kept: [] })
+  assert.deepEqual(await sweep(home, { plugins: withCheckouts(), host: 'this-box', isAlive: () => false, now: () => NOW }), { recorded: [], reclaimed: [], kept: [] })
 })
 
 test('a run in the sessions home takes no flag about a branch', async () => {
@@ -282,6 +275,8 @@ test('--repos is read one folder per line, and handed on to the run\'s process; 
   try {
     const out: string[] = []
     const err: string[] = []
+    await writeFile(join(home, 'distribution.mjs'), `import module from ${JSON.stringify(new URL('../module.js', import.meta.url).href)}\nexport default [{ module }]\n`)
+    process.env[DISTRIBUTION_ENV] = join(home, 'distribution.mjs')
     assert.equal(await runCli(['run', '--repos', home, 'Read'], { cwd: home, stdout: line => out.push(line), stderr: line => err.push(line) }), 1)
     assert.match(err.at(-1) ?? '', /is not a git repository/)
     assert.equal(JSON.parse(out[0]!).reason, 'not-a-repo')
@@ -303,6 +298,7 @@ test('--repos is read one folder per line, and handed on to the run\'s process; 
     assert.equal(await runCli(['run', '--projects', '[{"name":"shop"}]', 'Read'], { cwd: home, stdout: () => {}, stderr: line => err.push(line) }), 2)
     assert.match(err[0] ?? '', /--projects is a JSON list of projects/)
   } finally {
+    delete process.env[DISTRIBUTION_ENV]
     await removeRepo(repo)
   }
 })

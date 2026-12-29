@@ -5,9 +5,9 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { mkdir, mkdtemp, readdir, realpath, rm, writeFile } from 'node:fs/promises'
 import { nodeGitRunner } from '@openagt/git'
-import { BRANCHES_DIR } from './branch-names.js'
+import { BRANCHES_DIR, worktreePath, type WorktreeDirEntry } from '@openagt/sessions/folder'
 import { reconcileBranchLinks, type LinksFs } from './branch-links.js'
-import { addWorktree, worktreePath, type WorktreeDirEntry } from './index.js'
+import { addWorktree } from './index.js'
 
 const CWD = '/repo'
 const LINKS = join(CWD, BRANCHES_DIR)

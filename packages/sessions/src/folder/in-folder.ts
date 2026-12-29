@@ -2,9 +2,9 @@ import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { sessionsHome } from '@openagt/local-data'
 import { nodeGitRunner, excludeFromGit, type GitRunner, parsePorcelain } from '@openagt/git'
-import { BRANCHES_DIR, isSafeAgentId } from './branch-names.js'
+import { BRANCHES_DIR, isSafeAgentId } from './names.js'
 import { dropScratch } from './scratch.js'
-import { worktreeDirEntries, worktreePath } from './worktree.js'
+import { worktreeDirEntries, worktreePath } from './own-folder.js'
 
 // A run that works in the project's own folder (`GitBranchesOptions.worksIn`), as the person's own
 // coding agent started there would: on the branch the folder has out, beside their uncommitted

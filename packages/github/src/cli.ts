@@ -1,5 +1,6 @@
 import { Refused, UsageError, parseCommandArgs, runCommandLine, helpRows, helpText, type Command, type Failure } from '@openagt/command'
-import { followMerge, projectRoot, worktreePath } from '@openagt/git-branches'
+import { projectRoot, worktreePath } from '@openagt/sessions/folder'
+import { followMerge } from '@openagt/git-branches'
 import { loadHandedDown, projectId } from '@openagt/plugins'
 import { projectNameOf, repositoryAddress, errorMessage, nodeGitRunner, type GitRunner } from '@openagt/git'
 import { sessionsHomeOf } from '@openagt/local-data'

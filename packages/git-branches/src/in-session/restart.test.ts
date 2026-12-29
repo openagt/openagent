@@ -1,23 +1,13 @@
 import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
-import { fakePlugins } from '@openagt/plugins/testing'
+import { withCheckouts, testRun } from './support.js'
 import { existsSync } from 'node:fs'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { test } from 'node:test'
-import { worktreePath } from '@openagt/git-branches'
-import { restartedPrompt } from '../log/go-on.js'
+import { worktreePath } from '@openagt/sessions/folder'
+import { restartedPrompt, findRun, readDiary, inboxPath, recordRun, runnerMark, listenForPause, pausable, PAUSE_SIGNAL, resumePaused, waitingPath, resumeRun, runCommand, PAUSED_DETAIL, sweep, readUntimedDiary, removeRepo, testRepo, NOW } from '@openagt/sessions/testing/run'
 import { appendInbox, takeInbox, FakeDriver, FOR_RESTART, type Driver, type DriverSession, type DriverStartOptions, type InboxLine } from '@openagt/agent-driver'
-import { findRun, readDiary } from '../record-store.js'
-import { inboxPath } from './live-card.js'
-import { recordRun, runnerMark } from './records.js'
-import { listenForPause, pausable, PAUSE_SIGNAL, resumePaused } from './restart.js'
-import { waitingPath } from './run-lock.js'
-import { resumeRun, runCommand } from './run.js'
-import { PAUSED_DETAIL } from './session.js'
-import { sweep } from './sweep.js'
-import { readUntimedDiary, removeRepo, testRepo } from './test-repo.js'
-import { NOW, testRun } from './run-test-support.js'
 
 // A run paused for an OpenAgent restart (#2452), in this process, on a real repository with the
 // agent faked: recorded paused with its checkout and what it had not read, kept by the sweep, and
@@ -70,7 +60,7 @@ test('a pause stops the turn where it is: the run recorded paused, not stopped, 
     assert.deepEqual((await readUntimedDiary(repo, outcome.id)).at(-1), { kind: 'ended', status: 'paused', detail: PAUSED_DETAIL, by: { openagent: 'restart' } }, 'paused by OpenAgent, to start again')
 
     // The sweep finds it ended and keeps its checkout, as it keeps a waiting run's.
-    const swept = await sweep(repo, { plugins: fakePlugins(), host: runnerMark(card)!.host, isAlive: () => false, now: () => NOW })
+    const swept = await sweep(repo, { plugins: withCheckouts(), host: runnerMark(card)!.host, isAlive: () => false, now: () => NOW })
     assert.deepEqual(swept.kept, [{ id: outcome.id, reason: 'paused' }])
     assert.ok(existsSync(worktreePath(repo, outcome.id)))
 

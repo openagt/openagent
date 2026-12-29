@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ComponentType } from 'react'
-import type { WorksIn } from '@openagt/git-branches'
+import type { WorksIn } from '@openagt/sessions/folder'
 import type { RunOptions } from '../../src/run-options.js'
 import { useViewsAt, type ViewPlaces } from '@openagt/ui/module'
 import { ModuleSlot, SESSIONS_ID } from '@openagt/ui/module/sessions'

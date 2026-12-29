@@ -5,7 +5,7 @@ import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, test } from 'node:test'
-import { scratchFolder } from '@openagt/git-branches'
+import { scratchFolder } from '@openagt/sessions/folder'
 import { sessionsHome } from '@openagt/local-data'
 import type { RunSummary } from '@openagt/sessions'
 import type { RpcHost } from '@openagt/ui/rpc'

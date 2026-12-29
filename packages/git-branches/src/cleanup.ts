@@ -1,12 +1,10 @@
 import { lstat, readdir, readlink, rmdir } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
-import { BRANCHES_DIR, isAgentBranch } from './branch-names.js'
+import { BRANCHES_DIR, isAgentBranch, dropInFolder, worktreeDirEntries } from '@openagt/sessions/folder'
 import { nodeGitRunner, repositoryCheckouts, unexcludeFromGit, type GitRunner } from '@openagt/git'
 import { reclaimAgent, reclaimRefusalLine } from './agent-checkout.js'
-import { dropInFolder } from './in-folder.js'
 import { reconcileBranchLinks } from './branch-links.js'
 import { OWN_SKILL, skillLinkPaths, type SkillLink } from './skill-links.js'
-import { worktreeDirEntries } from './worktree.js'
 
 /**
  * What this tool left in a project, removed, for a person who takes the project off the list and

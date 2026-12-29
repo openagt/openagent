@@ -1,15 +1,16 @@
 import { mkdir, writeFile } from 'node:fs/promises'
+import { sessionFolder } from '../folder/session-folders.js'
 import { join } from 'node:path'
 import { findRun } from '../record-store.js'
 import { logDiaryFile, takeInbox } from '@openagt/agent-driver'
 import type { AnyDiaryLine, RunCard } from '../record.js'
-import { projectsOf, sessionFolder } from '@openagt/git-branches'
 import { errorMessage } from '@openagt/git'
 import { sessionsHome } from '@openagt/local-data'
 import type { ModuleDefinition } from '@openagt/plugins'
 import { checkoutOf } from './host.js'
 import type { EarlierLeg, Leg } from './leg.js'
-import { makePlace, readBranchBack, reclaimCheckout, tellCopies, tellProjects } from './package-steps.js'
+import { folderPart } from './folder-part.js'
+import { makePlace, reclaimCheckout } from './package-steps.js'
 import { hideLiveDir, inboxPath, liveDir, readLiveCard, readLiveDiary } from './live-card.js'
 import { agentAsked, forReaders, markerCard, recordBranchGone, recordRun, writeMarker } from './records.js'
 import { detailOf, effortOf, modelOf, sessionTurns } from './session.js'
@@ -17,7 +18,7 @@ import type { Step, Steps } from './pipeline.js'
 import type { RunContext, RunOutcome, SessionPlugin } from '../plugin.js'
 
 /** A plugin's functions that run in a session. */
-type SessionPart = Exclude<keyof SessionPlugin['sessions'], 'agents' | 'open' | 'requests' | 'projectCleaned'>
+type SessionPart = Exclude<keyof SessionPlugin['sessions'], 'agents' | 'open' | 'folder' | 'refuse' | 'requests' | 'projectCleaned'>
 
 /** When a plugin's functions run, as a failed session and the log say it. */
 const WHEN = { start: 'as the session starts', beforeFolder: 'before its folder is made', afterFolder: 'once its folder is made', beforeAgent: 'before the agent starts', afterAgent: 'after the agent', end: 'at the end of the session' } as const satisfies Record<SessionPart, string>
@@ -47,13 +48,10 @@ export function stepsOf(leg: Leg, on: readonly OnModule[]): Steps {
       ...plugins('beforeFolder'),
       { name: 'make the checkout', run: ctx => makePlace(ctx, git) },
       ...plugins('afterFolder'),
-      { name: 'tell the agent where its repos are', run: tellCopies },
-      { name: 'tell the agent its projects', run: tellProjects },
       ...plugins('beforeAgent'),
       { name: 'run the agent', run: ctx => runAgent(ctx, leg) },
     ],
     finish: [
-      { name: 'read the branch back', run: ctx => readBranchBack(ctx, git) },
       ...plugins('afterAgent'),
       { name: 'save the record', run: ctx => saveRecord(ctx, leg) },
       { name: 'reclaim the checkout', run: ctx => reclaimCheckout(ctx, git) },
@@ -131,8 +129,8 @@ async function runAgent(ctx: RunContext, leg: Leg): Promise<void> {
   await hideLiveDir(own).catch(() => {})
   // The copies of the run's repos, in its session folder: all it has to publish with no project, beside its checkout in one.
   const session = sessionFolder(sessionsHome(), ctx.id)
-  const copies = { folders: (leg.mark.repos ?? []).map(repo => join(session, repo.name)), alone: !ctx.project, bringsIn: projectsOf(ctx.env).length > 0 }
-  ctx.outcome = await sessionTurns(leg, { workspace, own }, dir, ctx.signal, ctx.env, ctx.asking, ctx.context, copies)
+  const copies = { folders: (leg.mark.repos ?? []).map(repo => join(session, repo.name)), alone: !ctx.project, bringsIn: folderPart(ctx.plugins) !== undefined && (ctx.options['git-branches']?.projects ?? ctx.projects).length > 0 }
+  ctx.outcome = await sessionTurns(leg, { workspace, own }, dir, ctx.signal, ctx.env, ctx.asking, ctx.context, copies, folderPart(ctx.plugins))
 }
 
 /**

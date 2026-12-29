@@ -2,8 +2,7 @@ import { defaultBranch } from './merge.js'
 import { basename } from 'node:path'
 import { sessionsHome } from '@openagt/local-data'
 import { nodeGitRunner, originDefaultBranch, type GitRunner, currentBranch, isWorktreeRoot } from '@openagt/git'
-import { AGENT_BRANCH_PREFIX, agentIdFromWorktreeDir, isAgentBranch } from './branch-names.js'
-import { dropScratch } from './scratch.js'
+import { AGENT_BRANCH_PREFIX, agentIdFromWorktreeDir, isAgentBranch, dropScratch } from '@openagt/sessions/folder'
 import { deleteBranch, pruneWorktrees, removeWorktree, worktreeClean } from './worktree.js'
 
 /**

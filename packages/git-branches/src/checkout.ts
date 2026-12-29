@@ -1,5 +1,5 @@
 import { nodeGitRunner, excludeFromGit, type GitRunner } from '@openagt/git'
-import { BRANCHES_DIR, agentBranchName } from './branch-names.js'
+import { BRANCHES_DIR, agentBranchName } from '@openagt/sessions/folder'
 import { addWorktree, attachWorktree, leaveOut, type AddedWorktree, type LeaveOut } from './worktree.js'
 import { linkDependencies } from './worktree-deps.js'
 import { reconcileBranchLinks } from './branch-links.js'

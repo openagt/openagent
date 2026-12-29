@@ -1,4 +1,6 @@
 import { AgentExitError, ConversationGoneError, appendInbox, attachments, attachmentsOf, promptLines, promptOf, takeInbox, type DriverModel, FOR_RESTART, type ToldPart, type DriverPromptOptions, type DriverSession, type DriverTurn, type InboxLine, type LogEndStatus, type PromptLine, type Question } from '@openagt/agent-driver'
+import type { SessionRepo } from '../folder/branches-options.js'
+import { sessionFolder } from '../folder/session-folders.js'
 import { byField, byOf, isOpenAgent, type By } from '../by.js'
 import { givenAccount, givenAgent, givenContext, givenRepos, pickedFrom, type AgentPick } from './given.js'
 import { waitingPath } from './run-lock.js'
@@ -7,9 +9,8 @@ import { join } from 'node:path'
 import { sessionsHome } from '@openagt/local-data'
 import type { ContextPick } from '../run-options.js'
 import { capWords, contextCapOf } from '../context-cap.js'
-import { copiesLine, addSessionRepos, agentBranchName, foundCopies, sessionFolder, type SessionRepo } from '@openagt/git-branches'
 import { errorMessage } from '@openagt/git'
-import type { RunAsking, RunOutcome } from '../plugin.js'
+import type { RunAsking, RunOutcome, SessionFolder } from '../plugin.js'
 import type { Leg } from './leg.js'
 import { inboxPath } from './live-card.js'
 import { publishChange } from './records.js'
@@ -202,9 +203,9 @@ function queued(line: PromptLine): Queued {
  * person, when it does. `given` is what the steps before had to tell the agent (`RunContext.context`),
  * handed over with the first prompt this process sends, after the text the run was given to attach:
  * each part the conversation was not told yet ({@link Told}). `copies` is the copies of repos the
- * run has, which its publish sentence names.
+ * run has, which its publish sentence names; `folder` what copies more while it goes on.
  */
-export async function sessionTurns(leg: Leg, { workspace, own }: { workspace: string; own: string }, dir: string, stopped: AbortSignal, env: Readonly<Record<string, string>>, asking?: RunAsking, given: readonly ToldPart[] = [], copies?: Copies): Promise<RunOutcome> {
+export async function sessionTurns(leg: Leg, { workspace, own }: { workspace: string; own: string }, dir: string, stopped: AbortSignal, env: Readonly<Record<string, string>>, asking?: RunAsking, given: readonly ToldPart[] = [], copies?: Copies, folder?: SessionFolder): Promise<RunOutcome> {
   const { id: _id, status: _status, endedAt: _endedAt, ...startCard } = leg.card
   const continued = leg.earlier !== undefined
   const resumeSessionId = leg.earlier?.sessionId
@@ -231,7 +232,7 @@ export async function sessionTurns(leg: Leg, { workspace, own }: { workspace: st
   }
   if (driverSession?.log) leg.live = driverSession.log
   const naming = nameSession(leg, driverSession, stopped)
-  const repos = runRepos(leg, driverSession, copies)
+  const repos = runRepos(leg, driverSession, copies, folder)
   const level = publishLevel(leg, driverSession, copies, repos, told)
   const context = sessionContext(leg, driverSession)
   const agent = sessionAgent(leg, driverSession)
@@ -632,7 +633,7 @@ interface RunRepos {
  * the record says so at once; its folder joins the copies the publish sentence names, and a resume
  * starts with it.
  */
-function runRepos(leg: Leg, session: DriverSession | undefined, copies: Copies | undefined): RunRepos {
+function runRepos(leg: Leg, session: DriverSession | undefined, copies: Copies | undefined, folder: SessionFolder | undefined): RunRepos {
   const home = sessionsHome()
   let looking = Promise.resolve()
   const keep = async (repos: SessionRepo[]): Promise<void> => {
@@ -645,9 +646,10 @@ function runRepos(leg: Leg, session: DriverSession | undefined, copies: Copies |
       const added = looking.then(async () => {
         try {
           const have = leg.mark.repos ?? []
-          const given = await addSessionRepos(home, leg.id, have, folders, leg.here.git)
+          if (folder === undefined) throw new Error('that takes the module git-branches, which this OpenAgent does not have')
+          const given = await folder.addRepos({ id: leg.id, repos: have }, folders)
           if (given.repos.length > have.length) await keep(given.repos)
-          return given.made.length > 0 ? copiesLine({ folder: given.path, branch: agentBranchName(leg.id), made: given.made }) : undefined
+          return given.tell
         } catch (err) {
           return `Context: ${folders.join(', ')} could not be copied into this session: ${errorMessage(err)}`
         }
@@ -657,7 +659,7 @@ function runRepos(leg: Leg, session: DriverSession | undefined, copies: Copies |
     },
     found,
     watch() {
-      // A copy appears in the folder whole, under its own name (`openSessionFolder`): a dot-name is one being made, or no copy.
+      // A copy appears in the folder whole, under its own name: a dot-name is one being made, or no copy.
       const watcher = (() => {
         try {
           return watch(sessionFolder(home, leg.id), (_event, name) => {
@@ -677,7 +679,7 @@ function runRepos(leg: Leg, session: DriverSession | undefined, copies: Copies |
   function found(): Promise<void> {
     looking = looking.then(async () => {
       const have = leg.mark.repos ?? []
-      const more = await foundCopies(home, leg.id, have, leg.here.git).catch(() => [])
+      const more = (await folder?.foundRepos({ id: leg.id, repos: have }).catch(() => [])) ?? []
       if (more.length > 0) await keep([...have, ...more])
     })
     return looking

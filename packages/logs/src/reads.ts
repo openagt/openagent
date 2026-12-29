@@ -1,6 +1,6 @@
 import { inRepo } from '@openagt/command'
 import { openData, dataScopeAt } from '@openagt/local-data'
-import { runsRootOf } from '@openagt/git-branches'
+import { runsRootOf } from '@openagt/sessions/folder'
 import type { GitRunner } from '@openagt/git'
 import { COPIES_DIR, RUNS_DIR, newestFirst, findEntry, readCard, runEntries, type ListedRun, type RecordsReader, type RunEntry } from '@openagt/sessions'
 import { peopleOf, readCommitLines, type PersonActivity } from './people.js'

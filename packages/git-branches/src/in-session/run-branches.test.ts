@@ -1,16 +1,12 @@
 import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
+import { sweptWhenKeptOut, testRun } from './support.js'
 import { test } from 'node:test'
 import { stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { FakeDriver, type Driver } from '@openagt/agent-driver'
-import { findRun, patchRun, readDiary } from '../record-store.js'
-import { worktreePath } from '@openagt/git-branches'
-import { resumeRun, runCommand } from './run.js'
-import { addedLine, earlierWorkLine, NO_LEVEL_LINE, PUBLISH_LINES } from './session.js'
-import { recordRun, runnerMark } from './records.js'
-import { git, removeRepo, testRepo } from './test-repo.js'
-import { NOW, wrap, QUESTION, sweptWhenKeptOut, ticking, testRun } from './run-test-support.js'
+import { findRun, patchRun, readDiary, resumeRun, runCommand, addedLine, earlierWorkLine, NO_LEVEL_LINE, PUBLISH_LINES, recordRun, runnerMark, git, removeRepo, testRepo, NOW, wrap, QUESTION, ticking } from '@openagt/sessions/testing/run'
+import { worktreePath } from '@openagt/sessions/folder'
 
 /** A run started an hour after a test's others: an id of its own. */
 const LATER = new Date(NOW.getTime() + 3_600_000)

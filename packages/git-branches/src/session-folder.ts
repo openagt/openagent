@@ -1,11 +1,8 @@
 import { mkdir, readdir, realpath, rename, rm, rmdir, stat } from 'node:fs/promises'
 import { isAbsolute, join, resolve } from 'node:path'
 import { checkoutRoot, nodeGitRunner, originDefaultBranch, originUrl, type GitRunner, isBranchName } from '@openagt/git'
-import { sessionFolder } from './sessions.js'
-import { agentBranchName } from './branch-names.js'
-import { isCopyName, nameRepos, type SessionRepo } from './repo-names.js'
-
-export type { SessionRepo } from './repo-names.js'
+import { sessionFolder, agentBranchName, type SessionRepo } from '@openagt/sessions/folder'
+import { isCopyName, nameRepos } from './repo-names.js'
 
 /**
  * The repos given to a session, each by a folder in it: the repo's own top folder, named as
@@ -101,9 +98,6 @@ export async function copyStart(repo: string, git: GitRunner = nodeGitRunner()):
 export async function copiedFrom(repo: string, git: GitRunner = nodeGitRunner()): Promise<string | undefined> {
   return (await git(['config', '--get', FROM_KEY], repo).catch(() => '')).trim() || undefined
 }
-
-/** Why a run with no project keeps where it worked, whatever its end: see {@link openSessionFolder}. */
-export const SESSION_FOLDER_STAYS = 'a session folder stays'
 
 /**
  * A session's own folder in the sessions home, made when it is not there yet: where a run with no

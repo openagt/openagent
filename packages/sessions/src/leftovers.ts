@@ -1,6 +1,6 @@
 import { readdir, readFile, readlink, stat } from 'node:fs/promises'
 import { join } from 'node:path'
-import { AGENT_ID_ENV } from '@openagt/git-branches'
+import { AGENT_ID_ENV } from './folder/agent-id.js'
 import { isRunId } from './record.js'
 
 /**

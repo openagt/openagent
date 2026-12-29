@@ -1,5 +1,5 @@
 import type { Question } from '@openagt/agent-driver'
-import type { GitBranchesFacts } from '@openagt/git-branches'
+import type { GitBranchesFacts } from './folder/branches-options.js'
 import type { CopyPullRequest, PullRequest } from './pull-request.js'
 import type { GitHostFacts } from './on-git-host.js'
 import type { RunOptions } from './run-options.js'

@@ -1,7 +1,8 @@
 import { resolve } from 'node:path'
+import { projectRoot } from '../folder/own-folder.js'
 import { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV } from './names.js'
 import { Refused, UsageError, inRepo, runCommandLine, helpRows, helpText, type Command } from '@openagt/command'
-import { projectRoot, sessionRepos } from '@openagt/git-branches'
+import { folderPartFor } from './folder-part.js'
 import { CALLER_ENV, callerFromEnv } from '@openagt/team'
 import { LEAST_CONTEXT_CAP } from '../run-options.js'
 import { sessionsHomeOf } from '@openagt/local-data'
@@ -122,12 +123,6 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
     // after a tab, the branch of its origin its copy starts from.
     const given = (values.repos ?? '').split('\n').map(line => line.split('\t').map(part => part.trim())).filter(([folder]) => folder)
     const bases = new Map(given.flatMap(([folder, base]) => (base ? [[resolve(folder!), base] as const] : [])))
-    const named = given.length > 0 ? await sessionRepos(given.map(([folder]) => folder!), git).catch((err: unknown) => {
-      const line = errorMessage(err)
-      throw new Refused({ ok: false, reason: 'not-a-repo', detail: line }, line)
-    }) : undefined
-    // Said with no folder, the session has none of the repos its profile gives it.
-    const repos = values.repos !== undefined ? (named ?? []).map(repo => (bases.has(repo.from) ? { ...repo, base: bases.get(repo.from)! } : repo)) : undefined
     // The account at the git host picked for this session, by whoever started the run: in the environment ({@link GIT_ACCOUNT_ENV}).
     const gitAccount = process.env[GIT_ACCOUNT_ENV]?.trim() || undefined
     if (gitAccount !== undefined && values.resume !== undefined) throw new UsageError(`${GIT_ACCOUNT_ENV} is for a new run: a run continues as the account its record names`)
@@ -143,6 +138,12 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
     if (picks.project !== undefined && noProject) throw new UsageError(`${PROJECT_SKILLS_ENV} is for a run in a project: a session with no project has no project skills`)
     const plugins = await handedDown()
     await knownAgent(plugins, driver)
+    const named = given.length > 0 ? await folderPartFor(plugins, 'The session is given repos (`--repos`)').nameRepos(given.map(([folder]) => folder!)).catch((err: unknown) => {
+      const line = errorMessage(err)
+      throw new Refused({ ok: false, reason: 'not-a-repo', detail: line }, line)
+    }) : undefined
+    // Said with no folder, the session has none of the repos its profile gives it.
+    const repos = values.repos !== undefined ? (named ?? []).map(repo => (bases.has(repo.from) ? { ...repo, base: bases.get(repo.from)! } : repo)) : undefined
     // A person's run is refused before it spends a checkout when its coding agent cannot start;
     // a scheduler asks the same before it marks, and a resumed run's agent already ran once here.
     if (values.resume === undefined && values.id === undefined) {

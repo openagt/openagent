@@ -8,7 +8,7 @@ import { nodeGitRunner } from '@openagt/git'
 import { memorySettings } from '@openagt/plugins/testing'
 import { makeCheckout } from './in-run.js'
 import { followMerge, originMainRefreshing, readFolderBehind, syncProjectFolder, updateFolder } from './folder-behind.js'
-import { leaveFolder, openInFolder } from './in-folder.js'
+import { leaveFolder, openInFolder } from '@openagt/sessions/folder'
 
 // A project's folder behind its remote (#2421), on real repositories: a remote, the project's
 // folder cloned from it, and another clone that pushes what "merged" since.

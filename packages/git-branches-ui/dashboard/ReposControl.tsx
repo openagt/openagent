@@ -25,7 +25,7 @@ import {
 import { SetupLoading, SetupRow, usePickClass, type UiComposerControlProps } from '@openagt/sessions/parts'
 import type { RunOptions } from '@openagt/sessions'
 import { folderName, nameRepos } from '@openagt/git-branches/browser'
-import type { SessionRepo } from '@openagt/git-branches'
+import type { SessionRepo } from '@openagt/sessions/folder'
 
 // The repos a session works with, a row of the box's menu (`composer.control` at `context`): each
 // copied into the session's folder, beside the run's checkout of its project or, with no project,

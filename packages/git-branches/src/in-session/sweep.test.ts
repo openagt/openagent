@@ -1,21 +1,13 @@
 import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
-import type { GitPlugin } from '@openagt/git/plugin'
-import { fakePlugins } from '@openagt/plugins/testing'
+import { worktreePath } from '@openagt/sessions/folder'
+import { withCheckouts } from './support.js'
 import { test } from 'node:test'
 import { appendFile, mkdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { findRun } from '../record-store.js'
+import { findRun, type RunCard, restartedPrompt, hideLiveDir, liveDir, readLiveCard, markerCard, writeMarker, acquireRunLock, runStderrPath, waitingPath, PAUSED_DETAIL, EMPTY_KEPT_MS, sweep, git, readUntimedDiary, removeRepo, testRepo } from '@openagt/sessions/testing/run'
 import { logCardFile, logDiaryFile, takeInbox } from '@openagt/agent-driver'
-import type { RunCard } from '../record.js'
-import { createCheckout, worktreePath } from '@openagt/git-branches'
-import { restartedPrompt } from '../log/go-on.js'
-import { hideLiveDir, liveDir, readLiveCard } from './live-card.js'
-import { markerCard, writeMarker } from './records.js'
-import { acquireRunLock, runStderrPath, waitingPath } from './run-lock.js'
-import { PAUSED_DETAIL } from './session.js'
-import { EMPTY_KEPT_MS, sweep } from './sweep.js'
-import { git, readUntimedDiary, removeRepo, testRepo } from './test-repo.js'
+import { createCheckout } from '../checkout.js'
 
 // The sweep on real checkouts: the live card and diary as agent-driver's log leaves them, and the
 // markers on the branch. The agent is never run.
@@ -59,10 +51,10 @@ test('a running checkout under a dead pid on this machine is ended, recorded fai
     await liveRun(repo, 'alive', 'this-box', 1)
     await hold(repo, 'alive', 1)
     await liveRun(repo, 'elsewhere', 'other-box', 999_999)
-    const result = await sweep(repo, { plugins: fakePlugins(), host: 'this-box', isAlive: pid => pid === 1, now: () => NOW })
+    const result = await sweep(repo, { plugins: withCheckouts(), host: 'this-box', isAlive: pid => pid === 1, now: () => NOW })
     assert.deepEqual(result.recorded, [{ id: 'dead', status: 'failed' }])
     assert.deepEqual(result.kept, [{ id: 'dead', reason: 'next-message' }], 'it committed nothing: a message goes on in its checkout')
-    assert.deepEqual((await sweep(repo, { plugins: fakePlugins(), host: 'this-box', isAlive: pid => pid === 1, now: () => new Date(KEPT_OUT.getTime() + 60_000) })).reclaimed, ['dead'])
+    assert.deepEqual((await sweep(repo, { plugins: withCheckouts(), host: 'this-box', isAlive: pid => pid === 1, now: () => new Date(KEPT_OUT.getTime() + 60_000) })).reclaimed, ['dead'])
     assert.equal(await stat(worktreePath(repo, 'dead')).then(() => true, () => false), false)
     const card = await findRun(repo, 'dead')
     assert.equal(card?.status, 'failed')
@@ -97,7 +89,7 @@ test('a run at work when the machine went down goes on by itself once it is up, 
     ]
     for (const id of ['down', 'after']) await appendFile(join(liveDir(worktreePath(repo, id)), logDiaryFile(id)), working.map(l => JSON.stringify(l) + '\n').join('') + '\0'.repeat(339))
     const asked: unknown[] = []
-    const deps = { plugins: fakePlugins(), host: 'this-box', isAlive: () => false, now: () => NOW, bootedAt: booted, resume: async (dir: string, run: { id: string; inbox?: true }) => (asked.push([dir, run]), { id: run.id }) }
+    const deps = { plugins: withCheckouts(), host: 'this-box', isAlive: () => false, now: () => NOW, bootedAt: booted, resume: async (dir: string, run: { id: string; inbox?: true }) => (asked.push([dir, run]), { id: run.id }) }
     const result = await sweep(repo, deps)
     assert.deepEqual(result.recorded.sort((a, b) => a.id.localeCompare(b.id)), [{ id: 'after', status: 'failed' }, { id: 'down', status: 'paused' }])
     assert.deepEqual((await readUntimedDiary(repo, 'after')).at(-1), { kind: 'ended', status: 'failed', detail: 'its process died before the run ended' })
@@ -118,7 +110,7 @@ test('a run that ended but whose process died before the record: recorded as it 
   try {
     await liveRun(repo, 'ended', 'this-box', 999_999, 'done')
     await liveRun(repo, 'asked', 'this-box', 999_999, 'waiting')
-    const result = await sweep(repo, { plugins: fakePlugins(), host: 'this-box', isAlive: () => false, now: () => KEPT_OUT })
+    const result = await sweep(repo, { plugins: withCheckouts(), host: 'this-box', isAlive: () => false, now: () => KEPT_OUT })
     assert.deepEqual(result.recorded.sort((a, b) => a.id.localeCompare(b.id)), [{ id: 'asked', status: 'waiting' }, { id: 'ended', status: 'done' }])
     assert.equal((await findRun(repo, 'ended'))?.status, 'done')
     assert.deepEqual(result.reclaimed, ['ended'])
@@ -128,7 +120,7 @@ test('a run that ended but whose process died before the record: recorded as it 
     assert.equal((await findRun(repo, 'asked'))?.status, 'waiting')
     assert.equal(await stat(worktreePath(repo, 'asked')).then(() => true, () => false), true, 'the answer resumes the run there')
     // The next tick finds the waiting run as it left it: kept, and its record, which says so already, is not written again.
-    const again = await sweep(repo, { plugins: fakePlugins(), host: 'this-box', isAlive: () => false, now: () => KEPT_OUT })
+    const again = await sweep(repo, { plugins: withCheckouts(), host: 'this-box', isAlive: () => false, now: () => KEPT_OUT })
     assert.deepEqual(again.recorded, [])
     assert.deepEqual(again.kept, [{ id: 'asked', reason: 'waiting' }])
   } finally {
@@ -146,7 +138,7 @@ test("a run started from another run's branch that committed nothing: its branch
     await git(['push', '-q', 'origin', 'agent-plan'], repo)
     await git(['checkout', '-q', 'main'], repo)
     await liveRun(repo, 'sub', 'this-box', 999_999, 'done', 'agent-plan')
-    const result = await sweep(repo, { plugins: fakePlugins(), host: 'this-box', isAlive: () => false, now: () => KEPT_OUT })
+    const result = await sweep(repo, { plugins: withCheckouts(), host: 'this-box', isAlive: () => false, now: () => KEPT_OUT })
     assert.deepEqual(result.reclaimed, ['sub'])
     assert.equal((await findRun(repo, 'sub'))?.branch, undefined, 'the record names no branch')
     assert.equal((await git(['ls-remote', '--heads', 'origin', 'agent-sub'], repo)).trim(), '', 'and nothing was pushed')
@@ -164,7 +156,7 @@ test('a marker of this machine with no checkout behind it: failed with the stder
     await writeFile(runStderrPath(repo, 'crashed'), 'node: cannot find module agent-driver\n')
     await writeMarker(repo, markerCard({ id: 'vanished', startedAt: '2026-09-16T14:02:00.000Z', prompt: '/work-queue', driver: 'fake', model: 'opus', mark }))
     await writeMarker(repo, markerCard({ id: 'theirs', startedAt: '2026-09-16T14:03:00.000Z', prompt: '/work-queue', driver: 'fake', model: 'opus', mark: { ...mark, host: 'other-box' } }))
-    const result = await sweep(repo, { plugins: fakePlugins(), host: 'this-box', isAlive: () => false, now: () => NOW })
+    const result = await sweep(repo, { plugins: withCheckouts(), host: 'this-box', isAlive: () => false, now: () => NOW })
     assert.deepEqual(result.recorded.sort((a, b) => a.id.localeCompare(b.id)), [{ id: 'crashed', status: 'failed' }, { id: 'vanished', status: 'stopped' }])
     assert.match((await readUntimedDiary(repo, 'crashed'))[0]!['detail'] as string, /cannot find module agent-driver/)
     assert.equal((await findRun(repo, 'theirs'))?.status, 'running', "another machine's marker is that machine's")
@@ -180,7 +172,7 @@ test('a marker whose lock a live process holds and whose checkout is not there y
     const mark = { host: 'this-box' }
     await writeMarker(repo, markerCard({ id: 'booting', startedAt: '2026-09-16T14:01:00.000Z', prompt: '/work-queue', driver: 'fake', model: 'opus', mark }))
     await hold(repo, 'booting', 1)
-    const result = await sweep(repo, { plugins: fakePlugins(), host: 'this-box', isAlive: pid => pid === 1, now: () => NOW })
+    const result = await sweep(repo, { plugins: withCheckouts(), host: 'this-box', isAlive: pid => pid === 1, now: () => NOW })
     assert.deepEqual(result.recorded, [])
     assert.equal((await findRun(repo, 'booting'))?.status, 'running')
     assert.equal((await git(['status', '--porcelain'], repo)).trim(), '')
@@ -197,7 +189,7 @@ test('a run being resumed holds its lock: its kept checkout still saying waiting
     await hold(repo, 'resuming', 1)
     const mark = { host: 'this-box', pid: 1 }
     await writeMarker(repo, markerCard({ id: 'resuming', startedAt: '2026-09-16T14:01:00.000Z', prompt: '/work-queue', driver: 'fake', model: 'opus', mark }))
-    const result = await sweep(repo, { plugins: fakePlugins(), host: 'this-box', isAlive: pid => pid === 1, now: () => NOW })
+    const result = await sweep(repo, { plugins: withCheckouts(), host: 'this-box', isAlive: pid => pid === 1, now: () => NOW })
     assert.deepEqual(result, { recorded: [], reclaimed: [], kept: [] })
     assert.equal((await findRun(repo, 'resuming'))?.status, 'running')
   } finally {
@@ -216,7 +208,7 @@ test('an ended run that committed nothing keeps its checkout, with the files git
     await writeFile(join(checkout, 'node_modules', '.gitignore'), '*\n')
     await writeFile(join(checkout, 'node_modules', 'dep.js'), '')
     const ended = Date.parse('2026-09-16T14:20:00.000Z')
-    const deps = { plugins: fakePlugins(), host: 'this-box', isAlive: () => false }
+    const deps = { plugins: withCheckouts(), host: 'this-box', isAlive: () => false }
     const lately = await sweep(repo, { ...deps, now: () => new Date(ended + EMPTY_KEPT_MS - 60_000) })
     assert.deepEqual(lately.kept, [{ id: 'quiet', reason: 'next-message' }])
     assert.equal((await stat(join(checkout, 'node_modules', 'dep.js'))).isFile(), true)
@@ -244,7 +236,7 @@ test('an ended run whose branch holds work not merged keeps its checkout, until 
     let merged = false
     // The git host names the last commit it merged: the branch's, once it is.
     const mergeCommit = async (...args: unknown[]) => (asked.push(args), merged ? { pending: false as const, commit: 'c0ffee', head: tip } : { pending: false as const })
-    const deps = { plugins: fakePlugins<GitPlugin>({ git: { accounts: { mergeCommit } } }), host: 'this-box', isAlive: () => false }
+    const deps = { plugins: withCheckouts({ git: { accounts: { mergeCommit } } }), host: 'this-box', isAlive: () => false }
     const first = await sweep(repo, { ...deps, now: () => NOW })
     assert.deepEqual(first.kept, [{ id: 'worked', reason: 'holds-work' }])
     assert.deepEqual(asked, [[repo, card.branch, 7]])

@@ -1,5 +1,5 @@
 import { stat, statfs } from 'node:fs/promises'
-import type { Checkouts } from '@openagt/git-branches'
+import type { Checkouts } from '../folder/checkouts-size.js'
 
 /**
  * Whether a disk OpenAgent works on is almost full (#2608): each disk holding a project's folder or

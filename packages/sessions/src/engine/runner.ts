@@ -25,7 +25,7 @@ import { publishChange, runnerMark, type NO_PUBLISH } from './records.js'
 import type { Publish } from '../on-git-host.js'
 import { acquireRunLock, handOverRunLock, releaseRunLock, runStderrPath } from './run-lock.js'
 import { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV } from './names.js'
-import { AGENT_ID_ENV } from '@openagt/git-branches'
+import { AGENT_ID_ENV } from '../folder/agent-id.js'
 
 /**
  * The tool's process side: a run in this process, the same run detached in its own process and

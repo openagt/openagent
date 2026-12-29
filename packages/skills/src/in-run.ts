@@ -1,7 +1,8 @@
 import { existsSync } from 'node:fs'
+import { sessionFolder, worktreePath } from '@openagt/sessions/folder'
 import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { HARNESS_SKILL_DIRS, linkSkillsInFolder, OWN_SKILL, pathWithCommands, relinkCheckout, sessionCopies, sessionFolder, skillLink, type PackageLink, worktreePath, type SkillLink } from '@openagt/git-branches'
+import { HARNESS_SKILL_DIRS, linkSkillsInFolder, OWN_SKILL, pathWithCommands, relinkCheckout, sessionCopies, skillLink, type PackageLink, type SkillLink } from '@openagt/git-branches'
 import { nodeGitRunner, type GitRunner } from '@openagt/git'
 import type { ProjectRef, Settings } from '@openagt/plugins'
 import type { SkillsOptions } from '@openagt/sessions'
@@ -36,7 +37,7 @@ export interface LinksFor {
  * one gets. A project's own skill of a name takes the place of the module's: an entry already in
  * the checkout is left as it is.
  *
- * Their commands (a skill's `command`, and the branches skill's own) are on the `PATH` answered, the agent's, from
+ * Their commands (a skill's `command`) are on the `PATH` answered, the agent's, from
  * the folders of the packages that ship them: never in the checkout, whose `node_modules/.bin` the
  * project's package manager rewrites on every install (`command-link.ts`).
  *
@@ -56,7 +57,7 @@ export async function linkSkills({ id, project, workspace, inFolder = false, opt
   // In the project's own folder nothing of the run's is put: they go in the run's own, which its agent is given beside it (`DriverStartOptions.skillsFolder`).
   else if (inFolder) await linkSkillsInFolder(worktreePath(project.dir, id), [OWN_SKILL, ...links], git, workspace)
   else await relinkCheckout(project.dir, workspace, { skills: links, without: leavingOut(options?.project, git) }, git)
-  return pathWithCommands(commandsOf([OWN_SKILL, ...given]), path)
+  return pathWithCommands(commandsOf(given), path)
 }
 
 /** The installed skills the run gets, each linked to its folder in `folder`: one a module's skill already names is left to the module's. */

@@ -1,5 +1,5 @@
 import { hostname } from 'node:os'
-import { dropLeftScratches } from '@openagt/git-branches'
+import { dropLeftScratches } from '../folder/scratch.js'
 import { errorMessage } from '@openagt/git'
 import { sessionsHome } from '@openagt/local-data'
 import type { AppContext } from '@openagt/ui/plugin'
@@ -8,7 +8,7 @@ import { machineBooted, sweep } from '../engine/sweep.js'
 import { projectFolders } from '../engine/records.js'
 
 // The sessions with no project work in the sessions home, each in a folder of its own
-// (git-branches' session folders). A project's runs are swept by its scheduler; no scheduler runs
+// (`../folder/session-folders.ts`). A project's runs are swept by its scheduler; no scheduler runs
 // there, so this module sweeps it itself, as its own background work while the app runs. So it
 // takes the scratch folders whose checkout went while something the session left running used
 // them, once nothing does: any project's session's, as they are all in the sessions home.

@@ -1,5 +1,5 @@
 import { Refused, UsageError, inRepo, parseCommandArgs, runCommandLine, helpRows, helpText, type Command } from '@openagt/command'
-import { projectRoot } from '@openagt/git-branches'
+import { projectRoot } from '@openagt/sessions/folder'
 import { nodeGitRunner, type GitRunner } from '@openagt/git'
 import type { PackagePlugins, Settings } from '@openagt/plugins'
 import { codingAgent, driverFor } from '@openagt/sessions'
