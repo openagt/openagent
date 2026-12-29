@@ -4,7 +4,8 @@ import { test } from 'node:test'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { NO_ACCOUNT, prStates, type GitHostRequest } from '@openagt/github'
+import { NO_ACCOUNT } from './working-account.js'
+import { prStates, type GitHostRequest } from './pulls.js'
 import type { PullRequestCheck } from '@openagt/sessions'
 import type { ProjectRef } from '@openagt/plugins'
 import type { RunSummary } from '@openagt/sessions'
@@ -13,9 +14,9 @@ import { COMPUTER } from '@openagt/local-data'
 import { pluginsWithSessions } from '@openagt/sessions/testing'
 import { fakeApp } from '@openagt/ui/testing'
 import { ADD_ACCOUNT } from './ids.js'
-import { MERGES_WATCHED, copyRequestsWaiting, githubUiModule, requestsWaiting } from './module.js'
+import { MERGES_WATCHED, copyRequestsWaiting, inDashboard, requestsWaiting } from './in-dashboard.js'
 
-// github-ui as a module: the pull requests that wait on the person, and the plugins told of the merged ones.
+// github as a module: the pull requests that wait on the person, and the plugins told of the merged ones.
 
 const SHOP: ProjectRef = { id: 'shop', name: 'shop', dir: '/projects/shop' }
 
@@ -90,14 +91,14 @@ test("a session sent one task after another waits on the person with each reques
   // The module reads the branches only for a working run, and only while a request opened since it started is of no run.
   const asked: string[] = []
   const attention = (runs: RunSummary[]) =>
-    githubUiModule({
+    inDashboard({
       onGithub: async () => true,
       openRequests: async () => open,
       requestStates: async () => undefined,
       runRequests: async () => [],
       agentLogins: async () => ['me-agent'],
       branchesWorked: async (dir, since) => (asked.push(`${dir} ${since}`), left.get('r1')!),
-    }).ui.attention!({ project: SHOP } as never, fakeApp({ plugins: pluginsWithSessions({ list: async () => runs }) }))
+    }).attention!({ project: SHOP } as never, fakeApp({ plugins: pluginsWithSessions({ list: async () => runs }) }))
   assert.deepEqual(named(await attention([queued])), expected)
   assert.deepEqual(asked, ['/projects/r/.branches/r1 2026-12-05T21:38:42.875Z'])
   assert.deepEqual(named(await attention([ended])), expected)
@@ -107,12 +108,12 @@ test("a session sent one task after another waits on the person with each reques
 test("an open request of no session of the person's, opened by someone else or another person's agent, does not wait on them: only one of OpenAgent's accounts of theirs does", async () => {
   const pr = (number: number, author?: string) => ({ number, title: `Request ${number}`, url: `https://github.com/vikejs/vike/pull/${number}`, isDraft: false, createdAt: '2026-12-01T10:00:00Z', ...(author !== undefined ? { author } : {}) })
   const open = [pr(3813, 'nitedani-agent'), pr(3727, 'nitedani-agent'), pr(3257, 'a-contributor'), pr(3800), pr(3820, 'suleimansh-agent')]
-  const attention = githubUiModule({
+  const attention = inDashboard({
     onGithub: async () => true,
     openRequests: async () => open,
     requestStates: async () => undefined,
     agentLogins: async () => ['suleimansh-agent'],
-  }).ui.attention!
+  }).attention!
   const items = await attention({ project: SHOP } as never, fakeApp({ plugins: pluginsWithSessions() }))
   assert.deepEqual(items.map(item => item.detail), ['#3820'])
 })
@@ -126,7 +127,7 @@ test("a pull request with no session that the person opened by hand, with their 
     mkdirSync(join(dir, 'openagent-github', 'suleimansh-agent'), { recursive: true })
     writeFileSync(join(dir, 'openagent-github', 'suleimansh-agent', 'hosts.yml'), '')
     const pr = (number: number, author: string) => ({ number, title: `Request ${number}`, url: `https://github.com/openagt/openagent/pull/${number}`, isDraft: false, createdAt: '2026-12-06T03:00:00Z', author })
-    const attention = githubUiModule({ onGithub: async () => true, openRequests: async () => [pr(2519, 'suleimansh'), pr(2521, 'suleimansh-agent')], requestStates: async () => undefined, runRequests: async () => [] }).ui.attention!
+    const attention = inDashboard({ onGithub: async () => true, openRequests: async () => [pr(2519, 'suleimansh'), pr(2521, 'suleimansh-agent')], requestStates: async () => undefined, runRequests: async () => [] }).attention!
     // The person's own login is known here: the one their profile was copied from.
     const app = { plugins: pluginsWithSessions(), settings: { get: async () => ({ login: 'suleimansh' }) } }
     assert.deepEqual((await attention({ project: SHOP } as never, app as never)).map(item => item.detail), ['#2521'])
@@ -152,14 +153,14 @@ test("an open request of a session's copy of another repository waits on the per
 test("above the box that would start a run in a project on GitHub, OpenAgent with no GitHub account is a step with its press, \"Connect GitHub\", in place of the check's line to read", async () => {
   // The project's requests are read as one of OpenAgent's accounts: with none, those reads refuse, and the step is said all the same.
   const attention = (accounts: { login: string; ok: boolean }[]) =>
-    githubUiModule({
+    inDashboard({
       onGithub: async () => true,
       openRequests: async () => (accounts.length > 0 ? [] : Promise.reject(new Error(NO_ACCOUNT))),
       requestStates: async () => undefined,
       runRequests: async () => [],
       agentLogins: async () => [],
       accounts: async () => ({ installed: true, accounts }) as never,
-    }).ui.attention!
+    }).attention!
   const app = fakeApp({ plugins: pluginsWithSessions() })
   const [item, ...rest] = await attention([])({ project: SHOP, options: {} } as never, app)
   assert.deepEqual(rest, [])
@@ -187,7 +188,7 @@ test("a session with no project waits on the request it opened from its copy of 
   // How the request stands, as the project's own listing read it.
   await prStates('/projects/test-project', async () => ({ requests: async () => ({ ok: true, requests: [{ number: 53, url, state: 'open', title: 'Bring README in line', draft: false, branch: 'agent-x', head: 'abc', createdAt: '2026-12-02T20:10:00Z' }] }) }))
   const run: RunSummary = { id: 's1', status: 'done', startedAt: '2026-12-02T20:04:36Z', endedAt: '2026-12-02T20:12:00Z', prompt: '', title: 'Update README', copyPrs: [{ repo: 'test-project', number: 53, url }] }
-  const attention = githubUiModule({ accounts: async () => ({ installed: true, accounts: [{ login: 'me', ok: true }] }) as never }).ui.attention!
+  const attention = inDashboard({ accounts: async () => ({ installed: true, accounts: [{ login: 'me', ok: true }] }) as never }).attention!
   const items = await attention({ waiting: async () => [] } as never, fakeApp({ plugins: pluginsWithSessions({ list: async () => [run] }) }))
   assert.deepEqual(
     items.map(item => [item.kind === 'waiting' && item.scope, item.kind === 'waiting' && item.scope === 'run' && item.run, item.id]),
@@ -198,14 +199,14 @@ test("a session with no project waits on the request it opened from its copy of 
 test("a request seen merged since the app started is told to the plugins at once, GitHub's auto-merge's too, as Merge PR tells them; one merged before is not, by this listener (#2810)", async () => {
   let listener: ((dir: string, request: GitHostRequest) => void) | undefined
   const closed: [string, number][] = []
-  const lifecycle = githubUiModule({
+  const lifecycle = inDashboard({
     merges: told => {
       listener = told
       return () => void (listener = undefined)
     },
     tellMerged: async (dir, number) => void closed.push([dir, number]),
     now: () => Date.parse('2026-12-14T17:40:00Z'),
-  }).ui.lifecycle!
+  }).lifecycle!
   const merged = (number: number, mergedAt?: string): GitHostRequest => ({ number, url: `https://github.com/o/r/pull/${number}`, state: 'merged', title: 'T', draft: false, branch: 'agent-x', head: 'abc', createdAt: '2026-12-14T17:00:00Z', ...(mergedAt !== undefined ? { mergedAt } : {}) })
   assert.equal(listener, undefined, 'nothing listens before the app started')
   await lifecycle.started!(fakeApp())
@@ -224,7 +225,7 @@ test('the pull requests merged while the app was off are told as it starts, from
   const asked: [string, string][] = []
   let clock = Date.parse('2026-12-24T10:00:00Z')
   const module = (merged: { number: number; mergedAt?: string }[] | Error) =>
-    githubUiModule({
+    inDashboard({
       merges: () => () => {},
       onGithub: async dir => dir === SHOP.dir,
       mergedSince: async (dir, since) => {
@@ -235,7 +236,7 @@ test('the pull requests merged while the app was off are told as it starts, from
       tellMerged: async (dir, number) => void closed.push([dir, number]),
       now: () => clock,
       store,
-    }).ui.lifecycle!
+    }).lifecycle!
   const app = fakeApp({ projects: async () => [SHOP, { id: 'elsewhere', name: 'elsewhere', dir: '/work/elsewhere' }] })
   const until = async () => JSON.parse((await store.read(COMPUTER, MERGES_WATCHED)) ?? '{}').until as string | undefined
   const settled = () => new Promise(resolve => setTimeout(resolve, 10))

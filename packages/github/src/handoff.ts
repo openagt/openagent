@@ -1,7 +1,8 @@
 import { readBranchStates, readHandoff, workAt, type Handoff, type HandoffCommit, type WorkAt } from '@openagt/git-branches'
 import { nodeGitRunner, type GitRunner } from '@openagt/git'
 import type { RunSummary } from '@openagt/sessions'
-import { homeUrlFor, cachedPrStates, cachedPrsForBranch, forgetBranchPrs, forgetPr, linkedPrOf, pickAgentPr, prsForBranchOrThrow, projectGitHost, readNamed, requestAt, type GitHostFor, type LinkedPr } from '@openagt/github'
+import { homeUrlFor } from './home.js'
+import { cachedPrStates, cachedPrsForBranch, forgetBranchPrs, forgetPr, linkedPrOf, pickAgentPr, prsForBranchOrThrow, projectGitHost, readNamed, requestAt, type GitHostFor, type LinkedPr } from './pulls.js'
 
 // The pull request of an ended run's work (#799), in the bar above its message box: which of its
 // branch's requests is the run's, and what the bar offers for it. The branch's own facts are

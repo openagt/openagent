@@ -11,7 +11,9 @@ import { HOST, accountLogins, accountsRoot, readFacts, runEnv } from './accounts
 import { teamLogin } from './team.js'
 import { nodeGhRunner } from './gh.js'
 import { isOnGithub, pushTargetAs, type GithubRunDeps } from './in-run.js'
+import { inDashboard, type DashboardDeps } from './in-dashboard.js'
 import { inSession } from './in-session.js'
+import type { UiPlugin } from '@openagt/ui/plugin'
 import { cliAnswer, hostAccounts } from './host-accounts.js'
 import { keptPeople, type GitHubPerson } from './people.js'
 import { pushAsAccount } from './publish.js'
@@ -23,12 +25,12 @@ import { accountNamed, tokenOf } from './working-account.js'
  * an account that cannot write to the project), whether a run could work as one before it starts,
  * and the people GitHub knows behind a project's commit emails. Its skill, with the command it
  * teaches, is in every run of a project on GitHub: its text says the project's pull requests are
- * there, which is wrong anywhere else. What it does in a run on GitHub is `in-session.ts`'s, and the pull
+ * there, which is wrong anywhere else. What it does in a run on GitHub is `in-session.ts`'s, in the dashboard `in-dashboard.ts`'s, and the pull
  * requests it read are what the lists of sessions mark theirs by.
  */
 
 /** What the module works with; the real one when absent. */
-export interface GithubDeps extends GithubRunDeps {
+export interface GithubDeps extends GithubRunDeps, DashboardDeps {
   /** How git outside a run reaches a repository on GitHub: as the account runs use; none when OpenAgent has none. */
   reach?: () => Promise<GitAccess | undefined>
   /** What a run, its git and gh asked in `dir`, gets to work as OpenAgent's account `login`, else the one runs use; in words why not. */
@@ -44,13 +46,13 @@ const githubPeople = keptPeople(async (dir, emails) => {
   return said.output as GitHubPerson[]
 })
 
-export function githubModule(deps: GithubDeps = {}): ModuleDefinition & GitBranchesPlugin & SessionPlugin & SkillsPlugin {
+export function githubModule(deps: GithubDeps = {}): ModuleDefinition & GitBranchesPlugin & SessionPlugin & SkillsPlugin & UiPlugin {
   const onGithub = deps.onGithub ?? isOnGithub
   const forkFor = deps.pushTarget ?? pushTargetAs
   const reach = deps.reach ?? runsAccountAccess
   const runAs = deps.runAs ?? accountEnv
   const people = deps.people ?? githubPeople
-  return defineModule<GitBranchesPlugin & SessionPlugin & SkillsPlugin>({
+  return defineModule<GitBranchesPlugin & SessionPlugin & SkillsPlugin & UiPlugin>({
     name: 'github',
     'git-branches': {
       accounts: {
@@ -70,6 +72,7 @@ export function githubModule(deps: GithubDeps = {}): ModuleDefinition & GitBranc
       },
     },
     sessions: { ...inSession(deps), requests: { read: ownedRequests, onMoved: onPrMoved } },
+    ui: inDashboard(deps),
     skills: {
       // A session with no project too: it works on GitHub in its copies of repos (its pull requests, their comments) as a project's session does in its checkout.
       runSkills: async ({ project }) => (!project || (await onGithub(project.dir)) ? [{ name: 'github', dir: new URL('../', import.meta.url), command: 'github' }] : []),

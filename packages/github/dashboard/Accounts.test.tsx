@@ -32,7 +32,7 @@ const call = vi.fn(async (_projectId: string, name: string, input: object): Prom
   if (press) return { ok: true, output: await press(input) }
   return { ok: false, error: `no ${name} here` }
 })
-const host = fakeHost('@openagt/github-ui', { call })
+const host = fakeHost('@openagt/github', { call })
 const draw = () => renderWithHost(<AccountsSection />, host)
 
 beforeEach(() => {

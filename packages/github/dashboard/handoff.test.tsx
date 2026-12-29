@@ -78,7 +78,7 @@ describe('the presses', () => {
     if (name === 'repositoryOffer') return { ok: true, output: { repository: 'octo/shop' } }
     return { ok: false, error: `no ${name} here` }
   })
-  const host = fakeHost('@openagt/github-ui', { call })
+  const host = fakeHost('@openagt/github', { call })
   const action = (id: string) => handoffActions.find(one => one.id === id)!
   afterEach(() => call.mockClear())
 

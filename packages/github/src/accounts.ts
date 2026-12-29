@@ -12,7 +12,7 @@ import { jobFiles, jobState, lastLines, startJob, stopJob, type JobFiles } from 
  * person's: each account is a folder of its own, the folder `gh` keeps that account's login in
  * (`GH_CONFIG_DIR`), so nothing OpenAgent does reads or changes the person's own `gh`, git or
  * keychain, but for one thing outside Team mode: which login their own `gh` is signed in as,
- * whose public repositories the project picker lists (github-ui's). An account is added by logging
+ * whose public repositories the project picker lists (github's). An account is added by logging
  * it in here, in the browser.
  *
  * The runs' pick is kept in a file of its own, logins only.

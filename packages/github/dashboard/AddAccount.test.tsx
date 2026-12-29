@@ -33,7 +33,7 @@ const call = vi.fn(async (_projectId: string, name: string): Promise<ModuleCallR
   if (name === 'install') return { ok: true, output: install() }
   return { ok: false, error: `no ${name} here` }
 })
-const host = fakeHost('@openagt/github-ui', { call })
+const host = fakeHost('@openagt/github', { call })
 const draw = (node: React.ReactElement) => renderWithHost(node, host)
 
 beforeEach(() => {

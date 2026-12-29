@@ -49,7 +49,7 @@ type Where = { id: string; label: string; loadingWords?: string; repos: () => Pr
 /** The modules beside the picker: this one's repos on this computer, and any other module's `where`. */
 function modulesWith(...others: Where[]): MountedModules {
   const own = (projectsUi.hooks['ui.option'] ?? []).filter(option => option.place === 'project.repos').map(option => ({ ...option, package: '@openagt/projects', projects: [], computer: true as const }))
-  const more = others.map((where, i) => ({ place: 'project.repos' as const, order: 10 + i, ...where, package: '@openagt/github-ui', projects: [], computer: true as const }))
+  const more = others.map((where, i) => ({ place: 'project.repos' as const, order: 10 + i, ...where, package: '@openagt/github', projects: [], computer: true as const }))
   return mountedOf({ options: { 'project.repos': [...own, ...more] } })
 }
 
@@ -93,7 +93,7 @@ const said = (row: Element) => {
 }
 const options = () => screen.getAllByRole('option').map(said)
 
-/** A git host's repos as github-ui offers them: by address, not on this computer. */
+/** A git host's repos as github offers them: by address, not on this computer. */
 const GITHUB = (repos: UiWhereRepo[], more: { loading?: boolean; unreached?: string; hint?: string } = {}): Where => ({ id: 'github', label: 'On GitHub', loadingWords: 'Asking GitHub for repos…', repos: async () => ({ repos, ...more }) })
 
 describe('ProjectList, the left column of the box\'s menu', () => {

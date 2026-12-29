@@ -21,12 +21,12 @@ const merge: MountedAction<'chat.handoff'> = {
     asked.push(on)
     return on.pr !== undefined ? { rank: 20 } : undefined
   },
-  package: '@openagt/github-ui',
+  package: '@openagt/github',
   module: 'github',
   projects: ['p1'],
 }
 const modules = mountedOf({ actions: { 'chat.handoff': [merge] } })
-const host = fakeHost('@openagt/github-ui')
+const host = fakeHost('@openagt/github')
 
 afterEach(() => {
   cleanup()

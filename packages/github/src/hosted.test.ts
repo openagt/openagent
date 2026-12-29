@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { TeamCaller } from '@openagt/team'
 import { HOSTED_MAX_AGE_MS, addOwner, forgetHosted, hostedWiring, readHosted, readOwners, removeOwner } from './hosted.js'
-import { readRepoOwners } from '@openagt/github'
+import { readRepoOwners } from './repo-owners.js'
 
 // The GitHub repositories the picker lists: each OpenAgent account's own, as itself, the person's
 // own account's public ones, read with no login, and each owner the person named, as the account
