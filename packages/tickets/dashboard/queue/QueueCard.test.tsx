@@ -33,7 +33,7 @@ describe('QueueCard', () => {
     expect(await screen.findByText('Login page')).toBeTruthy()
     expect(screen.getByText('Tidy the loader')).toBeTruthy()
     expect(screen.getByText('alpha')).toBeTruthy()
-    expect(screen.getByText('All 2 waiting')).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'AI Queue 2' })).toBeTruthy()
     expect(screen.queryByText('beta')).toBeNull()
     expect(host.call).toHaveBeenCalledWith('p1', 'queueEntries', {})
     expect(host.call).toHaveBeenCalledWith('p2', 'queueEntries', {})
@@ -129,15 +129,16 @@ describe('QueueCard', () => {
     // Its place in the whole queue: the second, after the one at work.
     expect(next.closest('li')!.textContent).toMatch(/^2\./)
     expect(screen.getAllByRole('button', { name: 'Start an agent working on this entry' })).toHaveLength(1)
-    expect(screen.getByRole('link', { name: 'All 1 waiting' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'AI Queue 1' })).toBeTruthy()
   })
 
-  test('the first three free entries show; the link at its heading says how many wait in all', async () => {
+  test('the first three free entries show; its heading says how many wait in all, beside the way to the Queue page', async () => {
     render({ p1: [LOGIN, 'Tidy the loader', 'Third', 'Fourth'] })
     await screen.findByText('Login page')
     expect(screen.getByText('Third')).toBeTruthy()
     expect(screen.queryByText('Fourth')).toBeNull()
-    expect(screen.getByRole('link', { name: 'All 4 waiting' }).getAttribute('href')).toBe('/queue')
+    expect(screen.getByRole('heading', { name: 'AI Queue 4' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Queue' }).getAttribute('href')).toBe('/queue')
   })
 
   test('the count is the Queue page\'s control: typed in its box as well as stepped', async () => {
@@ -145,6 +146,15 @@ describe('QueueCard', () => {
     await screen.findByText('Login page')
     fireEvent.change(screen.getByRole('spinbutton', { name: 'How many agents to start' }), { target: { value: '4' } })
     expect(screen.getByRole('button', { name: 'Start 4 agents' })).toBeTruthy()
+  })
+
+  test("the one project's fan-out stands in the card, under its entries, not at the heading, whose presses wait for the pointer", async () => {
+    render({ p1: [LOGIN, 'Tidy the loader'], p2: [] })
+    await screen.findByText('Login page')
+    const start = screen.getByRole('button', { name: 'Start 2 agents' })
+    const rows = [...screen.getByText('Login page').closest('ul')!.children]
+    expect(rows.at(-1)!.contains(start)).toBe(true)
+    expect(rows.at(-1)!.contains(screen.getByRole('spinbutton', { name: 'How many agents to start' }))).toBe(true)
   })
 
   test('the fan-out is capped at the entries there are, and stops at the first refusal with its reason', async () => {
@@ -168,8 +178,8 @@ describe('QueueCard', () => {
   test('the entries are numbered in the order agents take them, and the link at its heading opens the Queue page', async () => {
     render({ p1: [LOGIN, 'Tidy the loader'] })
     await screen.findByText('Login page')
-    expect([...document.querySelectorAll('ul ul > li')].map(row => row.querySelector('span')?.textContent)).toEqual(['1.', '2.'])
-    const title = screen.getByRole('link', { name: 'All 2 waiting' })
+    expect([...document.querySelectorAll('ul ul > li')].slice(0, 2).map(row => row.querySelector('span')?.textContent)).toEqual(['1.', '2.'])
+    const title = screen.getByRole('link', { name: 'Queue' })
     expect(title.getAttribute('href')).toBe('/queue')
     fireEvent.click(title)
     expect(host.openPage).toHaveBeenCalledWith('queue')

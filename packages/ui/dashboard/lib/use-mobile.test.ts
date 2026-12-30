@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from 'vitest'
 import { act, cleanup, renderHook } from '@testing-library/react'
-import { useIsMobile, useIsNarrow } from './use-mobile.js'
+import { useHovers, useIsMobile, useIsNarrow } from './use-mobile.js'
 
 const had = window.matchMedia
 afterEach(() => {
@@ -53,4 +53,15 @@ test('a screen between a phone and a wide one is narrow, and no phone', () => {
   // Word for word what Tailwind's `max-lg` asks.
   window.matchMedia = ((media: string) => ({ matches: media === '(width < 64rem)', media, addEventListener: () => {}, removeEventListener: () => {} })) as unknown as typeof window.matchMedia
   expect(renderHook(() => [useIsMobile(), useIsNarrow()]).result.current).toEqual([false, true])
+})
+
+test('a press may wait for the pointer only on a screen wider than a phone\'s with a mouse', () => {
+  let said = ''
+  let matches = true
+  window.matchMedia = ((media: string) => ((said = media), { matches, media, addEventListener: () => {}, removeEventListener: () => {} })) as unknown as typeof window.matchMedia
+  expect(renderHook(() => useHovers()).result.current).toBe(true)
+  // Tailwind's `md` and `group-hover` (which asks `hover: hover`), and a pointer that hits a small press.
+  expect(said).toBe('(width >= 48rem) and (hover: hover) and (pointer: fine)')
+  matches = false
+  expect(renderHook(() => useHovers()).result.current).toBe(false)
 })
