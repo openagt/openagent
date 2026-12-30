@@ -14,8 +14,8 @@ import { UsedTogether } from './UsedTogether.js'
 // The accounts each coding agent's runs try, in order: how much is left of each, adding one: the
 // command's own sign-in, which goes on by itself while the card follows it, in a dialog the "Add" at
 // the card's title opens (his pick over a sign-in unfolding inside the card). On the Overview it is
-// the Usage card (#3361): a card for each agent, with how its accounts are used together over them (`UsedTogether.tsx`), and
-// a larger one over those for all the accounts; in Settings › Accounts, the accounts alone, in one card.
+// the Usage card (#3361), one card (#3367): how all the accounts are used together at its top, then a part for each
+// agent, with how its own are beside them (`UsedTogether.tsx`); in Settings › Accounts, the accounts alone.
 // A row says what is left of each of the account's limits, in bars as long as its plan's capacity
 // beside the other accounts', or, where no session can take it, why, with the press that mends it.
 // Pressing it opens the rest: whose it is, when it was read, renaming it, removing it, logging out.
@@ -153,7 +153,7 @@ function countedAccounts(agent: AgentId, accounts: readonly Account[], usage: re
     const longest = windows.at(-1)
     const lasts = longest && LASTS[longest.window]
     const limited = isLimited(account, now)
-    if (lasts === undefined || isSignedOut(account) || (limited && account.refused !== undefined)) return []
+    if (lasts === undefined || isShut(account, now)) return []
     const resets = [...(limited ? [account.limitedUntil!] : []), ...windows.flatMap(({ percent, resetsAt }) => (percent >= 100 && resetsAt !== undefined && resetsAt > now ? [resetsAt] : []))]
     return [
       {
@@ -271,6 +271,8 @@ function RenameAccount({ shown, busy, onRename }: { shown: string; busy: boolean
 
 /** Whether a limit keeps an account out now. */
 const isLimited = (account: Account, now: number): boolean => account.limitedUntil !== undefined && account.limitedUntil > now
+/** Whether no session can take it until the person does something: it is signed out, or its agent refuses it. */
+const isShut = (account: Account, now: number): boolean => isSignedOut(account) || (isLimited(account, now) && account.refused !== undefined)
 
 /** The accounts a limit does not keep out, in the order runs try them. */
 const freeOnes = (accounts: Account[], now: number): Account[] => accounts.filter(each => !isLimited(each, now))
@@ -451,7 +453,7 @@ const CELL = 'relative min-w-0 px-4 py-3 text-sm before:absolute before:-top-px 
 /** An open row, and the press that waits for a yes in it: taking an account off is a sign-in to undo. */
 type Opened = { asking?: 'remove' | 'logout' }
 
-function AgentAccounts({ agent, accounts, usage, reading, apart, widest, onPress, onSignInAgain, onCheckAgain, busy, missing }: { agent: (typeof AGENTS)[number]; accounts: Account[]; usage: Usage[]; reading: boolean; /** It has a card of its own, its accounts under how they are used together: on the Overview. */ apart: boolean; /** The capacity whose bars take a row's whole width: the largest of the card's accounts. */ widest: number; onPress: (args: string[]) => void; /** Sign in to an added account signed out, under its name, from the press. */ onSignInAgain: (name: string, from: HTMLElement) => void; /** Ask the agents again, now, whether each account kept out still is. */ onCheckAgain: () => void; busy: boolean; /** What stands in the agent's place while it has no account. */ missing: ReactNode }) {
+function AgentAccounts({ agent, accounts, usage, reading, apart, widest, names, onPress, onSignInAgain, onCheckAgain, busy, missing }: { agent: (typeof AGENTS)[number]; accounts: Account[]; usage: Usage[]; reading: boolean; /** It has a part of the card to itself, its accounts beside how they are used together: on the Overview. */ apart: boolean; /** The capacity whose bars take a row's whole width: the largest of the card's accounts. */ widest: number; /** A row of the card has its limits' names: every bar starts after them. */ names: boolean; onPress: (args: string[]) => void; /** Sign in to an added account signed out, under its name, from the press. */ onSignInAgain: (name: string, from: HTMLElement) => void; /** Ask the agents again, now, whether each account kept out still is. */ onCheckAgain: () => void; busy: boolean; /** What stands in the agent's place while it has no account. */ missing: ReactNode }) {
   // One row is open at a time.
   const [open, setOpen] = useState<{ name: string } & Opened>()
   const now = Date.now()
@@ -461,14 +463,19 @@ function AgentAccounts({ agent, accounts, usage, reading, apart, widest, onPress
     onPress(args)
   }
   return (
-    // One item of the card per agent, for a screen reader. Its accounts stand in the card's own grid, or, in a card
-    // of its own, in one under how they are used together.
-    <li className={apart ? 'col-span-full' : 'contents'}>
-      <FocusHome as="section" aria-label={agent.name} className="contents">
-        {apart && accounts.length > 0 && <UsedTogether name={agent.account} logos={[agent.Logo]} accounts={countedAccounts(agent.id, accounts, usage, now)} now={now} />}
+    // One item of the card per agent, for a screen reader. Its accounts stand in the card's own grid, or, in a part
+    // of their own, in one beside how they are used together, on gray; under it where the card is narrow. A line
+    // from edge to edge over the part, which cuts off the hairline of a row that has one.
+    <li className={apart ? 'overflow-hidden border-hairline not-first:border-t' : 'contents'}>
+      <FocusHome as="section" aria-label={agent.name} className={apart && accounts.length > 0 ? 'grid grid-cols-1 @[44rem]:grid-cols-[18rem_minmax(0,1fr)]' : 'contents'}>
+        {apart && accounts.length > 0 && (
+          <div className="flex flex-col justify-center border-hairline bg-foreground/4 px-4 py-3 @max-[44rem]:border-b @[44rem]:border-r">
+            <UsedTogether name={agent.account} logos={[agent.Logo]} accounts={countedAccounts(agent.id, accounts, usage, now)} now={now} />
+          </div>
+        )}
         {/* An agent with no account keeps its place on the card, as a row that adds one. */}
         {accounts.length === 0 && missing}
-        <ul className={apart ? cn('grid', columns(accounts.length)) : 'contents'}>
+        <ul className={apart ? cn('min-w-0 self-center', accounts.length > 0 && 'py-1') : 'contents'}>
           {accounts.map((account, index) => (
             <AccountRow
               key={account.name}
@@ -477,6 +484,7 @@ function AgentAccounts({ agent, accounts, usage, reading, apart, widest, onPress
               reads={usage.find(each => each.name === account.name)}
               reading={reading}
               widest={widest}
+              names={names}
               marked={!apart}
               now={now}
               inUse={accounts.length > 1 && free[0] === account}
@@ -496,35 +504,45 @@ function AgentAccounts({ agent, accounts, usage, reading, apart, widest, onPress
   )
 }
 
-/** One of an account's limits, on a line: its name, a bar of what is left, as long as the account's plan beside the others (`width`, a share of the room), and when it resets, under the bar where the row is narrow. */
-const LIMIT_LINE = 'grid grid-cols-[2.75rem_minmax(0,1fr)_3.75rem] items-center gap-x-2 text-xs @[22rem]/account:grid-cols-[2.75rem_minmax(0,1fr)_3.75rem_7.5rem]'
-
 const upperFirst = (said: string): string => said.charAt(0).toUpperCase() + said.slice(1)
 
-function LimitLine({ window: { label, percent, resetsAt }, width, now }: { window: AccountWindow; width: number; now: number }) {
+/** Whether an account's limits have their names on its row: one alone goes without, but for the 5 hours, which would be read as the week. */
+const limitsNamed = (windows: readonly { window: string }[]): boolean => windows.length > 1 || windows[0]?.window === 'five_hour'
+
+/**
+ * One of an account's limits, on a line: its name, a bar of what is left, as long as the account's plan beside the
+ * others (`width`, a share of the room), and when it resets, under the bar where the row is narrow. The bars of all
+ * the rows start and end on the same lines, as their lengths are compared: `name` is empty where another row has names.
+ */
+function LimitLine({ window: { label, percent, resetsAt }, name, width, now }: { window: AccountWindow; name: string | undefined; width: number; now: number }) {
   const left = quotaLeft(percent)
   // Gray, as a colour says how fast several accounts are used together; one all but used up is red.
   const tone = left <= 5 ? quotaTone(left) : { bar: 'bg-foreground/45', barTrack: 'bg-foreground/10', text: '' }
   const resets = resetsAt !== undefined && resetsAt > now ? `resets in ${timeUntil(resetsAt, now)}` : undefined
   return (
-    <div role="meter" aria-label={label} aria-valuenow={left} aria-valuemin={0} aria-valuemax={100} aria-valuetext={[`${left}% left`, resets].filter(Boolean).join(', ')} className={LIMIT_LINE}>
-      <span className="text-muted-foreground">{upperFirst(label)}</span>
-      <span data-capacity={width} style={{ width: `${width * 100}%` }} className={cn('h-1.5 min-w-0.5 overflow-hidden rounded-full', tone.barTrack)}>
-        <span className={cn('block h-full rounded-full', tone.bar)} style={{ width: `${left}%` }} />
+    <div role="meter" aria-label={label} aria-valuenow={left} aria-valuemin={0} aria-valuemax={100} aria-valuetext={[`${left}% left`, resets].filter(Boolean).join(', ')} className="flex flex-wrap items-center gap-x-2 text-xs">
+      {/* Between the two widths it stands under the account's name, as wide as that. */}
+      {name !== undefined && <span className={cn('w-9 shrink-0 text-muted-foreground', name === '' ? '@min-[24rem]/account:@max-[30rem]/account:hidden' : '@min-[24rem]/account:@max-[30rem]/account:w-37')}>{name}</span>}
+      <span className="min-w-0 flex-1">
+        <span data-capacity={width} style={{ width: `${width * 100}%` }} className={cn('block h-1.5 min-w-0.5 overflow-hidden rounded-full', tone.barTrack)}>
+          <span className={cn('block h-full rounded-full', tone.bar)} style={{ width: `${left}%` }} />
+        </span>
       </span>
-      <span className={cn('text-right font-medium tabular-nums', tone.text)}>{`${left}% left`}</span>
-      {resets !== undefined && <span className="col-start-2 col-end-4 text-right text-muted-foreground @[22rem]/account:col-auto">{resets}</span>}
+      <span className={cn('w-14 shrink-0 text-right font-medium tabular-nums', tone.text)}>{`${left}% left`}</span>
+      {/* With none to say it keeps its room, so that the bars of all the rows end on one line. */}
+      <span className={cn('w-full shrink-0 text-right whitespace-nowrap text-muted-foreground @[22rem]/account:w-24', resets === undefined && '@max-[22rem]/account:hidden')}>{resets}</span>
     </div>
   )
 }
 
-/** One account's row: who it is, its plan, and what is left of each of its limits, or why no session can take it; pressed, the rest and what can be done with it. */
+/** One account's row: who it is, its plan, and, beside them, or under them where it is narrow, what is left of each of its limits, or why no session can take it; pressed, the rest and what can be done with it. */
 function AccountRow({
   agent,
   account,
   reads,
   reading,
   widest,
+  names,
   marked,
   now,
   inUse,
@@ -544,7 +562,9 @@ function AccountRow({
   reading: boolean
   /** The capacity whose bars take the row's whole width. */
   widest: number
-  /** It has its agent's mark: no line over it says whose it is. */
+  /** A row of the card has its limits' names. */
+  names: boolean
+  /** It stands among other agents' accounts: with its agent's mark, and hairlines around it. */
   marked: boolean
   now: number
   /** Runs are on it now, of two accounts or more. */
@@ -568,11 +588,11 @@ function AccountRow({
   const limited = isLimited(account, now)
   const out = isSignedOut(account)
   const refused = !out && limited && account.refused !== undefined
+  const shut = isShut(account, now)
   const billing = refused ? billingPage(account) : undefined
   // A limit a run hit that no line of the row shows as used up (#2535).
   const unsaidLimit = limited && !out && !refused && !windows.some(window => window.percent >= 100 && window.resetsAt !== undefined && window.resetsAt > now)
-  // A reading taken now that says a longer limit and no 5 hours: the plan has none.
-  const noFiveHours = reads?.at === undefined && windows.length > 0 && !windows.some(window => window.window === 'five_hour')
+  const named = !shut && limitsNamed(windows)
   const shown = account.who ?? account.name
   const isOpen = open !== undefined
   const cancel = useRef<HTMLButtonElement>(null)
@@ -582,63 +602,64 @@ function AccountRow({
     <li className="contents">
       <div
         className={cn(
-          CELL,
-          '@container/account space-y-1',
+          marked ? CELL : 'relative min-w-0 px-4 py-2 text-sm',
+          '@container/account',
           'pointer-fine:hover:bg-foreground/4 has-[[data-cover]:active]:bg-foreground/8',
           'has-[[data-cover]:focus-visible]:ring-2 has-[[data-cover]:focus-visible]:ring-focus has-[[data-cover]:focus-visible]:ring-inset',
           isOpen && 'pb-2 @[40rem]:bg-foreground/4',
         )}
       >
-        <button data-cover type="button" aria-label={`Details of ${shown}`} aria-expanded={isOpen} onClick={() => onOpen(isOpen ? undefined : {})} className="flex w-full min-w-0 items-center gap-2 text-left outline-none after:absolute after:inset-0">
-          {marked && <agent.Logo className="size-4 shrink-0 text-muted-foreground" />}
-          <span className="min-w-0 truncate font-medium">{shown}</span>
-          {plan.label !== undefined && <span className="shrink-0 text-xs text-muted-foreground">{plan.label}</span>}
-          {inUse && <span className="ml-auto shrink-0 rounded-full bg-primary px-2 text-[11px] leading-4.5 font-medium text-primary-foreground">In use</span>}
-          <MoreHorizontal className={cn('size-4 shrink-0 text-muted-foreground', !inUse && 'ml-auto')} aria-hidden />
-        </button>
-        {out || refused ? (
-          <div className="flex flex-wrap items-center gap-x-1 gap-y-1.5">
-            <p className="mr-auto text-xs text-warning">{out ? 'Signed out' : billing !== undefined ? 'Payment failed, or plan ended' : upperFirst(keptOutWords({ limitedUntil: account.limitedUntil!, refused: account.refused }, now))}</p>
-            {/* Over the press that covers the row; where it is narrow, under its words together. */}
-            <span className="relative flex items-center gap-1">
-              {refused && (
-                <Button variant="ghost" size="sm" className="text-muted-foreground" disabled={busy} aria-label={`Check ${shown} again`} onClick={onCheckAgain}>
-                  Check again
-                </Button>
-              )}
-              {/* A teammate's account is theirs to pay. */}
-              {billing !== undefined && account.mine !== false && (
-                <ButtonLink variant="secondary" size="sm" href={billing} target="_blank" rel="noreferrer" aria-label={`Pay for ${shown} now`}>
-                  Pay now
-                </ButtonLink>
-              )}
-              {out && (
-                <Button variant="secondary" size="sm" disabled={busy} aria-label={`Sign in to ${shown} again`} onClick={event => onSignInAgain(event.currentTarget)}>
-                  Sign in again
-                </Button>
-              )}
-            </span>
-          </div>
-        ) : (
-          <>
-            {unsaidLimit && <p className="text-xs text-warning">{upperFirst(keptOutWords({ limitedUntil: account.limitedUntil! }, now))}</p>}
-            {noFiveHours && (
-              <p className={cn(LIMIT_LINE, 'text-muted-foreground')}>
-                <span>5 h</span>
-                <span className="col-span-2">No limit</span>
-              </p>
-            )}
-            {windows.map(window => (
-              <LimitLine key={window.window} window={window} width={plan.capacity / widest} now={now} />
-            ))}
-            {/* On the line its limits then show on: nothing moves up as the reading comes in (#2796). */}
-            {reading ? (
-              <Skeleton className="h-4 w-full" />
+        {/* Its limits stand under its name where it is narrow, beside it where it is not; in between, only those without names have the room. */}
+        <div className={cn('grid grid-cols-[minmax(0,1fr)_1rem] items-center gap-x-2 gap-y-1 @[30rem]/account:grid-cols-[11rem_minmax(0,1fr)_1rem] @[30rem]/account:gap-x-3', shut ? '@min-[24rem]/account:@max-[30rem]/account:grid-cols-[auto_minmax(0,1fr)_1rem]' : !named && '@min-[24rem]/account:@max-[30rem]/account:grid-cols-[9.25rem_minmax(0,1fr)_1rem]')}>
+          <button data-cover type="button" aria-label={`Details of ${shown}`} aria-expanded={isOpen} onClick={() => onOpen(isOpen ? undefined : {})} className="flex min-w-0 items-center gap-2 text-left outline-none after:absolute after:inset-0">
+            {marked && <agent.Logo className="size-4 shrink-0 text-muted-foreground" />}
+            <span className="min-w-0 truncate font-medium">{shown}</span>
+            {/* Of a long name and a long plan, the plan is cut first. */}
+            {plan.label !== undefined && <span className="min-w-0 shrink-[9] truncate text-xs text-muted-foreground">{plan.label}</span>}
+            {inUse && <span className="shrink-0 rounded-full bg-primary px-2 text-[11px] leading-4.5 font-medium text-primary-foreground">In use</span>}
+          </button>
+          <MoreHorizontal className={cn('size-4 text-muted-foreground @[30rem]/account:order-last', !named && '@[24rem]/account:order-last')} aria-hidden />
+          <div className={cn('min-w-0 space-y-1 @[30rem]/account:col-span-1', named ? '@max-[24rem]/account:col-span-full' : 'col-span-full @[24rem]/account:col-span-1')}>
+            {shut ? (
+              <div className="flex items-center gap-x-1">
+                <p className="mr-auto text-xs text-warning">{out ? 'Signed out' : billing !== undefined ? 'Payment failed, or plan ended' : upperFirst(keptOutWords({ limitedUntil: account.limitedUntil!, refused: account.refused }, now))}</p>
+                {/* Over the press that covers the row. */}
+                <span className="relative flex shrink-0 items-center gap-1">
+                  {/* Where it has no room, and once the row is open, it is among the row's presses. */}
+                  {refused && !isOpen && (
+                    <Button variant="ghost" size="sm" className="text-muted-foreground @max-[30rem]/account:hidden" disabled={busy} aria-label={`Check ${shown} again`} onClick={onCheckAgain}>
+                      Check again
+                    </Button>
+                  )}
+                  {/* A teammate's account is theirs to pay. */}
+                  {billing !== undefined && account.mine !== false && (
+                    <ButtonLink variant="secondary" size="sm" href={billing} target="_blank" rel="noreferrer" aria-label={`Pay for ${shown} now`}>
+                      Pay now
+                    </ButtonLink>
+                  )}
+                  {out && (
+                    <Button variant="secondary" size="sm" disabled={busy} aria-label={`Sign in to ${shown} again`} onClick={event => onSignInAgain(event.currentTarget)}>
+                      Sign in again
+                    </Button>
+                  )}
+                </span>
+              </div>
             ) : (
-              windows.length === 0 && <p className="text-xs text-muted-foreground">{reads?.unread ? 'Getting usage…' : account.own ? 'No reading of its usage yet' : 'Not used yet'}</p>
+              <>
+                {unsaidLimit && <p className="text-xs text-warning">{upperFirst(keptOutWords({ limitedUntil: account.limitedUntil! }, now))}</p>}
+                {windows.map(window => (
+                  <LimitLine key={window.window} window={window} name={named ? upperFirst(window.label) : names ? '' : undefined} width={plan.capacity / widest} now={now} />
+                ))}
+                {/* On the line its limits then show on: nothing moves up as the reading comes in (#2796). */}
+                {reading ? (
+                  <Skeleton className="h-4 w-full" />
+                ) : (
+                  windows.length === 0 && <p className="text-xs text-muted-foreground">{reads?.unread ? 'Getting usage…' : account.own ? 'No reading of its usage yet' : 'Not used yet'}</p>
+                )}
+              </>
             )}
-          </>
-        )}
+          </div>
+        </div>
       </div>
       {isOpen && (
         <div className="col-span-full space-y-1.5 px-4 pb-3 text-sm @[40rem]:bg-foreground/4">
@@ -667,7 +688,12 @@ function AccountRow({
               </>
             ) : (
               <>
-              <div className="-ml-2 flex items-center gap-1">
+              <div className="-ml-2 flex flex-wrap items-center gap-1">
+                {refused && (
+                  <Button variant="ghost" size="sm" disabled={busy} aria-label={`Check ${shown} again`} onClick={onCheckAgain}>
+                    Check again
+                  </Button>
+                )}
                 {/* On a machine shared by a team, the owner lets everyone's runs use it, or stops. */}
                 {account.of !== undefined && account.mine && (
                   <Button variant="ghost" size="sm" disabled={busy} aria-label={account.shared ? `Stop sharing ${shown}` : `Share ${shown} with the team`} onClick={() => onPress(['share', agent.id, account.name, account.shared ? 'off' : 'on'])}>
@@ -947,6 +973,7 @@ export function AccountsCard({ overview = false }: { /** On the Overview: how th
   const counted = (agent: (typeof AGENTS)[number]): CountedAccount[] => countedAccounts(agent.id, shown(agent.id), used(agent.id), Date.now())
   const counting = AGENTS.filter(agent => counted(agent).length > 0)
   const widest = Math.max(...AGENTS.flatMap(agent => shown(agent.id).map(account => planOf(agent.id, account.signedInAs?.plan).capacity)))
+  const names = AGENTS.some(agent => shown(agent.id).some(account => !isShut(account, Date.now()) && limitsNamed(accountWindows(used(agent.id).find(reads => reads.name === account.name)?.windows ?? []))))
   const none = list?.ok === true && AGENTS.every(agent => shown(agent.id).length === 0)
   const accountsOf = (agent: (typeof AGENTS)[number]): ReactNode => (
     <AgentAccounts
@@ -957,6 +984,7 @@ export function AccountsCard({ overview = false }: { /** On the Overview: how th
       reading={usage === undefined}
       apart={overview && !none}
       widest={widest}
+      names={names}
       busy={busy || down}
       onPress={press}
       onSignInAgain={(name, from) => add.open(agent.id, from, name)}
@@ -1006,22 +1034,16 @@ export function AccountsCard({ overview = false }: { /** On the Overview: how th
           !list!.ok ? (
             <p className="text-sm text-danger"><Linked text={list!.error} /></p>
           ) : (
-            // A card for each agent on the Overview, once one has an account; else one card.
+            // On the Overview, a part of the card for each agent, once one has an account.
             overview && !none ? (
-              <div className="space-y-3">
+              <Panel className="grid-cols-1">
                 {counting.length > 1 && (
-                  <Panel className="mb-8 grid-cols-1">
-                    <li>
-                      <UsedTogether logos={counting.map(agent => agent.Logo)} accounts={counting.flatMap(counted)} now={Date.now()} />
-                    </li>
-                  </Panel>
+                  <li className="px-4 py-4">
+                    <UsedTogether logos={counting.map(agent => agent.Logo)} accounts={counting.flatMap(counted)} now={Date.now()} />
+                  </li>
                 )}
-                {AGENTS.map(agent => (
-                  <Panel key={agent.id} className="grid-cols-1">
-                    {accountsOf(agent)}
-                  </Panel>
-                ))}
-              </div>
+                {AGENTS.map(accountsOf)}
+              </Panel>
             ) : (
               <Panel className={columns(AGENTS.reduce((sum, agent) => sum + Math.max(shown(agent.id).length, 1), 0))}>{AGENTS.map(accountsOf)}</Panel>
             )

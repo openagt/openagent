@@ -4,8 +4,9 @@ import { A_LOT, leftOf, paceFor, type Advice, type CountedAccount } from './advi
 import { timeUntil } from './accounts.js'
 
 // What several accounts are used for together, on the Usage card (#3361): all of them, and each
-// coding agent's. A bar says how much is left, with a flag at how much is needed, and a speedometer
-// beside it how fast it goes, with what to do about it: an amount alone does not say it.
+// coding agent's, in one card with the accounts (#3367). A bar says how much is left, with a flag at how
+// much is needed, and a speedometer how fast it goes, with what to do about it: an amount alone does not
+// say it.
 
 const SAID: Record<Advice, string> = {
   'slow-down-a-lot': 'Slow down a lot',
@@ -58,6 +59,11 @@ function Flag({ at, className }: { at: number; className: string }) {
   )
 }
 
+/**
+ * Of all the accounts, one line at the top of the card. Of one agent's, its name and its speed over its
+ * bar: at the left of its accounts, or over them where the card is narrow (`@max-[44rem]`, as
+ * `AccountsCard.tsx` lays the two out), as the line of all the accounts then is too.
+ */
 export function UsedTogether({
   name,
   logos,
@@ -74,45 +80,51 @@ export function UsedTogether({
 }) {
   const large = name === undefined
   const title = (
-    <p className={cn('mr-auto flex items-center gap-2 font-semibold', large ? 'text-xl' : 'text-sm')}>
+    <p className={cn('flex shrink-0 items-center gap-2 text-sm font-semibold text-foreground', large ? '@max-[44rem]:mr-auto' : 'mr-auto')}>
       {logos.map((Logo, index) => (
         <Logo key={index} className={cn('shrink-0', large ? 'size-5' : 'size-4')} />
       ))}
       {large ? <span className="sr-only">All accounts</span> : name}
     </p>
   )
-  if (accounts.length === 0) return <div className="px-4 py-3">{title}</div>
+  if (accounts.length === 0) return title
   const { advice, speed } = paceFor(accounts, now)
   const until = outUntil(accounts, now)
   const left = leftOf(accounts)
   const shown = Math.round(left)
   const none = quotaTone(0)
   return (
-    <div style={{ color: colorOf(speed) }} className={cn('grid items-center gap-x-4 pr-3 pl-4', large ? 'grid-cols-[minmax(0,1fr)_7.5rem] py-4' : 'grid-cols-[minmax(0,1fr)_6.5rem] py-3')}>
-      <div className={large ? 'space-y-4' : 'space-y-3'}>
-        <div className="flex items-center gap-3 text-foreground">
-          {title}
-          <p className={cn('tabular-nums', large ? 'text-xl font-semibold' : 'text-xs font-medium', shown === 0 && none.text)}>{`${shown}% left`}</p>
-        </div>
-        <div role="meter" aria-label={name ?? 'All accounts'} aria-valuenow={shown} aria-valuemin={0} aria-valuemax={100} aria-valuetext={`${shown}% left`} className={cn('relative rounded-full', large ? 'h-3.5' : 'h-2.5', shown === 0 ? none.barTrack : 'bg-foreground/10')}>
-          {shown > 0 && (
-            <>
-              <div className="h-full rounded-full bg-current" style={{ width: `${shown}%` }} />
-              {/* Where the bar would end if there were just enough for this pace: one that ends before it runs out. */}
-              <Flag at={Math.min(left * speed, 100)} className={large ? 'h-7' : 'h-5.5'} />
-            </>
-          )}
-        </div>
+    <div style={{ color: colorOf(speed) }} className={cn('flex flex-wrap items-center gap-x-4 gap-y-2 @max-[28rem]:gap-x-3', large && '@[44rem]:flex-nowrap')}>
+      {title}
+      {/* Under the name and the speed, with how much is left at its end; narrow, under that too, across the card. */}
+      <div
+        role="meter"
+        aria-label={name ?? 'All accounts'}
+        aria-valuenow={shown}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuetext={`${shown}% left`}
+        className={cn('relative rounded-full @max-[44rem]:order-last @max-[44rem]:w-full', large ? 'h-3 @[44rem]:mr-1 @[44rem]:flex-1' : 'order-2 h-2 @[44rem]:grow @[44rem]:basis-[calc(100%-5rem)]', shown === 0 ? none.barTrack : 'bg-foreground/10')}
+      >
+        {shown > 0 && (
+          <>
+            <div className="h-full rounded-full bg-current" style={{ width: `${shown}%` }} />
+            {/* Where the bar would end if there were just enough for this pace: one that ends before it runs out. */}
+            <Flag at={Math.min(left * speed, 100)} className={large ? 'h-6' : 'h-4.5'} />
+          </>
+        )}
       </div>
+      <p className={cn('shrink-0 text-right tabular-nums', large ? 'text-xl font-semibold @max-[44rem]:order-2 @max-[24rem]:text-base' : 'order-2 text-xs font-medium', shown === 0 ? none.text : 'text-foreground')}>{`${shown}% left`}</p>
       {until === undefined ? (
-        <div className={cn('text-center font-medium', large ? 'text-sm' : 'text-xs')}>
-          <Speedometer speed={speed} className={cn('mx-auto mb-1', large ? 'h-15 w-27' : 'h-11 w-19.5')} />
-          <p className={cn('whitespace-nowrap', advice === 'on-pace' && 'text-muted-foreground')}>{SAID[advice]}</p>
+        <div className={cn('flex shrink-0 items-center gap-2 font-medium whitespace-nowrap', large ? 'text-sm @max-[44rem]:order-1 @max-[24rem]:text-xs' : 'order-1 text-xs')}>
+          {/* In a third of the page there is room for the advice alone. */}
+          <Speedometer speed={speed} className={cn('shrink-0 @max-[20rem]:hidden', large ? 'h-7 w-12.5' : 'h-5.5 w-9.5')} />
+          <p className={cn(advice === 'on-pace' && 'text-muted-foreground')}>{SAID[advice]}</p>
         </div>
       ) : (
         // None of them can be used: there is no speed to change, only when the first can again.
-        <p className={cn('text-center text-muted-foreground', large ? 'text-sm' : 'text-xs')}>
-          back in <span className={cn('block font-semibold whitespace-nowrap text-foreground', large ? 'text-xl' : 'text-base')}>{timeUntil(until, now)}</span>
+        <p className={cn('shrink-0 whitespace-nowrap text-muted-foreground', large ? 'text-sm @max-[44rem]:order-1' : 'order-1 text-xs')}>
+          back in <span className="text-sm font-semibold text-foreground">{timeUntil(until, now)}</span>
         </p>
       )}
     </div>
