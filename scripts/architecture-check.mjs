@@ -1,4 +1,4 @@
-// `architecture`, a check of pull requests (#3281): red on a change to what the packages offer each other, until the
+// `architecture lint-change`, a check of pull requests (#3281): red on a change to what the packages offer each other, until the
 // architecture's reviewer validates it. Such a change is one to:
 // - What a package exports: the names its entries give, and the types of each, with every type those use. Some are plugin
 //   hooks, which a package calls and others fill; they are listed apart. Its `./server` and `./dashboard` are its own two
@@ -11,12 +11,15 @@
 //   package, a library that knows nothing of OpenAgent (#3003).
 // `.github/workflows/architecture.yml` runs it:
 //
-//   node scripts/architecture-check.mjs check      the check: red while such a change waits
-//   node scripts/architecture-check.mjs validate   answers the reviewer's `/validate`, and repeats the check
+//   node scripts/architecture-check.mjs lint-change   the check: red while such a change waits
+//   node scripts/architecture-check.mjs validate      answers the reviewer's `/validate`, and repeats the check
 //
 // To see what a branch changes, in any checkout: between two commits.
 //
-//   node scripts/architecture-check.mjs check origin/main HEAD
+//   node scripts/architecture-check.mjs lint-change origin/main HEAD
+//
+// What no validation allows is `architecture lint-commit`'s, which looks at a commit, not at a change:
+// `package-dependencies.test.mjs`.
 //
 // Each commit's files are read out of git, and compiled, never run.
 //
@@ -430,7 +433,7 @@ function say(text) {
 const gh = (...args) => execFileSync('gh', ['api', ...args], { encoding: 'utf8', maxBuffer: MAX_BUFFER, stdio: ['ignore', 'pipe', 'inherit'] })
 
 /** The check: whether it passes. Red, it asks the agent of the pull request to explain the change to the reviewer (#3008), as diffs (#3041). */
-async function check({ repository, number, baseRef, head, reviewer }) {
+async function lintChange({ repository, number, baseRef, head, reviewer }) {
   const git = gitIn(ROOT)
   const base = 'refs/architecture/base'
   git('fetch', '--quiet', 'origin', `+refs/heads/${baseRef}:${base}`, head)
@@ -499,12 +502,12 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
   const { env } = process
   const [command, ...args] = process.argv.slice(2)
   const pullRequest = { repository: env.GITHUB_REPOSITORY, number: env.PR_NUMBER }
-  if (command === 'check' && args.length === 0) {
-    if (!(await check({ ...pullRequest, baseRef: env.BASE_REF, head: env.HEAD_SHA, reviewer: env.REVIEWER }))) process.exitCode = 1
-  } else if (command === 'check' && args.length === 2) {
+  if (command === 'lint-change' && args.length === 0) {
+    if (!(await lintChange({ ...pullRequest, baseRef: env.BASE_REF, head: env.HEAD_SHA, reviewer: env.REVIEWER }))) process.exitCode = 1
+  } else if (command === 'lint-change' && args.length === 2) {
     // In any checkout, the change between two commits: no pull request, so no `/validate` is looked at
     console.log(changeText(await architectureChange(process.cwd(), ...args)) || 'No change to the architecture.')
   } else if (command === 'validate') {
     await validate({ ...pullRequest, comment: env.COMMENT })
-  } else throw new Error('Usage: node scripts/architecture-check.mjs check [<base> <head>] | validate')
+  } else throw new Error('Usage: node scripts/architecture-check.mjs lint-change [<base> <head>] | validate')
 }

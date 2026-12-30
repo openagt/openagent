@@ -1,14 +1,20 @@
 name: Architecture
-# `architecture`, a pull request's check: red on one that changes what the packages offer each other (their exports, their
-# commands, their dependencies on each other), until its reviewer comments `/validate` on it (#3281). What counts:
-# scripts/architecture-check.mjs. It must be in the required checks of main: without that, a red one stops no merge.
+# Two checks:
+# - `architecture lint-change`, a pull request's: red on one that changes what the packages offer each other (their exports,
+#   their commands, their dependencies on each other), until its reviewer comments `/validate` on it (#3281). What counts:
+#   scripts/architecture-check.mjs.
+# - `architecture lint-commit`, every commit's, a pull request's and main's: red while a package breaks a rule of
+#   scripts/package-dependencies.test.mjs. No `/validate` turns it green.
+# Both must be in the required checks of main: without that, a red one stops no merge.
 #
-# A pull request's own copy of this file and of the script is what runs: one that edits them can edit its check away, and
+# A pull request's own copy of this file and of the scripts is what runs: one that edits them can edit its check away, and
 # its diff shows it.
 on:
   pull_request:
     # `edited` too: a pull request moved to another base branch changes other things than before
     types: [ opened, synchronize, reopened, edited ]
+  push:
+    branches: [ main ]
   issue_comment:
     types: [ created ]
 
@@ -19,8 +25,8 @@ env:
   REVIEWER: ${{ vars.ARCHITECTURE_REVIEWER || 'brillout' }}
 
 jobs:
-  check:
-    name: architecture
+  lint-change:
+    name: architecture lint-change
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -38,14 +44,28 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install
-      - run: node scripts/architecture-check.mjs check
+      - run: node scripts/architecture-check.mjs lint-change
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           BASE_REF: ${{ github.event.pull_request.base.ref }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
 
-  # A comment's run is none of the pull request's checks, so this one repeats the check above. It runs main's script, and
+  lint-commit:
+    name: architecture lint-commit
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test scripts/package-dependencies.test.mjs
+
+  # A comment's run is none of the pull request's checks, so this one repeats `architecture lint-change`. It runs main's script, and
   # nothing of the pull request, which it can write to.
   validate:
     if: >-

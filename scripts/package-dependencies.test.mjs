@@ -5,6 +5,9 @@ import { dirname, join, normalize } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
+// The rules every commit keeps, one of the script tests and a check by its own name, `architecture lint-commit`
+// (`.github/workflows/architecture.yml`), so a red one says that it is the architecture's.
+//
 // Each package's package.json says which other packages of the repository it uses, and it uses them by their entries
 // (`@openagt/ui/rpc`), never by a path into their folder. What code uses is in `dependencies`: a package on npm comes
 // without its `devDependencies`, which are for its build and its tests.
