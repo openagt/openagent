@@ -1,5 +1,5 @@
-import { useId, useState } from 'react'
-import { Button, Input, RadioGroup, RadioGroupItem, SavedMark, SettingsRow, SettingsRowShapes, SettingsSection, Slot, cn, formatBytes, formatDateTime, formatRelative, useModuleHost, usePolled, useSaved } from '@openagt/ui/module'
+import { useId, useState, type ReactNode } from 'react'
+import { Button, Code, Input, RadioGroup, RadioGroupItem, SavedMark, SettingsRow, SettingsRowShapes, SettingsSection, Slot, cn, formatBytes, formatDateTime, formatRelative, useModuleHost, usePolled, useSaved } from '@openagt/ui/module'
 import { DAYS_MOST, MONTHS_MOST, reaches, type Level } from '../src/settings.js'
 import { server, type CleanUp, type CleanupRead, type Disk, type Picked, type Pressed } from './calls.js'
 
@@ -97,12 +97,16 @@ function WhatToDelete({ picked, locked, save }: { picked: Picked; locked: boolea
   const id = useId()
   const { saved, confirm } = useSaved()
   const { level, rebuildableDays, wholeMonths, entireMonths } = picked
-  const options: { level: Level; label: string; description?: string; period?: PeriodOf; keep?: (next: number) => Promise<Pressed> }[] = [
+  const options: { level: Level; label: string; description?: ReactNode; period?: PeriodOf; keep?: (next: number) => Promise<Pressed> }[] = [
     { level: 'nothing', label: 'Nothing' },
     {
       level: 'rebuildable',
       label: 'Build folders',
-      description: 'Delete build folders (e.g. node_modules/, build/, dist/) that Git ignores. No work is lost: a session can be resumed (it will re-install and re-build).',
+      description: (
+        <>
+          Delete build folders (e.g. <Code>node_modules/</Code>, <Code>build/</Code>, <Code>dist/</Code>) that Git ignores. No work is lost: a session can be resumed (it will re-install and re-build).
+        </>
+      ),
       period: { unit: 'day', most: DAYS_MOST, value: rebuildableDays },
       keep: next => save({ rebuildableDays: next }),
     },

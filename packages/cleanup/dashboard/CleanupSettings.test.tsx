@@ -78,7 +78,7 @@ describe('Settings › Cleanup', () => {
   test('each option says what it loses, and why logs are better kept', async () => {
     render()
     const said = async (name: string) => document.getElementById((await screen.findByRole('radio', { name })).getAttribute('aria-describedby')!)!.textContent
-    expect(await said('Build folders')).toMatch(/No work is lost/)
+    expect(await said('Build folders')).toMatch(/^Delete build folders \(e\.g\. node_modules\/, build\/, dist\/\) that Git ignores\. No work is lost/)
     expect(await said('Also session folders')).toMatch(/work that was not pushed is lost/)
     expect(await said('Also entire sessions')).toMatch(/We generally recommend keeping logs: deleting them saves little disk space, while breaking links to the session URL\.$/)
   })
