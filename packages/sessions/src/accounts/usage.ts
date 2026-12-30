@@ -1,4 +1,4 @@
-import { isLimited, loginsThere, markFree, markLimited, readAccounts, takenAccounts } from './accounts.js'
+import { accountsFor, isLimited, markFree, markLimited, readAccounts } from './accounts.js'
 import { readingHasRoom } from './recheck.js'
 import { callerFromEnv } from '@openagt/team'
 import type { PackagePlugins } from '@openagt/plugins'
@@ -57,19 +57,15 @@ export async function readAccountUsage(plugins: PackagePlugins, agent: string, a
   return logins?.usage(account, env).catch(() => undefined)
 }
 
-/** The accounts of `logins`' list sessions take, in the order they try them: on a machine shared by a team, the caller's and the shared ones; with several accounts per agent switched off, the agent's one. */
-function accountsOf(logins: AgentLogins, wiring: LoginWiring, several: boolean): AgentAccount[] {
-  return takenAccounts(readAccounts(wiring.path(logins.list)), several, callerFromEnv(wiring.env), loginsThere(logins, wiring.env))
-}
-
 /**
- * How full each account of each list is, in the order runs try them ({@link accountsOf}). `recheck`:
- * the person asked to check the limits again, so an account a limit keeps out is read anew, no
- * reading kept from before answering for it.
+ * How full each account of each list is, in the order runs try them: on a machine shared by a team,
+ * the caller's and the shared ones. `recheck`: the person asked to check the limits again, so an
+ * account a limit keeps out is read anew, no reading kept from before answering for it.
  */
 export async function readUsage(wiring: LoginWiring, recheck = false): Promise<Record<string, AccountUsage[]>> {
-  const [all, several] = await Promise.all([wiring.logins(), wiring.several()])
-  const read = await Promise.all(all.map(logins => Promise.all(accountsOf(logins, wiring, several).map(account => accountUsage(logins, account, wiring, recheck)))))
+  const all = await wiring.logins()
+  const caller = callerFromEnv(wiring.env)
+  const read = await Promise.all(all.map(logins => Promise.all(accountsFor(readAccounts(wiring.path(logins.list)), caller).map(account => accountUsage(logins, account, wiring, recheck)))))
   return Object.fromEntries(all.map((logins, at) => [logins.list, read[at]!]))
 }
 
@@ -122,12 +118,13 @@ export function takeReading(wiring: LoginWiring, key: string, recheck = false): 
 
 /** What each account's last run saw, with when it was: what is known with no reading taken, each said unread. */
 async function recordedUsage(wiring: LoginWiring): Promise<Record<string, AccountUsage[]>> {
-  const [all, several] = await Promise.all([wiring.logins(), wiring.several()])
+  const all = await wiring.logins()
+  const caller = callerFromEnv(wiring.env)
   const now = wiring.now()
   return Object.fromEntries(
     all.map(logins => [
       logins.list,
-      accountsOf(logins, wiring, several).map((account): AccountUsage => ({ name: account.name, windows: shown(account.windows ?? [], now), ...(account.windowsAt !== undefined ? { at: account.windowsAt } : {}), unread: true })),
+      accountsFor(readAccounts(wiring.path(logins.list)), caller).map((account): AccountUsage => ({ name: account.name, windows: shown(account.windows ?? [], now), ...(account.windowsAt !== undefined ? { at: account.windowsAt } : {}), unread: true })),
     ]),
   )
 }

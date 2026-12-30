@@ -1,5 +1,5 @@
 import { callerFromEnv } from '@openagt/team'
-import { addAccount, loginsThere, nameRefused, OWN_NAME, readAccounts, removeAccount, replaceLogin, takenAccounts } from './accounts.js'
+import { addAccount, nameRefused, OWN_NAME, readAccounts, removeAccount, replaceLogin } from './accounts.js'
 import type { LoginWiring } from './wiring.js'
 import type { AgentAccount, AgentLogins, SignInSaid } from '@openagt/agent-driver'
 
@@ -36,18 +36,6 @@ export async function nameTaken(logins: AgentLogins, name: string, wiring: Login
   const who = own && own.name === OWN_NAME ? await logins.whoIs(own, wiring.env) : undefined
   const shown = who?.name ?? who?.email
   return nameRefused(name, shown !== undefined ? [...accounts, { name: shown }] : accounts)
-}
-
-/**
- * Why no account is added: several accounts per agent are switched off, and the agent has its one,
- * signed in, already. One signed out is signed in to again, or another added in its place.
- */
-export async function oneAlready(logins: AgentLogins, wiring: LoginWiring): Promise<string | undefined> {
-  if (await wiring.several()) return undefined
-  const there = loginsThere(logins, wiring.env)
-  const [one] = takenAccounts(readAccounts(wiring.path(logins.list)), false, callerFromEnv(wiring.env), there)
-  const signedIn = one !== undefined && (one.login === undefined ? there.ownThere : there.addedThere(one))
-  return signedIn ? `${logins.service} has an account here already. To add another, switch on "Several accounts per agent" in Settings › Accounts.` : undefined
 }
 
 /** Sign the account in, and keep it under `name`. Why not, when it did not go through. */

@@ -1,13 +1,15 @@
 import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
+import { fakePlugins } from '@openagt/plugins/testing'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import type { UsageWindow } from '@openagt/agent-driver'
 import { accountsPath, addAccount, noteWindows, renameAccount } from './accounts.js'
-import { severalWiring, testLogins } from './test-logins.js'
+import { testLogins } from './test-logins.js'
 import { USAGE_FRESH_MS, usageNow } from './usage.js'
+import { loginWiring } from './wiring.js'
 
 // How full each account is as a page asks it (`usage`): the last reading at once, a new one taken
 // behind the answer, which the next ask gets.
@@ -33,7 +35,7 @@ test("a page is answered at once: first with what each account's last run saw, t
         return [{ window: 'five_hour', percentUsed: percent }] satisfies UsageWindow[]
       },
     })
-    const wiring = { ...severalWiring(env), now: () => now, logins: () => Promise.resolve([codex]) }
+    const wiring = { ...loginWiring(fakePlugins(), env), now: () => now, logins: () => Promise.resolve([codex]) }
     const dani = (answer: Record<string, unknown>) => (answer['codex'] as { name: string; windows: UsageWindow[]; at?: number }[]).find(account => account.name === 'Dani')
     const key = 'test-a'
 
@@ -56,8 +58,6 @@ test("a page is answered at once: first with what each account's last run saw, t
     const third = await usageNow(wiring, key)
     assert.equal(third.reading, true)
     assert.deepEqual(dani(third)?.windows, [{ window: 'five_hour', percentUsed: 20 }])
-    // The reading behind it asks the agent once it has read the list.
-    while (readings < 2) await new Promise(resolve => setImmediate(resolve))
     release()
     await new Promise(resolve => setImmediate(resolve))
     assert.deepEqual(dani(await usageNow(wiring, key))?.windows, [{ window: 'five_hour', percentUsed: 30 }])
@@ -75,7 +75,7 @@ test('an account renamed since the last reading is what its last run saw, under 
     addAccount('Dani', 'codex-dani', path)
     noteWindows('Dani', [{ window: 'five_hour', percentUsed: 10, resetsAt: NOW + 3_600_000 }], NOW - 60_000, path)
     const codex = testLogins('codex', { usage: async account => (account.login === undefined ? undefined : [{ window: 'five_hour', percentUsed: 20 }]) })
-    const wiring = { ...severalWiring(env), now: () => NOW, logins: () => Promise.resolve([codex]) }
+    const wiring = { ...loginWiring(fakePlugins(), env), now: () => NOW, logins: () => Promise.resolve([codex]) }
     const key = 'test-renamed'
     await usageNow(wiring, key)
     await new Promise(resolve => setImmediate(resolve))
@@ -101,7 +101,7 @@ test('an account added since a fresh reading is said unread and read at once, no
         return [{ window: 'five_hour', percentUsed: account.name === 'Rom' ? 40 : 20 }] satisfies UsageWindow[]
       },
     })
-    const wiring = { ...severalWiring(env), now: () => NOW, logins: () => Promise.resolve([codex]) }
+    const wiring = { ...loginWiring(fakePlugins(), env), now: () => NOW, logins: () => Promise.resolve([codex]) }
     const rom = (answer: Record<string, unknown>) => (answer['codex'] as { name: string; windows: UsageWindow[]; unread?: true }[]).find(account => account.name === 'Rom')
     const key = 'test-added'
     await usageNow(wiring, key)

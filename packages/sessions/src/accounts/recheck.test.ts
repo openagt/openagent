@@ -71,7 +71,7 @@ test('a session on an account a limit kept out stays on it when its agent says i
   markLimited(OWN_NAME, NOW + 2 * HOUR, NOW - HOUR, path)
   const { logins, asked } = reading(() => ROOM)
   const ran: string[] = []
-  const turn = await accountRotation(logins, { several: true, path, now: () => NOW }).turn({}, turnOn(ran))
+  const turn = await accountRotation(logins, { path, now: () => NOW }).turn({}, turnOn(ran))
   assert.equal(turn.text, `done on ${OWN_NAME}`)
   assert.deepEqual(ran, [OWN_NAME])
   assert.deepEqual(asked, [[OWN_NAME, NOW - HOUR]], 'asked for a reading since the limit was hit')
@@ -87,7 +87,7 @@ test('one still at its limit, or whose agent cannot say, is passed over and stay
   markLimited('Dani', NOW + 3 * HOUR, NOW - HOUR, path)
   const { logins, asked } = reading(account => (account.name === OWN_NAME ? FULL : undefined))
   const ran: string[] = []
-  await accountRotation(logins, { several: true, path, now: () => NOW }).turn({}, turnOn(ran))
+  await accountRotation(logins, { path, now: () => NOW }).turn({}, turnOn(ran))
   assert.deepEqual(ran, ['Rom'])
   assert.deepEqual(asked.map(([name]) => name), [OWN_NAME, 'Dani'], 'both asked at once')
   assert.deepEqual(readAccounts(path).map(account => [account.name, account.limitedUntil]), [
@@ -103,7 +103,7 @@ test('a free account is not asked; one the limit just stopped in this turn is no
   // Its agent says room for every one: what it says of the own login is from before this turn's limit.
   const { logins, asked } = reading(() => ROOM)
   const ran: string[] = []
-  const turn = await accountRotation(logins, { several: true, path, now: () => NOW }).turn({}, turnOn(ran, [OWN_NAME]))
+  const turn = await accountRotation(logins, { path, now: () => NOW }).turn({}, turnOn(ran, [OWN_NAME]))
   assert.deepEqual(ran, [OWN_NAME, 'Dani'])
   assert.equal(turn.text, 'done on Dani')
   assert.deepEqual(asked, [['Dani', NOW - HOUR]])
@@ -116,6 +116,6 @@ test('every account still at its limit, as its agent says: the turn cannot go on
   markLimited('Dani', NOW + HOUR, NOW - HOUR, path)
   const { logins } = reading(() => FULL)
   const ran: string[] = []
-  await assert.rejects(accountRotation(logins, { several: true, path, now: () => NOW }).turn({}, turnOn(ran)), (error: unknown) => error instanceof UsageLimitError && /Dani's is free again in 1 h/.test(error.message))
+  await assert.rejects(accountRotation(logins, { path, now: () => NOW }).turn({}, turnOn(ran)), (error: unknown) => error instanceof UsageLimitError && /Dani's is free again in 1 h/.test(error.message))
   assert.deepEqual(ran, [])
 }))

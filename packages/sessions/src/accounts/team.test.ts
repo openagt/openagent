@@ -1,5 +1,6 @@
 import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
+import { fakePlugins } from '@openagt/plugins/testing'
 import { test } from 'node:test'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -8,8 +9,9 @@ import { callerEnv, type TeamCaller } from '@openagt/team'
 import { accountsFor, accountsPath, addAccount, markLimited, readAccounts, shareAccount, shownAccounts } from './accounts.js'
 import { accountRotation } from './rotation.js'
 import { runCli } from './cli.js'
-import { severalWiring, testLogins } from './test-logins.js'
+import { testLogins } from './test-logins.js'
 import { listing } from './reads.js'
+import { loginWiring } from './wiring.js'
 import { forReaders, lasting, markOptions } from '../engine/records.js'
 
 // The coding agents' accounts on a machine shared by a team (Team mode): each is its adder's, one
@@ -80,10 +82,10 @@ test('a run takes only its person’s accounts and the shared ones', () =>
     const path = accountsPath('claude', env)
     seed(path)
     const claude = testLogins('claude')
-    assert.equal(accountRotation(claude, { several: true, path, caller: SULEIMAN }).first(env)?.name, 'Suleiman')
-    assert.equal(accountRotation(claude, { several: true, path, caller: DANI }).first(env)?.name, 'This computer')
+    assert.equal(accountRotation(claude, { path, caller: SULEIMAN }).first(env)?.name, 'Suleiman')
+    assert.equal(accountRotation(claude, { path, caller: DANI }).first(env)?.name, 'This computer')
     // Asked to start on someone else’s, it starts on its own.
-    assert.equal(accountRotation(claude, { several: true, path, caller: SULEIMAN, prefer: 'Dani 2' }).first(env)?.name, 'Suleiman')
+    assert.equal(accountRotation(claude, { path, caller: SULEIMAN, prefer: 'Dani 2' }).first(env)?.name, 'Suleiman')
   }))
 
 test('the command, run for a person, lists theirs and changes only theirs', () =>
@@ -93,7 +95,7 @@ test('the command, run for a person, lists theirs and changes only theirs', () =
       const out: string[] = []
       const err: string[] = []
       const asThem = { ...env, ...callerEnv(caller) }
-      const wiring = { ...severalWiring(asThem), logins: () => Promise.resolve([testLogins('claude'), testLogins('codex')]) }
+      const wiring = { ...loginWiring(fakePlugins(), asThem), logins: () => Promise.resolve([testLogins('claude'), testLogins('codex')]) }
       const code = await runCli(argv, { stdout: line => out.push(line), stderr: line => err.push(line), env: asThem, wiring })
       return { code, out, err }
     }
@@ -119,9 +121,9 @@ test("the account each teammate's sessions start on is theirs alone: listed firs
     shareAccount('Suleiman', true, SULEIMAN, path)
     const logins = testLogins('claude')
     for (const [caller, picked, first] of [[DANI, 'Dani 2', 'Dani 2'], [SULEIMAN, 'This computer', 'This computer'], [SULEIMAN, 'Dani 2', 'Suleiman']] as const) {
-      const wiring = { ...severalWiring({ ...env, ...callerEnv(caller) }), logins: async () => [logins] }
+      const wiring = { ...loginWiring(fakePlugins(), { ...env, ...callerEnv(caller) }), logins: async () => [logins] }
       assert.equal(((await listing(wiring, { claude: picked }))['claude'] as { name: string }[])[0]?.name, first)
-      assert.equal(accountRotation(logins, { several: true, path, caller, prefer: picked }).first(env)?.name, first)
+      assert.equal(accountRotation(logins, { path, caller, prefer: picked }).first(env)?.name, first)
     }
     assert.deepEqual(readAccounts(path).map(a => a.name), ['This computer', 'Dani 2', 'Suleiman'])
   }))
@@ -136,7 +138,7 @@ test("only an account's owner renames it, to a name no other account has", () =>
       const out: string[] = []
       const err: string[] = []
       const asThem = { ...env, ...callerEnv(caller) }
-      const code = await runCli(args, { stdout: line => out.push(line), stderr: line => err.push(line), env: asThem, wiring: { ...severalWiring(asThem), logins: async () => [logins] } })
+      const code = await runCli(args, { stdout: line => out.push(line), stderr: line => err.push(line), env: asThem, wiring: { ...loginWiring(fakePlugins(), asThem), logins: async () => [logins] } })
       return { code, out, err }
     }
     const refused = await run(DANI, 'rename', 'claude', 'Suleiman', 'Sul')
@@ -184,7 +186,7 @@ test("a teammate's run takes a shared account only once each of its person's own
     shareAccount('This computer', true, DANI, path)
     shareAccount('Dani 2', true, DANI, path)
     const claude = testLogins('claude')
-    const first = () => accountRotation(claude, { several: true, path, caller: SULEIMAN, now: () => NOW }).first(env)?.name
+    const first = () => accountRotation(claude, { path, caller: SULEIMAN, now: () => NOW }).first(env)?.name
     assert.equal(first(), 'Suleiman')
     markLimited('Suleiman', NOW + HOUR, NOW, path)
     assert.equal(first(), 'Suleiman 2')

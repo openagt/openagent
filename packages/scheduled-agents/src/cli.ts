@@ -2,8 +2,8 @@ import { Refused, UsageError, inRepo, parseCommandArgs, runCommandLine, helpRows
 import { projectRoot } from '@openagt/sessions/folder'
 import { nodeGitRunner, type GitRunner } from '@openagt/git'
 import type { PackagePlugins, Settings } from '@openagt/plugins'
-import { codingAgent, driverFor, SEVERAL_ACCOUNTS } from '@openagt/sessions'
-import { agentAccounts, checkAsRuns, runNow, runScheduler, schedulerStatus, startScheduler, stopScheduler, tickProject } from './scheduler.js'
+import { codingAgent, driverFor } from '@openagt/sessions'
+import { checkAsRuns, runNow, runScheduler, schedulerStatus, startScheduler, stopScheduler, tickProject } from './scheduler.js'
 import { readState, updateState, withoutCommand, withoutListed, withSwitchedOff, withSwitchedOn, switcherOf, type State } from './state.js'
 import { SETTINGS, SETTING_NAMES, type SettingName, type Target } from './settings.js'
 import { AGENTS, DEFAULT_AGENT, MAX_AGENTS, WRITE_LINE_TIMEOUT_MS, isAgent } from './names.js'
@@ -105,7 +105,7 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner, () => Promise<Handed>]
     if (given.length === 0) throw new UsageError(`set needs what to set: ${SETTING_NAMES.map(name => `--${name}`).join(', ')}`)
     const repo = await project(io.cwd, git)
     const { plugins, settings } = await handed()
-    const target = targetOf(repo, { plugins, settings }, positionals[0]!)
+    const target = targetOf(repo, plugins, positionals[0]!)
     const changes: ((state: State) => State)[] = []
     for (const { name, value } of given) {
       // A pace is one value of one word or two, its time of day the second; any other value is taken as it is: an account's name may have a space.
@@ -200,8 +200,7 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner, () => Promise<Handed>]
     if (!isAgent(agent)) throw new UsageError(`--agent is one of ${AGENTS.join(', ')}`)
     const repo = await project(io.cwd, git)
     // None of the person's own setup: the session answers in words, and what it would load is only cost.
-    const { plugins, settings } = await handed()
-    const driver = driverFor(await codingAgent(plugins, agent), 'write-line', { memory: false, connectors: false, skills: false }, { several: (await settings?.get(SEVERAL_ACCOUNTS)) ?? false })
+    const driver = driverFor(await codingAgent((await handed()).plugins, agent), 'write-line', { memory: false, connectors: false, skills: false })
     const written = await writeLine(driver, words, await lineContext(repo, git))
     if ('failed' in written) throw new Refused({ ok: false, reason: 'not-written', detail: written.failed }, `the line was not written: ${written.failed}`)
     return { ok: true, ...written }
@@ -216,14 +215,14 @@ function setting(name: SettingName, most = 2): Command<[CliIo, GitRunner, () => 
     const [command, to, at] = positionals as [string, string, string | undefined]
     const repo = await project(io.cwd, git)
     const { plugins, settings } = await handed()
-    return saved(repo, settings, await SETTINGS[name](targetOf(repo, { plugins, settings }, command), to, at), git)
+    return saved(repo, settings, await SETTINGS[name](targetOf(repo, plugins, command), to, at), git)
   }
 }
 
 /** The command of that name as what settings are made for: read once, and only where one of them needs it. */
-function targetOf(repo: string, handed: Handed, name: string): Target {
+function targetOf(repo: string, plugins: PackagePlugins, name: string): Target {
   let read: Promise<ScheduledCommand> | undefined
-  return { name, scheduled: () => (read ??= scheduled(repo, handed.plugins, name)), accounts: async agent => (await agentAccounts(handed, agent)).map(account => account.name) }
+  return { name, scheduled: () => (read ??= scheduled(repo, plugins, name)) }
 }
 
 /** Write a change of the state, and answer the state as written: what a command that sets something answers. */

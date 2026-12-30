@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process'
 import { readFileSync, rmSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { configFile, writePrivate, type AgentLogins, type SignInSaid } from '@openagt/agent-driver'
-import { nameTaken, oneAlready, signIn } from './login.js'
+import { nameTaken, signIn } from './login.js'
 import type { LoginWiring } from './wiring.js'
 
 // Adding an account takes as long as the person takes to sign in, and on a computer with no browser
@@ -97,11 +97,11 @@ export function addingNow(list: string, wiring: LoginWiring): AddingNow {
   return { ...where, adding: { name: file.name, ...(file.url !== undefined ? { url: file.url } : {}), ...(file.code !== undefined ? { code: file.code } : {}), ...(file.paste ? { paste: true } : {}), ...(file.checking ? { checking: true } : {}), ...(file.refused ? { refused: true } : {}) } }
 }
 
-/** Start adding an account under `name`, and answer as soon as it is started. Refused while one is being added, where the agent has its one account already ({@link oneAlready}), and for a name that cannot be used. */
+/** Start adding an account under `name`, and answer as soon as it is started. Refused while one is being added, and for a name that cannot be used. */
 export async function beginAdding(logins: AgentLogins, name: string, wiring: LoginWiring): Promise<{ ok: true } | { ok: false; error: string }> {
   const busy = addingNow(logins.list, wiring).adding
   if (busy) return { ok: false, error: `${busy.name}'s account is being added: sign in on the page it gave, or wait for it to end.` }
-  const refused = (await oneAlready(logins, wiring)) ?? (await nameTaken(logins, name, wiring))
+  const refused = await nameTaken(logins, name, wiring)
   if (refused) return { ok: false, error: refused }
   const said = name.trim()
   writeFile(wiring.addingPath(logins.list), { name: said, at: wiring.now() })

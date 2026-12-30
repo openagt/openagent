@@ -16,20 +16,15 @@ import { OWN_SETUP } from './engine/config.js'
  */
 export type AgentModels = { models: DriverModel[]; shipped?: DriverModel[] } | { models: []; error: string; missing?: true }
 
-/**
- * What a read of an agent's models is for: asked again (`fresh`), and the account it is asked on:
- * `account` while it has room, else the first with room, of `caller`'s on a machine shared by a
- * team; the agent's one account unless `several` accounts per agent are switched on.
- */
+/** What a read of an agent's models is for: asked again (`fresh`), and the account it is asked on: `account` while it has room, else the first with room, of `caller`'s on a machine shared by a team. */
 export interface ModelsRead {
   fresh?: boolean
   caller?: TeamCaller
   account?: string
-  several?: boolean
 }
 
 /** Whose account a read is asked on. */
-type OnAccount = Pick<ModelsRead, 'caller' | 'account' | 'several'>
+type OnAccount = Pick<ModelsRead, 'caller' | 'account'>
 
 /** An agent's models, kept for each account: `read` answers what the account a read's runs take first last said; `fresh` waits for a new answer. */
 export interface KeptModels {
@@ -78,7 +73,7 @@ export function keptModels(ask: (on: OnAccount) => Promise<DriverModel[]>, whose
 }
 
 /** The rotation a read's session would be on. */
-const rotationOn = (logins: AgentLogins, { caller, account, several }: OnAccount): AccountRotation => accountRotation(logins, { ...(several ? { several } : {}), ...(caller ? { caller } : {}), ...(account !== undefined ? { prefer: account } : {}) })
+const rotationOn = (logins: AgentLogins, { caller, account }: OnAccount): AccountRotation => accountRotation(logins, { ...(caller ? { caller } : {}), ...(account !== undefined ? { prefer: account } : {}) })
 
 /** The account of a list a session takes first, as its rotation picks it: none when every one is at a limit. */
 export function firstAccountOf(logins: AgentLogins, on: OnAccount = {}, env: NodeJS.ProcessEnv = process.env): AgentAccount | undefined {

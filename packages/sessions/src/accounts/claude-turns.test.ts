@@ -100,7 +100,7 @@ test('a turn the account\'s limit stops goes on in the same conversation on the 
   const seen: Spawned[] = []
   const events: DriverEvent[] = []
   const frees = NOW + 2 * HOUR
-  const session = await new ClaudeCodeDriver({ spawn: turns([{ lines: LIMITED(frees), code: 1 }, { lines: DONE('finished') }], seen), env: home.env, accounts: accountRotation(claudeLogins(), { several: true, ownLoginThere: () => true, path, now: () => NOW }) }).start({ cwd: '/ws', onEvent: e => events.push(e) })
+  const session = await new ClaudeCodeDriver({ spawn: turns([{ lines: LIMITED(frees), code: 1 }, { lines: DONE('finished') }], seen), env: home.env, accounts: accountRotation(claudeLogins(), { ownLoginThere: () => true, path, now: () => NOW }) }).start({ cwd: '/ws', onEvent: e => events.push(e) })
   const turn = await session.prompt('fix the bug')
   assert.equal(turn.text, 'finished')
   assert.equal(seen.length, 2)
@@ -138,7 +138,7 @@ test('an account Claude Code refuses (its plan, its payment) is passed over as a
   const events: DriverEvent[] = []
   let read = 0
   const logins = { ...claudeLogins(), usage: async () => (read++, [{ window: 'five_hour', percentUsed: 3 }]) }
-  const driver = new ClaudeCodeDriver({ spawn: turns([{ lines: REFUSAL(), code: 1 }, { lines: DONE('answered') }], seen), env: home.env, accounts: accountRotation(logins, { several: true, ownLoginThere: () => false, path, prefer: 'Dani_4', now: () => NOW }) })
+  const driver = new ClaudeCodeDriver({ spawn: turns([{ lines: REFUSAL(), code: 1 }, { lines: DONE('answered') }], seen), env: home.env, accounts: accountRotation(logins, { ownLoginThere: () => false, path, prefer: 'Dani_4', now: () => NOW }) })
   const session = await driver.start({ cwd: '/ws', onEvent: e => events.push(e) })
   const turn = await session.prompt('answer the reply')
   assert.equal(turn.text, 'answered')
@@ -149,7 +149,7 @@ test('an account Claude Code refuses (its plan, its payment) is passed over as a
   assert.deepEqual([dani4.limitedUntil, dani4.refused], [NOW + 5 * HOUR, REFUSED])
   // A new session prefers Dani_4 still: its windows have room, yet it is not asked of them, and Dani takes the turn.
   const later: Spawned[] = []
-  const again = await new ClaudeCodeDriver({ spawn: turns([{ lines: DONE('again') }], later), env: home.env, accounts: accountRotation(logins, { several: true, ownLoginThere: () => false, path, prefer: 'Dani_4', now: () => NOW + HOUR }) }).start({ cwd: '/ws' })
+  const again = await new ClaudeCodeDriver({ spawn: turns([{ lines: DONE('again') }], later), env: home.env, accounts: accountRotation(logins, { ownLoginThere: () => false, path, prefer: 'Dani_4', now: () => NOW + HOUR }) }).start({ cwd: '/ws' })
   assert.equal((await again.prompt('next')).text, 'again')
   assert.deepEqual(later.map(on), [ROM])
   assert.equal(read, 0)
@@ -174,7 +174,7 @@ test('an account whose login reached its time limit is passed over: the same con
     if (seen.length === 0) writeFileSync(join(folder, '.credentials.json'), JSON.stringify({ claudeAiOauth: { accessToken: '', refreshToken: '', expiresAt: 0, loginEnded: 'time_limit' } }))
     return answers(cmd, args, opts)
   }
-  const accounts = accountRotation(claudeLogins(), { several: true, ownLoginThere: () => false, path, prefer: 'Suleiman', now: () => NOW })
+  const accounts = accountRotation(claudeLogins(), { ownLoginThere: () => false, path, prefer: 'Suleiman', now: () => NOW })
   const session = await new ClaudeCodeDriver({ spawn, env: home.env, accounts }).start({ cwd: '/ws', onEvent: e => events.push(e) })
   assert.equal((await session.prompt('answer the comment')).text, 'answered')
   assert.deepEqual(seen.map(on), [DANI, ROM])
@@ -183,7 +183,7 @@ test('an account whose login reached its time limit is passed over: the same con
   assert.deepEqual(events.filter(e => e.type === 'notice'), [{ type: 'notice', message: "↻ Switched to Rom's Claude: Claude refused Suleiman's." }])
   // A new session prefers Suleiman still, days later too: signed out, it is not tried.
   const later: Spawned[] = []
-  const again = accountRotation(claudeLogins(), { several: true, ownLoginThere: () => false, path, prefer: 'Suleiman', now: () => NOW + 72 * HOUR })
+  const again = accountRotation(claudeLogins(), { ownLoginThere: () => false, path, prefer: 'Suleiman', now: () => NOW + 72 * HOUR })
   assert.equal((await (await new ClaudeCodeDriver({ spawn: turns([{ lines: DONE('again') }], later), env: home.env, accounts: again }).start({ cwd: '/ws' })).prompt('next')).text, 'again')
   assert.deepEqual(later.map(on), [ROM])
 }))
@@ -191,7 +191,7 @@ test('an account whose login reached its time limit is passed over: the same con
 test("an ended login Claude Code keeps outside its folder (the Mac's Keychain) is kept out a few hours by what its turn said; a sign-in that failed on anything else fails the turn (#3179)", withFile(async (path, home) => {
   home.add('Suleiman', DANI)
   home.add('Rom', ROM)
-  const accounts = accountRotation(claudeLogins(), { several: true, ownLoginThere: () => false, path, prefer: 'Suleiman', now: () => NOW })
+  const accounts = accountRotation(claudeLogins(), { ownLoginThere: () => false, path, prefer: 'Suleiman', now: () => NOW })
   const failed: Spawned[] = []
   const other = await new ClaudeCodeDriver({ spawn: turns([{ lines: SIGN_IN_FAILED(), code: 1 }], failed), env: home.env, accounts }).start({ cwd: '/ws' })
   await assert.rejects(other.prompt('go'))
@@ -210,7 +210,7 @@ test("with one account a refused turn fails as before, and the account is kept o
   home.add('Dani_4', DANI)
   home.add('Dani', ROM)
   const alone: Spawned[] = []
-  const only = await new ClaudeCodeDriver({ spawn: turns([{ lines: REFUSAL(), code: 1 }], alone), env: home.env, accounts: accountRotation(claudeLogins(), { several: true, ownLoginThere: () => false, path, only: ['Dani'], now: () => NOW }) }).start({ cwd: '/ws' })
+  const only = await new ClaudeCodeDriver({ spawn: turns([{ lines: REFUSAL(), code: 1 }], alone), env: home.env, accounts: accountRotation(claudeLogins(), { ownLoginThere: () => false, path, only: ['Dani'], now: () => NOW }) }).start({ cwd: '/ws' })
   await assert.rejects(only.prompt('go'), (err: unknown) => !(err instanceof UsageLimitError))
   assert.deepEqual(alone.map(on), [ROM])
   assert.equal(readAccounts(path).find(a => a.name === 'Dani')?.refused, REFUSED)
@@ -223,7 +223,7 @@ test('a message picks the account the session goes on on, the same conversation 
   const events: DriverEvent[] = []
   let full = true
   const logins = { ...claudeLogins(), usage: async () => [{ window: 'five_hour', percentUsed: full ? 100 : 40, resetsAt: NOW + HOUR }] }
-  const session = await new ClaudeCodeDriver({ spawn: turns([{ lines: DONE('one') }, { lines: DONE('two') }, { lines: DONE('three') }, { lines: DONE('four') }, { lines: DONE('five') }, { lines: DONE('six') }], seen), env: home.env, accounts: accountRotation(logins, { several: true, ownLoginThere: () => true, path, now: () => NOW }) }).start({ cwd: '/ws', onEvent: e => events.push(e) })
+  const session = await new ClaudeCodeDriver({ spawn: turns([{ lines: DONE('one') }, { lines: DONE('two') }, { lines: DONE('three') }, { lines: DONE('four') }, { lines: DONE('five') }, { lines: DONE('six') }], seen), env: home.env, accounts: accountRotation(logins, { ownLoginThere: () => true, path, now: () => NOW }) }).start({ cwd: '/ws', onEvent: e => events.push(e) })
   await session.prompt('fix the bug')
   // Picked: this turn, on Dani's, goes on with the conversation; the session stays there, the next prompt picking none.
   await session.prompt('and the test', { account: 'Dani', resume: true })
@@ -255,7 +255,7 @@ test('an account its agent refused, picked, is passed over with its reason (#301
   markLimited('Dani', undefined, NOW, path, REFUSED)
   const seen: Spawned[] = []
   const events: DriverEvent[] = []
-  const session = await new ClaudeCodeDriver({ spawn: turns([{ lines: DONE('one') }], seen), env: home.env, accounts: accountRotation(claudeLogins(), { several: true, ownLoginThere: () => true, path, now: () => NOW }) }).start({ cwd: '/ws', onEvent: e => events.push(e) })
+  const session = await new ClaudeCodeDriver({ spawn: turns([{ lines: DONE('one') }], seen), env: home.env, accounts: accountRotation(claudeLogins(), { ownLoginThere: () => true, path, now: () => NOW }) }).start({ cwd: '/ws', onEvent: e => events.push(e) })
   await session.prompt('go', { account: 'Dani' })
   assert.deepEqual(seen.map(on), ['own'])
   assert.deepEqual(events.filter(e => e.type === 'notice'), [{ type: 'notice', message: "Claude refused Dani's: the session goes on on Rom's." }])
@@ -264,7 +264,7 @@ test('an account its agent refused, picked, is passed over with its reason (#301
 test('a run starts on the account it was told to; with every account at its limit the turn ends, saying which frees first', withFile(async (path, home) => {
   home.add('Dani', DANI)
   const seen: Spawned[] = []
-  const driver = new ClaudeCodeDriver({ spawn: turns([{ lines: LIMITED(NOW + 3 * HOUR), code: 1 }, { lines: LIMITED(NOW + HOUR), code: 1 }], seen), env: home.env, accounts: accountRotation(claudeLogins(), { several: true, ownLoginThere: () => true, path, prefer: 'Dani', now: () => NOW }) })
+  const driver = new ClaudeCodeDriver({ spawn: turns([{ lines: LIMITED(NOW + 3 * HOUR), code: 1 }, { lines: LIMITED(NOW + HOUR), code: 1 }], seen), env: home.env, accounts: accountRotation(claudeLogins(), { ownLoginThere: () => true, path, prefer: 'Dani', now: () => NOW }) })
   const session = await driver.start({ cwd: '/ws' })
   await assert.rejects(session.prompt('go'), (err: unknown) => err instanceof UsageLimitError && err.message === `All 2 Claude accounts are at their limit: ${OWN_NAME}'s is free again in 1 h.`)
   assert.deepEqual(seen.map(on), [DANI, 'own'])
@@ -277,7 +277,7 @@ test('a limit line on a turn that went through, a turn that failed on something 
   home.add('Dani', DANI)
   const rejected = LIMITED(NOW + HOUR).slice(0, 2)
   const seen: Spawned[] = []
-  const session = await new ClaudeCodeDriver({ spawn: turns([{ lines: [...rejected, JSON.stringify({ type: 'result', result: 'done anyway', session_id: 's1' })] }, { lines: ['{}'], code: 1 }], seen), env: home.env, accounts: accountRotation(claudeLogins(), { several: true, ownLoginThere: () => true, path, now: () => NOW }) }).start({ cwd: '/ws' })
+  const session = await new ClaudeCodeDriver({ spawn: turns([{ lines: [...rejected, JSON.stringify({ type: 'result', result: 'done anyway', session_id: 's1' })] }, { lines: ['{}'], code: 1 }], seen), env: home.env, accounts: accountRotation(claudeLogins(), { ownLoginThere: () => true, path, now: () => NOW }) }).start({ cwd: '/ws' })
   assert.equal((await session.prompt('go')).text, 'done anyway')
   await assert.rejects(session.prompt('again'))
   assert.equal(seen.length, 2)
@@ -285,7 +285,7 @@ test('a limit line on a turn that went through, a turn that failed on something 
 
   const stop = new AbortController()
   const stoppedSeen: Spawned[] = []
-  const stopped = await new ClaudeCodeDriver({ spawn: turns([{ lines: LIMITED(NOW + HOUR), code: 1 }], stoppedSeen), env: home.env, accounts: accountRotation(claudeLogins(), { several: true, ownLoginThere: () => true, path, now: () => NOW }) }).start({ cwd: '/ws', signal: stop.signal })
+  const stopped = await new ClaudeCodeDriver({ spawn: turns([{ lines: LIMITED(NOW + HOUR), code: 1 }], stoppedSeen), env: home.env, accounts: accountRotation(claudeLogins(), { ownLoginThere: () => true, path, now: () => NOW }) }).start({ cwd: '/ws', signal: stop.signal })
   stop.abort()
   await assert.rejects(stopped.prompt('go'))
   assert.equal(stoppedSeen.length <= 1, true)
@@ -302,7 +302,7 @@ test('with one account there is no choice: a turn tries it whatever a limit said
   markLimited(OWN_NAME, NOW + HOUR, NOW, path)
   const seen: Spawned[] = []
   const events: DriverEvent[] = []
-  const session = await new ClaudeCodeDriver({ spawn: turns([{ lines: DONE('fine') }], seen), env: home.env, accounts: accountRotation(claudeLogins(), { several: true, ownLoginThere: () => true, path, now: () => NOW }) }).start({ cwd: '/ws', onEvent: e => events.push(e) })
+  const session = await new ClaudeCodeDriver({ spawn: turns([{ lines: DONE('fine') }], seen), env: home.env, accounts: accountRotation(claudeLogins(), { ownLoginThere: () => true, path, now: () => NOW }) }).start({ cwd: '/ws', onEvent: e => events.push(e) })
   assert.equal((await session.prompt('go')).text, 'fine')
   assert.equal(readAccounts(path)[0]?.windows, undefined)
   // For the session's record: its line says the account with how full it is, as with two or more.
@@ -313,13 +313,13 @@ test('a project’s own few: its runs use only the accounts it names, in the fil
   home.add('Dani', DANI)
   home.add('Rom', ROM)
   const seen: Spawned[] = []
-  const session = await new ClaudeCodeDriver({ spawn: turns([{ lines: LIMITED(NOW + HOUR), code: 1 }, { lines: DONE('done') }], seen), env: home.env, accounts: accountRotation(claudeLogins(), { several: true, ownLoginThere: () => true, path, only: ['Rom', 'Dani'], now: () => NOW }) }).start({ cwd: '/ws' })
+  const session = await new ClaudeCodeDriver({ spawn: turns([{ lines: LIMITED(NOW + HOUR), code: 1 }, { lines: DONE('done') }], seen), env: home.env, accounts: accountRotation(claudeLogins(), { ownLoginThere: () => true, path, only: ['Rom', 'Dani'], now: () => NOW }) }).start({ cwd: '/ws' })
   assert.equal((await session.prompt('go')).text, 'done')
   // Never the person's own: Dani's first (the file's order), then Rom's.
   assert.deepEqual(seen.map(on), [DANI, ROM])
 
   const one: Spawned[] = []
-  await (await new ClaudeCodeDriver({ spawn: turns([{ lines: DONE('fine') }], one), env: home.env, accounts: accountRotation(claudeLogins(), { several: true, ownLoginThere: () => true, path, only: ['Rom'], now: () => NOW }) }).start({ cwd: '/ws' })).prompt('go')
+  await (await new ClaudeCodeDriver({ spawn: turns([{ lines: DONE('fine') }], one), env: home.env, accounts: accountRotation(claudeLogins(), { ownLoginThere: () => true, path, only: ['Rom'], now: () => NOW }) }).start({ cwd: '/ws' })).prompt('go')
   assert.deepEqual(one.map(on), [ROM])
 
   assert.deepEqual(usableAccounts(readAccounts(path), ['Gone']).map(a => a.name), [OWN_NAME, 'Dani', 'Rom'])
@@ -336,7 +336,7 @@ test("an added account's turn runs in its folder, linked to the person's convers
   writeFileSync(join(personal, 'settings.json'), '{}')
   const seen: Spawned[] = []
   const env = { ...home.env, [CLAUDE_TOKEN_ENV]: 'the-servers-own' }
-  const session = await new ClaudeCodeDriver({ spawn: turns([{ lines: DONE('done') }], seen), env, accounts: accountRotation(claudeLogins(), { several: true, ownLoginThere: () => true, path, prefer: 'Rom', only: ['Dani', 'Rom'], now: () => NOW }) }).start({ cwd: '/ws' })
+  const session = await new ClaudeCodeDriver({ spawn: turns([{ lines: DONE('done') }], seen), env, accounts: accountRotation(claudeLogins(), { ownLoginThere: () => true, path, prefer: 'Rom', only: ['Dani', 'Rom'], now: () => NOW }) }).start({ cwd: '/ws' })
   assert.equal((await session.prompt('go')).text, 'done')
   // Rom's, the one to start on but signed out, is passed over.
   assert.deepEqual(seen.map(on), [DANI])
@@ -349,7 +349,7 @@ test("an added account's turn runs in its folder, linked to the person's convers
 test('the models are asked on the account a session starts on, in its folder: what a run there is given', withFile(async (path, home) => {
   const folder = home.add('Dani', DANI)
   const seen: Spawned[] = []
-  const models = await new ClaudeCodeDriver({ spawn: turns([{ lines: INITIALIZED }], seen), env: home.env, accounts: accountRotation(claudeLogins(), { several: true, ownLoginThere: () => true, path, prefer: 'Dani', now: () => NOW }) }).listModels()
+  const models = await new ClaudeCodeDriver({ spawn: turns([{ lines: INITIALIZED }], seen), env: home.env, accounts: accountRotation(claudeLogins(), { ownLoginThere: () => true, path, prefer: 'Dani', now: () => NOW }) }).listModels()
   assert.deepEqual(models.map(m => m.name), ['Opus 5.5'])
   assert.equal(seen[0]!.env['CLAUDE_CONFIG_DIR'], folder)
 
@@ -382,13 +382,13 @@ test('the models of a login in the environment are asked in a folder of their ow
   assert.equal(existsSync(folder), false)
 
   const mine: Spawned[] = []
-  await new ClaudeCodeDriver({ spawn: asked(mine), env: own, accounts: accountRotation(claudeLogins(), { several: true, ownLoginThere: () => true, path, now: () => NOW }) }).listModels()
+  await new ClaudeCodeDriver({ spawn: asked(mine), env: own, accounts: accountRotation(claudeLogins(), { ownLoginThere: () => true, path, now: () => NOW }) }).listModels()
   assert.equal(mine[0]!.env['CLAUDE_CONFIG_DIR'], own.CLAUDE_CONFIG_DIR)
 }))
 
 test('the person\'s own login first and not there: a run takes the next account, and a limit there hands over past it; alone it is still tried', withFile(async (path, home) => {
   home.add('Dani', DANI)
-  const rotation = accountRotation(claudeLogins(), { several: true, path, now: () => NOW, ownLoginThere: () => false })
+  const rotation = accountRotation(claudeLogins(), { path, now: () => NOW, ownLoginThere: () => false })
   assert.equal(rotation.first(home.env)?.name, 'Dani')
   const seen: Spawned[] = []
   const session = await new ClaudeCodeDriver({ spawn: turns([{ lines: DONE('fine') }], seen), env: home.env, accounts: rotation }).start({ cwd: '/w' })

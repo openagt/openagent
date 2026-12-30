@@ -1,7 +1,7 @@
 import { hostname } from 'node:os'
 import { callerFromEnv } from '@openagt/team'
 import type { AgentLogins, LoginWho } from '@openagt/agent-driver'
-import { loginsThere, OWN_NAME, preferredFirst, readAccounts, shownAccounts, takenAccounts, type ShownAccount } from './accounts.js'
+import { OWN_NAME, preferredFirst, readAccounts, shownAccounts, type ShownAccount } from './accounts.js'
 import { addingNow, type AddingNow } from './adding.js'
 import type { LoginWiring } from './wiring.js'
 
@@ -16,14 +16,13 @@ export type ListedAccount = ShownAccount & { who?: string; signedOut?: true; com
  * it is while it goes by no name they gave it, as `who`, and `signedOut` when the agent has no login
  * of theirs: runs skip it then. Each one signed in says who it is at the agent's service, as
  * `signedInAs`, where the agent keeps that. Commands still take its `name`. `first` is the account
- * the person's sessions start on, so the first of the list, where they picked one. With several
- * accounts per agent switched off, the agent's one account alone.
+ * the person's sessions start on, so the first of the list, where they picked one.
  */
 export async function listed(logins: AgentLogins, wiring: LoginWiring, first?: string): Promise<ListedAccount[]> {
   const path = wiring.path(logins.list)
   const caller = callerFromEnv(wiring.env)
   const added = readAccounts(path)
-  const accounts = preferredFirst(shownAccounts(takenAccounts(added, await wiring.several(), caller, loginsThere(logins, wiring.env)), caller), first)
+  const accounts = preferredFirst(shownAccounts(added, caller), first)
   const there = logins.ownLoginThere(wiring.env)
   const unnamed = (a: ShownAccount): boolean => a.name === OWN_NAME
   const computer = hostname().replace(/\.local$/i, '')

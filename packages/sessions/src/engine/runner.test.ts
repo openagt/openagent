@@ -169,8 +169,8 @@ test('a run goes on its accounts, starting on the one whoever started it named, 
   const personal = { memory: true, connectors: true, skills: true }
   const codex = testAgent('codex', { accounts: 'codex' })
   const claude = testAgent('claude-code', { accounts: 'claude' })
-  const on = async (agent: ReturnType<typeof testAgent>, several = true): Promise<string> => {
-    driverFor(agent, 'run-1', personal, { several })
+  const on = async (agent: ReturnType<typeof testAgent>): Promise<string> => {
+    driverFor(agent, 'run-1', personal)
     return takes(agent)
   }
   const before = process.env[ACCOUNT_ENV]
@@ -181,7 +181,6 @@ test('a run goes on its accounts, starting on the one whoever started it named, 
     process.env[ACCOUNT_ENV] = ' Dani '
     assert.equal(await on(codex), 'Dani')
     assert.equal(await on(claude), 'Dani')
-    assert.equal(await on(codex, false), 'This computer', 'one account per agent: the one it has')
   } finally {
     if (before === undefined) delete process.env[ACCOUNT_ENV]
     else process.env[ACCOUNT_ENV] = before
@@ -220,7 +219,7 @@ test('a resumed run continues on the tool its record names, and a Codex run with
       assert.deepEqual((await findRun(repo, first.id))?.caller?.['pluginsWithout'], ['ask'], "the session's picks are on the record")
       assert.equal((await findRun(repo, first.id))?.caller?.['projectSkills'], 'none')
       const asked: string[] = []
-      const second = await resumeProject(repo, { id: first.id, text: 'And the tests?' }, { driverFor: (agent, _id, setup, on) => { asked.push(`${agent.id} ${JSON.stringify(setup)} ${JSON.stringify(on?.only)}`); return codex('Read too.') }, ...through })
+      const second = await resumeProject(repo, { id: first.id, text: 'And the tests?' }, { driverFor: (agent, _id, setup, only) => { asked.push(`${agent.id} ${JSON.stringify(setup)} ${JSON.stringify(only)}`); return codex('Read too.') }, ...through })
       assert.equal(second.status, 'done')
       assert.deepEqual(asked, ['codex {"memory":true,"connectors":true,"skills":true} undefined'], "no config on this machine: the run loads the person's setup, on every Codex account this computer has: the profile names only Claude accounts")
       assert.deepEqual(accounts.workedAs, ['octo-one', 'octo-one'], 'the resume goes on as the account the record names, not whatever the computer\'s pick is by then')
@@ -258,7 +257,7 @@ test("on a machine shared by a team, a continued session has its person's role a
     for (const now of [owner, member]) {
       await teamIs(now.owner)
       let driven: TeamCaller | undefined
-      await resumeProject(repo, { id: first.id, text: 'Go on.' }, { driverFor: (_agent, _id, _setup, on) => ((driven = on?.caller), codex()), ...through })
+      await resumeProject(repo, { id: first.id, text: 'Go on.' }, { driverFor: (_agent, _id, _setup, _only, caller) => ((driven = caller), codex()), ...through })
       assert.deepEqual([driven, callerFromEnv(), seen.at(-1), runnerMark((await findRun(repo, first.id))!)?.startedFor], [now, now, now, now])
     }
   } finally {

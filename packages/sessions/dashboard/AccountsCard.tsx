@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Check, Copy, Info, MoreHorizontal, Plus } from 'lucide-react'
-import { Linked, Button, HEADING_PRESS_CLASS, isUnreachable, useAction, useAskOn, Dialog, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, FocusHome, GaugeFace, quotaLeft, Input, Panel, PanelGroup, Skeleton, Slot, Tooltip, TooltipContent, TooltipTrigger, ToggleRow, cn, formatAge, formatDateTime, useModuleHost, useOpenAgentDown, usePerson, usePolled, type ModuleHost } from '@openagt/ui/module'
+import { Linked, Button, HEADING_PRESS_CLASS, isUnreachable, useAskOn, Dialog, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, FocusHome, GaugeFace, quotaLeft, Input, Panel, PanelGroup, Skeleton, Slot, Tooltip, TooltipContent, TooltipTrigger, cn, formatAge, formatDateTime, useModuleHost, useOpenAgentDown, usePerson, usePolled, type ModuleHost } from '@openagt/ui/module'
 import { ClaudeLogo, CodexLogo } from './logos.js'
 import { server, useAgentStates } from './reads.js'
 import { InstallAgent } from './setup.js'
@@ -626,7 +626,7 @@ function AccountRow({
                   </Button>
                 )}
               </div>
-              {/* Said where sharing is pressed: what the agents' makers forbid is the person's to know before they do. */}
+              {/* Said where sharing is pressed: what the agents' makers forbid is the person's to know before they do it. */}
               {account.of !== undefined && account.mine && <p className="text-xs text-warning">{SHARING_WARNING}</p>}
               </>
             )}
@@ -637,7 +637,7 @@ function AccountRow({
   )
 }
 
-/** What the coding agents' makers say of sharing an account, beside "Share with the team". */
+/** What the coding agents' makers say of sharing an account, under "Share with the team". */
 export const SHARING_WARNING = "⚠️ Anthropic's and OpenAI's terms forbid sharing an account with anyone else."
 
 /** The person's first name, as an account of theirs is called until they say otherwise. */
@@ -831,11 +831,8 @@ export function OverviewAccounts() {
   return <AccountsCard quiet />
 }
 
-export function AccountsCard({ quiet = false, inSettings = false }: { /** No press of the card is the page's primary. */ quiet?: boolean; /** In Settings › Accounts: the switch of several accounts per agent stands under the accounts. */ inSettings?: boolean }) {
+export function AccountsCard({ quiet = false }: { /** No press of the card is the page's primary. */ quiet?: boolean }) {
   const host = useModuleHost()
-  // Off, each agent has one account: another is added only for an agent with none.
-  const { value: several, reload: reloadSeveral } = usePolled<boolean | undefined>(() => server(host).severalAccounts({}), undefined, LIST_EVERY_MS, [], { remember: 'account-rotation:several' })
-  const saving = useAction()
   const { value: list, state, reload } = usePolled<Read<Account, Listed> | undefined>(() => read<Account, Listed>(host, 'list'), undefined, LIST_EVERY_MS, [], { remember: 'account-rotation:list', stored: true })
   const { value: usage, reload: reloadUsage } = usePolled<Read<Usage> | undefined>(() => read<Usage>(host, 'usage'), undefined, USAGE_EVERY_MS, [], { remember: 'account-rotation:usage', stored: true })
   useReadingAgain(usage?.ok ? usage.accounts : undefined, reloadUsage)
@@ -870,9 +867,9 @@ export function AccountsCard({ quiet = false, inSettings = false }: { /** No pre
   // The person's own login, logged out, is not one to list; an added one signed out is, with its way back in.
   const shown = (agent: AgentId): Account[] => (list?.ok ? (list.accounts[agent] ?? []).filter(account => !(account.signedOut && account.own)) : [])
   const rotates = AGENTS.some(agent => shown(agent.id).length > 1)
-  // An account is added with its agent's program: one not installed is offered no Add. With one account per agent, only an agent with none is.
+  // An account is added with its agent's program: one not installed is offered no Add.
   const installed = (agent: AgentId): boolean => !(list?.ok && list.accounts.notInstalled?.includes(agent))
-  const addable = AGENTS.filter(agent => installed(agent.id) && (several === true || shown(agent.id).length === 0))
+  const addable = AGENTS.filter(agent => installed(agent.id))
   const none = list?.ok === true && AGENTS.every(agent => shown(agent.id).length === 0)
   return (
     <PanelGroup
@@ -935,26 +932,6 @@ export function AccountsCard({ quiet = false, inSettings = false }: { /** No pre
         }
       </Slot>
       {failed !== undefined && <p className="mt-2 text-sm text-danger"><Linked text={failed} /></p>}
-      {inSettings && (
-        <div className="mt-6 space-y-2">
-          <ToggleRow
-            label="Several accounts per agent"
-            description="Add more than one account to a coding agent: when one hits its usage limit, the next free one takes the run over where it stopped. Off, each agent has one account: your own login, or the one you added where it has none."
-            checked={several ?? false}
-            onChange={next =>
-              saving.run(async () => {
-                await server(host).setSeveralAccounts({ on: next })
-                await Promise.all([reloadSeveral(), reload(), reloadUsage()])
-              }, 'Could not save that.')
-            }
-          />
-          {saving.error && (
-            <p role="alert" className="text-xs text-danger">
-              {saving.error}
-            </p>
-          )}
-        </div>
-      )}
       {/* A sign-in that did not go through while nobody watched it, a page opened since: said here, under the card, as the dialog is closed. */}
       {AGENTS.map(agent => {
         const why = adding?.[agent.id]?.failed

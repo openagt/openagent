@@ -69,8 +69,6 @@ export function accountWithRoom(logins: Pick<AgentLogins, 'list' | 'ownLoginTher
 
 /** What {@link limitStopOf} reads with. */
 export interface LimitStopDeps {
-  /** Whether several accounts per agent are switched on: else the agent has one account, and no other has room. */
-  several?: boolean
   now?: () => number
   caller?: TeamCaller
   /** The environment the accounts file is found by. */
@@ -86,6 +84,6 @@ export async function limitStopOf(plugins: PackagePlugins, root: string, id: str
   if (!stop) return undefined
   const now = (deps.now ?? Date.now)()
   const logins = (await codingAgent(plugins, card.driver).catch(() => undefined))?.accounts
-  const roomOn = logins && deps.several ? accountWithRoom(logins, now, deps.caller, deps.env) : undefined
+  const roomOn = logins ? accountWithRoom(logins, now, deps.caller, deps.env) : undefined
   return { ...stop, ...(logins ? { agent: logins.service } : {}), ...(roomOn !== undefined ? { roomOn } : {}) }
 }

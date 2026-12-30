@@ -2,7 +2,6 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { forgetRemembered, type ModuleCallResult } from '@openagt/ui/module'
 import { fakeHost, renderWithHost } from '@openagt/ui/module/testing'
-import { checked } from '../../ui/dashboard/test-controls.js'
 import { AccountsCard, ConnectAgent, OverviewAccounts, SHARING_WARNING } from './AccountsCard.js'
 
 const HOUR = 3_600_000
@@ -29,16 +28,7 @@ function changeOf(input: object): [args: string[], code?: string] {
 function hostFor(answer: (args: string[], input?: string) => Promise<ModuleCallResult>) {
   const change = vi.fn(async (args: string[], code?: string) => answer(args, code))
   // What each agent needs to run here, read by an agent's row with no account: every agent can run, unless the test answers `states` itself.
-  // Several accounts per agent are switched on, unless the test answers `severalAccounts` itself.
-  const callComputer = vi.fn(async (name: string, input: object) =>
-    name === 'changeAccounts'
-      ? change(...changeOf(input))
-      : name === 'states'
-        ? answer([name]).then(said => (said.ok && Array.isArray(said.output) ? said : { ok: true as const, output: [] }))
-        : name === 'severalAccounts'
-          ? answer([name]).then(said => (said.ok && typeof said.output === 'boolean' ? said : { ok: true as const, output: true }))
-          : answer([name]),
-  )
+  const callComputer = vi.fn(async (name: string, input: object) => (name === 'changeAccounts' ? change(...changeOf(input)) : name === 'states' ? answer([name]).then(said => (said.ok && Array.isArray(said.output) ? said : { ok: true as const, output: [] })) : answer([name])))
   return { host: fakeHost('@openagt/sessions', { callComputer }), change, callComputer }
 }
 
@@ -79,45 +69,6 @@ const openRow = async (name: string): Promise<void> => void fireEvent.click(awai
 const listed = (claude: unknown[], codex: unknown[] = []) => (): ModuleCallResult => ({ ok: true, output: { claude, codex } })
 
 describe('AccountsCard', () => {
-  test('with one account per agent, "Add" offers only an agent with none; in Settings, the switch under the accounts allows several, and the card follows it at once', async () => {
-    let several = false
-    const { host, callComputer } = hostFor(async args => {
-      if (args[0] === 'list') return { ok: true, output: { claude: [{ name: 'This computer', who: 'Ada', own: true }], codex: [] } }
-      if (args[0] === 'usage') return { ok: true, output: { claude: [], codex: [] } }
-      if (args[0] === 'severalAccounts') return { ok: true, output: several }
-      return { ok: true, output: {} }
-    })
-    const reads = callComputer.getMockImplementation()!
-    callComputer.mockImplementation(async (name, input) => {
-      if (name === 'setSeveralAccounts') {
-        several = (input as { on: boolean }).on
-        return { ok: true, output: several }
-      }
-      return reads(name, input)
-    })
-    renderWithHost(<AccountsCard inSettings />, host)
-    const row = () => screen.getByRole('switch', { name: 'Several accounts per agent' })
-    await waitFor(() => expect(checked(row())).toBe(false))
-    const trigger = await screen.findByRole('button', { name: 'Add an account' })
-    fireEvent.click(trigger)
-    await waitFor(() => expect(trigger.getAttribute('aria-expanded')).toBe('true'))
-    expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Codex account'])
-    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
-    fireEvent.click(row())
-    await waitFor(() => expect(checked(row())).toBe(true))
-    expect(callComputer).toHaveBeenCalledWith('setSeveralAccounts', { on: true })
-    await waitFor(() => {
-      if (trigger.getAttribute('aria-expanded') !== 'true') fireEvent.click(trigger)
-      expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Claude account', 'Codex account'])
-    })
-  })
-
-  test('the card on the Overview has no switch of several accounts', async () => {
-    renderWithHost(<OverviewAccounts />, hostFor(async args => (args[0] === 'list' ? listed([{ name: 'This computer', who: 'Ada', own: true }])() : { ok: true, output: { claude: [], codex: [] } })).host)
-    await screen.findByRole('button', { name: 'Details of Ada' })
-    expect(screen.queryByRole('switch', { name: 'Several accounts per agent' })).toBeNull()
-  })
-
   test('with one account an agent, nothing rotates: no word of what happens at a limit', async () => {
     renderCard(listed([{ name: 'This computer', who: 'Ada', own: true }], [{ name: 'This computer', who: 'Ada C', own: true }]))
     await screen.findByRole('button', { name: 'Details of Ada' })

@@ -5,7 +5,7 @@ description: Add, list, rename or remove the Claude Code and Codex accounts that
 
 # Account rotation
 
-A person can give a coding agent several accounts, once they switch on "Several accounts per agent" (Settings › Accounts). Runs OpenAgent starts (`@openagt/sessions`) take the first free one, and when it hits its usage limit, or the agent refuses it (its plan ended, a payment is past due), the same conversation goes on with the next free one. While it is off, each agent has one account: the person's own login, or the account added where the agent has none. `list` and `usage` answer that one, and `add` refuses a second. Which account a session starts on is picked in its profile (Settings › Agent profiles, Default for every session), or for one session beside its message box, not with this command. `claude` or `codex` started in a terminal stays on its own login.
+A person can give a coding agent several accounts. Runs OpenAgent starts (`@openagt/sessions`) take the first free one, and when it hits its usage limit, or the agent refuses it (its plan ended, a payment is past due), the same conversation goes on with the next free one. Which account a session starts on is picked in its profile (Settings › Agent profiles, Default for every session), or for one session beside its message box, not with this command. `claude` or `codex` started in a terminal stays on its own login.
 
 Run the `account-rotation` command, always by its full name: `npx -p @openagt/sessions@0.1 account-rotation`. It prints one JSON document; a refusal exits 1 with why on stderr; a wrong command line exits 2. Change the accounts only when the person asks.
 

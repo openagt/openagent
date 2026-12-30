@@ -3,8 +3,7 @@ import { codingAgent } from '../agents.js'
 import { driverFor } from './runner.js'
 import { namesNoWork, startNaming, titleOf, titlePrompt, type NamingSession } from './title.js'
 import type { Driver, ReadyPrompt } from '@openagt/agent-driver'
-import type { PackagePlugins, Plugins } from '@openagt/plugins'
-import { SEVERAL_ACCOUNTS } from '../accounts/several.js'
+import type { PackagePlugins } from '@openagt/plugins'
 
 // A run's name, ready the moment the run is started: what keeps a session's row from waiting
 // seconds for it, as Claude Code on the web has its name in about a second and a half.
@@ -60,11 +59,10 @@ export interface NamingSetup {
   driver: Driver
 }
 
-/** The setup a run on the coding agent `driver` of `plugins` in `repo` names with: the project's setup parts, on the accounts its runs take. */
-export async function namingSetup(plugins: PackagePlugins & Pick<Plugins, 'settings'>, repo: string, driver: string): Promise<NamingSetup> {
+/** The setup a run on the coding agent `driver` of `plugins` in `repo` names with: the project's setup parts. */
+export async function namingSetup(plugins: PackagePlugins, repo: string, driver: string): Promise<NamingSetup> {
   const personal = await readPersonal(repo, () => {})
-  const several = await plugins.settings.get(SEVERAL_ACCOUNTS)
-  return { key: JSON.stringify([driver, personal, several]), driver: driverFor(await codingAgent(plugins, driver), undefined, personal, { several }) }
+  return { key: JSON.stringify([driver, personal]), driver: driverFor(await codingAgent(plugins, driver), undefined, personal) }
 }
 
 interface Waiting {
