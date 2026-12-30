@@ -1097,6 +1097,8 @@ describe('one board alone, and the keys', () => {
     fireEvent.keyDown(window, { key: 'F2' })
     const title = await screen.findByRole('textbox', { name: 'A new title for A · Side' })
     fireEvent.change(title, { target: { value: ' A · Summary at the side ' } })
+    fireEvent.keyDown(title, { key: 'Enter', isComposing: true })
+    expect(document.activeElement, 'the Enter that composes a character').toBe(title)
     fireEvent.keyDown(title, { key: 'Enter' })
     await waitFor(() => expect(onBoards.rename).toHaveBeenCalledWith('a.html', 'A · Summary at the side'))
     expect(onBoards.rename).toHaveBeenCalledTimes(1)

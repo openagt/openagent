@@ -68,6 +68,8 @@ test('a note is typed where the picture was pressed: Enter keeps it, Esc drops i
   const note = screen.getByRole('textbox', { name: 'Note' })
   expect(document.activeElement).toBe(note)
   fireEvent.change(note, { target: { value: 'The agent made a design here' } })
+  for (const key of ['Enter', 'Escape']) fireEvent.keyDown(note, { key, isComposing: true })
+  expect(screen.queryByRole('textbox', { name: 'Note' }), 'a key pressed to compose a character ends no note').not.toBeNull()
   fireEvent.keyDown(screen.getByRole('textbox', { name: 'Note' }), { key: 'Enter' })
   expect(screen.queryByRole('textbox', { name: 'Note' })).toBeNull()
 

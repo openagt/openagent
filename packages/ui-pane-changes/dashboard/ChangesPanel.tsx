@@ -258,7 +258,7 @@ function ChangeSearch({ paths, changes, onPick }: { paths: string[]; changes: Re
           value={query}
           onChange={e => setQuery(e.target.value)}
           onKeyDown={e => {
-            if (e.key === 'Enter' && matches[0] !== undefined) pick(matches[0])
+            if (e.key === 'Enter' && !e.nativeEvent.isComposing && matches[0] !== undefined) pick(matches[0])
           }}
           placeholder="Search changed files"
           aria-label="Search changed files"

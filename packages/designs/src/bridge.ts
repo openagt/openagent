@@ -383,6 +383,7 @@ export function bridgeScript(state: string | undefined): string {
     };
     var onKey = function (event) {
       event.stopPropagation();
+      if (event.isComposing) return;
       if (event.key === 'Escape' || (event.key === 'Enter' && !event.shiftKey)) { event.preventDefault(); el.blur(); }
     };
     // What is pasted comes as its words alone, and nothing is dropped in: no markup of another page's.

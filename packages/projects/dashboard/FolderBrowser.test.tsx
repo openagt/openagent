@@ -94,6 +94,8 @@ describe('FolderBrowser (#2818)', () => {
     await waitFor(() => expect(rows()).toEqual(['.config']))
     fireEvent.change(field(), { target: { value: '~/oss/lib' } })
     await waitFor(() => expect(add().disabled).toBe(false))
+    fireEvent.keyDown(field(), { key: 'Enter', isComposing: true })
+    expect(onChoose, 'the Enter that composes a character').not.toHaveBeenCalled()
     fireEvent.keyDown(field(), { key: 'Enter' })
     expect(onChoose).toHaveBeenCalledWith('/home/me/oss/lib')
   })

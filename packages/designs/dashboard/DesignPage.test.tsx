@@ -257,6 +257,7 @@ describe("a design's pages", () => {
     expect(boardsShown()).toEqual([])
     expect(host.adjustPage).toHaveBeenLastCalledWith(undefined, 'page=page-2')
     fireEvent.change(title, { target: { value: '  Empty   states ' } })
+    expect(fireEvent.keyDown(title, { key: 'Enter', isComposing: true }), 'the Enter that composes a character is the keyboard’s').toBe(true)
     // Enter is the field's alone: it does not go on to press the button the keyboard goes back to.
     expect(fireEvent.keyDown(title, { key: 'Enter' }), 'its default is stopped').toBe(false)
     await waitFor(() => expect(host.call).toHaveBeenCalledWith('p', 'renamePage', { folder: FOLDER, page: 'page-2', title: 'Empty states' }))
