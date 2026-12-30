@@ -23,14 +23,6 @@ export interface Safety {
   sshLogin?: string
 }
 
-/**
- * Whether a login on a git host is an agent's: it ends in `-agent`. What Safe asks of
- * OpenAgent's accounts, so a person's own login is never taken for their agent's.
- */
-export function isAgentLogin(login: string): boolean {
-  return /.-agent$/i.test(login)
-}
-
 export const SAFETY_FILE = 'openagent-safety.json'
 
 /** The file: `$XDG_CONFIG_HOME/openagent-safety.json`, else `~/.openagent-safety.json`, as the registry. */

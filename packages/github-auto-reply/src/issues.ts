@@ -4,6 +4,7 @@ import { listCopiedRuns, listRuns, type RunCard } from '@openagt/sessions'
 import type { AssignedAgents } from '@openagt/github/plugin'
 import { COMMENT_MARK, accountLogins, accountsRoot, adderOf, nodeGhRunner, peopleLogins, type GhRunner } from '@openagt/github'
 import type { Settings } from '@openagt/plugins'
+import { isAgentLogin } from '@openagt/team'
 import { calledHere, runsHere } from './accounts-here.js'
 import { AGENT_MARK, MAINTAINERS, callIn, callable, changedSince, issueEyesArgs, issueOpener, lookedPath, seenArgs, toSomeoneElse, type Owing } from './replies.js'
 import { owe, owedForPath, updateOwed } from './owed.js'
@@ -24,7 +25,8 @@ import { owe, owedForPath, updateOwed } from './owed.js'
  * - one that calls the agent as it opens, a maintainer's `/agent` or `@` and an agent's account
  *   (not a person's own, `callable`): the reply look starts its run as for any call;
  * - one an agent answered, from this machine or another (a comment with an agent's mark), or took:
- *   someone other than whoever opened it put 👀 on it, as this check does (#2665);
+ *   an agent's account (`isAgentLogin`) put 👀 on it, as this check does (#2665). Anyone else's 👀 takes nothing: nobody
+ *   says they answer it (#3323: a 👀 as a person's own account, with no answer after it, kept every agent off the issue);
  * - one an agent opened: one of OpenAgent's accounts, whatever its body says, but a report from the
  *   dashboard posted for a person, its first line naming them (`reportedBy`): that is the person's
  *   issue, answered as one they opened when they can write to the project, which GitHub is asked
@@ -175,12 +177,12 @@ const agentWrote = (node: Node, agents: readonly string[]): boolean => {
 /** A 👀 on an issue, as the check's cache keeps its own. */
 const eyeOf = (url: string, login: string): string => `${url} ${login.toLowerCase()}`
 
-/** Whether someone other than whoever opened the issue at `url`, or it is of (`whose`), put 👀 on it, and not this check (`ours`): an agent elsewhere took it. */
+/** Whether an agent's account other than whoever opened the issue at `url`, or it is of (`whose`), put 👀 on it, and not this check (`ours`): an agent elsewhere took it. */
 const takenElsewhere = (issue: Node, url: string, ours: readonly string[], whose: string | undefined): boolean => {
   const openers = [author(issue), whose].flatMap(login => (login !== undefined ? [login.toLowerCase()] : []))
   return nodes(issue['reactions']).some(eye => {
     const by = (eye['user'] as Node | null | undefined)?.['login']
-    return typeof by === 'string' && !openers.includes(by.toLowerCase()) && !ours.includes(eyeOf(url, by))
+    return typeof by === 'string' && isAgentLogin(by) && !openers.includes(by.toLowerCase()) && !ours.includes(eyeOf(url, by))
   })
 }
 

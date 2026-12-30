@@ -40,6 +40,14 @@ export function sameLogin(a: string, b: string): boolean {
 }
 
 /**
+ * Whether a login on a git host is an agent's: it ends in `-agent`. What Safe asks of OpenAgent's accounts, so a
+ * person's own login is never taken for their agent's, and what tells an agent's 👀 from a person's on GitHub.
+ */
+export function isAgentLogin(login: string): boolean {
+  return /.-agent$/i.test(login)
+}
+
+/**
  * Whether something owned (`owner`, a GitHub username; none: from before Team mode, every
  * owner's) and maybe shared is for `caller`: theirs, or shared. Everything is, with no caller.
  */

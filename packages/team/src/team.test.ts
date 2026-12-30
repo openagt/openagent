@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { anyOwner, inTurnFor, ownsIt, personOf, teamCallerOf, whoseIs, type TeamCaller } from './team.js'
+import { anyOwner, inTurnFor, isAgentLogin, ownsIt, personOf, teamCallerOf, whoseIs, type TeamCaller } from './team.js'
 import { ownersOf, readTeam, teammateOf, withRoleNow, type Team } from './team-file.js'
 
 // A team with several owners: the first, who turned Team mode on, and each teammate made one.
@@ -83,4 +83,9 @@ test('a refusal names every owner', () => {
 
 test('a session’s log names a team’s person by their username, name and picture alone', () => {
   assert.deepEqual(personOf({ login: 'brillout', name: 'Rom', id: 1, owner: false, owners: ['suleimansh'] }), { login: 'brillout', name: 'Rom' })
+})
+
+test('an agent account ends in -agent, with a name before it', () => {
+  for (const login of ['ann-agent', 'Ann-Agent', 'acme-bot-agent']) assert.equal(isAgentLogin(login), true, login)
+  for (const login of ['ann', 'agent', '-agent', 'ann-agents', 'annagent', 'agent-ann']) assert.equal(isAgentLogin(login), false, login)
 })

@@ -67,7 +67,7 @@ test("whoever opened an issue adding to it in a comment takes nothing: it is ans
   assert.deepEqual(numbers(newIssues(answer(issues), [], SINCE, ['octo-agent'])), [1, 5])
 })
 
-test("a maintainer's @ of a person's own account calls nobody, even when OpenAgent is signed in to GitHub as them: the issue is answered; one with someone else's 👀 was taken by an agent elsewhere (#2665)", () => {
+test("a maintainer's @ of a person's own account calls nobody, even when OpenAgent is signed in to GitHub as them: the issue is answered; one with an agent account's 👀 was taken by an agent elsewhere (#2665), one with anyone else's was not (#3323)", () => {
   const eyes = (...logins: string[]) => ({ reactions: { nodes: logins.map(login => ({ user: { login } })) } })
   const issues = [
     issue(1, { author: { login: 'brillout' }, authorAssociation: 'MEMBER', body: '@suleimansh Optional, as you wish.' }),
@@ -75,8 +75,11 @@ test("a maintainer's @ of a person's own account calls nobody, even when OpenAge
     issue(3, eyes('suleimansh-agent')),
     // Whoever opened it watching their own issue takes nothing.
     issue(4, eyes('dani')),
+    // #3322: an OpenAgent working as a person's own account put its 👀 and never answered; nor does a person's by hand say an agent took it.
+    issue(5, eyes('suleimansh')),
+    issue(6, eyes('eve', 'nitedani-agent')),
   ]
-  assert.deepEqual(numbers(newIssues(answer(issues), [], SINCE, ['suleimansh', 'suleimansh-agent'], ['SuleimanSh'])), [1, 4])
+  assert.deepEqual(numbers(newIssues(answer(issues), [], SINCE, ['suleimansh', 'suleimansh-agent'], ['SuleimanSh'])), [1, 4, 5])
 })
 
 test("a report posted from the dashboard as an agent's account for a person is that person's issue (#2973): their comments are more of it, their 👀 takes nothing; one with no reporter, or naming an agent, is the agent's own (#3093)", () => {
