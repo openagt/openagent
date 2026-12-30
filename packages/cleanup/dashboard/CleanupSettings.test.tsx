@@ -45,7 +45,7 @@ describe('Settings › Cleanup', () => {
     expect(boxes().map(box => box.getAttribute('aria-label'))).toEqual(['Session folder, only build folders', 'Session folder', 'Entire session'])
     const periods = () => [days(), months(), entireMonths()].map(one => (one.disabled ? 'off' : one.value))
     expect([ticked(), periods()]).toEqual([[true, false, false], ['14', 'off', 'off']])
-    expect(screen.getByText('Uses the delete parameters above. No cleanup yet.')).toBeTruthy()
+    expect(screen.getByText('Uses the delete options above. No cleanup yet.')).toBeTruthy()
     fireEvent.click(screen.getByText('Entire session'))
     await waitFor(() => expect([ticked(), periods()]).toEqual([[true, false, true], ['14', 'off', '12']]))
     expect((await screen.findByRole('status')).textContent).toBe('Saved')
@@ -96,7 +96,7 @@ describe('Settings › Cleanup', () => {
     const said = async (name: string) => document.getElementById((await screen.findByRole('checkbox', { name })).getAttribute('aria-describedby')!)!.textContent
     expect(await said('Session folder, only build folders')).toMatch(/^Delete build folders \(e\.g\. node_modules\/, build\/, dist\/\) that Git ignores\. No work is lost/)
     expect(await said('Session folder')).toMatch(/work that was not pushed is lost/)
-    expect(await said('Entire session')).toMatch(/We generally recommend keeping logs: deleting them saves little disk space, while breaking links to the session URL\.$/)
+    expect(await said('Entire session')).toMatch(/We generally recommend against this: deleting logs saves little disk space, while it breaks links to the session URL\.$/)
   })
 
   test('a period is saved as its field is left, and only when it changed', async () => {
@@ -146,7 +146,7 @@ describe('Settings › Cleanup', () => {
     render()
     const time = await screen.findByText('3h ago')
     expect(time.title).toBe(new Date(at).toLocaleString())
-    expect(time.parentElement!.textContent).toBe('Uses the delete parameters above. Last cleanup: 3h ago')
+    expect(time.parentElement!.textContent).toBe('Uses the delete options above. Last cleanup: 3h ago')
     cleanup()
     forgetRemembered()
     read = { ...read, last: { at, error: 'Could not clean the session run-1: EACCES: not allowed' } }
