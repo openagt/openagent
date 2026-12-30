@@ -188,9 +188,9 @@ test('a new package\'s connection is used at once: an empty version is published
   const byWorkflow = name => ({ _npmUser: { trustedPublisher: { id: 'github' } }, dist: { attestations: { url: `https://x/${name}` } } })
   const answers = {
     // Connected, and published by the workflow only under the tag
-    'https://registry.npmjs.org/@openagt%2fused': { 'dist-tags': { latest: '0.0.0', connect: '0.0.0-connect' }, versions: { '0.0.0': {}, '0.0.0-connect': byWorkflow('release') } },
+    'https://registry.npmjs.org/@openagt%2fused': { 'dist-tags': { latest: '0.0.0-create-package', 'setup-trusted-publishing': '0.0.0-setup-trusted-publishing' }, versions: { '0.0.0-create-package': {}, '0.0.0-setup-trusted-publishing': byWorkflow('release') } },
     'https://registry.npmjs.org/@openagt%2freleased': { 'dist-tags': { latest: '0.69.1' }, versions: { '0.69.1': byWorkflow('release') } },
-    'https://registry.npmjs.org/@openagt%2fnew': { 'dist-tags': { latest: '0.0.0' }, versions: { '0.0.0': {} } },
+    'https://registry.npmjs.org/@openagt%2fnew': { 'dist-tags': { latest: '0.0.0-create-package' }, versions: { '0.0.0-create-package': {} } },
     'https://registry.npmjs.org/@openagt%2fother': { 'dist-tags': { latest: '1.0.0' }, versions: { '1.0.0': byWorkflow('ci') } },
     'https://x/release': provenance('.github/workflows/release.yml'),
     'https://x/ci': provenance('.github/workflows/ci.yml'),
@@ -200,7 +200,7 @@ test('a new package\'s connection is used at once: an empty version is published
   const publish = dir => void published.push(JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')))
 
   await connect(['@openagt/used', '@openagt/released', '@openagt/new', '@openagt/other'], repo, { log: () => {}, publish })
-  assert.deepEqual(published.map(({ name, version }) => `${name}@${version}`), ['@openagt/new@0.0.0-connect', '@openagt/other@0.0.0-connect'])
+  assert.deepEqual(published.map(({ name, version }) => `${name}@${version}`), ['@openagt/new@0.0.0-setup-trusted-publishing', '@openagt/other@0.0.0-setup-trusted-publishing'])
   // npm checks that the provenance's repository is the one the package names
   assert.equal(published[0].repository.url, `git+https://github.com/${repo}.git`)
   assert.equal(await publishedByRelease(answers['https://registry.npmjs.org/@openagt%2fused'], repo), true)
@@ -253,7 +253,7 @@ test('what npm lists a few minutes after publishing it is waited for, then what 
 test('release:init waits until npm lists the placeholder itself, not only the version npm gives a new package', async t => {
   let clock = 0
   const minute = 60_000
-  const versions = () => ({ '0.0.0-stage': {}, ...(clock >= 4 * minute && { '0.0.0': {} }) })
+  const versions = () => ({ '0.0.0-stage': {}, ...(clock >= 4 * minute && { '0.0.0-create-package': {} }) })
   t.mock.method(globalThis, 'fetch', async () => Response.json({ versions: versions() }))
   const options = { sleep: async ms => void (clock += ms), now: () => clock }
 
