@@ -75,7 +75,7 @@ function Months({ past }: { past: Past }) {
     const its = measured(days)
     if (its.length === 0) return []
     const share = mean(its.map(day => day.short))
-    return [{ tone: 'waiting', value: share, words: `${percent(share)} of the time` }]
+    return [{ tone: 'short', value: share, words: `${percent(share)} of the time` }]
   })
   const use = bars(days => {
     const its = measured(days)

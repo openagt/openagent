@@ -4,12 +4,12 @@ import { cn } from '@openagt/ui/module'
 // The two graphs, drawn by hand: areas over the last hour, and a bar a day over the past months. Each value is also said
 // under the pointer, and what the graph shows is said in words to a screen reader (`label`).
 
-/** Whose a layer is, by its colour: the agents', everything else's, or what waits. */
-export type Tone = 'agents' | 'other' | 'waiting'
+/** Whose a layer is, by its colour: the agents', everything else's, or what the computer is short of. */
+export type Tone = 'agents' | 'other' | 'short'
 
-const AREA: Record<Tone, string> = { agents: 'fill-info/20 stroke-info', other: 'fill-foreground/10 stroke-faint-foreground', waiting: 'fill-warning/20 stroke-warning' }
-const BAR: Record<Tone, string> = { agents: 'fill-info', other: 'fill-faint-foreground', waiting: 'fill-warning' }
-const SWATCH: Record<Tone, string> = { agents: 'bg-info', other: 'bg-faint-foreground', waiting: 'bg-warning' }
+const AREA: Record<Tone, string> = { agents: 'fill-info/20 stroke-info', other: 'fill-foreground/10 stroke-faint-foreground', short: 'fill-warning/20 stroke-warning' }
+const BAR: Record<Tone, string> = { agents: 'fill-info', other: 'fill-faint-foreground', short: 'fill-warning' }
+const SWATCH: Record<Tone, string> = { agents: 'bg-info', other: 'bg-faint-foreground', short: 'bg-warning' }
 
 /** The square of a layer's colour, before its name. */
 function Swatch({ tone }: { tone: Tone }) {

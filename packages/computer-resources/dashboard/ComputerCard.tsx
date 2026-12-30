@@ -53,12 +53,12 @@ function Graphs({ now: { points, cpus, memory, agentsKnown } }: { now: Now }) {
         name="CPU"
         all={cpus === 1 ? '1 CPU' : `${cpus} CPUs`}
         used={`${busy}% busy`}
-        legend={[...shares(agentsKnown, busy, agentsBusy), ...(waiting > 0 ? [{ tone: 'waiting' as const, words: `${waiting} ${waiting === 1 ? 'task' : 'tasks'} waiting` }] : [])]}
+        legend={[...shares(agentsKnown, busy, agentsBusy), ...(waiting > 0 ? [{ tone: 'short' as const, words: `${waiting} ${waiting === 1 ? 'task' : 'tasks'} waiting` }] : [])]}
       >
         <AreaGraph
           ats={ats}
           spanMs={SPAN_MS}
-          layers={[...layers(points.map(point => point.other), points.map(point => point.agents)), { tone: 'waiting', name: 'waiting', values: points.map(point => point.waiting) }]}
+          layers={[...layers(points.map(point => point.other), points.map(point => point.agents)), { tone: 'short', name: 'waiting', values: points.map(point => point.waiting) }]}
           limit={cpus}
           limitWords={cpus === 1 ? 'The CPU' : `All ${cpus} CPUs`}
           max={Math.max(cpus * HEADROOM, Math.min(cpus * MOST, wanted * 1.05))}
@@ -97,7 +97,7 @@ function Sessions({ now: { sessions, more } }: { now: Now }) {
     </>
   )
   return (
-    <Part className="grid grid-cols-[minmax(0,1fr)_0_auto_auto] gap-y-2.5 @lg:grid-cols-[minmax(0,1fr)_10rem_auto_auto]">
+    <Part className="grid grid-cols-[minmax(0,1fr)_0_auto_auto] gap-y-2 @lg:grid-cols-[minmax(0,1fr)_10rem_auto_auto]">
       <div className={row}>
         <h3 className="col-span-2 font-medium">Sessions using the most now</h3>
         <span className="text-right text-xs text-muted-foreground">CPU</span>
