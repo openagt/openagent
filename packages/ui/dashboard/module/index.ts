@@ -217,7 +217,7 @@ export { Skeleton, useSkeleton } from '../components/ui/skeleton.js'
 export { Slot, PanelShape, RowShapes, SentenceShape, WordsShape } from '../components/ui/slot.js'
 export { PartDescription } from '../components/PartDescription.js'
 export { Input } from '../components/ui/input.js'
-export { GaugeFace, QuotaDot, quotaLeft, quotaTone } from '../components/ui/gauge.js'
+export { QuotaDot, quotaLeft, quotaTone } from '../components/ui/gauge.js'
 export { capitalized, cn } from '../lib/utils.js'
 export { inPlace, isPlainClick } from '../lib/in-place.js'
 // A part of a page named in its address (`#default`): named there, and kept in its place while what stands over it is drawn.
