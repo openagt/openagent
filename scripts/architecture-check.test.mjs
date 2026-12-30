@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { architectureAt, architectureChange, asksToValidate, changeText, needsNone, unvalidated, validatedCommit, validationReply } from './architecture-check.mjs'
+import { architectureAt, architectureChange, asksToValidate, changeText, needsNone, unvalidated, validatedCommit, validationReply, validationRequest } from './architecture-check.mjs'
 
 const NOTHING = { hooks: [], exports: [], commands: [], dependencies: [] }
 
@@ -178,4 +178,14 @@ test("the commit validated is the workflow's last answer's, and nobody else's", 
 test('a comment validates when its first line is /validate alone', () => {
   for (const body of ['/validate', '/validate ', '/validate\r\n', '/validate\n\nNice.']) assert.ok(asksToValidate(body), JSON.stringify(body))
   for (const body of ['/validated', '/validate once the name is changed', 'I will /validate', '> /validate']) assert.ok(!asksToValidate(body), JSON.stringify(body))
+})
+
+test('a red check lists the changes first, and ends with what it asks the agent: the end of a failed log is what an agent reads', () => {
+  const waiting = { ...NOTHING, exports: Array.from({ length: 200 }, (_, i) => `+ @openagt/queue › const name${i}: string;`) }
+  const request = { waiting, validated: null, reviewer: 'someone', repository: 'o/r', number: '5' }
+  const lines = validationRequest(request).split('\n')
+  assert.equal(lines[0], '@someone must `/validate` the change to the architecture listed below.')
+  assert.equal(lines.at(-3), '    + @openagt/queue › const name199: string;')
+  assert.match(lines.at(-1), /^Ping @someone and explain why the changes listed above are needed\. .*\/o\/r\/pull\/5\/files#diff-/)
+  assert.match(validationRequest({ ...request, validated: 'abc' }), /^@someone must .* listed below, which is new since the last validation, at abc\.\n/)
 })
