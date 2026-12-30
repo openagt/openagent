@@ -440,6 +440,15 @@ describe('Markdown quotes and rules', () => {
     expect(document.body.textContent).not.toContain('>')
   })
 
+  test('a quote that opens with [!NOTE] is a callout, named and marked as GitHub draws it; any other word is a quote', () => {
+    render(<Markdown text={'> [!NOTE]\n> Run `pnpm build` first.\n\n> [!warning]\n> - it deletes\n\n> [!OTHER]\n> text'} />)
+    const note = screen.getByRole('note', { name: 'Note' })
+    expect(note.textContent).toBe('NoteRun pnpm build first.')
+    expect(note.querySelector('svg')).toBeTruthy()
+    expect(screen.getByRole('note', { name: 'Warning' }).querySelector('li')!.textContent).toBe('it deletes')
+    expect([...document.querySelectorAll('blockquote')].map(quote => quote.textContent)).toEqual(['[!OTHER]text'])
+  })
+
   test('quotes in quotes without end stay text past a depth, and a huge list is drawn', () => {
     render(<Markdown text={`${'>'.repeat(5000)} deep`} />)
     expect(document.querySelectorAll('blockquote').length).toBeLessThan(20)
@@ -733,7 +742,7 @@ describe('the marks inside a line, as GitHub reads them', () => {
   /** The text as it is drawn, each mark by its element. */
   const drawn = (text: string, props: Partial<Parameters<typeof Markdown>[0]> = {}) => {
     const { container } = render(<Markdown text={text} {...props} />)
-    const html = container.querySelector('p')!.innerHTML.replace(/ (?:class|title)="[^"]*"/g, '')
+    const html = container.querySelector('p')!.innerHTML.replace(/ (?:class|title|data-inline-code)="[^"]*"/g, '')
     cleanup()
     return html
   }
@@ -760,6 +769,15 @@ describe('the marks inside a line, as GitHub reads them', () => {
     const { container } = render(<Markdown text={'match \\d+\\.'} look="inline" />)
     expect(container.textContent).toBe('match \\d+\\.')
   })
+})
+
+test('a double click on a name in code selects the whole of it', () => {
+  render(<Markdown text={'On `agent/fix-login.v2` now'} />)
+  fireEvent.doubleClick(screen.getByText('agent/fix-login.v2'))
+  expect(getSelection()?.toString()).toBe('agent/fix-login.v2')
+  getSelection()?.removeAllRanges()
+  fireEvent.doubleClick(screen.getByText(/On/))
+  expect(getSelection()?.toString()).toBe('')
 })
 
 describe('fenced blocks', () => {

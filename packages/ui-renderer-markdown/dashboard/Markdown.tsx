@@ -1,5 +1,5 @@
-import { createContext, Fragment, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Check, Copy, Folder, ImageIcon, ImageOff, Terminal, WrapText } from 'lucide-react'
+import { createContext, Fragment, useContext, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react'
+import { Check, Copy, Folder, ImageIcon, ImageOff, Info, Lightbulb, MessageSquareWarning, OctagonAlert, Terminal, TriangleAlert, WrapText, type LucideIcon } from 'lucide-react'
 import {
   Checkbox,
   ColouredLines,
@@ -66,7 +66,7 @@ export function Markdown({ text, look = 'chat', fade = false, images, typed = fa
   const blocks = renderBlocks(text.replace(/\r\n/g, '\n').split('\n'), { compact: look === 'compact', document: look === 'document' || page, wrap: page, chat: look === 'chat' })
   return (
     <Shown.Provider value={shown}>
-      <div data-markdown data-streaming={fade ? '' : undefined} className={LOOK_CLASS[look]}>
+      <div data-markdown data-streaming={fade ? '' : undefined} onDoubleClick={selectCode} className={LOOK_CLASS[look]}>
         {blocks}
       </div>
     </Shown.Provider>
@@ -79,6 +79,12 @@ export function Markdown({ text, look = 'chat', fade = false, images, typed = fa
  * tool's line), where in Markdown one before a sign says the sign is no mark.
  */
 const Shown = createContext<{ images?: Readonly<Record<string, string>> | undefined; typed: boolean; asWritten: boolean }>({ typed: false, asWritten: false })
+
+/** A double click on a name in code selects the whole of it, where the browser's own stops at a `/`, a `.` or a `-`. */
+function selectCode(event: MouseEvent<HTMLElement>) {
+  const code = event.target instanceof Element ? event.target.closest('[data-inline-code]') : null
+  if (code) getSelection()?.selectAllChildren(code)
+}
 
 /** Each look's type and room between its blocks. */
 const LOOK_CLASS = {
@@ -275,6 +281,18 @@ function fenceOf(line: string): { marks: string; language: string } | undefined 
 function closesFence(line: string, marks: string): boolean {
   const alone = line.trim()
   return alone.length >= marks.length && alone === marks[0]!.repeat(alone.length)
+}
+
+/**
+ * GitHub's callouts, a quote whose first line is `[!NOTE]` alone: each kind's name, mark and colour.
+ * Its own purple for Important is the colour of a merged pull request here, so that one has the text's.
+ */
+const CALLOUTS: Record<string, { name: string; icon: LucideIcon; words: string; edge: string }> = {
+  note: { name: 'Note', icon: Info, words: 'text-info', edge: 'border-info' },
+  tip: { name: 'Tip', icon: Lightbulb, words: 'text-success', edge: 'border-success' },
+  important: { name: 'Important', icon: MessageSquareWarning, words: 'text-foreground', edge: 'border-foreground' },
+  warning: { name: 'Warning', icon: TriangleAlert, words: 'text-warning', edge: 'border-warning' },
+  caution: { name: 'Caution', icon: OctagonAlert, words: 'text-danger', edge: 'border-danger' },
 }
 
 /** How deep a quote in a quote or a list in a list is still drawn as one: past it the lines are plain text, so no text can nest without end. */
@@ -689,13 +707,27 @@ function renderBlocks(lines: string[], look: Look, depth = 0): ReactNode[] {
       let end = i
       while (end < lines.length && /^\s*>/.test(lines[end]!)) end++
       const quoted = lines.slice(i, end).map(l => l.replace(/^\s*>\s?/, ''))
+      i = end - 1
+      const callout = CALLOUTS[/^\s*\[!(\w+)\]\s*$/.exec(quoted[0]!)?.[1]?.toLowerCase() ?? '']
+      if (callout) {
+        const { name, icon: Icon, words, edge } = callout
+        blocks.push(
+          <div key={key++} role="note" aria-label={name} className={cn('space-y-1.5 border-l-2 pl-4', edge, !compact && 'my-3 ml-2')}>
+            <p className={cn('flex items-center gap-1.5 font-medium', words)}>
+              <Icon aria-hidden className="size-[1.1em] shrink-0" />
+              {name}
+            </p>
+            {renderBlocks(quoted.slice(1), look, depth + 1)}
+          </div>,
+        )
+        continue
+      }
       blocks.push(
         // In a page the quote keeps the text's colour, as Claude Code on the web's file preview sets one; in a reply it is dimmed.
         <blockquote key={key++} className={cn('space-y-1.5 border-l-2 border-border pl-4', document ? 'text-foreground' : 'text-muted-foreground', !compact && 'my-3 ml-2')}>
           {renderBlocks(quoted, look, depth + 1)}
         </blockquote>,
       )
-      i = end - 1
       continue
     }
 
@@ -751,7 +783,7 @@ function InlineCode({ text }: { text: string }) {
   const opens = useContext(FileLinks)
   const open = text.includes('/') ? opens?.(text) : undefined
   if (open) return <FileButton label={text} path={text} open={open} />
-  return <code className={CODE_CLASS}>{text}</code>
+  return <code data-inline-code className={CODE_CLASS}>{text}</code>
 }
 
 /** The names with no dot that are files, not folders: `LICENSE`, `Makefile`. */
