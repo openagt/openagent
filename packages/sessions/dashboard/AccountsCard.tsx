@@ -39,6 +39,8 @@ const AGENTS = [
     logIn: 'Log in to Claude',
     /** What logs the computer's own CLI in, typed in a terminal: its login shows here by itself. */
     terminal: 'claude auth login',
+    /** Whose terms the account is under, and where they forbid sharing it, as "Share with the team" says. */
+    terms: { maker: "Anthropic's", url: 'https://www.anthropic.com/legal/consumer-terms' },
     help: "Opens this computer's browser, where you sign in to that account. If the browser is signed in to another account, copy the link into a private window, and paste the code it shows back here. The login is kept on this computer alone, and its usage shows here.",
     helpNoBrowser: "Gives you a page to open in a private window, so the browser's own account stays out of it: sign in there to that account, and paste the code it shows back here. The login is kept on this computer alone, and its usage shows here.",
     remove: 'Runs no longer use it, and its login is taken off this computer.',
@@ -51,6 +53,7 @@ const AGENTS = [
     Logo: CodexLogo,
     logIn: 'Log in to Codex',
     terminal: 'codex login',
+    terms: { maker: "OpenAI's", url: 'https://openai.com/policies/terms-of-use/' },
     help: "Opens this computer's browser, where you sign in once to that account. If the browser is signed in to another account, copy the link into a private window. The login is kept on this computer alone.",
     helpNoBrowser: "Gives you a code to type at ChatGPT's page on your own device, signed in to that account: in a private window if the browser is signed in to another. If it asks, first allow device code sign-in in ChatGPT's security settings. The login is kept on this computer alone.",
     remove: 'Runs no longer use it, and its login is taken off this computer.',
@@ -663,6 +666,7 @@ function AccountRow({
                 </div>
               </>
             ) : (
+              <>
               <div className="-ml-2 flex items-center gap-1">
                 {/* On a machine shared by a team, the owner lets everyone's runs use it, or stops. */}
                 {account.of !== undefined && account.mine && (
@@ -681,6 +685,17 @@ function AccountRow({
                   </Button>
                 )}
               </div>
+              {/* Said where sharing is pressed: what the agent's maker forbids is the person's to know before they do it. */}
+              {account.of !== undefined && account.mine && (
+                <p className="text-xs text-warning">
+                  ⚠️ {agent.terms.maker} terms{' '}
+                  <a href={agent.terms.url} target="_blank" rel="noreferrer" className="underline underline-offset-2">
+                    forbid sharing accounts
+                  </a>
+                  .
+                </p>
+              )}
+              </>
             )}
           </FocusHome>
         </div>
