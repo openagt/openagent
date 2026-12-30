@@ -15,7 +15,7 @@ import { projectId } from '@openagt/plugins'
 import type { AgentMeta, AgentStatus } from '@openagt/sessions'
 import type { ModuleAgent } from '@openagt/sessions/server'
 import { DEMO_UPDATES_ENV } from './fake-updates.js'
-import { FIXTURE_PLUGINS, makeFixtureRepo } from './fixture.js'
+import { FIXTURE_PLUGINS, makeFixtureRepo, nobodysEnv } from './fixture.js'
 import { designFiles, SHOP_DESIGNS } from './demo-designs.js'
 
 /** The demo's `openagent`: the dashboard's command with the demo's distribution, its runs scripted. */
@@ -97,9 +97,6 @@ const DEMO_USER = { name: 'Demo', email: 'demo@example.invalid' }
 /** The plugins the demo's project has on: the ones with a page of their own, and the fixture's. */
 const SHOP_PLUGINS = [...FIXTURE_PLUGINS, 'logs', 'designs']
 
-/** The variables an OpenAgent run hands its agent: an agent running the demo must not hand them on to it. */
-const handedToAgents = (name: string): boolean => name.startsWith('OPENAGENT_') || name === 'AGENT_ID'
-
 export async function startDemo(options: DemoOptions = {}): Promise<Demo> {
   if (!existsSync(CLI)) throw new Error(`no build of the dashboard at ${CLI}: run \`pnpm build\` first`)
   const home = mkdtempSync(join(tmpdir(), 'openagent-demo-'))
@@ -119,7 +116,7 @@ export async function startDemo(options: DemoOptions = {}): Promise<Demo> {
   ] as const) {
     await makeFixtureRepo(cwd, files, { user: DEMO_USER, origin: join(home, '.origins', `${basename(cwd)}.git`), folders: foldersOf({ XDG_CONFIG_HOME: config }) })
   }
-  const env: NodeJS.ProcessEnv = Object.fromEntries(Object.entries(process.env).filter(([name]) => !handedToAgents(name)))
+  const env = nobodysEnv()
   // Its temporary folder in the home too, so what the dashboard leaves there goes with it.
   await mkdir(join(home, 'tmp'))
   Object.assign(env, { HOME: home, XDG_CONFIG_HOME: config, TMPDIR: join(home, 'tmp') }, options.install ? { [DEMO_UPDATES_ENV]: options.install } : {})
