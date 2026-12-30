@@ -66,6 +66,27 @@ export interface UiBannerProps {
   pinned: boolean
 }
 
+/**
+ * The places of the Overview's cards ({@link UiCardEntry.order}), by how soon or how often a person
+ * looks at one (#3327): 100 apart, so a card can stand between two of them (`CARD_ORDER.DAILY + 10`).
+ */
+export const CARD_ORDER = {
+  /** It waits on the person now: what waits on a human. */
+  URGENT: 100,
+  /** Not to be skipped while it is there, and gone once it is read: the tips. */
+  MUST_SEE: 200,
+  /** Looked at every hour or so: what is at work. */
+  HOURLY: 300,
+  /** Looked at a few times a day: what comes next. */
+  HALF_DAILY: 400,
+  /** Looked at once a day: the usage. */
+  DAILY: 500,
+  /** Looked at once a week: what each project is, and who works on them. */
+  WEEKLY: 600,
+  /** Looked at now and then: what is set up once. */
+  RARELY: 700,
+} as const
+
 /** An Overview card. */
 export interface UiCardEntry {
   notice?: undefined
@@ -77,7 +98,7 @@ export interface UiCardEntry {
   width?: UiCardWidth
   /** The narrowest it fits: a third of the Overview when unsaid. */
   minWidth?: UiCardWidth
-  /** Its place among every module's cards, lower first; 50 when unsaid, ties by package name. */
+  /** Its place among every module's cards, lower first: one of {@link CARD_ORDER}'s, or a number between two; `RARELY` when unsaid, ties by package name. */
   order?: number
   /**
    * It is the card of what needs the person: the Overview's notices stand right under it,
@@ -98,7 +119,7 @@ export interface UiNoticeEntry {
   notice: true
   /** Which notice this is, for the shell's key and its error line. */
   id: string
-  /** Its place among every module's notices, lower first; 50 when unsaid, ties by package name. */
+  /** Its place among every module's notices, lower first; {@link CARD_ORDER}'s `RARELY` when unsaid, ties by package name. */
   order?: number
 }
 

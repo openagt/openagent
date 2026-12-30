@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createElement, useContext, useEffect, useLayoutEffect, type ReactNode } from 'react'
 import { openMenu, phoneScreen } from './test-utils.js'
-import { defineUiModule, useModuleHost, useOpenAgentDown, usePolled, usePreferences, useSessionsAt, useWaiting, type UiBannerProps, type UiCardProps, type UiPageProps, type UiView, type UiModuleDefinition } from './module/index.js'
+import { CARD_ORDER, defineUiModule, useModuleHost, useOpenAgentDown, usePolled, usePreferences, useSessionsAt, useWaiting, type UiBannerProps, type UiCardProps, type UiPageProps, type UiView, type UiModuleDefinition } from './module/index.js'
 import type { UiOverviewStartProps, UiSessionPagesProps, UiSessions } from './module/session-pages.js'
 import { projectsChanged } from './lib/shell-projects.js'
 import { forgetRemembered } from './lib/use-async.js'
@@ -956,14 +956,14 @@ describe('module cards on the Overview (#1818)', () => {
     expect(await screen.findByText('accounts card')).toBeTruthy()
   })
 
-  test('cards come out by order, then by package name; a card that throws shows only its own error', async () => {
+  test('cards come out by order, then by package name, one that names none among the last; a card that throws shows only its own error', async () => {
     const card = (text: string) => ({ View: () => createElement('p', null, text) })
     function Boom(): never {
       throw new Error('kaboom')
     }
     answerOverview([
-      { package: '@acme/tickets', url: moduleModule('__ticketsCard', { place: 'overview.card', id: 'hot', label: 'hot', order: 20, ...card('tickets card') }), projects: [PROJECT.id] },
-      { package: '@acme/queue', url: moduleModule('__queueCard2', { place: 'overview.card', id: 'queue', label: 'queue', order: 10, ...card('queue card') }, { place: 'overview.card', id: 'boom', label: 'boom', order: 10, View: Boom }), projects: [PROJECT.id] },
+      { package: '@acme/tickets', url: moduleModule('__ticketsCard', { place: 'overview.card', id: 'hot', label: 'hot', order: CARD_ORDER.DAILY, ...card('tickets card') }), projects: [PROJECT.id] },
+      { package: '@acme/queue', url: moduleModule('__queueCard2', { place: 'overview.card', id: 'queue', label: 'queue', order: CARD_ORDER.HOURLY, ...card('queue card') }, { place: 'overview.card', id: 'boom', label: 'boom', order: CARD_ORDER.HOURLY, View: Boom }), projects: [PROJECT.id] },
       { package: '@acme/audit', url: moduleModule('__auditCard', { place: 'overview.card', id: 'audit', label: 'audit', ...card('audit card') }), projects: [PROJECT.id] },
     ])
     window.history.replaceState(null, '', '/')

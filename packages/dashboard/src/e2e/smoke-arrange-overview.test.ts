@@ -34,6 +34,11 @@ test('a card of the Overview is dropped from anywhere on the page, and the page 
     await page.locator('[data-card]').nth(3).waitFor()
     await page.waitForLoadState('networkidle')
     const before = await ids(page)
+    // Until the person arranges them, the cards stand by how soon and how often one is looked at (`CARD_ORDER`).
+    assert.deepEqual(
+      before.map(id => id.slice(id.indexOf('/') + 1)),
+      ['start', 'ui-card-waiting/waiting', 'discover/tips', 'sessions/working', 'sessions/left-running', 'tickets/queue', 'tickets/hot', 'scheduled-agents/scheduler', 'sessions/usage', 'logs/members', 'projects/project-info', 'sessions/accounts'],
+    )
 
     const rest = await firstTop(page)
     await pickUp(page, before.length - 1)
@@ -41,6 +46,8 @@ test('a card of the Overview is dropped from anywhere on the page, and the page 
     assert.ok(start < rest, 'the last card is below the fold')
     // 70 px from the top, where the browser itself scrolls nothing yet; then the page is back at its top.
     await page.mouse.move(700, 70, { steps: 5 })
+    // A driven drag says "over" once per move, and only from its second move on one element.
+    await page.mouse.move(702, 72, { steps: 2 })
     for (let tries = 0; tries < 100 && (await firstTop(page)) < rest; tries++) await page.waitForTimeout(50)
     assert.ok((await firstTop(page)) >= rest, 'the page scrolled to its top under the drag')
 
@@ -48,7 +55,7 @@ test('a card of the Overview is dropped from anywhere on the page, and the page 
     const first = await page.locator('[data-card]').first().boundingBox()
     assert.ok(first)
     await page.mouse.move(20, first.y + 20, { steps: 5 })
-    // A driven drag says "over" once per move, and only from its second move on one element.
+    // A second move on it, as above.
     await page.mouse.move(22, first.y + 22, { steps: 2 })
     await page.locator('[data-card]').first().locator('[data-drop="before"]').waitFor()
     await page.mouse.up()
