@@ -67,6 +67,9 @@ const DISTRIBUTION: DashboardDistribution = [
   // themselves stop, one line for every account of this computer, dragged on the Usage card. Off,
   // an automation takes an account until it is at its limit, as a person's run does.
   { package: '@openagt/usage-limit' },
+  // cleanup, a plugin that starts on, kept per computer: once a day it deletes what old sessions installed
+  // and built, and, once a person switches that on, their whole folders.
+  { package: '@openagt/cleanup', on: true },
   // The plugins kept per project: ask and logs start on, the others once a person switches them on, in every project or in one.
   { package: '@openagt/ask', on: true },
   // logs: the sidebar's list of sessions and the Logs page, and the agents' look back at earlier runs.

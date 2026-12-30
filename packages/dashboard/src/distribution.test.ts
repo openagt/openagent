@@ -11,7 +11,7 @@ import { DISTRIBUTION_ENV, distributionItems, loadHandedDown } from '@openagt/pl
 
 const DISTRIBUTION = fileURLToPath(new URL('./distribution.js', import.meta.url))
 
-test("the distribution's modules load from its own install, and sessions gives Claude Code and Codex; ask, logs, notifications-browser and discover are the plugins it starts on, safe, notifications-command, report, ui-renderer-mermaid, usage-limit and designs among those off", async () => {
+test("the distribution's modules load from its own install, and sessions gives Claude Code and Codex; ask, logs, notifications-browser, discover and cleanup are the plugins it starts on, safe, notifications-command, report, ui-renderer-mermaid, usage-limit and designs among those off", async () => {
   const plugins = (await loadHandedDown({ [DISTRIBUTION_ENV]: DISTRIBUTION }, { store: memoryStore() }))!
   const { modules } = plugins
   assert.deepEqual(modules.map(module => module.name), [
@@ -35,6 +35,7 @@ test("the distribution's modules load from its own install, and sessions gives C
     'report-bug',
     'ui-renderer-mermaid',
     'usage-limit',
+    'cleanup',
     'ask',
     'logs',
     'tickets',
@@ -43,9 +44,9 @@ test("the distribution's modules load from its own install, and sessions gives C
     'discord',
     'github-auto-reply',
   ])
-  // #2394: ask, logs, the browser's notifications and the tips start on, every other plugin off.
+  // #2394: ask, logs, the browser's notifications, the tips and cleanup (#3322) start on, every other plugin off.
   const on = new Set(await plugins.on())
-  assert.deepEqual(modules.filter(module => module.plugin && on.has(module)).map(module => module.name), ['notifications-browser', 'discover', 'ask', 'logs'])
+  assert.deepEqual(modules.filter(module => module.plugin && on.has(module)).map(module => module.name), ['notifications-browser', 'discover', 'cleanup', 'ask', 'logs'])
   assert.equal(plugins.module('safe')?.plugin?.scope, 'computer', "safe is kept per computer: its switches and its VM are this computer's")
   assert.equal(plugins.module('notifications-command')?.plugin?.scope, 'computer', 'notifications-command is kept per computer')
   assert.equal(plugins.module('notifications-browser')?.plugin?.scope, 'person', 'notifications-browser is kept per person')
@@ -53,6 +54,7 @@ test("the distribution's modules load from its own install, and sessions gives C
   assert.equal(plugins.module('report-bug')?.plugin?.scope, 'person', 'so is report-bug')
   assert.equal(plugins.module('ui-renderer-mermaid')?.plugin?.scope, 'person', 'so is ui-renderer-mermaid')
   assert.equal(plugins.module('usage-limit')?.plugin?.scope, 'computer', 'usage-limit is kept per computer: one line for every account of this computer')
+  assert.equal(plugins.module('cleanup')?.plugin?.scope, 'computer', "cleanup is kept per computer: the disk is this computer's")
   assert.equal(plugins.module('designs')?.plugin?.scope, 'project', 'designs is kept per project, as tickets is')
   assert.deepEqual((plugins.module('sessions') as Partial<SessionPlugin>).sessions?.agents?.map(agent => agent.id), ['claude-code', 'codex'])
 })

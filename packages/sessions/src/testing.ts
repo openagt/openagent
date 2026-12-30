@@ -43,6 +43,7 @@ export function fakeSessions(given: Partial<LocalSessions> = {}): LocalSessions 
     stop: async () => {},
     note: async () => {},
     delete: async () => {},
+    deleteFolder: async () => {},
     record: async () => {},
     list: async () => [],
     async *events() {},

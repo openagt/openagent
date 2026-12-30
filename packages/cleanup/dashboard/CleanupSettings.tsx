@@ -1,0 +1,172 @@
+import { useState } from 'react'
+import { Button, Input, SavedMark, SettingsRow, SettingsRowShapes, SettingsSection, Slot, ToggleRow, formatDateTime, formatRelative, useModuleHost, usePolled, useSaved } from '@openagt/ui/module'
+import { DAYS_MOST, MONTHS_MOST } from '../src/settings.js'
+import { server, type CleanUp, type CleanupRead, type Periods, type Pressed } from './calls.js'
+
+// Settings › Cleanup: what is deleted once a day to save disk space, each kind a row with its switch and after how long
+// it goes, then the last clean-up and a press that cleans up now.
+
+/** How often the state is read again: often while a clean-up is under way. */
+const BUSY_MS = 1_500
+const EVERY_MS = 30_000
+
+const ABOUT = "Saves disk space: once a day, OpenAgent deletes files of sessions you haven't used for a while. A folder that a session or another program is using is left alone."
+
+export function CleanupSettings() {
+  const host = useModuleHost()
+  const [busy, setBusy] = useState(false)
+  const state = usePolled<CleanupRead | null>(
+    () =>
+      server(host)
+        .state({})
+        .then(read => (setBusy(read.cleaning), read)),
+    null,
+    busy ? BUSY_MS : EVERY_MS,
+    [busy],
+    { remember: 'cleanup:state' },
+  )
+  return (
+    <SettingsSection description={ABOUT}>
+      <Slot of={state} shape={<SettingsRowShapes rows={4} />}>
+        {() => state.value && <Entry read={state.value} reload={state.reload} onStarted={() => setBusy(true)} />}
+      </Slot>
+    </SettingsSection>
+  )
+}
+
+function Entry({ read, reload, onStarted }: { read: CleanupRead; reload: () => Promise<unknown>; onStarted: () => void }) {
+  const host = useModuleHost()
+  const [error, setError] = useState<string>()
+  // What was just switched, until a read made after it brings it back.
+  const [pressed, setPressed] = useState<Partial<Periods>>({})
+  const act = async (press: () => Promise<Pressed>): Promise<Pressed> => {
+    setError(undefined)
+    const done = await press().catch((err: unknown): Pressed => ({ ok: false, error: err instanceof Error ? err.message : String(err) }))
+    if (!done.ok) setError(done.error)
+    await reload().catch(() => {})
+    return done
+  }
+  const save = async (change: Partial<Periods>): Promise<Pressed> => {
+    setPressed(change)
+    const done = await act(() => server(host).save(change))
+    setPressed({})
+    return done
+  }
+  const { rebuildable, rebuildableDays, whole, wholeMonths, entire, entireMonths } = { ...read, ...pressed }
+  const locked = read.refused !== undefined
+  return (
+    <div className="flex flex-col gap-6">
+      <Kind
+        label="What can be rebuilt"
+        description="Deletes node_modules and build folders that git ignores. No work is lost: a session you go on with installs and builds again."
+        on={rebuildable}
+        period={{ unit: 'day', most: DAYS_MOST, value: rebuildableDays }}
+        locked={locked}
+        onSwitch={next => save({ rebuildable: next })}
+        onPeriod={next => save({ rebuildableDays: next })}
+      />
+      <Kind
+        label="Whole session folders"
+        description="Deletes everything in a session's folder, for good: work that was not pushed is lost. The session and its messages stay in OpenAgent."
+        on={whole}
+        period={{ unit: 'month', most: MONTHS_MOST, value: wholeMonths }}
+        locked={locked}
+        onSwitch={next => save({ whole: next })}
+        onPeriod={next => save({ wholeMonths: next })}
+      />
+      <Kind
+        label="Entire sessions"
+        description="Deletes a session for good, with its logs and its folder. We generally recommend keeping logs: deleting them saves little disk space, and breaks links to the session."
+        on={entire}
+        period={{ unit: 'month', most: MONTHS_MOST, value: entireMonths }}
+        locked={locked}
+        onSwitch={next => save({ entire: next })}
+        onPeriod={next => save({ entireMonths: next })}
+      />
+      <SettingsRow
+        label="Last clean-up"
+        description={read.cleaning ? 'Cleaning up now…' : read.last === undefined ? 'None yet.' : <Last cleanUp={read.last} />}
+        control={
+          <Button
+            variant="outline"
+            loading={read.cleaning}
+            disabled={locked || (!rebuildable && !whole && !entire)}
+            onClick={() => {
+              onStarted()
+              void act(() => server(host).start({}))
+            }}
+          >
+            Clean up now
+          </Button>
+        }
+      />
+      {(error ?? read.refused) !== undefined && (
+        <p role={error !== undefined ? 'alert' : 'note'} className={error !== undefined ? 'text-xs text-danger' : 'text-xs text-muted-foreground'}>
+          {error ?? read.refused}
+        </p>
+      )}
+    </div>
+  )
+}
+
+interface PeriodOf {
+  unit: 'day' | 'month'
+  most: number
+  value: number
+}
+
+/** One kind of what is deleted: its switch, and after how long it goes. */
+function Kind({ label, description, on, period, locked, onSwitch, onPeriod }: { label: string; description: string; on: boolean; period: PeriodOf; locked: boolean; onSwitch: (next: boolean) => Promise<Pressed>; onPeriod: (next: number) => Promise<Pressed> }) {
+  return <ToggleRow label={label} description={description} note={<Period of={label} {...period} disabled={locked || !on} save={onPeriod} />} checked={on} disabled={locked} onChange={onSwitch} />
+}
+
+/** After how long a kind goes, in its row: "After [14] days unused". Saved as the field is left, or on Enter. */
+function Period({ of, unit, most, value, disabled, save }: PeriodOf & { of: string; disabled: boolean; save: (next: number) => Promise<Pressed> }) {
+  const [typed, setTyped] = useState<string>()
+  const { saved, confirm, reset } = useSaved()
+  const shown = typed ?? String(value)
+  const keep = (): void => {
+    if (typed === undefined) return
+    if (typed.trim() === '' || Number(typed) === value) return setTyped(undefined)
+    void confirm(save(Number(typed))).then(() => setTyped(undefined))
+  }
+  return (
+    <form
+      onSubmit={event => {
+        event.preventDefault()
+        keep()
+      }}
+      className="flex items-center gap-2"
+    >
+      After
+      <Input
+        type="number"
+        min={1}
+        max={most}
+        value={shown}
+        disabled={disabled}
+        aria-label={`${of}: after how many ${unit}s unused`}
+        onChange={event => {
+          reset()
+          setTyped(event.target.value)
+        }}
+        onBlur={keep}
+        className="w-18 max-md:h-11"
+      />
+      {`${unit}${shown === '1' ? '' : 's'} unused`}
+      {saved && <SavedMark />}
+    </form>
+  )
+}
+
+/** When the last clean-up was, and what it could not clean: "3h ago". */
+function Last({ cleanUp: { at, error } }: { cleanUp: CleanUp }) {
+  return (
+    <>
+      <time dateTime={at} title={formatDateTime(at)} className="inline-block first-letter:uppercase">
+        {formatRelative(at)}
+      </time>
+      {error !== undefined && <span className="mt-0.5 block wrap-anywhere text-danger">{error}</span>}
+    </>
+  )
+}
