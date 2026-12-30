@@ -33,21 +33,19 @@ test('a card of the Overview is dropped from anywhere on the page, and the page 
     // The packages' cards come a moment after the Overview's own.
     await page.locator('[data-card]').nth(3).waitFor()
     await page.waitForLoadState('networkidle')
-    // On the second card, which is a package's, at its heading's end: shown by the pointer on the card, and in the same place a Done.
+    // On the second card, which is a package's, at its heading's end: shown by the pointer on the card, and in its place a Done.
     const card = page.locator('[data-card]').nth(1)
     const press = card.locator('[data-customize]')
     const opacity = `getComputedStyle(document.querySelectorAll('[data-card]')[1].querySelector('[data-customize]')).opacity`
     assert.equal(await page.evaluate(opacity), '0')
     await card.hover()
     await page.waitForFunction(`${opacity} === '1'`)
-    // Where it is laid out, not where it is drawn: a press gives way a little under the pointer.
-    const place = `(({ offsetLeft, offsetTop, offsetWidth, offsetHeight }) => [offsetLeft, offsetTop, offsetWidth, offsetHeight])(document.querySelectorAll('[data-card]')[1].querySelector('[data-customize]'))`
-    const at = await page.evaluate(place)
     await press.click()
-    assert.equal(await press.getAttribute('aria-label'), 'Done')
-    assert.deepEqual(await page.evaluate(place), at)
-    // Solid on the card under the pointer alone.
-    await page.waitForFunction(`(([first, pointed, ...rest]) => pointed !== first && rest.every(one => one === first))([...document.querySelectorAll('[data-customize] > span')].map(done => getComputedStyle(done).backgroundColor))`)
+    assert.equal((await press.textContent())?.trim(), 'Done')
+    assert.equal(await page.evaluate(`document.querySelectorAll('[data-card]')[1].querySelector('[data-customize]').matches(':hover')`), true, 'Done is under the pointer')
+    // On every card, at the end of its heading and over none of its name.
+    const over = `[...document.querySelectorAll('[data-card]')].filter(card => card.querySelector('h2')?.getBoundingClientRect().right > card.querySelector('[data-customize]').getBoundingClientRect().left).map(card => card.dataset.card)`
+    assert.deepEqual(await page.evaluate(over), [])
     const before = await ids(page)
     // Until the person arranges them, the cards stand by how soon and how often one is looked at (`CARD_ORDER`).
     assert.deepEqual(

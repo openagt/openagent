@@ -120,6 +120,9 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-success: var(--success);
+  --color-success-fill: var(--success-fill);
+  --color-success-fill-hover: color-mix(in oklab, var(--success-fill) 85%, var(--foreground));
+  --color-success-fill-active: color-mix(in oklab, var(--success-fill) 70%, var(--foreground));
   --color-warning: var(--warning);
   --color-danger: var(--danger);
   --color-danger-hover: color-mix(in oklab, var(--danger) 85%, var(--foreground));

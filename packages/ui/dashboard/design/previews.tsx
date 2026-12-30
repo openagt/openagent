@@ -221,6 +221,7 @@ function Buttons() {
         <Button>Start agent</Button>
         <Button variant="outline">Outline</Button>
         <Button variant="ghost">Ghost</Button>
+        <Button variant="success">Success</Button>
       </Labelled>
       <Labelled label="Sizes">
         <Button size="default">Default</Button>
