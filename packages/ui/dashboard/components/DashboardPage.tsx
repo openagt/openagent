@@ -25,7 +25,7 @@ const START = 'start'
 // the projects, and last what is set up once. A card with nothing to show says so in its middle, a sentence under a quiet glyph ("No agent is at work.").
 // The page has no header (Rom's #2449): a line of counts under its name said again what the cards and the sidebar's badge
 // say. Customize stands on each card, under the pointer (Rom's #3325), or in the page's corner where nothing hovers; under the
-// cards stand Add cards and Reset to the default (#3351).
+// cards stand Add cards and Reset to default (#3351).
 // With one project picked in the sidebar's project select (#1513), every
 // part but the usage bar shows that project's only, and the cards of packages it does not have are
 // not drawn.
