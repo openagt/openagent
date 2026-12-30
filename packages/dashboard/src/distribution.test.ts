@@ -11,7 +11,7 @@ import { DISTRIBUTION_ENV, distributionItems, loadHandedDown } from '@openagt/pl
 
 const DISTRIBUTION = fileURLToPath(new URL('./distribution.js', import.meta.url))
 
-test("the distribution's modules load from its own install, and sessions gives Claude Code and Codex; ask, logs, notifications-browser, discover, cleanup and computer-resources are the plugins it starts on, safe, notifications-command, report, ui-renderer-mermaid, usage-limit and designs among those off", async () => {
+test("the distribution's modules load from its own install, and sessions gives Claude Code and Codex; ask, logs, notifications-browser, discover, account-rotation, cleanup and computer-resources are the plugins it starts on, safe, notifications-command, report, ui-renderer-mermaid, usage-limit and designs among those off", async () => {
   const plugins = (await loadHandedDown({ [DISTRIBUTION_ENV]: DISTRIBUTION }, { store: memoryStore() }))!
   const { modules } = plugins
   assert.deepEqual(modules.map(module => module.name), [
@@ -34,6 +34,7 @@ test("the distribution's modules load from its own install, and sessions gives C
     'discover',
     'report-bug',
     'ui-renderer-mermaid',
+    'account-rotation',
     'usage-limit',
     'cleanup',
     'computer-resources',
@@ -45,15 +46,17 @@ test("the distribution's modules load from its own install, and sessions gives C
     'discord',
     'github-auto-reply',
   ])
-  // #2394: ask, logs, the browser's notifications, the tips, cleanup (#3322) and computer-resources (#3340) start on, every other plugin off.
+  // #2394: ask, logs, the browser's notifications, the tips, account-rotation (#2930), cleanup (#3322) and computer-resources (#3340) start on, every other plugin off.
   const on = new Set(await plugins.on())
-  assert.deepEqual(modules.filter(module => module.plugin && on.has(module)).map(module => module.name), ['notifications-browser', 'discover', 'cleanup', 'computer-resources', 'ask', 'logs'])
+  assert.deepEqual(modules.filter(module => module.plugin && on.has(module)).map(module => module.name), ['notifications-browser', 'discover', 'account-rotation', 'cleanup', 'computer-resources', 'ask', 'logs'])
   assert.equal(plugins.module('safe')?.plugin?.scope, 'computer', "safe is kept per computer: its switches and its VM are this computer's")
   assert.equal(plugins.module('notifications-command')?.plugin?.scope, 'computer', 'notifications-command is kept per computer')
   assert.equal(plugins.module('notifications-browser')?.plugin?.scope, 'person', 'notifications-browser is kept per person')
   assert.equal(plugins.module('discover')?.plugin?.scope, 'person', 'so is discover')
   assert.equal(plugins.module('report-bug')?.plugin?.scope, 'person', 'so is report-bug')
   assert.equal(plugins.module('ui-renderer-mermaid')?.plugin?.scope, 'person', 'so is ui-renderer-mermaid')
+  assert.equal(plugins.module('account-rotation')?.plugin?.scope, 'computer', "account-rotation is kept per computer: the accounts are this computer's")
+  assert.ok((plugins.module('account-rotation') as Partial<SessionPlugin>).sessions?.accounts, 'and gives sessions their accounts beside each agent\'s own login')
   assert.equal(plugins.module('usage-limit')?.plugin?.scope, 'computer', 'usage-limit is kept per computer: one line for every account of this computer')
   assert.equal(plugins.module('cleanup')?.plugin?.scope, 'computer', "cleanup is kept per computer: the disk is this computer's")
   assert.equal(plugins.module('computer-resources')?.plugin?.scope, 'computer', 'so is computer-resources')

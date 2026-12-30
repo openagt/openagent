@@ -5,8 +5,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { MODELS_FRESH_MS, agentModels, firstAccountOf, keptModels, modelsAccountOf, modelsOf } from './models.js'
-import { OWN_NAME, accountsPath, addAccount, shareAccount } from './accounts/accounts.js'
-import { testLogins } from './accounts/test-logins.js'
+import { OWN_NAME, accountsPath } from './accounts/accounts.js'
+import { addTestAccount as addAccount, testAccounts, testLogins } from './accounts/test-logins.js'
 import type { TeamCaller } from '@openagt/team'
 import type { DriverModel, RunAgent } from '@openagt/agent-driver'
 
@@ -112,9 +112,9 @@ test('the account the models are asked on says who it is at the agent\'s service
     const env = { XDG_CONFIG_HOME: dir }
     addAccount('Rom', 'codex-pro', accountsPath('codex', env))
     const codex = testLogins('codex', { whoIs: async account => (account.name === 'Rom' ? { email: 'rom@example.com', plan: 'pro' } : {}) })
-    assert.deepEqual(await modelsAccountOf(codex, { account: 'Rom' }, env), { name: 'Rom', email: 'rom@example.com', plan: 'pro' })
+    assert.deepEqual(await modelsAccountOf(codex, { account: 'Rom', given: testAccounts }, env), { name: 'Rom', email: 'rom@example.com', plan: 'pro' })
     // Who it is that cannot be read leaves its name alone.
-    assert.deepEqual(await modelsAccountOf({ ...codex, whoIs: async () => Promise.reject(new Error('no login')) }, { account: 'Rom' }, env), { name: 'Rom' })
+    assert.deepEqual(await modelsAccountOf({ ...codex, whoIs: async () => Promise.reject(new Error('no login')) }, { account: 'Rom', given: testAccounts }, env), { name: 'Rom' })
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -127,28 +127,25 @@ test("the account a session takes first is read from its agent's list, the one i
     const [claude, codex] = [testLogins('claude'), testLogins('codex')]
     assert.equal(firstAccountOf(claude, undefined, env)?.name, OWN_NAME)
     addAccount('Dani', 'codex-dani', accountsPath('codex', env))
-    assert.equal(firstAccountOf(codex, undefined, env)?.name, OWN_NAME)
-    assert.equal(firstAccountOf(codex, { account: 'Dani' }, env)?.name, 'Dani')
-    assert.equal(firstAccountOf(claude, undefined, env)?.name, OWN_NAME, "not the other list's")
+    assert.equal(firstAccountOf(codex, { account: 'Dani' }, env)?.name, OWN_NAME, 'no plugin gives accounts beside the own login: the own one, whatever is picked')
+    assert.equal(firstAccountOf(codex, { given: testAccounts }, env)?.name, OWN_NAME)
+    assert.equal(firstAccountOf(codex, { account: 'Dani', given: testAccounts }, env)?.name, 'Dani', "one does: its rotation's pick")
+    assert.equal(firstAccountOf(claude, { given: testAccounts }, env)?.name, OWN_NAME, "not the other list's")
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
 })
 
-test("on a team, the account a caller's sessions take first is the one they picked, else their own, not the machine's first (#2523)", () => {
+test("on a team with no plugin giving accounts, the own login is the owners': a teammate's sessions take none (#2523)", () => {
   const dir = mkdtempSync(join(tmpdir(), 'models-team-'))
   try {
     const env = { XDG_CONFIG_HOME: dir }
-    const path = accountsPath('codex', env)
     const codex = testLogins('codex')
     const SULEIMAN: TeamCaller = { login: 'suleimansh', owner: true, first: true, owners: ['suleimansh'] }
     const ROM: TeamCaller = { login: 'brillout', owner: false, owners: ['suleimansh'] }
-    addAccount('Suleiman', 'codex-free', path)
-    addAccount('Rom', 'codex-pro', path, new Date(), undefined, 'brillout')
-    shareAccount('Rom', true, ROM, path)
-    assert.equal(firstAccountOf(codex, undefined, env)?.name, OWN_NAME, 'the machine’s order, with nobody calling')
-    assert.equal(firstAccountOf(codex, { caller: ROM }, env)?.name, 'Rom')
-    assert.equal(firstAccountOf(codex, { caller: SULEIMAN, account: 'Rom' }, env)?.name, 'Rom')
+    assert.equal(firstAccountOf(codex, undefined, env)?.name, OWN_NAME, 'with nobody calling')
+    assert.equal(firstAccountOf(codex, { caller: SULEIMAN }, env)?.name, OWN_NAME)
+    assert.equal(firstAccountOf(codex, { caller: ROM }, env), undefined)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -191,13 +188,14 @@ test("an agent's models are asked of its driver, on a rotation that starts on th
       driver: ({ env, accounts }) => ({ listModels: async () => (asked.push(accounts?.first(env)?.name), [{ id: 'gpt-6-luna', name: 'GPT-6-Luna' }]) }) as never,
       shippedModels: async () => (shipped++, []),
     }
-    await agentModels(codex)
-    await modelsOf(codex)
-    await modelsOf(codex, { account: 'Dani' })
-    await agentModels(codex, { account: 'Dani' })
+    const given = testAccounts
+    await agentModels(codex, { given })
+    await modelsOf(codex, { given })
+    await modelsOf(codex, { account: 'Dani', given })
+    await agentModels(codex, { account: 'Dani', given })
     assert.deepEqual(asked, [OWN_NAME, 'Dani'])
     assert.equal(shipped, 1)
-    await agentModels(codex, { fresh: true })
+    await agentModels(codex, { fresh: true, given })
     assert.deepEqual(asked, [OWN_NAME, 'Dani', OWN_NAME])
   } finally {
     if (before === undefined) delete process.env['XDG_CONFIG_HOME']

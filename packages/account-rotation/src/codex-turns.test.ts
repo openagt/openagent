@@ -1,4 +1,4 @@
-import '../../../../scripts/only-by-test-node.mjs'
+import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { mkdir, mkdtemp, readlink, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -8,8 +8,8 @@ import { test } from 'node:test'
 import { PassThrough, Readable } from 'node:stream'
 import type { SpawnLike, SpawnedProcess, DriverEvent } from '@openagt/agent-driver'
 import { accountRotation, UsageLimitError } from './rotation.js'
-import { accountsPath, addAccount, OWN_NAME, renameAccount, readAccounts } from './accounts.js'
-import { switchedAccountPrompt } from '../log/go-on.js'
+import { addAccount, renameAccount } from './accounts.js'
+import { accountsPath, OWN_NAME, readAccounts, switchedAccountPrompt } from '@openagt/sessions'
 import { CodexDriver, codexAccountsDir, codexLogins } from '@openagt/agent-driver-codex'
 
 // Codex's turns on the person's accounts: an added one from a home of its own that links to the

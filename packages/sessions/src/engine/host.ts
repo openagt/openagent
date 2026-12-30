@@ -13,9 +13,10 @@ import { givenRepos } from './given.js'
 import { appendDiary, deleteRun, findRun, patchRun, type RecordDeps } from '../record-store.js'
 import { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV } from './names.js'
 import { isSkillName } from '../skills-options.js'
-import { callerEnv, callerNow } from '@openagt/team'
+import { callerEnv, callerNow, ownsIt } from '@openagt/team'
 import { originUrl } from '@openagt/git'
-import type { SessionPlugin } from '../plugin.js'
+import type { SessionAccounts, SessionPlugin } from '../plugin.js'
+import { sessionAccounts } from '../accounts/given.js'
 import { MODULE_NAME, type Plugins, type ProjectRef, type Settings, OPENAGENT_DIR } from '@openagt/plugins'
 import { folderPart, folderPartFor } from './folder-part.js'
 import { PROFILES } from '../profiles-setting.js'
@@ -239,6 +240,8 @@ export function localHost(deps: LocalHostDeps) {
     start: thenListedAnew(async ({ project, prompt, images, files, options: picked, title }: SessionRequest): Promise<{ id: string }> => {
       const given = await reachable(project, picked)
       refuse(project, given)
+      // On a machine shared by a team, a teammate's session takes their own accounts: without a plugin that gives sessions some, there is only the owners' login.
+      if (given.caller !== undefined && !ownsIt(given.caller, {}) && (await sessionAccounts(plugins)) === undefined) throw new Error(TEAMMATE_WITHOUT_ACCOUNTS)
       for (const module of plugins.modules as readonly Partial<SessionPlugin>[]) {
         const refused = module.sessions?.refuse?.(given)
         if (refused !== undefined) throw new Error(refused)
@@ -248,7 +251,7 @@ export function localHost(deps: LocalHostDeps) {
       // The sessions home made ready, also when it was removed since OpenAgent started.
       if (project === undefined) await mkdir(join(dir, OPENAGENT_DIR), { recursive: true })
       // A run whose options name no coding agent is on its profile's.
-      const options = await withDefaults(await onProfile(given, plugins.settings, reads.agents), dir, reads.agents)
+      const options = await withDefaults(await onProfile(given, plugins.settings, reads.agents), dir, reads.agents, await sessionAccounts(plugins))
       const driver = options['agent-driver']?.driver
       // A run is refused before it spends a checkout when its coding agent cannot start, or the account it works as cannot be used here.
       const login = options.github?.account ?? (await loginFor(dir, options.profiles?.profile))
@@ -539,6 +542,9 @@ async function refuseAttachments({ images, files }: { images?: unknown; files?: 
  * has no git for, and names that are not names. The run's process
  * reads its picks off its command line and its environment: only what reads as the thing it names goes there.
  */
+/** Why a teammate's session does not start where no plugin gives sessions accounts beside each coding agent's own login, which is the owners'. */
+export const TEAMMATE_WITHOUT_ACCOUNTS = "On a computer shared by a team, your sessions run on an account of your own: an owner switches on Account rotation in Settings › Plugins, then you add your account in Settings › Accounts."
+
 function refuse(project: ProjectRef | undefined, options: RunOptions): void {
   const branches = options['git-branches'] ?? {}
   if (!project && (branches.base !== undefined || branches.branch !== undefined || options.github?.prBase !== undefined || options.skills?.project !== undefined)) {
@@ -623,10 +629,10 @@ async function onProfile(options: RunOptions, settings: Settings, agents: () => 
  * The run's options with the model and the effort it is on where they name none (`starts-on.ts`): the
  * ones the launcher shows.
  */
-async function withDefaults(options: RunOptions, dir: string, agents: () => Promise<readonly RunAgent[]>): Promise<RunOptions> {
+async function withDefaults(options: RunOptions, dir: string, agents: () => Promise<readonly RunAgent[]>, accounts: SessionAccounts | undefined): Promise<RunOptions> {
   const asked = options['agent-driver'] ?? {}
   if (asked.model !== undefined && asked.effort !== undefined) return options
   const offered = await agents().catch((): RunAgent[] => [])
   const agent = asked.driver === undefined ? offered[0] : offered.find(one => one.id === asked.driver)
-  return agent ? { ...options, 'agent-driver': { ...asked, ...(await startsOn(agent, asked, dir)) } } : options
+  return agent ? { ...options, 'agent-driver': { ...asked, ...(await startsOn(agent, asked, dir, accounts)) } } : options
 }

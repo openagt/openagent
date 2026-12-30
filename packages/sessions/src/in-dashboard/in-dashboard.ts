@@ -6,6 +6,7 @@ import { worktreeDirEntries } from '../folder/own-folder.js'
 import { folderPart } from '../engine/folder-part.js'
 import { cleanupRuns } from '../engine/cleanup.js'
 import { codingAgents } from '../agents.js'
+import { sessionAccounts } from '../accounts/given.js'
 import { detachResume, type spawnResume } from '../engine/runner.js'
 import { modelsOf } from '../models.js'
 import { onRequestMoved } from '../requests.js'
@@ -60,7 +61,7 @@ export function inDashboard({ spawnResume }: DashboardDeps = {}): UiPlugin['ui']
         // A pull request that moved is a change, whether or not a page is open to be told of it.
         app.signal.addEventListener('abort', onRequestMoved(app.plugins, () => app.changed({ kind: 'prs' })), { once: true })
         // Each agent's models are asked once now, so the first page that names one finds them known: a CLI takes a second to say them.
-        void codingAgents(app.plugins).then(agents => agents.forEach(agent => void modelsOf(agent)), () => {})
+        void Promise.all([codingAgents(app.plugins), sessionAccounts(app.plugins)]).then(([agents, given]) => agents.forEach(agent => void modelsOf(agent, given ? { given } : {})), () => {})
         // Each project's sessions too, for the first page that lists them.
         void app.projects().then(projects => Promise.allSettled(projects.map(project => readRows(sessionsOf(app.plugins), project))), () => {})
         void runFolders(app.settings).then(dirs => resumePaused(dirs, { log: console.log, resume: (repo, run) => detachResume(repo, run, spawnResume ? { spawn: spawnResume } : {}) }))

@@ -19,14 +19,14 @@ test("a new project has the pages of the packages with no switch and of the plug
     const id = await listProject(shop)
     const always = ['git-branches', 'github', 'saved-prompts', 'scheduled-agents', 'skills', 'ui-pane-changes', 'ui-pane-files']
     assert.deepEqual(await pages(id), {
-      computer: ['cleanup', 'computer-resources', 'discover', 'notifications-browser', 'profiles', 'projects', 'sessions', 'ui-card-waiting', 'ui-renderer-markdown', 'user-info'],
+      computer: ['account-rotation', 'cleanup', 'computer-resources', 'discover', 'notifications-browser', 'profiles', 'projects', 'sessions', 'ui-card-waiting', 'ui-renderer-markdown', 'user-info'],
       project: ['ask', 'logs', ...always].sort(),
     })
     assert.deepEqual((await calls.onModules()).filter(module => module.sessions).map(module => module.package.replace('@openagt/', '')), ['ask', 'logs', ...always].sort())
 
     for (const [name, on, project] of [['logs', false, id], ['tickets', true, id], ['designs', true, id], ['notifications-browser', false, undefined], ['notifications-command', true, undefined]] as const) assert.deepEqual(await calls.sendSwitchPlugin(name, on, project), { ok: true }, name)
     assert.deepEqual(await pages(id), {
-      computer: ['cleanup', 'computer-resources', 'discover', 'notifications-command', 'profiles', 'projects', 'sessions', 'ui-card-waiting', 'ui-renderer-markdown', 'user-info'],
+      computer: ['account-rotation', 'cleanup', 'computer-resources', 'discover', 'notifications-command', 'profiles', 'projects', 'sessions', 'ui-card-waiting', 'ui-renderer-markdown', 'user-info'],
       project: ['ask', 'designs', 'tickets', ...always].sort(),
     })
   }))
@@ -45,12 +45,12 @@ test("a package's own command and its server's functions answer, this computer's
     await calls.sendSwitchPlugin('tickets', true, id)
     for (const name of ['tickets', 'scheduled-agents', 'logs']) assert.ok((await calls.onModules()).find(module => module.package === `@openagt/${name}`)!.reads.length > 0, name)
 
-    // sessions' accounts, as this computer keeps them: no sign-in under way,
+    // The accounts account-rotation adds, as this computer keeps them: no sign-in under way,
     // and, on Linux with no display, no browser to sign in with.
     const where = process.platform === 'linux' && !process.env['DISPLAY'] && !process.env['WAYLAND_DISPLAY'] ? { noBrowser: true } : {}
-    assert.deepEqual(await calls.callModule(null, '@openagt/sessions', 'adding', {}), { ok: true, output: { claude: where, codex: where } })
+    assert.deepEqual(await calls.callModule(null, '@openagt/account-rotation', 'adding', {}), { ok: true, output: { claude: where, codex: where } })
     // A change of them answers: here a sign-in's code, with no sign-in waiting for one.
-    assert.deepEqual(await calls.callModule(null, '@openagt/sessions', 'changeAccounts', { args: ['add-code', 'claude'], code: 'KQ7M-4XPD' }), { ok: false, error: 'No login waits for a code: start it again.' })
+    assert.deepEqual(await calls.callModule(null, '@openagt/account-rotation', 'changeAccounts', { args: ['add-code', 'claude'], code: 'KQ7M-4XPD' }), { ok: false, error: 'No login waits for a code: start it again.' })
 
     // The Files pane reads the project's own files: none that git sees, in a folder that is no repository.
     await writeFile(join(shop, 'hello.txt'), 'hi')

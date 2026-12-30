@@ -73,6 +73,18 @@ declare module '@openagt/ui/module' {
      * each as a row of a form (`SetupRows`).
      */
     'composer.control': { entry: { id: string; at: 'project' | 'head' | 'agent' | 'setup' | 'context'; order?: number }; props: UiComposerControlProps }
+    /**
+     * The coding agent accounts card's press that adds an account, beside its title, for a module that keeps accounts
+     * beside each agent's own login (account-rotation's). With none, the card lists each agent's own login alone.
+     */
+    'accounts.add': { entry: { id: string }; props: UiAccountsAddProps }
+    /**
+     * The press that gives a coding agent an account: on the card's row of an agent with none, and in the window that
+     * connects one (Connect a coding agent). With none, the row says the command a terminal logs the agent in with.
+     */
+    'accounts.connect': { entry: { id: string }; props: UiAccountConnectProps }
+    /** What can be done with an account, in its open row on the card: its name (`name`), above the row's presses (`press`), beside the own login's Log out. */
+    'accounts.account': { entry: { id: string; at: 'name' | 'press' }; props: UiAccountProps }
   }
   interface ActionPlaces {
     /** The menu of a session, under its name. */
@@ -416,4 +428,59 @@ export interface UiComposerControlProps {
   pickProject?(projectId: string | undefined): void
   /** Say what the control picks, for the menu button with its menu shut; nothing to say when it is not drawn. A control in the box's menu stays mounted while the menu is shut. */
   say(said: UiControlSaid | undefined): void
+}
+
+/** What the press that adds an account is given (`accounts.add`): the card's agents, and what it tells the card. */
+export interface UiAccountsAddProps {
+  /** Each of the card's coding agents, by its list of accounts (`claude`, `codex`): whether its program is on this computer, and the names its accounts go by. */
+  lists: readonly { list: string; installed: boolean; names: readonly string[] }[]
+  /** The accounts may have changed: the card reads them again. */
+  onChanged(): void
+  /** What the card says under its accounts, such as why a sign-in nobody watched did not go through; none, nothing. */
+  say(words: string | undefined): void
+}
+
+/** What the press that gives a coding agent an account is given (`accounts.connect`). */
+export interface UiAccountConnectProps {
+  /** The agent's list of accounts: `claude`, `codex`. */
+  list: string
+  /** It is the page's primary press. */
+  primary?: boolean
+  /** Its words, in place of the agent's mark and name: "Add account". */
+  label?: string
+  small?: boolean
+  disabled?: boolean
+  /** Its window is open from the start, with no press: what an item about the agent's login asks. */
+  open?: true
+  /** A sign-in ended: the agent's state may have changed. */
+  onEnded(): void
+  /** Its window closed with no sign-in ended (`open` only). */
+  onClosed?(): void
+}
+
+/** An account on the card, as a module's presses in its open row see it (`accounts.account`). */
+export interface UiCardAccount {
+  /** What the commands know it by. */
+  name: string
+  /** What the card calls it. */
+  shown: string
+  /** The agent's own login, not one added beside it. */
+  own: boolean
+  /** An added one whose login is gone. */
+  signedOut?: true
+  /** On a machine shared by a team: whose it is, in words ("@brillout's"), whether it is the person's, and whether its owner shares it. */
+  of?: string
+  mine?: boolean
+  shared?: true
+}
+
+/** What a module's part of an account's open row is given (`accounts.account`). */
+export interface UiAccountProps {
+  /** The agent's list of accounts: `claude`, `codex`. */
+  list: string
+  account: UiCardAccount
+  /** A press of the card is under way. */
+  busy: boolean
+  /** A press of the part ended: the card reads the accounts again, and says `failed`, why it did not go through. */
+  onChanged(failed?: string): void
 }

@@ -1,29 +1,14 @@
-import { accountsFor, accountsPath, freesIn, markLimited, noteWindows, pickAccount, preferredFirst, readAccounts, usableAccounts, withLogin } from './accounts.js'
-import { firstFree, stillLimited } from './recheck.js'
-import type { TeamCaller } from '@openagt/team'
-import { switchedAccountPrompt, switchedNotice } from '../log/go-on.js'
+import { accountsPath, freesIn, markLimited, noteWindows, preferredFirst, readAccounts, switchedAccountPrompt, switchedNotice } from '@openagt/sessions'
+import type { AccountsOption } from '@openagt/sessions/plugin'
 import type { AccountRotation, AccountTurn, AgentAccount, AgentLogins, DriverTurn, RotatedTurn } from '@openagt/agent-driver'
+import { accountsFor, pickAccount, usableAccounts, withLogin } from './accounts.js'
+import { firstFree, stillLimited } from './recheck.js'
 
-// The rotation a driver is handed (`AccountRotation`): a turn runs on the first
-// free account of the list, and one its account's limit stops, or its agent refuses the account,
-// goes on, the same conversation, with the next free one. The list and its order are
-// `accounts.ts`'s; what a session may use of it is its caller's (`AccountsOption`).
-
-/** Which accounts file a session runs on, and the account it starts on when that one is free. */
-export interface AccountsOption {
-  /** The file. Default the list's own {@link accountsPath} in the session's environment. */
-  path?: string
-  /** The account to start on, by name: the session's, its profile's or a scheduler's pick. Else the first free one. */
-  prefer?: string
-  /** The accounts this session may use, by name, in the file's order: a project's own few. All of them when unsaid, or when none of these is there any more. */
-  only?: readonly string[]
-  /** On a machine shared by a team, who the run is for: only their accounts and the shared ones are taken. */
-  caller?: TeamCaller
-  /** The clock, for tests. */
-  now?: () => number
-  /** Whether the agent has a login of the person's own here. Default what it keeps in the session's environment ({@link AgentLogins.ownLoginThere}). */
-  ownLoginThere?: (env: NodeJS.ProcessEnv) => boolean
-}
+// The rotation a driver is handed (`AccountRotation`), which sessions takes from this plugin
+// (`SessionAccounts.rotation`): a turn runs on the first free account of the list, and one its
+// account's limit stops, or its agent refuses the account, goes on, the same conversation, with the
+// next free one. The list and its order are `accounts.ts`'s; what a session may use of it is its
+// caller's (`AccountsOption`).
 
 /** Every account the session may use is at its limit: the turn cannot go on. */
 export class UsageLimitError extends Error {

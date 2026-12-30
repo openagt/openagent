@@ -10,6 +10,7 @@ import type { AnyDiaryLine } from '../record.js'
 import { writeRun } from '../record-store.js'
 import type { SessionPlugin } from '../plugin.js'
 import { testAgent, testLogins } from './run-test-support.js'
+import { testAccounts } from '../accounts/test-logins.js'
 import { accountWithRoom, limitStopIn, limitStopOf } from './limit-stop.js'
 
 // A session its coding agent's usage limit stopped: read from the end of its diary, with when the
@@ -56,10 +57,11 @@ test('another account with room is offered at once; one at its limit, or a compu
   const two = await accountsHome([{ name: 'Mine', limitedUntil: RESETS }, { name: 'Work', login: 'work' }])
   const full = await accountsHome([{ name: 'Mine', limitedUntil: RESETS }, { name: 'Work', login: 'work', windows: [{ window: 'five_hour', percentUsed: 100, resetsAt: RESETS + 1 }] }])
   try {
-    assert.equal(accountWithRoom(testLogins('claude'), now, undefined, one.env), undefined, 'the one account is the one that stopped')
-    assert.equal(accountWithRoom(testLogins('claude'), now, undefined, two.env), 'Work')
-    assert.equal(accountWithRoom(testLogins('claude'), now, undefined, full.env), undefined, 'its last turn said its window is used up')
-    assert.equal(accountWithRoom(testLogins('claude'), RESETS + 1, undefined, two.env), 'Mine', 'past its reset, the first is free again')
+    assert.equal(accountWithRoom(testAccounts, testLogins('claude'), now, undefined, one.env), undefined, 'the one account is the one that stopped')
+    assert.equal(accountWithRoom(testAccounts, testLogins('claude'), now, undefined, two.env), 'Work')
+    assert.equal(accountWithRoom(testAccounts, testLogins('claude'), now, undefined, full.env), undefined, 'its last turn said its window is used up')
+    assert.equal(accountWithRoom(testAccounts, testLogins('claude'), RESETS + 1, undefined, two.env), 'Mine', 'past its reset, the first is free again')
+    assert.equal(accountWithRoom(undefined, testLogins('claude'), now, undefined, two.env), undefined, "no plugin gives sessions the added account (#2930): the agent's own login is the one there is")
   } finally {
     for (const { dir } of [one, two, full]) await rm(dir, { recursive: true, force: true })
   }
@@ -76,7 +78,7 @@ test("a recorded run its limit stopped is read from its record's diary; another 
     // A long session: the turn's end is all that is read of it.
     const long: AnyDiaryLine[] = Array.from({ length: 4_000 }, (_, n) => ({ kind: 'output', id: `t${n}`, text: 'x'.repeat(200) }))
     await writeRun(root, { ...card, status: 'failed' }, [...long, ...stopped])
-    const plugins = fakePlugins<SessionPlugin>({ sessions: { agents: [{ ...testAgent('claude-code'), accounts: { ...testLogins('claude'), service: 'Claude' } }] } })
+    const plugins = fakePlugins<SessionPlugin>({ sessions: { agents: [{ ...testAgent('claude-code'), accounts: { ...testLogins('claude'), service: 'Claude' } }], accounts: testAccounts } })
     const deps = { now: () => RESETS - 60_000, env: accounts.env }
     assert.deepEqual(await limitStopOf(plugins, root, ID, deps), { window: 'five_hour', resetsAt: RESETS, agent: 'Claude', roomOn: 'Work' })
 

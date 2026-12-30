@@ -2,7 +2,7 @@ import { Refused, UsageError, inRepo, parseCommandArgs, runCommandLine, helpRows
 import { projectRoot } from '@openagt/sessions/folder'
 import { nodeGitRunner, type GitRunner } from '@openagt/git'
 import type { PackagePlugins, Settings } from '@openagt/plugins'
-import { codingAgent, driverFor } from '@openagt/sessions'
+import { codingAgent, driverFor, sessionAccounts } from '@openagt/sessions'
 import { checkAsRuns, runNow, runScheduler, schedulerStatus, startScheduler, stopScheduler, tickProject } from './scheduler.js'
 import { readState, updateState, withoutCommand, withoutListed, withSwitchedOff, withSwitchedOn, switcherOf, type State } from './state.js'
 import { SETTINGS, SETTING_NAMES, type SettingName, type Target } from './settings.js'
@@ -200,7 +200,9 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner, () => Promise<Handed>]
     if (!isAgent(agent)) throw new UsageError(`--agent is one of ${AGENTS.join(', ')}`)
     const repo = await project(io.cwd, git)
     // None of the person's own setup: the session answers in words, and what it would load is only cost.
-    const driver = driverFor(await codingAgent((await handed()).plugins, agent), 'write-line', { memory: false, connectors: false, skills: false })
+    const { plugins } = await handed()
+    const given = await sessionAccounts(plugins)
+    const driver = driverFor(await codingAgent(plugins, agent), 'write-line', { memory: false, connectors: false, skills: false }, given ? { given } : {})
     const written = await writeLine(driver, words, await lineContext(repo, git))
     if ('failed' in written) throw new Refused({ ok: false, reason: 'not-written', detail: written.failed }, `the line was not written: ${written.failed}`)
     return { ok: true, ...written }

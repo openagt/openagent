@@ -8,9 +8,8 @@ import { test } from 'node:test'
 import type { AgentLogins } from '@openagt/agent-driver'
 import { testAgent } from '../engine/run-test-support.js'
 import type { SessionPlugin } from '../plugin.js'
-import { accountsPath, addAccount, markLimited, noteWindows, readAccounts } from './accounts.js'
-import { runCli } from './cli.js'
-import { testLogins } from './test-logins.js'
+import { accountsPath, markLimited, noteWindows, readAccounts } from './accounts.js'
+import { addTestAccount as addAccount, allAccounts, testLogins } from './test-logins.js'
 import { readAccountUsage, readUsage } from './usage.js'
 import { loginWiring } from './wiring.js'
 
@@ -32,10 +31,8 @@ async function inDir(body: (env: NodeJS.ProcessEnv) => Promise<void>): Promise<v
 type Said = Record<string, { name: string; windows: { window: string; percentUsed: number; resetsAt?: number }[]; at?: number }[]>
 
 async function usage(env: NodeJS.ProcessEnv, ...logins: AgentLogins[]): Promise<Said> {
-  const out: string[] = []
-  const code = await runCli(['usage'], { stdout: line => out.push(line), stderr: () => {}, env, wiring: { ...loginWiring(fakePlugins(), env), now: () => NOW, logins: () => Promise.resolve(logins) } })
-  assert.equal(code, 0)
-  return JSON.parse(out[0]!) as Said
+  // As `account-rotation usage` prints it.
+  return JSON.parse(JSON.stringify(await readUsage({ ...loginWiring(fakePlugins(), env), accounts: allAccounts(env), now: () => NOW, logins: () => Promise.resolve(logins) }))) as Said
 }
 
 test("each list's accounts in the order runs try them, as their agent reads them now: shortest window first, one no person reads left out", () =>
@@ -110,7 +107,7 @@ test('checked again by hand, an account a limit keeps out is read anew, no readi
     markLimited('Dani', NOW + 3 * HOUR, NOW - HOUR, path)
     const asked: [string, number | undefined][] = []
     const claude = testLogins('claude', { usage: (account, _env, since) => (asked.push([account.name, since]), Promise.resolve(undefined)) })
-    await readUsage({ ...loginWiring(fakePlugins(), env), now: () => NOW, logins: () => Promise.resolve([claude]) }, true)
+    await readUsage({ ...loginWiring(fakePlugins(), env), accounts: allAccounts(env), now: () => NOW, logins: () => Promise.resolve([claude]) }, true)
     assert.deepEqual(asked, [
       ['This computer', undefined],
       ['Dani', NOW],

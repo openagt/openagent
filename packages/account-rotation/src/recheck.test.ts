@@ -1,12 +1,12 @@
-import '../../../../scripts/only-by-test-node.mjs'
+import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { AgentAccount, RotatedTurn, UsageWindow } from '@openagt/agent-driver'
-import { addAccount, markLimited, OWN_NAME, readAccounts } from './accounts.js'
-import { readingHasRoom } from './recheck.js'
+import { addAccount } from './accounts.js'
+import { markLimited, OWN_NAME, readAccounts } from '@openagt/sessions'
 import { accountRotation, UsageLimitError } from './rotation.js'
 import { testLogins } from './test-logins.js'
 
@@ -56,15 +56,6 @@ function reading(answer: (account: AgentAccount) => UsageWindow[] | undefined) {
   })
   return { logins, asked }
 }
-
-test('a reading has room when no window is used up, or the one used up has reset', () => {
-  assert.equal(readingHasRoom(ROOM, NOW), true)
-  assert.equal(readingHasRoom(FULL, NOW), false)
-  assert.equal(readingHasRoom(FULL, NOW + HOUR), true)
-  assert.equal(readingHasRoom([{ window: 'five_hour', percentUsed: 100 }], NOW + 10 * HOUR), false, 'no reset said: still used up')
-  assert.equal(readingHasRoom([], NOW), false, 'a reading of nothing says nothing')
-  assert.equal(readingHasRoom([...ROOM, { window: 'seven_day_opus', percentUsed: 100 }], NOW), true, "one model's own week, used up, keeps no other model out")
-})
 
 test('a session on an account a limit kept out stays on it when its agent says it has room again (a bigger plan): no one else\'s account is taken', withFile(async path => {
   addAccount('Dani', 'd', path)

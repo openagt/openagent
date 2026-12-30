@@ -3,7 +3,8 @@ import type { DriverFix, DriverReadiness, RunAgent } from '@openagt/agent-driver
 import type { PackagePlugins } from '@openagt/plugins'
 import { codingAgents } from '../agents.js'
 import { OWN_SETUP } from '../engine/config.js'
-import { hasAddedAccount } from '../accounts/accounts.js'
+import { accountsOf, sessionAccounts } from '../accounts/given.js'
+import type { SessionAccounts } from '../plugin.js'
 
 // Whether each coding agent can run on this computer (`RunAgent.ready`): installed, logged in,
 // and what a press does about what is missing. An agent whose program is missing is installed by
@@ -54,19 +55,20 @@ const installs = new Map<string, { fixing?: 'install'; failed?: string }>()
 const kept = new Map<string, { at: number; ready: Promise<DriverReadiness> }>()
 
 /** What `agent` says would stop a run on it here: asked now, or less than a few seconds ago. */
-function readinessOf(agent: RunAgent): Promise<DriverReadiness> {
+function readinessOf(agent: RunAgent, given?: SessionAccounts): Promise<DriverReadiness> {
   const now = setupWiring.now()
   const was = kept.get(agent.id)
   if (was && now - was.at < KEPT_MS && now >= was.at) return was.ready
-  const ready = agent.ready({ personal: OWN_SETUP, addedAccount: agent.accounts !== undefined && hasAddedAccount(agent.accounts.list) })
+  // An added account, which a plugin gives sessions beside the agent's own login, is a login runs use: the own one is not needed beside it.
+  const ready = agent.ready({ personal: OWN_SETUP, addedAccount: agent.accounts !== undefined && accountsOf(given, agent.accounts.list).some(account => account.login !== undefined) })
   kept.set(agent.id, { at: now, ready })
   ready.catch(() => kept.delete(agent.id))
   return ready
 }
 
-/** The state of one coding agent. */
-export async function agentState(agent: RunAgent): Promise<AgentState> {
-  const ready = await readinessOf(agent)
+/** The state of one coding agent; `given`, what gives sessions accounts beside its own login. */
+export async function agentState(agent: RunAgent, given?: SessionAccounts): Promise<AgentState> {
+  const ready = await readinessOf(agent, given)
   const press = installs.get(agent.id)
   return {
     agent: agent.id,
@@ -83,7 +85,8 @@ export async function agentState(agent: RunAgent): Promise<AgentState> {
 
 /** The state of every coding agent of `plugins`, in their order. */
 export async function agentStates(plugins: PackagePlugins): Promise<AgentState[]> {
-  return Promise.all((await codingAgents(plugins)).map(agentState))
+  const given = await sessionAccounts(plugins)
+  return Promise.all((await codingAgents(plugins)).map(agent => agentState(agent, given)))
 }
 
 /**
@@ -96,7 +99,7 @@ export async function installAgent(plugins: PackagePlugins, id: string): Promise
   if (!agent) return { ok: false, error: `No coding agent ${id}.` }
   if (installs.get(id)?.fixing) return { ok: false, error: 'It is being installed: wait for it to end.' }
   kept.delete(id)
-  const fix = (await readinessOf(agent)).fix
+  const fix = (await readinessOf(agent, await sessionAccounts(plugins))).fix
   if (fix?.kind !== 'install') return { ok: false, error: 'Nothing to install: see the line it says.' }
   installs.set(id, { fixing: 'install' })
   void setupWiring.install(fix.command).then(

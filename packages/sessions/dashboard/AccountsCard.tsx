@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { Check, Copy, Info, MoreHorizontal, Plus } from 'lucide-react'
-import { Linked, Button, HEADING_PRESS_CLASS, isUnreachable, useAskOn, Dialog, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, FocusHome, GaugeFace, quotaLeft, Input, Panel, PanelGroup, Skeleton, Slot, Tooltip, TooltipContent, TooltipTrigger, cn, formatAge, formatDateTime, useModuleHost, useOpenAgentDown, usePerson, usePolled, type ModuleHost } from '@openagt/ui/module'
+import { useCallback, useRef, useState, type ComponentType, type ReactNode } from 'react'
+import { Info, MoreHorizontal } from 'lucide-react'
+import { Linked, Button, isUnreachable, FocusHome, GaugeFace, quotaLeft, Panel, PanelGroup, Skeleton, Slot, Tooltip, TooltipContent, TooltipTrigger, cn, formatAge, formatDateTime, useModuleHost, useOpenAgentDown, usePolled, useViewsAt, type ModuleHost, type ViewPlaces } from '@openagt/ui/module'
+import { ModuleSlot } from '@openagt/ui/module/sessions'
 import { ClaudeLogo, CodexLogo } from './logos.js'
+import type { UiAccountConnectProps, UiAccountProps, UiCardAccount } from './parts/places.js'
 import { server, useAgentStates } from './reads.js'
 import { InstallAgent } from './setup.js'
 import { useReadingAgain } from './reading-again.js'
@@ -9,20 +11,18 @@ import { accountWindows, fullWords, keptOutWords } from './accounts.js'
 import { paceWords } from './pace.js'
 
 // The accounts each coding agent's runs try, in order: how full each one is, whether it is at a
-// limit, adding one: the command's own sign-in, which goes on by itself while the card follows it,
-// in a dialog the "Add" at the card's title opens (his pick over a sign-in unfolding inside the card).
+// limit. Without a module that keeps accounts beside each agent's own login, that login alone (#2930);
+// with one (account-rotation), its presses fill the card's places (`parts/places.ts`): adding one at the
+// card's title and on an agent's empty row, renaming, sharing and removing one in its open row.
 // A row looks as the Overview's other cards' do: the agent's mark, who, where it comes from, and how
-// much of it is left in rings. Pressing it opens what can be done with it: renaming it, removing it,
-// logging out. Which one a session starts on is picked beside its coding agent: under the message
-// box, and for every session in the Default profile.
+// much of it is left in rings. Pressing it opens what is known of it and what can be done with it, the
+// own login's Log out among it. Which one a session starts on is picked beside its coding agent: under
+// the message box, and for every session in the Default profile.
 
 /** How often the order and the limits are asked again. */
 const LIST_EVERY_MS = 30_000
 /** How often how full each account is, is asked again: a slower answer, and Claude's own is kept for minutes anyway. */
 const USAGE_EVERY_MS = 2 * 60_000
-/** How often a sign-in under way is followed. */
-const ADDING_EVERY_MS = 2_000
-
 const AGENTS = [
   {
     id: 'claude',
@@ -30,25 +30,15 @@ const AGENTS = [
     /** What the account is, by its service: an account at claude.ai. */
     account: 'Claude',
     Logo: ClaudeLogo,
-    logIn: 'Log in to Claude',
     /** What logs the computer's own CLI in, typed in a terminal: its login shows here by itself. */
     terminal: 'claude auth login',
-    help: "Opens this computer's browser, where you sign in to that account. If the browser is signed in to another account, copy the link into a private window, and paste the code it shows back here. The login is kept on this computer alone, and its usage shows here.",
-    helpNoBrowser: "Gives you a page to open in a private window, so the browser's own account stays out of it: sign in there to that account, and paste the code it shows back here. The login is kept on this computer alone, and its usage shows here.",
-    remove: 'Runs no longer use it, and its login is taken off this computer.',
-    adding: (name: string) => `Adding ${name}'s account: say yes in the page this computer's browser opened, signed in to ${name}'s Claude account.`,
   },
   {
     id: 'codex',
     name: 'Codex',
     account: 'Codex',
     Logo: CodexLogo,
-    logIn: 'Log in to Codex',
     terminal: 'codex login',
-    help: "Opens this computer's browser, where you sign in once to that account. If the browser is signed in to another account, copy the link into a private window. The login is kept on this computer alone.",
-    helpNoBrowser: "Gives you a code to type at ChatGPT's page on your own device, signed in to that account: in a private window if the browser is signed in to another. If it asks, first allow device code sign-in in ChatGPT's security settings. The login is kept on this computer alone.",
-    remove: 'Runs no longer use it, and its login is taken off this computer.',
-    adding: (name: string) => `Adding ${name}'s account: sign in to ${name}'s ChatGPT account in the page this computer's browser opened.`,
   },
 ] as const
 
@@ -97,19 +87,8 @@ interface Usage {
   unread?: true
 }
 
-/** How adding stands for one agent, as `account-rotation adding` prints it. Never kept in the browser: it may hold a page to sign in at. */
-interface AddingNow {
-  adding?: { name: string; url?: string; code?: string; paste?: true; checking?: true; refused?: true }
-  failed?: string
-  /** This computer has no browser (Linux with no display): the person signs in on their own device. */
-  noBrowser?: true
-}
-
 /** What a read answered: its output for each agent, and what it says beside them, or why there is none. A browser keeps this between visits, so a new version reads what an old one kept. */
 type Read<T, Beside = object> = { ok: true; accounts: Record<AgentId, T[]> & Beside } | { ok: false; error: string }
-
-/** Change the accounts, by the words of the command an agent is taught (`account-rotation`, `SKILL.md`); `code` is the one a sign-in waits for. */
-const change = (host: ModuleHost, args: string[], code?: string) => host.callComputer('changeAccounts', { args, ...(code !== undefined ? { code } : {}) })
 
 /** One of the server part's reads, `list` or `usage`, as the card keeps it. */
 async function read<T, Beside = object>(host: ModuleHost, word: 'list' | 'usage'): Promise<Read<T, Beside>> {
@@ -235,194 +214,11 @@ function AccountFacts({ agent, account, reads, reading, now, place, inUse, next 
   )
 }
 
-/** The field that names the account anew: its name as shown, saved by the press beside it. */
-function RenameAccount({ shown, busy, onRename }: { shown: string; busy: boolean; onRename: (name: string) => void }) {
-  const [name, setName] = useState(shown)
-  const said = name.trim()
-  return (
-    <form
-      className="flex items-center gap-2"
-      onSubmit={event => {
-        event.preventDefault()
-        if (said !== '' && said !== shown) onRename(said)
-      }}
-    >
-      <Input name="account-name" aria-label="Account name" value={name} onChange={event => setName(event.target.value)} className="h-8 min-w-0 max-w-56 grow text-sm" />
-      <Button type="submit" size="sm" variant="secondary" disabled={busy || said === '' || said === shown}>
-        Rename
-      </Button>
-    </form>
-  )
-}
-
 /** Whether a limit keeps an account out now. */
 const isLimited = (account: Account, now: number): boolean => account.limitedUntil !== undefined && account.limitedUntil > now
 
 /** The accounts a limit does not keep out, in the order runs try them. */
 const freeOnes = (accounts: Account[], now: number): Account[] => accounts.filter(each => !isLimited(each, now))
-
-/** What a code Claude did not take is told as: its page still has the right one. */
-const REFUSED_WORDS = "Claude didn't take that code. Copy it whole from its page, and paste it again."
-
-/** A sign-in under way: a page to open in a private window, as the browser is usually signed in to another account (#2756), or on another device: Claude's page whose code is pasted back here, Codex's code typed at its page; else this computer's browser, its page to copy into a private window. */
-function SigningIn({ agent, adding, noBrowser, onChanged }: { agent: (typeof AGENTS)[number]; adding: NonNullable<AddingNow['adding']>; noBrowser: boolean; onChanged: () => void }) {
-  const host = useModuleHost()
-  const [code, setCode] = useState('')
-  const [error, setError] = useState<string>()
-  // What was copied last: its press shows the check.
-  const [copied, setCopied] = useState<string>()
-  const down = useOpenAgentDown()
-  const send = async (): Promise<void> => {
-    setError(undefined)
-    const done = await change(host, ['add-code', agent.id], code)
-    if (!done.ok) setError(done.error)
-    onChanged()
-  }
-  const copy = (text: string): void =>
-    void navigator.clipboard?.writeText(text).then(
-      () => setCopied(text),
-      () => {},
-    )
-  const copyIcon = (text: string): ReactNode => (copied === text ? <Check className="size-3.5" aria-hidden /> : <Copy className="size-3.5" aria-hidden />)
-  const copyLink = (url: string): ReactNode => (
-    <Button size="sm" variant="secondary" onClick={() => copy(url)}>
-      {copyIcon(url)}
-      {copied === url ? 'Copied' : 'Copy link for a private window'}
-    </Button>
-  )
-  if (adding.code !== undefined && adding.url !== undefined)
-    return (
-      <div role="status" className="space-y-2 text-xs">
-        <p className="text-muted-foreground">
-          Type this code at the page below, in a private window signed in to {adding.name}'s ChatGPT account. If it asks, first allow device code sign-in in ChatGPT's security settings.
-        </p>
-        <div className="flex items-center gap-2">
-          <code className="rounded-sm bg-muted px-2 py-1 font-mono text-sm font-medium tracking-wider">{adding.code}</code>
-          <Button size="sm" variant="ghost" aria-label="Copy the code" onClick={() => copy(adding.code!)}>
-            {copyIcon(adding.code)}
-          </Button>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {copyLink(adding.url)}
-          <a href={adding.url} target="_blank" rel="noreferrer" className="text-[var(--color-primary)] underline-offset-2 hover:underline">
-            {adding.url.replace(/^https:\/\//, '')}
-          </a>
-        </div>
-      </div>
-    )
-  if (adding.paste && adding.url !== undefined)
-    return (
-      <div role="status" className="space-y-2">
-        <p className="text-xs text-muted-foreground">
-          {noBrowser ? '' : `If the page this computer's browser opened is signed in to ${adding.name}'s Claude account, press Authorize there. Else: `}
-          Open the link in a private window, sign in to {adding.name}'s Claude account, press Authorize, and paste the code it shows.
-        </p>
-        <div className="flex flex-wrap items-center gap-2">
-          {copyLink(adding.url)}
-          <a href={adding.url} target="_blank" rel="noreferrer" className="text-xs text-[var(--color-primary)] underline-offset-2 hover:underline">
-            Open Claude ↗
-          </a>
-        </div>
-        <form
-          className="flex flex-wrap items-center gap-2"
-          onSubmit={event => {
-            event.preventDefault()
-            void send()
-          }}
-        >
-          <Input name="login-code" aria-label="Code from Claude" placeholder="Paste the code it shows" value={code} onChange={event => setCode(event.target.value)} className="h-9 min-w-0 grow basis-40 text-sm" />
-          <Button type="submit" disabled={code.trim() === '' || adding.checking === true || down}>
-            {adding.checking ? 'Checking…' : 'Done'}
-          </Button>
-        </form>
-        {(error ?? (adding.refused ? REFUSED_WORDS : undefined)) !== undefined && (
-          <p role="alert" className="text-xs text-danger">
-            <Linked text={error ?? REFUSED_WORDS} />
-          </p>
-        )}
-      </div>
-    )
-  return (
-    <div role="status" className="flex flex-wrap items-center gap-x-2 gap-y-1">
-      <p className="text-xs text-muted-foreground">{noBrowser ? `Adding ${adding.name}'s account: getting the page to sign in at…` : agent.adding(adding.name)}</p>
-      {adding.url !== undefined && copyLink(adding.url)}
-    </div>
-  )
-}
-
-/**
- * What the dialog that adds an account holds: asking whose account it is, the sign-in under way,
- * and why the last one did not go through. `onClose` closes the dialog, which gives up a sign-in
- * under way.
- */
-function AddAccount({ agent, now, failed, suggested, field, onChanged, onClose }: { agent: (typeof AGENTS)[number]; now: AddingNow; failed: string | undefined; /** The name the field opens with: the person's own, where no account of the agent has it. */ suggested: string; /** The dialog's `initialFocus`. */ field: RefObject<HTMLInputElement | null>; onChanged: () => void; onClose: () => void }) {
-  const host = useModuleHost()
-  const [name, setName] = useState(suggested)
-  // The dialog focuses the field it opens on; one shown later, after a sign-in that did not go through, takes the focus itself.
-  const [opened, setOpened] = useState(false)
-  useEffect(() => setOpened(true), [])
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string>()
-  const down = useOpenAgentDown()
-  // The read shown when `add` answered that the sign-in began: any read after it is that sign-in's, the same words as the last one's included.
-  const shown = useRef(now)
-  shown.current = now
-  const begunOver = useRef<AddingNow>(undefined)
-  const start = async (): Promise<void> => {
-    begunOver.current = undefined
-    setBusy(true)
-    setError(undefined)
-    const done = await change(host, ['add', agent.id, name])
-    if (done.ok) begunOver.current = shown.current
-    else {
-      setBusy(false)
-      setError(done.error)
-    }
-    onChanged()
-  }
-  // A started sign-in keeps the press busy until a read shows it under way, or a read after it began says why it did not go through.
-  useEffect(() => {
-    if (now.adding || (now.failed !== undefined && begunOver.current !== undefined && now !== begunOver.current)) setBusy(false)
-  }, [now])
-  const shownError = error ?? failed
-  return (
-    <div className="space-y-3">
-      {now.adding ? (
-        <SigningIn agent={agent} adding={now.adding} noBrowser={now.noBrowser === true} onChanged={onChanged} />
-      ) : (
-        <>
-          <form
-            className="flex flex-wrap items-center gap-2"
-            onSubmit={event => {
-              event.preventDefault()
-              void start()
-            }}
-          >
-            <Input ref={field} autoFocus={opened} name="account-name" aria-label="Whose account" placeholder="Whose account, e.g. Dani" value={name} onChange={event => setName(event.target.value)} className="h-8 min-w-0 grow basis-32" />
-            <Button type="submit" disabled={busy || down || name.trim() === ''}>
-              {agent.logIn}
-            </Button>
-          </form>
-          <p className="text-xs text-muted-foreground">{now.noBrowser ? agent.helpNoBrowser : agent.help}</p>
-          {/* The other way, for a person who wants their own terminal's agent logged in too. */}
-          <p className="text-xs text-muted-foreground">
-            Or in a terminal: <code className="rounded-sm bg-muted px-1 font-mono">{agent.terminal}</code>
-          </p>
-        </>
-      )}
-      {shownError !== undefined && (
-        <p role="alert" className="whitespace-pre-line text-xs text-danger">
-          <Linked text={shownError} />
-        </p>
-      )}
-      <div className="flex justify-end">
-        <Button variant="ghost" onClick={onClose}>
-          Cancel
-        </Button>
-      </div>
-    </div>
-  )
-}
 
 /**
  * The card's grid holds every agent's accounts, one after another: as many columns as fit, never more than there
@@ -434,17 +230,35 @@ const columns = (accounts: number): string => cn('grid-flow-row-dense grid-cols-
 /** One place of the grid: 16 in from its edges, a hairline over it and one at its left. Both stand just outside it, so the card's own edge cuts off those of its first line and first column. */
 const CELL = 'relative min-w-0 px-4 py-3 text-sm before:absolute before:-top-px before:right-4 before:left-4 before:h-px before:bg-hairline after:absolute after:inset-y-3 after:-left-px after:w-px after:bg-hairline'
 
-/** An open row, and the press that waits for a yes in it: taking an account off is a sign-in to undo. */
-type Opened = { asking?: 'remove' | 'logout' }
+/** An open row, and the press that waits for a yes in it: logging the own login out takes the terminal's with it. */
+type Opened = { asking?: 'logout' }
 
-function AgentAccounts({ agent, accounts, usage, reading, onPress, onSignInAgain, busy, missing }: { agent: (typeof AGENTS)[number]; accounts: Account[]; usage: Usage[]; reading: boolean; onPress: (args: string[]) => void; /** Sign in to an added account signed out, under its name, from the press. */ onSignInAgain: (name: string, from: HTMLElement) => void; busy: boolean; /** What stands in the agent's place while it has no account. */ missing: ReactNode }) {
+/** The views of the modules at a place of the card, each in its module's slot: none where no module fills it. */
+function CardViews<Props extends object>({ views, props, label }: { views: readonly { package: string; id: string; View: ComponentType<Props> }[]; props: Props; label: string }) {
+  return (
+    <>
+      {views.map(view => (
+        <ModuleSlot key={`${view.package}/${view.id}`} package={view.package} label={label}>
+          <view.View {...props} />
+        </ModuleSlot>
+      ))}
+    </>
+  )
+}
+
+function AgentAccounts({ agent, accounts, usage, reading, onPress, onChanged, busy, missing }: { agent: (typeof AGENTS)[number]; accounts: Account[]; usage: Usage[]; reading: boolean; onPress: (press: () => Promise<{ ok: true } | { ok: false; error: string }>) => void; onChanged: (failed?: string) => void; busy: boolean; /** What stands in the agent's place while it has no account. */ missing: ReactNode }) {
   // One row is open at a time.
   const [open, setOpen] = useState<{ name: string } & Opened>()
   const now = Date.now()
   const free = freeOnes(accounts, now)
-  const press = (args: string[]): void => {
+  // A press closes the row it was made in: what it changed shows in the list read again.
+  const press = (made: () => Promise<{ ok: true } | { ok: false; error: string }>): void => {
     setOpen(undefined)
-    onPress(args)
+    onPress(made)
+  }
+  const changed = (failed?: string): void => {
+    if (failed === undefined) setOpen(undefined)
+    onChanged(failed)
   }
   return (
     // One item of the card per agent, for a screen reader; its accounts stand in the card's own grid.
@@ -467,7 +281,7 @@ function AgentAccounts({ agent, accounts, usage, reading, onPress, onSignInAgain
               open={open?.name === account.name ? open : undefined}
               onOpen={opened => setOpen(opened && { ...opened, name: account.name })}
               onPress={press}
-              onSignInAgain={from => onSignInAgain(account.name, from)}
+              onChanged={changed}
               busy={busy}
             />
           ))}
@@ -490,7 +304,7 @@ function AccountRow({
   open,
   onOpen,
   onPress,
-  onSignInAgain,
+  onChanged,
   busy,
 }: {
   agent: (typeof AGENTS)[number]
@@ -507,9 +321,10 @@ function AccountRow({
   /** Undefined while the row is closed. */
   open: Opened | undefined
   onOpen: (open: Opened | undefined) => void
-  onPress: (args: string[]) => void
-  /** Sign in to it again, signed out: from the press. */
-  onSignInAgain: (from: HTMLElement) => void
+  /** A press of the card's own: logging the own login out. */
+  onPress: (press: () => Promise<{ ok: true } | { ok: false; error: string }>) => void
+  /** A module's press ended: the card reads the accounts again, and says why it did not go through. */
+  onChanged: (failed?: string) => void
   busy: boolean
 }) {
   const limited = isLimited(account, now)
@@ -522,6 +337,13 @@ function AccountRow({
   const shown = account.who ?? account.name
   const isOpen = open !== undefined
   const cancel = useRef<HTMLButtonElement>(null)
+  const host = useModuleHost()
+  const card: UiAccountProps = {
+    list: agent.id,
+    account: { name: account.name, shown, own: account.own, ...(out ? { signedOut: true as const } : {}), ...(account.of !== undefined ? { of: account.of } : {}), ...(account.mine !== undefined ? { mine: account.mine } : {}), ...(account.shared ? { shared: true as const } : {}) } satisfies UiCardAccount,
+    busy,
+    onChanged,
+  }
   return (
     // The account's place in the grid, lit under the pointer, its press covering it; open, its details after it.
     // Where accounts stand side by side, the open one and its details are lit as one.
@@ -579,22 +401,15 @@ function AccountRow({
       {isOpen && (
         <div className="col-span-full space-y-1.5 pr-4 pb-3 pl-11 text-sm @[40rem]:bg-foreground/4">
           <AccountFacts agent={agent} account={account} reads={reads} reading={reading} now={now} place={place} inUse={inUse} next={next} />
-          {/* A teammate's account is theirs to name. */}
-          {account.mine !== false && (
-            <div className="pt-1">
-              <RenameAccount shown={shown} busy={busy} onRename={name => onPress(['rename', agent.id, account.name, name])} />
-            </div>
-          )}
+          <AccountParts at="name" props={card} />
           {/* Its presses give way to the question and back: the keyboard stays among them, on the way out of the question. */}
           <FocusHome landing={cancel} className="space-y-1.5">
             {open.asking ? (
               <>
-                <p className="text-xs text-muted-foreground">
-                  {open.asking === 'logout' ? `Logs ${agent.name} out on ${account.computer ?? 'this computer'}, your terminal too.` : agent.remove}
-                </p>
-                <div role="group" aria-label={open.asking === 'logout' ? `Log out ${shown}` : `Remove ${shown}'s account`} className="flex items-center gap-1">
-                  <Button size="sm" variant="destructive" disabled={busy} onClick={() => onPress(open.asking === 'logout' ? ['logout', agent.id] : ['remove', agent.id, account.name])}>
-                    {open.asking === 'logout' ? 'Log out' : 'Remove'}
+                <p className="text-xs text-muted-foreground">{`Logs ${agent.name} out on ${account.computer ?? 'this computer'}, your terminal too.`}</p>
+                <div role="group" aria-label={`Log out ${shown}`} className="flex items-center gap-1">
+                  <Button size="sm" variant="destructive" disabled={busy} onClick={() => onPress(() => server(host).logOutOwn({ list: agent.id }).then(() => ({ ok: true as const }), (err: unknown) => ({ ok: false as const, error: err instanceof Error ? err.message : String(err) })))}>
+                    Log out
                   </Button>
                   <Button ref={cancel} size="sm" variant="ghost" disabled={busy} onClick={() => onOpen({})}>
                     Cancel
@@ -602,26 +417,11 @@ function AccountRow({
                 </div>
               </>
             ) : (
-              <div className="-ml-2 flex items-center gap-1">
-                {out && (
-                  <Button variant="secondary" size="sm" disabled={busy} aria-label={`Sign in to ${shown} again`} onClick={event => onSignInAgain(event.currentTarget)}>
-                    Sign in again
-                  </Button>
-                )}
-                {/* On a machine shared by a team, the owner lets everyone's runs use it, or stops. */}
-                {account.of !== undefined && account.mine && (
-                  <Button variant="ghost" size="sm" disabled={busy} aria-label={account.shared ? `Stop sharing ${shown}` : `Share ${shown} with the team`} onClick={() => onPress(['share', agent.id, account.name, account.shared ? 'off' : 'on'])}>
-                    {account.shared ? 'Stop sharing' : 'Share with the team'}
-                  </Button>
-                )}
+              <div className="-ml-2 flex flex-wrap items-center gap-1">
+                <AccountParts at="press" props={card} />
                 {account.own && account.mine !== false && (
                   <Button variant="ghost" size="sm" className="hover:text-danger" disabled={busy} aria-label={`Log out ${shown}`} onClick={() => onOpen({ asking: 'logout' })}>
                     Log out
-                  </Button>
-                )}
-                {!account.own && account.mine !== false && (
-                  <Button variant="ghost" size="sm" className="hover:text-danger" disabled={busy} aria-label={`Remove ${shown}'s account`} onClick={() => onOpen({ asking: 'remove' })}>
-                    Remove
                   </Button>
                 )}
               </div>
@@ -633,169 +433,40 @@ function AccountRow({
   )
 }
 
-/** The person's first name, as an account of theirs is called until they say otherwise. */
-const firstName = (name: string): string => name.trim().split(/\s+/)[0] ?? ''
-
-/** The windows open on this page now: a sign-in started in one is followed there, and opens no second one. */
-let windowsOpen = 0
-
-/**
- * Adding an account: the sign-ins as this computer says they go, and the window one is made in.
- * `adopt` opens the window on a sign-in found under way, started before this page was opened: the
- * card does, unless the sign-in has its window on this page already; a press that stands alone does
- * not. So one sign-in never opens two windows on a page.
- */
-export function useAddAccount({ adopt, onEnded, taken }: { adopt: boolean; /** A sign-in ended: the accounts may have changed. */ onEnded: () => void; /** The names an agent's accounts go by. */ taken?: (agent: AgentId) => string[] }): {
-  adding: Partial<Record<AgentId, AddingNow>> | undefined
-  /** The agent the window is open on. */
-  naming: AgentId | undefined
-  /** Why the last sign-in did not go through, once the person closed the window on it. */
-  dismissed: string | undefined
-  /** Open the window for an agent; `from` is the press it was opened with, where that is not the one at the card's title; `again`, an added account signed out, signed in to again under its name. */
-  open: (agent: AgentId, from?: HTMLElement, again?: string) => void
-  /** The window, which gives the keyboard back to the press it was opened with as it closes, else to `finalFocus`. */
-  dialog: (finalFocus: RefObject<HTMLElement | null>) => ReactNode
-} {
-  const host = useModuleHost()
-  const { person } = usePerson()
-  // Followed closely from a press until the sign-in has ended, which the person may take minutes over.
-  const [following, setFollowing] = useState(false)
-  const { value: adding, reload: reloadAdding, refresh: refreshAdding } = usePolled<Partial<Record<AgentId, AddingNow>> | undefined>(
-    () => server(host).adding({}).then((output): Partial<Record<AgentId, AddingNow>> | undefined => output, () => undefined),
-    undefined,
-    following ? ADDING_EVERY_MS : LIST_EVERY_MS,
-    [],
-  )
-  useAskOn(following, refreshAdding)
-  // The agent an account is being added for: the dialog is open on it, from the press until the account is there or the dialog is closed.
-  const [naming, setNaming] = useState<AgentId>()
-  // The added account signed out that the window signs in to again, by its name: its name the field's.
-  const [again, setAgain] = useState<string>()
-  const nameField = useRef<HTMLInputElement>(null)
-  const opener = useRef<HTMLElement | null>(null)
-  // Why the last sign-in did not go through, once the person closed the dialog on it: not said again when it opens next.
-  const [dismissed, setDismissed] = useState<string>()
-  const signingIn = AGENTS.find(agent => adding?.[agent.id]?.adding !== undefined)?.id
-  const underWay = signingIn !== undefined
-  // Said in the render that sees a sign-in start or end, so the dialog never draws its form again over an account that is there.
-  const [wasUnderWay, setWasUnderWay] = useState(false)
-  if (underWay !== wasUnderWay) {
-    setWasUnderWay(underWay)
-    // A sign-in found under way, started before this page was opened, is shown as it is.
-    if (underWay) {
-      if (adopt && windowsOpen === 0) setNaming(now => now ?? signingIn)
-    }
-    // The account is there: the dialog closes on it. One that did not go through stays, with why.
-    else setNaming(now => (now !== undefined && adding?.[now]?.failed === undefined ? undefined : now))
-  }
-  useEffect(() => {
-    if (underWay) setFollowing(true)
-    else if (following) {
-      setFollowing(false)
-      onEnded()
-    }
-    // Only when a sign-in starts or ends: the reads are the same from render to render in what they do.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [underWay])
-  const windowOpen = naming !== undefined
-  useEffect(() => {
-    if (!windowOpen) return
-    windowsOpen++
-    return () => void windowsOpen--
-  }, [windowOpen])
-  const changed = (): void => {
-    setFollowing(true)
-    void reloadAdding()
-  }
-  /** Closing the dialog gives up the sign-in under way, as its Cancel does, and forgets why the last one did not go through: the dialog said it. */
-  const close = (): void => {
-    const agent = naming
-    setNaming(undefined)
-    if (agent === undefined) return
-    setDismissed(adding?.[agent]?.failed)
-    if (adding?.[agent]?.adding || adding?.[agent]?.failed !== undefined) void change(host, ['add-cancel', agent]).then(changed)
-  }
-  const namingAgent = AGENTS.find(agent => agent.id === naming)
-  const namingNow = (naming !== undefined ? adding?.[naming] : undefined) ?? {}
-  const own = person ? firstName(person.name) : ''
-  return {
-    adding,
-    naming,
-    dismissed,
-    open: (agent, from, name) => {
-      opener.current = from ?? null
-      setAgain(name)
-      setNaming(agent)
-    },
-    dialog: finalFocus => (
-      <Dialog open={namingAgent !== undefined} onOpenChange={open => !open && close()} title={namingAgent ? (again !== undefined ? `Sign in to ${again} again` : `Add a ${namingAgent.account} account`) : ''} initialFocus={nameField} finalFocus={opener.current ? opener : finalFocus}>
-        {namingAgent && (
-          <AddAccount
-            key={namingAgent.id}
-            agent={namingAgent}
-            now={namingNow}
-            failed={namingNow.failed !== dismissed ? namingNow.failed : undefined}
-            suggested={again ?? (taken?.(namingAgent.id).includes(own) ? '' : own)}
-            field={nameField}
-            onChanged={changed}
-            onClose={close}
-          />
-        )}
-      </Dialog>
-    ),
-  }
+/** The modules' parts of an account's open row at `at`: its name, or its presses. */
+function AccountParts({ at, props }: { at: ViewPlaces['accounts.account']['entry']['at']; props: UiAccountProps }) {
+  const views = useViewsAt('accounts.account', undefined).filter(view => view.at === at)
+  return <CardViews views={views} props={props} label="account press" />
 }
 
 /**
- * The press that connects one coding agent, where a new install is asked for one: the agent's
- * name on it, and the same window the card's "Add" opens.
+ * The press that gives a coding agent an account, a module's (`accounts.connect`): on the card's row of an agent
+ * with none, and in the window that connects one. With none, the command a terminal logs the agent in with: its
+ * login shows on the card by itself.
  */
-export function ConnectAgent({
-  agent: id,
-  primary,
-  label,
-  small,
-  onConnected,
-}: {
-  agent: AgentId
-  /** It is the page's primary press: the first agent's. */
-  primary?: boolean
-  /** Its words, in place of the agent's mark and name: "Add account". */
-  label?: string
-  small?: boolean
-  /** An account was added, or the window closed: the agent's state may have changed. */
-  onConnected: () => void
-}) {
-  const agent = AGENTS.find(each => each.id === id)!
-  const press = useRef<HTMLButtonElement>(null)
-  const add = useAddAccount({ adopt: false, onEnded: onConnected })
-  const down = useOpenAgentDown()
-  return (
-    <>
-      {/* On a phone a finger's 44, as the page's other presses. */}
-      <Button ref={press} {...(primary ? {} : { variant: 'secondary' as const })} {...(small ? { size: 'sm' as const } : {})} disabled={down} aria-label={label === undefined ? `Connect ${agent.name}` : `Add a ${agent.account} account`} onClick={() => add.open(agent.id)} className={cn(!small && 'max-md:h-11')}>
-        {label ?? (
-          <>
-            <agent.Logo className="size-3.5" />
-            {agent.account}
-          </>
-        )}
-      </Button>
-      {add.dialog(press)}
-    </>
-  )
+export function ConnectAgent(props: UiAccountConnectProps) {
+  const views = useViewsAt('accounts.connect', undefined)
+  const agent = AGENTS.find(each => each.id === props.list)
+  if (views.length > 0) return <CardViews views={views.slice(0, 1)} props={props} label="press that adds an account" />
+  // On the agent's own row its name is said already; in the window that connects one, it is not.
+  return agent ? (
+    <span className="text-xs text-muted-foreground">
+      {props.label === undefined ? `${agent.name}, in a terminal: ` : 'In a terminal: '}
+      <code className="rounded-sm bg-muted px-1 font-mono">{agent.terminal}</code>
+    </span>
+  ) : null
 }
 
 /**
  * An agent with no account, as a row of the card: its name, that it has none, and the press that
  * adds one. Where this computer does not have the agent's program, the press installs it first.
  */
-function NoAccount({ agent, installed, primary, disabled, onAdd }: { agent: (typeof AGENTS)[number]; installed: boolean; /** Whether its press is the page's primary: the first agent's, while no agent has an account. */ primary: boolean; disabled: boolean; /** Told the press, which takes the keyboard back as the window closes. */ onAdd: (press: HTMLElement) => void }) {
+function NoAccount({ agent, installed, primary, disabled, onEnded }: { agent: (typeof AGENTS)[number]; installed: boolean; /** Whether its press is the page's primary: the first agent's, while no agent has an account. */ primary: boolean; disabled: boolean; /** A sign-in ended: the accounts may have changed. */ onEnded: () => void }) {
   const { states, reload } = useAgentStates(useModuleHost())
   const state = installed ? undefined : states?.find(one => one.list === agent.id)
   return (
     <div className={cn(CELL, 'space-y-2')}>
-      <div className="flex min-w-0 items-center gap-3">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
         <span className="flex h-5 w-4 shrink-0 items-center self-start">
           <agent.Logo className="size-4 text-muted-foreground" />
         </span>
@@ -803,11 +474,7 @@ function NoAccount({ agent, installed, primary, disabled, onAdd }: { agent: (typ
           <span className="block truncate font-medium">{agent.name}</span>
           <span className="mt-1 block text-xs text-muted-foreground">{installed ? 'No account' : 'Not installed'}</span>
         </span>
-        {installed && (
-          <Button {...(primary ? {} : { variant: 'secondary' as const })} disabled={disabled} aria-label={`Add a ${agent.account} account`} onClick={event => onAdd(event.currentTarget)} className="shrink-0 max-md:h-11">
-            Add account
-          </Button>
-        )}
+        {installed && <ConnectAgent list={agent.id} label="Add account" {...(primary ? { primary: true } : {})} {...(disabled ? { disabled: true } : {})} onEnded={onEnded} />}
       </div>
       {/* Its install, with the command it runs, under its name: the two take the row's width. */}
       {!installed && state && (
@@ -829,31 +496,31 @@ export function AccountsCard({ quiet = false }: { /** No press of the card is th
   const { value: list, state, reload } = usePolled<Read<Account, Listed> | undefined>(() => read<Account, Listed>(host, 'list'), undefined, LIST_EVERY_MS, [], { remember: 'account-rotation:list', stored: true })
   const { value: usage, reload: reloadUsage } = usePolled<Read<Usage> | undefined>(() => read<Usage>(host, 'usage'), undefined, USAGE_EVERY_MS, [], { remember: 'account-rotation:usage', stored: true })
   useReadingAgain(usage?.ok ? usage.accounts : undefined, reloadUsage)
-  const addPress = useRef<HTMLButtonElement>(null)
-  // The person's own name is offered for an account, unless one of the agent's has it already.
-  const add = useAddAccount({
-    adopt: true,
-    onEnded: () => {
-      void reload()
-      void reloadUsage()
-    },
-    taken: agent => (list?.ok ? (list.accounts[agent] ?? []).map(account => account.who ?? account.name) : []),
-  })
-  const { adding, naming, dismissed } = add
+  const adds = useViewsAt('accounts.add', undefined)
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState<string>()
+  // What the press that adds an account says under the card, by its module.
+  const [said, setSaid] = useState<Readonly<Record<string, string>>>({})
   const down = useOpenAgentDown()
+  const reloadAll = useCallback((): void => {
+    void reload()
+    void reloadUsage()
+  }, [reload, reloadUsage])
 
-  const press = (args: string[]): void => {
+  const press = (made: () => Promise<{ ok: true } | { ok: false; error: string }>): void => {
     setBusy(true)
     setFailed(undefined)
-    void change(host, args)
+    void made()
       .then(answer => {
         if (!answer.ok) setFailed(answer.error)
-        // A renamed account's usage goes by its new name.
         return Promise.all([reload(), reloadUsage()])
       })
       .finally(() => setBusy(false))
+  }
+  const changed = (why?: string): void => {
+    setFailed(why)
+    // A renamed account's usage goes by its new name.
+    reloadAll()
   }
 
   // Rotation does something only for an agent with two accounts or more.
@@ -870,7 +537,7 @@ export function AccountsCard({ quiet = false }: { /** No press of the card is th
       title="Coding agent accounts"
       action={
         <>
-          {/* What this card's package does with them, said only where it does something: an agent with two accounts or more. */}
+          {/* What happens at a limit, said only where it does something: an agent with two accounts or more. */}
           {rotates && (
             <Tooltip>
               <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label="What happens at an account's limit" className="text-muted-foreground" />}>
@@ -879,24 +546,20 @@ export function AccountsCard({ quiet = false }: { /** No press of the card is th
               <TooltipContent className="max-w-xs">When an account hits its limit, the next free one of the same agent takes the run over where it stopped.</TooltipContent>
             </Tooltip>
           )}
-          {/* An account, at the heading: whose agent it is for, then its sign-in in a dialog. */}
-          {list?.ok && addable.length > 0 && (
-            <DropdownMenu>
-              {/* Unpainted, as a part's heading's presses are, pulled out by its own padding so its last mark ends on the card's edge. */}
-              <DropdownMenuTrigger ref={addPress} className={HEADING_PRESS_CLASS} aria-label="Add an account">
-                <Plus className="size-3.5" aria-hidden />
-                Add
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="min-w-[10rem]">
-                {addable.map(agent => (
-                  <DropdownMenuItem key={agent.id} aria-label={`Add a ${agent.account} account`} onClick={() => add.open(agent.id)}>
-                    <agent.Logo className="size-3.5" />
-                    {`${agent.account} account`}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
+          {/* An account, at the heading: a module's press, which asks whose agent it is for. */}
+          {list?.ok &&
+            adds.map(view => {
+              const key = `${view.package}/${view.id}`
+              return (
+                <ModuleSlot key={key} package={view.package} label="press that adds an account">
+                  <view.View
+                    lists={AGENTS.map(agent => ({ list: agent.id, installed: installed(agent.id), names: (list.accounts[agent.id] ?? []).map(account => account.who ?? account.name) }))}
+                    onChanged={reloadAll}
+                    say={words => setSaid(now => (now[key] === words ? now : Object.fromEntries(Object.entries({ ...now, [key]: words }).filter(([, each]) => each !== undefined)) as Record<string, string>))}
+                  />
+                </ModuleSlot>
+              )
+            })}
         </>
       }
     >
@@ -916,8 +579,8 @@ export function AccountsCard({ quiet = false }: { /** No press of the card is th
                   reading={usage === undefined}
                   busy={busy || down}
                   onPress={press}
-                  onSignInAgain={(name, from) => add.open(agent.id, from, name)}
-                  missing={<NoAccount agent={agent} installed={installed(agent.id)} primary={!quiet && none && addable[0] === agent} disabled={down} onAdd={press => add.open(agent.id, press)} />}
+                  onChanged={changed}
+                  missing={<NoAccount agent={agent} installed={installed(agent.id)} primary={!quiet && none && addable[0] === agent} disabled={down} onEnded={reloadAll} />}
                 />
               ))}
             </Panel>
@@ -925,16 +588,12 @@ export function AccountsCard({ quiet = false }: { /** No press of the card is th
         }
       </Slot>
       {failed !== undefined && <p className="mt-2 text-sm text-danger"><Linked text={failed} /></p>}
-      {/* A sign-in that did not go through while nobody watched it, a page opened since: said here, under the card, as the dialog is closed. */}
-      {AGENTS.map(agent => {
-        const why = adding?.[agent.id]?.failed
-        return why !== undefined && why !== dismissed && naming !== agent.id ? (
-          <p key={agent.id} role="alert" className="mt-2 whitespace-pre-line text-xs text-danger">
-            <Linked text={`${agent.name}: ${why}`} />
-          </p>
-        ) : null
-      })}
-      {add.dialog(addPress)}
+      {/* What a module's press says under the card, as a sign-in that did not go through while nobody watched it. */}
+      {Object.entries(said).map(([key, words]) => (
+        <p key={key} role="alert" className="mt-2 whitespace-pre-line text-xs text-danger">
+          <Linked text={words} />
+        </p>
+      ))}
     </PanelGroup>
   )
 }

@@ -18,7 +18,7 @@ import type { Step, Steps } from './pipeline.js'
 import type { RunContext, RunOutcome, SessionPlugin } from '../plugin.js'
 
 /** A plugin's functions that run in a session. */
-type SessionPart = Exclude<keyof SessionPlugin['sessions'], 'agents' | 'open' | 'folder' | 'refuse' | 'requests' | 'projectCleaned'>
+type SessionPart = Exclude<keyof SessionPlugin['sessions'], 'agents' | 'accounts' | 'open' | 'folder' | 'refuse' | 'requests' | 'projectCleaned'>
 
 /** When a plugin's functions run, as a failed session and the log say it. */
 const WHEN = { start: 'as the session starts', beforeFolder: 'before its folder is made', afterFolder: 'once its folder is made', beforeAgent: 'before the agent starts', afterAgent: 'after the agent', end: 'at the end of the session' } as const satisfies Record<SessionPart, string>

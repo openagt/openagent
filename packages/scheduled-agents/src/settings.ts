@@ -2,7 +2,7 @@ import { Refused, UsageError } from '@openagt/command'
 import { AGENTS, AGENT_LABELS, AGENT_SKILLS_DIR, DEFAULT_PUBLISH, MAX_AGENTS, isAgent, isAgents } from './names.js'
 import { parseInterval, parseTimeOfDay, takesTimeOfDay } from './pace.js'
 import { ableAgents, homeAgent, type ScheduledCommand } from './schedule.js'
-import { agentAccounts } from './scheduler.js'
+import { accountsPath, readAccounts } from '@openagt/sessions'
 import { PUBLISH_PICKS, agentInForce, modelInForce, withAgent, withModel, withPacePicked, withPick, type PublishPick, type State } from './state.js'
 
 /** The command a setting is for: its name, and the command as its skill schedules it, refused where none does. */
@@ -80,7 +80,7 @@ export const SETTINGS = {
     return s => {
       // An account is one agent's: the pick is kept with the agent the command runs on here, and holds only while it does.
       const agent = agentInForce(s, command)
-      const names = agentAccounts(agent).map(account => account.name)
+      const names = readAccounts(accountsPath(agent === 'codex' ? 'codex' : 'claude')).map(account => account.name)
       if (!names.includes(to)) throw new Refused({ ok: false, reason: 'no-account', command: name, agent, account: to }, `${AGENT_LABELS[agent]} has no account named ${to} on this computer: ${names.join(', ')}`)
       return withPick(s, 'accounts', name, { agent, account: to })
     }

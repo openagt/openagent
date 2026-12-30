@@ -29,12 +29,18 @@ export { workingCard, wholeDiary, workedIn } from './reads/run-reads.js'
 export type { RunEvent } from './log/run-event.js'
 export type { LogWindow } from './log/log-window.js'
 // The coding agents of the distribution (#2394): the one a session is on, and the accounts each has.
-export { codingAgent, codingAgents } from './agents.js'
-export { defaultsFor } from './profile-agent.js'
+export { codingAgent, codingAgents, UnknownAgent } from './agents.js'
+export { defaultsFor, renameInProfiles } from './profile-agent.js'
 export { startsOn } from './starts-on.js'
-// Their accounts: the lists, the order sessions take them in, their limits, and how full one is.
-export { accountsFor, accountsPath, freesIn, isLimited, preferredFirst, readAccounts } from './accounts/accounts.js'
-export { readAccountUsage } from './accounts/usage.js'
+// Their accounts (#2930): where each coding agent's are kept, the ones sessions take (the agent's own login, and the
+// others a plugin gives beside it, `SessionAccounts`), their limits, how full each is, and the own login's logout.
+export { accountsPath, changeAccounts, freesIn, isLimited, markFree, markLimited, nameRefused, noteWindows, OWN_NAME, preferredFirst, readAccounts, readingHasRoom, shownAccounts, type ShownAccount } from './accounts/accounts.js'
+export { accountsOf, sessionAccounts } from './accounts/given.js'
+export { readAccountUsage, readUsage } from './accounts/usage.js'
+export { listed, listing, type ListedAccount, type Listing } from './accounts/reads.js'
+export { logOut } from './accounts/logout.js'
+export { agentLogins, loginWiring, type LoginWiring } from './accounts/wiring.js'
+export { switchedAccountPrompt, switchedNotice } from './log/go-on.js'
 // What a session is started with, and what is known of it.
 export type { RunOptions } from './run-options.js'
 export { installedPicksOf, isSkillName, type SkillsOptions } from './skills-options.js'

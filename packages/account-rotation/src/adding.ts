@@ -3,7 +3,7 @@ import { readFileSync, rmSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { configFile, writePrivate, type AgentLogins, type SignInSaid } from '@openagt/agent-driver'
 import { nameTaken, signIn } from './login.js'
-import type { LoginWiring } from './wiring.js'
+import type { AddingWiring } from './wiring.js'
 
 // Adding an account takes as long as the person takes to sign in, and on a computer with no browser
 // it needs them twice: to open a page on another device, and to bring its code back. A command ends
@@ -66,7 +66,7 @@ export function addingPath(list: string, env: NodeJS.ProcessEnv = process.env): 
 
 /** Start the sign-in's own process, for the user `env` is: this package's command, on its own, holding on to nothing of the one that started it. */
 export function startAddingProcess(list: string, name: string, env: NodeJS.ProcessEnv): void {
-  const bin = fileURLToPath(new URL('../../bin/account-rotation', import.meta.url))
+  const bin = fileURLToPath(new URL('../bin/account-rotation', import.meta.url))
   spawn(process.execPath, [bin, 'add-worker', list, name], { detached: true, stdio: 'ignore', env }).unref()
 }
 
@@ -82,13 +82,13 @@ function readFile(path: string): AddingFile | undefined {
 const writeFile = (path: string, file: AddingFile): void => writePrivate(path, `${JSON.stringify(file)}\n`)
 
 /** The sign-in under way in the file: its process is there, or was only just started. */
-function underWay(file: AddingFile, wiring: LoginWiring): boolean {
+function underWay(file: AddingFile, wiring: AddingWiring): boolean {
   if (file.failed !== undefined) return false
   return file.pid !== undefined ? wiring.isRunning(file.pid) : wiring.now() - file.at < STARTING_MS
 }
 
 /** How adding stands for a list. */
-export function addingNow(list: string, wiring: LoginWiring): AddingNow {
+export function addingNow(list: string, wiring: AddingWiring): AddingNow {
   const where: AddingNow = wiring.headless() ? { noBrowser: true } : {}
   const file = readFile(wiring.addingPath(list))
   if (!file) return where
@@ -98,7 +98,7 @@ export function addingNow(list: string, wiring: LoginWiring): AddingNow {
 }
 
 /** Start adding an account under `name`, and answer as soon as it is started. Refused while one is being added, and for a name that cannot be used. */
-export async function beginAdding(logins: AgentLogins, name: string, wiring: LoginWiring): Promise<{ ok: true } | { ok: false; error: string }> {
+export async function beginAdding(logins: AgentLogins, name: string, wiring: AddingWiring): Promise<{ ok: true } | { ok: false; error: string }> {
   const busy = addingNow(logins.list, wiring).adding
   if (busy) return { ok: false, error: `${busy.name}'s account is being added: sign in on the page it gave, or wait for it to end.` }
   const refused = await nameTaken(logins, name, wiring)
@@ -116,7 +116,7 @@ export async function beginAdding(logins: AgentLogins, name: string, wiring: Log
 }
 
 /** Hand the sign-in the code its page showed the person. */
-export function bringCode(logins: AgentLogins, code: unknown, wiring: LoginWiring): { ok: true } | { ok: false; error: string } {
+export function bringCode(logins: AgentLogins, code: unknown, wiring: AddingWiring): { ok: true } | { ok: false; error: string } {
   if (!addingNow(logins.list, wiring).adding?.paste) return { ok: false, error: NOT_WAITING }
   const word = typeof code === 'string' ? code.trim() : ''
   if (!logins.isSignInCode(word)) return { ok: false, error: 'That is not the code the page shows: copy it whole, and paste it here.' }
@@ -125,7 +125,7 @@ export function bringCode(logins: AgentLogins, code: unknown, wiring: LoginWirin
 }
 
 /** Stop the sign-in under way, and forget why the last one did not go through. */
-export function cancelAdding(list: string, wiring: LoginWiring): void {
+export function cancelAdding(list: string, wiring: AddingWiring): void {
   const path = wiring.addingPath(list)
   const file = readFile(path)
   if (file?.pid !== undefined && underWay(file, wiring)) wiring.stopAdding(file.pid)
@@ -137,7 +137,7 @@ export function cancelAdding(list: string, wiring: LoginWiring): void {
  * The sign-in itself, in the process {@link beginAdding} started: says how it goes in the file, and
  * takes the code from beside it. Ends with the file gone when the account is kept, or saying why not.
  */
-export async function runAdding(logins: AgentLogins, name: string, wiring: LoginWiring, signal?: AbortSignal): Promise<void> {
+export async function runAdding(logins: AgentLogins, name: string, wiring: AddingWiring, signal?: AbortSignal): Promise<void> {
   const path = wiring.addingPath(logins.list)
   const pid = wiring.ownPid()
   const say = (more: Partial<AddingFile>): void => writeFile(path, { name, pid, at: wiring.now(), ...more })
@@ -171,4 +171,9 @@ export async function runAdding(logins: AgentLogins, name: string, wiring: Login
   rmSync(`${path}.code`, { force: true })
   if (failed !== undefined && !signal?.aborted) writeFile(path, { name, failed, at: wiring.now() })
   else rmSync(path, { force: true })
+}
+
+/** What `adding` answers: how adding stands for each list. */
+export async function addingAll(wiring: AddingWiring): Promise<Record<string, AddingNow>> {
+  return Object.fromEntries((await wiring.logins()).map(logins => [logins.list, addingNow(logins.list, wiring)]))
 }

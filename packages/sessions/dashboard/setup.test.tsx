@@ -1,11 +1,12 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { cleanup, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { forgetRemembered, type ModuleCallResult } from '@openagt/ui/module'
-import { fakeHost, renderWithHost } from '@openagt/ui/module/testing'
+import { fakeHost, mountedOf, renderWithHost } from '@openagt/ui/module/testing'
+import type { UiAccountConnectProps } from './parts/places.js'
 import { connectFix, installFix } from './setup.js'
 
-// The presses that fix what sessions' attention items say: an agent's install, and the
-// window an account is added in.
+// The presses that fix what sessions' attention items say: an agent's install, and the press that gives it an
+// account, a module's (account-rotation's), else the command a terminal logs it in with.
 
 afterEach(() => {
   cleanup()
@@ -29,21 +30,42 @@ describe('the fixes of the coding agents’ items', () => {
     expect((await installFix.run!(host, { item: 'connect' })).ok).toBe(false)
   })
 
-  test('the item about this computer opens a window with each agent’s press, the first the primary: an agent not installed installs, one installed adds an account', async () => {
-    const { host } = hostAnswering({ states: [CLAUDE_MISSING, CODEX_OUT], adding: {} })
+  test('the item about this computer opens a window with each agent’s press, the first the primary: an agent not installed installs, one installed gets an account', async () => {
+    const { host } = hostAnswering({ states: [CLAUDE_MISSING, CODEX_OUT] })
     const Dialog = connectFix.Dialog!
-    renderWithHost(<Dialog on={{ item: 'connect' }} onDone={() => {}} />, host)
+    renderWithHost(<Dialog on={{ item: 'connect' }} onDone={() => {}} />, host, connecting())
     const window = await screen.findByRole('dialog', { name: 'Connect a coding agent' })
     expect(await within(window).findByRole('button', { name: 'Install Claude Code' })).toBeTruthy()
     expect(within(window).getByText('curl -fsSL https://claude.ai/install.sh | bash')).toBeTruthy()
-    const connect = within(window).getByRole('button', { name: 'Connect Codex' })
-    expect(connect.getAttribute('data-variant') ?? connect.className).toMatch(/secondary/)
+    expect(within(window).getByRole('button', { name: 'Connect codex' }).dataset['primary']).toBe('false')
   })
 
-  test('an item about one agent’s login opens the window its account is added in, at once', async () => {
-    const { host } = hostAnswering({ states: [{ ...CLAUDE_MISSING, ready: true }, CODEX_OUT], adding: {} })
+  test('with no module adding accounts, the window says the command that logs each installed agent in', async () => {
+    const { host } = hostAnswering({ states: [{ ...CLAUDE_MISSING, ready: true, fix: undefined }, CODEX_OUT] })
     const Dialog = connectFix.Dialog!
     renderWithHost(<Dialog on={{ item: 'agent:codex' }} onDone={() => {}} />, host)
-    expect(await screen.findByRole('dialog', { name: 'Add a Codex account' })).toBeTruthy()
+    const window = await screen.findByRole('dialog', { name: 'Connect a coding agent' })
+    expect(await within(window).findByText(/Codex, in a terminal:/)).toBeTruthy()
+    expect(within(window).getByText('codex login')).toBeTruthy()
+  })
+
+  test('an item about one agent’s login opens the module’s window its account is added in, at once, and is done as it closes', async () => {
+    const { host } = hostAnswering({ states: [{ ...CLAUDE_MISSING, ready: true }, CODEX_OUT] })
+    const Dialog = connectFix.Dialog!
+    const onDone = vi.fn()
+    renderWithHost(<Dialog on={{ item: 'agent:codex' }} onDone={onDone} />, host, connecting())
+    fireEvent.click(await screen.findByRole('button', { name: 'Close codex' }))
+    expect(onDone).toHaveBeenCalledWith()
   })
 })
+
+/** A module that gives agents accounts, standing in for account-rotation: its press, or, opened at once, a window that closes. */
+function connecting() {
+  const Connect = ({ list, primary, open, onClosed }: UiAccountConnectProps) =>
+    open ? (
+      <button type="button" onClick={() => onClosed?.()}>{`Close ${list}`}</button>
+    ) : (
+      <button type="button" data-primary={primary === true}>{`Connect ${list}`}</button>
+    )
+  return mountedOf({ views: { 'accounts.connect': [{ place: 'accounts.connect', id: 'connect', View: Connect, package: '@openagt/account-rotation', projects: [], computer: true }] } })
+}

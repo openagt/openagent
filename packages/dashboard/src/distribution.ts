@@ -25,8 +25,8 @@ const DISTRIBUTION: DashboardDistribution = [
   // computer; and the message box's Skills line.
   { package: '@openagt/skills' },
   // sessions: the coding agents a run can be on (Claude Code and Codex, the CLIs on this computer),
-  // their turns and the run's record, and their accounts with their rotation. This computer's: the
-  // accounts are its person's. And the pages of sessions, what is at work, and the agents' accounts, limits and updates.
+  // their turns and the run's record, and their accounts: each agent's own login, and the ones
+  // account-rotation adds beside it. This computer's: the accounts are its person's. And the pages of sessions, what is at work, and the agents' accounts, limits and updates.
   { package: '@openagt/sessions' },
   // scheduled-agents: the scheduler, which starts agents on a schedule, kept running wherever an automation is on, with
   // the Automations page and card; its skill is in every project's runs.
@@ -63,6 +63,10 @@ const DISTRIBUTION: DashboardDistribution = [
   // ui-renderer-mermaid, a plugin that starts off, kept per person: a mermaid block drawn as its
   // diagram, a heavy library loaded only where there is one.
   { package: '@openagt/ui-renderer-mermaid' },
+  // account-rotation, a plugin that starts on, kept per computer: the accounts a person adds beside each coding
+  // agent's own login, the next free one taking over at a usage limit (#2930). Off, every session is on its coding
+  // agent's own login.
+  { package: '@openagt/account-rotation', on: true },
   // usage-limit, a beta plugin that starts off: where the runs automations start by
   // themselves stop, one line for every account of this computer, set in Settings › Usage limit. Off,
   // an automation takes an account until it is at its limit, as a person's run does.

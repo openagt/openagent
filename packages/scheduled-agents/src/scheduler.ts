@@ -3,8 +3,9 @@ import { closeSync, mkdirSync, openSync } from 'node:fs'
 import { hostname } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { accountsFor, accountsPath, preferredFirst, readAccounts, copyHome, findCopiedRun, findRun, codingAgents, gitHostEnv, defaultsFor, lockHolder, machineBooted, readAccountUsage, readyToRun, runIdFrom, spawnResume, spawnRun, startsOn, sweep, withdrawMarker, writeMarker } from '@openagt/sessions'
+import { accountsOf, preferredFirst, sessionAccounts, copyHome, findCopiedRun, findRun, codingAgents, gitHostEnv, defaultsFor, lockHolder, machineBooted, readAccountUsage, readyToRun, runIdFrom, spawnResume, spawnRun, startsOn, sweep, withdrawMarker, writeMarker } from '@openagt/sessions'
 import { isPidAlive, type AgentAccount } from '@openagt/agent-driver'
+import type { SessionAccounts } from '@openagt/sessions/plugin'
 import { callerEnv, guestOf, ownersOf, readTeam, teammateOf, teamPath, withRoleNow, type TeamCaller } from '@openagt/team'
 import { originUrl, remoteHostOf, nodeGitRunner, type GitRunner } from '@openagt/git'
 import { sessionsHome } from '@openagt/local-data'
@@ -94,9 +95,14 @@ export async function runHome(repo: string, id: string): Promise<string> {
   return copied !== undefined ? copyHome(copied) : sessionsHome()
 }
 
-/** A coding agent's accounts on this computer, in the order its runs try them: `first`, the one their person's Default profile starts on, then the others, the person's own login among them. A run for `caller`, a teammate, takes theirs and the shared ones. */
-export function agentAccounts(agent: AgentName, caller?: TeamCaller, first?: string): AgentAccount[] {
-  return preferredFirst(accountsFor(readAccounts(accountsPath(agent === 'codex' ? 'codex' : 'claude')), caller), first)
+/**
+ * A coding agent's accounts on this computer that its runs may take, in the order they try them: `first`, the one their
+ * person's Default profile starts on, then the others, the person's own login among them; the ones `given` gives sessions
+ * beside that login (account-rotation's), else that login alone. A run for `caller`, a teammate, takes theirs and the
+ * shared ones.
+ */
+export function agentAccounts(given: SessionAccounts | undefined, agent: AgentName, caller?: TeamCaller, first?: string): AgentAccount[] {
+  return preferredFirst(accountsOf(given, agent === 'codex' ? 'codex' : 'claude', caller), first)
 }
 
 /** What the Default profile of the person whose OpenAgent started this scheduler gives a run on `agent`, or the teammate's a run is for: nothing outside OpenAgent, where there are no settings. */
@@ -107,7 +113,7 @@ async function defaultsOf(settings: Settings | undefined, agent: AgentName, call
 /** What a run on `agent` in `repo` is on where `named` leaves its model or its effort out: what that coding agent runs where nothing is picked, as a session started from the launcher; `named` as it is outside OpenAgent, where no coding agent is handed down. */
 async function startsOnOf(repo: string, plugins: PackagePlugins, agent: AgentName, named: { model?: string; effort?: string }): Promise<{ model?: string; effort?: string }> {
   const on = (await codingAgents(plugins)).find(one => one.id === agent)
-  return on ? startsOn(on, named, repo) : named
+  return on ? startsOn(on, named, repo, await sessionAccounts(plugins)) : named
 }
 
 /** A tick's hands on the real project: its records, its checks, which may run `checkMs` each, the coding agent, and a run of `agent-runner` per start. */
@@ -132,7 +138,7 @@ function projectDeps(repo: string, state: State, schedule: Schedule, checkMs: nu
     busy: async id => (await lockHolder(await runHome(repo, id), id, isPidAlive)) !== undefined,
     ready: agent => readyToRun(plugins, repo, agent),
     // All of the person's accounts on the agent; a teammate's and the shared ones for a run that is theirs.
-    accounts: async (agent, caller) => agentAccounts(agent, caller, (await defaultsOf(settings, agent, caller)).account),
+    accounts: async (agent, caller) => agentAccounts(await sessionAccounts(plugins), agent, caller, (await defaultsOf(settings, agent, caller)).account),
     usage: (agent, account) => readAccountUsage(plugins, agent, account),
     // Where the plugins that limit unattended work let a run go, the usage limit's among them.
     limit: async args => (settings !== undefined ? automationRoom(plugins, settings, { ...args, dir: repo }) : {}),
@@ -357,7 +363,8 @@ export async function schedulerStatus(repo: string, { plugins, settings }: Hande
       ...(ref !== undefined && shared(command) ? await sharedInGit(repo, command.name, ref, git) : {}),
     })),
   )
-  const codingAccounts = Object.fromEntries(AGENTS.map(agent => [agent, agentAccounts(agent).map(account => account.name)])) as Record<AgentName, string[]>
+  const given = await sessionAccounts(plugins)
+  const codingAccounts = Object.fromEntries(AGENTS.map(agent => [agent, agentAccounts(given, agent).map(account => account.name)])) as Record<AgentName, string[]>
   return { ...state, running: state.pid !== undefined && isPidAlive(state.pid), schedule: commands, unreadable: schedule.unreadable, codingAccounts }
 }
 

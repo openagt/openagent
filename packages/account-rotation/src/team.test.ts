@@ -1,4 +1,4 @@
-import '../../../../scripts/only-by-test-node.mjs'
+import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { fakePlugins } from '@openagt/plugins/testing'
 import { test } from 'node:test'
@@ -6,13 +6,12 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { callerEnv, type TeamCaller } from '@openagt/team'
-import { accountsFor, accountsPath, addAccount, markLimited, readAccounts, shareAccount, shownAccounts } from './accounts.js'
+import { accountsFor, addAccount, shareAccount } from './accounts.js'
+import { accountsPath, listing, markLimited, readAccounts, shownAccounts } from '@openagt/sessions'
 import { accountRotation } from './rotation.js'
 import { runCli } from './cli.js'
 import { testLogins } from './test-logins.js'
-import { listing } from './reads.js'
-import { loginWiring } from './wiring.js'
-import { forReaders, lasting, markOptions } from '../engine/records.js'
+import { addingWiring } from './wiring.js'
 
 // The coding agents' accounts on a machine shared by a team (Team mode): each is its adder's, one
 // from before Team mode the team owner's, and its owner shares it or not. A person sees, changes
@@ -42,7 +41,7 @@ test('a person sees their accounts and the shared ones, each saying whose; the o
   inDir(async env => {
     const path = accountsPath('claude', env)
     seed(path)
-    const names = (caller?: TeamCaller) => shownAccounts(readAccounts(path), caller).map(a => [a.name, a.of, a.mine])
+    const names = (caller?: TeamCaller) => shownAccounts(accountsFor(readAccounts(path), caller), caller).map(a => [a.name, a.of, a.mine])
     assert.deepEqual(names(DANI), [
       ['This computer', "@nitedani's", true],
       ['Dani 2', "@nitedani's", true],
@@ -73,7 +72,7 @@ test("made an owner, a teammate has the computer's own accounts too: they change
     assert.deepEqual(accountsFor(readAccounts(path), made).map(a => a.name), ['Suleiman', 'This computer'])
     shareAccount('This computer', true, made, path)
     const member: TeamCaller = { login: 'jo-dev', owner: false, owners: made.owners }
-    assert.deepEqual(shownAccounts(readAccounts(path), member).map(a => [a.name, a.of, a.mine]), [['This computer', "the owners'", false]])
+    assert.deepEqual(shownAccounts(accountsFor(readAccounts(path), member), member).map(a => [a.name, a.of, a.mine]), [['This computer', "the owners'", false]])
     assert.throws(() => shareAccount('Dani 2', true, made, path), /no account of yours named Dani 2/)
   }))
 
@@ -95,7 +94,7 @@ test('the command, run for a person, lists theirs and changes only theirs', () =
       const out: string[] = []
       const err: string[] = []
       const asThem = { ...env, ...callerEnv(caller) }
-      const wiring = { ...loginWiring(fakePlugins(), asThem), logins: () => Promise.resolve([testLogins('claude'), testLogins('codex')]) }
+      const wiring = { ...addingWiring(fakePlugins(), asThem), logins: () => Promise.resolve([testLogins('claude'), testLogins('codex')]) }
       const code = await runCli(argv, { stdout: line => out.push(line), stderr: line => err.push(line), env: asThem, wiring })
       return { code, out, err }
     }
@@ -121,7 +120,7 @@ test("the account each teammate's sessions start on is theirs alone: listed firs
     shareAccount('Suleiman', true, SULEIMAN, path)
     const logins = testLogins('claude')
     for (const [caller, picked, first] of [[DANI, 'Dani 2', 'Dani 2'], [SULEIMAN, 'This computer', 'This computer'], [SULEIMAN, 'Dani 2', 'Suleiman']] as const) {
-      const wiring = { ...loginWiring(fakePlugins(), { ...env, ...callerEnv(caller) }), logins: async () => [logins] }
+      const wiring = { ...addingWiring(fakePlugins(), { ...env, ...callerEnv(caller) }), logins: async () => [logins] }
       assert.equal(((await listing(wiring, { claude: picked }))['claude'] as { name: string }[])[0]?.name, first)
       assert.equal(accountRotation(logins, { path, caller, prefer: picked }).first(env)?.name, first)
     }
@@ -138,7 +137,7 @@ test("only an account's owner renames it, to a name no other account has", () =>
       const out: string[] = []
       const err: string[] = []
       const asThem = { ...env, ...callerEnv(caller) }
-      const code = await runCli(args, { stdout: line => out.push(line), stderr: line => err.push(line), env: asThem, wiring: { ...loginWiring(fakePlugins(), asThem), logins: async () => [logins] } })
+      const code = await runCli(args, { stdout: line => out.push(line), stderr: line => err.push(line), env: asThem, wiring: { ...addingWiring(fakePlugins(), asThem), logins: async () => [logins] } })
       return { code, out, err }
     }
     const refused = await run(DANI, 'rename', 'claude', 'Suleiman', 'Sul')
@@ -150,21 +149,6 @@ test("only an account's owner renames it, to a name no other account has", () =>
     assert.deepEqual(readAccounts(path).map(a => a.name), ['This computer', 'Dani 2', 'Sul'])
     assert.match((await run(DANI, 'rename', 'claude', 'Nobody', 'X')).err.join('\n'), /no claude account named Nobody/)
   }))
-
-test('a run keeps whom it was started for on its record, and hands it to every step', () => {
-  const mark = lasting({ startedFor: SULEIMAN, profile: 'default' })
-  assert.deepEqual(mark.startedFor, SULEIMAN)
-  assert.deepEqual(markOptions(mark).caller, SULEIMAN)
-  assert.deepEqual(forReaders(mark).startedFor, SULEIMAN)
-  // A mark that says something else there keeps nothing of it.
-  assert.equal(lasting({ startedFor: { login: 'x' } }).startedFor, undefined)
-})
-
-test('a run started for a call on the git host tells the github step which thread called it, beside the account the call named: that account is the call\'s, not a pick', () => {
-  const url = 'https://github.com/o/r/issues/2671'
-  assert.deepEqual(markOptions(lasting({ startedFor: SULEIMAN, for: url, gitAccount: 'brillout-agent' })).github, { account: 'brillout-agent', calledOn: url })
-  assert.deepEqual(markOptions(lasting({ gitAccount: 'brillout-agent' })).github, { account: 'brillout-agent' })
-})
 
 test('a run started for a teammate takes their accounts, then the shared ones; another teammate\'s own is not among them', () =>
   inDir(async env => {

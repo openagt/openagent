@@ -1,14 +1,11 @@
-import { readAccounts, renameAccount, shareAccount, shownAccounts } from './accounts.js'
 import { callerFromEnv, ownsIt, whoseIs } from '@openagt/team'
-import { addingNow, beginAdding, bringCode, cancelAdding, runAdding } from './adding.js'
-import { logOut, removeAdded } from './login.js'
-import { addingAll, listed, listing } from './reads.js'
-import { loginWiring, type LoginWiring } from './wiring.js'
-import { readUsage } from './usage.js'
 import { unknownWord, usageError, wrongArguments, helpRows } from '@openagt/command'
-import { UnknownAgent, codingAgents } from '../agents.js'
 import { createPlugins, loadHandedDown, type PackagePlugins, type Plugins } from '@openagt/plugins'
-import { renameInProfiles } from '../profile-agent.js'
+import { codingAgents, listed, listing, logOut, readAccounts, readUsage, renameInProfiles, shownAccounts, UnknownAgent } from '@openagt/sessions'
+import { accountsFor, renameAccount, shareAccount } from './accounts.js'
+import { addingAll, addingNow, beginAdding, bringCode, cancelAdding, runAdding } from './adding.js'
+import { removeAdded } from './login.js'
+import { addingWiring, type AddingWiring } from './wiring.js'
 
 /**
  * The command line: a result is one JSON document on stdout; a refusal is one line for a person on
@@ -42,7 +39,7 @@ export interface CliIo {
   /** The distribution's plugins, of a process that has them loaded: their coding agents' accounts, and the settings that name an account. Default the ones handed down in {@link env}. */
   plugins?: AccountPlugins
   /** What adding and removing reach for, for tests. Default the logins of {@link env}. */
-  wiring?: LoginWiring
+  wiring?: AddingWiring
   /** What was handed to the command on standard input; the process's own when unsaid. */
   stdin?: () => Promise<string>
 }
@@ -78,7 +75,7 @@ export async function runCli(argv: readonly string[], io: CliIo): Promise<number
   }
   // The lists are the coding agents' of the OpenAgent that started this command: with none handed down, there is none.
   const plugins = io.plugins ?? (await loadHandedDown(env)) ?? createPlugins([])
-  const wiring = io.wiring ?? loginWiring(plugins, env)
+  const wiring = io.wiring ?? addingWiring(plugins, env)
   if (COMMANDS.has(command ?? '') && (await wiring.logins()).length === 0) return refuse(new UnknownAgent(undefined, []).message)
   if (command === 'list' && argv.length === 1) return answer(await listing(wiring))
   if (command === 'usage' && argv.length === 1) return answer(await readUsage(wiring))
@@ -97,7 +94,7 @@ export async function runCli(argv: readonly string[], io: CliIo): Promise<number
   if (command === 'share' && argv.length === 4 && name !== undefined && (argv[3] === 'on' || argv[3] === 'off')) {
     if (!caller) return refuse('Sharing is for a machine shared by a team.')
     try {
-      return answer(shownAccounts(shareAccount(name, argv[3] === 'on', caller, wiring.path(list)), caller))
+      return answer(shownAccounts(accountsFor(shareAccount(name, argv[3] === 'on', caller, wiring.path(list)), caller), caller))
     } catch (err) {
       return refuse(err instanceof Error ? err.message : String(err))
     }
@@ -144,7 +141,7 @@ export async function runCli(argv: readonly string[], io: CliIo): Promise<number
     if (!theirs(name)) return notTheirs(name)
     const gone = await removeAdded(logins, name, wiring)
     if (!gone) return refuse(`There is no added ${list} account named ${name}.`)
-    return answer(shownAccounts(readAccounts(wiring.path(list)), caller))
+    return answer(shownAccounts(accountsFor(readAccounts(wiring.path(list)), caller), caller))
   }
   return misread()
 }

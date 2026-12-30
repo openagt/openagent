@@ -11,7 +11,8 @@ import type { GitPlugin } from '@openagt/git/plugin'
 import { createPlugins, defineModule, settingsIn } from '@openagt/plugins'
 import { memorySettings } from '@openagt/plugins/testing'
 import { memoryStore } from '@openagt/local-data/testing'
-import { accountsPath, addAccount } from '../accounts/accounts.js'
+import { accountsPath } from '../accounts/accounts.js'
+import { addTestAccount as addAccount, testAccounts } from '../accounts/test-logins.js'
 import { anyPick, installedSkillsWords, profileNamed, runProfile, sessionPicksNamed } from './profile.js'
 import { accountsOn, profileLoginFor } from './runner.js'
 import { gitHostEnv } from './git-host.js'
@@ -81,12 +82,13 @@ test('a profile\'s Claude and Codex accounts apply where this computer has them:
     addAccount('Rom', 'z', accountsPath('codex', env))
     const claude = { accounts: testLogins('claude') }
     const codex = { accounts: testLogins('codex') }
-    assert.equal(accountsOn({ options: {} }, claude, env), undefined)
+    assert.equal(accountsOn({ options: {} }, claude, testAccounts, env), undefined)
     const both = { options: { 'agent-driver': { claude: ['Rom', 'Dani', 'Nobody'], codex: ['Dani'] } } }
-    assert.deepEqual(accountsOn(both, claude, env), ['Rom', 'Dani'])
-    assert.equal(accountsOn(both, codex, env), undefined, "a Codex account not here: all of the computer's Codex accounts")
-    assert.deepEqual(accountsOn({ options: { 'agent-driver': { codex: ['Rom'] } } }, codex, env), ['Rom'])
-    assert.equal(accountsOn(both, {}, env), undefined, 'an agent with no list of accounts takes none')
+    assert.deepEqual(accountsOn(both, claude, testAccounts, env), ['Rom', 'Dani'])
+    assert.equal(accountsOn(both, codex, testAccounts, env), undefined, "a Codex account not here: all of the computer's Codex accounts")
+    assert.deepEqual(accountsOn({ options: { 'agent-driver': { codex: ['Rom'] } } }, codex, testAccounts, env), ['Rom'])
+    assert.equal(accountsOn(both, {}, testAccounts, env), undefined, 'an agent with no list of accounts takes none')
+    assert.equal(accountsOn(both, claude, undefined, env), undefined, "no plugin gives sessions accounts beside the agent's own login (#2930): nothing to pick among")
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

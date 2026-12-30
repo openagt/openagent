@@ -1,12 +1,11 @@
 import { hostname } from 'node:os'
 import { callerFromEnv } from '@openagt/team'
 import type { AgentLogins, LoginWho } from '@openagt/agent-driver'
-import { OWN_NAME, preferredFirst, readAccounts, shownAccounts, type ShownAccount } from './accounts.js'
-import { addingNow, type AddingNow } from './adding.js'
+import { OWN_NAME, preferredFirst, shownAccounts, type ShownAccount } from './accounts.js'
 import type { LoginWiring } from './wiring.js'
 
-// What the command's reads answer (`list`, `adding`), for the command and for the server part the
-// card reads through alike.
+// What the accounts card reads (`list`), and the `account-rotation` command's `list` alike: the accounts sessions may
+// take, which are each coding agent's own login alone without the plugin that adds others (#2930).
 
 /** An agent's account as `list` says it. */
 export type ListedAccount = ShownAccount & { who?: string; signedOut?: true; computer?: string; signedInAs?: LoginWho }
@@ -19,9 +18,8 @@ export type ListedAccount = ShownAccount & { who?: string; signedOut?: true; com
  * the person's sessions start on, so the first of the list, where they picked one.
  */
 export async function listed(logins: AgentLogins, wiring: LoginWiring, first?: string): Promise<ListedAccount[]> {
-  const path = wiring.path(logins.list)
   const caller = callerFromEnv(wiring.env)
-  const added = readAccounts(path)
+  const added = await wiring.accounts(logins.list, caller)
   const accounts = preferredFirst(shownAccounts(added, caller), first)
   const there = logins.ownLoginThere(wiring.env)
   const unnamed = (a: ShownAccount): boolean => a.name === OWN_NAME
@@ -55,9 +53,4 @@ export async function listing(wiring: LoginWiring, first: Readonly<Record<string
   const all = await wiring.logins()
   const [lists, installed] = await Promise.all([Promise.all(all.map(logins => listed(logins, wiring, first[logins.list]))), Promise.all(all.map(logins => logins.installed()))])
   return { ...Object.fromEntries(all.map((logins, at) => [logins.list, lists[at]!])), notInstalled: all.filter((_, at) => !installed[at]).map(logins => logins.list) }
-}
-
-/** What `adding` answers: how adding stands for each list. */
-export async function addingAll(wiring: LoginWiring): Promise<Record<string, AddingNow>> {
-  return Object.fromEntries((await wiring.logins()).map(logins => [logins.list, addingNow(logins.list, wiring)]))
 }

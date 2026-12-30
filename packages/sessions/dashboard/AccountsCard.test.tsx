@@ -1,66 +1,59 @@
+import { useEffect } from 'react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { forgetRemembered, type ModuleCallResult } from '@openagt/ui/module'
-import { fakeHost, renderWithHost } from '@openagt/ui/module/testing'
+import { fakeHost, mountedOf, renderWithHost, type MountedModules } from '@openagt/ui/module/testing'
 import { AccountsCard, ConnectAgent, OverviewAccounts } from './AccountsCard.js'
+import type { UiAccountConnectProps, UiAccountProps, UiAccountsAddProps } from './parts/places.js'
 
 const HOUR = 3_600_000
 
-/** The clipboard, as a press that copies writes to it. */
-function stubClipboard() {
-  const writeText = vi.fn(() => Promise.resolve())
-  Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
-  return writeText
-}
-
 type Agents = { claude: unknown[]; codex: unknown[] }
 
-/** The words of a change of the accounts, with the sign-in's code where it hands one over. */
-function changeOf(input: object): [args: string[], code?: string] {
-  const { args, code } = input as { args: string[]; code?: string }
-  return code !== undefined ? [args, code] : [args]
-}
-
-/**
- * The card on a host whose server part answers a read by its name, and a change of the accounts by its words
- * (`changeAccounts`). The changes the card asked for are answered.
- */
-function hostFor(answer: (args: string[], input?: string) => Promise<ModuleCallResult>) {
-  const change = vi.fn(async (args: string[], code?: string) => answer(args, code))
+/** The card on a host whose server part answers a read by its name. The calls the card made are kept. */
+function hostFor(answer: (args: string[]) => Promise<ModuleCallResult>) {
   // What each agent needs to run here, read by an agent's row with no account: every agent can run, unless the test answers `states` itself.
-  const callComputer = vi.fn(async (name: string, input: object) => (name === 'changeAccounts' ? change(...changeOf(input)) : name === 'states' ? answer([name]).then(said => (said.ok && Array.isArray(said.output) ? said : { ok: true as const, output: [] })) : answer([name])))
-  return { host: fakeHost('@openagt/sessions', { callComputer }), change, callComputer }
+  const callComputer = vi.fn(async (name: string, _input: object) => (name === 'states' ? answer([name]).then(said => (said.ok && Array.isArray(said.output) ? said : { ok: true as const, output: [] })) : answer([name])))
+  return { host: fakeHost('@openagt/sessions', { callComputer }), callComputer }
 }
 
-function renderCard(list: (args: string[]) => ModuleCallResult, usage: Agents | Promise<Agents> = { claude: [], codex: [] }) {
-  const { host, change } = hostFor(async args => (args[0] === 'usage' ? { ok: true, output: await usage } : list(args)))
-  renderWithHost(<AccountsCard />, host)
-  return change
+function renderCard(list: (args: string[]) => ModuleCallResult, usage: Agents | Promise<Agents> = { claude: [], codex: [] }, modules?: MountedModules) {
+  const { host, callComputer } = hostFor(async args => (args[0] === 'usage' ? { ok: true, output: await usage } : list(args)))
+  renderWithHost(<AccountsCard />, host, modules)
+  return callComputer
 }
 
-/** A card with one account each on a computer where `adding` answers what the test says, recording what was asked. */
-function renderAdding(addingNow: () => Record<string, unknown>, more: (args: string[], input: string | undefined) => ModuleCallResult = () => ({ ok: true, output: {} }), list: Agents = { claude: [{ name: 'This computer', who: 'Ada', own: true }], codex: [] }) {
-  const calls: { args: string[]; input: string | undefined }[] = []
-  const { host } = hostFor(async (args, input) => {
-    calls.push({ args, input })
-    if (args[0] === 'list') return { ok: true, output: list }
-    if (args[0] === 'usage') return { ok: true, output: { claude: [], codex: [] } }
-    if (args[0] === 'adding') return { ok: true, output: addingNow() }
-    return more(args, input)
+/** What a module that adds accounts was drawn with on the card, by its place. */
+type Drawn = { add: UiAccountsAddProps[]; connect: UiAccountConnectProps[]; account: (UiAccountProps & { at: string })[] }
+
+/** A module that fills the card's places with stand-ins, which note what they were drawn with; its Add says `say` under the card. */
+function addingModule(say?: string): { modules: MountedModules; drawn: Drawn } {
+  const drawn: Drawn = { add: [], connect: [], account: [] }
+  const of = { package: '@openagt/account-rotation', projects: [], computer: true as const }
+  const Add = (props: UiAccountsAddProps) => {
+    drawn.add.push(props)
+    useEffect(() => props.say(say), []) // eslint-disable-line react-hooks/exhaustive-deps
+    return <button type="button">Add</button>
+  }
+  const Connect = (props: UiAccountConnectProps) => {
+    drawn.connect.push(props)
+    return <button type="button" data-primary={props.primary === true}>{props.label ?? props.list}</button>
+  }
+  const part = (at: 'name' | 'press') => (props: UiAccountProps) => {
+    drawn.account.push({ ...props, at })
+    return at === 'press' ? <button type="button" onClick={() => props.onChanged('It did not go through.')}>{`Press of ${props.account.shown}`}</button> : null
+  }
+  const modules = mountedOf({
+    views: {
+      'accounts.add': [{ place: 'accounts.add', id: 'add', View: Add, ...of }],
+      'accounts.connect': [{ place: 'accounts.connect', id: 'connect', View: Connect, ...of }],
+      'accounts.account': [
+        { place: 'accounts.account', id: 'name', at: 'name', View: part('name'), ...of },
+        { place: 'accounts.account', id: 'press', at: 'press', View: part('press'), ...of },
+      ],
+    },
   })
-  renderWithHost(<AccountsCard />, host)
-  return calls
-}
-
-/** Press "Add" at the card's title and pick the agent the account is for: its dialog opens, named for the account. */
-const add = async (agent: 'Claude Code' | 'Codex'): Promise<HTMLElement> => {
-  const trigger = await screen.findByRole('button', { name: 'Add an account' })
-  await waitFor(() => {
-    if (trigger.getAttribute('aria-expanded') !== 'true') fireEvent.click(trigger)
-    if (trigger.getAttribute('aria-expanded') !== 'true') throw new Error('the menu did not open')
-  })
-  fireEvent.click(await screen.findByRole('menuitem', { name: agent === 'Claude Code' ? 'Add a Claude account' : 'Add a Codex account' }))
-  return await screen.findByRole('dialog', { name: agent === 'Claude Code' ? 'Add a Claude account' : 'Add a Codex account' })
+  return { modules, drawn }
 }
 
 /** Open an account's row, where what can be done with it is. */
@@ -187,82 +180,53 @@ describe('AccountsCard', () => {
     expect(screen.queryByText('in use')).toBeNull()
   })
 
-  test('an agent with no account keeps its place on the card, as a row that adds one; "Add", at the card\u2019s title, lists both agents', async () => {
+  test('an agent with no account keeps its place on the card: with no module adding accounts, as a row that says the command logging it in, and no "Add" at the title', async () => {
     renderCard(listed([{ name: 'This computer', who: 'Ada', own: true }], [{ name: 'This computer', signedOut: true, own: true }]))
     expect(await screen.findByText('Ada')).toBeTruthy()
     const codex = screen.getByRole('region', { name: 'Codex' })
-    expect(codex.textContent).toContain('No account')
-    // An agent has an account already: this press is not the page's primary.
-    expect(within(codex).getByRole('button', { name: 'Add a Codex account' }).textContent).toBe('Add account')
-    expect(within(codex).queryByRole('button', { name: /^Details of/ })).toBeNull()
-    expect(await add('Codex')).toBeTruthy()
+    expect(codex.textContent).toBe('CodexNo accountIn a terminal: codex login')
+    expect(within(codex).queryByRole('button')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Add' })).toBeNull()
   })
 
-  test('no account at all, a fresh server: a row an agent, each with its press that opens its dialog, and "Add" at the title as with accounts there', async () => {
-    renderCard(listed([{ name: 'This computer', signedOut: true, own: true }], []))
-    const claude = await screen.findByRole('region', { name: 'Claude Code' })
-    const codex = screen.getByRole('region', { name: 'Codex' })
-    expect([claude.textContent, codex.textContent]).toEqual(['Claude CodeNo accountAdd account', 'CodexNo accountAdd account'])
-    expect(screen.getByRole('button', { name: 'Add an account' })).toBeTruthy()
-    fireEvent.click(within(codex).getByRole('button', { name: 'Add a Codex account' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Add a Codex account' })
-    expect(within(dialog).getByRole('textbox', { name: 'Whose account' })).toBeTruthy()
-    // The other way is said in the window, not on the page.
-    expect(dialog.textContent).toContain('Or in a terminal: codex login')
-    expect(codex.textContent).not.toContain('codex login')
+  test("a module that adds accounts draws the press of an agent's empty row, and the card's Add, told each agent, whether it is installed, and the names its accounts go by", async () => {
+    const { modules, drawn } = addingModule()
+    renderCard(() => ({ ok: true, output: { claude: [{ name: 'This computer', who: 'Ada', own: true }, { name: 'Work', own: false }], codex: [{ name: 'This computer', signedOut: true, own: true }], notInstalled: [] } }), undefined, modules)
+    const codex = await screen.findByRole('region', { name: 'Codex' })
+    expect(within(codex).getByRole('button', { name: 'Add account' }).dataset['primary']).toBe('false')
+    expect(drawn.connect.at(-1)).toMatchObject({ list: 'codex', label: 'Add account' })
+    expect(screen.getByRole('button', { name: 'Add' })).toBeTruthy()
+    expect(drawn.add.at(-1)?.lists).toEqual([
+      { list: 'claude', installed: true, names: ['Ada', 'Work'] },
+      { list: 'codex', installed: true, names: ['This computer'] },
+    ])
   })
 
   test("with no account at all the first agent's press is the page's primary on the Accounts page, and no press is on the Overview, where the page has its own", async () => {
-    renderCard(listed([], []))
-    const claude = await screen.findByRole('button', { name: 'Add a Claude account' })
-    const codex = screen.getByRole('button', { name: 'Add a Codex account' })
-    expect(claude.className).not.toBe(codex.className)
+    renderCard(listed([], []), undefined, addingModule().modules)
+    const claude = within(await screen.findByRole('region', { name: 'Claude Code' })).getByRole('button')
+    expect([claude.dataset['primary'], within(screen.getByRole('region', { name: 'Codex' })).getByRole('button').dataset['primary']]).toEqual(['true', 'false'])
     cleanup()
     forgetRemembered()
     localStorage.clear()
-    const { host } = hostFor(async args => ({ ok: true, output: args[0] === 'adding' ? {} : { claude: [], codex: [] } }))
-    renderWithHost(<OverviewAccounts />, host)
-    const quietClaude = await screen.findByRole('button', { name: 'Add a Claude account' })
-    expect(quietClaude.className).toBe(screen.getByRole('button', { name: 'Add a Codex account' }).className)
+    const { host } = hostFor(async () => ({ ok: true, output: { claude: [], codex: [] } }))
+    renderWithHost(<OverviewAccounts />, host, addingModule().modules)
+    const quiet = within(await screen.findByRole('region', { name: 'Claude Code' })).getByRole('button')
+    expect(quiet.dataset['primary']).toBe('false')
   })
 
-  test('an agent whose program is not installed is offered no Add: its row says so, and with none installed there is no "Add" at the title', async () => {
-    renderCard(() => ({ ok: true, output: { claude: [{ name: 'This computer', who: 'Ada', own: true }], codex: [{ name: 'This computer', signedOut: true, own: true }], notInstalled: ['codex'] } }))
-    const trigger = await screen.findByRole('button', { name: 'Add an account' })
-    await waitFor(() => {
-      if (trigger.getAttribute('aria-expanded') !== 'true') fireEvent.click(trigger)
-      if (trigger.getAttribute('aria-expanded') !== 'true') throw new Error('the menu did not open')
-    })
-    expect(await screen.findByRole('menuitem', { name: 'Add a Claude account' })).toBeTruthy()
-    expect(screen.queryByRole('menuitem', { name: 'Add a Codex account' })).toBeNull()
-    expect(screen.getByRole('region', { name: 'Codex', hidden: true }).textContent).toContain('Not installed')
-    cleanup()
-    forgetRemembered()
-    localStorage.clear()
-    renderCard(() => ({ ok: true, output: { claude: [{ name: 'This computer', signedOut: true, own: true }], codex: [{ name: 'This computer', signedOut: true, own: true }], notInstalled: ['claude', 'codex'] } }))
-    expect((await screen.findByRole('region', { name: 'Claude Code' })).textContent).toContain('Not installed')
-    expect(screen.queryByRole('button', { name: /^Add a/ })).toBeNull()
+  test('an agent whose program is not installed is offered no account: its row says so, and the Add is told', async () => {
+    const { modules, drawn } = addingModule()
+    renderCard(() => ({ ok: true, output: { claude: [{ name: 'This computer', who: 'Ada', own: true }], codex: [{ name: 'This computer', signedOut: true, own: true }], notInstalled: ['codex'] } }), undefined, modules)
+    const codex = await screen.findByRole('region', { name: 'Codex' })
+    expect(codex.textContent).toContain('Not installed')
+    expect(within(codex).queryByRole('button', { name: 'Add account' })).toBeNull()
+    expect(drawn.add.at(-1)?.lists.map(each => each.installed)).toEqual([true, false])
   })
 
-  test('closing the dialog gives the focus back to the press that opened it', async () => {
-    renderCard(listed([{ name: 'This computer', signedOut: true, own: true }], []))
-    const press = await screen.findByRole('button', { name: 'Add a Claude account' })
-    press.focus()
-    fireEvent.click(press)
-    const dialog = await screen.findByRole('dialog', { name: 'Add a Claude account' })
-    await waitFor(() => expect(document.activeElement).toBe(within(dialog).getByRole('textbox', { name: 'Whose account' })))
-    fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    await waitFor(() => expect(document.activeElement).toBe(press))
-  })
-
-  test('closing the dialog opened from the "Add" menu gives the focus back to "Add"', async () => {
-    renderAdding(() => ({ claude: {}, codex: {} }))
-    const dialog = await add('Claude Code')
-    await waitFor(() => expect(document.activeElement).toBe(within(dialog).getByRole('textbox', { name: 'Whose account' })))
-    fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add an account' })))
+  test('what the Add says, such as a sign-in nobody watched failing, is said under the card', async () => {
+    renderCard(listed([{ name: 'This computer', who: 'Ada', own: true }]), undefined, addingModule('Claude Code: Nobody signed in in time.').modules)
+    expect((await screen.findByRole('alert')).textContent).toBe('Claude Code: Nobody signed in in time.')
   })
 
   test("calls the person's own login who it is, not what the command calls it", async () => {
@@ -271,12 +235,11 @@ describe('AccountsCard', () => {
     expect(screen.queryByText('This computer')).toBeNull()
   })
 
-  test("says the command's refusal, of the read and of the press", async () => {
-    renderCard(args => (args[0] === 'list' ? { ok: true, output: { claude: [{ name: 'A', own: true }, { name: 'B', own: false }], codex: [] } } : { ok: false, error: 'There is no claude account named B.' }))
+  test("says the command's refusal, of the read and of a module's press", async () => {
+    renderCard(listed([{ name: 'A', own: true }, { name: 'B', own: false }]), undefined, addingModule().modules)
     await openRow('B')
-    fireEvent.click(screen.getByRole('button', { name: "Remove B's account" }))
-    fireEvent.click(within(screen.getByRole('group', { name: "Remove B's account" })).getByRole('button', { name: 'Remove' }))
-    expect(await screen.findByText('There is no claude account named B.')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Press of B' }))
+    expect(await screen.findByText('It did not go through.')).toBeTruthy()
     cleanup()
     forgetRemembered()
     localStorage.clear()
@@ -284,215 +247,29 @@ describe('AccountsCard', () => {
     await waitFor(() => expect(screen.getByText('account-rotation did not answer')).toBeTruthy())
   })
 
-  test('adding asks whose account it is, starts the sign-in, follows it, and shows the account once it ended', async () => {
-    let now: Record<string, unknown> = { claude: {}, codex: {} }
-    const calls = renderAdding(() => now, args => {
-      if (args[0] === 'add') now = { claude: { adding: { name: 'Dani' } }, codex: {} }
-      return { ok: true, output: {} }
-    })
-    const dialog = await add('Claude Code')
-    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Whose account' }), { target: { value: 'Dani' } })
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Log in to Claude' }))
-    // The sign-in is followed in the dialog, not in the card behind it.
-    expect(await within(dialog).findByText(/Adding Dani's account: say yes/)).toBeTruthy()
-    expect(calls.some(call => call.args.join(' ') === 'add claude Dani')).toBe(true)
-    const listsBefore = calls.filter(call => call.args[0] === 'list').length
-    now = { claude: {}, codex: {} }
-    // The account is there: the dialog closes by itself, and nothing is given up.
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), { timeout: 5000 })
-    await waitFor(() => expect(calls.filter(call => call.args[0] === 'list').length).toBeGreaterThan(listsBefore))
-    expect(calls.some(call => call.args[0] === 'add-cancel')).toBe(false)
-  })
-
-  test('once the sign-in ended, the dialog closes without drawing its form again', async () => {
-    let now: Record<string, unknown> = { claude: {}, codex: {} }
-    renderAdding(() => now, args => {
-      if (args[0] === 'add') now = { claude: { adding: { name: 'Dani' } }, codex: {} }
-      return { ok: true, output: {} }
-    })
-    const dialog = await add('Claude Code')
-    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Whose account' }), { target: { value: 'Dani' } })
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Log in to Claude' }))
-    expect(await within(dialog).findByText(/Adding Dani's account: say yes/)).toBeTruthy()
-    const drawn: Node[] = []
-    const watch = new MutationObserver(records => drawn.push(...records.flatMap(record => [...record.addedNodes])))
-    watch.observe(document.body, { childList: true, subtree: true })
-    now = { claude: {}, codex: {} }
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), { timeout: 5000 })
-    watch.disconnect()
-    expect(drawn.some(node => node instanceof Element && (node.matches('input[name="account-name"]') || node.querySelector('input[name="account-name"]') !== null))).toBe(false)
-  })
-
-  test('the press stays busy from the press until a read shows the sign-in under way', async () => {
-    let now: Record<string, unknown> = { claude: {}, codex: {} }
-    renderAdding(() => now)
-    const dialog = await add('Claude Code')
-    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Whose account' }), { target: { value: 'Dani' } })
-    const press = within(dialog).getByRole('button', { name: 'Log in to Claude' }) as HTMLButtonElement
-    fireEvent.click(press)
-    // The command answered, and the read after it does not show the sign-in yet.
-    await waitFor(() => expect(press.disabled).toBe(true))
-    await new Promise(resolve => setTimeout(resolve, 100))
-    expect(press.disabled).toBe(true)
-    now = { claude: { adding: { name: 'Dani' } }, codex: {} }
-    expect(await within(dialog).findByText(/Adding Dani's account/, undefined, { timeout: 5000 })).toBeTruthy()
-  })
-
-  test('a sign-in that does not go through keeps the dialog open with why, and asks again; closed, the card does not say it a second time', async () => {
-    let now: Record<string, unknown> = { claude: {}, codex: {} }
-    const calls = renderAdding(() => now, args => {
-      if (args[0] === 'add') now = { claude: { adding: { name: 'Dani' } }, codex: {} }
-      return { ok: true, output: {} }
-    })
-    const dialog = await add('Claude Code')
-    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Whose account' }), { target: { value: 'Dani' } })
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Log in to Claude' }))
-    expect(await within(dialog).findByText(/Adding Dani's account/)).toBeTruthy()
-    now = { claude: { failed: 'Nobody signed in in time.' }, codex: {} }
-    expect((await within(dialog).findByRole('alert', undefined, { timeout: 5000 })).textContent).toBe('Nobody signed in in time.')
-    expect(within(dialog).getByRole('textbox', { name: 'Whose account' })).toBeTruthy()
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(screen.queryByRole('alert')).toBeNull()
-    // Said in the dialog, it is forgotten by the command too: no other card or page says it again.
-    await waitFor(() => expect(calls.some(call => call.args.join(' ') === 'add-cancel claude')).toBe(true))
-    // Opened again, the old failure is not said: it is a new try.
-    expect(within(await add('Claude Code')).queryByRole('alert')).toBeNull()
-  }, 15_000)
-
-  test('a sign-in that fails again with the same words gives the press back, saying why', async () => {
-    // Each read a new answer, as one over the wire is. Started, the sign-in is under way; it fails before any read sees it, as the last one did.
-    renderAdding(() => ({ claude: { failed: 'The sign-in service is not answering.' }, codex: {} }), args => (args[0] === 'add' ? { ok: true, output: { adding: { name: 'Dani' } } } : { ok: true, output: {} }))
-    const dialog = await add('Claude Code')
-    expect((await within(dialog).findByRole('alert')).textContent).toBe('The sign-in service is not answering.')
-    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Whose account' }), { target: { value: 'Dani' } })
-    const press = within(dialog).getByRole('button', { name: 'Log in to Claude' }) as HTMLButtonElement
-    fireEvent.click(press)
-    await waitFor(() => expect(press.disabled).toBe(true))
-    await waitFor(() => expect(press.disabled).toBe(false), { timeout: 5000 })
-    expect(within(dialog).getByRole('alert').textContent).toBe('The sign-in service is not answering.')
-  })
-
-  test('a retry stays busy until its own command answers, though a read of the last failure lands meanwhile', async () => {
-    let now: Record<string, unknown> = { claude: {}, codex: {} }
-    let reads = 0
-    let adds = 0
-    let answer: ((done: ModuleCallResult) => void) | undefined
-    const { host } = hostFor(async (args): Promise<ModuleCallResult> => {
-      if (args[0] === 'list') return { ok: true, output: { claude: [{ name: 'This computer', who: 'Ada', own: true }], codex: [] } }
-      if (args[0] === 'usage') return { ok: true, output: { claude: [], codex: [] } }
-      // Each read a new answer, as one over the wire is.
-      if (args[0] === 'adding') {
-        reads++
-        return { ok: true, output: structuredClone(now) }
-      }
-      if (args[0] !== 'add') return { ok: true, output: {} }
-      if (++adds === 1) {
-        now = { claude: { adding: { name: 'Dani' } }, codex: {} }
-        return { ok: true, output: now['claude'] }
-      }
-      // The second try's command is slow to answer.
-      return new Promise(resolve => (answer = resolve))
-    })
-    renderWithHost(<AccountsCard />, host)
-    const dialog = await add('Claude Code')
-    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Whose account' }), { target: { value: 'Dani' } })
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Log in to Claude' }))
-    await within(dialog).findByText(/Adding Dani's account/)
-    now = { claude: { failed: 'Nobody signed in in time.' }, codex: {} }
-    expect((await within(dialog).findByRole('alert', undefined, { timeout: 5000 })).textContent).toBe('Nobody signed in in time.')
-    const press = within(dialog).getByRole('button', { name: 'Log in to Claude' }) as HTMLButtonElement
-    fireEvent.click(press)
-    await waitFor(() => expect(adds).toBe(2))
-    expect(press.disabled).toBe(true)
-    // The tab is shown again, and reads the last try's failure once more.
-    const before = reads
-    fireEvent(document, new Event('visibilitychange'))
-    await waitFor(() => expect(reads).toBeGreaterThan(before))
-    await new Promise(resolve => setTimeout(resolve, 100))
-    expect(press.disabled).toBe(true)
-    answer?.({ ok: false, error: 'Cancelled.' })
-  }, 15_000)
-
-  test("says the command's refusal of a name, and keeps asking", async () => {
-    renderAdding(() => ({ claude: {}, codex: {} }), () => ({ ok: false, error: 'There is an account named Dani already.' }))
-    await add('Claude Code')
-    fireEvent.change(screen.getByRole('textbox', { name: 'Whose account' }), { target: { value: 'Dani' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Log in to Claude' }))
-    expect(await screen.findByText('There is an account named Dani already.')).toBeTruthy()
-    expect(screen.getByRole('textbox', { name: 'Whose account' })).toBeTruthy()
-  })
-
-  test('with no browser here, Claude: the page to open in a private window, its link to copy, and the code goes to the command on standard input, never among its arguments', async () => {
-    const writeText = stubClipboard()
-    const calls = renderAdding(() => ({ claude: { noBrowser: true, adding: { name: 'Dani', url: 'https://claude.example/sign-in', paste: true } }, codex: {} }))
-    const link = await screen.findByRole('link', { name: /Open Claude/ })
-    expect(link.getAttribute('href')).toBe('https://claude.example/sign-in')
-    expect(screen.getByRole('status').textContent).toMatch(/^Open the link in a private window, sign in to Dani's Claude account/)
-    fireEvent.click(screen.getByRole('button', { name: 'Copy link for a private window' }))
-    await waitFor(() => expect(writeText).toHaveBeenCalledWith('https://claude.example/sign-in'))
-    expect(screen.getByRole('button', { name: 'Copied' })).toBeTruthy()
-    fireEvent.change(screen.getByRole('textbox', { name: 'Code from Claude' }), { target: { value: 'the-code' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
-    await waitFor(() => expect(calls.find(call => call.args[0] === 'add-code')).toEqual({ args: ['add-code', 'claude'], input: 'the-code' }))
-  })
-
-  test('Done says the code is being checked, and a code Claude did not take is said, with the box ready for another', async () => {
-    let now: Record<string, unknown> = { claude: { adding: { name: 'Dani', url: 'https://claude.example/sign-in', paste: true, checking: true } }, codex: {} }
-    renderAdding(() => now)
-    const checking = await screen.findByRole('button', { name: 'Checking…' })
-    expect((checking as HTMLButtonElement).disabled).toBe(true)
-    cleanup()
-    forgetRemembered()
-    now = { claude: { adding: { name: 'Dani', url: 'https://claude.example/sign-in', paste: true, refused: true } }, codex: {} }
-    renderAdding(() => now)
-    expect(await screen.findByText(/Claude didn't take that code/)).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Done' })).toBeTruthy()
-  })
-
-  test("with a browser here, Claude: the page it opened will do, signed in to the account; else the link goes into a private window (#2756)", async () => {
-    renderAdding(() => ({ claude: { adding: { name: 'Dani', url: 'https://claude.example/sign-in', paste: true } }, codex: {} }))
-    expect(await screen.findByText(/^If the page this computer's browser opened is signed in to Dani's Claude account, press Authorize there\. Else: Open the link in a private window/)).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Copy link for a private window' })).toBeTruthy()
-    expect(screen.getByRole('textbox', { name: 'Code from Claude' })).toBeTruthy()
-  })
-
-  test('with no browser here, Codex: the code to type, and where, in a private window', async () => {
-    const writeText = stubClipboard()
-    renderAdding(() => ({ claude: { adding: { name: 'Dani', url: 'https://auth.example/device', code: 'ABCD-1234' } }, codex: {} }))
-    expect(await screen.findByText('ABCD-1234')).toBeTruthy()
-    expect(screen.getByRole('link', { name: 'auth.example/device' })).toBeTruthy()
-    expect(screen.getByText(/in a private window signed in to Dani's ChatGPT account/)).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Copy link for a private window' }))
-    await waitFor(() => expect(writeText).toHaveBeenCalledWith('https://auth.example/device'))
-  })
-
-  test('with no browser here, signing in is said in its own words', async () => {
-    renderAdding(() => ({ claude: { noBrowser: true }, codex: { noBrowser: true } }))
-    await add('Codex')
-    expect(await screen.findByText(/Gives you a code to type at ChatGPT's page/)).toBeTruthy()
-  })
-
-  test("an open row says who the login is at the agent's service and its plan, and renames the account; a teammate's has no field", async () => {
-    const run = renderCard(
+  test("an open row says who the login is at the agent's service and its plan, and gives a module's parts the account as the card shows it", async () => {
+    const { modules, drawn } = addingModule()
+    renderCard(
       listed([
         { name: 'This computer', who: 'Ada', own: true, of: 'ada', mine: true, signedInAs: { name: 'Ada', email: 'ada@example.com', plan: 'Max' } },
         { name: 'Rom', own: false, of: "@rom's", mine: false, shared: true, signedInAs: { email: 'rom@example.com' } },
+        { name: 'Dani', own: false, signedOut: true },
       ]),
+      undefined,
+      modules,
     )
     await openRow('Ada')
     const facts = Object.fromEntries([...screen.getByRole('button', { name: 'Details of Ada' }).closest('li')!.querySelectorAll('dl > div')].map(fact => [fact.querySelector('dt')!.textContent, fact.querySelector('dd')!.textContent]))
     expect(facts).toMatchObject({ 'Signed in as': 'Ada · ada@example.com', Plan: 'Max', Whose: 'Yours · not shared', Usage: 'No reading yet' })
-    const field = screen.getByRole('textbox', { name: 'Account name' }) as HTMLInputElement
-    // It opens on the name the row shows; the same name is nothing to save.
-    expect(field.value).toBe('Ada')
-    expect((screen.getByRole('button', { name: 'Rename' }) as HTMLButtonElement).disabled).toBe(true)
-    fireEvent.change(field, { target: { value: ' Ada at work ' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Rename' }))
-    await waitFor(() => expect(run).toHaveBeenCalledWith(['rename', 'claude', 'This computer', 'Ada at work']))
+    expect(drawn.account.filter(part => part.account.name === 'This computer').map(part => [part.at, part.list, part.account])).toContainEqual(['name', 'claude', { name: 'This computer', shown: 'Ada', own: true, of: 'ada', mine: true }])
     await openRow('Rom')
     expect(screen.getByRole('button', { name: 'Details of Rom' }).closest('li')!.querySelector('dl')!.textContent).toContain("Signed in asrom@example.comFromAddedWhose@rom's · shared with the team")
-    expect(screen.queryByRole('textbox', { name: 'Account name' })).toBeNull()
+    expect(drawn.account.at(-1)?.account).toEqual({ name: 'Rom', shown: 'Rom', own: false, of: "@rom's", mine: false, shared: true })
+    // An added account signed out says so, in the warning colour; the module's part is told, for its way back in.
+    const said = screen.getByText('signed out: sign in again')
+    expect(said.className).toContain('text-warning')
+    await openRow('Dani')
+    expect(drawn.account.at(-1)?.account).toEqual({ name: 'Dani', shown: 'Dani', own: false, signedOut: true })
   })
 
   test('a full account says when it resets as a limited one does, though no run hit its limit yet (#2535)', async () => {
@@ -512,41 +289,23 @@ describe('AccountsCard', () => {
     expect(said('Dani')?.textContent).toBe('5 h used up, resets in 3 h')
   })
 
-  test('an added account has Remove, and the press runs the command', async () => {
-    const run = renderCard(listed([{ name: 'This computer', who: 'Ada', own: true, signedOut: true }, { name: 'Here', own: false }]))
-    await openRow('Here')
-    fireEvent.click(screen.getByRole('button', { name: "Remove Here's account" }))
-    expect(screen.getAllByText(/its login is taken off this computer/).length).toBeGreaterThan(0)
-    expect(run).not.toHaveBeenCalledWith(['remove', 'claude', 'Here'])
-    fireEvent.click(within(screen.getByRole('group', { name: "Remove Here's account" })).getByRole('button', { name: 'Remove' }))
-    await waitFor(() => expect(run).toHaveBeenCalledWith(['remove', 'claude', 'Here']))
-  })
-
-  test('the question takes the place of the press that asked it, and the keyboard goes to its Cancel; cancelled, back among the row\'s presses', async () => {
-    renderCard(listed([{ name: 'This computer', who: 'Ada', own: true, signedOut: true }, { name: 'Here', own: false }]))
-    await openRow('Here')
-    const remove = screen.getByRole('button', { name: "Remove Here's account" })
-    remove.focus()
-    fireEvent.click(remove)
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancel' })))
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
-    await waitFor(() => expect(document.activeElement?.textContent).toBe('Remove'))
-  })
-
   test('Log out of the person\'s own login first says the terminal goes with it, and only the second press runs it', async () => {
-    const run = renderCard(listed([{ name: 'This computer', who: 'Ada', own: true, computer: 'Mac' }, { name: 'Spare', own: false }]))
+    const calls = renderCard(listed([{ name: 'This computer', who: 'Ada', own: true, computer: 'Mac' }, { name: 'Spare', own: false }]))
+    const loggedOut = () => calls.mock.calls.filter(([name]) => name === 'logOutOwn')
     await openRow('Ada')
     fireEvent.click(screen.getByRole('button', { name: 'Log out Ada' }))
     const asked = screen.getByRole('group', { name: 'Log out Ada' })
     expect(screen.getByText('Logs Claude Code out on Mac, your terminal too.')).toBeTruthy()
-    expect(run).not.toHaveBeenCalledWith(['logout', 'claude'])
+    expect(loggedOut()).toEqual([])
     fireEvent.click(within(asked).getByRole('button', { name: 'Cancel' }))
     expect(screen.queryByRole('group', { name: 'Log out Ada' })).toBeNull()
-    expect(run).not.toHaveBeenCalledWith(['logout', 'claude'])
+    expect(loggedOut()).toEqual([])
     fireEvent.click(screen.getByRole('button', { name: 'Log out Ada' }))
     fireEvent.click(within(screen.getByRole('group', { name: 'Log out Ada' })).getByRole('button', { name: 'Log out' }))
-    await waitFor(() => expect(run).toHaveBeenCalledWith(['logout', 'claude']))
-    expect(screen.queryByRole('button', { name: "Remove Ada's account" })).toBeNull()
+    await waitFor(() => expect(loggedOut()).toEqual([['logOutOwn', { list: 'claude' }]]))
+    // An added account has no Log out: taking it off is the module's that added it.
+    await openRow('Spare')
+    expect(screen.queryByRole('button', { name: 'Log out Spare' })).toBeNull()
   })
 
   test('no reading has an empty ring with a dash: a row lines up, and claims no number', async () => {
@@ -577,24 +336,6 @@ describe('AccountsCard', () => {
     const facts = Object.fromEntries([...row('Fresh').closest('li')!.querySelectorAll('dl > div')].map(fact => [fact.querySelector('dt')!.textContent, fact.querySelector('dd')!.textContent]))
     expect(facts).toMatchObject({ Usage: 'Reading…' })
   })
-
-  test('a sign-in found under way opens its dialog; Cancel stops it; why one did not go through while nobody watched is said in the card', async () => {
-    const calls = renderAdding(() => ({ claude: { adding: { name: 'Dani' } }, codex: {} }))
-    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Add a Claude account' })).getByRole('button', { name: 'Cancel' }))
-    await waitFor(() => expect(calls.some(call => call.args.join(' ') === 'add-cancel claude')).toBe(true))
-    cleanup()
-    forgetRemembered()
-    localStorage.clear()
-    renderAdding(() => ({ claude: { failed: 'Nobody signed in in time.' }, codex: {} }))
-    expect((await screen.findByRole('alert')).textContent).toBe('Claude Code: Nobody signed in in time.')
-    expect(screen.queryByRole('dialog')).toBeNull()
-  })
-
-  test('what adding answers is never kept in the browser: it may hold a page to sign in at', async () => {
-    renderAdding(() => ({ claude: { adding: { name: 'Dani', url: 'https://claude.example/secret-sign-in', paste: true } }, codex: {} }))
-    await screen.findByRole('link', { name: /Open Claude/ })
-    expect(JSON.stringify({ ...localStorage })).not.toContain('secret-sign-in')
-  })
 })
 
 describe('ConnectAgent', () => {
@@ -602,101 +343,20 @@ describe('ConnectAgent', () => {
     cleanup()
     forgetRemembered()
     localStorage.clear()
-    vi.unstubAllGlobals()
   })
 
-  /** The dashboard's own read of the person answers `name`. */
-  const personIs = (name: string): void => {
-    vi.stubGlobal('fetch', async (url: string) => new Response(JSON.stringify(url.endsWith('/onPerson') ? { ret: { name } } : { error: 'not here' }), { status: url.endsWith('/onPerson') ? 200 : 404 }))
-  }
-
-  test("the press is named for its agent and opens the window an account is added in, the person's own name in its field: one press starts the sign-in", async () => {
-    personIs('Ada Lovelace')
-    const calls: string[][] = []
-    const { host } = hostFor(async args => {
-      calls.push(args)
-      return { ok: true, output: {} }
-    })
-    const onConnected = vi.fn()
-    renderWithHost(<ConnectAgent agent="claude" primary onConnected={onConnected} />, host)
-    const press = await screen.findByRole('button', { name: 'Connect Claude Code' })
-    expect(press.textContent).toBe('Claude')
-    // The person is read before the window opens: the field opens with their name.
-    await new Promise(resolve => setTimeout(resolve, 0))
-    fireEvent.click(press)
-    const dialog = await screen.findByRole('dialog', { name: 'Add a Claude account' })
-    expect((within(dialog).getByRole('textbox', { name: 'Whose account' }) as HTMLInputElement).value).toBe('Ada')
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Log in to Claude' }))
-    await waitFor(() => expect(calls).toContainEqual(['add', 'claude', 'Ada']))
+  test('with no module adding accounts, the command logging the agent in, named for it where the place does not say it', async () => {
+    const { host } = hostFor(async () => ({ ok: true, output: {} }))
+    renderWithHost(<ConnectAgent list="claude" onEnded={() => {}} />, host)
+    expect(document.body.textContent).toBe('Claude Code, in a terminal: claude auth login')
   })
 
-  test("the card's own window leaves the field empty where an account of the agent already goes by the person's name", async () => {
-    personIs('Ada Lovelace')
-    renderCard(listed([{ name: 'This computer', who: 'Ada', own: true }]))
-    await new Promise(resolve => setTimeout(resolve, 0))
-    const dialog = await add('Claude Code')
-    expect((within(dialog).getByRole('textbox', { name: 'Whose account' }) as HTMLInputElement).value).toBe('')
-    cleanup()
-    const codex = await (async () => {
-      renderCard(listed([{ name: 'This computer', who: 'Ada', own: true }]))
-      await new Promise(resolve => setTimeout(resolve, 0))
-      return add('Codex')
-    })()
-    expect((within(codex).getByRole('textbox', { name: 'Whose account' }) as HTMLInputElement).value).toBe('Ada')
+  test("a module's press, given what the place asks", async () => {
+    const { modules, drawn } = addingModule()
+    const { host } = hostFor(async () => ({ ok: true, output: {} }))
+    const onEnded = vi.fn()
+    renderWithHost(<ConnectAgent list="codex" primary onEnded={onEnded} />, host, modules)
+    expect(await screen.findByRole('button', { name: 'codex' })).toBeTruthy()
+    expect(drawn.connect.at(-1)).toMatchObject({ list: 'codex', primary: true, onEnded })
   })
-
-  test('a sign-in started from the press, beside the card on one page, is followed in its own window: the card opens no second one', async () => {
-    let underWay = false
-    const { host } = hostFor(async args => {
-      if (args[0] === 'list') return { ok: true, output: { claude: [], codex: [] } }
-      if (args[0] === 'usage') return { ok: true, output: { claude: [], codex: [] } }
-      if (args[0] === 'adding') return { ok: true, output: underWay ? { claude: { adding: { name: 'Ada' } } } : {} }
-      if (args[0] === 'add') underWay = true
-      return { ok: true, output: {} }
-    })
-    renderWithHost(
-      <>
-        <ConnectAgent agent="claude" primary onConnected={() => {}} />
-        <AccountsCard />
-      </>,
-      host,
-    )
-    await screen.findByRole('region', { name: 'Claude Code' })
-    fireEvent.click(screen.getByRole('button', { name: 'Connect Claude Code' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Add a Claude account' })
-    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Whose account' }), { target: { value: 'Ada' } })
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Log in to Claude' }))
-    await screen.findByText(/Adding Ada's account/)
-    await new Promise(resolve => setTimeout(resolve, 100))
-    expect(screen.getAllByRole('dialog')).toHaveLength(1)
-  })
-
-  test('a sign-in found under way opens no window here: the card does, so one sign-in never opens two', async () => {
-    const { host } = hostFor(async args => ({ ok: true, output: args[0] === 'adding' ? { codex: { adding: { name: 'Dani' } } } : {} }))
-    renderWithHost(<ConnectAgent agent="codex" primary={false} onConnected={() => {}} />, host)
-    await screen.findByRole('button', { name: 'Connect Codex' })
-    await new Promise(resolve => setTimeout(resolve, 50))
-    expect(screen.queryByRole('dialog')).toBeNull()
-  })
-})
-
-describe('an added account signed out', () => {
-  test('its row says so, in the warning colour, and opened, Sign in again opens the window named for it, its name in the field: the sign-in is its again', async () => {
-    const calls = renderAdding(() => ({ claude: {} }), () => ({ ok: true, output: {} }), { claude: [{ name: 'This computer', who: 'Ada', own: true }, { name: 'Dani', own: false, signedOut: true }], codex: [] })
-    const said = await screen.findByText('signed out: sign in again')
-    expect(said.className).toContain('text-warning')
-    await openRow('Dani')
-    fireEvent.click(screen.getByRole('button', { name: 'Sign in to Dani again' }))
-    const window = await screen.findByRole('dialog', { name: 'Sign in to Dani again' })
-    expect((within(window).getByRole('textbox') as HTMLInputElement).value).toBe('Dani')
-    expect(calls.some(call => call.args[0] === 'add')).toBe(false)
-  })
-})
-
-test("the heading's Add is words with no fill, under the pointer and with its menu open: no block over the card", async () => {
-  renderCard(listed([{ name: 'This computer', who: 'Ada', own: true }]))
-  const press = await screen.findByRole('button', { name: 'Add an account' })
-  const classes = press.className.split(' ')
-  expect(classes).toContain('data-[popup-open]:bg-transparent')
-  expect(classes.some(name => /^(hover|data-\[popup-open\]):bg-(?!transparent)/.test(name))).toBe(false)
 })

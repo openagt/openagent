@@ -1,6 +1,7 @@
 // `@openagt/sessions/plugin`: what a plugin takes part in a session with (#3194). Types only, so a
 // plugin's module loads nothing of sessions.
-import type { Question, RunAgent, ToldPart } from '@openagt/agent-driver'
+import type { AccountRotation, AgentAccount, AgentLogins, Question, RunAgent, ToldPart } from '@openagt/agent-driver'
+import type { TeamCaller } from '@openagt/team'
 import type { GitBranchesFacts, SessionProject, SessionRepo } from './folder/branches-options.js'
 import type { By } from './by.js'
 import type { LocalSessions } from './engine/host.js'
@@ -22,6 +23,12 @@ export interface SessionPlugin {
      * that names none is on the distribution's first; a second agent of an id is left out.
      */
     agents?: readonly RunAgent[]
+    /**
+     * The accounts beside each coding agent's own login, and which of them takes each turn: account-rotation's
+     * (#2930). The first module that gives them counts. Without one, every session is on its coding agent's own
+     * login, and a teammate's, on a machine shared by a team, is refused: that login is the owners'.
+     */
+    accounts?: SessionAccounts
     /** How this computer's sessions are opened (`sessionsOf`), said by sessions' own module where a demo scripts their processes: the first module that says it counts. */
     open?(plugins: Plugins): LocalSessions
     /**
@@ -59,6 +66,33 @@ export interface SessionPlugin {
      */
     projectCleaned?(project: ProjectRef, plugins: Plugins): void | Promise<void>
   }
+}
+
+/** The accounts a plugin gives sessions beside each coding agent's own login ({@link SessionPlugin}'s `accounts`). */
+export interface SessionAccounts {
+  /**
+   * The accounts of the coding agent's list `list` (`AgentLogins.list`) that sessions for `caller` may take, in the
+   * order they try them, the own login among them where they may take it. Read from the list's file in `env`'s home.
+   */
+  of(list: string, caller: TeamCaller | undefined, env: NodeJS.ProcessEnv): AgentAccount[]
+  /** What picks each turn's account among them, the next free one taking over at a usage limit: handed to a session's driver. */
+  rotation(logins: AgentLogins, option: AccountsOption): AccountRotation
+}
+
+/** Which accounts a session takes, as sessions asks a rotation for them ({@link SessionAccounts.rotation}). */
+export interface AccountsOption {
+  /** The list's file. Default the list's own in the session's environment. */
+  path?: string
+  /** The account to start on, by name: the session's, its profile's or a scheduler's pick. Else the first free one. */
+  prefer?: string
+  /** The accounts this session may use, by name, in the file's order: its profile's few. All of them when unsaid, or when none of these is there any more. */
+  only?: readonly string[]
+  /** On a machine shared by a team, who the session is for: only their accounts and the shared ones are taken. */
+  caller?: TeamCaller
+  /** The clock, for tests. */
+  now?: () => number
+  /** Whether the agent has a login of the person's own here. Default what it keeps in the session's environment (`AgentLogins.ownLoginThere`). */
+  ownLoginThere?: (env: NodeJS.ProcessEnv) => boolean
 }
 
 /** A session already going that has copies of repos, or may be given some. */

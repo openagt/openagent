@@ -5,6 +5,7 @@
 // (`exports["./parts"]`, `packages/ui/src/dashboard/page.ts`). This package's own pages import it by
 // that name too, so they share that copy.
 export { useCodingAgentAccounts, type CodingAgentAccount } from './accounts.js'
+export { ClaudeLogo, CodexLogo } from '../logos.js'
 export { agentLabel, awaitingName } from './agent-label.js'
 export { BoxMenu, useBoxMenu } from './BoxMenu.js'
 export { ComposerControls, type ControlBox } from './ComposerControls.js'
@@ -18,7 +19,11 @@ export { effortLabel } from './effort.js'
 export { readActivity, readAgents, type ActivityItem, type ActivityRead, type ModuleAgent, type ModuleAgentsWanted } from './lists.js'
 export { usePinnedRuns } from './pinned-runs.js'
 export type {
+  UiAccountConnectProps,
+  UiAccountProps,
+  UiAccountsAddProps,
   UiCallProps,
+  UiCardAccount,
   UiChatPartAt,
   UiChatPartProps,
   UiComposerControlProps,

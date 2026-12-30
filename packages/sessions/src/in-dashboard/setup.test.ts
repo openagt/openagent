@@ -8,7 +8,8 @@ import { join } from 'node:path'
 import type { DriverReadiness, RunAgent, RunAgentReadyOptions } from '@openagt/agent-driver'
 import type { Plugins } from '@openagt/plugins'
 import { fakePlugins } from '@openagt/plugins/testing'
-import { accountsPath, addAccount } from '../accounts/accounts.js'
+import { accountsPath } from '../accounts/accounts.js'
+import { addTestAccount as addAccount, testAccounts } from '../accounts/test-logins.js'
 import type { SessionPlugin } from '../plugin.js'
 import { agentState, agentStates, endInstalls, forgetSetup, installAgent, setupWiring } from './setup.js'
 
@@ -87,11 +88,13 @@ test("an agent is asked whether an account was added to its own list: with the C
   try {
     process.env['XDG_CONFIG_HOME'] = dir
     await withSetup([claude], async () => {}, async () => {
-      await agentState(claude)
+      await agentState(claude, testAccounts)
       addAccount('Dani', 'x', accountsPath('claude'))
+      await agentState(claude, testAccounts)
+      // With no plugin giving accounts beside the own login, the one added is none a run uses.
       await agentState(claude)
       addAccount('Dani', 'codex-dani', accountsPath('codex'))
-      assert.deepEqual(asked.map(one => one.addedAccount), [false, true])
+      assert.deepEqual(asked.map(one => one.addedAccount), [false, true, false])
     })
   } finally {
     if (before === undefined) delete process.env['XDG_CONFIG_HOME']

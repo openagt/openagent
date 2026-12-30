@@ -1,6 +1,7 @@
 import { readPersonal } from './config.js'
 import { codingAgent } from '../agents.js'
 import { driverFor } from './runner.js'
+import { sessionAccounts } from '../accounts/given.js'
 import { namesNoWork, startNaming, titleOf, titlePrompt, type NamingSession } from './title.js'
 import type { Driver, ReadyPrompt } from '@openagt/agent-driver'
 import type { PackagePlugins } from '@openagt/plugins'
@@ -62,7 +63,8 @@ export interface NamingSetup {
 /** The setup a run on the coding agent `driver` of `plugins` in `repo` names with: the project's setup parts. */
 export async function namingSetup(plugins: PackagePlugins, repo: string, driver: string): Promise<NamingSetup> {
   const personal = await readPersonal(repo, () => {})
-  return { key: JSON.stringify([driver, personal]), driver: driverFor(await codingAgent(plugins, driver), undefined, personal) }
+  const given = await sessionAccounts(plugins)
+  return { key: JSON.stringify([driver, personal]), driver: driverFor(await codingAgent(plugins, driver), undefined, personal, given ? { given } : {}) }
 }
 
 interface Waiting {

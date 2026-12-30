@@ -1,4 +1,4 @@
-import '../../../../scripts/only-by-test-node.mjs'
+import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { fakePlugins } from '@openagt/plugins/testing'
 import { mkdtemp, readFile, rm, stat } from 'node:fs/promises'
@@ -7,10 +7,11 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import type { AgentAccount, AgentLogins, SignInSaid } from '@openagt/agent-driver'
 import { runAdding, type AddingNow } from './adding.js'
-import { accountsPath, addAccount, markLimited, OWN_NAME, readAccounts, renameAccount } from './accounts.js'
+import { addAccount, renameAccount } from './accounts.js'
+import { accountsPath, markLimited, OWN_NAME, readAccounts } from '@openagt/sessions'
 import { runCli, USAGE } from './cli.js'
 import { testLogins } from './test-logins.js'
-import { loginWiring, type LoginWiring } from './wiring.js'
+import { addingWiring, type AddingWiring } from './wiring.js'
 
 // The command, on coding agents of a test's own (`test-logins.ts`): what each agent does with its
 // logins is its adapter's, tested there.
@@ -32,26 +33,26 @@ async function inDir(body: (env: NodeJS.ProcessEnv, dir: string) => Promise<void
 }
 
 /** The agents of a test: a `claude` and a `codex` list, each as `more` says. */
-const agents = (claude: Partial<AgentLogins> = {}, codex: Partial<AgentLogins> = {}): Pick<LoginWiring, 'logins'> => ({
+const agents = (claude: Partial<AgentLogins> = {}, codex: Partial<AgentLogins> = {}): Pick<AddingWiring, 'logins'> => ({
   logins: () => Promise.resolve([testLogins('claude', claude), testLogins('codex', codex)]),
 })
 
 /** Run a command, with a sign-in `add` starts running here in place of a process of its own, and ended before this answers. */
-async function run(argv: string[], env: NodeJS.ProcessEnv, more: Partial<LoginWiring> = {}, stdin?: string): Promise<Run> {
+async function run(argv: string[], env: NodeJS.ProcessEnv, more: Partial<AddingWiring> = {}, stdin?: string): Promise<Run> {
   const out: string[] = []
   const err: string[] = []
   const signIns: Promise<void>[] = []
-  const wiring: LoginWiring = { ...loginWiring(fakePlugins(), env), ...agents(), isRunning: () => true, ...more }
+  const wiring: AddingWiring = { ...addingWiring(fakePlugins(), env), ...agents(), isRunning: () => true, ...more }
   wiring.startAdding = (list, name) => void signIns.push(wiring.logins().then(all => runAdding(all.find(one => one.list === list)!, name, wiring)))
   const code = await runCli(argv, { stdout: line => out.push(line), stderr: line => err.push(line), env, wiring, ...(stdin !== undefined ? { stdin: () => Promise.resolve(stdin) } : {}) })
   await Promise.all(signIns)
   return { code, out, err }
 }
 
-const adding = async (env: NodeJS.ProcessEnv, list: 'claude' | 'codex' = 'claude', more: Partial<LoginWiring> = {}): Promise<AddingNow> => (JSON.parse((await run(['adding'], env, more)).out[0]!) as Record<string, AddingNow>)[list]!
+const adding = async (env: NodeJS.ProcessEnv, list: 'claude' | 'codex' = 'claude', more: Partial<AddingWiring> = {}): Promise<AddingNow> => (JSON.parse((await run(['adding'], env, more)).out[0]!) as Record<string, AddingNow>)[list]!
 
 /** A computer with no browser: the person signs in on another device. */
-const noBrowser: Partial<LoginWiring> = { headless: () => true }
+const noBrowser: Partial<AddingWiring> = { headless: () => true }
 
 const names = (answer: Run, list?: 'claude' | 'codex'): string[] => {
   const said = JSON.parse(answer.out[0]!) as { name: string }[] | Record<string, { name: string }[]>
@@ -281,7 +282,7 @@ test('with no browser here, adding says the page to open, and the code brought b
     assert.deepEqual(pasted, ['the-code-here'])
     assert.deepEqual(names(await run(['list'], env), 'claude'), ['This computer', 'Dani'])
     assert.match((await run(['add-code', 'claude'], env, noBrowser, 'too-late-code')).err.join('\n'), /No login waits/)
-    await assert.rejects(stat(`${loginWiring(fakePlugins(), env).addingPath('claude')}.code`))
+    await assert.rejects(stat(`${addingWiring(fakePlugins(), env).addingPath('claude')}.code`))
   }))
 
 test('with no browser here, a code is said to be with the agent while it checks it, and to be refused when it does not take it, ready for another', () =>
@@ -337,7 +338,7 @@ test('one sign-in at a time for a list, and a sign-in whose process is gone is n
   inDir(async env => {
     let release!: () => void
     const claude = testLogins('claude', { signIn: () => new Promise(resolve => (release = () => resolve({ ok: true, login: 'y' }))) })
-    const wiring: LoginWiring = { ...loginWiring(fakePlugins(), env), logins: () => Promise.resolve([claude]), isRunning: () => true, startAdding: (_list, name) => void runAdding(claude, name, wiring) }
+    const wiring: AddingWiring = { ...addingWiring(fakePlugins(), env), logins: () => Promise.resolve([claude]), isRunning: () => true, startAdding: (_list, name) => void runAdding(claude, name, wiring) }
     const first: string[] = []
     assert.equal(await runCli(['add', 'claude', 'Dani'], { stdout: line => first.push(line), stderr: () => {}, env, wiring }), 0)
     assert.deepEqual(JSON.parse(first[0]!), { adding: { name: 'Dani' } })
@@ -354,8 +355,8 @@ test('add-cancel stops the sign-in under way and forgets it, keeping nothing', (
     let stopped: number | undefined
     const claude = testLogins('claude', { signIn: (_accounts, { signal }) => new Promise(resolve => signal!.addEventListener('abort', () => resolve({ ok: false, error: 'The login was stopped.' }))) })
     let signIn: Promise<void> | undefined
-    const wiring: LoginWiring = {
-      ...loginWiring(fakePlugins(), env),
+    const wiring: AddingWiring = {
+      ...addingWiring(fakePlugins(), env),
       logins: () => Promise.resolve([claude]),
       isRunning: () => true,
       startAdding: (_list, name) => void (signIn = runAdding(claude, name, wiring, stop.signal)),

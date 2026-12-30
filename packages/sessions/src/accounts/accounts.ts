@@ -1,15 +1,16 @@
 import { readFileSync } from 'node:fs'
 import { configFile, writePrivate, type AgentAccount, type DriverRateWindow } from '@openagt/agent-driver'
-import { inTurnFor, ownsIt, whoseIs, type TeamCaller } from '@openagt/team'
+import type { UsageWindow } from '@openagt/agent-driver'
+import { ownsIt, whoseIs, type TeamCaller } from '@openagt/team'
 
-// The accounts an agent's runs may use, when a person has more than one: their own login, which the
-// agent keeps where it always does, and the ones added beside it. What an added account's login is,
-// and how a turn runs on it, is the agent's own (`RunAgent.accounts`, and its driver): the list,
-// its order, and the next free one taking over at a limit are the same for all. The person's
+// Where each coding agent's accounts are kept: the person's own login, which the agent keeps where it
+// always does, under the name they gave it, with its limits and how full its last run said it was;
+// and the accounts added beside it, which only the plugin that gives sessions its accounts
+// (account-rotation, `SessionAccounts`) adds, orders and takes turns on (#2930). The person's
 // terminal never changes account.
 //
 // One file per list and user, beside OpenAgent's own registry, readable by that user only: it may
-// hold logins. The runner, the scheduler and the dashboard read it, and only through here. A driver knows none of this: it is handed the rotation (`rotation.ts`).
+// hold logins. The runner, the scheduler, the dashboard and that plugin read it, and only through here. A driver knows none of this: it is handed the rotation.
 
 /** How long an account that hit a limit without saying when it frees is left alone. */
 const UNSAID_LIMIT_MS = 5 * 60 * 60_000
@@ -65,47 +66,9 @@ export function nameRefused(name: string, accounts: AgentAccount[]): string | un
   return undefined
 }
 
-/** An added account, last in the order, with who it is when that is known, and whose (`owner`, on a machine shared by a team). Refused when the name is taken or empty. */
-export function addAccount(name: string, login: string, path: string, now: Date = new Date(), accountId?: string, owner?: string): AgentAccount[] {
-  return changeAccounts(accounts => {
-    const refused = nameRefused(name, accounts)
-    if (refused) throw new Error(refused)
-    return [...accounts, { name: name.trim(), login: login.trim(), ...(accountId !== undefined ? { accountId } : {}), added: now.toISOString(), ...(owner !== undefined ? { owner } : {}) }]
-  }, path)
-}
 
-/** The added account named `name` with a new login: signed in to again, it keeps its place and its name. */
-export function replaceLogin(name: string, login: string, path: string): AgentAccount[] {
-  return changeAccounts(
-    accounts =>
-      accounts.map(a =>
-        a.name === name && a.login !== undefined
-          ? { name: a.name, login: login.trim(), ...(a.added !== undefined ? { added: a.added } : {}), ...(a.owner !== undefined ? { owner: a.owner } : {}), ...(a.shared ? { shared: a.shared } : {}) }
-          : a,
-      ),
-    path,
-  )
-}
 
-/** The accounts without the added one named `name`. The person's own cannot be removed: the agent has it. */
-export function removeAccount(name: string, path: string): AgentAccount[] {
-  return changeAccounts(accounts => accounts.filter(a => a.name !== name || a.login === undefined), path)
-}
 
-/**
- * The account named `name` under the name `to` (#2529): an added one, or the person's own, which
- * goes by who the agent knows them as until they give it one. Refused when `to` is empty or another
- * account has it.
- */
-export function renameAccount(name: string, to: string, path: string): AgentAccount[] {
-  const said = to.trim()
-  return changeAccounts(accounts => {
-    if (!accounts.some(a => a.name === name)) throw new Error(`There is no account named ${name}.`)
-    const refused = nameRefused(said, accounts.filter(a => a.name !== name))
-    if (refused) throw new Error(refused)
-    return accounts.map(a => (a.name === name ? { ...a, name: said } : a))
-  }, path)
-}
 
 /** Move a preferred account to the front of a list without changing the others' order. */
 export function preferredFirst<T extends { name: string }>(accounts: T[], prefer: string | undefined): T[] {
@@ -118,29 +81,8 @@ export function isLimited(account: AgentAccount, now: number): boolean {
   return account.limitedUntil !== undefined && account.limitedUntil > now
 }
 
-/**
- * The accounts that have a login: the person's own is on the list whether or not the agent has one,
- * and an added one whose login is gone (`addedThere`) too, and a run on one it does not have dies
- * at once, while the next account is free. With no account that has one the list stays: the run
- * says what is wrong.
- */
-export function withLogin(accounts: AgentAccount[], ownThere: boolean, addedThere: (account: AgentAccount) => boolean = () => true): AgentAccount[] {
-  const there = accounts.filter(a => (a.login === undefined ? ownThere : addedThere(a)))
-  return there.length > 0 ? there : accounts
-}
 
-/** The accounts a project's runs may use, by name, in the file's order; all of them when it names none, or none that is still there. */
-export function usableAccounts(accounts: AgentAccount[], only: readonly string[] | undefined): AgentAccount[] {
-  if (only === undefined) return accounts
-  const kept = accounts.filter(a => only.includes(a.name))
-  return kept.length > 0 ? kept : accounts
-}
 
-/** The account a run uses: `prefer` when it is free, else the first free one in the order. None when every one is at a limit. */
-export function pickAccount(accounts: AgentAccount[], now: number, prefer?: string): AgentAccount | undefined {
-  const preferred = prefer !== undefined ? accounts.find(a => a.name === prefer && !isLimited(a, now)) : undefined
-  return preferred ?? accounts.find(a => !isLimited(a, now))
-}
 
 /**
  * The accounts with `name` kept out until `until`, or for a few hours when the limit said no time;
@@ -187,41 +129,19 @@ export function freesIn(until: number, now: number): string {
   return hours === 0 ? `${rest} min` : rest === 0 ? `${hours} h` : `${hours} h ${rest} min`
 }
 
-/**
- * The accounts as a page shows them: everything but the logins. On a machine shared by a team,
- * only the caller's and the shared ones, in the order their runs try them ({@link accountsFor}),
- * each saying whose it is in words (`of`) and whether the caller may change it (`mine`).
- */
+/** An account as a page shows it: everything but its login. On a machine shared by a team, whose it is in words (`of`), and whether the caller may change it (`mine`). */
 export type ShownAccount = Omit<AgentAccount, 'login'> & { own: boolean; of?: string; mine?: boolean }
 
+/** `accounts` as a page shows them, in their order: the ones `caller`'s sessions may take ({@link accountsOf}). */
 export function shownAccounts(accounts: AgentAccount[], caller?: TeamCaller): ShownAccount[] {
-  return accountsFor(accounts, caller).map(({ login, ...rest }) => ({ ...rest, own: login === undefined, ...(caller ? { of: whoseIs(caller, rest), mine: ownsIt(caller, rest) } : {}) }))
+  return accounts.map(({ login, ...rest }) => ({ ...rest, own: login === undefined, ...(caller ? { of: whoseIs(caller, rest), mine: ownsIt(caller, rest) } : {}) }))
 }
 
-/** The account named `name` shared with the team, or not. Only its owner shares it. */
-export function shareAccount(name: string, shared: boolean, caller: TeamCaller, path: string): AgentAccount[] {
-  return changeAccounts(accounts => {
-    const account = accounts.find(a => a.name === name)
-    if (!account || !ownsIt(caller, account)) throw new Error(`There is no account of yours named ${name}.`)
-    return accounts.map(a => {
-      if (a !== account) return a
-      const { shared: _was, ...rest } = a
-      return shared ? { ...rest, shared: true as const } : rest
-    })
-  }, path)
+/** Whether a reading has room: it says at least one window, and none of them used up and not reset by `now`. A single model's own week (`seven_day_opus`) is left out: the account's other models run on. */
+export function readingHasRoom(windows: readonly UsageWindow[], now: number): boolean {
+  const account = windows.filter(window => !window.window.startsWith('seven_day_'))
+  return account.length > 0 && !account.some(window => window.percentUsed >= 100 && (window.resetsAt === undefined || window.resetsAt > now))
 }
 
-/**
- * The accounts a run started for `caller` may use, in the order it tries them: theirs, then the
- * ones teammates share ({@link inTurnFor}). A teammate's account is taken only when all of
- * the caller's own are at a limit (or past their line, for unattended work). All of them in the
- * file's order, with no caller.
- */
-export function accountsFor(accounts: AgentAccount[], caller: TeamCaller | undefined): AgentAccount[] {
-  return inTurnFor(caller, accounts, account => account)
-}
 
-/** Whether the person added an account to `list` beside the login its agent keeps. */
-export function hasAddedAccount(list: string, env: NodeJS.ProcessEnv = process.env): boolean {
-  return readAccounts(accountsPath(list, env)).some(account => account.login !== undefined)
-}
+

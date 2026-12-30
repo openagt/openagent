@@ -44,6 +44,7 @@
     "clean": "rm -rf dist dist-test"
   },
   "dependencies": {
+    "@openagt/account-rotation": "workspace:*",
     "@openagt/ask": "workspace:*",
     "@openagt/browser": "workspace:*",
     "@openagt/cleanup": "workspace:*",

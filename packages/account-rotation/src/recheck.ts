@@ -1,16 +1,10 @@
-import type { AgentAccount, AgentLogins, UsageWindow } from '@openagt/agent-driver'
-import { isLimited, markFree } from './accounts.js'
+import type { AgentAccount, AgentLogins } from '@openagt/agent-driver'
+import { isLimited, markFree, readingHasRoom } from '@openagt/sessions'
 
 // An account a limit stopped is kept out until the time the limit said it frees. A limit can go
 // before then: the person moves to a bigger plan, or the service lifts it. So before an account is
 // passed over for its limit, its agent is asked how full it is now: a reading taken since the
 // limit, with room in every window, frees it on the list.
-
-/** Whether a reading has room: it says at least one window, and none of them used up and not reset by `now`. A single model's own week (`seven_day_opus`) is left out: the account's other models run on. */
-export function readingHasRoom(windows: readonly UsageWindow[], now: number): boolean {
-  const account = windows.filter(window => !window.window.startsWith('seven_day_'))
-  return account.length > 0 && !account.some(window => window.percentUsed >= 100 && (window.resetsAt === undefined || window.resetsAt > now))
-}
 
 /**
  * Whether `account` is still at its limit, as its agent says now. One whose reading since the

@@ -2,7 +2,9 @@ import type { PackagePlugins } from '@openagt/plugins'
 import type { TeamCaller } from '@openagt/team'
 import type { AgentAccount, AgentLogins } from '@openagt/agent-driver'
 import type { AnyDiaryLine } from '../record.js'
-import { accountsFor, accountsPath, isLimited, readAccounts, withLogin } from '../accounts/accounts.js'
+import { isLimited } from '../accounts/accounts.js'
+import { accountsOf, sessionAccounts } from '../accounts/given.js'
+import type { SessionAccounts } from '../plugin.js'
 import { codingAgent } from '../agents.js'
 import { findRun } from '../record-store.js'
 import { diaryEnd } from './diary-end.js'
@@ -58,11 +60,12 @@ export function hasRoom(account: AgentAccount, now: number): boolean {
 
 /**
  * The account a run stopped at its limit can go on on now: one with room, of the accounts its runs
- * may take. Only where there are two or more: with one, the account that stopped it is the one
- * there is, and it has room once its window resets (the turn that hit it marks the others).
+ * may take ({@link accountsOf}), with a login here. Only where there are two or more: with one, the
+ * account that stopped it is the one there is, and it has room once its window resets (the turn
+ * that hit it marks the others).
  */
-export function accountWithRoom(logins: Pick<AgentLogins, 'list' | 'ownLoginThere' | 'addedLoginThere'>, now: number, caller?: TeamCaller, env: NodeJS.ProcessEnv = process.env): string | undefined {
-  const accounts = withLogin(accountsFor(readAccounts(accountsPath(logins.list, env)), caller), logins.ownLoginThere(env), account => logins.addedLoginThere?.(account, env) !== false)
+export function accountWithRoom(given: SessionAccounts | undefined, logins: Pick<AgentLogins, 'list' | 'ownLoginThere' | 'addedLoginThere'>, now: number, caller?: TeamCaller, env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const accounts = accountsOf(given, logins.list, caller, env).filter(account => (account.login === undefined ? logins.ownLoginThere(env) : logins.addedLoginThere?.(account, env) !== false))
   if (accounts.length < 2) return undefined
   return accounts.find(account => hasRoom(account, now))?.name
 }
@@ -84,6 +87,6 @@ export async function limitStopOf(plugins: PackagePlugins, root: string, id: str
   if (!stop) return undefined
   const now = (deps.now ?? Date.now)()
   const logins = (await codingAgent(plugins, card.driver).catch(() => undefined))?.accounts
-  const roomOn = logins ? accountWithRoom(logins, now, deps.caller, deps.env) : undefined
+  const roomOn = logins ? accountWithRoom(await sessionAccounts(plugins), logins, now, deps.caller, deps.env) : undefined
   return { ...stop, ...(logins ? { agent: logins.service } : {}), ...(roomOn !== undefined ? { roomOn } : {}) }
 }

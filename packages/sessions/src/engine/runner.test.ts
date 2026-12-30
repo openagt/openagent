@@ -7,7 +7,8 @@ import { access, mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { FakeDriver, type FakeDriverSession, isPidAlive, type RunAgent, type AccountRotation, type Driver, type DriverTurn } from '@openagt/agent-driver'
-import { accountsPath, addAccount } from '../accounts/accounts.js'
+import { accountsPath } from '../accounts/accounts.js'
+import { addTestAccount as addAccount, testAccounts } from '../accounts/test-logins.js'
 import { findRun } from '../record-store.js'
 import { CALLER_ENV, callerFromEnv, teamPath, type TeamCaller } from '@openagt/team'
 import { defineModule, settingsIn } from '@openagt/plugins'
@@ -23,7 +24,7 @@ import { removeRepo, testRepo } from './test-repo.js'
 import type { AccountAccess, GitPlugin } from '@openagt/git/plugin'
 import { fakeAccounts, testAgent, testRun } from './run-test-support.js'
 import { NAME_FILE_ENV, TITLE_SYSTEM } from './title.js'
-import type { RunContext, SessionPlugin } from '../plugin.js'
+import type { RunContext, SessionAccounts, SessionPlugin } from '../plugin.js'
 
 // The detached start, with the spawn faked: the process asked for, the id answered. The marker is
 // the run's process's to write: pushing it takes seconds, and the page waits on the id.
@@ -107,16 +108,16 @@ test('run --detach on Codex: the spawned run names Codex, no model unless one is
 test("a run's driver is its coding agent's own, built with the run's id in its environment and this machine's setup parts as they are", () => {
   const personal = { memory: true, connectors: false, skills: false }
   const codex = testAgent('codex', { accounts: 'codex' })
-  driverFor(codex, 'run-1', personal)
+  driverFor(codex, 'run-1', personal, { given: testAccounts })
   assert.equal(codex.built[0]?.env['AGENT_ID'], 'run-1')
   assert.deepEqual(codex.built[0]?.personal, personal)
-  assert.ok(codex.built[0]?.accounts, 'its turns go on its list of accounts')
+  assert.ok(codex.built[0]?.accounts, 'its turns go on its list of accounts, as a plugin gives them')
   // A session that only names a run is for no run's agent.
   driverFor(codex, undefined, personal)
   assert.equal(codex.built[1]?.env['AGENT_ID'], undefined)
-  // An agent with no list of accounts runs on its own login.
+  // An agent with no list of accounts runs on its own login, whatever a plugin gives.
   const own = testAgent('own')
-  driverFor(own, 'run-1', personal)
+  driverFor(own, 'run-1', personal, { given: testAccounts })
   assert.equal(own.built[0]?.accounts, undefined)
 })
 
@@ -139,52 +140,31 @@ test("a run's agent gets none of the picks its process was started with: a dashb
   }
 })
 
-test('a run goes on its accounts, starting on the one whoever started it named, on Claude and on Codex alike', async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'runner-accounts-'))
-  // The person's own login is there, in the environment: without one, a run takes the added accounts.
-  const env = { XDG_CONFIG_HOME: dir, CLAUDE_CODE_OAUTH_TOKEN: 'own', CODEX_API_KEY: 'own' }
-  for (const agent of ['claude', 'codex'] as const) {
-    addAccount('Dani', 'x', accountsPath(agent, env))
-    addAccount('Rom', 'y', accountsPath(agent, env))
-  }
-  /** The account a turn of the driver the agent was built last is run on, in this test's lists. */
-  const takes = async (agent: ReturnType<typeof testAgent>): Promise<string> => {
-    let on = ''
-    const rotation: AccountRotation | undefined = agent.built.at(-1)?.accounts
-    assert.ok(rotation)
-    await rotation.turn(env, {
-      current: {},
-      text: 'go',
-      opts: {},
-      emit: () => {},
-      stopped: () => false,
-      continueFrom: () => {},
-      run: async account => {
-        on = account.name
-        return { turn: { text: '', sessionId: 's' } as DriverTurn, limited: false }
-      },
-    })
-    return on
-  }
+test('a run goes on the accounts a plugin gives, starting on the one whoever started it named, on Claude and on Codex alike', () => {
+  const asked: string[] = []
+  const rotation: AccountRotation = { first: () => undefined, turn: () => Promise.reject(new Error('This test takes no turns.')) }
+  const given: SessionAccounts = { of: () => [], rotation: (logins, option) => (asked.push(`${logins.list} ${option.prefer ?? '-'}`), rotation) }
   const personal = { memory: true, connectors: true, skills: true }
   const codex = testAgent('codex', { accounts: 'codex' })
   const claude = testAgent('claude-code', { accounts: 'claude' })
-  const on = async (agent: ReturnType<typeof testAgent>): Promise<string> => {
-    driverFor(agent, 'run-1', personal)
-    return takes(agent)
-  }
   const before = process.env[ACCOUNT_ENV]
   try {
     delete process.env[ACCOUNT_ENV]
-    assert.equal(await on(codex), 'This computer')
-    assert.equal(await on(claude), 'This computer')
+    driverFor(claude, 'run-1', personal)
+    assert.equal(claude.built.at(-1)?.accounts, undefined, 'no plugin gives accounts: the agent runs on its own login')
+    for (const agent of [codex, claude]) {
+      driverFor(agent, 'run-1', personal, { given })
+      assert.equal(agent.built.at(-1)?.accounts, rotation)
+    }
     process.env[ACCOUNT_ENV] = ' Dani '
-    assert.equal(await on(codex), 'Dani')
-    assert.equal(await on(claude), 'Dani')
+    for (const agent of [codex, claude]) driverFor(agent, 'run-1', personal, { given, first: 'Rom' })
+    driverFor(codex, 'run-1', personal, { given })
+    delete process.env[ACCOUNT_ENV]
+    driverFor(codex, 'run-1', personal, { given, first: 'Rom' })
+    assert.deepEqual(asked, ['codex -', 'claude -', 'codex Dani', 'claude Dani', 'codex Dani', 'codex Rom'], "the account named for the run first, its profile's pick next")
   } finally {
     if (before === undefined) delete process.env[ACCOUNT_ENV]
     else process.env[ACCOUNT_ENV] = before
-    await rm(dir, { recursive: true, force: true })
   }
 })
 
@@ -219,7 +199,7 @@ test('a resumed run continues on the tool its record names, and a Codex run with
       assert.deepEqual((await findRun(repo, first.id))?.caller?.['pluginsWithout'], ['ask'], "the session's picks are on the record")
       assert.equal((await findRun(repo, first.id))?.caller?.['projectSkills'], 'none')
       const asked: string[] = []
-      const second = await resumeProject(repo, { id: first.id, text: 'And the tests?' }, { driverFor: (agent, _id, setup, only) => { asked.push(`${agent.id} ${JSON.stringify(setup)} ${JSON.stringify(only)}`); return codex('Read too.') }, ...through })
+      const second = await resumeProject(repo, { id: first.id, text: 'And the tests?' }, { driverFor: (agent, _id, setup, on) => { asked.push(`${agent.id} ${JSON.stringify(setup)} ${JSON.stringify(on?.only)}`); return codex('Read too.') }, ...through })
       assert.equal(second.status, 'done')
       assert.deepEqual(asked, ['codex {"memory":true,"connectors":true,"skills":true} undefined'], "no config on this machine: the run loads the person's setup, on every Codex account this computer has: the profile names only Claude accounts")
       assert.deepEqual(accounts.workedAs, ['octo-one', 'octo-one'], 'the resume goes on as the account the record names, not whatever the computer\'s pick is by then')
@@ -257,7 +237,7 @@ test("on a machine shared by a team, a continued session has its person's role a
     for (const now of [owner, member]) {
       await teamIs(now.owner)
       let driven: TeamCaller | undefined
-      await resumeProject(repo, { id: first.id, text: 'Go on.' }, { driverFor: (_agent, _id, _setup, _only, caller) => ((driven = caller), codex()), ...through })
+      await resumeProject(repo, { id: first.id, text: 'Go on.' }, { driverFor: (_agent, _id, _setup, on) => ((driven = on?.caller), codex()), ...through })
       assert.deepEqual([driven, callerFromEnv(), seen.at(-1), runnerMark((await findRun(repo, first.id))!)?.startedFor], [now, now, now, now])
     }
   } finally {
@@ -361,12 +341,14 @@ test("ready to run: what the run's coding agent says, asked with this machine's 
     const loggedOut = { problems: ['`claude` is logged out: run `claude auth login`'], warnings: [] }
     const claude = testAgent('claude-code', { accounts: 'claude', ready: asked => (asked.addedAccount ? { problems: [], warnings: [], ownLoggedOut: true } : loggedOut) })
     const codex = testAgent('codex', { accounts: 'codex' })
-    const plugins = fakePlugins<SessionPlugin>({ sessions: { agents: [claude, codex] } })
+    const plugins = fakePlugins<SessionPlugin>({ sessions: { agents: [claude, codex], accounts: testAccounts } })
     assert.deepEqual(await readyToRun(plugins, repo, 'claude-code'), loggedOut)
     addAccount('Dani', 'sk-ant-oat01-dani', accountsPath('claude'))
     assert.deepEqual(await readyToRun(plugins, repo, 'claude-code'), { problems: [], warnings: [], ownLoggedOut: true })
+    const without = fakePlugins<SessionPlugin>({ sessions: { agents: [claude, codex] } })
+    assert.deepEqual(await readyToRun(without, repo, 'claude-code'), loggedOut, 'no plugin gives accounts beside the own login: the added one goes unused')
     await readyToRun(plugins, repo, 'codex')
-    assert.deepEqual(claude.asked.map(asked => asked.addedAccount), [false, true])
+    assert.deepEqual(claude.asked.map(asked => asked.addedAccount), [false, true, false])
     assert.deepEqual(codex.asked.map(asked => asked.addedAccount), [false], "each agent's own list: a Claude account is none of Codex's")
     assert.deepEqual(claude.asked[0]?.personal, { memory: true, connectors: true, skills: true }, "no config on this machine: the person's own setup")
     await mkdir(join(repo, '.agent-runner'), { recursive: true })

@@ -2,6 +2,7 @@ import type { DriverModel, PersonalSetup, RunAgent } from '@openagt/agent-driver
 import { readPersonal } from './engine/config.js'
 import { inForce, type AgentDefaults, type InForce } from './in-force.js'
 import { agentModels } from './models.js'
+import type { SessionAccounts } from './plugin.js'
 
 // What a coding agent runs where nothing is picked, asked of the agent, and what a start is on by it.
 
@@ -10,9 +11,9 @@ function listed(models: readonly DriverModel[], id: string): DriverModel | undef
   return models.find(model => model.id === id) ?? models.find(model => model.resolvedId === id)
 }
 
-/** What `agent` runs where nothing is picked, in the project in `cwd` or in none. */
-export async function agentDefaults(agent: RunAgent, opts: { cwd?: string; personal: PersonalSetup }): Promise<AgentDefaults> {
-  const [models, saved] = await Promise.all([agentModels(agent).catch((): DriverModel[] => []), agent.saved?.(opts).catch(() => undefined)])
+/** What `agent` runs where nothing is picked, in the project in `cwd` or in none; its models as the account a session takes first offers them, among those `given` gives sessions beside its own login. */
+export async function agentDefaults(agent: RunAgent, { given, ...opts }: { cwd?: string; personal: PersonalSetup; given?: SessionAccounts | undefined }): Promise<AgentDefaults> {
+  const [models, saved] = await Promise.all([agentModels(agent, given ? { given } : {}).catch((): DriverModel[] => []), agent.saved?.(opts).catch(() => undefined)])
   // A model its settings name that it does not list is still the one its run is given.
   const named = saved?.model !== undefined ? (listed(models, saved.model)?.id ?? saved.model) : undefined
   const model = named ?? (models.find(one => one.recommended) ?? models[0])?.id
@@ -34,14 +35,14 @@ const DEFAULTS_MS = 8_000
  * agent runs where nothing is picked ({@link agentDefaults}). An agent that cannot say within
  * `waitMs` runs on whatever it takes by itself: `picked` as it is.
  */
-export async function startsOn(agent: RunAgent, picked: InForce, dir: string, waitMs = DEFAULTS_MS): Promise<InForce> {
+export async function startsOn(agent: RunAgent, picked: InForce, dir: string, given?: SessionAccounts, waitMs = DEFAULTS_MS): Promise<InForce> {
   if (picked.model !== undefined && picked.effort !== undefined) return picked
   let timer: NodeJS.Timeout | undefined
   const late = new Promise<undefined>(resolve => {
     timer = setTimeout(() => resolve(undefined), waitMs)
     timer.unref()
   })
-  const defaults = await Promise.race([readPersonal(dir, () => {}).then(personal => agentDefaults(agent, { cwd: dir, personal })), late]).catch(() => undefined)
+  const defaults = await Promise.race([readPersonal(dir, () => {}).then(personal => agentDefaults(agent, { cwd: dir, personal, given })), late]).catch(() => undefined)
   clearTimeout(timer)
   return defaults ? inForce(picked, defaults) : picked
 }

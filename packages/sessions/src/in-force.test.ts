@@ -57,7 +57,7 @@ test("a start is on what is picked, and for the rest on what the agent runs by i
     assert.deepEqual(await startsOn(unasked, { model: 'fable', effort: 'low' }, dir), { model: 'fable', effort: 'low' })
     // Slower than the wait, and pending on a timer of its own: the wait's timer keeps no process alive.
     const slow = agent(() => new Promise<DriverModel[]>(resolve => setTimeout(() => resolve(MODELS), 500)))
-    assert.deepEqual(await startsOn(slow, { effort: 'low' }, dir, 20), { effort: 'low' })
+    assert.deepEqual(await startsOn(slow, { effort: 'low' }, dir, undefined, 20), { effort: 'low' })
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

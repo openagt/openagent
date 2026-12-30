@@ -13,7 +13,7 @@ const require = createRequire(import.meta.url)
 /** The programs OpenAgent ships, each as it is typed with `--help`: the package's bin, its first unless named, and what follows its name. */
 const PROGRAMS: [pkg: string, args: string[], bin?: string][] = [
   ['@openagt/sessions', [], 'agent-runner'],
-  ['@openagt/sessions', [], 'account-rotation'],
+  ['@openagt/account-rotation', []],
   ['@openagt/git-branches', []],
   ['@openagt/browser', []],
   ['@openagt/discord', []],

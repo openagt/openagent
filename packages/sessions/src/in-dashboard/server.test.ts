@@ -17,9 +17,8 @@ test('the server part reads with reads and changes with acts', () => {
     setNaming: 'act',
     list: 'read',
     usage: 'read',
-    adding: 'read',
-    changeAccounts: 'act',
     recheck: 'act',
+    logOutOwn: 'act',
     states: 'read',
     install: 'act',
     updates: 'read',
@@ -56,10 +55,6 @@ test('the server part reads with reads and changes with acts', () => {
     stopTask: 'act',
     remove: 'act',
   })
-})
-
-test("a change of the accounts is one a press makes: the sign-in's own process is none, nor is a read", async () => {
-  for (const args of [['add-worker', 'claude', 'work'], ['list'], []]) await assert.rejects(server.changeAccounts(computerRpcHost(), { args }), /^Error: No such change of the accounts\.$/)
 })
 
 test('naming is a switch', async () => {

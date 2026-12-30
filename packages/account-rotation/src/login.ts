@@ -1,26 +1,11 @@
 import { callerFromEnv } from '@openagt/team'
-import { addAccount, nameRefused, OWN_NAME, readAccounts, removeAccount, replaceLogin } from './accounts.js'
-import type { LoginWiring } from './wiring.js'
+import { nameRefused, OWN_NAME, readAccounts, type LoginWiring } from '@openagt/sessions'
 import type { AgentAccount, AgentLogins, SignInSaid } from '@openagt/agent-driver'
+import { addAccount, removeAccount, replaceLogin } from './accounts.js'
 
 // Adding an account and taking one off: a name first, then the person signs in to the account being
 // added. How is the agent's own (`RunAgent.accounts`): Claude Code makes a login that lasts a year;
 // Codex keeps the account's login in a folder of its own, where it renews it.
-
-/**
- * Log the person's own login out, with the agent's own logout: their terminal is logged out with it.
- * Why not, when it did not go through.
- */
-export async function logOut(logins: AgentLogins, wiring: LoginWiring): Promise<string | undefined> {
-  const given = logins.envLogins.find(name => wiring.env[name])
-  if (given !== undefined) return `This login comes from ${given} in the environment: take it out of there to log out.`
-  try {
-    await logins.logOut(wiring.env)
-  } catch (err) {
-    return `The logout did not go through: ${err instanceof Error ? err.message : String(err)}`
-  }
-  return undefined
-}
 
 /** An added account whose login is gone from this computer, by its name: signing in under that name signs in to it again. */
 export function signedOutAdded(logins: AgentLogins, name: string, wiring: LoginWiring): AgentAccount | undefined {

@@ -2,7 +2,7 @@ import { act, openFolder, read, type OpenResult, type OpenTarget, type RpcComput
 import { buildActivity, type ActivityRead } from './activity.js'
 import { atWorkHere, type ActiveAgent } from './at-work.js'
 import { agentsHere, type ModuleAgent, type ModuleAgentsWanted } from './module-agents.js'
-import { callerEnv } from '@openagt/team'
+import { callerEnv, ownsIt, whoseIs } from '@openagt/team'
 import { sessionsHome } from '@openagt/local-data'
 import { projectSessions, sessionsOf } from '../engine/sessions-of.js'
 import { metaOf, type AgentMeta } from '../rows/row.js'
@@ -10,9 +10,11 @@ import { sessionRow } from '../rows/rows.js'
 import { NAME_RUNS } from '../name-runs.js'
 import { defaultFirst } from '../profile-agent.js'
 import { codingAgents } from '../agents.js'
+import { sessionAccounts } from '../accounts/given.js'
 import { modelsAccountOf, modelsOf, type AgentModels, type ModelsAccount } from '../models.js'
-import { accountRotation } from '../accounts/answer.js'
-import { addingAll, listing } from '../accounts/reads.js'
+import { readAccounts } from '../accounts/accounts.js'
+import { logOut } from '../accounts/logout.js'
+import { listed as listedOf, listing, type ListedAccount } from '../accounts/reads.js'
 import { takeReading, usageNow } from '../accounts/usage.js'
 import { loginWiring } from '../accounts/wiring.js'
 import { readPersonal } from '../engine/config.js'
@@ -72,10 +74,11 @@ export interface AgentOffered {
  * account a session takes first, and that account (#2523): for `driver`, the one picked for the
  * session, `account`; on a machine shared by a team, one of the caller's.
  */
-export const agents = read(async (host: RpcComputerHost, input: { driver?: string; account?: string }): Promise<AgentOffered[]> =>
-  Promise.all(
+export const agents = read(async (host: RpcComputerHost, input: { driver?: string; account?: string }): Promise<AgentOffered[]> => {
+  const given = await sessionAccounts(host.plugins)
+  return Promise.all(
     (await codingAgents(host.plugins)).map(async agent => {
-      const on = { ...(host.caller ? { caller: host.caller } : {}), ...(agent.id === input?.driver && typeof input.account === 'string' ? { account: input.account } : {}) }
+      const on = { ...(host.caller ? { caller: host.caller } : {}), ...(agent.id === input?.driver && typeof input.account === 'string' ? { account: input.account } : {}), ...(given ? { given } : {}) }
       const [models, account] = await Promise.all([modelsOf(agent, on), agent.accounts ? modelsAccountOf(agent.accounts, on) : undefined])
       return {
         id: agent.id,
@@ -87,8 +90,8 @@ export const agents = read(async (host: RpcComputerHost, input: { driver?: strin
         ...(account ? { account } : {}),
       }
     }),
-  ),
-)
+  )
+})
 
 /**
  * What each coding agent runs where nothing is picked, by its id, in the project `projectId` or in
@@ -98,7 +101,8 @@ export const defaults = read(async (host: RpcComputerHost, input: { projectId?: 
   const project = typeof input?.projectId === 'string' ? (await host.projects()).find(one => one.id === input.projectId) : undefined
   const cwd = project?.dir ?? sessionsHome()
   const personal = await readPersonal(cwd, () => {})
-  return Object.fromEntries(await Promise.all((await codingAgents(host.plugins)).map(async agent => [agent.id, await agentDefaults(agent, { cwd, personal })] as const)))
+  const given = await sessionAccounts(host.plugins)
+  return Object.fromEntries(await Promise.all((await codingAgents(host.plugins)).map(async agent => [agent.id, await agentDefaults(agent, { cwd, personal, given })] as const)))
 })
 
 /** Whether each run started on this computer is named by a small model: `naming`. */
@@ -134,19 +138,20 @@ function wiringFor(host: RpcComputerHost) {
   return loginWiring(host.plugins, envFor(host))
 }
 
-/** The commands of `account-rotation` that a press on the accounts card runs. */
-const ACCOUNT_CHANGES = new Set(['add', 'add-code', 'add-cancel', 'remove', 'logout', 'rename', 'share'])
-
-/** Change the accounts as `account-rotation` does, such as `['rename', 'claude', 'work', 'home']`; `code` is the sign-in's, which `add-code` hands over: `changeAccounts`. */
-export const changeAccounts = act(async (host: RpcComputerHost, input: { args: string[]; code?: string }): Promise<unknown> => {
-  if (!Array.isArray(input?.args) || !input.args.every(arg => typeof arg === 'string') || !ACCOUNT_CHANGES.has(input.args[0] ?? '')) throw new Error('No such change of the accounts.')
-  const answer = await accountRotation(input.args, { plugins: { ...host.plugins, settings: host.settings }, env: envFor(host), ...(typeof input.code === 'string' ? { input: input.code } : {}) })
-  if (!answer.ok) throw new Error(answer.error)
-  return answer.output
+/**
+ * Log the person's own login of the list `list` out, with its agent's own logout, their terminal too. On a
+ * machine shared by a team, only an owner: the login is theirs. Answers with the list as `list` says it: `logOutOwn`.
+ */
+export const logOutOwn = act(async (host: RpcComputerHost, input: { list: string }): Promise<ListedAccount[]> => {
+  const wiring = wiringFor(host)
+  const logins = (await wiring.logins()).find(one => one.list === input?.list)
+  if (!logins) throw new Error('No such list of accounts.')
+  const own = readAccounts(wiring.path(logins.list)).find(account => account.login === undefined)
+  if (own && !ownsIt(host.caller, own)) throw new Error(`That ${logins.list} login is ${host.caller ? whoseIs(host.caller, own) : 'someone else’s'}: only they log it out.`)
+  const failed = await logOut(logins, wiring)
+  if (failed !== undefined) throw new Error(failed)
+  return listedOf(logins, wiring)
 })
-
-/** How adding stands for each list, where to sign in and why the last one did not go through: `adding`. */
-export const adding = read((host: RpcComputerHost, _input: object) => addingAll(loginWiring(host.plugins)))
 
 /** Whether each coding agent can run here, and what a press does about what is missing: `states`. */
 export const states = read((host: RpcComputerHost, _input: object): Promise<AgentState[]> => agentStates(host.plugins))

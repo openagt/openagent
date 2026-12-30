@@ -1,5 +1,4 @@
-import { accountsFor, isLimited, markFree, markLimited, readAccounts } from './accounts.js'
-import { readingHasRoom } from './recheck.js'
+import { isLimited, markFree, markLimited, readingHasRoom } from './accounts.js'
 import { callerFromEnv } from '@openagt/team'
 import type { PackagePlugins } from '@openagt/plugins'
 import { codingAgents } from '../agents.js'
@@ -59,13 +58,13 @@ export async function readAccountUsage(plugins: PackagePlugins, agent: string, a
 
 /**
  * How full each account of each list is, in the order runs try them: on a machine shared by a team,
- * the caller's and the shared ones. `recheck`: the person asked to check the limits again, so an
+ * the ones the caller's sessions may take. `recheck`: the person asked to check the limits again, so an
  * account a limit keeps out is read anew, no reading kept from before answering for it.
  */
 export async function readUsage(wiring: LoginWiring, recheck = false): Promise<Record<string, AccountUsage[]>> {
   const all = await wiring.logins()
   const caller = callerFromEnv(wiring.env)
-  const read = await Promise.all(all.map(logins => Promise.all(accountsFor(readAccounts(wiring.path(logins.list)), caller).map(account => accountUsage(logins, account, wiring, recheck)))))
+  const read = await Promise.all(all.map(async logins => Promise.all((await wiring.accounts(logins.list, caller)).map(account => accountUsage(logins, account, wiring, recheck)))))
   return Object.fromEntries(all.map((logins, at) => [logins.list, read[at]!]))
 }
 
@@ -122,9 +121,11 @@ async function recordedUsage(wiring: LoginWiring): Promise<Record<string, Accoun
   const caller = callerFromEnv(wiring.env)
   const now = wiring.now()
   return Object.fromEntries(
-    all.map(logins => [
-      logins.list,
-      accountsFor(readAccounts(wiring.path(logins.list)), caller).map((account): AccountUsage => ({ name: account.name, windows: shown(account.windows ?? [], now), ...(account.windowsAt !== undefined ? { at: account.windowsAt } : {}), unread: true })),
-    ]),
+    await Promise.all(
+      all.map(async logins => [
+        logins.list,
+        (await wiring.accounts(logins.list, caller)).map((account): AccountUsage => ({ name: account.name, windows: shown(account.windows ?? [], now), ...(account.windowsAt !== undefined ? { at: account.windowsAt } : {}), unread: true })),
+      ]),
+    ),
   )
 }

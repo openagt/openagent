@@ -1,6 +1,6 @@
 {
   "name": "@openagt/sessions",
-  "description": "OpenAgent's sessions: a coding agent run from start to end in its own checkout, steered, stopped and resumed; this computer as their host, which deletes them too; the sessions' records; and the coding agents' accounts, the next free one taking over at a usage limit, with the skill that tells an agent how to add and list those. And their part of the dashboard: the pages of a session, its log as it is written, the box that starts one, what is at work, and the agents with their accounts, limits and updates. The agents are run by @openagt/agent-driver.",
+  "description": "OpenAgent's sessions: a coding agent run from start to end in its own checkout, steered, stopped and resumed; this computer as their host, which deletes them too; the sessions' records; and the coding agents' accounts: each agent's own login, and the others a plugin gives sessions beside it (@openagt/account-rotation). And their part of the dashboard: the pages of a session, its log as it is written, the box that starts one, what is at work, and the agents with their accounts, limits and updates. The agents are run by @openagt/agent-driver.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -13,13 +13,10 @@
   },
   "files": [
     "dist",
-    "bin/agent-runner",
-    "bin/account-rotation",
-    "SKILL.md"
+    "bin/agent-runner"
   ],
   "bin": {
-    "agent-runner": "bin/agent-runner",
-    "account-rotation": "bin/account-rotation"
+    "agent-runner": "bin/agent-runner"
   },
   "exports": {
     ".": {
@@ -50,7 +47,6 @@
       "types": "./dist/folder/index.d.ts",
       "default": "./dist/folder/index.js"
     },
-    "./SKILL.md": "./SKILL.md",
     "./package.json": "./package.json",
     "./browser": {
       "types": "./dist/browser.d.ts",

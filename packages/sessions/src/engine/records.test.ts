@@ -2,9 +2,10 @@ import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { findRun, listRuns, readDiary } from '../record-store.js'
-import { lasting, markerCard, recordRun, runnerMark, withdrawMarker, writeMarker } from './records.js'
+import { forReaders, lasting, markOptions, markerCard, recordRun, runnerMark, withdrawMarker, writeMarker } from './records.js'
 import { removeRepo, testRepo } from './test-repo.js'
 import type { RunOptions } from '../run-options.js'
+import type { TeamCaller } from '@openagt/team'
 
 // The marker is the logs skill's record: written before the agent exists,
 // read by every process, written again at the end over the same file.
@@ -94,4 +95,21 @@ test("a session's pick of the installed skills lasts on the mark, and its reader
 test('the projects a session may bring in last on the mark, each a name and a folder; anything else there is dropped', () => {
   assert.deepEqual(lasting({ projects: [{ name: 'shop', dir: '/w/shop' }, { name: 'blog' }, 'x'] }), { projects: [{ name: 'shop', dir: '/w/shop' }] })
   assert.deepEqual(lasting({ projects: [] }), {})
+})
+
+const SULEIMAN: TeamCaller = { login: 'suleimansh', owner: false, owners: ['nitedani'] }
+
+test('a run keeps whom it was started for on its record, and hands it to every step', () => {
+  const mark = lasting({ startedFor: SULEIMAN, profile: 'default' })
+  assert.deepEqual(mark.startedFor, SULEIMAN)
+  assert.deepEqual(markOptions(mark).caller, SULEIMAN)
+  assert.deepEqual(forReaders(mark).startedFor, SULEIMAN)
+  // A mark that says something else there keeps nothing of it.
+  assert.equal(lasting({ startedFor: { login: 'x' } }).startedFor, undefined)
+})
+
+test('a run started for a call on the git host tells the github step which thread called it, beside the account the call named: that account is the call\'s, not a pick', () => {
+  const url = 'https://github.com/o/r/issues/2671'
+  assert.deepEqual(markOptions(lasting({ startedFor: SULEIMAN, for: url, gitAccount: 'brillout-agent' })).github, { account: 'brillout-agent', calledOn: url })
+  assert.deepEqual(markOptions(lasting({ gitAccount: 'brillout-agent' })).github, { account: 'brillout-agent' })
 })
