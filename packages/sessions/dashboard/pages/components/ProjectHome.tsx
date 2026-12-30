@@ -64,7 +64,7 @@ export function ProjectHome({
           onPickProject={onPickProject}
         />
         {/* What the project needs, 12 under the box's row (the form keeps 16 under itself), on the box's edges, also while its menu is open and the box is wider; with nothing to say, no room is kept. */}
-        <div data-testid="home-notices" className="mx-auto -mt-1 flex w-full max-w-3xl flex-col gap-2 px-4 pb-4 transition-[max-width] duration-240 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none peer-has-[[data-session-setup][data-popup-open]]/form:max-w-[57rem] empty:hidden">
+        <div data-testid="home-notices" className="mx-auto -mt-1 flex w-full max-w-3xl flex-col gap-2 px-4 pb-4 transition-[max-width] duration-180 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none peer-has-[[data-session-setup][data-popup-open]]/form:max-w-[57rem] empty:hidden">
           {/* What holds back the agents started on the project first, then what a press fixes. */}
           <ProjectErrorLines errors={errors} />
           <ProjectItemsLine projectId={projectId} />

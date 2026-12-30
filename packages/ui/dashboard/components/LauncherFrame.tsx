@@ -40,7 +40,7 @@ export function LauncherFrame({ question, children }: { question?: string; child
     <div className="scrollbar-thin scrollbar-gutter-stable flex min-h-0 flex-1 flex-col overflow-y-auto">
       <div data-testid="home-middle" className={cn('flex shrink-0 flex-col', isMobile ? 'flex-1' : 'my-auto pt-6 pb-[14vh]')}>
         <div ref={rest} className="flex flex-1 flex-col">
-          <div ref={group} style={down === 0 ? undefined : { transform: `translateY(${down}px)` }} className="flex flex-1 flex-col transition-transform duration-240 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none">
+          <div ref={group} style={down === 0 ? undefined : { transform: `translateY(${down}px)` }} className="flex flex-1 flex-col transition-transform duration-180 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none">
             {/* The question's room, a line of it, is kept while it is not known yet, so the box does not step down under it. 24 over the box, 8 of them the form's own. */}
             <div className={cn('relative mx-auto flex w-full max-w-3xl flex-col justify-center px-4', isMobile ? 'min-h-7 flex-1 py-4' : 'mb-4 min-h-8')}>
               {/* The scale's largest steps: a page's title from 768px up, a title on a phone. */}
