@@ -1,35 +1,11 @@
 import { Plus, UserRound } from 'lucide-react'
 import { QuotaDot, Segmented, inPlace, quotaLeft } from '@openagt/ui/module'
 import { SetupRow, useBoxMenu } from '@openagt/sessions/parts'
-import { accountUse, longest, runAccounts, takenAccount, type AccountRow, type AccountsView, type AccountWindow } from './accounts.js'
+import { accountUse, longest, runAccounts, takenAccount, timeUntil, type AccountRow, type AccountsView } from './accounts.js'
 
 // The accounts of a coding agent, in the Account row of the menu under the message box and of a
-// profile's editor: which one a session starts on, and how full each is. The usage card draws each one's week (`Usage`);
-// adding and removing them is the accounts card's.
-
-/** How long until `until`: "12 min", "2 h 10 min", and from a day on, in days: "2 days". */
-export function timeUntil(until: number, now: number): string {
-  const minutes = Math.max(1, Math.ceil((until - now) / 60_000))
-  const hours = Math.floor(minutes / 60)
-  const rest = minutes % 60
-  if (hours >= 24) {
-    const days = Math.round(hours / 24)
-    return days === 1 ? '1 day' : `${days} days`
-  }
-  return hours === 0 ? `${rest} min` : rest === 0 ? `${hours} h` : `${hours} h ${rest} min`
-}
-
-/**
- * A used up window, as a limit is said: when it resets, the one that frees last where several are
- * full (#2535). The longest window, the one a bar or a ring shows, is "used up, resets in 3 days"; a
- * shorter one says its name: "5 h used up, resets in 2 h". Shortest first, as an account's are.
- */
-export function fullWords(windows: readonly AccountWindow[], now: number): string | undefined {
-  const full = windows.filter(window => window.percent >= 100 && window.resetsAt !== undefined && window.resetsAt > now)
-  const last = full.reduce<(typeof full)[number] | undefined>((latest, window) => (latest === undefined || window.resetsAt! > latest.resetsAt! ? window : latest), undefined)
-  if (last === undefined) return undefined
-  return `${last === windows[windows.length - 1] ? 'used up' : `${last.label} used up`}, resets in ${timeUntil(last.resetsAt!, now)}`
-}
+// profile's editor: which one a session starts on, and how full each is.
+// Adding and removing them is the accounts card's.
 
 /** What a window is a limit of, in words; another is said by its own name ("5 h limit"). */
 const LIMITS: Record<string, string> = { week: 'weekly limit', month: 'monthly limit' }

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { computerRpcClient, useAskOn, usePolled, type ModuleHost } from '@openagt/ui/module'
+import type { ComputerRpcClient } from '@openagt/ui/rpc'
 import type { AgentDriverOptions } from '../src/run-options.js'
 import type { AgentDefaults } from '../src/in-force.js'
 import type { AgentOffered, AgentState } from '../src/in-dashboard/server.js'
@@ -8,8 +9,10 @@ import type { AgentOffered, AgentState } from '../src/in-dashboard/server.js'
 // computer's (the coding agents, their accounts), so it is called in
 // no project. And the reads more than one piece shares, kept for the page's life under one name each.
 
+type Server = typeof import('../src/in-dashboard/server.js')
+
 /** The server part, for the host the piece is drawn with. */
-export const server = (host: Pick<ModuleHost, 'callComputer'>) => computerRpcClient<typeof import('../src/in-dashboard/server.js')>(host)
+export const server = (host: Pick<ModuleHost, 'callComputer'>): ComputerRpcClient<Server> => computerRpcClient<Server>(host)
 
 /** How often what an agent needs to run here is asked again: often while an install runs, less while one is missing. */
 const BUSY_MS = 2_000

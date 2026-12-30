@@ -50,7 +50,7 @@ test('a card of the Overview is dropped from anywhere on the page, and the page 
     // Until the person arranges them, the cards stand by how soon and how often one is looked at (`CARD_ORDER`).
     assert.deepEqual(
       before.map(id => id.slice(id.indexOf('/') + 1)),
-      ['start', 'ui-card-waiting/waiting', 'discover/tips', 'sessions/working', 'sessions/left-running', 'tickets/queue', 'tickets/hot', 'scheduled-agents/scheduler', 'sessions/usage', 'logs/members', 'projects/project-info', 'sessions/accounts'],
+      ['start', 'ui-card-waiting/waiting', 'discover/tips', 'sessions/working', 'sessions/left-running', 'tickets/queue', 'tickets/hot', 'scheduled-agents/scheduler', 'sessions/accounts', 'logs/members', 'projects/project-info'],
     )
 
     const rest = await firstTop(page)
@@ -111,14 +111,14 @@ test('Add cards previews the cards off the page and puts several back in one go;
       await page.keyboard.press('Escape')
     }
     // The prompt box takes the keyboard wherever it is drawn anew, but not from the dialog, nor from the press under the cards.
-    await takeOff(['Prompt box', 'Discover', 'Usage'])
+    await takeOff(['Prompt box', 'Discover', 'Coding agent accounts'])
     assert.equal((await ids(page)).length, all.length - 3)
 
     await reset.scrollIntoViewIfNeeded()
     const before = await stands()
     await add.click()
     const presses = page.locator('[data-overlay="dialog"] [data-add]')
-    for (const left of [['Prompt box', 'Discover', 'Usage'], ['Discover', 'Usage'], ['Usage']]) {
+    for (const left of [['Prompt box', 'Discover', 'Coding agent accounts'], ['Discover', 'Coding agent accounts'], ['Coding agent accounts']]) {
       assert.deepEqual(await presses.evaluateAll(all => all.map(one => one.getAttribute('aria-label'))), left.map(name => `Add ${name}`))
       await page.waitForFunction(`document.activeElement.ariaLabel === 'Add ${left[0]}'`)
       await presses.first().click()
@@ -128,7 +128,7 @@ test('Add cards previews the cards off the page and puts several back in one go;
     assert.deepEqual(await ids(page), all)
     assert.ok(Math.abs((await stands()) - before) <= 1, 'the presses keep their place as the cards come back above them')
 
-    await takeOff(['Prompt box', 'Discover', 'Usage'])
+    await takeOff(['Prompt box', 'Discover', 'Coding agent accounts'])
     await reset.scrollIntoViewIfNeeded()
     const resting = await stands()
     await reset.click()

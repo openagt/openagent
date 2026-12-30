@@ -5,8 +5,8 @@ import { ClaudeLogo, CodexLogo } from './logos.js'
 import { server, useAgentStates } from './reads.js'
 import { InstallAgent } from './setup.js'
 import { useReadingAgain } from './reading-again.js'
-import { fullWords, timeUntil } from './AgentAccounts.js'
-import { accountWindows } from './accounts.js'
+import { accountWindows, fullWords, keptOutWords } from './accounts.js'
+import { paceWords } from './pace.js'
 
 // The accounts each coding agent's runs try, in order: how full each one is, whether it is at a
 // limit, adding one: the command's own sign-in, which goes on by itself while the card follows it,
@@ -187,7 +187,7 @@ function Fact({ name, children }: { name: string; children: ReactNode }) {
 /**
  * Everything known of an account, under its row as it opens (#2529): who its login is at the
  * agent's service and its plan, where it comes from, whose it is on a team, how full each of its
- * windows is and when each resets, when that was read, a limit and when it was hit, and its place
+ * windows is, how its week is going (#3356) and when each resets, when that was read, a limit and when it was hit, and its place
  * in the order runs try them.
  */
 function AccountFacts({ agent, account, reads, reading, now, place, inUse, next }: { agent: (typeof AGENTS)[number]; account: Account; reads: Usage | undefined; /** How full the accounts are is still being read. */ reading: boolean; now: number; place: { at: number; of: number }; inUse: boolean; next: boolean }) {
@@ -210,7 +210,9 @@ function AccountFacts({ agent, account, reads, reading, now, place, inUse, next 
           windows.map(window => (
             <span key={window.window} className="block">
               {`${quotaLeft(window.percentUsed)}% left ${WINDOWS[window.window]?.said ?? window.window}`}
-              {window.resetsAt !== undefined && window.resetsAt > now && <span className="text-muted-foreground">{`, resets ${moment(window.resetsAt, now)}`}</span>}
+              {window.resetsAt !== undefined && window.resetsAt > now && (
+                <span className="text-muted-foreground">{`${window.window === 'seven_day' ? `, ${paceWords(window.percentUsed, window.resetsAt, now)}` : ''}, resets ${moment(window.resetsAt, now)}`}</span>
+              )}
             </span>
           ))
         )}
@@ -548,7 +550,7 @@ function AccountRow({
               <span className="min-w-0 truncate font-medium">{shown}</span>
               {inUse && <span className="shrink-0 text-xs text-success">in use</span>}
             </span>
-            <span className={cn('mt-1 block truncate text-xs', limited || out || full !== undefined ? 'text-warning' : 'text-muted-foreground')}>{out ? 'signed out: sign in again' : limited ? `${account.refused !== undefined ? 'refused, tried again' : 'limited, resets'} in ${timeUntil(account.limitedUntil!, now)}` : (full ?? source(account))}</span>
+            <span className={cn('mt-1 block truncate text-xs', limited || out || full !== undefined ? 'text-warning' : 'text-muted-foreground')}>{out ? 'signed out: sign in again' : limited ? keptOutWords({ limitedUntil: account.limitedUntil!, refused: account.refused }, now) : (full ?? source(account))}</span>
           </span>
           <MoreHorizontal className="size-4 shrink-0 self-center text-muted-foreground" aria-hidden />
           {reading ? (

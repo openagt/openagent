@@ -2,7 +2,8 @@ import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import type { UsageWindow } from '@openagt/agent-driver'
-import { accountWindows, whyNotOn } from './accounts.js'
+import { accountWindows, standingOn, whyNotOn } from './accounts.js'
+import { MAX_DAYS, pointsOf } from './line.js'
 
 const NOW = Date.parse('2026-09-16T14:01:00.000Z')
 const HOUR = 60 * 60_000
@@ -41,7 +42,7 @@ test('an account has room under the line: below 0 the line stops short of the bo
   assert.equal(whyNotOn([week(10)], ON_BOUNDARY), undefined)
   assert.match(whyNotOn([week(60)], ON_BOUNDARY)!, /^Current week \(all models\) has 40% left: on day 4 of the week automations stop at 57% left$/)
   assert.equal(whyNotOn([week(60)], { now: NOW, offset: 20 }), undefined)
-  assert.match(whyNotOn([week(40)], { now: NOW, offset: -10 })!, / automations stop at 67% left \(-10 points on the week's pace\)$/)
+  assert.match(whyNotOn([week(40)], { now: NOW, offset: pointsOf(-1) })!, / automations stop at 71% left \(1 day behind an even pace\)$/)
 })
 
 test("the week of the run's own model counts too, and no other model's", () => {
@@ -60,4 +61,36 @@ test('with no reading, or a week whose reset nobody knows, nothing starts: there
   const unread = 'the quota could not be read, so there is no way to tell what is spare'
   assert.equal(whyNotOn(undefined, ON_BOUNDARY), unread)
   assert.equal(whyNotOn([{ window: 'seven_day', percentUsed: 10 }], ON_BOUNDARY), unread)
+})
+
+test('where automations stand on an account: open until the line, waiting until the line gets to what is left, used up, or not known', () => {
+  const at = (windows: UsageWindow[] | undefined, days: number) => standingOn(windows, { now: NOW, offset: pointsOf(days) })
+  const rounded = (standing: ReturnType<typeof at>) => ('stopsAt' in standing && standing.stopsAt !== undefined ? { ...standing, stopsAt: Math.round(standing.stopsAt) } : standing)
+  assert.deepEqual(rounded(at([week(10)], 0)), { state: 'open', stopsAt: 57 })
+  // Three days into the week, four days' worth used: a day until an even pace is there, two with the line a day behind it.
+  assert.deepEqual(rounded(at([week(400 / 7)], 0)), { state: 'waits', stopsAt: 57, until: NOW + DAY })
+  assert.deepEqual(rounded(at([week(400 / 7)], -1)), { state: 'waits', stopsAt: 71, until: NOW + 2 * DAY })
+  // So much used that the line does not get there this week: a day into the next.
+  assert.deepEqual(rounded(at([week(95)], -1)), { state: 'waits', stopsAt: 71, until: NOW + 5 * DAY })
+  assert.deepEqual(at([week(100)], 1), { state: 'used-up', resetsAt: NOW + 4 * DAY })
+  assert.deepEqual(at([{ window: 'thirty_day', percentUsed: 99, resetsAt: NOW + 20 * DAY }], -1), { state: 'open' })
+  assert.deepEqual(at([{ window: 'thirty_day', percentUsed: 100, resetsAt: NOW + 20 * DAY }], 1), { state: 'used-up', resetsAt: NOW + 20 * DAY })
+  assert.deepEqual([at(undefined, 0), at([{ window: 'seven_day', percentUsed: 10 }], 0)], [{ state: 'unread' }, { state: 'unread' }])
+})
+
+test('Settings never says other than what holds automations back, and they do start when it says they will', () => {
+  for (let days = -MAX_DAYS; days <= MAX_DAYS; days += 0.5) {
+    for (const resetsIn of [0.1, 1, 3.3, 6.9]) {
+      for (const percentUsed of [0, 5, 40, 80, 99, 100]) {
+        const windows: UsageWindow[] = [{ window: 'seven_day', percentUsed, resetsAt: NOW + resetsIn * DAY }]
+        const offset = pointsOf(days)
+        const standing = standingOn(windows, { now: NOW, offset })
+        const said = `${days} days, ${percentUsed}% used, resets in ${resetsIn} days: ${JSON.stringify(standing)}`
+        assert.equal(standing.state === 'open', whyNotOn(windows, { now: NOW, offset }) === undefined, said)
+        if (standing.state !== 'waits') continue
+        assert.notEqual(whyNotOn(windows, { now: standing.until - 60_000, offset }), undefined, `still held a minute before: ${said}`)
+        assert.equal(whyNotOn(windows, { now: standing.until + 60_000, offset }), undefined, `started a minute after: ${said}`)
+      }
+    }
+  }
 })

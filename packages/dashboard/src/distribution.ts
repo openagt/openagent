@@ -64,7 +64,7 @@ const DISTRIBUTION: DashboardDistribution = [
   // diagram, a heavy library loaded only where there is one.
   { package: '@openagt/ui-renderer-mermaid' },
   // usage-limit, a beta plugin that starts off: where the runs automations start by
-  // themselves stop, one line for every account of this computer, dragged on the Usage card. Off,
+  // themselves stop, one line for every account of this computer, set in Settings › Usage limit. Off,
   // an automation takes an account until it is at its limit, as a person's run does.
   { package: '@openagt/usage-limit' },
   // cleanup, a plugin that starts on, kept per computer: once a day it deletes what old sessions installed

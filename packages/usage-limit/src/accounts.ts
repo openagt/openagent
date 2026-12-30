@@ -46,3 +46,36 @@ export function whyNotOn(windows: readonly UsageWindow[] | undefined, { now, mod
   const headroom = quotaHeadroom(quotaBoundaryStatus({ windows: current, now, ...(model !== undefined ? { model } : {}), limitOffset: offset }))
   return headroom.start ? undefined : headroom.reason
 }
+
+/** Where automations stand on an account, as Settings › Usage limit says it. */
+export type Standing =
+  /** They can start on it until `stopsAt` percent of its week is left; with no `stopsAt`, it has no week: until its month is used up. */
+  | { state: 'open'; stopsAt?: number }
+  /** It is past the line, `stopsAt` percent left: they wait until `until`, epoch ms, when the line gets to what is left, if nothing more is used. */
+  | { state: 'waits'; stopsAt: number; until: number }
+  /** Nothing of it is left, for anyone, until `resetsAt`, when the reading said. */
+  | { state: 'used-up'; resetsAt?: number }
+  /** Its usage cannot be told, so nothing starts on it. */
+  | { state: 'unread' }
+
+/**
+ * Where automations stand on an account now, `offset` points from its boundary the line: the answer
+ * of {@link whyNotOn} for a model with no week of its own, with where the line is and when it opens.
+ */
+export function standingOn(windows: readonly UsageWindow[] | undefined, { now, offset }: { now: number; offset: number }): Standing {
+  if (windows === undefined) return { state: 'unread' }
+  const current = accountWindows(windows, now)
+  const week = current.find(w => w.kind === 'week')
+  const full = week === undefined ? current.find(w => w.kind !== 'week-model' && w.percentUsed >= 100) : week.percentUsed >= 100 ? week : undefined
+  if (full) return { state: 'used-up', ...(full.resetsAt !== undefined ? { resetsAt: full.resetsAt } : {}) }
+  if (week === undefined) return { state: 'open' }
+  const status = quotaBoundaryStatus({ windows: current, now, limitOffset: offset })
+  if (status === undefined) return { state: 'unread' }
+  const { boundary, limit, reached } = status
+  const stopsAt = 100 - limit.percent
+  if (!reached) return { state: 'open', stopsAt }
+  // The line gets there once an even pace has spent as much as is used, less the line's offset; past the week's end, in the next one, with nothing used.
+  const even = week.percentUsed - offset
+  const [from, share] = even < 100 ? [boundary.startsAt, even] : [boundary.resetsAt, -offset]
+  return { state: 'waits', stopsAt, until: from + (share / 100) * QUOTA_WEEK_MS }
+}

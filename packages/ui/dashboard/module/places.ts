@@ -79,7 +79,7 @@ export const CARD_ORDER = {
   HOURLY: 300,
   /** Looked at a few times a day: what comes next. */
   HALF_DAILY: 400,
-  /** Looked at once a day: the usage. */
+  /** Looked at once a day: how much of the coding agents' accounts is left. */
   DAILY: 500,
   /** Looked at once a week: what each project is, and who works on them. */
   WEEKLY: 600,

@@ -2,8 +2,8 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { forgetRemembered, type ModuleCallResult } from '@openagt/ui/module'
 import { fakeHost, renderWithHost } from '@openagt/ui/module/testing'
-import { standingWords, timeUntil } from './AgentAccounts.js'
-import { accountRows, accountUse, firstAccount, runAccounts } from './accounts.js'
+import { standingWords } from './AgentAccounts.js'
+import { accountRows, accountUse, firstAccount, runAccounts, timeUntil } from './accounts.js'
 import { InstallAgent } from './setup.js'
 
 const HOUR = 60 * 60_000
@@ -57,7 +57,7 @@ describe('Agent accounts', () => {
       ['Dani', 'in-use', undefined, undefined],
       ['Old', 'next', undefined, "@nitedani's"],
     ])
-    expect(rows[1]!.windows).toEqual([{ label: '5 h', percent: 3 }, { label: 'week', percent: 20 }])
+    expect(rows[1]!.windows).toEqual([{ window: 'five_hour', label: '5 h', percent: 3 }, { window: 'seven_day', label: 'week', percent: 20 }])
   })
 
   test('how long until a limit resets, in hours and minutes', () => {

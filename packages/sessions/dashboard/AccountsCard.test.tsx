@@ -119,6 +119,25 @@ describe('AccountsCard', () => {
     expect(facts('Ada')).toMatchObject({ From: 'Your Claude login on Mac', Order: '2nd of 4 · in use' })
   })
 
+  test("an open row says how the account's week is going, against an even pace, before when it resets; a shorter window has no pace (#3356)", async () => {
+    const DAY = 24 * HOUR
+    renderCard(listed([{ name: 'Rom', own: false }, { name: 'Dani', own: false }]), {
+      claude: [
+        // Half its week gone.
+        { name: 'Rom', windows: [{ window: 'five_hour', percentUsed: 10, resetsAt: Date.now() + HOUR }, { window: 'seven_day', percentUsed: 52, resetsAt: Date.now() + 3.5 * DAY }] },
+        { name: 'Dani', windows: [{ window: 'seven_day', percentUsed: 85, resetsAt: Date.now() + 3.5 * DAY }] },
+      ],
+      codex: [],
+    })
+    const usage = async (name: string) => {
+      await openRow(name)
+      const facts = [...screen.getByRole('button', { name: `Details of ${name}` }).closest('li')!.querySelectorAll('dl > div')]
+      return [...facts.find(fact => fact.querySelector('dt')!.textContent === 'Usage')!.querySelectorAll('dd > span')].map(line => line.textContent)
+    }
+    expect(await usage('Rom')).toEqual([expect.stringMatching(/^90% left of 5 hours, resets /), expect.stringMatching(/^48% left this week, on pace, resets /)])
+    expect(await usage('Dani')).toEqual([expect.stringMatching(/^15% left this week, 2d over pace, resets /)])
+  })
+
   test('an account Claude Code refused says so, and why, where a limit would say when it resets', async () => {
     const refused = "Claude Code can't use your Claude subscription, usually because your plan has ended or a payment is past due. Renew it at https://claude.ai/settings/billing"
     renderCard(listed([{ name: 'Dani_4', own: false, limitedUntil: Date.now() + 5 * HOUR, refused }, { name: 'Dani', own: false }]), {
