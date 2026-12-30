@@ -79,7 +79,7 @@ describe('Settings › Cleanup', () => {
     const { openagentBytes: _, ...unmeasured } = DISK
     read = { ...read, disks: [unmeasured], measuring: true }
     render()
-    expect(await screen.findByText('Measuring what OpenAgent uses…')).toBeTruthy()
+    expect((await screen.findByText('Measuring what OpenAgent uses…')).querySelector('.animate-spin')).not.toBeNull()
     expect(parts()).toEqual(['Used 42 GB', 'Free 90 GB', 'Measuring what OpenAgent uses…'])
   })
 

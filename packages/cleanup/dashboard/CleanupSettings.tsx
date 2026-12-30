@@ -1,3 +1,4 @@
+import { Loader2 } from 'lucide-react'
 import { useId, useState, type ReactNode } from 'react'
 import { Button, Checkbox, Code, Input, SavedMark, SettingsRow, SettingsRowShapes, SettingsSection, Slot, cn, formatBytes, formatDateTime, formatRelative, useModuleHost, usePolled, useSaved } from '@openagt/ui/module'
 import { DAYS_MOST, MONTHS_MOST, withLinked } from '../src/settings.js'
@@ -236,7 +237,12 @@ function DiskUsage({ disk: { path, totalBytes, freeBytes, openagentBytes }, name
                 {name} <span className="text-foreground">{formatBytes(bytes)}</span>
               </li>
             ))}
-            {openagentBytes === undefined && measuring && <li>Measuring what OpenAgent uses…</li>}
+            {openagentBytes === undefined && measuring && (
+              <li className="flex items-center gap-1.5">
+                <Loader2 className="size-3 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden />
+                Measuring what OpenAgent uses…
+              </li>
+            )}
           </ul>
         </div>
       }
