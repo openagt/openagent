@@ -13,6 +13,16 @@ test('an output past the limit keeps its start and its end, and says how much wa
   assert.equal(cut, `${'a'.repeat(2000)}\n… 2000 characters cut …\n${'b'.repeat(2000)}`)
 })
 
+test('an output has the words a terminal shows: no colour codes, and a line drawn over again as it was drawn last', () => {
+  assert.equal(cutOutput('\u001b[32m✓\u001b[39m 12 passed \u001b[2m(3s)\u001b[22m\u001b[K'), '✓ 12 passed (3s)')
+  assert.equal(cutOutput('\u001b]8;;https://example.com\u0007the docs\u001b]8;;\u0007'), 'the docs')
+  assert.equal(cutOutput('start\n 10%\r 50%\r100%\ndone'), 'start\n100%\ndone')
+  // A Windows line end draws nothing over.
+  assert.equal(cutOutput('one\r\ntwo\r\n'), 'one\r\ntwo')
+  // The limit counts the words alone.
+  assert.equal(cutOutput(`\u001b[31m${'x'.repeat(OUTPUT_MAX)}\u001b[0m`), 'x'.repeat(OUTPUT_MAX))
+})
+
 test('a call argument is one line cut short, and the argument whole only when the line is not all of it', () => {
   assert.deepEqual(callArgument(undefined), {})
   assert.deepEqual(callArgument('  '), {})
