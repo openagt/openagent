@@ -189,8 +189,9 @@ export function StartAgentForm({
 
   return (
     // The width and the padding of an agent's message box (`AgentComposer.tsx`): the box is in the
-    // same place on both pages. On the Overview it is the page's column, as its cards are.
-    <form onSubmit={e => e.preventDefault()} className={cn('@container w-full', !onOverview && 'mx-auto max-w-3xl px-4 pt-2 pb-4')}>
+    // same place on both pages. On the Overview it is the page's column, as its cards are. While its menu
+    // is open, the box's tray is as wide as the menu (896: 57rem, less the padding, and the tray's 8 past the box on each side).
+    <form onSubmit={e => e.preventDefault()} className={cn('@container w-full', !onOverview && 'peer/form mx-auto max-w-3xl px-4 pt-2 pb-4 transition-[max-width] duration-180 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none has-[[data-session-setup][data-popup-open]]:max-w-[57rem]')}>
       <Composer
         // A box of its own per project, so the prompt carried over from the picker lands in it (below).
         key={projectId}

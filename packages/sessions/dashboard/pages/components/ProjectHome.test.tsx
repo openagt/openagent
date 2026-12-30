@@ -135,7 +135,7 @@ describe('ProjectHome', () => {
   test("while the projects are read, the page's shape keeps the question's room over the box's shape, so the box does not step down when the question comes", () => {
     render(<LauncherShape />)
     expect(screen.queryByRole('heading', { level: 2 })).toBeNull()
-    expect(classes(middle().firstElementChild!)).toEqual(expect.arrayContaining(['min-h-8', 'mb-4']))
+    expect(classes(middle().querySelector('.max-w-3xl')!)).toEqual(expect.arrayContaining(['min-h-8', 'mb-4']))
     expect(classes(middle())).toContain('my-auto')
   })
 })

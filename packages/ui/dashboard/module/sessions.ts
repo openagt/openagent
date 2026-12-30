@@ -8,7 +8,7 @@ export { attentionKey, ProjectItemsLine, RunSetupSteps } from '../components/Att
 export { ChatNote, ChatPane } from '../components/ChatPane.js'
 export { BoxNotes } from '../components/ComposerFrame.js'
 export { ImageTiles } from '../components/ImageTiles.js'
-export { LauncherFrame } from '../components/LauncherFrame.js'
+export { LauncherFrame, LauncherGlideContext } from '../components/LauncherFrame.js'
 export { ModuleSlot } from '../components/ModulePageView.js'
 export { NotFound } from '../components/NotFound.js'
 export { PageMain } from '../components/PageMain.js'
