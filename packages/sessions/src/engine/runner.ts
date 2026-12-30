@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url'
 import { codingAgent } from '../agents.js'
 import { findRun } from '../record-store.js'
 import { CALLER_ENV, callerEnv, readTeam, teamPath, withRoleNow, type TeamCaller } from '@openagt/team'
-import type { PackagePlugins } from '@openagt/plugins'
+import type { PackagePlugins, RunPlugins } from '@openagt/plugins'
 import type { ContextPick, RunOptions } from '../run-options.js'
 import type { Profile } from '../profiles.js'
 import { readPersonal } from './config.js'
@@ -345,7 +345,7 @@ export async function runProject(repo: string, opts: ProjectRun, { plugins }: Pi
   const setup = await readPersonal(repo, log)
   // The profile the run is on, as the person's store keeps it: its options are the run's where the session picked none.
   const profile = await runProfile(rest.profile, plugins.settings, log)
-  const accounts = await sessionAccounts(plugins)
+  const accounts = await sessionAccounts(plugins, goesWithout(picks.without, profile))
   const only = accountsOn(profile, agent, accounts)
   const first = accountOn(profile, agent)
   const on: AccountsOn = { ...(accounts ? { given: accounts } : {}), ...(only ? { only } : {}), ...(caller ? { caller } : {}), ...(first !== undefined ? { first } : {}) }
@@ -398,7 +398,7 @@ export async function resumeProject(
   if (startedFor) Object.assign(process.env, callerEnv(startedFor))
   // The profile the record names, as it stands now: its accounts on this computer. The session's picks are the record's (`run.ts` optionsOf).
   const profile = await runProfile(previous?.profile, plugins.settings, log)
-  const accounts = await sessionAccounts(plugins)
+  const accounts = await sessionAccounts(plugins, goesWithout(previous?.pluginsWithout, profile))
   // It goes on with the account it was on, else the one its profile starts on.
   const only = accountsOn(profile, agent, accounts)
   const first = card?.account ?? accountOn(profile, agent)
@@ -482,6 +482,12 @@ function reposOn(profile: Pick<Profile, 'options'>, repo: string): { name: strin
 function legOptions(profile: Pick<Profile, 'options'>): RunOptions {
   const { publish: _publish, 'git-branches': _branches, ...options } = profile.options
   return options
+}
+
+/** The plugins a run goes without, as its steps are told (`run.ts` optionsOf): its session's pick, else its profile's. */
+function goesWithout(picked: string[] | undefined, profile: Pick<Profile, 'options'>): RunPlugins {
+  const without = picked ?? profile.options.plugins?.without
+  return without !== undefined ? { plugins: { without } } : {}
 }
 
 /**

@@ -1,5 +1,5 @@
 import type { AgentAccount } from '@openagt/agent-driver'
-import type { PackagePlugins } from '@openagt/plugins'
+import type { PackagePlugins, RunPlugins } from '@openagt/plugins'
 import { ownsIt, type TeamCaller } from '@openagt/team'
 import type { SessionAccounts, SessionPlugin } from '../plugin.js'
 import { accountsPath, readAccounts } from './accounts.js'
@@ -7,9 +7,12 @@ import { accountsPath, readAccounts } from './accounts.js'
 // The accounts sessions take, as a plugin gives them (`SessionAccounts`, account-rotation's, #2930): with none, each
 // coding agent's own login alone, which is its owners' on a machine shared by a team.
 
-/** What gives sessions the accounts beside each coding agent's own login: the first module on that gives some; none, and sessions are on their agents' own logins. */
-export async function sessionAccounts(plugins: Pick<PackagePlugins, 'on'>): Promise<SessionAccounts | undefined> {
-  return (await plugins.on<SessionPlugin>()).map(module => module.sessions?.accounts).find(given => given !== undefined)
+/**
+ * What gives sessions the accounts beside each coding agent's own login: the first module on that gives some; none, and
+ * sessions are on their agents' own logins. A run's `options` leave out the plugins its session goes without.
+ */
+export async function sessionAccounts(plugins: Pick<PackagePlugins, 'on'>, options?: RunPlugins): Promise<SessionAccounts | undefined> {
+  return (await plugins.on<SessionPlugin>(undefined, options)).map(module => module.sessions?.accounts).find(given => given !== undefined)
 }
 
 /**

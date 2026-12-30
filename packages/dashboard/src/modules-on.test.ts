@@ -20,7 +20,9 @@ async function choices(projectId: string, input: object = {}): Promise<unknown> 
 test("the modules on: with no project, the plugins every project has; in a project, the ones on there, each with its skills and whether it has a step; with `every`, every plugin, off ones too", () =>
   onThisComputer(async dir => {
     // github's skill is a session's with no project too: it works on GitHub in its copies of repos.
-    assert.deepEqual(await choices(NO_PROJECT), { always: ['github'], plugins: [{ name: 'ask', label: 'Ask', skills: ['ask'] }, { name: 'logs', label: 'Logs', skills: ['logs'] }] }, 'ask and logs start on')
+    // Account rotation gives no skill, but a session that goes without it is on each agent's own login (#2930).
+    const rotation = { name: 'account-rotation', label: 'Account rotation', skills: [] }
+    assert.deepEqual(await choices(NO_PROJECT), { always: ['github'], plugins: [rotation, { name: 'ask', label: 'Ask', skills: ['ask'] }, { name: 'logs', label: 'Logs', skills: ['logs'] }] }, 'account-rotation, ask and logs start on')
     const every = (await choices(NO_PROJECT, { every: true })) as { plugins: { name: string }[] }
     assert.ok(every.plugins.some(plugin => plugin.name === 'tickets'), 'every plugin a run gets something from, off ones too')
     assert.equal(every.plugins.some(plugin => plugin.name === 'notifications-browser'), false, 'not one a run gets nothing from')
@@ -32,5 +34,5 @@ test("the modules on: with no project, the plugins every project has; in a proje
     execFileSync('git', ['remote', 'add', 'origin', 'git@github.com:o/shop.git'], { cwd: shop })
     const id = await listProject(shop)
     assert.deepEqual(await calls.sendSwitchPlugin('tickets', true, id), { ok: true })
-    assert.deepEqual(await choices(id), { always: ['github', 'scheduler'], plugins: [{ name: 'ask', label: 'Ask', skills: ['ask'] }, { name: 'logs', label: 'Logs', skills: ['logs'] }, { name: 'tickets', label: 'Tickets', skills: ['tickets', 'queue', 'plan', 'plan-tickets', 'triage', 'update-tickets', 'suggest-tickets-to-work-on', 'work-queue'] }] })
+    assert.deepEqual(await choices(id), { always: ['github', 'scheduler'], plugins: [rotation, { name: 'ask', label: 'Ask', skills: ['ask'] }, { name: 'logs', label: 'Logs', skills: ['logs'] }, { name: 'tickets', label: 'Tickets', skills: ['tickets', 'queue', 'plan', 'plan-tickets', 'triage', 'update-tickets', 'suggest-tickets-to-work-on', 'work-queue'] }] })
   }))

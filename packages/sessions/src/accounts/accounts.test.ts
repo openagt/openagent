@@ -7,7 +7,9 @@ import { join } from 'node:path'
 import type { AgentAccount } from '@openagt/agent-driver'
 import type { TeamCaller } from '@openagt/team'
 import { accountsPath, changeAccounts, freesIn, isLimited, markFree, markLimited, OWN_NAME, readAccounts, readingHasRoom, shownAccounts } from './accounts.js'
-import { accountsOf } from './given.js'
+import { createPlugins } from '@openagt/plugins'
+import { memoryStore } from '@openagt/local-data/testing'
+import { accountsOf, sessionAccounts } from './given.js'
 import type { SessionAccounts } from '../plugin.js'
 
 const HOUR = 60 * 60_000
@@ -81,3 +83,13 @@ test("sessions take the accounts a plugin gives (#2930); without one, the agent'
   const given: SessionAccounts = { of: (list, caller, inEnv) => readAccounts(accountsPath(list, inEnv)).filter(a => caller === undefined || a.owner === caller.login), rotation: () => ({ first: () => undefined, turn: () => Promise.reject(new Error('no turn')) }) }
   assert.deepEqual(accountsOf(given, 'claude', teammate, env).map(a => a.name), ['Dani'], "the plugin's list is the one sessions take")
 }))
+
+test('a plugin that is on gives sessions their accounts, unless the session goes without it', async () => {
+  const accounts: SessionAccounts = { of: () => [], rotation: () => ({ first: () => undefined, turn: () => Promise.reject(new Error('no turn')) }) }
+  const rotating = { name: 'rotating', plugin: { scope: 'computer' as const, label: 'Rotating', about: 'Accounts beside the own login.' }, sessions: { accounts } }
+  const plugins = createPlugins([{ module: rotating, on: true }], { store: memoryStore() })
+  assert.equal(await sessionAccounts(plugins), accounts)
+  assert.equal(await sessionAccounts(plugins, { plugins: { without: ['rotating'] } }), undefined, 'its session went without it: the own login alone')
+  await plugins.setEnabled('rotating', false)
+  assert.equal(await sessionAccounts(plugins), undefined, 'switched off')
+})
