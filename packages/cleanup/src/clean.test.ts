@@ -11,7 +11,7 @@ import { acquireRunLock, deleteRun, findRun, releaseRunLock, writeRun, type RunC
 import { git, pluginsWithSessions, removeRepo, testRepo } from '@openagt/sessions/testing'
 import { clean, cleanPnpm, type CleanDeps } from './clean.js'
 import { changeHistory, readHistory } from './history.js'
-import { ENTIRE, ENTIRE_MONTHS, REBUILDABLE, REBUILDABLE_DAYS, WHOLE, WHOLE_MONTHS } from './settings.js'
+import { ENTIRE_MONTHS, LEVEL, REBUILDABLE_DAYS, WHOLE_MONTHS } from './settings.js'
 import { aged, daysAgo, files, NOW, repository } from './test-folders.js'
 
 // A clean-up of a sessions home made for each test: which sessions' folders it deletes from, what stays in them, and
@@ -109,7 +109,7 @@ test('a session at work, one that waits for its limit, and a folder another prog
 
 test('a folder OpenAgent has no record of loses what can be rebuilt once no file was written in it for 14 days, and is never deleted whole', () =>
   setup(async ({ settings, folders, run }) => {
-    await settings.set(WHOLE, true)
+    await settings.set(LEVEL, 'whole')
     const folder = await session('2026-01-02T03-04-05-006Z', 200, 'done', { recorded: false })
     const used = await session('2026-01-03T03-04-05-006Z', 200, 'done', { recorded: false })
     await writeFile(join(used, 'tmp/notes.md'), 'by hand, today')
@@ -120,9 +120,8 @@ test('a folder OpenAgent has no record of loses what can be rebuilt once no file
     assert.deepEqual(folders, [])
   }))
 
-test('whole folders stay until a person switches that on; then those of ended sessions go after as many months as they set, 3 at first', () =>
+test('whole folders stay until a person picks that; then those of ended sessions go after as many months as they set, 3 at first', () =>
   setup(async ({ settings, folders, run }) => {
-    await settings.set(REBUILDABLE, false)
     await session('run-94', 94)
     await session('run-40', 40)
     await session('run-92', 92)
@@ -131,18 +130,17 @@ test('whole folders stay until a person switches that on; then those of ended se
     await writeFile(join(written, 'tmp/notes.md'), 'by hand, today')
     await run()
     assert.deepEqual(folders, [], 'off by default')
-    await settings.set(WHOLE, true)
+    await settings.set(LEVEL, 'whole')
     await run()
     assert.deepEqual(folders, ['run-94'], 'three months are never under 92 days, whichever they are')
     await settings.set(WHOLE_MONTHS, 1)
     await run({ now: () => new Date(NOW.getTime() + 1) })
     assert.deepEqual(folders.sort(), ['run-40', 'run-92', 'run-94'])
-    assert.ok(await there(join(written, 'shop/node_modules')), 'what can be rebuilt is switched off')
+    assert.ok(await there(join(written, 'tmp/notes.md')), 'a file was written in it since')
   }))
 
-test('entire sessions stay until a person switches that on; then those that ended go after as many months as they set, 12 at first, with a folder or none', () =>
-  setup(async ({ settings, deleted, run }) => {
-    await settings.set(REBUILDABLE, false)
+test('entire sessions stay until a person picks that; then those that ended go after as many months as they set, 12 at first, with a folder or none', () =>
+  setup(async ({ settings, folders, deleted, run }) => {
     await session('run-400', 400)
     await rm(await session('run-399', 399), { recursive: true })
     await session('run-200', 200)
@@ -152,16 +150,26 @@ test('entire sessions stay until a person switches that on; then those that ende
     await session('2025-01-02T03-04-05-006Z', 400, 'done', { recorded: false })
     await run()
     assert.deepEqual(deleted, [], 'off by default')
-    await settings.set(ENTIRE, true)
+    await settings.set(LEVEL, 'entire')
     await run()
     assert.deepEqual(deleted.sort(), ['run-399', 'run-400'])
     assert.equal(await findRun(sessionsHome(), 'run-400'), undefined)
     assert.equal(await there(join(sessionsHome(), 'run-400')), false)
+    assert.ok(folders.includes('run-200'), 'a whole folder goes at this level too, after its own months')
     await settings.set(ENTIRE_MONTHS, 6)
     await run()
     assert.deepEqual(deleted.sort(), ['run-200', 'run-399', 'run-400'])
     for (const kept of ['run-waits', 'run-written']) assert.ok(await findRun(sessionsHome(), kept), kept)
     assert.ok(await there(join(sessionsHome(), '2025-01-02T03-04-05-006Z')))
+  }))
+
+test('with nothing picked nothing is deleted', () =>
+  setup(async ({ settings, folders, deleted, run }) => {
+    const folder = await session('run-400', 400)
+    await settings.set(LEVEL, 'nothing')
+    await run()
+    assert.deepEqual([folders, deleted], [[], []])
+    assert.ok(await there(join(folder, 'shop/node_modules')))
   }))
 
 test("a session's checkout of its project is cleaned as its folder is, and one failure stops no other", async () => {
@@ -178,7 +186,7 @@ test("a session's checkout of its project is cleaned as its folder is, and one f
     assert.ok((await writeRun(repo, { id: 'run-shop', startedAt: at, endedAt: at, status: 'done', intent: 'fix the shop' }, [])).ok)
     await setup(
       async ({ settings, store, run }) => {
-        await settings.set(WHOLE, true)
+        await settings.set(LEVEL, 'whole')
         await session('run-94', 94)
         await run()
         assert.equal(await there(join(checkout, 'node_modules')), false)

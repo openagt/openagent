@@ -5,7 +5,7 @@ import { cleanupLifecycle } from './lifecycle.js'
 /**
  * cleanup, a plugin kept per computer, which starts on (#3322): once a day it frees the disk space sessions leave behind
  * (`clean.ts`). What it deletes by itself an install or a build makes again; whole session folders, and entire sessions,
- * only once a person switches that on in its Settings entry.
+ * only once a person picks that in its Settings entry.
  */
 export default defineModule<UiPlugin>({
   name: 'cleanup',

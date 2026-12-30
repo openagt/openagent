@@ -3,7 +3,6 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import { forgetRemembered, type ModuleCallResult } from '@openagt/ui/module'
 import { fakeHost, renderWithHost } from '@openagt/ui/module/testing'
 import { CleanupSettings } from './CleanupSettings.js'
-import { withLinked } from '../src/settings.js'
 import type { CleanupRead, Pressed } from './calls.js'
 
 // The module's server part as a test answers it: what is saved on this computer, and what a press answers.
@@ -11,22 +10,23 @@ let read: CleanupRead
 let answer: Pressed
 const callComputer = vi.fn(async (name: string, input: object): Promise<ModuleCallResult> => {
   if (name === 'state') return { ok: true, output: read }
-  if (name === 'save' && answer.ok) read = { ...read, ...withLinked(input) }
+  if (name === 'save' && answer.ok) read = { ...read, ...input }
   if (name === 'start' && answer.ok) read = { ...read, cleaning: true }
   return { ok: true, output: answer }
 })
 const sent = (name: string) => callComputer.mock.calls.filter(([called]) => called === name).map(([, input]) => input)
 const render = () => renderWithHost(<CleanupSettings />, fakeHost('@openagt/cleanup', { callComputer }))
-const days = () => screen.getByLabelText('Delete build folders: after how many days unused') as HTMLInputElement
-const months = () => screen.getByLabelText('Delete session folders: after how many months unused') as HTMLInputElement
-const entireMonths = () => screen.getByLabelText('Delete entire sessions: after how many months unused') as HTMLInputElement
+const days = () => screen.getByLabelText('Build folders: after how many days unused') as HTMLInputElement
+const months = () => screen.getByLabelText('Also session folders: after how many months unused') as HTMLInputElement
+const entireMonths = () => screen.getByLabelText('Also entire sessions: after how many months unused') as HTMLInputElement
 const GB = 1024 ** 3
 const DISK = { path: '/home/ann/.openagent-sessions', totalBytes: 132 * GB, freeBytes: 90 * GB, openagentBytes: 5.8 * GB }
+const picked = () => screen.getAllByRole('radio').filter(one => one.getAttribute('aria-checked') === 'true').map(one => one.getAttribute('aria-label'))
 const parts = () => within(screen.getByRole('list', { name: 'Disk usage' })).getAllByRole('listitem').map(part => part.textContent)
 const ago = (hours: number) => new Date(Date.now() - hours * 60 * 60_000).toISOString()
 
 beforeEach(() => {
-  read = { rebuildable: true, rebuildableDays: 14, whole: false, wholeMonths: 3, entire: false, entireMonths: 12, cleaning: false, disks: [DISK], measuring: false }
+  read = { level: 'rebuildable', rebuildableDays: 14, wholeMonths: 3, entireMonths: 12, cleaning: false, disks: [DISK], measuring: false }
   answer = { ok: true }
   callComputer.mockClear()
 })
@@ -36,17 +36,20 @@ afterEach(() => {
 })
 
 describe('Settings › Cleanup', () => {
-  test('the page says what it is for; each kind has its switch and its period in one row, the period of one that is off waiting for it', async () => {
+  test('the page says what it is for; one pick says how much is deleted, each option with the ones above it, whose periods can be set', async () => {
     render()
-    const rebuildable = await screen.findByRole('switch', { name: 'Delete build folders' })
+    await screen.findByRole('radiogroup', { name: 'What to delete' })
     expect(screen.getByText(/^Save disk space/)).toBeTruthy()
-    const whole = screen.getByRole('switch', { name: 'Delete session folders' })
-    expect([rebuildable, whole].map(one => one.getAttribute('aria-checked'))).toEqual(['true', 'false'])
-    expect([days(), months()].map(one => [one.value, one.disabled])).toEqual([['14', false], ['3', true]])
+    expect(screen.getAllByRole('radio').map(one => one.getAttribute('aria-label'))).toEqual(['Nothing', 'Build folders', 'Also session folders', 'Also entire sessions'])
+    const periods = () => [days(), months(), entireMonths()].map(one => (one.disabled ? 'off' : one.value))
+    expect([picked(), periods()]).toEqual([['Build folders'], ['14', 'off', 'off']])
     expect(screen.getByText('Uses the delete parameters above. No cleanup yet.')).toBeTruthy()
-    fireEvent.click(whole)
-    await waitFor(() => expect(sent('save')).toEqual([{ whole: true }]))
-    await waitFor(() => expect(months().disabled).toBe(false))
+    fireEvent.click(screen.getByText('Also entire sessions'))
+    await waitFor(() => expect([picked(), periods()]).toEqual([['Also entire sessions'], ['14', '3', '12']]))
+    expect((await screen.findByRole('status')).textContent).toBe('Saved')
+    fireEvent.click(screen.getByText('Nothing'))
+    await waitFor(() => expect([picked(), periods()]).toEqual([['Nothing'], ['off', 'off', 'off']]))
+    expect(sent('save')).toEqual([{ level: 'entire' }, { level: 'nothing' }])
   })
 
   test('how full the disk is stands over the rest: a bar, and the size of each of its parts; what OpenAgent uses is a part once measured', async () => {
@@ -72,41 +75,18 @@ describe('Settings › Cleanup', () => {
     expect(screen.getAllByRole('list', { name: 'Disk usage' }).length).toBe(2)
   })
 
-  test('every switch can be pressed, and the ones that go along switch at once: only the press is sent', async () => {
-    read = { ...read, rebuildable: false }
+  test('each option says what it loses, and why logs are better kept', async () => {
     render()
-    await screen.findByRole('switch', { name: 'Delete build folders' })
-    const kinds = () => ['build folders', 'session folders', 'entire sessions'].map(kind => screen.getByRole('switch', { name: `Delete ${kind}` }))
-    const on = () => kinds().map(kind => kind.getAttribute('aria-checked'))
-    let saved = (): void => {}
-    callComputer.mockImplementationOnce(() => new Promise(done => (saved = () => done({ ok: true, output: { ok: true } }))))
-    fireEvent.click(kinds()[2]!)
-    await waitFor(() => expect(on()).toEqual(['true', 'false', 'true']))
-    read = { ...read, rebuildable: true, entire: true }
-    saved()
-    await waitFor(() => expect(callComputer.mock.calls.at(-1)![0]).toBe('state'))
-    fireEvent.click(kinds()[0]!)
-    await waitFor(() => expect(on()).toEqual(['false', 'false', 'false']))
-    expect(sent('save')).toEqual([{ entire: true }, { rebuildable: false }])
-  })
-
-  test('entire sessions are off, say why logs are better kept, and are switched on with a period of their own', async () => {
-    render()
-    const entire = await screen.findByRole('switch', { name: 'Delete entire sessions' })
-    expect(entire.getAttribute('aria-checked')).toBe('false')
-    expect(screen.getByText(/We generally recommend keeping logs: deleting them saves little disk space, while breaking links to the session URL\.$/)).toBeTruthy()
-    expect([entireMonths().value, entireMonths().disabled]).toEqual(['12', true])
-    fireEvent.click(entire)
-    await waitFor(() => expect(entireMonths().disabled).toBe(false))
-    fireEvent.change(entireMonths(), { target: { value: '24' } })
-    fireEvent.blur(entireMonths())
-    await waitFor(() => expect(sent('save')).toEqual([{ entire: true }, { entireMonths: 24 }]))
+    const said = async (name: string) => document.getElementById((await screen.findByRole('radio', { name })).getAttribute('aria-describedby')!)!.textContent
+    expect(await said('Build folders')).toMatch(/No work is lost/)
+    expect(await said('Also session folders')).toMatch(/work that was not pushed is lost/)
+    expect(await said('Also entire sessions')).toMatch(/We generally recommend keeping logs: deleting them saves little disk space, while breaking links to the session URL\.$/)
   })
 
   test('a period is saved as its field is left, and only when it changed', async () => {
-    read = { ...read, whole: true }
+    read = { ...read, level: 'whole' }
     render()
-    await screen.findByRole('switch', { name: 'Delete build folders' })
+    await screen.findByRole('radio', { name: 'Build folders' })
     fireEvent.change(days(), { target: { value: '14' } })
     fireEvent.blur(days())
     expect(sent('save')).toEqual([])
@@ -122,7 +102,7 @@ describe('Settings › Cleanup', () => {
 
   test('a period that is refused is said, and the saved one comes back', async () => {
     render()
-    await screen.findByRole('switch', { name: 'Delete build folders' })
+    await screen.findByRole('radio', { name: 'Build folders' })
     answer = { ok: false, error: 'Say a whole number of days, from 1 to 3650.' }
     fireEvent.change(days(), { target: { value: '0' } })
     fireEvent.blur(days())
@@ -130,7 +110,7 @@ describe('Settings › Cleanup', () => {
     await waitFor(() => expect(days().value).toBe('14'))
   })
 
-  test('Clean up begins a cleanup and says so; with all switched off there is nothing to begin', async () => {
+  test('Clean up begins a cleanup and says so; with nothing to delete there is nothing to begin', async () => {
     render()
     fireEvent.click(await screen.findByRole('button', { name: 'Clean up' }))
     await waitFor(() => expect(sent('start')).toEqual([{}]))
@@ -138,7 +118,7 @@ describe('Settings › Cleanup', () => {
     cleanup()
     forgetRemembered()
     callComputer.mockClear()
-    read = { ...read, cleaning: false, rebuildable: false }
+    read = { ...read, cleaning: false, level: 'nothing' }
     render()
     fireEvent.click(await screen.findByRole('button', { name: 'Clean up' }))
     expect(sent('start')).toEqual([])
@@ -159,10 +139,10 @@ describe('Settings › Cleanup', () => {
   })
 
   test('a teammate who may not change it reads why, and nothing can be pressed', async () => {
-    read = { ...read, whole: true, refused: 'Only @ann changes this.' }
+    read = { ...read, level: 'whole', refused: 'Only @ann changes this.' }
     render()
     expect((await screen.findByRole('note')).textContent).toBe('Only @ann changes this.')
-    fireEvent.click(screen.getByRole('switch', { name: 'Delete session folders' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Also entire sessions' }))
     fireEvent.click(screen.getByRole('button', { name: 'Clean up' }))
     expect([...sent('save'), ...sent('start')]).toEqual([])
     expect([days().disabled, months().disabled]).toEqual([true, true])

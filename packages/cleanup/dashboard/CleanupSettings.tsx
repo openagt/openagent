@@ -1,10 +1,10 @@
-import { useState } from 'react'
-import { Button, Input, SavedMark, SettingsRow, SettingsRowShapes, SettingsSection, Slot, ToggleRow, cn, formatBytes, formatDateTime, formatRelative, useModuleHost, usePolled, useSaved } from '@openagt/ui/module'
-import { DAYS_MOST, MONTHS_MOST, withLinked } from '../src/settings.js'
-import { server, type CleanUp, type CleanupRead, type Disk, type Periods, type Pressed } from './calls.js'
+import { useId, useState } from 'react'
+import { Button, Input, RadioGroup, RadioGroupItem, SavedMark, SettingsRow, SettingsRowShapes, SettingsSection, Slot, cn, formatBytes, formatDateTime, formatRelative, useModuleHost, usePolled, useSaved } from '@openagt/ui/module'
+import { DAYS_MOST, MONTHS_MOST, reaches, type Level } from '../src/settings.js'
+import { server, type CleanUp, type CleanupRead, type Disk, type Picked, type Pressed } from './calls.js'
 
-// Settings › Cleanup: how full the disk is, then what is deleted once a day to save disk space, each kind a row with its
-// switch and after how long it goes, then a press that cleans up now, with when the last cleanup was.
+// Settings › Cleanup: how full the disk is, then how much is deleted once a day to save disk space, a pick among levels,
+// each with after how long it goes, then a press that cleans up now, with when the last cleanup was.
 
 /** How often the state is read again: often while a cleanup is under way, or what OpenAgent uses is being measured. */
 const BUSY_MS = 1_500
@@ -27,7 +27,7 @@ export function CleanupSettings() {
   )
   return (
     <SettingsSection description={ABOUT}>
-      <Slot of={state} shape={<SettingsRowShapes rows={5} />}>
+      <Slot of={state} shape={<SettingsRowShapes rows={3} />}>
         {() => state.value && <Entry read={state.value} reload={state.reload} onStarted={() => setBusy(true)} />}
       </Slot>
     </SettingsSection>
@@ -37,8 +37,8 @@ export function CleanupSettings() {
 function Entry({ read, reload, onStarted }: { read: CleanupRead; reload: () => Promise<unknown>; onStarted: () => void }) {
   const host = useModuleHost()
   const [error, setError] = useState<string>()
-  // What was just switched, until a read made after it brings it back.
-  const [pressed, setPressed] = useState<Partial<Periods>>({})
+  // What was just changed, until a read made after it brings it back.
+  const [pressed, setPressed] = useState<Partial<Picked>>({})
   const act = async (press: () => Promise<Pressed>): Promise<Pressed> => {
     setError(undefined)
     const done = await press().catch((err: unknown): Pressed => ({ ok: false, error: err instanceof Error ? err.message : String(err) }))
@@ -46,46 +46,20 @@ function Entry({ read, reload, onStarted }: { read: CleanupRead; reload: () => P
     await reload().catch(() => {})
     return done
   }
-  const save = async (change: Partial<Periods>): Promise<Pressed> => {
-    setPressed(withLinked(change))
+  const save = async (change: Partial<Picked>): Promise<Pressed> => {
+    setPressed(change)
     const done = await act(() => server(host).save(change))
     setPressed({})
     return done
   }
-  const { rebuildable, rebuildableDays, whole, wholeMonths, entire, entireMonths } = { ...read, ...pressed }
+  const picked: Picked = { ...read, ...pressed }
   const locked = read.refused !== undefined
   return (
     <div className="flex flex-col gap-6">
       {read.disks.map(disk => (
         <DiskUsage key={disk.path} disk={disk} named={read.disks.length > 1} measuring={read.measuring} />
       ))}
-      <Kind
-        label="Delete build folders"
-        description="Delete build folders (e.g. node_modules/, build/, dist/) that Git ignores. No work is lost: a session can be resumed (it will re-install and re-build)."
-        on={rebuildable}
-        period={{ unit: 'day', most: DAYS_MOST, value: rebuildableDays }}
-        locked={locked}
-        onSwitch={next => save({ rebuildable: next })}
-        onPeriod={next => save({ rebuildableDays: next })}
-      />
-      <Kind
-        label="Delete session folders"
-        description="Delete everything in a session's folder forever: work that was not pushed is lost. The session and its messages stay in OpenAgent."
-        on={whole}
-        period={{ unit: 'month', most: MONTHS_MOST, value: wholeMonths }}
-        locked={locked}
-        onSwitch={next => save({ whole: next })}
-        onPeriod={next => save({ wholeMonths: next })}
-      />
-      <Kind
-        label="Delete entire sessions"
-        description="Delete a session forever, with its logs and its folder. We generally recommend keeping logs: deleting them saves little disk space, while breaking links to the session URL."
-        on={entire}
-        period={{ unit: 'month', most: MONTHS_MOST, value: entireMonths }}
-        locked={locked}
-        onSwitch={next => save({ entire: next })}
-        onPeriod={next => save({ entireMonths: next })}
-      />
+      <WhatToDelete picked={picked} locked={locked} save={save} />
       <SettingsRow
         label="Clean up now"
         description={read.cleaning ? 'Cleaning up now…' : <>Uses the delete parameters above. {read.last === undefined ? 'No cleanup yet.' : <Last cleanUp={read.last} />}</>}
@@ -93,7 +67,7 @@ function Entry({ read, reload, onStarted }: { read: CleanupRead; reload: () => P
           <Button
             variant="outline"
             loading={read.cleaning}
-            disabled={locked || (!rebuildable && !whole && !entire)}
+            disabled={locked || picked.level === 'nothing'}
             onClick={() => {
               onStarted()
               void act(() => server(host).start({}))
@@ -118,12 +92,72 @@ interface PeriodOf {
   value: number
 }
 
-/** One kind of what is deleted: its switch, and after how long it goes. */
-function Kind({ label, description, on, period, locked, onSwitch, onPeriod }: { label: string; description: string; on: boolean; period: PeriodOf; locked: boolean; onSwitch: (next: boolean) => Promise<Pressed>; onPeriod: (next: number) => Promise<Pressed> }) {
-  return <ToggleRow label={label} description={description} note={<Period of={label} {...period} disabled={locked || !on} save={onPeriod} />} checked={on} disabled={locked} onChange={onSwitch} />
+/** How much is deleted: one pick, each option all of the ones above it too, so each of those keeps its period, to be set while it is reached. */
+function WhatToDelete({ picked, locked, save }: { picked: Picked; locked: boolean; save: (change: Partial<Picked>) => Promise<Pressed> }) {
+  const id = useId()
+  const { saved, confirm } = useSaved()
+  const { level, rebuildableDays, wholeMonths, entireMonths } = picked
+  const options: { level: Level; label: string; description?: string; period?: PeriodOf; keep?: (next: number) => Promise<Pressed> }[] = [
+    { level: 'nothing', label: 'Nothing' },
+    {
+      level: 'rebuildable',
+      label: 'Build folders',
+      description: 'Delete build folders (e.g. node_modules/, build/, dist/) that Git ignores. No work is lost: a session can be resumed (it will re-install and re-build).',
+      period: { unit: 'day', most: DAYS_MOST, value: rebuildableDays },
+      keep: next => save({ rebuildableDays: next }),
+    },
+    {
+      level: 'whole',
+      label: 'Also session folders',
+      description: "Delete everything in a session's folder forever: work that was not pushed is lost. The session and its messages stay in OpenAgent.",
+      period: { unit: 'month', most: MONTHS_MOST, value: wholeMonths },
+      keep: next => save({ wholeMonths: next }),
+    },
+    {
+      level: 'entire',
+      label: 'Also entire sessions',
+      description: 'Delete a session forever, with its logs and its folder. We generally recommend keeping logs: deleting them saves little disk space, while breaking links to the session URL.',
+      period: { unit: 'month', most: MONTHS_MOST, value: entireMonths },
+      keep: next => save({ entireMonths: next }),
+    },
+  ]
+  return (
+    <SettingsRow
+      stacked
+      label="What to delete"
+      control={
+        <RadioGroup aria-label="What to delete" value={level} onValueChange={next => void confirm(save({ level: next as Level }))} disabled={locked} className="gap-4">
+          {options.map(({ level: option, label, description, period, keep }) => (
+            <div key={option}>
+              {/* The dot is named by its label alone, and described by what it deletes. */}
+              <label className="flex items-start gap-2.5 has-[[data-disabled]]:opacity-50">
+                <RadioGroupItem value={option} aria-label={label} {...(description !== undefined ? { 'aria-describedby': `${id}-${option}` } : {})} className="mt-0.5" />
+                <span className="min-w-0 max-w-md">
+                  <span className="flex items-center gap-2 text-sm font-medium">
+                    {label}
+                    {saved && level === option && <SavedMark />}
+                  </span>
+                  {description !== undefined && (
+                    <span id={`${id}-${option}`} className="mt-0.5 block text-xs text-faint-foreground">
+                      {description}
+                    </span>
+                  )}
+                </span>
+              </label>
+              {period && keep && (
+                <div className="mt-1 pl-6.5 text-xs leading-5 text-muted-foreground">
+                  <Period of={label} {...period} disabled={locked || !reaches(level, option)} save={keep} />
+                </div>
+              )}
+            </div>
+          ))}
+        </RadioGroup>
+      }
+    />
+  )
 }
 
-/** After how long a kind goes, in its row: "After [14] days unused". Saved as the field is left, or on Enter. */
+/** After how long something goes, under it: "After [14] days unused". Saved as the field is left, or on Enter. */
 function Period({ of, unit, most, value, disabled, save }: PeriodOf & { of: string; disabled: boolean; save: (next: number) => Promise<Pressed> }) {
   const [typed, setTyped] = useState<string>()
   const { saved, confirm, reset } = useSaved()
