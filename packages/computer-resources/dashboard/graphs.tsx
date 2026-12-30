@@ -79,9 +79,15 @@ export interface Layer {
   values: number[]
 }
 
+/** With more time than this between two points, nothing was measured in it: OpenAgent was not running, or the computer slept. An update's restart takes less. */
+const GAP_MS = 2 * 60_000
+/** The least share of the graph's width the words "Not measured" have room in, on a phone too. */
+const GAP_NAMED = 0.3
+
 /**
  * Areas on one another over the last hour, the first at the foot, each point `ats` ms since the epoch, with a line at the most
- * there is (`limit`). What goes past the graph's top (`max`) is cut there.
+ * there is (`limit`). What goes past the graph's top (`max`) is cut there. Time in which nothing was measured is left empty,
+ * and says so.
  */
 export function AreaGraph({ ats, spanMs, layers, limit, limitWords, max, say, label, height = 112 }: { ats: number[]; spanMs: number; layers: Layer[]; limit: number; limitWords: string; max: number; say: (value: number) => string; label: string; height?: number }) {
   // Where the pointer is, not on which point: the points move on under it.
@@ -91,11 +97,25 @@ export function AreaGraph({ ats, spanMs, layers, limit, limitWords, max, say, la
   const y = (value: number): number => height - (Math.min(value, max) / max) * height
   const tops: number[][] = []
   for (const { values } of layers) tops.push(values.map((value, at) => value + (tops.at(-1)?.[at] ?? 0)))
-  const line = (tops: readonly number[]): string => tops.map((top, at) => `${(x(ats[at]!) * WIDTH).toFixed(1)},${y(top).toFixed(1)}`).join('L')
-  const back = (tops: readonly number[]): string => line(tops).split('L').reverse().join('L')
+  // The points from one time without any to the next: each stretch is drawn on its own.
+  const starts = ats.flatMap((at, index) => (index === 0 || at - ats[index - 1]! > GAP_MS ? [index] : []))
+  const stretches = starts.map((start, index) => ({ start, stop: starts[index + 1] ?? ats.length }))
+  const gaps = starts.map(start => ({ from: x(ats[start - 1] ?? end - spanMs), to: x(ats[start]!) })).filter(({ from, to }) => (to - from) * spanMs > GAP_MS)
+  const line = (tops: readonly number[], { start, stop }: { start: number; stop: number }): string =>
+    tops.slice(start, stop).map((top, at) => `${(x(ats[start + at]!) * WIDTH).toFixed(1)},${y(top).toFixed(1)}`).join('L')
+  const back = (tops: readonly number[], stretch: { start: number; stop: number }): string => line(tops, stretch).split('L').reverse().join('L')
   const floor = ats.map(() => 0)
-  const on = pointer === undefined ? undefined : ats.reduce((best, at, index) => (Math.abs(x(at) - pointer) < Math.abs(x(ats[best]!) - pointer) ? index : best), 0)
-  const minutes = on === undefined ? 0 : Math.round((end - ats[on]!) / 60_000)
+  const ago = (at: number): string => {
+    const minutes = Math.round(((1 - at) * spanMs) / 60_000)
+    return minutes === 0 ? 'Now' : `${minutes} min ago`
+  }
+  const pointed = (pointer: number): { at: number; title: string; rows: { tone: Tone; words: string }[] } => {
+    if (gaps.some(({ from, to }) => from < pointer && pointer < to)) return { at: pointer, title: `${ago(pointer)}: not measured`, rows: [] }
+    const on = ats.reduce((best, at, index) => (Math.abs(x(at) - pointer) < Math.abs(x(ats[best]!) - pointer) ? index : best), 0)
+    const at = x(ats[on]!)
+    return { at, title: ago(at), rows: layers.map(({ tone, name, values }) => ({ tone, words: `${say(values[on]!)} ${name}` })).reverse() }
+  }
+  const shown = pointer === undefined ? undefined : pointed(pointer)
   return (
     <div className="mt-3">
       <div className="relative" onPointerMove={event => setPointer(across(event))} onPointerLeave={() => setPointer(undefined)}>
@@ -104,8 +124,8 @@ export function AreaGraph({ ats, spanMs, layers, limit, limitWords, max, say, la
             // One with nothing in it would draw its line over the one under it.
             values.some(value => value > 0) ? (
               <g key={tone} className={AREA[tone]}>
-                <path d={`M${line(tops[at]!)}L${back(at === 0 ? floor : tops[at - 1]!)}Z`} stroke="none" />
-                <path d={`M${line(tops[at]!)}`} fill="none" strokeWidth={1.75} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+                <path d={stretches.map(stretch => `M${line(tops[at]!, stretch)}L${back(at === 0 ? floor : tops[at - 1]!, stretch)}Z`).join('')} stroke="none" />
+                <path d={stretches.map(stretch => `M${line(tops[at]!, stretch)}`).join('')} fill="none" strokeWidth={1.75} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
               </g>
             ) : null,
           )}
@@ -115,10 +135,17 @@ export function AreaGraph({ ats, spanMs, layers, limit, limitWords, max, say, la
         <span aria-hidden className="pointer-events-none absolute right-0 -translate-y-full text-xs text-muted-foreground" style={{ top: y(limit) }}>
           {limitWords}
         </span>
-        {on !== undefined && (
+        {gaps
+          .filter(({ from, to }) => to - from >= GAP_NAMED)
+          .map(({ from, to }) => (
+            <span key={to} className="pointer-events-none absolute top-1/2 -translate-x-1/2 text-xs text-faint-foreground" style={{ left: `${((from + to) / 2) * 100}%` }}>
+              Not measured
+            </span>
+          ))}
+        {shown && (
           <>
-            <span aria-hidden className="pointer-events-none absolute inset-y-0 w-px bg-foreground/40" style={{ left: `${x(ats[on]!) * 100}%` }} />
-            <Bubble at={x(ats[on]!)} title={minutes === 0 ? 'Now' : `${minutes} min ago`} rows={layers.map(({ tone, name, values }) => ({ tone, words: `${say(values[on]!)} ${name}` })).reverse()} />
+            <span aria-hidden className="pointer-events-none absolute inset-y-0 w-px bg-foreground/40" style={{ left: `${shown.at * 100}%` }} />
+            <Bubble {...shown} />
           </>
         )}
       </div>

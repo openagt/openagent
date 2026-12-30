@@ -61,7 +61,7 @@ export function measuring({ earlierAfterMs = EARLIER_AFTER_MS }: { earlierAfterM
     async stopping() {
       const stopped = current
       current = undefined
-      await stopped?.save().catch(say('could not save what was measured'))
+      await stopped?.stop().catch(say('could not save what was measured'))
     },
   }
 }
