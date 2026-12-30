@@ -1,7 +1,7 @@
 // `@openagt/scheduled-agents/plugin`: what a plugin limits automations with (#3194). Types only, so a
 // plugin's module loads nothing of scheduled-agents.
 import type { Settings } from '@openagt/plugins'
-import type { AgentAccount } from '@openagt/agent-driver'
+import type { AgentAccount, UsageWindow } from '@openagt/agent-driver'
 
 /** What an automation asks before it starts a run on its own: the run's coding agent and model, and the accounts it may take. */
 export interface AutomationLimitArgs {
@@ -13,6 +13,11 @@ export interface AutomationLimitArgs {
   model?: string
   /** The accounts it may take, in the order runs try them: none of them at a limit now. */
   accounts: readonly AgentAccount[]
+  /**
+   * How full one of them is now, as the usage card reads it: its windows; none where its agent cannot
+   * read it now. A reading may take seconds, so ask only for the accounts you need.
+   */
+  usage(account: AgentAccount): Promise<readonly UsageWindow[] | undefined>
   /** Epoch ms. */
   now: number
   /** OpenAgent's settings, where the plugin keeps its own. */

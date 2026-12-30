@@ -28,7 +28,7 @@ function limiting(answer: (args: Asked[number]) => AutomationRoom = () => ({}), 
 }
 
 /** What a limit says of a run it holds back. */
-const PAST = { reason: 'every Claude account is past the line (This computer: Current week (all models) is 90% used)' }
+const PAST = { reason: 'every account is past the line (This computer: Current week (all models) has 10% left)' }
 
 function running(id: string, command: string, host = 'other-box'): RunCard {
   return { id, startedAt: '2026-09-16T13:00:00.000Z', status: 'running', intent: `/${command}`, caller: { runner: { host } } }
@@ -88,6 +88,7 @@ function deps(over: Partial<TickDeps> & { stateOver?: Partial<State>; commands?:
     // A run counts for the command its prompt names: a skill's with its slash, an automation's kept on this machine without.
     inFlight: async command => [...cards, ...seen.markers].filter(c => c.status === 'running' && (c.intent === `/${command}` || c.intent === command)),
     ready: async () => ({ problems: [], warnings: [] }),
+    usage: async () => undefined,
     mint: () => `2026-09-16T14-01-00-00${ids++}Z`,
     writeMarker: async card => {
       seen.markers.push(card)
@@ -773,6 +774,20 @@ test('the schedule is listed as the skills say it, switched on or off, with the 
   assert.deepEqual(started.schedule, said)
 })
 
+test('the limit reads how full an account is, for the run\'s own coding agent: each once a tick, whether or not it could be read, and none before a limit asks', async () => {
+  const commands = [command('a'), command('b'), command('c', { when: 'npx queue', dirs: [CODEX], dir: CODEX })]
+  const read: string[] = []
+  const usage: TickDeps['usage'] = async (agent, account) => (read.push(`${agent} ${account.name}`), agent === 'codex' ? undefined : [{ window: 'seven_day', percentUsed: 12 }])
+  const accounts = async () => [{ name: 'Rom' }, { name: 'Dani', login: 'd' }]
+  const said: unknown[] = []
+  await tick(deps({ commands, accounts, usage, limit: async args => (said.push(await args.usage(args.accounts[0]!)), PAST) }).deps)
+  assert.deepEqual(read, ['claude-code Rom', 'codex Rom'])
+  assert.deepEqual(said, [[{ window: 'seven_day', percentUsed: 12 }], [{ window: 'seven_day', percentUsed: 12 }], undefined])
+
+  await tick(deps({ commands, accounts, usage }).deps)
+  assert.equal(read.length, 2, 'with no limit, nothing is read')
+})
+
 test('a run asked for by hand starts whatever the switch, the pace and the limit: the check still decides, and the run is handed what it printed', async () => {
   const paced = command('update-tickets', { every: every('1h'), when: 'gh issue list' })
   // Switched off, started a minute ago, and past the line: a tick would start nothing.
@@ -1243,7 +1258,7 @@ test('the limit is asked with the accounts not at their limit, in the order runs
   const accounts: AgentAccount[] = [{ name: 'Rom' }, { name: 'Dani', login: 'd', limitedUntil: NOW.getTime() + 60 * 60_000 }, { name: 'Lea', login: 'l' }]
   const { deps: d, seen } = deps({ limit: limit.limit, accounts: async () => accounts })
   await tick(d)
-  assert.deepEqual(limit.asked, [{ agent: 'claude-code', model: 'opus', accounts: [accounts[0], accounts[2]], now: NOW.getTime() }])
+  assert.deepEqual(limit.asked.map(({ usage: _usage, ...asked }) => asked), [{ agent: 'claude-code', model: 'opus', accounts: [accounts[0], accounts[2]], now: NOW.getTime() }])
   assert.equal(seen.spawned[0]!.account, 'Lea')
 })
 

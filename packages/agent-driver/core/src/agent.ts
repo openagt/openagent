@@ -1094,7 +1094,7 @@ export interface AccountRotation {
 
 /** One window of an account as a reading says it: its name, how full, and when it resets where that is known. */
 export interface UsageWindow {
-  /** `five_hour`, `seven_day`, `thirty_day`. */
+  /** `five_hour`, `seven_day`, `thirty_day`; `seven_day_opus`, one model's own week, for an agent that has those. */
   window: string
   /** How much of the window is gone, 0-100. */
   percentUsed: number

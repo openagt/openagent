@@ -1,4 +1,4 @@
-import { boundaryFromResetsAt, parseResetsAt, type DriverQuotaWindow, type QuotaBoundary } from '@openagt/agent-driver/browser'
+import { boundaryFromResetsAt, type DriverQuotaWindow, type QuotaBoundary } from '@openagt/agent-driver/browser'
 
 /**
  * The stand-down: unattended work stops once a window in force passes the boundary plus the line. The boundary, how
@@ -46,12 +46,6 @@ function windowModel(label: string): string | undefined {
   return /\(([^)]+)\)/.exec(label)?.[1]?.trim().toLowerCase()
 }
 
-/** When the week resets: the exact time where the reading has it (a turn's rate-limit line), else read off the agent's words. */
-function weekResetsAt(week: DriverQuotaWindow, now: number): number | undefined {
-  if (week.resetsAt !== undefined) return week.resetsAt
-  return week.resetsAtText ? parseResetsAt(week.resetsAtText, now) : undefined
-}
-
 /**
  * Measure the account's windows against the boundary (#879).
  *
@@ -76,8 +70,7 @@ export function quotaBoundaryStatus(input: {
    */
   limitOffset?: number
 }): QuotaBoundaryStatus | undefined {
-  const week = input.windows.find(w => w.kind === 'week')
-  const resetsAt = week && weekResetsAt(week, input.now)
+  const resetsAt = input.windows.find(w => w.kind === 'week')?.resetsAt
   if (resetsAt === undefined) return undefined
   const boundary = boundaryFromResetsAt(resetsAt, input.now)
 
@@ -102,7 +95,7 @@ export function quotaBoundaryStatus(input: {
   return { boundary, limit, windows, reached: windows.find(w => w.reached) ?? null }
 }
 
-/** Why a run does not start when the one Claude Code login's usage cannot be read. */
+/** Why a run does not start on an account whose usage cannot be read. */
 export const QUOTA_UNREAD = 'the quota could not be read, so there is no way to tell what is spare'
 
 /** Whether a run may start against the boundary, and the one line that says why not. */

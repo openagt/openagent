@@ -1,6 +1,8 @@
 import { accountsFor, isLimited, markFree, markLimited, readAccounts } from './accounts.js'
 import { readingHasRoom } from './recheck.js'
 import { callerFromEnv } from '@openagt/team'
+import type { PackagePlugins } from '@openagt/plugins'
+import { codingAgents } from '../agents.js'
 import type { LoginWiring } from './wiring.js'
 import type { AgentAccount, AgentLogins, UsageWindow } from '@openagt/agent-driver'
 
@@ -42,6 +44,17 @@ async function accountUsage(logins: AgentLogins, account: AgentAccount, wiring: 
   const ended = limited ? undefined : logins.planEnded?.(account, wiring.env)
   if (ended !== undefined) markLimited(account.name, undefined, now, wiring.path(logins.list), ended)
   return { name: account.name, windows: shown(account.windows ?? [], now), ...(account.windowsAt !== undefined ? { at: account.windowsAt } : {}) }
+}
+
+/**
+ * How full `account` of the coding agent `agent` is now, for what starts sessions by itself: the
+ * agent's own reading, which the usage card shows. None where the agent cannot read it now (it is
+ * signed out, or its service does not answer): what the account's last run saw is not said in its
+ * place, as the account may have been used elsewhere since.
+ */
+export async function readAccountUsage(plugins: PackagePlugins, agent: string, account: AgentAccount, env: NodeJS.ProcessEnv = process.env): Promise<UsageWindow[] | undefined> {
+  const logins = (await codingAgents(plugins)).find(one => one.id === agent)?.accounts
+  return logins?.usage(account, env).catch(() => undefined)
 }
 
 /**

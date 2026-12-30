@@ -2,79 +2,66 @@ import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { createPlugins, type Plugins } from '@openagt/plugins'
-import type { AgentAccount, DriverQuota, DriverRateWindow } from '@openagt/agent-driver'
+import type { AgentAccount, UsageWindow } from '@openagt/agent-driver'
 import { memoryStore } from '@openagt/local-data/testing'
 import type { AutomationRoom, ScheduledAgentsPlugin } from '@openagt/scheduled-agents/plugin'
-import { QUOTA_KEPT_MS, keepQuota } from './limit.js'
-import { LINE, usageLimitModule } from './module.js'
+import { LINE } from './line.js'
+import usageLimitModule from './module.js'
 
 const NOW = Date.parse('2026-09-16T14:01:00.000Z')
 const DAY = 24 * 60 * 60_000
 
 /** A week four days from its reset, the boundary at 3/7 (43%), `percentUsed` of it gone. */
-const week = (percentUsed: number): DriverRateWindow[] => [{ window: 'seven_day', percentUsed, resetsAt: NOW + 4 * DAY }]
+const week = (percentUsed: number): UsageWindow[] => [{ window: 'seven_day', percentUsed, resetsAt: NOW + 4 * DAY }]
 
-/** The plugin in a distribution with a store, on or off, its own Claude login at `own` of its week, each Codex account at what `codex` says. */
-function distribution(on: boolean, own = 10, codex: Record<string, number> = {}) {
-  const ownQuota = async (): Promise<DriverQuota> => ({ available: true, windows: [{ label: 'Current week (all models)', kind: 'week', percentUsed: own, resetsAt: NOW + 4 * DAY }] })
-  return createPlugins([{ module: usageLimitModule({ claudeQuota: ownQuota, codexUsage: async account => week(codex[account.name] ?? 0) }), on }], { store: memoryStore() })
-}
+const ROM: AgentAccount = { name: 'This computer' }
+const DANI: AgentAccount = { name: 'Dani', login: 'd', owner: 'dani' }
 
-/** Where a run on one of `accounts` may go, as Automations asks the plugin: anywhere while it is off. */
-async function room(plugins: Plugins, accounts: AgentAccount[], agent = 'claude-code'): Promise<AutomationRoom> {
+/** The plugin in a distribution with a store, on or off. */
+const distribution = (on: boolean): Plugins => createPlugins([{ module: usageLimitModule, on }], { store: memoryStore() })
+
+/** Where a run on one of `accounts` may go, as Automations asks the plugin, each account as full as `used` says, one it does not name unread; and which were read. */
+async function room(plugins: Plugins, accounts: AgentAccount[], used: Record<string, number>): Promise<{ room: AutomationRoom; read: string[] }> {
+  const read: string[] = []
+  const usage = async ({ name }: AgentAccount) => (read.push(name), used[name] === undefined ? undefined : week(used[name]))
   const [module] = await plugins.on<ScheduledAgentsPlugin>()
-  return (await module?.['scheduled-agents']?.automationLimit?.({ dir: '/project', agent, accounts, now: NOW, settings: plugins.settings })) ?? {}
+  return { room: (await module?.['scheduled-agents']?.automationLimit?.({ dir: '/project', agent: 'claude-code', accounts, usage, now: NOW, settings: plugins.settings })) ?? {}, read }
 }
 
 test('a beta plugin kept per computer, off until a person switches it on: off, automations are not held, wherever an account stands', async () => {
-  const module = usageLimitModule()
-  assert.equal(module.plugin?.scope, 'computer')
-  assert.match(module.plugin?.about ?? '', /^Beta\./)
-  assert.deepEqual(await room(distribution(false, 99), [{ name: 'This computer' }]), {})
+  assert.equal(usageLimitModule.plugin?.scope, 'computer')
+  assert.match(usageLimitModule.plugin?.about ?? '', /^Beta\./)
+  assert.deepEqual(await room(distribution(false), [ROM], { 'This computer': 99 }), { room: {}, read: [] })
 })
 
 test("on, a run goes on the first account under the computer's one line, whoever's it is, and waits with every account past it", async () => {
-  const plugins = distribution(true, 60)
-  const accounts: AgentAccount[] = [{ name: 'This computer' }, { name: 'Rom', login: 'r', owner: 'brillout', windows: week(45) }]
+  const plugins = distribution(true)
+  const used = { 'This computer': 60, Dani: 45 }
   // Half a day of the week's allowance past the boundary until it is moved: 43% + 7, so 45% has room.
-  assert.deepEqual(await room(plugins, accounts), { account: 'Rom' })
+  assert.deepEqual(await room(plugins, [ROM, DANI], used), { room: { account: 'Dani' }, read: ['This computer', 'Dani'] })
   await plugins.settings.set(LINE, -10)
-  const none = await room(plugins, accounts)
+  const none = (await room(plugins, [ROM, DANI], used)).room
   assert.ok('reason' in none)
-  assert.match(none.reason, /^every Claude account is past the line \(This computer: .* automations stop at 67% left \(-10 points on the week's pace\); Rom: .*\)$/)
+  assert.match(none.reason, /^every account is past the line \(This computer: .* automations stop at 67% left \(-10 points on the week's pace\); Dani: .*\)$/)
   await plugins.settings.set(LINE, 30)
-  assert.deepEqual(await room(plugins, accounts), { account: 'This computer' })
+  assert.deepEqual(await room(plugins, [ROM, DANI], used), { room: { account: 'This computer' }, read: ['This computer'] }, 'the first has room: the next is not read')
 })
 
-test("Codex's accounts are each read from their own home and held to the same line; an agent it cannot read is not held", async () => {
-  const plugins = distribution(true, 10, { 'This computer': 80, Work: 20 })
-  assert.deepEqual(await room(plugins, [{ name: 'This computer' }, { name: 'Work', login: 'w' }], 'codex'), { account: 'Work' })
-  assert.deepEqual(await room(plugins, [{ name: 'This computer' }], 'gemini'), {})
+test('an added account is held to how full it is now, not to what its last run saw: it may have been used elsewhere since (#3177)', async () => {
+  const added = { ...DANI, windows: [{ window: 'seven_day', percentUsed: 10, resetsAt: NOW + 4 * DAY }], windowsAt: NOW - DAY }
+  const { room: none } = await room(distribution(true), [added], { Dani: 90 })
+  assert.ok('reason' in none)
+  assert.match(none.reason, /Dani: Current week \(all models\) has 10% left/)
+})
+
+test('an account that cannot be read now is passed over, and with no other the run waits', async () => {
+  const plugins = distribution(true)
+  assert.deepEqual((await room(plugins, [ROM, DANI], { Dani: 10 })).room, { account: 'Dani' })
+  assert.deepEqual((await room(plugins, [ROM], {})).room, { reason: 'every account is past the line (This computer: the quota could not be read, so there is no way to tell what is spare)' })
 })
 
 test('the line is held to the reach of the handle, and anything but a number reads as unset', () => {
   assert.equal(LINE.parse(80), 50)
   assert.equal(LINE.parse(-80), -50)
   assert.equal(LINE.parse('7'), undefined)
-})
-
-test("Claude's quota, read once per project and used again for a while: young, used again; old, read anew; one that could not be made, never kept", async () => {
-  let reads = 0
-  let answer: DriverQuota = { available: true, windows: [] }
-  let now = 1_000_000
-  const quota = keepQuota(async () => (reads++, answer), () => now)
-  await quota('/a')
-  now += QUOTA_KEPT_MS - 1
-  await quota('/a')
-  assert.equal(reads, 1, 'young: used again')
-  await quota('/b')
-  assert.equal(reads, 2, "another project's is its own")
-  now += 1
-  await quota('/a')
-  assert.equal(reads, 3, 'old: read anew')
-  answer = { available: false, reason: 'fetch-failed' }
-  now += QUOTA_KEPT_MS
-  assert.deepEqual(await quota('/a'), answer)
-  assert.deepEqual(await quota('/a'), answer)
-  assert.equal(reads, 5, 'a reading that could not be made is asked again')
 })

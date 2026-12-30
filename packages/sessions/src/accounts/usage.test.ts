@@ -6,10 +6,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import type { AgentLogins } from '@openagt/agent-driver'
+import { testAgent } from '../engine/run-test-support.js'
+import type { SessionPlugin } from '../plugin.js'
 import { accountsPath, addAccount, markLimited, noteWindows, readAccounts } from './accounts.js'
 import { runCli } from './cli.js'
 import { testLogins } from './test-logins.js'
-import { readUsage } from './usage.js'
+import { readAccountUsage, readUsage } from './usage.js'
 import { loginWiring } from './wiring.js'
 
 // How full each account is: what its agent reads now (`RunAgent.accounts`, tested in each adapter),
@@ -132,3 +134,14 @@ test('an account with no reading whose plan ended is kept out as one its agent r
       ['Rom', undefined, undefined],
     ])
   }))
+
+test('one account read for what starts sessions by itself: as its own coding agent reads it now, never what its last run saw in its place', async () => {
+  const work = { name: 'Work', login: 'w', windows: [{ window: 'seven_day', percentUsed: 10, resetsAt: NOW + HOUR }], windowsAt: NOW - HOUR }
+  const windows = [{ window: 'seven_day', percentUsed: 90, resetsAt: NOW + HOUR }, { window: 'seven_day_opus', percentUsed: 95 }]
+  const claude = { ...testAgent('claude-code'), accounts: testLogins('claude', { usage: async () => windows }) }
+  const codex = { ...testAgent('codex'), accounts: testLogins('codex', { usage: () => Promise.reject(new Error('no Codex here')) }) }
+  const plugins = fakePlugins<SessionPlugin>({ sessions: { agents: [claude, codex] } })
+  assert.deepEqual(await readAccountUsage(plugins, 'claude-code', work), windows)
+  assert.equal(await readAccountUsage(plugins, 'codex', work), undefined, 'it cannot be read')
+  assert.equal(await readAccountUsage(plugins, 'gemini', work), undefined, 'no such coding agent')
+})

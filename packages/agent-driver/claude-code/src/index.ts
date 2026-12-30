@@ -1,7 +1,7 @@
 export { claudeCodeAgent } from './agent.js'
 export { ClaudeCodeDriver, claudeCodeReady, type ClaudeCodeDriverOptions, type McpServerSpec, type PermissionMode } from './claude-code.js'
 export { StreamJsonParser } from './claude-code-stream.js'
-export { readClaudeQuota, parseQuotaReadout, type ReadClaudeQuotaOptions } from './claude-code-quota.js'
+export { parseQuotaReadout } from './claude-code-quota.js'
 export { claudeAccountHere, claudeAccountsDir, CLAUDE_TOKEN_ENV } from './claude-accounts.js'
 export { mintClaude, isSignInCode, type Mint, type MintOptions } from './claude-login.js'
 export { claudeLogins, type ClaudeLoginsDeps } from './logins.js'

@@ -3,7 +3,7 @@ import { closeSync, mkdirSync, openSync } from 'node:fs'
 import { hostname } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { accountsFor, accountsPath, preferredFirst, readAccounts, copyHome, findCopiedRun, findRun, codingAgents, gitHostEnv, defaultsFor, lockHolder, machineBooted, readyToRun, runIdFrom, spawnResume, spawnRun, startsOn, sweep, withdrawMarker, writeMarker } from '@openagt/sessions'
+import { accountsFor, accountsPath, preferredFirst, readAccounts, copyHome, findCopiedRun, findRun, codingAgents, gitHostEnv, defaultsFor, lockHolder, machineBooted, readAccountUsage, readyToRun, runIdFrom, spawnResume, spawnRun, startsOn, sweep, withdrawMarker, writeMarker } from '@openagt/sessions'
 import { isPidAlive, type AgentAccount } from '@openagt/agent-driver'
 import { callerEnv, guestOf, ownersOf, readTeam, teammateOf, teamPath, withRoleNow, type TeamCaller } from '@openagt/team'
 import { originUrl, remoteHostOf, nodeGitRunner, type GitRunner } from '@openagt/git'
@@ -133,6 +133,7 @@ function projectDeps(repo: string, state: State, schedule: Schedule, checkMs: nu
     ready: agent => readyToRun(plugins, repo, agent),
     // All of the person's accounts on the agent; a teammate's and the shared ones for a run that is theirs.
     accounts: async (agent, caller) => agentAccounts(agent, caller, (await defaultsOf(settings, agent, caller)).account),
+    usage: (agent, account) => readAccountUsage(plugins, agent, account),
     // Where the plugins that limit unattended work let a run go, the usage limit's among them.
     limit: async args => (settings !== undefined ? automationRoom(plugins, settings, { ...args, dir: repo }) : {}),
     mint: () => runIdFrom(now().toISOString()),

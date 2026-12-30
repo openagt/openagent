@@ -1,4 +1,4 @@
-import type { DriverReadiness, AgentAccount } from '@openagt/agent-driver'
+import type { DriverReadiness, AgentAccount, UsageWindow } from '@openagt/agent-driver'
 import { freesIn, isLimited, markerCard, runnerMark, type RunCard, type RunnerMark } from '@openagt/sessions'
 import type { Publish } from '@openagt/sessions'
 import type { TeamCaller } from '@openagt/team'
@@ -51,6 +51,8 @@ export interface TickDeps {
   ready: (agent: AgentName) => Promise<DriverReadiness>
   /** An agent's accounts the project's runs use, in the order they try them: unattended work goes on the first not at its limit, or where {@link TickDeps.limit} finds room. A run for `caller`, a teammate, uses theirs and the shared ones, in their order. */
   accounts?: (agent: AgentName, caller?: TeamCaller) => Promise<AgentAccount[]>
+  /** How full an account of an agent is now; nothing when it cannot be read. */
+  usage: (agent: AgentName, account: AgentAccount) => Promise<readonly UsageWindow[] | undefined>
   /** Where the plugins that limit automations (`automationLimit`) let a run go; none: wherever runs go. */
   limit?: (args: Omit<AutomationLimitArgs, 'settings' | 'dir'>) => Promise<AutomationRoom>
   mint: () => string
@@ -94,7 +96,7 @@ export async function tick(deps: TickDeps): Promise<TickRecord> {
   if (!deps.state.on) return { ...record, note: 'off' }
   if (record.decisions.length === 0 && deps.schedule.commands.length === 0) return { ...record, note: 'no skill of this project schedules a command' }
 
-  const held: Readings = { readiness: {}, accounts: {} }
+  const held = noReadings()
   for (const command of deps.schedule.commands) record.decisions.push(...(await decisions(deps, command, held)))
   return record
 }
@@ -106,7 +108,7 @@ export async function tick(deps: TickDeps): Promise<TickRecord> {
  */
 export async function glance(deps: TickDeps, due: (command: ScheduledCommand) => boolean): Promise<TickDecision[]> {
   if (!deps.state.on) return []
-  const held: Readings = { readiness: {}, accounts: {} }
+  const held = noReadings()
   const decided: TickDecision[] = []
   for (const command of deps.schedule.commands) {
     if (command.checkEvery && due(command)) decided.push(...(await decisions(deps, command, held)))
@@ -132,7 +134,7 @@ export type StartedNow = { ok: true; run: LastRun; resumed?: true } | { ok: fals
  */
 export async function startNow(deps: TickDeps, command: ScheduledCommand, clock: () => number = Date.now): Promise<StartedNow> {
   const giveUpAt = clock() + NOW_READY_MS
-  const decided = await decide(deps, command, { readiness: {}, accounts: {} }, { late: () => clock() > giveUpAt })
+  const decided = await decide(deps, command, noReadings(), { late: () => clock() > giveUpAt })
   // A row with each may start or resume several: the first is the answer, and the rest are on their records.
   const first = decided.find(d => d.started)
   return first?.started ? { ok: true, run: first.started, ...(first.outcome.startsWith('resumed ') ? { resumed: true as const } : {}) } : { ok: false, outcome: decided.map(d => d.outcome).join('; ') }
@@ -144,7 +146,12 @@ interface Readings {
   readiness: Partial<Record<AgentName, DriverReadiness>>
   /** The accounts runs take, per coding agent, and per teammate a run is for ({@link accountsOf}). */
   accounts: Record<string, AgentAccount[]>
+  /** How full each account asked about is, per coding agent and account ({@link usageOf}): one that could not be read is not asked again either. */
+  usage: Record<string, Promise<readonly UsageWindow[] | undefined>>
 }
+
+/** A tick's readings before it asked any. */
+const noReadings = (): Readings => ({ readiness: {}, accounts: {}, usage: {} })
 
 /** One line of what was decided for a command, and the run it started or resumed, as the command's last run. */
 interface Decided {
@@ -386,7 +393,7 @@ async function mayStart(deps: TickDeps, agent: AgentName, model: string | undefi
   if (only !== undefined && accounts.length === 0 && all.length > 0) return { reason: `its account ${only} is not one of ${AGENT_LABELS[agent]}'s on this computer: pick another in its row's Edit` }
   const free = accounts.filter(a => !isLimited(a, now))
   if (accounts.length > 0 && free.length === 0) return { reason: `quota: ${accounts.length === 1 ? `${accounts[0]!.name} is` : `every ${AGENT_LABELS[agent]} account is`} at its limit (${accounts.map(a => `${a.name} ${a.refused !== undefined ? `refused, tried again in` : 'free again in'} ${freesIn(a.limitedUntil!, now)}`).join('; ')})` }
-  const room = (await deps.limit?.({ agent, ...(model !== undefined ? { model } : {}), accounts: free, now })) ?? {}
+  const room = (await deps.limit?.({ agent, ...(model !== undefined ? { model } : {}), accounts: free, usage: account => usageOf(deps, held, agent, account), now })) ?? {}
   if ('reason' in room) return { reason: `quota: ${room.reason}` }
   // Several accounts, or an added one alone (a project's own one): the run is told which, the one a limit named, else the first free one, as a person's run takes it. The person's own login alone is named to no run.
   const several = accounts.length >= 2 || accounts[0]?.login !== undefined
@@ -400,6 +407,11 @@ async function mayStart(deps: TickDeps, agent: AgentName, model: string | undefi
 async function accountsOf(deps: TickDeps, held: Readings, agent: AgentName, caller?: TeamCaller): Promise<AgentAccount[]> {
   const key = caller !== undefined ? `${agent}@${caller.login.toLowerCase()}` : agent
   return (held.accounts[key] ??= (await deps.accounts?.(agent, caller)) ?? [])
+}
+
+/** How full an account of `agent` is: read once a tick. */
+function usageOf(deps: TickDeps, held: Readings, agent: AgentName, account: AgentAccount): Promise<readonly UsageWindow[] | undefined> {
+  return (held.usage[`${agent}/${account.name}`] ??= deps.usage(agent, account))
 }
 
 function notACommandOf(command: ScheduledCommand, agent: AgentName): string {

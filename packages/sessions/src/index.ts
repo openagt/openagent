@@ -32,8 +32,9 @@ export type { LogWindow } from './log/log-window.js'
 export { codingAgent, codingAgents } from './agents.js'
 export { defaultsFor } from './profile-agent.js'
 export { startsOn } from './starts-on.js'
-// Their accounts: the lists, the order sessions take them in, and their limits.
+// Their accounts: the lists, the order sessions take them in, their limits, and how full one is.
 export { accountsFor, accountsPath, freesIn, isLimited, preferredFirst, readAccounts } from './accounts/accounts.js'
+export { readAccountUsage } from './accounts/usage.js'
 // What a session is started with, and what is known of it.
 export type { RunOptions } from './run-options.js'
 export { installedPicksOf, isSkillName, type SkillsOptions } from './skills-options.js'

@@ -158,12 +158,13 @@ async function readdirOr(dir: string): Promise<string[]> {
   return (await import('node:fs/promises')).readdir(dir).catch((): string[] => [])
 }
 
-test("the person's own login is read with /usage: a session and a week, a single model's week left out", () =>
+test("the person's own login is read with /usage: a session, a week and a single model's own week, each by the name a turn gives it", () =>
   inDir(async env => {
     const { logins } = counted()
     assert.deepEqual(await logins.usage(OWN, { ...env, CLAUDE_CODE_OAUTH_TOKEN: 'given' }), [
       { window: 'seven_day', percentUsed: 12 },
       { window: 'five_hour', percentUsed: 2 },
+      { window: 'seven_day_opus', percentUsed: 90 },
     ])
   }))
 
@@ -173,7 +174,7 @@ test('the reading kept on this computer (by whoever read it: the poller, a card,
     let now = NOW
     const { logins, reads } = counted(undefined, () => now)
     const own = { ...env, CLAUDE_CODE_OAUTH_TOKEN: 'given' }
-    assert.equal((await logins.usage(OWN, own))?.length, 2)
+    assert.equal((await logins.usage(OWN, own))?.length, 3)
     assert.equal(reads(), 0)
     now = NOW - 60_000 + READING_KEPT_MS
     await logins.usage(OWN, own)
@@ -187,7 +188,7 @@ test('a reading kept from before a limit was hit does not say whether it is stil
     const own = { ...env, CLAUDE_CODE_OAUTH_TOKEN: 'given' }
     await logins.usage(OWN, own, NOW - 2 * 60_000)
     assert.equal(reads(), 0, 'kept after the limit: it serves')
-    assert.equal((await logins.usage(OWN, own, NOW - 30_000))?.length, 2)
+    assert.equal((await logins.usage(OWN, own, NOW - 30_000))?.length, 3)
     assert.equal(reads(), 1, 'kept before the limit: read again')
   }))
 
@@ -227,6 +228,7 @@ test("an added account says how full it is with /usage in its own folder, the re
     assert.deepEqual(await logins.usage(ADDED, { ...env, CLAUDE_CODE_OAUTH_TOKEN: 'given' }), [
       { window: 'seven_day', percentUsed: 12 },
       { window: 'five_hour', percentUsed: 2 },
+      { window: 'seven_day_opus', percentUsed: 90 },
     ])
     assert.deepEqual(asked, [{ folder, keptIn: join(folder, 'openagent-usage.json') }])
     keepClaudeReading(READING, join(folder, 'openagent-usage.json'), NOW - 60_000)

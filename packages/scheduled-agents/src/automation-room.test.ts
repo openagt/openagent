@@ -8,7 +8,7 @@ import type { AutomationLimit, AutomationLimitArgs, ScheduledAgentsPlugin } from
 
 // Where a run an automation starts by itself may go, as the plugins that limit automations say (`ScheduledAgentsPlugin`).
 
-const ARGS = { dir: '/project', agent: 'codex', accounts: [{ name: 'This computer' }, { name: 'Work' }], now: 0 }
+const ARGS = { dir: '/project', agent: 'codex', accounts: [{ name: 'This computer' }, { name: 'Work' }], usage: async () => undefined, now: 0 }
 
 /** The room as `limits` give it, each a plugin's of its own, in that order. */
 function roomOf(limits: AutomationLimit[], errors: PluginError[] = []) {
