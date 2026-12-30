@@ -1,10 +1,10 @@
 import { useId, useState, type ReactNode } from 'react'
-import { Button, Code, Input, RadioGroup, RadioGroupItem, SavedMark, SettingsRow, SettingsRowShapes, SettingsSection, Slot, cn, formatBytes, formatDateTime, formatRelative, useModuleHost, usePolled, useSaved } from '@openagt/ui/module'
-import { DAYS_MOST, MONTHS_MOST, reaches, type Level } from '../src/settings.js'
-import { server, type CleanUp, type CleanupRead, type Disk, type Picked, type Pressed } from './calls.js'
+import { Button, Checkbox, Code, Input, SavedMark, SettingsRow, SettingsRowShapes, SettingsSection, Slot, cn, formatBytes, formatDateTime, formatRelative, useModuleHost, usePolled, useSaved } from '@openagt/ui/module'
+import { DAYS_MOST, MONTHS_MOST, withLinked } from '../src/settings.js'
+import { server, type CleanUp, type CleanupRead, type Disk, type Periods, type Pressed } from './calls.js'
 
-// Settings › Cleanup: how full the disk is, then how much is deleted once a day to save disk space, a pick among levels,
-// each with after how long it goes, then a press that cleans up now, with when the last cleanup was.
+// Settings › Cleanup: how full the disk is, then what is deleted once a day to save disk space, a box for each kind
+// with after how long it goes, then a press that cleans up now, with when the last cleanup was.
 
 /** How often the state is read again: often while a cleanup is under way, or what OpenAgent uses is being measured. */
 const BUSY_MS = 1_500
@@ -38,7 +38,7 @@ function Entry({ read, reload, onStarted }: { read: CleanupRead; reload: () => P
   const host = useModuleHost()
   const [error, setError] = useState<string>()
   // What was just changed, until a read made after it brings it back.
-  const [pressed, setPressed] = useState<Partial<Picked>>({})
+  const [pressed, setPressed] = useState<Partial<Periods>>({})
   const act = async (press: () => Promise<Pressed>): Promise<Pressed> => {
     setError(undefined)
     const done = await press().catch((err: unknown): Pressed => ({ ok: false, error: err instanceof Error ? err.message : String(err) }))
@@ -46,20 +46,20 @@ function Entry({ read, reload, onStarted }: { read: CleanupRead; reload: () => P
     await reload().catch(() => {})
     return done
   }
-  const save = async (change: Partial<Picked>): Promise<Pressed> => {
-    setPressed(change)
+  const save = async (change: Partial<Periods>): Promise<Pressed> => {
+    setPressed(withLinked(change))
     const done = await act(() => server(host).save(change))
     setPressed({})
     return done
   }
-  const picked: Picked = { ...read, ...pressed }
+  const periods: Periods = { ...read, ...pressed }
   const locked = read.refused !== undefined
   return (
     <div className="flex flex-col gap-6">
       {read.disks.map(disk => (
         <DiskUsage key={disk.path} disk={disk} named={read.disks.length > 1} measuring={read.measuring} />
       ))}
-      <AutomaticCleanup picked={picked} locked={locked} save={save} />
+      <AutomaticCleanup periods={periods} locked={locked} save={save} />
       <SettingsRow
         label="Clean up now"
         description={read.cleaning ? 'Cleaning up now…' : <>Uses the delete parameters above. {read.last === undefined ? 'No cleanup yet.' : <Last cleanUp={read.last} />}</>}
@@ -67,7 +67,7 @@ function Entry({ read, reload, onStarted }: { read: CleanupRead; reload: () => P
           <Button
             variant="outline"
             loading={read.cleaning}
-            disabled={locked || picked.level === 'nothing'}
+            disabled={locked || !(periods.rebuildable || periods.whole || periods.entire)}
             onClick={() => {
               onStarted()
               void act(() => server(host).start({}))
@@ -92,73 +92,75 @@ interface PeriodOf {
   value: number
 }
 
-/** How much is deleted: one pick, each option all of the ones above it too, so each of those keeps its period, to be set while it is reached. */
-function AutomaticCleanup({ picked, locked, save }: { picked: Picked; locked: boolean; save: (change: Partial<Picked>) => Promise<Pressed> }) {
-  const id = useId()
-  const { saved, confirm } = useSaved()
-  const { level, rebuildableDays, wholeMonths, entireMonths } = picked
-  const options: { level: Level; label: string; description?: ReactNode; period?: PeriodOf; keep?: (next: number) => Promise<Pressed> }[] = [
-    { level: 'nothing', label: 'Disable' },
-    {
-      level: 'rebuildable',
-      label: 'Session folder, only build folders',
-      description: (
-        <>
-          Delete build folders (e.g. <Code>node_modules/</Code>, <Code>build/</Code>, <Code>dist/</Code>) that Git ignores. No work is lost: a session can be resumed (it will re-install and re-build).
-        </>
-      ),
-      period: { unit: 'day', most: DAYS_MOST, value: rebuildableDays },
-      keep: next => save({ rebuildableDays: next }),
-    },
-    {
-      level: 'whole',
-      label: 'Session folder',
-      description: "Delete everything in a session's folder forever: work that was not pushed is lost. The session and its messages stay in OpenAgent.",
-      period: { unit: 'month', most: MONTHS_MOST, value: wholeMonths },
-      keep: next => save({ wholeMonths: next }),
-    },
-    {
-      level: 'entire',
-      label: 'Session, including logs',
-      description: 'Delete a session forever, with its logs and its folder. We generally recommend keeping logs: deleting them saves little disk space, while breaking links to the session URL.',
-      period: { unit: 'month', most: MONTHS_MOST, value: entireMonths },
-      keep: next => save({ entireMonths: next }),
-    },
-  ]
+/** What is deleted by itself: a box for each kind, ticked while it is, each after its own period. */
+function AutomaticCleanup({ periods, locked, save }: { periods: Periods; locked: boolean; save: (change: Partial<Periods>) => Promise<Pressed> }) {
+  const { rebuildable, rebuildableDays, whole, wholeMonths, entire, entireMonths } = periods
   return (
     <SettingsRow
       stacked
       label="Automatic cleanup"
-      description="Each option also deletes what the ones above it delete."
       control={
-        <RadioGroup aria-label="Automatic cleanup" value={level} onValueChange={next => void confirm(save({ level: next as Level }))} disabled={locked} className="gap-4">
-          {options.map(({ level: option, label, description, period, keep }) => (
-            <div key={option}>
-              {/* The dot is named by its label alone, and described by what it deletes. */}
-              <label className="flex items-start gap-2 has-[[data-disabled]]:opacity-50">
-                <RadioGroupItem value={option} aria-label={label} {...(description !== undefined ? { 'aria-describedby': `${id}-${option}` } : {})} className="mt-0.5" />
-                <span className="min-w-0 max-w-md">
-                  <span className="flex items-center gap-2 text-sm font-medium">
-                    {label}
-                    {saved && level === option && <SavedMark />}
-                  </span>
-                  {description !== undefined && (
-                    <span id={`${id}-${option}`} className="mt-0.5 block text-xs text-faint-foreground">
-                      {description}
-                    </span>
-                  )}
-                </span>
-              </label>
-              {period && keep && (
-                <div className="mt-1 pl-6 text-xs leading-5 text-muted-foreground">
-                  <Period of={label} {...period} disabled={locked || !reaches(level, option)} save={keep} />
-                </div>
-              )}
-            </div>
-          ))}
-        </RadioGroup>
+        <div role="group" aria-label="Automatic cleanup" className="grid gap-4">
+          <Kind
+            label="Session folder, only build folders"
+            description={
+              <>
+                Delete build folders (e.g. <Code>node_modules/</Code>, <Code>build/</Code>, <Code>dist/</Code>) that Git ignores. No work is lost: a session can be resumed (it will re-install and re-build).
+              </>
+            }
+            on={rebuildable}
+            period={{ unit: 'day', most: DAYS_MOST, value: rebuildableDays }}
+            locked={locked}
+            onTick={next => save({ rebuildable: next })}
+            onPeriod={next => save({ rebuildableDays: next })}
+          />
+          <Kind
+            label="Session folder"
+            description="Delete everything in a session's folder forever: work that was not pushed is lost. The session and its messages stay in OpenAgent."
+            on={whole}
+            period={{ unit: 'month', most: MONTHS_MOST, value: wholeMonths }}
+            locked={locked}
+            onTick={next => save({ whole: next })}
+            onPeriod={next => save({ wholeMonths: next })}
+          />
+          <Kind
+            label="Session, including logs"
+            description="Delete a session forever, with its logs and its folder. We generally recommend keeping logs: deleting them saves little disk space, while breaking links to the session URL."
+            on={entire}
+            period={{ unit: 'month', most: MONTHS_MOST, value: entireMonths }}
+            locked={locked}
+            onTick={next => save({ entire: next })}
+            onPeriod={next => save({ entireMonths: next })}
+          />
+        </div>
       }
     />
+  )
+}
+
+/** One kind of what is deleted: its box, what it deletes, and after how long, greyed while it is not ticked. */
+function Kind({ label, description, on, period, locked, onTick, onPeriod }: { label: string; description: ReactNode; on: boolean; period: PeriodOf; locked: boolean; onTick: (next: boolean) => Promise<Pressed>; onPeriod: (next: number) => Promise<Pressed> }) {
+  const id = useId()
+  const { saved, confirm } = useSaved()
+  return (
+    <div>
+      {/* The box is named by its label alone, and described by what it deletes. */}
+      <label className="flex items-start gap-2 has-[[data-disabled]]:opacity-50">
+        <Checkbox checked={on} disabled={locked} onCheckedChange={next => void confirm(onTick(next === true))} aria-label={label} aria-describedby={id} className="mt-0.5" />
+        <span className="min-w-0 max-w-md">
+          <span className="flex items-center gap-2 text-sm font-medium">
+            {label}
+            {saved && <SavedMark />}
+          </span>
+          <span id={id} className="mt-0.5 block text-xs text-faint-foreground">
+            {description}
+          </span>
+        </span>
+      </label>
+      <div className="mt-1 pl-6 text-xs leading-5 text-muted-foreground">
+        <Period of={label} {...period} disabled={locked || !on} save={onPeriod} />
+      </div>
+    </div>
   )
 }
 

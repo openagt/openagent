@@ -10,17 +10,17 @@ import { prunePnpm, sizesOf, writtenSince } from './commands.js'
 import { changeHistory, readHistory } from './history.js'
 import { inUse } from './in-use.js'
 import { rebuildableIn } from './rebuildable.js'
-import { ENTIRE_MONTHS, LEVEL, MONTH_DAYS, reaches, REBUILDABLE_DAYS, WHOLE_MONTHS } from './settings.js'
+import { ENTIRE, ENTIRE_MONTHS, MONTH_DAYS, REBUILDABLE, REBUILDABLE_DAYS, WHOLE, WHOLE_MONTHS } from './settings.js'
 
 /**
  * A clean-up of this computer's session folders (#3322): what sessions installed and built stays in them for as long as
  * they do, and a session with no project keeps its folder forever.
  *
- * - **Build folders** (unless a person picks to delete nothing): of a session not used for 14 days, or as many as a person sets, what an install or a
+ * - **Build folders** (on): of a session not used for 14 days, or as many as a person sets, what an install or a
  *   build makes again (`rebuildable.ts`). Nothing anyone made is lost.
- * - **Session folders** (only once a person picks it): of a session that ended and was not used for as many months as
+ * - **Session folders** (off until a person switches it on): of a session that ended and was not used for as many months as
  *   they set, its folder, with work that was not pushed. Its record stays.
- * - **Entire sessions** (only once a person picks it): the same, its record too, so its page and its logs are gone.
+ * - **Entire sessions** (off until a person switches it on): the same, its record too, so its page and its logs are gone.
  *
  * A session is used while a process works on it, and until its last turn ended; one with no record, until the last file
  * was written in its folder. A folder anything on this computer uses
@@ -123,7 +123,7 @@ export async function clean(host: CleanHost, deps: CleanDeps = {}): Promise<void
   const uses = deps.inUse ?? inUse
   const isAlive = deps.isAlive ?? isPidAlive
   const at = now.toISOString()
-  const [level, rebuildableDays, wholeMonths, entireMonths] = await Promise.all([host.settings.get(LEVEL), host.settings.get(REBUILDABLE_DAYS), host.settings.get(WHOLE_MONTHS), host.settings.get(ENTIRE_MONTHS)])
+  const [rebuildable, rebuildableDays, whole, wholeMonths, entire, entireMonths] = await Promise.all([host.settings.get(REBUILDABLE), host.settings.get(REBUILDABLE_DAYS), host.settings.get(WHOLE), host.settings.get(WHOLE_MONTHS), host.settings.get(ENTIRE), host.settings.get(ENTIRE_MONTHS)])
   const projects = await host.projects()
   const sessions = await sessionsHere(projects)
   await changeHistory(history => ({ ...history, last: { at } }), store)
@@ -181,7 +181,7 @@ export async function clean(host: CleanHost, deps: CleanDeps = {}): Promise<void
     if (await working(session)) continue
     const { id } = session
     try {
-      const deleted = (reaches(level, 'entire') && (await deleteEntire(session))) || (reaches(level, 'whole') && (await deleteFolder(session))) || (reaches(level, 'rebuildable') && (await deleteRebuildable(session)))
+      const deleted = (entire && (await deleteEntire(session))) || (whole && (await deleteFolder(session))) || (rebuildable && (await deleteRebuildable(session)))
       if (deleted) await changeHistory(history => ({ ...history, pnpmDue: true }), store)
     } catch (err) {
       const error = `Could not clean the session ${id}: ${err instanceof Error ? err.message : String(err)}`

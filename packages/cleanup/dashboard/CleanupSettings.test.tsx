@@ -3,6 +3,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import { forgetRemembered, type ModuleCallResult } from '@openagt/ui/module'
 import { fakeHost, renderWithHost } from '@openagt/ui/module/testing'
 import { CleanupSettings } from './CleanupSettings.js'
+import { withLinked } from '../src/settings.js'
 import type { CleanupRead, Pressed } from './calls.js'
 
 // The module's server part as a test answers it: what is saved on this computer, and what a press answers.
@@ -10,7 +11,7 @@ let read: CleanupRead
 let answer: Pressed
 const callComputer = vi.fn(async (name: string, input: object): Promise<ModuleCallResult> => {
   if (name === 'state') return { ok: true, output: read }
-  if (name === 'save' && answer.ok) read = { ...read, ...input }
+  if (name === 'save' && answer.ok) read = { ...read, ...withLinked(input) }
   if (name === 'start' && answer.ok) read = { ...read, cleaning: true }
   return { ok: true, output: answer }
 })
@@ -21,12 +22,13 @@ const months = () => screen.getByLabelText('Session folder: after how many month
 const entireMonths = () => screen.getByLabelText('Session, including logs: after how many months unused') as HTMLInputElement
 const GB = 1024 ** 3
 const DISK = { path: '/home/ann/.openagent-sessions', totalBytes: 132 * GB, freeBytes: 90 * GB, openagentBytes: 5.8 * GB }
-const picked = () => screen.getAllByRole('radio').filter(one => one.getAttribute('aria-checked') === 'true').map(one => one.getAttribute('aria-label'))
+const boxes = () => screen.getAllByRole('checkbox')
+const ticked = () => boxes().map(box => box.getAttribute('aria-checked') === 'true')
 const parts = () => within(screen.getByRole('list', { name: 'Disk usage' })).getAllByRole('listitem').map(part => part.textContent)
 const ago = (hours: number) => new Date(Date.now() - hours * 60 * 60_000).toISOString()
 
 beforeEach(() => {
-  read = { level: 'rebuildable', rebuildableDays: 14, wholeMonths: 3, entireMonths: 12, cleaning: false, disks: [DISK], measuring: false }
+  read = { rebuildable: true, rebuildableDays: 14, whole: false, wholeMonths: 3, entire: false, entireMonths: 12, cleaning: false, disks: [DISK], measuring: false }
   answer = { ok: true }
   callComputer.mockClear()
 })
@@ -36,20 +38,34 @@ afterEach(() => {
 })
 
 describe('Settings › Cleanup', () => {
-  test('the page says what it is for; one pick says how much is deleted, each option with the ones above it, whose periods can be set', async () => {
+  test('the page says what it is for; each kind has its box, and its period can be set while it is ticked', async () => {
     render()
-    await screen.findByRole('radiogroup', { name: 'Automatic cleanup' })
+    await screen.findByRole('group', { name: 'Automatic cleanup' })
     expect(screen.getByText(/^Save disk space/)).toBeTruthy()
-    expect(screen.getAllByRole('radio').map(one => one.getAttribute('aria-label'))).toEqual(['Disable', 'Session folder, only build folders', 'Session folder', 'Session, including logs'])
+    expect(boxes().map(box => box.getAttribute('aria-label'))).toEqual(['Session folder, only build folders', 'Session folder', 'Session, including logs'])
     const periods = () => [days(), months(), entireMonths()].map(one => (one.disabled ? 'off' : one.value))
-    expect([picked(), periods()]).toEqual([['Session folder, only build folders'], ['14', 'off', 'off']])
+    expect([ticked(), periods()]).toEqual([[true, false, false], ['14', 'off', 'off']])
     expect(screen.getByText('Uses the delete parameters above. No cleanup yet.')).toBeTruthy()
     fireEvent.click(screen.getByText('Session, including logs'))
-    await waitFor(() => expect([picked(), periods()]).toEqual([['Session, including logs'], ['14', '3', '12']]))
+    await waitFor(() => expect([ticked(), periods()]).toEqual([[true, false, true], ['14', 'off', '12']]))
     expect((await screen.findByRole('status')).textContent).toBe('Saved')
-    fireEvent.click(screen.getByText('Disable'))
-    await waitFor(() => expect([picked(), periods()]).toEqual([['Disable'], ['off', 'off', 'off']]))
-    expect(sent('save')).toEqual([{ level: 'entire' }, { level: 'nothing' }])
+    expect(sent('save')).toEqual([{ entire: true }])
+  })
+
+  test('what goes along is ticked and unticked at once, before the change is saved; only the press is sent', async () => {
+    read = { ...read, rebuildable: false }
+    render()
+    await screen.findByRole('group', { name: 'Automatic cleanup' })
+    let save = (): void => {}
+    callComputer.mockImplementationOnce(() => new Promise(done => (save = () => done({ ok: true, output: { ok: true } }))))
+    fireEvent.click(boxes()[1]!)
+    await waitFor(() => expect(ticked()).toEqual([true, true, false]))
+    read = { ...read, rebuildable: true, whole: true }
+    save()
+    await screen.findByRole('status')
+    fireEvent.click(boxes()[0]!)
+    await waitFor(() => expect(ticked()).toEqual([false, false, false]))
+    expect(sent('save')).toEqual([{ whole: true }, { rebuildable: false }])
   })
 
   test('how full the disk is stands over the rest: a bar, and the size of each of its parts; what OpenAgent uses is a part once measured', async () => {
@@ -75,18 +91,18 @@ describe('Settings › Cleanup', () => {
     expect(screen.getAllByRole('list', { name: 'Disk usage' }).length).toBe(2)
   })
 
-  test('each option says what it loses, and why logs are better kept', async () => {
+  test('each kind says what it loses, and why logs are better kept', async () => {
     render()
-    const said = async (name: string) => document.getElementById((await screen.findByRole('radio', { name })).getAttribute('aria-describedby')!)!.textContent
+    const said = async (name: string) => document.getElementById((await screen.findByRole('checkbox', { name })).getAttribute('aria-describedby')!)!.textContent
     expect(await said('Session folder, only build folders')).toMatch(/^Delete build folders \(e\.g\. node_modules\/, build\/, dist\/\) that Git ignores\. No work is lost/)
     expect(await said('Session folder')).toMatch(/work that was not pushed is lost/)
     expect(await said('Session, including logs')).toMatch(/We generally recommend keeping logs: deleting them saves little disk space, while breaking links to the session URL\.$/)
   })
 
   test('a period is saved as its field is left, and only when it changed', async () => {
-    read = { ...read, level: 'whole' }
+    read = { ...read, whole: true }
     render()
-    await screen.findByRole('radio', { name: 'Session folder, only build folders' })
+    await screen.findByRole('checkbox', { name: 'Session folder, only build folders' })
     fireEvent.change(days(), { target: { value: '14' } })
     fireEvent.blur(days())
     expect(sent('save')).toEqual([])
@@ -102,7 +118,7 @@ describe('Settings › Cleanup', () => {
 
   test('a period that is refused is said, and the saved one comes back', async () => {
     render()
-    await screen.findByRole('radio', { name: 'Session folder, only build folders' })
+    await screen.findByRole('checkbox', { name: 'Session folder, only build folders' })
     answer = { ok: false, error: 'Say a whole number of days, from 1 to 3650.' }
     fireEvent.change(days(), { target: { value: '0' } })
     fireEvent.blur(days())
@@ -118,7 +134,7 @@ describe('Settings › Cleanup', () => {
     cleanup()
     forgetRemembered()
     callComputer.mockClear()
-    read = { ...read, cleaning: false, level: 'nothing' }
+    read = { ...read, cleaning: false, rebuildable: false }
     render()
     fireEvent.click(await screen.findByRole('button', { name: 'Clean up' }))
     expect(sent('start')).toEqual([])
@@ -139,10 +155,10 @@ describe('Settings › Cleanup', () => {
   })
 
   test('a teammate who may not change it reads why, and nothing can be pressed', async () => {
-    read = { ...read, level: 'whole', refused: 'Only @ann changes this.' }
+    read = { ...read, whole: true, refused: 'Only @ann changes this.' }
     render()
     expect((await screen.findByRole('note')).textContent).toBe('Only @ann changes this.')
-    fireEvent.click(screen.getByRole('radio', { name: 'Session, including logs' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Session, including logs' }))
     fireEvent.click(screen.getByRole('button', { name: 'Clean up' }))
     expect([...sent('save'), ...sent('start')]).toEqual([])
     expect([days().disabled, months().disabled]).toEqual([true, true])
