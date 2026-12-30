@@ -3,7 +3,8 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { memoryStore } from '@openagt/local-data/testing'
 import { readHours } from './history.js'
-import { COUNTS_A_LOOK, KEPT_MS, Monitor } from './monitor.js'
+import { KEPT_MS } from './last-hour.js'
+import { COUNTS_A_LOOK, Monitor } from './monitor.js'
 import type { Use } from './processes.js'
 
 // The monitor on a computer of 4 CPUs and 100 bytes of memory, whose every second the test says.
@@ -18,8 +19,7 @@ interface Second {
   atWork?: number
 }
 
-function computer(start = Date.parse('2026-12-30T15:10:00Z')) {
-  const store = memoryStore()
+function computer(start = Date.parse('2026-12-30T15:10:00Z'), store = memoryStore()) {
   let second: Second = {}
   let time = start
   let [busy, total] = [0, 0]
@@ -52,7 +52,7 @@ test("a look says the agents' share of the CPUs and of the memory apart from eve
   const [look] = monitor.looks
   assert.equal(monitor.looks.length, 1)
   assert.deepEqual([look!.agents, look!.other, look!.runnable, look!.agentsMemory], [0.5, 0.25, 7, 30])
-  assert.deepEqual(look!.sessions.get('a'), { cpu: 0.4, memory: 20 })
+  assert.deepEqual(monitor.sessions.get('a'), { cpu: 0.4, memory: 20 })
 })
 
 test("the agents never use more than is used: two readings are never of the same instant", async () => {
@@ -88,6 +88,25 @@ test('what cannot be saved is kept for the next save', async () => {
   store.save = save
   await monitor.save()
   assert.equal((await readHours(store))[0]?.minutes, 1)
+})
+
+test('stopped and started again, it goes on from the last hour it had; stopped before it looked, it leaves what was kept', async () => {
+  const start = Date.parse('2026-12-30T15:10:00Z')
+  const first = computer(start)
+  await first.pass(20 * 60 + 1, { busy: 2 })
+  await first.monitor.stop()
+  const looks = first.monitor.looks
+  assert.equal(looks.length, (20 * 60) / COUNTS_A_LOOK)
+  await computer(start + 21 * 60_000, first.store).monitor.stop()
+  const next = computer(start + 50 * 60_000, first.store)
+  assert.equal(next.monitor.looks.length, 0)
+  await next.pass(COUNTS_A_LOOK + 1, { busy: 4 })
+  assert.deepEqual(next.monitor.looks.slice(0, -1), looks)
+  assert.equal(next.monitor.looks.at(-1)!.other, 1)
+  // What is older than an hour by now is not shown again.
+  const later = computer(start + 75 * 60_000, first.store)
+  await later.pass(COUNTS_A_LOOK + 1, {})
+  assert.deepEqual(later.monitor.looks.slice(0, -1), looks.filter(look => look.at > start + 15 * 60_000 + COUNTS_A_LOOK * 1_000))
 })
 
 test('the looks of the last hour are kept, and no more', async () => {

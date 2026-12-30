@@ -1,6 +1,7 @@
 import type { Store } from '@openagt/local-data'
 import { readHours, saveHours, together, type Hour } from './history.js'
-import type { CpuLook, Machine, MemoryLook } from './machine.js'
+import { KEPT_MS, readLooks, saveLooks, type Look } from './last-hour.js'
+import type { CpuLook, Machine } from './machine.js'
 import type { Use } from './processes.js'
 
 /** How often the tasks that have work to do are counted: their number jumps from one moment to the next. */
@@ -9,29 +10,10 @@ export const COUNT_EVERY_MS = 1_000
 export const COUNTS_A_LOOK = 5
 /** The looks of a minute: each minute with an agent at work goes in the history. */
 const LOOKS_A_MINUTE = 60_000 / (COUNT_EVERY_MS * COUNTS_A_LOOK)
-/** How long the looks are kept: what the card's graphs show. */
-export const KEPT_MS = 60 * 60_000
 /** How often what was measured is saved. */
 const SAVE_EVERY_MINUTES = 5
 /** Memory is short with more than this share of it used: what is left fits no build, and the computer stalls. */
 const MEMORY_SHORT = 0.95
-
-/** What one look found: over the seconds since the one before, for the CPUs. */
-export interface Look {
-  /** When, in ms since the epoch. */
-  at: number
-  /** The share of the CPUs the agents used, and the share everything else did: 0 to 1, together at most 1. */
-  agents: number
-  other: number
-  /** How many tasks had work to do, on average. */
-  runnable: number
-  cpus: number
-  memory: MemoryLook
-  /** The memory the agents hold, in bytes: at most what is used. */
-  agentsMemory: number
-  /** What each session uses: its share of the CPUs, and its memory in bytes. */
-  sessions: Map<string, Use>
-}
 
 export interface MonitorDeps {
   machine: Machine
@@ -64,8 +46,10 @@ export function minuteOf(looks: readonly Look[], atOnce: number): Hour {
 
 /** Measures this computer, count after count ({@link COUNT_EVERY_MS}): the looks of the last hour in memory, each minute with an agent at work in the history. */
 export class Monitor {
-  /** The looks of the last hour, oldest first. */
+  /** The looks of the last hour, oldest first, also those from before OpenAgent last started; none until the first look since. */
   looks: Look[] = []
+  /** What each session used at the last look: its share of the CPUs, and its memory in bytes. */
+  sessions = new Map<string, Use>()
   private counts: number[] = []
   private before: CpuLook | undefined
   private sinceMinute = 0
@@ -96,10 +80,12 @@ export class Monitor {
     const sessions = new Map([...uses].map(([id, use]) => [id, { cpu: Math.min(1, use.cpu / passed), memory: use.memory }]))
     const all = [...sessions.values()]
     const agents = Math.min(busy, all.reduce((sum, use) => sum + use.cpu, 0))
+    const kept = this.looks.length > 0 ? this.looks : await readLooks(this.deps.store)
     const at = this.now()
+    this.sessions = sessions
     this.looks = [
-      ...this.looks.filter(look => at - look.at < KEPT_MS),
-      { at, agents, other: busy - agents, runnable: mean(this.counts), cpus: cpu.cpus, memory, agentsMemory: Math.min(memory.used, all.reduce((sum, use) => sum + use.memory, 0)), sessions },
+      ...kept.filter(look => look.at < at && at - look.at < KEPT_MS),
+      { at, agents, other: busy - agents, runnable: mean(this.counts), cpus: cpu.cpus, memory, agentsMemory: Math.min(memory.used, all.reduce((sum, use) => sum + use.memory, 0)) },
     ]
     this.counts = []
     this.before = cpu
@@ -126,6 +112,13 @@ export class Monitor {
       this.unsaved = [...saving, ...this.unsaved]
       throw err
     })
+  }
+
+  /** Save what only the memory has, as OpenAgent stops: what was measured since the last save, and the last hour. */
+  async stop(): Promise<void> {
+    await this.save()
+    // Stopped before its first look, it has not read the looks kept: they stay.
+    if (this.looks.length > 0) await saveLooks(this.looks, this.deps.store)
   }
 
   /** Every hour measured, also what is not saved yet. */

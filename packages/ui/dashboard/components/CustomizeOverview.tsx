@@ -1,43 +1,17 @@
-import { isValidElement, useRef, useState, type DragEvent, type ReactNode, type RefObject } from 'react'
+import { isValidElement, useRef, useState, type DragEvent, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
-import { Check, ChevronLeft, ChevronRight, GripVertical, Plus, SlidersHorizontal, X } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, GripVertical, SlidersHorizontal, X } from 'lucide-react'
 import { widthsFor, type CardWidth, type OverviewLayouts } from '../../src/client.js'
 import { usePageDrag } from '../lib/page-drag.js'
-import { useHeldInPlace } from '../lib/scroller.js'
 import { updatePreferences } from '../lib/preferences.js'
 import { cn } from '../lib/utils.js'
 import type { OverviewCard } from './ModuleCards.js'
 import { FadeWhileStale } from './FadeWhileStale.js'
+import { OverviewFoot } from './OverviewFoot.js'
+import { CARD_FLEX, OverviewRows, type Placed } from './OverviewRows.js'
 import { Button } from './ui/button.js'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu.js'
+import type { SaveOutcome } from './ui/saved.js'
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js'
-
-/** A card as the layout placed it: its width, and whether it is hidden. */
-export interface Placed {
-  card: OverviewCard
-  width: CardWidth
-  hidden: boolean
-}
-
-// Where a card starts at each width, and how much of a row's leftover it takes. The widths follow
-// the Overview's own room, not the window's (the sidebar takes some, or none once hidden): in a
-// narrow column every card is full width, in a middling one a card under the whole width is a
-// half, and only in a wide one does each start at its own share: a quarter beside three, a third
-// beside two. A row its cards do not fill (a card that is not there on this install, a half beside
-// a third) is filled by them, each growing by its share (his pick over gaps, and over moving cards
-// up out of the order set). A quarter is a third in a middling column: the number tiles, three of
-// them a row. A phone's column is always narrow. Each size is said for its own widths only
-// (`@max-2xl:`), never as a base class a wider one refines: a module's dashboard.css that defines
-// the base class again would win over the refinement.
-const FULL = '@max-2xl:basis-full'
-const FLEX: Record<CardWidth, string> = {
-  '1/4': `${FULL} grow-[3] @2xl:basis-[calc(33.333%_-_1.333rem)] @4xl:basis-[calc(25%_-_1.5rem)]`,
-  '1/3': `${FULL} grow-[4] @2xl:basis-[calc(50%_-_1rem)] @4xl:basis-[calc(33.333%_-_1.333rem)]`,
-  '1/2': `${FULL} grow-[6] @2xl:basis-[calc(50%_-_1rem)]`,
-  '2/3': `${FULL} grow-[8] @2xl:basis-[calc(50%_-_1rem)] @4xl:basis-[calc(66.667%_-_0.667rem)]`,
-  '3/4': `${FULL} grow-[9] @2xl:basis-[calc(50%_-_1rem)] @4xl:basis-[calc(75%_-_0.5rem)]`,
-  '1': 'basis-full grow-[12]',
-}
 
 /** What is no card but stands among them, full width, right under the card `card`, or first when that card is not on the page or there is none: the notices, under what needs the person, one under the other. */
 export interface Under {
@@ -59,17 +33,6 @@ function withUnder<T extends { card: OverviewCard }>(cards: T[], under: Under, d
   const drawn = cards.map(draw)
   drawn.splice(after + 1, 0, <UnderCards key={UNDER} under={under} />)
   return drawn
-}
-
-function Grid({ children, rows }: { children: ReactNode; rows?: RefObject<HTMLDivElement | null> }) {
-  return (
-    <div className="@container">
-      {/* 40 down between the rows of parts, 32 across: space, not lines, sets them apart. */}
-      <div ref={rows} className="flex flex-wrap gap-x-8 gap-y-10">
-        {children}
-      </div>
-    </div>
-  )
 }
 
 const WIDTH_WORDS: Record<CardWidth, string> = { '1/4': '¼', '1/3': '⅓', '1/2': '½', '2/3': '⅔', '3/4': '¾', '1': 'Full' }
@@ -119,8 +82,7 @@ function DropBar({ side }: { side: 'before' | 'after' }) {
  * new places: this page's (the picked project's, or the one of every project, which also lays out a
  * project never arranged on its own).
  *
- * Under the cards, arranged or not (Rom's pick, #3351): Add cards, a menu of the ones off the page, which puts each
- * back where it stood, and Reset to the default.
+ * Under the cards, arranged or not: Add cards and Reset to default ({@link OverviewFoot}).
  *
  * With a mouse (`onCustomize`), each card has the press that starts arranging, last at its heading's end, and what else
  * its heading has there waits with it for the pointer. The same press, Done while the page is arranged, ends it.
@@ -169,6 +131,11 @@ export function OverviewCards({
       },
     })
   }
+  /** This page's own layout given up: a project's page then stands as the all-projects one does. */
+  const reset = (): Promise<SaveOutcome> => {
+    const { [layoutKey]: _own, ...rest } = layouts ?? {}
+    return updatePreferences({ overviewLayouts: rest })
+  }
   /**
    * The layout changed by a drag: the cards slide to where they now stand, the browser's own view
    * transition, each card named for itself; under reduced motion, or where the browser has none, they just stand there.
@@ -192,7 +159,7 @@ export function OverviewCards({
   /** The layout with the card `id` changed. */
   const changed = (id: string, picked: Partial<Pick<Placed, 'width' | 'hidden'>>): Placed[] => arranged.map(placed => (placed.card.id === id ? { ...placed, ...picked } : placed))
   const shown = arranged.filter(placed => !placed.hidden)
-  const off = arranged.filter(placed => placed.hidden).map(({ card }) => card)
+  const off = arranged.filter(placed => placed.hidden)
   /** The card one step earlier or later among the shown ones. */
   const step = (id: string, by: -1 | 1): void => {
     const at = shown.findIndex(placed => placed.card.id === id)
@@ -228,7 +195,7 @@ export function OverviewCards({
       // The card being moved stays where it was, faded, until it is dropped where the bar shows.
       // A card that draws nothing now (every tip opened) takes no room, but while it is arranged.
       // One that holds nothing (`EmptyNote`) stays its one line beside a taller card.
-      className={cn('group/overview-card relative flex min-w-0 flex-col has-[[data-empty]:only-child]:self-start', FLEX[width], onCustomize && (arranging ? DONE_ROOM : cn(HEADING_ROOM, HEADING_WAITS)), !arranging && 'has-[>div:empty]:hidden', arranging && 'cursor-grab rounded-lg outline-1 outline-offset-8 outline-hairline outline-dashed', dragging === card.id && 'opacity-40')}
+      className={cn('group/overview-card relative flex min-w-0 flex-col has-[[data-empty]:only-child]:self-start', CARD_FLEX[width], onCustomize && (arranging ? DONE_ROOM : cn(HEADING_ROOM, HEADING_WAITS)), !arranging && 'has-[>div:empty]:hidden', arranging && 'cursor-grab rounded-lg outline-1 outline-offset-8 outline-hairline outline-dashed', dragging === card.id && 'opacity-40')}
       {...(arranging && {
         draggable: true,
         onDragStart: (event: DragEvent) => {
@@ -269,16 +236,11 @@ export function OverviewCards({
 
   return (
     <div className="space-y-10">
-      <Grid rows={rows}>
+      <OverviewRows rows={rows}>
         {drawnTo < 0 ? cards : cards.slice(0, drawnTo + 1)}
         {cardsRead && shown.length === 0 && <p className="basis-full text-sm text-muted-foreground">Every card is off the Overview.</p>}
-      </Grid>
-      {cardsRead && drawnTo < 0 && (
-        <div className="flex flex-wrap gap-2">
-          <AddCards cards={off} rows={rows} onAdd={id => write(changed(id, { hidden: false }))} />
-          <ResetLayout layouts={layouts} layoutKey={layoutKey} />
-        </div>
-      )}
+      </OverviewRows>
+      {cardsRead && drawnTo < 0 && <OverviewFoot off={off} rows={rows} onAdd={id => write(changed(id, { hidden: false }))} onReset={reset} />}
     </div>
   )
 }
@@ -315,45 +277,6 @@ function CustomizePress({ above, arranging, onPress }: { above: boolean; arrangi
       {/* Done says itself. */}
       {!arranging && <TooltipContent>Customize</TooltipContent>}
     </Tooltip>
-  )
-}
-
-/** A press under the cards: a finger's height on a phone; with nothing to do now it is dimmed, and still the keyboard's, which `disabled` would drop to the page. */
-const FOOT_PRESS = 'max-md:h-11 aria-disabled:pointer-events-none aria-disabled:opacity-50'
-
-/**
- * The press that puts cards back on the page, each picked from a menu of the ones off it, which stays open until the
- * last is back: meanwhile the press keeps its place, and the menu with it, as the cards come back in the `rows` above.
- */
-function AddCards({ cards, rows, onAdd }: { cards: OverviewCard[]; rows: RefObject<HTMLDivElement | null>; onAdd: (id: string) => void }) {
-  const none = cards.length === 0
-  const [open, setOpen] = useState(false)
-  const press = useRef<HTMLButtonElement>(null)
-  useHeldInPlace(open, press, rows)
-  return (
-    <DropdownMenu open={open} onOpenChange={opens => setOpen(opens && !none)}>
-      <DropdownMenuTrigger ref={press} render={<Button variant="secondary" aria-disabled={none || undefined} className={FOOT_PRESS} />}>
-        <Plus className="size-4" aria-hidden />
-        Add cards
-      </DropdownMenuTrigger>
-      <DropdownMenuContent>
-        {cards.map(card => (
-          <DropdownMenuItem key={card.id} closeOnClick={cards.length === 1} onClick={() => onAdd(card.id)}>
-            {card.label}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  )
-}
-
-/** The press that gives up this page's own layout, once it has one: a project's page then stands as the all-projects one does. */
-function ResetLayout({ layouts, layoutKey }: { layouts: OverviewLayouts | undefined; layoutKey: string }) {
-  const { [layoutKey]: own, ...rest } = layouts ?? {}
-  return (
-    <Button variant="secondary" aria-disabled={own === undefined || undefined} className={FOOT_PRESS} onClick={() => own !== undefined && updatePreferences({ overviewLayouts: rest })}>
-      Reset to the default
-    </Button>
   )
 }
 
