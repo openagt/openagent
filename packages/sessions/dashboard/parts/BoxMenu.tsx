@@ -195,7 +195,7 @@ export function BoxMenu({
 
   const trigger = (Trigger: typeof Popover.Trigger | typeof Drawer.Trigger) => (
     <Tooltip>
-      <TooltipTrigger render={<Trigger ref={button} type="button" disabled={busy} aria-label={label} className={buttonClass} onMouseDown={phone ? undefined : keepFocus} />}>{face}</TooltipTrigger>
+      <TooltipTrigger render={<Trigger ref={button} data-session-setup type="button" disabled={busy} aria-label={label} className={buttonClass} onMouseDown={phone ? undefined : keepFocus} />}>{face}</TooltipTrigger>
       <TooltipContent>{tip || 'Session setup'}</TooltipContent>
     </Tooltip>
   )
@@ -307,7 +307,7 @@ function DesktopMenu({ side, wide, box, over, open, button, back, children }: { 
 /** Between the menu and what it stands by. */
 const MENU_GAP = 6
 
-/** The menu's width on the New session page, where the page has the room: each row's picks on one line. */
+/** The menu's width on the New session page, where the page has the room: each row's picks on one line. The box's tray takes it too while the menu is open (`StartAgentForm`, #3369). */
 const MIDDLE_WIDTH = 896
 
 /**

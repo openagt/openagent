@@ -108,7 +108,7 @@ test('Session setup opened by a click leaves the caret in the box, where it was:
   })
 })
 
-test('on the New session page, Session setup is wider than the box, whole, and with its button in the middle of the screen; shut, the box goes back (#3369)', needsChrome, async () => {
+test('on the New session page, Session setup is wider than the box was, the box as wide with it, whole, and with its button in the middle of the screen; shut, the box goes back (#3369)', needsChrome, async () => {
   await flow('session-setup-in-the-middle', async page => {
     const setup = page.getByRole('dialog', { name: 'Session setup' })
     const button = page.getByRole('button', { name: /^Session setup/ })
@@ -118,6 +118,7 @@ test('on the New session page, Session setup is wider than the box, whole, and w
       await page.setViewportSize({ width, height })
       await page.waitForTimeout(500)
       const rest = (await button.boundingBox())!
+      const narrow = (await box.boundingBox())!
       await button.click()
       await setup.waitFor()
       // Past the glide.
@@ -127,11 +128,16 @@ test('on the New session page, Session setup is wider than the box, whole, and w
       assert.ok(Math.abs(under.y - (menu.y + menu.height) - 6) <= 1.5, `the menu stands on its button, ${at}`)
       assert.ok(Math.abs(menu.y - (height - under.y - under.height)) <= 2, `as much room over the menu as under the button, ${at}`)
       assert.ok(menu.y >= 15, `the menu is whole on the screen, ${at}`)
-      if (width >= 1280) assert.ok(menu.width > wide.width, `wider than the box, ${at}`)
+      if (width >= 1280) {
+        assert.ok(menu.width > narrow.width, `wider than the box was, ${at}`)
+        // The box's tray goes 8 past the box on each side.
+        assert.ok(Math.abs(wide.x - 8 - menu.x) <= 1 && Math.abs(wide.width + 16 - menu.width) <= 1, `the box's tray is as wide as the menu, ${at}`)
+      }
       await page.keyboard.press('Escape')
       await setup.waitFor({ state: 'hidden' })
       await page.waitForTimeout(500)
       assert.ok(Math.abs((await button.boundingBox())!.y - rest.y) <= 1, `the box is back, ${at}`)
+      assert.ok(Math.abs((await box.boundingBox())!.width - narrow.width) <= 1, `as wide as it was, ${at}`)
     }
   })
 })
