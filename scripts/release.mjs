@@ -177,7 +177,7 @@ export function isReleaseWorkflow(workflow, repo) {
  * What `connect` publishes: a prerelease, below every other version, which no range such as `*` or `0.x`
  * takes, under a tag of its own, so that npm's `latest` stays what it was. Nobody installs it by accident.
  */
-const CONNECT_VERSION = '0.0.0-connect'
+const CONNECT_VERSION = '0.0.0-connect-github'
 const CONNECT_TAG = 'connect'
 
 /** Calls `publish` with a folder that holds an empty version of the package `name`: a package.json alone. */

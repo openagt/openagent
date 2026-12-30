@@ -87,8 +87,11 @@ async function findNpm(dir) {
   return [process.execPath, join(dir, 'package', 'bin', 'npm-cli.js')]
 }
 
-/** The first version of a missing package, a placeholder. */
-const PLACEHOLDER_VERSION = '0.0.0'
+/**
+ * The first version of a missing package, a placeholder: its name says on npm what it is for (#3337). npm
+ * publishes such a version, a prerelease, only under a tag given to it.
+ */
+const PLACEHOLDER_VERSION = '0.0.0-create-package'
 
 /**
  * Waits until npm lists the placeholder of each of `packages`: the ones it still does not list, none
@@ -154,7 +157,7 @@ async function main(scratch) {
   // 2. A first version for each missing package
   for (const pkg of missing) {
     console.log(`\nPublishing a placeholder of ${pkg.name}`)
-    if (!withPlaceholder(pkg.name, PLACEHOLDER_VERSION, repo, dir => npm('publish', '--access', 'public', dir))) throw new Error(`The placeholder of ${pkg.name} could not be published`)
+    if (!withPlaceholder(pkg.name, PLACEHOLDER_VERSION, repo, dir => npm('publish', '--access', 'public', '--tag', 'latest', dir))) throw new Error(`The placeholder of ${pkg.name} could not be published`)
   }
 
   // 3. The connections
