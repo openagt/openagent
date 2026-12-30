@@ -7,10 +7,12 @@ import { needsChrome, smoke } from './smoke.js'
 // The launcher's box with Session setup open, in a real browser (smoke.ts): where a press puts the
 // keyboard is the browser's layout and focus rules, which jsdom does not play out.
 
-const { flow } = smoke()
+const { flow, demo } = smoke()
 
 test('a click on the prompt box shuts Session setup and leaves the box taking what is typed', needsChrome, async () => {
   await flow('session-setup-to-prompt', async page => {
+    // The Overview's box: on the New session page the menu stands over the box.
+    await page.goto(demo().url)
     // Tall enough that the menu, its controls in, opens under the box: on a lower page it opens over it.
     await page.setViewportSize({ width: 1280, height: 1200 })
     const setup = page.getByRole('dialog', { name: 'Session setup' })
@@ -103,5 +105,39 @@ test('Session setup opened by a click leaves the caret in the box, where it was:
     await adding.waitFor({ state: 'detached' })
     await caretInBox()
     await Promise.all(held.map(route => route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'held by the story' }) })))
+  })
+})
+
+test('on the New session page, Session setup is wider than the box was, the box as wide with it, whole, and with its button in the middle of the screen; shut, the box goes back (#3369)', needsChrome, async () => {
+  await flow('session-setup-in-the-middle', async page => {
+    const setup = page.getByRole('dialog', { name: 'Session setup' })
+    const button = page.getByRole('button', { name: /^Session setup/ })
+    const box = page.locator('[data-slot="message-box"]')
+    await button.filter({ hasText: 'Opus 5.5 Medium' }).waitFor()
+    for (const [width, height] of [[1440, 900], [1280, 1200], [1000, 600]] as const) {
+      await page.setViewportSize({ width, height })
+      await page.waitForTimeout(500)
+      const rest = (await button.boundingBox())!
+      const narrow = (await box.boundingBox())!
+      await button.click()
+      await setup.waitFor()
+      // Past the glide.
+      await page.waitForTimeout(700)
+      const [menu, under, wide] = [(await setup.boundingBox())!, (await button.boundingBox())!, (await box.boundingBox())!]
+      const at = `at ${width}x${height}: ${JSON.stringify({ menu, under, wide })}`
+      assert.ok(Math.abs(under.y - (menu.y + menu.height) - 6) <= 1.5, `the menu stands on its button, ${at}`)
+      assert.ok(Math.abs(menu.y - (height - under.y - under.height)) <= 2, `as much room over the menu as under the button, ${at}`)
+      assert.ok(menu.y >= 15, `the menu is whole on the screen, ${at}`)
+      if (width >= 1280) {
+        assert.ok(menu.width > narrow.width, `wider than the box was, ${at}`)
+        // The box's tray goes 8 past the box on each side.
+        assert.ok(Math.abs(wide.x - 8 - menu.x) <= 1 && Math.abs(wide.width + 16 - menu.width) <= 1, `the box's tray is as wide as the menu, ${at}`)
+      }
+      await page.keyboard.press('Escape')
+      await setup.waitFor({ state: 'hidden' })
+      await page.waitForTimeout(500)
+      assert.ok(Math.abs((await button.boundingBox())!.y - rest.y) <= 1, `the box is back, ${at}`)
+      assert.ok(Math.abs((await box.boundingBox())!.width - narrow.width) <= 1, `as wide as it was, ${at}`)
+    }
   })
 })
