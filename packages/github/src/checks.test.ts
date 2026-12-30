@@ -126,7 +126,7 @@ test("what a run is told to fix its request's conflict: the conflict first, in /
   assert.deepEqual(both.slice(-3), [FIX_CONFLICT_ASK, FIX_CHECK_ASK, FIX_COMMENT_ASK], 'what to do of each, then how to say it, once')
 })
 
-test("the end of a failed GitHub Actions job's log, its failed steps', without the job's and the step's names and the times; none for another app's check or a log gh cannot read", async () => {
+test("the end of a failed GitHub Actions job's log, its failed steps', without the job's and the step's names and the times, how many lines it leaves out said first; none for another app's check or a log gh cannot read", async () => {
   assert.deepEqual(actionsJobOf('https://github.com/o/r/actions/runs/123/job/456'), { repo: 'o/r', job: '456' })
   assert.equal(actionsJobOf('https://vercel.com/o/r/1'), undefined)
   const asked: string[][] = []
@@ -136,8 +136,10 @@ test("the end of a failed GitHub Actions job's log, its failed steps', without t
     return `${lines.join('\n')}\n\n`
   }
   const tail = await failedLogTail('https://github.com/o/r/actions/runs/123/job/456', '/repo', gh, 3)
-  assert.equal(tail, 'line 77\nline 78\nline 79')
+  assert.equal(tail, '(Lines left out here: 77. The whole log: gh run view --repo o/r --job 456 --log-failed)\nline 77\nline 78\nline 79')
   assert.deepEqual(asked, [['run', 'view', '--repo', 'o/r', '--job', '456', '--log-failed']])
+  const whole = await failedLogTail('https://github.com/o/r/actions/runs/123/job/456', '/repo', gh, 80)
+  assert.deepEqual([whole?.split('\n').length, whole?.split('\n')[0]], [80, 'line 0'], 'nothing left out, nothing said')
   assert.equal(await failedLogTail('https://vercel.com/1', '/repo', gh), undefined)
   assert.equal(await failedLogTail('https://github.com/o/r/actions/runs/1/job/2', '/repo', async () => Promise.reject(new Error('log not found'))), undefined)
 })

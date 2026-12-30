@@ -132,18 +132,22 @@ export function actionsJobOf(url: string | undefined): { repo: string; job: stri
 /**
  * The end of a failed GitHub Actions job's log, its failed steps' (`gh run view --log-failed`), each
  * line without the job's and the step's names and its time: none for a check of another app, or a
- * log gh cannot read (expired, not allowed).
+ * log gh cannot read (expired, not allowed). Lines left out are said in a first line, with the
+ * command that prints them: what matters may stand above the end (#3364).
  */
 export async function failedLogTail(url: string | undefined, cwd: string, gh: GhRunner = nodeGhRunner(), lines: number = LOG_TAIL_LINES): Promise<string | undefined> {
   const job = actionsJobOf(url)
   if (job === undefined) return undefined
-  const log = await gh(['run', 'view', '--repo', job.repo, '--job', job.job, '--log-failed'], cwd).catch(() => '')
+  const whole = ['run', 'view', '--repo', job.repo, '--job', job.job, '--log-failed']
+  const log = await gh(whole, cwd).catch(() => '')
   const said = log
     .split('\n')
     .map(line => line.replace(/^[^\t]*\t[^\t]*\t/, '').replace(/^﻿?\d{4}-\d\d-\d\dT[\d:.]+Z ?/, '').replace(/\r$/, ''))
     .filter((line, at, all) => line.trim() !== '' || (at > 0 && at < all.length - 1))
   while (said.length > 0 && said.at(-1)!.trim() === '') said.pop()
-  return said.length > 0 ? said.slice(-lines).join('\n') : undefined
+  if (said.length === 0) return undefined
+  const cut = said.length - lines
+  return [...(cut > 0 ? [`(Lines left out here: ${cut}. The whole log: gh ${whole.join(' ')})`] : []), ...said.slice(-lines)].join('\n')
 }
 
 /** The line a run is told its pull request's conflict with `base` in: `/reply`'s, and the press's that asks it to fix it. */
