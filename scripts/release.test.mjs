@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { changedSince, commitToRelease, connect, isReleaseWorkflow, listed, nextVersion, publicPackages, publishedByRelease, publishOrder, publishRounds, releasedCommit, repositoryOf, setVersions, waitUntil } from './release.mjs'
-import { hasTrust, npmEnv, parseTrustList, waitForConnections } from './release-init.mjs'
+import { hasTrust, npmEnv, parseTrustList, waitForConnections, waitForPlaceholders } from './release-init.mjs'
 import { failureReport, findIssue, issueBody, releasedComment } from './release-report.mjs'
 
 const write = (path, text) => {
@@ -248,6 +248,17 @@ test('what npm lists a few minutes after publishing it is waited for, then what 
   clock = 0
   assert.deepEqual(await waitUntil(['a'], async () => true, { sleep, now }), [])
   assert.equal(clock, 0)
+})
+
+test('release:init waits until npm lists the placeholder itself, not only the version npm gives a new package', async t => {
+  let clock = 0
+  const minute = 60_000
+  const versions = () => ({ '0.0.0-stage': {}, ...(clock >= 4 * minute && { '0.0.0': {} }) })
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ versions: versions() }))
+  const options = { sleep: async ms => void (clock += ms), now: () => clock }
+
+  assert.deepEqual(await waitForPlaceholders([{ name: '@openagt/new' }], options), [])
+  assert.equal(clock, 4 * minute)
 })
 
 test('release:init waits until npm shows the first version of the packages it connected, and stops when their job fails', async () => {
