@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { forgetRemembered, type ModuleCallResult } from '@openagt/ui/module'
 import { fakeHost, renderWithHost } from '@openagt/ui/module/testing'
-import { AccountsCard, ConnectAgent, SHARING_WARNING, UsageCard } from './AccountsCard.js'
+import { AccountsCard, ConnectAgent, UsageCard } from './AccountsCard.js'
 
 const HOUR = 3_600_000
 
@@ -520,7 +520,8 @@ describe('AccountsCard', () => {
     expect(facts).toMatchObject({ 'Signed in as': 'Ada · ada@example.com', Whose: 'Yours · not shared' })
     // Sharing it is the person's, who is told first what the agents' makers say of it.
     expect(screen.getByRole('button', { name: 'Share Ada with the team' })).toBeTruthy()
-    expect(screen.getByText(SHARING_WARNING)).toBeTruthy()
+    const terms = screen.getByRole('link', { name: 'forbid sharing accounts' })
+    expect([terms.closest('p')!.textContent, terms.getAttribute('href')]).toEqual(["⚠️ Anthropic's terms forbid sharing accounts.", 'https://www.anthropic.com/legal/consumer-terms'])
     const field = screen.getByRole('textbox', { name: 'Account name' }) as HTMLInputElement
     // It opens on the name the row shows; the same name is nothing to save.
     expect(field.value).toBe('Ada')
@@ -530,7 +531,7 @@ describe('AccountsCard', () => {
     await waitFor(() => expect(run).toHaveBeenCalledWith(['rename', 'claude', 'This computer', 'Ada at work']))
     await openRow('Rom')
     expect(screen.getByRole('button', { name: 'Details of Rom' }).closest('li')!.querySelector('dl')!.textContent).toContain("Signed in asrom@example.comFromAddedWhose@rom's · shared with the team")
-    expect(screen.queryByText(SHARING_WARNING)).toBeNull()
+    expect(screen.queryByRole('link', { name: 'forbid sharing accounts' })).toBeNull()
     expect(screen.queryByRole('textbox', { name: 'Account name' })).toBeNull()
   })
 
