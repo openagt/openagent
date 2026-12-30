@@ -215,18 +215,6 @@ export function timeUntil(until: number, now: number): string {
   return hours === 0 ? `${rest} min` : rest === 0 ? `${hours} h` : `${hours} h ${rest} min`
 }
 
-/**
- * A used up window, as a limit is said: when it resets, the one that frees last where several are
- * full (#2535). The longest window, the one a bar or a ring shows, is "used up, resets in 3 days"; a
- * shorter one says its name: "5 h used up, resets in 2 h". Shortest first, as an account's are.
- */
-export function fullWords(windows: readonly AccountWindow[], now: number): string | undefined {
-  const full = windows.filter(window => window.percent >= 100 && window.resetsAt !== undefined && window.resetsAt > now)
-  const last = full.reduce<(typeof full)[number] | undefined>((latest, window) => (latest === undefined || window.resetsAt! > latest.resetsAt! ? window : latest), undefined)
-  if (last === undefined) return undefined
-  return `${last === windows[windows.length - 1] ? 'used up' : `${last.label} used up`}, resets in ${timeUntil(last.resetsAt!, now)}`
-}
-
 /** Why a limit, or its agent's refusal, keeps an account out until `until`, and how long still: "limited, resets in 2 h", "refused, tried again in 1 h". */
 export function keptOutWords({ limitedUntil, refused }: { limitedUntil: number; refused?: string | undefined }, now: number): string {
   return `${refused !== undefined ? 'refused, tried again' : 'limited, resets'} in ${timeUntil(limitedUntil, now)}`
