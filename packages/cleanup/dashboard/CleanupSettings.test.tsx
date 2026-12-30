@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { forgetRemembered, type ModuleCallResult } from '@openagt/ui/module'
 import { fakeHost, renderWithHost } from '@openagt/ui/module/testing'
 import { CleanupSettings } from './CleanupSettings.js'
@@ -21,6 +21,7 @@ const months = () => screen.getByLabelText('Whole session folders: after how man
 const entireMonths = () => screen.getByLabelText('Entire sessions: after how many months unused') as HTMLInputElement
 const GB = 1024 ** 3
 const DISK = { path: '/home/ann/.openagent-sessions', totalBytes: 132 * GB, freeBytes: 90 * GB, openagentBytes: 5.8 * GB }
+const parts = () => within(screen.getByRole('list', { name: 'Disk usage' })).getAllByRole('listitem').map(part => part.textContent)
 const ago = (hours: number) => new Date(Date.now() - hours * 60 * 60_000).toISOString()
 
 beforeEach(() => {
@@ -47,22 +48,27 @@ describe('Settings › Cleanup', () => {
     await waitFor(() => expect(months().disabled).toBe(false))
   })
 
-  test('how full the disk is stands over the rest, with what OpenAgent uses, or that it is being measured; several disks are each named', async () => {
-    const said = (path: string) => screen.findByText((_, element) => element?.tagName === 'SPAN' && element.textContent === path)
+  test('how full the disk is stands over the rest: a bar, and the size of each of its parts; what OpenAgent uses is a part once measured', async () => {
     render()
-    expect(await said('42 GB of 132 GB used, 90 GB free. OpenAgent uses 5.8 GB.')).toBeTruthy()
+    expect(await screen.findByText('42 GB of 132 GB used')).toBeTruthy()
+    expect(parts()).toEqual(['OpenAgent 5.8 GB', 'Everything else 36 GB', 'Free 90 GB'])
+    const shares = ['OpenAgent: 5.8 GB', 'Everything else: 36 GB', 'Free: 90 GB'].map(title => Number(screen.getByTitle(title).style.flexGrow))
+    expect(shares.map(share => Math.round(share * 132 * 10) / 10)).toEqual([5.8, 36.2, 90])
     cleanup()
     forgetRemembered()
     const { openagentBytes: _, ...unmeasured } = DISK
     read = { ...read, disks: [unmeasured], measuring: true }
     render()
-    expect(await said('42 GB of 132 GB used, 90 GB free. Measuring what OpenAgent uses…')).toBeTruthy()
-    cleanup()
-    forgetRemembered()
-    read = { ...read, disks: [DISK, { path: '/data/shop/.branches', totalBytes: 500 * GB, freeBytes: 300 * GB, openagentBytes: 2 * GB }], measuring: false }
+    expect(await screen.findByText('Measuring what OpenAgent uses…')).toBeTruthy()
+    expect(parts()).toEqual(['Used 42 GB', 'Free 90 GB', 'Measuring what OpenAgent uses…'])
+  })
+
+  test('several disks each have their bar, named by their folder', async () => {
+    read = { ...read, disks: [DISK, { path: '/data/shop/.branches', totalBytes: 500 * GB, freeBytes: 300 * GB, openagentBytes: 2 * GB }] }
     render()
-    expect(await said('/home/ann/.openagent-sessions: 42 GB of 132 GB used, 90 GB free. OpenAgent uses 5.8 GB.')).toBeTruthy()
-    expect(await said('/data/shop/.branches: 200 GB of 500 GB used, 300 GB free. OpenAgent uses 2 GB.')).toBeTruthy()
+    expect(await screen.findByText('/home/ann/.openagent-sessions: 42 GB of 132 GB used')).toBeTruthy()
+    expect(screen.getByText('/data/shop/.branches: 200 GB of 500 GB used')).toBeTruthy()
+    expect(screen.getAllByRole('list', { name: 'Disk usage' }).length).toBe(2)
   })
 
   test('entire sessions are off, say why logs are better kept, and are switched on with a period of their own', async () => {

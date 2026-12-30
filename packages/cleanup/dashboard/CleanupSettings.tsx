@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { Button, Input, SavedMark, SettingsRow, SettingsRowShapes, SettingsSection, Slot, ToggleRow, formatBytes, formatDateTime, formatRelative, useModuleHost, usePolled, useSaved } from '@openagt/ui/module'
+import { Button, Input, SavedMark, SettingsRow, SettingsRowShapes, SettingsSection, Slot, ToggleRow, cn, formatBytes, formatDateTime, formatRelative, useModuleHost, usePolled, useSaved } from '@openagt/ui/module'
 import { DAYS_MOST, MONTHS_MOST } from '../src/settings.js'
-import { server, type CleanUp, type CleanupRead, type Periods, type Pressed } from './calls.js'
+import { server, type CleanUp, type CleanupRead, type Disk, type Periods, type Pressed } from './calls.js'
 
 // Settings › Cleanup: how full the disk is, then what is deleted once a day to save disk space, each kind a row with its
 // switch and after how long it goes, then a press that cleans up now, with when the last cleanup was.
@@ -56,7 +56,9 @@ function Entry({ read, reload, onStarted }: { read: CleanupRead; reload: () => P
   const locked = read.refused !== undefined
   return (
     <div className="flex flex-col gap-6">
-      {read.disks.length > 0 && <SettingsRow label="Disk usage" description={<DiskUsage disks={read.disks} measuring={read.measuring} />} control={null} />}
+      {read.disks.map(disk => (
+        <DiskUsage key={disk.path} disk={disk} named={read.disks.length > 1} measuring={read.measuring} />
+      ))}
       <Kind
         label="What can be rebuilt"
         description="Deletes build folders (e.g. node_modules/, build/, dist/) that Git ignores. No work is lost: a session can be resumed (it will re-install and re-build)."
@@ -160,15 +162,44 @@ function Period({ of, unit, most, value, disabled, save }: PeriodOf & { of: stri
   )
 }
 
-/** How full each disk is: "42 GB of 132 GB used, 91 GB free. OpenAgent uses 5.8 GB.", each named by its folder where there are several. */
-function DiskUsage({ disks, measuring }: Pick<CleanupRead, 'disks' | 'measuring'>) {
-  return disks.map(({ path, totalBytes, freeBytes, openagentBytes }) => (
-    <span key={path} className="block wrap-anywhere">
-      {disks.length > 1 && `${path}: `}
-      {`${formatBytes(totalBytes - freeBytes)} of ${formatBytes(totalBytes)} used, ${formatBytes(freeBytes)} free.`}
-      {openagentBytes !== undefined ? ` OpenAgent uses ${formatBytes(openagentBytes)}.` : measuring && ' Measuring what OpenAgent uses…'}
-    </span>
-  ))
+/** How full a disk is: a bar of the whole disk, split into what OpenAgent uses, what everything else does and what is free, each with its size under it. Named by its folder where there are several. */
+function DiskUsage({ disk: { path, totalBytes, freeBytes, openagentBytes }, named, measuring }: { disk: Disk; named: boolean; measuring: boolean }) {
+  const usedBytes = totalBytes - freeBytes
+  const parts = [
+    ...(openagentBytes === undefined
+      ? [{ name: 'Used', bytes: usedBytes, fill: 'bg-foreground/50' }]
+      : [
+          { name: 'OpenAgent', bytes: openagentBytes, fill: 'bg-primary' },
+          { name: 'Everything else', bytes: Math.max(usedBytes - openagentBytes, 0), fill: 'bg-foreground/50' },
+        ]),
+    { name: 'Free', bytes: freeBytes, fill: 'bg-foreground/10' },
+  ]
+  return (
+    <SettingsRow
+      stacked
+      label="Disk usage"
+      description={`${named ? `${path}: ` : ''}${formatBytes(usedBytes)} of ${formatBytes(totalBytes)} used`}
+      control={
+        <div className="space-y-2">
+          {/* What is small still shows, as a dot. */}
+          <div aria-hidden className="flex h-2 gap-0.5 overflow-hidden rounded-full">
+            {parts.map(({ name, bytes, fill }) => (
+              <div key={name} title={`${name}: ${formatBytes(bytes)}`} className={cn('basis-0', bytes > 0 && 'min-w-1', fill)} style={{ flexGrow: bytes / totalBytes }} />
+            ))}
+          </div>
+          <ul aria-label="Disk usage" className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+            {parts.map(({ name, bytes, fill }) => (
+              <li key={name} className="flex items-center gap-1.5">
+                <span aria-hidden className={cn('size-2 shrink-0 rounded-full', fill)} />
+                {name} <span className="text-foreground">{formatBytes(bytes)}</span>
+              </li>
+            ))}
+            {openagentBytes === undefined && measuring && <li>Measuring what OpenAgent uses…</li>}
+          </ul>
+        </div>
+      }
+    />
+  )
 }
 
 /** When the last cleanup was, and what it could not clean: "Last cleanup: 3h ago". */

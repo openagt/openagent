@@ -8,6 +8,7 @@ import { DAYS_MOST, ENTIRE, ENTIRE_MONTHS, isPeriod, MONTHS_MOST, REBUILDABLE, R
 // cleanup's server part (`@openagt/ui/rpc`): what its Settings entry reads and does, in no project, since the disk is
 // this computer's. What a caller sends is checked here, whatever its type says: it comes from a page.
 
+export type { Disk } from './disk.js'
 export type { CleanUp } from './history.js'
 
 /** What a press answered: done, or why not, in words. */
