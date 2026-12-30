@@ -3,6 +3,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import { forgetRemembered, type ModuleCallResult } from '@openagt/ui/module'
 import { fakeHost, renderWithHost } from '@openagt/ui/module/testing'
 import { CleanupSettings } from './CleanupSettings.js'
+import { withLinked } from '../src/settings.js'
 import type { CleanupRead, Pressed } from './calls.js'
 
 // The module's server part as a test answers it: what is saved on this computer, and what a press answers.
@@ -10,7 +11,7 @@ let read: CleanupRead
 let answer: Pressed
 const callComputer = vi.fn(async (name: string, input: object): Promise<ModuleCallResult> => {
   if (name === 'state') return { ok: true, output: read }
-  if (name === 'save' && answer.ok) read = { ...read, ...input }
+  if (name === 'save' && answer.ok) read = { ...read, ...withLinked(input) }
   if (name === 'start' && answer.ok) read = { ...read, cleaning: true }
   return { ok: true, output: answer }
 })
@@ -71,25 +72,25 @@ describe('Settings › Cleanup', () => {
     expect(screen.getAllByRole('list', { name: 'Disk usage' }).length).toBe(2)
   })
 
-  test('a kind waits, greyed, for the one before it, and says which; that one switched off, it is off too', async () => {
+  test('every switch can be pressed, and the ones that go along switch at once: only the press is sent', async () => {
+    read = { ...read, rebuildable: false }
     render()
     await screen.findByRole('switch', { name: 'Delete build folders' })
     const kinds = () => ['build folders', 'session folders', 'entire sessions'].map(kind => screen.getByRole('switch', { name: `Delete ${kind}` }))
-    const stand = () => kinds().map(kind => `${kind.getAttribute('aria-checked') === 'true' ? 'on' : 'off'}${kind.hasAttribute('data-disabled') ? ', waits' : ''}`)
-    expect(stand()).toEqual(['on', 'off', 'off, waits'])
-    expect(screen.getAllByText(/^Needs/).map(one => one.textContent)).toEqual(['Needs “Delete session folders”'])
+    const on = () => kinds().map(kind => kind.getAttribute('aria-checked'))
+    let saved = (): void => {}
+    callComputer.mockImplementationOnce(() => new Promise(done => (saved = () => done({ ok: true, output: { ok: true } }))))
     fireEvent.click(kinds()[2]!)
-    expect(sent('save')).toEqual([])
-    fireEvent.click(kinds()[1]!)
-    await waitFor(() => expect(stand()).toEqual(['on', 'on', 'off']))
-    expect(screen.queryByText(/^Needs/)).toBeNull()
+    await waitFor(() => expect(on()).toEqual(['true', 'false', 'true']))
+    read = { ...read, rebuildable: true, entire: true }
+    saved()
+    await waitFor(() => expect(callComputer.mock.calls.at(-1)![0]).toBe('state'))
     fireEvent.click(kinds()[0]!)
-    await waitFor(() => expect(stand()).toEqual(['off', 'off, waits', 'off, waits']))
-    expect(screen.getAllByText(/^Needs/).map(one => one.textContent)).toEqual(['Needs “Delete build folders”', 'Needs “Delete session folders”'])
+    await waitFor(() => expect(on()).toEqual(['false', 'false', 'false']))
+    expect(sent('save')).toEqual([{ entire: true }, { rebuildable: false }])
   })
 
   test('entire sessions are off, say why logs are better kept, and are switched on with a period of their own', async () => {
-    read = { ...read, whole: true }
     render()
     const entire = await screen.findByRole('switch', { name: 'Delete entire sessions' })
     expect(entire.getAttribute('aria-checked')).toBe('false')

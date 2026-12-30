@@ -26,22 +26,20 @@ test('what can be rebuilt is on, after 14 days; whole folders, after 3 months, a
   assert.deepEqual(await saved(), { rebuildable: true, rebuildableDays: 7, whole: true, wholeMonths: 6, entire: true, entireMonths: 24, cleaning: false })
 })
 
-test('a kind is on only while the one before it is: switched off it takes the later ones along, which stay off once it is on again', async () => {
+test('whole folders and entire sessions switched on switch what can be rebuilt on, never each other; it switched off switches both off, and on again neither', async () => {
   const host = computerRpcHost()
-  const on = async () => {
+  /** What is on once `change` is saved. */
+  const after = async (change: Parameters<typeof save>[1]) => {
+    assert.deepEqual(await save(host, change), { ok: true })
     const { rebuildable, whole, entire } = await state(host, {})
-    return [rebuildable, whole, entire]
+    return { rebuildable, whole, entire }
   }
-  const refused = { ok: false, error: 'Switch on the one above it first.' }
-  assert.deepEqual(await save(host, { entire: true }), refused)
-  assert.deepEqual(await on(), [true, false, false])
-  assert.deepEqual(await save(host, { whole: true, entire: true }), { ok: true })
-  assert.deepEqual(await on(), [true, true, true])
-  assert.deepEqual(await save(host, { rebuildable: false }), { ok: true })
-  assert.deepEqual(await on(), [false, false, false])
-  assert.deepEqual(await save(host, { whole: true }), refused)
-  assert.deepEqual(await save(host, { rebuildable: true }), { ok: true })
-  assert.deepEqual(await on(), [true, false, false])
+  assert.deepEqual(await after({ rebuildable: false }), { rebuildable: false, whole: false, entire: false })
+  assert.deepEqual(await after({ entire: true }), { rebuildable: true, whole: false, entire: true })
+  assert.deepEqual(await after({ whole: true }), { rebuildable: true, whole: true, entire: true })
+  assert.deepEqual(await after({ entire: false }), { rebuildable: true, whole: true, entire: false })
+  assert.deepEqual(await after({ rebuildable: false }), { rebuildable: false, whole: false, entire: false })
+  assert.deepEqual(await after({ rebuildable: true }), { rebuildable: true, whole: false, entire: false })
 })
 
 test('a period that is no whole number, or out of its reach, is refused, and the one saved stays', async () => {

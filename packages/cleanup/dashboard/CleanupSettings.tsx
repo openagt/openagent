@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Button, Input, SavedMark, SettingsRow, SettingsRowShapes, SettingsSection, Slot, ToggleRow, cn, formatBytes, formatDateTime, formatRelative, useModuleHost, usePolled, useSaved } from '@openagt/ui/module'
-import { DAYS_MOST, kindsOn, MONTHS_MOST } from '../src/settings.js'
+import { DAYS_MOST, MONTHS_MOST, withLinked } from '../src/settings.js'
 import { server, type CleanUp, type CleanupRead, type Disk, type Periods, type Pressed } from './calls.js'
 
 // Settings › Cleanup: how full the disk is, then what is deleted once a day to save disk space, each kind a row with its
@@ -11,9 +11,6 @@ const BUSY_MS = 1_500
 const EVERY_MS = 30_000
 
 const ABOUT = "Save disk space: delete files of old sessions that haven't been used for a while."
-
-const BUILD_FOLDERS = 'Delete build folders'
-const SESSION_FOLDERS = 'Delete session folders'
 
 export function CleanupSettings() {
   const host = useModuleHost()
@@ -50,14 +47,12 @@ function Entry({ read, reload, onStarted }: { read: CleanupRead; reload: () => P
     return done
   }
   const save = async (change: Partial<Periods>): Promise<Pressed> => {
-    setPressed(change)
+    setPressed(withLinked(change))
     const done = await act(() => server(host).save(change))
     setPressed({})
     return done
   }
-  const shown = { ...read, ...pressed }
-  const { rebuildableDays, wholeMonths, entireMonths } = shown
-  const { rebuildable, whole, entire } = kindsOn(shown)
+  const { rebuildable, rebuildableDays, whole, wholeMonths, entire, entireMonths } = { ...read, ...pressed }
   const locked = read.refused !== undefined
   return (
     <div className="flex flex-col gap-6">
@@ -65,7 +60,7 @@ function Entry({ read, reload, onStarted }: { read: CleanupRead; reload: () => P
         <DiskUsage key={disk.path} disk={disk} named={read.disks.length > 1} measuring={read.measuring} />
       ))}
       <Kind
-        label={BUILD_FOLDERS}
+        label="Delete build folders"
         description="Delete build folders (e.g. node_modules/, build/, dist/) that Git ignores. No work is lost: a session can be resumed (it will re-install and re-build)."
         on={rebuildable}
         period={{ unit: 'day', most: DAYS_MOST, value: rebuildableDays }}
@@ -74,10 +69,9 @@ function Entry({ read, reload, onStarted }: { read: CleanupRead; reload: () => P
         onPeriod={next => save({ rebuildableDays: next })}
       />
       <Kind
-        label={SESSION_FOLDERS}
+        label="Delete session folders"
         description="Delete everything in a session's folder forever: work that was not pushed is lost. The session and its messages stay in OpenAgent."
         on={whole}
-        needs={rebuildable ? undefined : BUILD_FOLDERS}
         period={{ unit: 'month', most: MONTHS_MOST, value: wholeMonths }}
         locked={locked}
         onSwitch={next => save({ whole: next })}
@@ -87,7 +81,6 @@ function Entry({ read, reload, onStarted }: { read: CleanupRead; reload: () => P
         label="Delete entire sessions"
         description="Delete a session forever, with its logs and its folder. We generally recommend keeping logs: deleting them saves little disk space, while breaking links to the session URL."
         on={entire}
-        needs={whole ? undefined : SESSION_FOLDERS}
         period={{ unit: 'month', most: MONTHS_MOST, value: entireMonths }}
         locked={locked}
         onSwitch={next => save({ entire: next })}
@@ -100,7 +93,7 @@ function Entry({ read, reload, onStarted }: { read: CleanupRead; reload: () => P
           <Button
             variant="outline"
             loading={read.cleaning}
-            disabled={locked || !rebuildable}
+            disabled={locked || (!rebuildable && !whole && !entire)}
             onClick={() => {
               onStarted()
               void act(() => server(host).start({}))
@@ -125,15 +118,9 @@ interface PeriodOf {
   value: number
 }
 
-/** One kind of what is deleted: its switch, and after how long it goes; greyed while the kind it `needs` is off. */
-function Kind({ label, description, on, needs, period, locked, onSwitch, onPeriod }: { label: string; description: string; on: boolean; needs?: string | undefined; period: PeriodOf; locked: boolean; onSwitch: (next: boolean) => Promise<Pressed>; onPeriod: (next: number) => Promise<Pressed> }) {
-  const note = (
-    <>
-      <Period of={label} {...period} disabled={locked || !on} save={onPeriod} />
-      {needs !== undefined && <span className="text-faint-foreground">Needs “{needs}”</span>}
-    </>
-  )
-  return <ToggleRow label={label} description={description} note={note} checked={on} disabled={locked || needs !== undefined} onChange={onSwitch} />
+/** One kind of what is deleted: its switch, and after how long it goes. */
+function Kind({ label, description, on, period, locked, onSwitch, onPeriod }: { label: string; description: string; on: boolean; period: PeriodOf; locked: boolean; onSwitch: (next: boolean) => Promise<Pressed>; onPeriod: (next: number) => Promise<Pressed> }) {
+  return <ToggleRow label={label} description={description} note={<Period of={label} {...period} disabled={locked || !on} save={onPeriod} />} checked={on} disabled={locked} onChange={onSwitch} />
 }
 
 /** After how long a kind goes, in its row: "After [14] days unused". Saved as the field is left, or on Enter. */
