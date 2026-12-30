@@ -24,7 +24,7 @@ export interface LoginWiring {
 }
 
 /** The accounts of the coding agents of `plugins`, one for each list, the first agent's where two name one. */
-export async function agentLogins(plugins: PackagePlugins): Promise<AgentLogins[]> {
+async function agentLogins(plugins: PackagePlugins): Promise<AgentLogins[]> {
   const logins: AgentLogins[] = []
   for (const agent of await codingAgents(plugins)) if (agent.accounts && !logins.some(one => one.list === agent.accounts!.list)) logins.push(agent.accounts)
   return logins

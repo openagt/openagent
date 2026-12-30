@@ -34,12 +34,12 @@ export { defaultsFor, renameInProfiles } from './profile-agent.js'
 export { startsOn } from './starts-on.js'
 // Their accounts (#2930): where each coding agent's are kept, the ones sessions take (the agent's own login, and the
 // others a plugin gives beside it, `SessionAccounts`), their limits, how full each is, and the own login's logout.
-export { accountsPath, changeAccounts, freesIn, isLimited, markFree, markLimited, nameRefused, noteWindows, OWN_NAME, preferredFirst, readAccounts, readingHasRoom, shownAccounts, type ShownAccount } from './accounts/accounts.js'
+export { accountsPath, changeAccounts, freesIn, isLimited, markFree, markLimited, nameRefused, noteWindows, OWN_NAME, preferredFirst, readAccounts, readingHasRoom, shownAccounts } from './accounts/accounts.js'
 export { accountsOf, sessionAccounts } from './accounts/given.js'
 export { readAccountUsage, readUsage } from './accounts/usage.js'
-export { listed, listing, type ListedAccount, type Listing } from './accounts/reads.js'
+export { listed, listing } from './accounts/reads.js'
 export { logOut } from './accounts/logout.js'
-export { agentLogins, loginWiring, type LoginWiring } from './accounts/wiring.js'
+export { loginWiring, type LoginWiring } from './accounts/wiring.js'
 export { switchedAccountPrompt, switchedNotice } from './log/go-on.js'
 // What a session is started with, and what is known of it.
 export type { RunOptions } from './run-options.js'

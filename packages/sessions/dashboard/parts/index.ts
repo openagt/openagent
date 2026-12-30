@@ -23,7 +23,6 @@ export type {
   UiAccountProps,
   UiAccountsAddProps,
   UiCallProps,
-  UiCardAccount,
   UiChatPartAt,
   UiChatPartProps,
   UiComposerControlProps,
