@@ -74,8 +74,6 @@ test("a run's processes are found by its mark, with their command, folder, start
     assert.equal(server.ownNetwork, false)
     assert.equal(seen.find(one => one.pid === 600)!.runId, undefined)
     assert.equal(seen.find(one => one.pid === 700)!.runId, undefined)
-    const proc = { root, ticksPerSecond: 100 }
-    assert.deepEqual(await Promise.all([500, 600, 700, 800].map(pid => runOfProcess(pid, proc))), [RUN, undefined, undefined, undefined], 'one process alone, 800 gone')
   } finally {
     await rm(root, { recursive: true, force: true })
   }
@@ -158,9 +156,11 @@ test('a real process carrying a run mark is found, and a stop ends it', async ()
     const found = await mine()
     assert.deepEqual(found.map(one => one.pid), [sleep.pid])
     assert.equal(found[0]!.command, 'sleep 60')
+    assert.equal(await runOfProcess(sleep.pid!), id)
     await stopProcesses(found, mine, found, { graceMs: 50 })
     await ended
     assert.deepEqual(await mine(), [])
+    assert.equal(await runOfProcess(sleep.pid!), undefined, 'it is gone')
   } finally {
     sleep.kill('SIGKILL')
   }

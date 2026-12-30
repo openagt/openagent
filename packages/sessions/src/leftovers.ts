@@ -149,15 +149,18 @@ async function portsOf(proc: ProcRoot, pid: number): Promise<Listening[]> {
 }
 
 /**
- * The run that started the process `pid`, or one of the processes it comes from: none for a process no run started, one
+ * The run that marked the process `pid` of `proc`, or one of the processes it comes from: none for a process no run started, one
  * that is gone, and everywhere but on Linux. Another user's environment cannot be read: such a process is no run's. Nor
  * is one of the session this dashboard was started from (a dashboard run from a session, by a test or by hand): that
  * session's processes are the dashboard's own, itself among them, never offered to stop.
  */
-export async function runOfProcess(pid: number, proc: ProcRoot = PROC): Promise<string | undefined> {
+async function runIn(proc: ProcRoot, pid: number): Promise<string | undefined> {
   const mark = markIn(await readFile(join(proc.root, String(pid), 'environ'), 'utf8').catch(() => ''))
   return pid === process.pid || mark === OWN_MARK ? undefined : mark
 }
+
+/** The run that started a process of this computer, or one of the processes it comes from ({@link runIn}). */
+export const runOfProcess = (pid: number): Promise<string | undefined> => runIn(PROC, pid)
 
 /** One process as `/proc` shows it now; undefined when it is gone, or its stat cannot be read. */
 async function seeProcess(proc: ProcRoot, pid: number, boot: number, network: string | undefined): Promise<SeenProcess | undefined> {
@@ -175,7 +178,7 @@ async function seeProcess(proc: ProcRoot, pid: number, boot: number, network: st
     ports: [],
     ownNetwork: false,
   }
-  const runId = await runOfProcess(pid, proc)
+  const runId = await runIn(proc, pid)
   if (runId === undefined) return seen
   const [cmdline, cwd, ports, net] = await Promise.all([
     readFile(join(dir, 'cmdline'), 'utf8').catch(() => ''),
