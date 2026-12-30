@@ -1,7 +1,8 @@
+import { useContext } from 'react'
 import { GitPullRequest } from 'lucide-react'
 import type { PullRequestCheck } from '@openagt/sessions'
 import { cn, useModuleHost, usePolled } from '@openagt/ui/module'
-import { PR_MARKS, partPrs, prStateOf, type UiChatPartProps, type UiRunProps } from '@openagt/sessions/parts'
+import { labelledPrs, OpenActivity, PR_MARKS, partPrs, prStateOf, type UiChatPartProps, type UiRunProps } from '@openagt/sessions/parts'
 import { ChecksMark } from './ChecksMark.js'
 import { server } from './calls.js'
 
@@ -29,13 +30,17 @@ export function RunPrs({ projectId, agentId, working, ...prs }: UiChatPartProps)
  * branch opened a request for each, and all of them are its work. A state not read yet is a plain mark.
  * Its address (`data-pr-url`) is the one its row of the session's work has: the card the label opens
  * on the message box shows that row, its own.
+ * Of many requests only open ones have a label, three at most (`labelledPrs`), then "+N open", which opens the
+ * Activity panel, whose Changes list them all (his pick, #3368).
  * Each label is an item of the row itself (`contents`), so many of them go on in its next lines.
  */
 export function RunPrLabels({ prs, run }: { prs: readonly { number: number; url: string; state?: string | undefined; checks?: readonly PullRequestCheck[] | undefined; conflictsWith?: string | undefined }[]; run?: UiRunProps }) {
-  if (prs.length === 0) return null
+  const openActivity = useContext(OpenActivity)
+  const { shown, more } = labelledPrs(prs)
+  if (shown.length === 0) return null
   return (
     <span className="contents">
-      {prs.map(pr => {
+      {shown.map(pr => {
         const state = pr.state === undefined ? undefined : prStateOf(pr.state)
         const mark = state ? PR_MARKS[state] : undefined
         const Icon = mark?.Icon ?? GitPullRequest
@@ -60,6 +65,17 @@ export function RunPrLabels({ prs, run }: { prs: readonly { number: number; url:
           </span>
         )
       })}
+      {more > 0 && (
+        <button
+          type="button"
+          data-more-prs=""
+          aria-label={`${more} more open ${more === 1 ? 'pull request' : 'pull requests'}, in Activity`}
+          className="focus-ring inline-flex h-6 shrink-0 items-center rounded-full border border-border px-2 text-xs text-foreground tabular-nums transition-colors hover:bg-accent hover:text-accent-foreground"
+          onClick={openActivity}
+        >
+          {`+${more} open`}
+        </button>
+      )}
     </span>
   )
 }

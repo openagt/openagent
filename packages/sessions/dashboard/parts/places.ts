@@ -242,12 +242,12 @@ export interface UiChatPartProps extends UiRunProps {
   pr?: PullRequest & { state?: PullRequestState; title?: string; diff?: PullRequestDiff; checks?: PullRequestCheck[]; conflictsWith?: string }
   /**
    * The pull requests of the project it opened before that one, the oldest first, each as its git
-   * host module last read it: how it stands, its branch, its own lines added and taken out, and its
+   * host module last read it: how it stands, its title, its branch, its own lines added and taken out, and its
    * checks. Each has a row of its own, before the project's, with its own next step while it is open.
    */
-  earlierPrs?: (PullRequest & { state?: PullRequestState; branch?: string; diff?: PullRequestDiff; checks?: PullRequestCheck[]; conflictsWith?: string })[]
-  /** The pull requests of its copies of other repositories, by the copy's name, as its record keeps them (a copy may have several, each from its own branch), how each stands and its checks. */
-  copyPrs?: (PullRequest & { repo: string; branch?: string; state?: PullRequestState; diff?: PullRequestDiff; checks?: PullRequestCheck[]; conflictsWith?: string })[]
+  earlierPrs?: (PullRequest & { state?: PullRequestState; title?: string; branch?: string; diff?: PullRequestDiff; checks?: PullRequestCheck[]; conflictsWith?: string })[]
+  /** The pull requests of its copies of other repositories, by the copy's name, as its record keeps them (a copy may have several, each from its own branch), how each stands, its title and its checks. */
+  copyPrs?: (PullRequest & { repo: string; branch?: string; state?: PullRequestState; title?: string; diff?: PullRequestDiff; checks?: PullRequestCheck[]; conflictsWith?: string })[]
 }
 
 /**

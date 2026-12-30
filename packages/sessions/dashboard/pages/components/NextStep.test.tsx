@@ -97,6 +97,12 @@ describe("the next step's label, under the message box", () => {
     expect(screen.getByRole('link', { name: '#7' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: /^Next step/ })).toBeNull()
   })
+
+  test('with many pull requests and none open, none has a label: a step that still waits (files left uncommitted after the last merge) is the label, as with no request', () => {
+    steps = { shop: 'Commit' }
+    render(draw(work, [1, 2, 3, 4].map(number => ({ number, url: `https://github.com/o/r/pull/${number}`, state: 'merged' as const }))))
+    expect(screen.getByRole('button', { name: 'Next step: Commit' }).textContent).toBe('Commit')
+  })
 })
 
 describe("the next step's card, on the message box", () => {

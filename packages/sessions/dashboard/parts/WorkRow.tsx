@@ -1,6 +1,6 @@
 import { createContext, useContext, type ReactNode } from 'react'
 import { FileDiff, GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft } from 'lucide-react'
-import type { PullRequestCheck, PullRequestState } from '../../src/pull-request.js'
+import type { PullRequestCheck, PullRequestDiff, PullRequestState } from '../../src/pull-request.js'
 import { cn, Linked, Tooltip, TooltipContent, TooltipTrigger } from '@openagt/ui/module'
 import { prTone } from './EnvironmentRow.js'
 
@@ -23,14 +23,24 @@ export const WorkRowPlace = createContext<'activity' | 'line'>('activity')
  */
 export const OpenChanges = createContext<((repo?: string) => void) | undefined>(undefined)
 
+/** Opens the session's Activity panel, whose Changes list every pull request: what the labels' "+N open" under the message box presses. */
+export const OpenActivity = createContext<(() => void) | undefined>(undefined)
+
+/**
+ * Whether the rows say their pull requests' titles, in the Changes of a session with many: rows of one
+ * repo differ by nothing else. A project's row says it in place of the project's name, a copy's
+ * after the repo's; the count its request has at its git host is then in the hover, to leave the title its room.
+ */
+export const TitledRows = createContext(false)
+
 /**
  * What a row draws after its pull request's number, before its count: the mark of the request's checks
  * (the modules' `pr.checks`), given by where the rows are drawn, which knows whose run they are.
  */
 export const PrChecksAt = createContext<((pr: WorkRowPr) => ReactNode) | undefined>(undefined)
 
-/** A row's pull request: its number and address, how it stands, its title, its checks and the branch it conflicts with, as its git host module last read them. */
-export type WorkRowPr = { number: number; url: string; state?: string | undefined; title?: string | undefined; checks?: readonly PullRequestCheck[] | undefined; conflictsWith?: string | undefined }
+/** A row's pull request: its number and address, how it stands, its title, its lines added and taken out, its checks and the branch it conflicts with, as its git host module last read them. */
+export type WorkRowPr = { number: number; url: string; state?: string | undefined; title?: string | undefined; diff?: PullRequestDiff | undefined; checks?: readonly PullRequestCheck[] | undefined; conflictsWith?: string | undefined }
 
 /**
  * Whether a row's steps are its chevron's menu alone, the next one first, with no press beside it
@@ -92,12 +102,16 @@ export function WorkRow({
   const onLine = useContext(WorkRowPlace) === 'line'
   const openChanges = useContext(OpenChanges)
   const checksOf = useContext(PrChecksAt)
+  const titled = useContext(TitledRows) ? pr?.title : undefined
+  // A titled row's mark says it, and the line it is folded under.
+  const endedWord = titled === undefined ? ended : undefined
+  const count = titled !== undefined && pr?.diff ? `+${pr.diff.additions} −${pr.diff.deletions}` : undefined
   const nameClass = cn('min-w-0 truncate', onLine ? 'font-medium' : 'text-muted-foreground')
   // A row with a request in the Activity panel: one line, its steps its chevron's menu.
   const inMenu = pr !== undefined && !onLine
   const where = [project ? `${name} (the project)` : name, branch, path].filter(Boolean).join('\n')
   return (
-    <div data-work-row {...(pr ? { 'data-pr-url': pr.url } : {})} {...(setAside ? { 'data-set-aside': '' } : {})} role="group" aria-label={`${name}${pr ? ` #${pr.number}` : ''}: its work`} className="flex flex-col">
+    <div data-work-row {...(pr ? { 'data-pr-url': pr.url } : {})} {...(setAside ? { 'data-set-aside': '' } : {})} {...(ended ? { 'data-ended': state } : {})} role="group" aria-label={`${name}${pr ? ` #${pr.number}` : ''}: its work`} className="flex flex-col">
       {/* When the repo, its request and its count do not fit beside the press, the press goes on a line of its own
           under them (#2686): cut to the room it left, the name was a sliver of its first letter. A row whose steps are its
           menu stays one line: the chevron leaves the name its room, and only what a press said, a refusal, goes under. */}
@@ -115,11 +129,12 @@ export function WorkRow({
               >
                 <Mark className={cn('size-4 shrink-0', prTone(state as PullRequestState | undefined))} aria-hidden />
                 <span className="flex min-w-0 items-center gap-2">
-                  <span className={cn(nameClass, 'group-hover/pr:underline')}>{name}</span>
+                  {(titled === undefined || !project) && <span className={cn(nameClass, 'group-hover/pr:underline', titled !== undefined && 'max-w-1/3 shrink-0')}>{name}</span>}
                   <span className="shrink-0 text-muted-foreground group-hover/pr:text-foreground group-hover/pr:underline">{`#${pr.number}`}</span>
+                  {titled !== undefined && <span className={cn('min-w-0 truncate group-hover/pr:underline', ended && 'text-muted-foreground')}>{titled}</span>}
                 </span>
               </TooltipTrigger>
-              <TooltipContent className="max-w-80 wrap-anywhere whitespace-pre-line">{`${[pr.title || `PR #${pr.number}`, state].filter(Boolean).join(' · ')}\n${where}`}</TooltipContent>
+              <TooltipContent className="max-w-80 wrap-anywhere whitespace-pre-line">{`${[pr.title || `PR #${pr.number}`, state, count].filter(Boolean).join(' · ')}\n${where}`}</TooltipContent>
             </Tooltip>
           ) : (
             <Tooltip>
@@ -142,7 +157,7 @@ export function WorkRow({
               steps are its menu, at its right end beside the chevron (#2785), in the same place from row to row. */}
           <span className={cn('flex shrink-0 items-center empty:hidden', inMenu ? 'ml-auto gap-1' : 'gap-2')}>
             {pr && checksOf?.(pr)}
-            {summary &&
+            {summary && count === undefined &&
               (openChanges ? (
                 // Without a request, the pointer's second place for it: the name is the press a keyboard and a screen
                 // reader find. With one, the name leads to the request, and the count is the only press for the changes.
@@ -161,9 +176,9 @@ export function WorkRow({
         </div>
         {/* What it says beside its press has no width of its own (`NOTE_CLASS`) and gives way first; its press keeps its own, on a line of its own when it must.
             A request merged or closed says so where its step would be, while nothing else stands there: the word is drawn only as the span's one child. */}
-        {(actions || ended) && (
+        {(actions || endedWord) && (
           <span className={cn('flex items-center justify-end gap-2 empty:hidden', inMenu ? 'flex-initial' : 'flex-1')}>
-            {ended && <span className="hidden text-xs text-muted-foreground only:inline">{ended}</span>}
+            {endedWord && <span className="hidden text-xs text-muted-foreground only:inline">{endedWord}</span>}
             <StepsInMenu.Provider value={inMenu}>{actions}</StepsInMenu.Provider>
           </span>
         )}

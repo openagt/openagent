@@ -38,7 +38,7 @@ export type {
   UiRunProps,
   UiSaidEntry,
 } from './places.js'
-export { PR_MARKS, partPrs, prStateOf, runPrs, type RunPr } from './pr-marks.js'
+export { hasManyPrs, labelledPrs, PR_MARKS, partPrs, prStateOf, runPrs, type RunPr } from './pr-marks.js'
 export { RevealedTitle } from './RevealedTitle.js'
 export { inBackground, runCell, runLineTone, runSaid, runState, runTone, runWord, STATE_GROUPS, stateGroupOf } from './run-words.js'
 export { runName } from './run-name.js'
@@ -49,4 +49,4 @@ export { SetupChip, SetupGroup, SetupLine, SetupLoading, SetupPress, SetupRow, S
 export { SessionRowMenu, useSessionMenu, type MenuAt } from './SessionMenu.js'
 export { readSessionAhead, useRun } from './use-run.js'
 export { useStop } from './use-stop.js'
-export { OpenChanges, WorkRow, WorkRowPlace } from './WorkRow.js'
+export { OpenActivity, OpenChanges, TitledRows, WorkRow, WorkRowPlace } from './WorkRow.js'

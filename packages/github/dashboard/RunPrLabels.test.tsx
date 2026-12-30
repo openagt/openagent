@@ -1,5 +1,6 @@
-import { afterEach, describe, expect, test } from 'vitest'
-import { cleanup, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, test, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { OpenActivity } from '@openagt/sessions/parts'
 import { RunPrLabels } from './RunPrLabels.js'
 
 afterEach(cleanup)
@@ -22,6 +23,21 @@ describe('the run\'s pull requests above its box', () => {
     const links = screen.getAllByRole('link')
     expect(links.map(link => link.textContent)).toEqual(['#7', '#8'])
     expect(links.map(link => link.getAttribute('aria-label'))).toEqual(['PR #7, on GitHub', 'PR #8, on GitHub'])
+  })
+
+  test('of many, only open ones, three at most, then how many more are open: a press that opens the Activity panel', () => {
+    const openActivity = vi.fn()
+    const prs = [1, 2, 3, 4, 5].map(number => ({ number, url: `https://x/pull/${number}`, state: number === 1 ? 'merged' : 'open' }))
+    render(
+      <OpenActivity.Provider value={openActivity}>
+        <RunPrLabels prs={prs} />
+      </OpenActivity.Provider>,
+    )
+    expect(screen.getAllByRole('link').map(link => link.textContent)).toEqual(['#3', '#4', '#5'])
+    const more = screen.getByRole('button', { name: '1 more open pull request, in Activity' })
+    expect(more.textContent).toBe('+1 open')
+    fireEvent.click(more)
+    expect(openActivity).toHaveBeenCalledTimes(1)
   })
 
   test('no request, no labels', () => {
