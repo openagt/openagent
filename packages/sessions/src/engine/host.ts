@@ -33,7 +33,7 @@ import { inboxPath, liveDir } from './live-card.js'
 import { NO_PUBLISH, projectFolders } from './records.js'
 import { isPublish, PUBLISH_LEVELS } from '../on-git-host.js'
 import { takesRequests } from './git-host.js'
-import { waitingPath } from './run-lock.js'
+import { lockHolder, waitingPath } from './run-lock.js'
 import { ACCOUNT_ENV, profileLoginFor, detachResume, detachRun, GIT_ACCOUNT_ENV, readyToRun, spawnResume, spawnRun } from './runner.js'
 import type { RunRequest } from './run.js'
 import { oneAtATime } from './one-at-a-time.js'
@@ -332,6 +332,23 @@ export function localHost(deps: LocalHostDeps) {
           const removed = await deleteRun(dir, run.id, logs)
           if (!removed.ok) throw new Error(removed.error)
         }
+      }),
+    ),
+
+    /**
+     * Throw away the files of a run no process works on, whatever they hold: its folder, as {@link delete} does, and the
+     * folder its copies of repos are in. Its record stays: it is still listed, and a message goes on with it in a
+     * folder made anew, its branch checked out again where the project has it.
+     */
+    dropFiles: thenListedAnew((run: RunRef): Promise<void> =>
+      oneAtATime(keyOf(run), async () => {
+        if (!isRunId(run.id)) throw new Error(`invalid session id: ${run.id}`)
+        const dir = placeOf(run.project)
+        const card = await cardOf(dir, run.id)
+        if (card === undefined) throw new Error('that session has no record')
+        if (card.status === 'running' || (await lockHolder(dir, run.id, isAlive)) !== undefined) throw new Error('that session is still going')
+        await dropFolder(plugins, dir, run.id)
+        await rm(sessionFolder(sessionsHome(), run.id), { recursive: true, force: true })
       }),
     ),
 

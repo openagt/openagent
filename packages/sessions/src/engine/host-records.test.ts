@@ -93,6 +93,42 @@ test("deleting a session with no project takes its folder in the sessions home",
   }
 })
 
+test("a session's files are thrown away with everything in its folders, and its record stays; one still at work, or with no record, keeps them", async () => {
+  const repo = await testRepo()
+  const project = projectAt(repo)
+  const folderOf = async (id: string): Promise<string> => {
+    const folder = sessionFolder(sessionsHome(), id)
+    await mkdir(join(folder, 'shop'), { recursive: true })
+    await writeFile(join(folder, 'shop', 'notes.md'), 'work\n')
+    return folder
+  }
+  try {
+    // In a project, its checkout gone already: the folder of its copies of repos goes.
+    const inProject = await folderOf('run-files')
+    const { card } = await recordRun(repo, 'run-files')
+    await here.dropFiles({ id: 'run-files', project })
+    await assert.rejects(() => stat(inProject), 'the folder is gone')
+    await stat(card)
+    // In no project: its folder in the sessions home.
+    const alone = await folderOf('run-files-alone')
+    await recordRun(sessionsHome(), 'run-files-alone')
+    await here.dropFiles({ id: 'run-files-alone' })
+    await assert.rejects(() => stat(alone), 'the folder is gone')
+    assert.equal((await findRun(sessionsHome(), 'run-files-alone'))?.status, 'stopped')
+
+    const working = await folderOf('run-works')
+    await recordRun(repo, 'run-works', 'running')
+    await assert.rejects(() => here.dropFiles({ id: 'run-works', project }), /still going/)
+    await stat(working)
+    const unknown = await folderOf('run-unknown')
+    await assert.rejects(() => here.dropFiles({ id: 'run-unknown', project }), /no record/)
+    await stat(unknown)
+    await assert.rejects(() => here.dropFiles({ id: '../etc', project }), /invalid session id/)
+  } finally {
+    await removeRepo(repo)
+  }
+})
+
 test("a run's record takes the pull request a press opened, and the work a press landed; facts it keeps none of are refused", async () => {
   const repo = await testRepo()
   try {
