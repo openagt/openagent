@@ -23,5 +23,13 @@ export const REBUILDABLE_DAYS = defineSetting<number>({ key: 'cleanup.rebuildabl
 /** Whether whole session folders are deleted, for good: off until a person switches it on. */
 export const WHOLE = defineSetting<boolean>({ key: 'cleanup.whole', scope: 'computer', default: false, parse: bool })
 
+const months = (value: unknown): number | undefined => (isPeriod(value, MONTHS_MOST) ? value : undefined)
+
 /** After how many months a session is not used its whole folder is deleted. */
-export const WHOLE_MONTHS = defineSetting<number>({ key: 'cleanup.wholeMonths', scope: 'computer', default: 3, parse: value => (isPeriod(value, MONTHS_MOST) ? value : undefined) })
+export const WHOLE_MONTHS = defineSetting<number>({ key: 'cleanup.wholeMonths', scope: 'computer', default: 3, parse: months })
+
+/** Whether entire sessions are deleted, for good, their logs with them: off until a person switches it on. */
+export const ENTIRE = defineSetting<boolean>({ key: 'cleanup.entire', scope: 'computer', default: false, parse: bool })
+
+/** After how many months a session is not used it is deleted. */
+export const ENTIRE_MONTHS = defineSetting<number>({ key: 'cleanup.entireMonths', scope: 'computer', default: 12, parse: months })

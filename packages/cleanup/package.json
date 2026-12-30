@@ -1,6 +1,6 @@
 {
   "name": "@openagt/cleanup",
-  "description": "Frees the disk space sessions leave behind, once a day: node_modules and build folders in the folders of sessions nobody used for 14 days or as many as you say, which an install or a build makes again, then what pnpm's store no longer needs. Off until switched on: whole session folders, after 3 months or as many as you say.",
+  "description": "Frees the disk space sessions leave behind, once a day: node_modules and build folders in the folders of sessions nobody used for 14 days or as many as you say, which an install or a build makes again, then what pnpm's store no longer needs. Off until switched on: whole session folders, after 3 months or as many as you say, and entire sessions with their logs, after 12.",
   "license": "MIT",
   "repository": {
     "type": "git",

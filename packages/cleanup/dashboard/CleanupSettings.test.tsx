@@ -18,10 +18,11 @@ const sent = (name: string) => callComputer.mock.calls.filter(([called]) => call
 const render = () => renderWithHost(<CleanupSettings />, fakeHost('@openagt/cleanup', { callComputer }))
 const days = () => screen.getByLabelText('What can be rebuilt: after how many days unused') as HTMLInputElement
 const months = () => screen.getByLabelText('Whole session folders: after how many months unused') as HTMLInputElement
+const entireMonths = () => screen.getByLabelText('Entire sessions: after how many months unused') as HTMLInputElement
 const ago = (hours: number) => new Date(Date.now() - hours * 60 * 60_000).toISOString()
 
 beforeEach(() => {
-  read = { rebuildable: true, rebuildableDays: 14, whole: false, wholeMonths: 3, cleaning: false }
+  read = { rebuildable: true, rebuildableDays: 14, whole: false, wholeMonths: 3, entire: false, entireMonths: 12, cleaning: false }
   answer = { ok: true }
   callComputer.mockClear()
 })
@@ -42,6 +43,19 @@ describe('Settings › Cleanup', () => {
     fireEvent.click(whole)
     await waitFor(() => expect(sent('save')).toEqual([{ whole: true }]))
     await waitFor(() => expect(months().disabled).toBe(false))
+  })
+
+  test('entire sessions are off, say why logs are better kept, and are switched on with a period of their own', async () => {
+    render()
+    const entire = await screen.findByRole('switch', { name: 'Entire sessions' })
+    expect(entire.getAttribute('aria-checked')).toBe('false')
+    expect(screen.getByText(/We generally recommend keeping logs: deleting them saves little disk space, and breaks links to the session\.$/)).toBeTruthy()
+    expect([entireMonths().value, entireMonths().disabled]).toEqual(['12', true])
+    fireEvent.click(entire)
+    await waitFor(() => expect(entireMonths().disabled).toBe(false))
+    fireEvent.change(entireMonths(), { target: { value: '24' } })
+    fireEvent.blur(entireMonths())
+    await waitFor(() => expect(sent('save')).toEqual([{ entire: true }, { entireMonths: 24 }]))
   })
 
   test('a period is saved as its field is left, and only when it changed', async () => {

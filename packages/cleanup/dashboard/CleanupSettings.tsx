@@ -27,7 +27,7 @@ export function CleanupSettings() {
   )
   return (
     <SettingsSection description={ABOUT}>
-      <Slot of={state} shape={<SettingsRowShapes rows={3} />}>
+      <Slot of={state} shape={<SettingsRowShapes rows={4} />}>
         {() => state.value && <Entry read={state.value} reload={state.reload} onStarted={() => setBusy(true)} />}
       </Slot>
     </SettingsSection>
@@ -52,25 +52,36 @@ function Entry({ read, reload, onStarted }: { read: CleanupRead; reload: () => P
     setPressed({})
     return done
   }
-  const { rebuildable, rebuildableDays, whole, wholeMonths } = { ...read, ...pressed }
+  const { rebuildable, rebuildableDays, whole, wholeMonths, entire, entireMonths } = { ...read, ...pressed }
   const locked = read.refused !== undefined
   return (
     <div className="flex flex-col gap-6">
-      <ToggleRow
+      <Kind
         label="What can be rebuilt"
         description="Deletes node_modules and build folders that git ignores. No work is lost: a session you go on with installs and builds again."
-        note={<Period of="What can be rebuilt" unit="day" most={DAYS_MOST} value={rebuildableDays} disabled={locked || !rebuildable} save={days => save({ rebuildableDays: days })} />}
-        checked={rebuildable}
-        disabled={locked}
-        onChange={next => save({ rebuildable: next })}
+        on={rebuildable}
+        period={{ unit: 'day', most: DAYS_MOST, value: rebuildableDays }}
+        locked={locked}
+        onSwitch={next => save({ rebuildable: next })}
+        onPeriod={next => save({ rebuildableDays: next })}
       />
-      <ToggleRow
+      <Kind
         label="Whole session folders"
         description="Deletes everything in a session's folder, for good: work that was not pushed is lost. The session and its messages stay in OpenAgent."
-        note={<Period of="Whole session folders" unit="month" most={MONTHS_MOST} value={wholeMonths} disabled={locked || !whole} save={months => save({ wholeMonths: months })} />}
-        checked={whole}
-        disabled={locked}
-        onChange={next => save({ whole: next })}
+        on={whole}
+        period={{ unit: 'month', most: MONTHS_MOST, value: wholeMonths }}
+        locked={locked}
+        onSwitch={next => save({ whole: next })}
+        onPeriod={next => save({ wholeMonths: next })}
+      />
+      <Kind
+        label="Entire sessions"
+        description="Deletes a session for good, with its logs and its folder. We generally recommend keeping logs: deleting them saves little disk space, and breaks links to the session."
+        on={entire}
+        period={{ unit: 'month', most: MONTHS_MOST, value: entireMonths }}
+        locked={locked}
+        onSwitch={next => save({ entire: next })}
+        onPeriod={next => save({ entireMonths: next })}
       />
       <SettingsRow
         label="Last clean-up"
@@ -79,7 +90,7 @@ function Entry({ read, reload, onStarted }: { read: CleanupRead; reload: () => P
           <Button
             variant="outline"
             loading={read.cleaning}
-            disabled={locked || (!rebuildable && !whole)}
+            disabled={locked || (!rebuildable && !whole && !entire)}
             onClick={() => {
               onStarted()
               void act(() => server(host).start({}))
@@ -98,8 +109,19 @@ function Entry({ read, reload, onStarted }: { read: CleanupRead; reload: () => P
   )
 }
 
+interface PeriodOf {
+  unit: 'day' | 'month'
+  most: number
+  value: number
+}
+
+/** One kind of what is deleted: its switch, and after how long it goes. */
+function Kind({ label, description, on, period, locked, onSwitch, onPeriod }: { label: string; description: string; on: boolean; period: PeriodOf; locked: boolean; onSwitch: (next: boolean) => Promise<Pressed>; onPeriod: (next: number) => Promise<Pressed> }) {
+  return <ToggleRow label={label} description={description} note={<Period of={label} {...period} disabled={locked || !on} save={onPeriod} />} checked={on} disabled={locked} onChange={onSwitch} />
+}
+
 /** After how long a kind goes, in its row: "After [14] days unused". Saved as the field is left, or on Enter. */
-function Period({ of, unit, most, value, disabled, save }: { of: string; unit: 'day' | 'month'; most: number; value: number; disabled: boolean; save: (next: number) => Promise<Pressed> }) {
+function Period({ of, unit, most, value, disabled, save }: PeriodOf & { of: string; disabled: boolean; save: (next: number) => Promise<Pressed> }) {
   const [typed, setTyped] = useState<string>()
   const { saved, confirm, reset } = useSaved()
   const shown = typed ?? String(value)

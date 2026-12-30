@@ -10,7 +10,7 @@ import { prunePnpm, sizesOf, writtenSince } from './commands.js'
 import { changeHistory, readHistory } from './history.js'
 import { inUse } from './in-use.js'
 import { rebuildableIn } from './rebuildable.js'
-import { MONTH_DAYS, REBUILDABLE, REBUILDABLE_DAYS, WHOLE, WHOLE_MONTHS } from './settings.js'
+import { ENTIRE, ENTIRE_MONTHS, MONTH_DAYS, REBUILDABLE, REBUILDABLE_DAYS, WHOLE, WHOLE_MONTHS } from './settings.js'
 
 /**
  * A clean-up of this computer's session folders (#3322): what sessions installed and built stays in them for as long as
@@ -20,6 +20,7 @@ import { MONTH_DAYS, REBUILDABLE, REBUILDABLE_DAYS, WHOLE, WHOLE_MONTHS } from '
  *   build makes again (`rebuildable.ts`). Nothing anyone made is lost.
  * - **Whole folders** (off until a person switches it on): of a session that ended and was not used for as many months as
  *   they set, its folder, with work that was not pushed. Its record stays.
+ * - **Entire sessions** (off until a person switches it on): the same, its record too, so its page and its logs are gone.
  *
  * A session is used while a process works on it, and until its last turn ended; one with no record, until the last file
  * was written in its folder. A folder anything on this computer uses
@@ -58,13 +59,13 @@ export interface CleanDeps {
   signal?: AbortSignal
 }
 
-/** A session with a folder on this computer. */
+/** A session OpenAgent has a record of, or one with a folder on this computer. */
 interface Session {
   id: string
   project?: ProjectRef
   /** Its record; none for a folder OpenAgent has no record of. */
   card?: RunCard
-  /** Its checkout of its project, and its session's folder: what it worked in, its copies of repos, its scratch folder. */
+  /** Its checkout of its project, and its session's folder: what it worked in, its copies of repos, its scratch folder. None once they were deleted. */
   folders: string[]
 }
 
@@ -75,7 +76,7 @@ function lastTurn(card: RunCard): number {
   return Math.max(...[card.startedAt, card.turnStartedAt, card.promptedAt, card.endedAt].flatMap(at => (at !== undefined && !Number.isNaN(Date.parse(at)) ? [Date.parse(at)] : [])))
 }
 
-/** Every session with a folder here: those of `projects`, by their checkouts, and those in the sessions home. */
+/** Every session here: those of `projects` and those in none, by their records, their checkouts and their folders in the sessions home. */
 async function sessionsHere(projects: readonly ProjectRef[]): Promise<Session[]> {
   const home = sessionsHome()
   const cards = new Map<string, { card: RunCard; project?: ProjectRef }>()
@@ -91,9 +92,11 @@ async function sessionsHere(projects: readonly ProjectRef[]): Promise<Session[]>
     }
   }
   for (const { id, path } of await listSessionFolders(home)) add(id, path)
-  return [...folders].map(([id, paths]) => {
-    const { card, project = inProject.get(id) } = cards.get(id) ?? {}
-    return { id, folders: paths, ...(card ? { card } : {}), ...(project ? { project } : {}) }
+  return [...new Set([...cards.keys(), ...folders.keys()])].map(id => {
+    const recorded = cards.get(id)
+    // Two clones of one repository share their records: the one with its checkout is where it worked.
+    const project = inProject.get(id) ?? recorded?.project
+    return { id, folders: folders.get(id) ?? [], ...(recorded ? { card: recorded.card } : {}), ...(project ? { project } : {}) }
   })
 }
 
@@ -120,12 +123,11 @@ export async function clean(host: CleanHost, deps: CleanDeps = {}): Promise<void
   const uses = deps.inUse ?? inUse
   const isAlive = deps.isAlive ?? isPidAlive
   const at = now.toISOString()
-  const [rebuildable, rebuildableDays, whole, wholeMonths] = await Promise.all([host.settings.get(REBUILDABLE), host.settings.get(REBUILDABLE_DAYS), host.settings.get(WHOLE), host.settings.get(WHOLE_MONTHS)])
-  const wholeDays = wholeMonths * MONTH_DAYS
+  const [rebuildable, rebuildableDays, whole, wholeMonths, entire, entireMonths] = await Promise.all([host.settings.get(REBUILDABLE), host.settings.get(REBUILDABLE_DAYS), host.settings.get(WHOLE), host.settings.get(WHOLE_MONTHS), host.settings.get(ENTIRE), host.settings.get(ENTIRE_MONTHS)])
   const projects = await host.projects()
   const sessions = await sessionsHere(projects)
   const known = new Set(sessions.map(session => session.id))
-  await changeHistory(history => ({ ...history, last: { at }, untold: Object.fromEntries(Object.entries(history.untold).filter(([id, gone]) => gone.what === 'whole' || known.has(id))) }), store)
+  await changeHistory(history => ({ ...history, last: { at }, untold: Object.fromEntries(Object.entries(history.untold).filter(([id]) => known.has(id))) }), store)
   const parents = [...new Set(sessions.flatMap(session => session.folders.map(dirname)))]
   await removeGoing(parents)
 
@@ -138,12 +140,27 @@ export async function clean(host: CleanHost, deps: CleanDeps = {}): Promise<void
     return true
   }
 
-  /** Delete the whole folder of a session, where it may go: whether it did. Only of one that ended, which its record says. */
+  /** Whether everything of a session may go after `months` months: only of one that ended, which its record says. */
+  const mayGo = async (session: Session, months: number): Promise<boolean> => {
+    const days = months * MONTH_DAYS
+    if (session.card === undefined || !OVER.has(session.card.status) || !(await unusedFor(session, days))) return false
+    for (const folder of session.folders) if (await writtenSince(folder, days)) return false
+    return !(await uses(session.folders)) && !(await working(session))
+  }
+  const refOf = ({ id, project }: Session) => ({ id, ...(project ? { project } : {}) })
+
+  /** Delete the whole folder of a session, where it may go: whether it did. */
   const dropWhole = async (session: Session): Promise<boolean> => {
-    if (session.card === undefined || !OVER.has(session.card.status) || !(await unusedFor(session, wholeDays))) return false
-    for (const folder of session.folders) if (await writtenSince(folder, wholeDays)) return false
-    if ((await uses(session.folders)) || (await working(session))) return false
-    await sessionsOf(host.plugins).dropFiles({ id: session.id, ...(session.project ? { project: session.project } : {}) })
+    if (session.folders.length === 0 || !(await mayGo(session, wholeMonths))) return false
+    await sessionsOf(host.plugins).dropFiles(refOf(session))
+    return true
+  }
+
+  /** Delete a session, where it may go: whether it did. Its files first: with its record gone, nothing would know whose they are. */
+  const dropEntire = async (session: Session): Promise<boolean> => {
+    if (!(await mayGo(session, entireMonths))) return false
+    await sessionsOf(host.plugins).dropFiles(refOf(session))
+    await sessionsOf(host.plugins).delete(refOf(session))
     return true
   }
 
@@ -165,6 +182,10 @@ export async function clean(host: CleanHost, deps: CleanDeps = {}): Promise<void
     if (await working(session)) continue
     const { id } = session
     try {
+      if (entire && (await dropEntire(session))) {
+        await changeHistory(history => ({ ...history, pnpmDue: true }), store)
+        continue
+      }
       const what = whole && (await dropWhole(session)) ? 'whole' : rebuildable && (await dropRebuildable(session)) ? 'rebuildable' : undefined
       if (what !== undefined) await changeHistory(history => ({ ...history, pnpmDue: true, untold: { ...history.untold, [id]: { at, what } } }), store)
     } catch (err) {

@@ -2,7 +2,7 @@ import { anyOwner, type TeamCaller } from '@openagt/team'
 import { act, read, type RpcComputerHost } from '@openagt/ui/rpc'
 import { readHistory, type CleanUp } from './history.js'
 import { cleanNow, isCleaning } from './lifecycle.js'
-import { DAYS_MOST, isPeriod, MONTHS_MOST, REBUILDABLE, REBUILDABLE_DAYS, WHOLE, WHOLE_MONTHS } from './settings.js'
+import { DAYS_MOST, ENTIRE, ENTIRE_MONTHS, isPeriod, MONTHS_MOST, REBUILDABLE, REBUILDABLE_DAYS, WHOLE, WHOLE_MONTHS } from './settings.js'
 
 // cleanup's server part (`@openagt/ui/rpc`): what its Settings entry reads and does, in no project, since the disk is
 // this computer's. What a caller sends is checked here, whatever its type says: it comes from a page.
@@ -18,6 +18,8 @@ export interface Periods {
   rebuildableDays: number
   whole: boolean
   wholeMonths: number
+  entire: boolean
+  entireMonths: number
 }
 
 /** What Settings › Cleanup reads. */
@@ -34,21 +36,31 @@ export interface CleanupRead extends Periods {
 const refusal = (caller: TeamCaller | undefined): string | undefined => (caller && !caller.owner ? `Only ${anyOwner(caller.owners)} changes this.` : undefined)
 
 export const state = read(async (host: RpcComputerHost, _input: object): Promise<CleanupRead> => {
-  const [rebuildable, rebuildableDays, whole, wholeMonths, { last }] = await Promise.all([host.settings.get(REBUILDABLE), host.settings.get(REBUILDABLE_DAYS), host.settings.get(WHOLE), host.settings.get(WHOLE_MONTHS), readHistory()])
+  const [rebuildable, rebuildableDays, whole, wholeMonths, entire, entireMonths, { last }] = await Promise.all([
+    host.settings.get(REBUILDABLE),
+    host.settings.get(REBUILDABLE_DAYS),
+    host.settings.get(WHOLE),
+    host.settings.get(WHOLE_MONTHS),
+    host.settings.get(ENTIRE),
+    host.settings.get(ENTIRE_MONTHS),
+    readHistory(),
+  ])
   const refused = refusal(host.caller)
-  return { rebuildable, rebuildableDays, whole, wholeMonths, cleaning: isCleaning(), ...(last !== undefined ? { last } : {}), ...(refused !== undefined ? { refused } : {}) }
+  return { rebuildable, rebuildableDays, whole, wholeMonths, entire, entireMonths, cleaning: isCleaning(), ...(last !== undefined ? { last } : {}), ...(refused !== undefined ? { refused } : {}) }
 })
 
 /** Save what is deleted, and after how long: each of them that is given. */
-export const save = act(async (host: RpcComputerHost, { rebuildable, rebuildableDays, whole, wholeMonths }: Partial<Periods>): Promise<Pressed> => {
+export const save = act(async (host: RpcComputerHost, { rebuildable, rebuildableDays, whole, wholeMonths, entire, entireMonths }: Partial<Periods>): Promise<Pressed> => {
   const refused = refusal(host.caller)
   if (refused !== undefined) return { ok: false, error: refused }
   if (rebuildableDays !== undefined && !isPeriod(rebuildableDays, DAYS_MOST)) return { ok: false, error: `Say a whole number of days, from 1 to ${DAYS_MOST}.` }
-  if (wholeMonths !== undefined && !isPeriod(wholeMonths, MONTHS_MOST)) return { ok: false, error: `Say a whole number of months, from 1 to ${MONTHS_MOST}.` }
+  if ([wholeMonths, entireMonths].some(months => months !== undefined && !isPeriod(months, MONTHS_MOST))) return { ok: false, error: `Say a whole number of months, from 1 to ${MONTHS_MOST}.` }
   if (rebuildableDays !== undefined) await host.settings.set(REBUILDABLE_DAYS, rebuildableDays)
   if (wholeMonths !== undefined) await host.settings.set(WHOLE_MONTHS, wholeMonths)
+  if (entireMonths !== undefined) await host.settings.set(ENTIRE_MONTHS, entireMonths)
   if (rebuildable !== undefined) await host.settings.set(REBUILDABLE, rebuildable === true)
   if (whole !== undefined) await host.settings.set(WHOLE, whole === true)
+  if (entire !== undefined) await host.settings.set(ENTIRE, entire === true)
   return { ok: true }
 })
 

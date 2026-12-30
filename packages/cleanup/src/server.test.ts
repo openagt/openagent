@@ -14,19 +14,19 @@ test('reading the state only reads; saving and starting change it', () => {
   assert.deepEqual([state, save, start].map(rpcKind), ['read', 'act', 'act'])
 })
 
-test('what can be rebuilt is on, after 14 days, and whole folders off, after 3 months, until a person says otherwise', async () => {
+test('what can be rebuilt is on, after 14 days; whole folders, after 3 months, and entire sessions, after 12, are off, until a person says otherwise', async () => {
   const host = computerRpcHost()
-  assert.deepEqual(await state(host, {}), { rebuildable: true, rebuildableDays: 14, whole: false, wholeMonths: 3, cleaning: false })
-  for (const change of [{ whole: true }, { wholeMonths: 6 }, { rebuildable: false }, { rebuildableDays: 7 }]) assert.deepEqual(await save(host, change), { ok: true })
-  assert.deepEqual(await state(host, {}), { rebuildable: false, rebuildableDays: 7, whole: true, wholeMonths: 6, cleaning: false })
+  assert.deepEqual(await state(host, {}), { rebuildable: true, rebuildableDays: 14, whole: false, wholeMonths: 3, entire: false, entireMonths: 12, cleaning: false })
+  for (const change of [{ whole: true }, { wholeMonths: 6 }, { rebuildable: false }, { rebuildableDays: 7 }, { entire: true }, { entireMonths: 24 }]) assert.deepEqual(await save(host, change), { ok: true })
+  assert.deepEqual(await state(host, {}), { rebuildable: false, rebuildableDays: 7, whole: true, wholeMonths: 6, entire: true, entireMonths: 24, cleaning: false })
 })
 
 test('a period that is no whole number, or out of its reach, is refused, and the one saved stays', async () => {
   const host = computerRpcHost()
-  for (const wholeMonths of [0, -1, 1.5, 121, NaN, '3' as unknown as number]) assert.deepEqual(await save(host, { wholeMonths }), { ok: false, error: 'Say a whole number of months, from 1 to 120.' })
+  for (const months of [0, -1, 1.5, 121, NaN, '3' as unknown as number]) for (const change of [{ wholeMonths: months }, { entireMonths: months }]) assert.deepEqual(await save(host, change), { ok: false, error: 'Say a whole number of months, from 1 to 120.' })
   for (const rebuildableDays of [0, 1.5, 3651]) assert.deepEqual(await save(host, { rebuildableDays }), { ok: false, error: 'Say a whole number of days, from 1 to 3650.' })
-  const { rebuildableDays, wholeMonths } = await state(host, {})
-  assert.deepEqual([rebuildableDays, wholeMonths], [14, 3])
+  const { rebuildableDays, wholeMonths, entireMonths } = await state(host, {})
+  assert.deepEqual([rebuildableDays, wholeMonths, entireMonths], [14, 3, 12])
 })
 
 test('on a machine shared by a team, everyone sees the last clean-up, and only its owners change anything', async () => {

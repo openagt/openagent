@@ -7,11 +7,11 @@ import { sessionsHome } from '@openagt/local-data'
 import { memoryStore, type MemoryStore } from '@openagt/local-data/testing'
 import { memorySettings } from '@openagt/plugins/testing'
 import type { ProjectRef, Settings } from '@openagt/plugins'
-import { acquireRunLock, releaseRunLock, writeRun, type RunCard } from '@openagt/sessions'
+import { acquireRunLock, deleteRun, findRun, releaseRunLock, writeRun, type RunCard } from '@openagt/sessions'
 import { git, pluginsWithSessions, removeRepo, testRepo } from '@openagt/sessions/testing'
 import { clean, cleanPnpm, type CleanDeps } from './clean.js'
 import { changeHistory, readHistory } from './history.js'
-import { REBUILDABLE, REBUILDABLE_DAYS, WHOLE, WHOLE_MONTHS } from './settings.js'
+import { ENTIRE, ENTIRE_MONTHS, REBUILDABLE, REBUILDABLE_DAYS, WHOLE, WHOLE_MONTHS } from './settings.js'
 import { aged, daysAgo, files, NOW, repository } from './test-folders.js'
 
 // A clean-up of a sessions home made for each test: which sessions' folders it deletes from, what stays in them, and
@@ -36,6 +36,8 @@ interface Setup {
   store: MemoryStore
   /** The sessions whose files were thrown away whole. */
   dropped: string[]
+  /** The sessions deleted, their record too. */
+  deleted: string[]
   pruned: () => number
   run: (deps?: CleanDeps) => Promise<void>
 }
@@ -47,16 +49,22 @@ async function setup(work: (on: Setup) => Promise<void>, projects: ProjectRef[] 
   const settings = memorySettings()
   const store = memoryStore()
   const dropped: string[] = []
+  const deleted: string[] = []
   let pruned = 0
   const plugins = pluginsWithSessions({
     dropFiles: async ({ id }) => {
       await drop?.()
       dropped.push(id)
-      await rm(join(sessionsHome(), id), { recursive: true })
+      await rm(join(sessionsHome(), id), { recursive: true, force: true })
+    },
+    delete: async ({ id }) => {
+      assert.ok(dropped.includes(id), 'its files went first')
+      deleted.push(id)
+      await deleteRun(sessionsHome(), id)
     },
   })
   const host = { settings, plugins, projects: async () => projects }
-  await work({ settings, store, dropped, pruned: () => pruned, run: deps => clean(host, { now: () => NOW, store, inUse: async () => false, prune: async () => void pruned++, ...deps }) })
+  await work({ settings, store, dropped, deleted, pruned: () => pruned, run: deps => clean(host, { now: () => NOW, store, inUse: async () => false, prune: async () => void pruned++, ...deps }) })
 }
 
 test("what can be rebuilt goes from a session unused for 14 days, its work stays, and pnpm's store is cleaned after", () =>
@@ -136,6 +144,32 @@ test('whole folders stay until a person switches that on; then those of ended se
     const { untold } = await readHistory(store)
     assert.deepEqual(Object.entries(untold).map(([id, { what }]) => `${id} ${what}`).sort(), ['run-40 whole', 'run-92 whole', 'run-94 whole'], 'told when it goes on, though its folder is gone')
     assert.ok(await there(join(written, 'shop/node_modules')), 'what can be rebuilt is switched off')
+  }))
+
+test('entire sessions stay until a person switches that on; then those that ended go after as many months as they set, 12 at first, with a folder or none', () =>
+  setup(async ({ settings, store, deleted, run }) => {
+    await settings.set(REBUILDABLE, false)
+    await session('run-400', 400)
+    await rm(await session('run-399', 399), { recursive: true })
+    await session('run-200', 200)
+    await session('run-waits', 400, 'waiting')
+    const written = await session('run-written', 400)
+    await writeFile(join(written, 'tmp/notes.md'), 'by hand, today')
+    await session('2025-01-02T03-04-05-006Z', 400, 'done', { recorded: false })
+    await changeHistory(history => ({ ...history, untold: { 'run-399': { at: NOW.toISOString(), what: 'whole' } } }), store)
+    await run()
+    assert.deepEqual(deleted, [], 'off by default')
+    await settings.set(ENTIRE, true)
+    await run()
+    assert.deepEqual(deleted.sort(), ['run-399', 'run-400'])
+    assert.equal(await findRun(sessionsHome(), 'run-400'), undefined)
+    assert.equal(await there(join(sessionsHome(), 'run-400')), false)
+    await settings.set(ENTIRE_MONTHS, 6)
+    await run()
+    assert.deepEqual(deleted.sort(), ['run-200', 'run-399', 'run-400'])
+    assert.deepEqual((await readHistory(store)).untold, {}, 'nobody is left to tell')
+    for (const kept of ['run-waits', 'run-written']) assert.ok(await findRun(sessionsHome(), kept), kept)
+    assert.ok(await there(join(sessionsHome(), '2025-01-02T03-04-05-006Z')))
   }))
 
 test("a session's checkout of its project is cleaned as its folder is, and one failure stops no other", async () => {
