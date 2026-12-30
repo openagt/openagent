@@ -9,13 +9,13 @@ import { accountWindows, keptOutWords, timeUntil, type AccountWindow } from './a
 import type { CountedAccount } from './advice.js'
 import { paceWords } from './pace.js'
 import { planOf } from './plans.js'
-import { WeekLine } from './WeekLine.js'
+import { UsedTogether } from './UsedTogether.js'
 
 // The accounts each coding agent's runs try, in order: how much is left of each, adding one: the
 // command's own sign-in, which goes on by itself while the card follows it, in a dialog the "Add" at
 // the card's title opens (his pick over a sign-in unfolding inside the card). On the Overview it is
-// the Usage card (#3361), with how the week is going over each agent's accounts, and over all of them (`WeekLine.tsx`); in
-// Settings › Accounts, the accounts alone.
+// the Usage card (#3361): a card for each agent, with how its accounts are used together over them (`UsedTogether.tsx`), and
+// a larger one over those for all the accounts; in Settings › Accounts, the accounts alone, in one card.
 // A row says what is left of each of the account's limits, in bars as long as its plan's capacity
 // beside the other accounts', or, where no session can take it, why, with the press that mends it.
 // Pressing it opens the rest: whose it is, when it was read, renaming it, removing it, logging out.
@@ -448,7 +448,7 @@ const CELL = 'relative min-w-0 px-4 py-3 text-sm before:absolute before:-top-px 
 /** An open row, and the press that waits for a yes in it: taking an account off is a sign-in to undo. */
 type Opened = { asking?: 'remove' | 'logout' }
 
-function AgentAccounts({ agent, accounts, usage, reading, week, widest, onPress, onSignInAgain, onCheckAgain, busy, missing }: { agent: (typeof AGENTS)[number]; accounts: Account[]; usage: Usage[]; reading: boolean; /** Its accounts stand under a line of their own that says how their week is going, on the Overview. */ week: boolean; /** The capacity whose bars take a row's whole width: the largest of the card's accounts. */ widest: number; onPress: (args: string[]) => void; /** Sign in to an added account signed out, under its name, from the press. */ onSignInAgain: (name: string, from: HTMLElement) => void; /** Ask the agents again, now, whether each account kept out still is. */ onCheckAgain: () => void; busy: boolean; /** What stands in the agent's place while it has no account. */ missing: ReactNode }) {
+function AgentAccounts({ agent, accounts, usage, reading, apart, widest, onPress, onSignInAgain, onCheckAgain, busy, missing }: { agent: (typeof AGENTS)[number]; accounts: Account[]; usage: Usage[]; reading: boolean; /** It has a card of its own, its accounts under how they are used together: on the Overview. */ apart: boolean; /** The capacity whose bars take a row's whole width: the largest of the card's accounts. */ widest: number; onPress: (args: string[]) => void; /** Sign in to an added account signed out, under its name, from the press. */ onSignInAgain: (name: string, from: HTMLElement) => void; /** Ask the agents again, now, whether each account kept out still is. */ onCheckAgain: () => void; busy: boolean; /** What stands in the agent's place while it has no account. */ missing: ReactNode }) {
   // One row is open at a time.
   const [open, setOpen] = useState<{ name: string } & Opened>()
   const now = Date.now()
@@ -458,14 +458,14 @@ function AgentAccounts({ agent, accounts, usage, reading, week, widest, onPress,
     onPress(args)
   }
   return (
-    // One item of the card per agent, for a screen reader. Its accounts stand in the card's own grid, or under its week's line in a
-    // grid of their own: the next agent's never fill the last line of its.
-    <li className={week ? cn('col-span-full', accounts.length > 0 && 'border-t border-hairline first:border-t-0') : 'contents'}>
+    // One item of the card per agent, for a screen reader. Its accounts stand in the card's own grid, or, in a card
+    // of its own, in one under how they are used together.
+    <li className={apart ? 'col-span-full' : 'contents'}>
       <FocusHome as="section" aria-label={agent.name} className="contents">
-        {week && accounts.length > 0 && <WeekLine name={agent.account} Logo={agent.Logo} accounts={countedAccounts(agent.id, accounts, usage, now)} now={now} />}
+        {apart && accounts.length > 0 && <UsedTogether name={agent.account} logos={[agent.Logo]} accounts={countedAccounts(agent.id, accounts, usage, now)} now={now} />}
         {/* An agent with no account keeps its place on the card, as a row that adds one. */}
         {accounts.length === 0 && missing}
-        <ul className={week ? cn('grid', columns(accounts.length)) : 'contents'}>
+        <ul className={apart ? cn('grid', columns(accounts.length)) : 'contents'}>
           {accounts.map((account, index) => (
             <AccountRow
               key={account.name}
@@ -474,7 +474,7 @@ function AgentAccounts({ agent, accounts, usage, reading, week, widest, onPress,
               reads={usage.find(each => each.name === account.name)}
               reading={reading}
               widest={widest}
-              marked={!week}
+              marked={!apart}
               now={now}
               inUse={accounts.length > 1 && free[0] === account}
               next={accounts.length > 1 && free[1] === account}
@@ -500,7 +500,8 @@ const upperFirst = (said: string): string => said.charAt(0).toUpperCase() + said
 
 function LimitLine({ window: { label, percent, resetsAt }, width, now }: { window: AccountWindow; width: number; now: number }) {
   const left = quotaLeft(percent)
-  const tone = quotaTone(left)
+  // Gray, as a colour says how fast several accounts are used together; one all but used up is red.
+  const tone = left <= 5 ? quotaTone(left) : { bar: 'bg-foreground/45', barTrack: 'bg-foreground/10', text: '' }
   const resets = resetsAt !== undefined && resetsAt > now ? `resets in ${timeUntil(resetsAt, now)}` : undefined
   return (
     <div role="meter" aria-label={label} aria-valuenow={left} aria-valuemin={0} aria-valuemax={100} aria-valuetext={[`${left}% left`, resets].filter(Boolean).join(', ')} className={LIMIT_LINE}>
@@ -508,7 +509,7 @@ function LimitLine({ window: { label, percent, resetsAt }, width, now }: { windo
       <span data-capacity={width} style={{ width: `${width * 100}%` }} className={cn('h-1.5 min-w-0.5 overflow-hidden rounded-full', tone.barTrack)}>
         <span className={cn('block h-full rounded-full', tone.bar)} style={{ width: `${left}%` }} />
       </span>
-      <span className={cn('text-right font-medium tabular-nums', left <= 5 && tone.text)}>{`${left}% left`}</span>
+      <span className={cn('text-right font-medium tabular-nums', tone.text)}>{`${left}% left`}</span>
       {resets !== undefined && <span className="col-start-2 col-end-4 text-right text-muted-foreground @[22rem]/account:col-auto">{resets}</span>}
     </div>
   )
@@ -879,7 +880,7 @@ export function UsageCard() {
   return <AccountsCard overview />
 }
 
-export function AccountsCard({ overview = false }: { /** On the Overview: the week's advice over the accounts, and no press of the card the page's primary, which is the box's, or the first step's. */ overview?: boolean }) {
+export function AccountsCard({ overview = false }: { /** On the Overview: how the accounts are used together over them, and no press of the card the page's primary, which is the box's, or the first step's. */ overview?: boolean }) {
   const host = useModuleHost()
   const { value: list, state, reload } = usePolled<Read<Account, Listed> | undefined>(() => read<Account, Listed>(host, 'list'), undefined, LIST_EVERY_MS, [], { remember: 'account-rotation:list', stored: true })
   const { value: usage, reload: reloadUsage } = usePolled<Read<Usage> | undefined>(() => read<Usage>(host, 'usage'), undefined, USAGE_EVERY_MS, [], { remember: 'account-rotation:usage', stored: true })
@@ -928,9 +929,26 @@ export function AccountsCard({ overview = false }: { /** On the Overview: the we
   const installed = (agent: AgentId): boolean => !(list?.ok && list.accounts.notInstalled?.includes(agent))
   const addable = AGENTS.filter(agent => installed(agent.id))
   const used = (agent: AgentId): Usage[] => (usage?.ok ? (usage.accounts[agent] ?? []) : [])
-  const counted = AGENTS.map(agent => countedAccounts(agent.id, shown(agent.id), used(agent.id), Date.now()))
+  const counted = (agent: (typeof AGENTS)[number]): CountedAccount[] => countedAccounts(agent.id, shown(agent.id), used(agent.id), Date.now())
+  const counting = AGENTS.filter(agent => counted(agent).length > 0)
   const widest = Math.max(...AGENTS.flatMap(agent => shown(agent.id).map(account => planOf(agent.id, account.signedInAs?.plan).capacity)))
   const none = list?.ok === true && AGENTS.every(agent => shown(agent.id).length === 0)
+  const accountsOf = (agent: (typeof AGENTS)[number]): ReactNode => (
+    <AgentAccounts
+      key={agent.id}
+      agent={agent}
+      accounts={shown(agent.id)}
+      usage={used(agent.id)}
+      reading={usage === undefined}
+      apart={overview && !none}
+      widest={widest}
+      busy={busy || down}
+      onPress={press}
+      onSignInAgain={(name, from) => add.open(agent.id, from, name)}
+      onCheckAgain={checkAgain}
+      missing={<NoAccount agent={agent} installed={installed(agent.id)} primary={!overview && none && addable[0] === agent} disabled={down} onAdd={press => add.open(agent.id, press)} />}
+    />
+  )
   return (
     <PanelGroup
       bare
@@ -973,29 +991,25 @@ export function AccountsCard({ overview = false }: { /** On the Overview: the we
           !list!.ok ? (
             <p className="text-sm text-danger"><Linked text={list!.error} /></p>
           ) : (
-            <Panel className={columns(AGENTS.reduce((sum, agent) => sum + Math.max(shown(agent.id).length, 1), 0))}>
-              {overview && counted.filter(accounts => accounts.length > 0).length > 1 && (
-                <li className="col-span-full bg-foreground/3">
-                  <WeekLine name="All accounts" accounts={counted.flat()} now={Date.now()} />
-                </li>
-              )}
-              {AGENTS.map(agent => (
-                <AgentAccounts
-                  key={agent.id}
-                  agent={agent}
-                  accounts={shown(agent.id)}
-                  usage={used(agent.id)}
-                  reading={usage === undefined}
-                  week={overview}
-                  widest={widest}
-                  busy={busy || down}
-                  onPress={press}
-                  onSignInAgain={(name, from) => add.open(agent.id, from, name)}
-                  onCheckAgain={checkAgain}
-                  missing={<NoAccount agent={agent} installed={installed(agent.id)} primary={!overview && none && addable[0] === agent} disabled={down} onAdd={press => add.open(agent.id, press)} />}
-                />
-              ))}
-            </Panel>
+            // A card for each agent on the Overview, once one has an account; else one card.
+            overview && !none ? (
+              <div className="space-y-3">
+                {counting.length > 1 && (
+                  <Panel className="mb-8 grid-cols-1">
+                    <li>
+                      <UsedTogether logos={counting.map(agent => agent.Logo)} accounts={counting.flatMap(counted)} now={Date.now()} />
+                    </li>
+                  </Panel>
+                )}
+                {AGENTS.map(agent => (
+                  <Panel key={agent.id} className="grid-cols-1">
+                    {accountsOf(agent)}
+                  </Panel>
+                ))}
+              </div>
+            ) : (
+              <Panel className={columns(AGENTS.reduce((sum, agent) => sum + Math.max(shown(agent.id).length, 1), 0))}>{AGENTS.map(accountsOf)}</Panel>
+            )
           )
         }
       </Slot>

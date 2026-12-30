@@ -730,48 +730,84 @@ describe("the Overview's Usage card (#3361)", () => {
     const { host } = hostFor(async args => ({ ok: true, output: args[0] === 'usage' ? usage : args[0] === 'list' ? accounts : {} }))
     renderWithHost(<UsageCard />, host)
   }
-  /** The line of a week, "Claude: 40% left · Slow down a little"; none where the card has no such line. */
-  const weekOf = (name: string): string | undefined => {
-    const title = screen.queryByText(`${name} this week`)
-    return title ? (title.nextElementSibling?.textContent ?? '') : undefined
+  /** What the accounts of `Claude`, or `All accounts`, are used for together: "40% left · Slow down a little"; none where the card does not say it. */
+  const together = (name: string): string | undefined => {
+    const card = screen.queryByRole('meter', { name })?.parentElement!.parentElement
+    return card ? `${screen.getByRole('meter', { name }).getAttribute('aria-valuetext')} · ${card.lastElementChild!.textContent}` : undefined
   }
-  const barOf = (name: string): string | null | undefined => screen.queryByRole('meter', { name: `${name} this week` })?.getAttribute('aria-valuenow')
+  /** Where its flag stands on its bar, and how fast its speedometer goes. */
+  const drawn = (name: string) => {
+    const card = screen.getByRole('meter', { name }).parentElement!.parentElement!
+    return { flag: card.querySelector('[data-flag]')?.getAttribute('data-flag'), speed: card.querySelector('[data-speed]')?.getAttribute('data-speed') }
+  }
 
-  test('all accounts, and each agent over its own, have a line: one bar of what is left, and beside it what to do about the pace', async () => {
+  test('all accounts, and each agent over its own, have a bar of what is left, a flag at what is needed, and a speedometer with what to do about it', async () => {
     renderUsage({ claude: [on('Rom', 'Ultra'), on('Dani', 'Max')], codex: [on('Rom C', 'plus'), on('Dani C', 'plus')] }, { claude: [week('Rom', 35, 3.5), week('Dani', 60, 3.5)], codex: [week('Rom C', 90, 2), week('Dani C', 70, 2)] })
     expect(await screen.findByText('Usage')).toBeTruthy()
-    await waitFor(() => expect(weekOf('All accounts')).toBe('43% left · Slow down a little'))
-    expect(weekOf('Claude')).toBe('40% left · Slow down a little')
-    expect(weekOf('Codex')).toBe('80% left · Use more')
-    expect(['All accounts', 'Claude', 'Codex'].map(barOf)).toEqual(['43', '40', '80'])
-    // Each over its own accounts, whose rows need no mark of the agent.
+    await waitFor(() => expect(together('All accounts')).toBe('43% left · Slow down a little'))
+    expect(together('Claude')).toBe('40% left · Slow down a little')
+    expect(together('Codex')).toBe('80% left · Use more')
+    // Too fast: more is needed than there is. The two always agree.
+    expect(drawn('Claude')).toEqual({ flag: '60', speed: '1.50' })
+    // 8 a day of 200, where the week after the reset lasts at 40.
+    expect(drawn('Codex')).toEqual({ flag: '16', speed: '0.20' })
+    // Each in a card of its own, its accounts under it, whose rows need no mark of the agent.
     const claude = screen.getByRole('region', { name: 'Claude Code' })
-    expect(within(claude).getByText('Claude this week')).toBeTruthy()
+    expect(within(claude).getByRole('meter', { name: 'Claude' })).toBeTruthy()
     expect(within(claude).getAllByRole('button', { name: /^Details of/ })).toHaveLength(2)
     expect(rowOf('Rom').querySelector('button svg[viewBox="0 0 24 24"][fill="currentColor"]')).toBeNull()
+    expect(new Set(['All accounts', 'Claude', 'Codex'].map(name => screen.getByRole('meter', { name }).closest('.shadow-sm'))).size).toBe(3)
   })
 
-  test('nothing is said twice: accounts of one agent have no line for all, and one account no bar over its own', async () => {
+  test('one colour for the bar, the speedometer and the advice: green up to the pace that lasts, orange past it, red at a lot', async () => {
+    const colorAt = async (left: number) => {
+      renderUsage({ claude: [on('Rom', 'Ultra')], codex: [] }, { claude: [week('Rom', left, 3.5)], codex: [] })
+      const color = (await screen.findByRole('meter', { name: 'Claude' })).closest<HTMLElement>('[style*="color"]')!.getAttribute('style')
+      cleanup()
+      forgetRemembered()
+      localStorage.clear()
+      return color
+    }
+    expect(await colorAt(80)).toContain('var(--success)')
+    expect(await colorAt(45)).toMatch(/var\(--danger\) 5%, var\(--warning\)/)
+    expect(await colorAt(10)).toMatch(/var\(--danger\) 100%/)
+  })
+
+  test('accounts of one agent have no card for all of them', async () => {
     renderUsage({ claude: [on('Rom', 'Ultra')], codex: [] }, { claude: [week('Rom', 80, 3.5)], codex: [] })
-    await waitFor(() => expect(weekOf('Claude')).toBe('Use more'))
-    expect(barOf('Claude')).toBeUndefined()
-    expect(weekOf('All accounts')).toBeUndefined()
-    expect(weekOf('Codex')).toBeUndefined()
+    await waitFor(() => expect(together('Claude')).toBe('80% left · Use more'))
+    expect(together('All accounts')).toBeUndefined()
+    expect(together('Codex')).toBeUndefined()
   })
 
-  test('an agent none of whose accounts can be used now has no advice: when the first of them can again is said', async () => {
+  test('an agent none of whose accounts can be used now has no speed: when the first of them can again is said in its place', async () => {
     const now = Date.now()
     renderUsage({ claude: [on('Rom', 'Ultra', { limitedUntil: now + 3 * HOUR }), on('Dani', 'Ultra')], codex: [on('Rom C', 'pro')] }, { claude: [week('Rom', 40, 2), week('Dani', 0, 4)], codex: [week('Rom C', 51, 3.5)] })
-    await waitFor(() => expect(weekOf('Claude')).toBe('20% left · Used up, resets in 3 h'))
-    expect(weekOf('Codex')).toBe('On pace')
-    expect(weekOf('All accounts')).toMatch(/^30% left · (?!Used up)/)
+    await waitFor(() => expect(together('Claude')).toBe('20% left · back in 3 h'))
+    expect(drawn('Claude').speed).toBeUndefined()
+    expect(together('Codex')).toBe('51% left · On pace')
+    expect(together('All accounts')).toMatch(/^30% left · (?!back in)/)
   })
 
-  test("an account signed out or refused does not count; with none that counts, its agent's line is its name alone", async () => {
+  test('with nothing left, its bar is pale red, and so is the bar of an account all but used up', async () => {
+    renderUsage({ claude: [on('Rom', 'Ultra'), on('Dani', 'Max')], codex: [] }, { claude: [week('Rom', 0, 3), week('Dani', 0, 4)], codex: [] })
+    await waitFor(() => expect(together('Claude')).toBe('0% left · back in 3 days'))
+    expect(screen.getByRole('meter', { name: 'Claude' }).className).toContain('bg-danger/20')
+    expect(drawn('Claude')).toEqual({ flag: undefined, speed: undefined })
+    expect(rowOf('Rom').querySelector('[data-capacity]')!.className).toContain('bg-danger/20')
+  })
+
+  test("an account signed out or refused does not count; with none that counts, its agent's name stands alone", async () => {
     renderUsage({ claude: [on('Rom', 'Ultra', { signedOut: true }), on('Dani', 'Ultra', { limitedUntil: Date.now() + HOUR, refused: 'No plan' })], codex: [] }, { claude: [week('Rom', 40, 2), week('Dani', 50, 4)], codex: [] })
     await screen.findByRole('button', { name: 'Details of Rom' })
     await waitFor(() => expect(document.querySelector('.animate-pulse')).toBeNull())
-    expect(weekOf('Claude')).toBe('')
+    expect(within(screen.getByRole('region', { name: 'Claude Code' })).getByText('Claude')).toBeTruthy()
     expect(screen.queryByRole('meter')).toBeNull()
+  })
+
+  test('with no account at all, one card asks for the first of each agent', async () => {
+    renderUsage({ claude: [], codex: [] }, { claude: [], codex: [] })
+    const add = await screen.findByRole('button', { name: 'Add a Claude account' })
+    expect(add.closest('ul')!.contains(screen.getByRole('button', { name: 'Add a Codex account' }))).toBe(true)
   })
 })

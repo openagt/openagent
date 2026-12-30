@@ -30,7 +30,7 @@ const PACE_OVER = 24
 /** The share of all the accounts' week that may be lost unspent and still be "on pace". */
 const LOST_FEW = 0.05
 /** How many times the pace that lasts is "a lot" too fast. */
-const A_LOT = 2.5
+export const A_LOT = 2.5
 /** How many times faster there must be room to go for "use more" rather than "a bit more". */
 const ROOM = 1.5
 
@@ -111,8 +111,14 @@ function fastest(most: number, holds: (pace: number) => boolean): number {
   return low
 }
 
-/** What to do about the pace of `accounts`, one at least, together. */
-export function adviceFor(accounts: readonly CountedAccount[], now: number): Advice {
+export interface Pace {
+  advice: Advice
+  /** How many times the fastest pace that lasts it is; over 1 only where the advice is to slow down. */
+  speed: number
+}
+
+/** The pace of `accounts`, one at least, together, and what to do about it. */
+export function paceFor(accounts: readonly CountedAccount[], now: number): Pace {
   const quotas = accounts.map(account => quotaOf(account, now))
   const pace = sum(accounts, account => paceOf(account, now))
   const week = sum(accounts, account => account.capacity)
@@ -120,10 +126,12 @@ export function adviceFor(accounts: readonly CountedAccount[], now: number): Adv
   const { short, lost } = forecast(quotas, pace)
   /** The fastest pace that does not run out within the 7 days. */
   const lasting = fastest(sum(quotas, quota => quota.left + quota.after) / WEEK, tried => forecast(quotas, tried).short <= nothing)
+  const times = pace === 0 ? 0 : pace / lasting
   // Running out is no reason to slow down where what is saved now is lost at a reset before that.
-  if (short > nothing && forecast(quotas, pace, 1).short < short - nothing) return pace > A_LOT * lasting ? 'slow-down-a-lot' : 'slow-down-a-little'
-  if (lost < LOST_FEW * week) return 'on-pace'
+  if (short > nothing && forecast(quotas, pace, 1).short < short - nothing) return { advice: times > A_LOT ? 'slow-down-a-lot' : 'slow-down-a-little', speed: times }
+  const speed = Math.min(times, 1)
+  if (lost < LOST_FEW * week) return { advice: 'on-pace', speed }
   // As fast as loses nothing, where that lasts.
   const room = fastest(lasting, tried => forecast(quotas, tried).lost > nothing)
-  return room > ROOM * pace ? 'use-more' : 'use-a-bit-more'
+  return { advice: room > ROOM * pace ? 'use-more' : 'use-a-bit-more', speed }
 }

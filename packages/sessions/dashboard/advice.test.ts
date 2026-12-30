@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { adviceFor, leftOf, type CountedAccount } from './advice.js'
+import { leftOf, paceFor, type CountedAccount } from './advice.js'
 
 const HOUR = 60 * 60_000
 const DAY = 24 * HOUR
@@ -10,7 +10,8 @@ const NOW = Date.parse('2026-12-30T12:00:00Z')
 /** An account whose week resets in `days`, `left` percent of it left. */
 const week = (left: number, days: number, capacity = 20): CountedAccount => ({ capacity, percentUsed: 100 - left, lasts: WEEK, resetsAt: NOW + days * DAY })
 const month = (left: number, days: number, capacity = 1): CountedAccount => ({ capacity, percentUsed: 100 - left, lasts: MONTH, resetsAt: NOW + days * DAY })
-const advice = (...accounts: CountedAccount[]) => adviceFor(accounts, NOW)
+const advice = (...accounts: CountedAccount[]) => paceFor(accounts, NOW).advice
+const speed = (...accounts: CountedAccount[]) => paceFor(accounts, NOW).speed
 
 describe('what to do about the pace', () => {
   test('from far too fast to far too slow, halfway through the week', () => {
@@ -53,6 +54,28 @@ describe('what to do about the pace', () => {
   test('nothing used yet, and no reset said', () => {
     expect(advice({ capacity: 1, percentUsed: 0, lasts: WEEK })).toBe('on-pace')
     expect(advice(week(100, 2))).toBe('use-more')
+  })
+})
+
+describe('how fast, beside the fastest pace that lasts', () => {
+  test('one account halfway through its week: what is used over what is left', () => {
+    for (const left of [35, 49, 51, 80]) expect(speed(week(left, 3.5))).toBeCloseTo((100 - left) / left)
+    expect(speed(week(100, 3.5))).toBe(0)
+  })
+
+  test('several accounts: too fast for what is left until the first of them resets', () => {
+    // 65 % of a 20 in 4 days and 30 % of a 5 in 2: 4 a day, where 10.5 are left for 3 days.
+    expect(speed(week(35, 3, 20), week(70, 5, 5))).toBeCloseTo(4 / (10.5 / 3))
+  })
+
+  test('over 1 only where the advice is to slow down', () => {
+    // They would run out some day this week, but what is saved now is lost at the big one's reset, in two hours.
+    expect(paceFor([week(2, 0.1), week(5, 3, 1)], NOW)).toEqual({ advice: 'on-pace', speed: 1 })
+    for (let left = 2; left < 100; left += 7)
+      for (const days of [0.2, 1, 3, 5, 6.5]) {
+        const pace = paceFor([week(left, days), week(60, 2, 5)], NOW)
+        expect(pace.speed > 1).toBe(pace.advice.startsWith('slow-down'))
+      }
   })
 })
 
