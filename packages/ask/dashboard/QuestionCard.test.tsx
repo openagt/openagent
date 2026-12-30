@@ -358,6 +358,9 @@ describe('QuestionCard', () => {
     fireEvent.click(option(/Other/))
     const other = screen.getByLabelText('Your own answer')
     fireEvent.change(other, { target: { value: 'MySQL' } })
+    // The Enter that takes the word a Japanese or Chinese keyboard proposes is the keyboard's.
+    fireEvent.keyDown(other, { key: 'Enter', isComposing: true })
+    expect(host.call).not.toHaveBeenCalled()
     fireEvent.keyDown(other, { key: 'Enter' })
     await waitFor(() => expect(host.call).toHaveBeenCalledWith(...sent({ words: 'MySQL' })))
   })

@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
+import { stripVTControlCharacters } from 'node:util'
 import { joinParts } from './told-part.js'
 import type { DriverEvent, DriverPromptOptions } from './agent.js'
 import { filesPart } from './files.js'
@@ -96,12 +97,28 @@ export function oneLine(text: string): string {
 export const OUTPUT_MAX = 4000
 
 /**
- * What a tool call printed, as a driver emits it: whole when it fits in {@link OUTPUT_MAX}
- * characters, else its first half-limit and its last half-limit, with one line between them saying
- * how many characters were cut. The start says what ran and the end says how it went.
+ * What a terminal would show of a text printed for one: its words, without the codes that colour
+ * them or move the cursor (`\u001b[32m`), and of a line drawn over again (a progress bar's, with `\r`)
+ * how it was drawn last.
+ */
+function shownText(text: string): string {
+  const words = stripVTControlCharacters(text)
+  if (!words.includes('\r')) return words
+  // What follows a line's last `\r`, the one of a Windows line end apart.
+  return words
+    .split('\n')
+    .map(line => line.slice(line.lastIndexOf('\r', line.length - 2) + 1))
+    .join('\n')
+}
+
+/**
+ * What a tool call printed, as a driver emits it: its words ({@link shownText}), whole when they
+ * fit in {@link OUTPUT_MAX} characters, else their first half-limit and their last half-limit, with
+ * one line between them saying how many characters were cut. The start says what ran and the end
+ * says how it went.
  */
 export function cutOutput(text: string): string {
-  const whole = text.replace(/\s+$/, '')
+  const whole = shownText(text).replace(/\s+$/, '')
   if (whole.length <= OUTPUT_MAX) return whole
   const half = OUTPUT_MAX / 2
   return `${whole.slice(0, half)}\n… ${whole.length - OUTPUT_MAX} characters cut …\n${whole.slice(-half)}`

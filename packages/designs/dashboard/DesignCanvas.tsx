@@ -1739,6 +1739,7 @@ export function DesignCanvas({
                     onBlur={event => renameBoard(where.file, event.target.value)}
                     onKeyDown={event => {
                       event.stopPropagation()
+                      if (event.nativeEvent.isComposing) return
                       // Enter keeps it: the keyboard goes back to the canvas, and the field, left, says its title.
                       if (event.key === 'Enter') box.current?.focus({ preventScroll: true })
                       else if (event.key === 'Escape') setRenaming(null)

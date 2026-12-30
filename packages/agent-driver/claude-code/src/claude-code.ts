@@ -345,8 +345,9 @@ export class ClaudeCodeSession implements DriverSession {
     if (cap !== undefined && !(window !== undefined && window <= cap)) args.push('--autocompact', String(cap))
     // Nothing to do in the folder, so nothing to do it with: the CLI's built-in tools and the MCP
     // servers it would otherwise load are most of what such a turn sends, and a model with no tool
-    // cannot go looking for the files the words it is naming happen to mention.
-    if (this.startOpts.noTools) args.push('--tools', '', '--strict-mcp-config')
+    // cannot go looking for the files the words it is naming happen to mention. Nobody goes back to
+    // such a turn, so its conversation is not saved: each left a folder in `~/.claude/projects` for good.
+    if (this.startOpts.noTools) args.push('--tools', '', '--strict-mcp-config', '--no-session-persistence')
     // Claude Code asks its questions over stdin, which gives the agent its AskUserQuestion tool. The
     // same switch gives it plan mode's two tools, which no run here has: its plan is its reply.
     else args.push('--permission-prompt-tool', 'stdio', '--disallowedTools', 'EnterPlanMode', 'ExitPlanMode')

@@ -113,7 +113,7 @@ export function PagesMenu({
           onBlur={event => rename(event.target.value)}
           onKeyDown={event => {
             event.stopPropagation()
-            if (event.key !== 'Enter' && event.key !== 'Escape') return
+            if ((event.key !== 'Enter' && event.key !== 'Escape') || event.nativeEvent.isComposing) return
             // The key is the field's alone: Enter does not go on to press what the keyboard moves to.
             event.preventDefault()
             keyed.current = true

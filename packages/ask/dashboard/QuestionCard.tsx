@@ -180,7 +180,8 @@ function Question({ question, draft, number, busy, locked = false, ownWords, onC
               disabled={busy}
               onChange={e => onChange?.({ ...draft, other: e.target.value })}
               onKeyDown={e => {
-                if (e.key !== 'Enter' || pressed(e, 'answer')) return
+                // An Enter pressed to compose a character takes the word the keyboard proposes, and answers nothing.
+                if (e.key !== 'Enter' || e.nativeEvent.isComposing || pressed(e, 'answer')) return
                 e.preventDefault()
                 onEnter?.()
               }}

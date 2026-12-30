@@ -109,6 +109,8 @@ export function Editor({
     }
   }
   const onNoteKey = (event: KeyboardEvent) => {
+    // Pressed to compose a character: the keyboard's, not the note's.
+    if (event.nativeEvent.isComposing) return
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault()
       commitNote()

@@ -451,6 +451,8 @@ describe('ChangesPanel, as Claude Code on the web draws it', () => {
     fireEvent.click(screen.getByLabelText('Search changed files'))
     const box = await screen.findByPlaceholderText('Search changed files')
     fireEvent.change(box, { target: { value: 'new' } })
+    fireEvent.keyDown(box, { key: 'Enter', isComposing: true })
+    expect(screen.getByPlaceholderText('Search changed files'), 'the Enter that composes a character').toBe(box)
     fireEvent.keyDown(box, { key: 'Enter' })
     await waitFor(() => expect(row(/new\.ts/).getAttribute('aria-pressed')).toBe('true'))
   })

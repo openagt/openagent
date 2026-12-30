@@ -710,6 +710,7 @@ test('a session with nothing to do in its folder is started with no tools, no MC
   assert.deepEqual(bare.args.slice(bare.args.indexOf('--tools'), bare.args.indexOf('--tools') + 2), ['--tools', ''])
   assert.ok(bare.args.includes('--strict-mcp-config'))
   assert.ok(!bare.args.includes('--mcp-config'), 'no servers either, so none are written')
+  assert.ok(bare.args.includes('--no-session-persistence'), 'and nobody goes back to it, so it is not saved')
   // Nor the person's instructions: a small model naming a run answered from them ("Ubuntu dev box
   // pnpm") rather than from the words it was given.
   assert.equal(bare.env['CLAUDE_CODE_DISABLE_CLAUDE_MDS'], '1')
@@ -718,6 +719,7 @@ test('a session with nothing to do in its folder is started with no tools, no MC
   const usual = await run()
   assert.ok(!usual.args.includes('--tools'))
   assert.ok(!usual.args.includes('--strict-mcp-config'))
+  assert.ok(!usual.args.includes('--no-session-persistence'))
   assert.ok(usual.args.includes('--mcp-config'))
   assert.equal(usual.env['CLAUDE_CODE_DISABLE_CLAUDE_MDS'], undefined)
 })
