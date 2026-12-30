@@ -62,7 +62,7 @@ export function AtWorkPanel({
   return (
     <PanelGroup bare title="At work">
       <PartDescription>Agents currently working</PartDescription>
-      {/* As tall as the card beside it: its sentence in the middle, its rows at the top. */}
+      {/* Its rows at the top of a card as tall as the one beside it. */}
       <Slot of={{ state, value: working }} shape={<PanelShape />} className="flex flex-col *:grow">
         {() => (
           <Panel {...(working.length > 0 ? { className: 'content-start' } : {})}>
