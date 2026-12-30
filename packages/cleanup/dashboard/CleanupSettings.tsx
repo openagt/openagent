@@ -124,7 +124,7 @@ function AutomaticCleanup({ periods, locked, save }: { periods: Periods; locked:
             onPeriod={next => save({ wholeMonths: next })}
           />
           <Kind
-            label="Session, including logs"
+            label="Entire session"
             description="Delete a session forever, with its logs and its folder. We generally recommend keeping logs: deleting them saves little disk space, while breaking links to the session URL."
             on={entire}
             period={{ unit: 'month', most: MONTHS_MOST, value: entireMonths }}

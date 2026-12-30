@@ -19,7 +19,7 @@ const sent = (name: string) => callComputer.mock.calls.filter(([called]) => call
 const render = () => renderWithHost(<CleanupSettings />, fakeHost('@openagt/cleanup', { callComputer }))
 const days = () => screen.getByLabelText('Session folder, only build folders: after how many days unused') as HTMLInputElement
 const months = () => screen.getByLabelText('Session folder: after how many months unused') as HTMLInputElement
-const entireMonths = () => screen.getByLabelText('Session, including logs: after how many months unused') as HTMLInputElement
+const entireMonths = () => screen.getByLabelText('Entire session: after how many months unused') as HTMLInputElement
 const GB = 1024 ** 3
 const DISK = { path: '/home/ann/.openagent-sessions', totalBytes: 132 * GB, freeBytes: 90 * GB, openagentBytes: 5.8 * GB }
 const boxes = () => screen.getAllByRole('checkbox')
@@ -42,11 +42,11 @@ describe('Settings › Cleanup', () => {
     render()
     await screen.findByRole('group', { name: 'Automatic cleanup' })
     expect(screen.getByText(/^Save disk space/)).toBeTruthy()
-    expect(boxes().map(box => box.getAttribute('aria-label'))).toEqual(['Session folder, only build folders', 'Session folder', 'Session, including logs'])
+    expect(boxes().map(box => box.getAttribute('aria-label'))).toEqual(['Session folder, only build folders', 'Session folder', 'Entire session'])
     const periods = () => [days(), months(), entireMonths()].map(one => (one.disabled ? 'off' : one.value))
     expect([ticked(), periods()]).toEqual([[true, false, false], ['14', 'off', 'off']])
     expect(screen.getByText('Uses the delete parameters above. No cleanup yet.')).toBeTruthy()
-    fireEvent.click(screen.getByText('Session, including logs'))
+    fireEvent.click(screen.getByText('Entire session'))
     await waitFor(() => expect([ticked(), periods()]).toEqual([[true, false, true], ['14', 'off', '12']]))
     expect((await screen.findByRole('status')).textContent).toBe('Saved')
     expect(sent('save')).toEqual([{ entire: true }])
@@ -96,7 +96,7 @@ describe('Settings › Cleanup', () => {
     const said = async (name: string) => document.getElementById((await screen.findByRole('checkbox', { name })).getAttribute('aria-describedby')!)!.textContent
     expect(await said('Session folder, only build folders')).toMatch(/^Delete build folders \(e\.g\. node_modules\/, build\/, dist\/\) that Git ignores\. No work is lost/)
     expect(await said('Session folder')).toMatch(/work that was not pushed is lost/)
-    expect(await said('Session, including logs')).toMatch(/We generally recommend keeping logs: deleting them saves little disk space, while breaking links to the session URL\.$/)
+    expect(await said('Entire session')).toMatch(/We generally recommend keeping logs: deleting them saves little disk space, while breaking links to the session URL\.$/)
   })
 
   test('a period is saved as its field is left, and only when it changed', async () => {
@@ -158,7 +158,7 @@ describe('Settings › Cleanup', () => {
     read = { ...read, whole: true, refused: 'Only @ann changes this.' }
     render()
     expect((await screen.findByRole('note')).textContent).toBe('Only @ann changes this.')
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Session, including logs' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Entire session' }))
     fireEvent.click(screen.getByRole('button', { name: 'Clean up' }))
     expect([...sent('save'), ...sent('start')]).toEqual([])
     expect([days().disabled, months().disabled]).toEqual([true, true])
