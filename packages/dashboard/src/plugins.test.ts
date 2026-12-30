@@ -21,8 +21,8 @@ test("Settings › Plugins lists the distribution's plugins with their rows, and
     assert.deepEqual(said((await onPlugins()).projects), said(rows), 'as every project has them')
     assert.deepEqual(
       said((await onPlugins()).computer),
-      ['safe off', 'notifications-command off', 'notifications-browser on', 'discover on', 'report-bug off', 'ui-renderer-mermaid off', 'usage-limit off', 'cleanup on'],
-      'notifications-browser, discover and cleanup start on, the others off',
+      ['safe off', 'notifications-command off', 'notifications-browser on', 'discover on', 'report-bug off', 'ui-renderer-mermaid off', 'usage-limit off', 'cleanup on', 'computer-resources on'],
+      'notifications-browser, discover, cleanup and computer-resources start on, the others off',
     )
 
     const tickets = async () => {

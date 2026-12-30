@@ -19,14 +19,14 @@ test("a new project has the pages of the packages with no switch and of the plug
     const id = await listProject(shop)
     const always = ['git-branches', 'github', 'saved-prompts', 'scheduled-agents', 'skills', 'ui-pane-changes', 'ui-pane-files']
     assert.deepEqual(await pages(id), {
-      computer: ['cleanup', 'discover', 'notifications-browser', 'profiles', 'projects', 'sessions', 'ui-card-waiting', 'ui-renderer-markdown', 'user-info'],
+      computer: ['cleanup', 'computer-resources', 'discover', 'notifications-browser', 'profiles', 'projects', 'sessions', 'ui-card-waiting', 'ui-renderer-markdown', 'user-info'],
       project: ['ask', 'logs', ...always].sort(),
     })
     assert.deepEqual((await calls.onModules()).filter(module => module.sessions).map(module => module.package.replace('@openagt/', '')), ['ask', 'logs', ...always].sort())
 
     for (const [name, on, project] of [['logs', false, id], ['tickets', true, id], ['designs', true, id], ['notifications-browser', false, undefined], ['notifications-command', true, undefined]] as const) assert.deepEqual(await calls.sendSwitchPlugin(name, on, project), { ok: true }, name)
     assert.deepEqual(await pages(id), {
-      computer: ['cleanup', 'discover', 'notifications-command', 'profiles', 'projects', 'sessions', 'ui-card-waiting', 'ui-renderer-markdown', 'user-info'],
+      computer: ['cleanup', 'computer-resources', 'discover', 'notifications-command', 'profiles', 'projects', 'sessions', 'ui-card-waiting', 'ui-renderer-markdown', 'user-info'],
       project: ['ask', 'designs', 'tickets', ...always].sort(),
     })
   }))

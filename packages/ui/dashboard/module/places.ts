@@ -112,6 +112,8 @@ export interface UiCardEntry {
    * of what its package keeps. With a project picked, it is drawn as any card.
    */
   everyProject?: true
+  /** It is only on the Overview of every project: with one picked, it would say the same, whichever that is (the computer's CPU). */
+  onlyEveryProject?: true
 }
 
 /** A notice on the Overview, which the person does not arrange: news of this computer, such as a disk almost full. Nothing drawn when there is none. */
