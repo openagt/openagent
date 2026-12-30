@@ -74,6 +74,8 @@ const WIDTH_WORDS: Record<CardWidth, string> = { '1/4': '¼', '1/3': '⅓', '1/2
 
 /** Where Customize stands on the cards: the room kept for it at the end of a card's heading, whether it shows or not, so nothing moves as it does. */
 const HEADING_ROOM = '[&_section>div:first-child:has(>h2)]:pr-7.5'
+/** The same for Done, which is wider: what the heading has at its right, not drawn meanwhile, gives it its width and keeps its height, so the name is cut no sooner than it must. */
+const DONE_ROOM = '[&_section>div:first-child:has(>h2)]:pr-17 [&_section>div:first-child>h2~*]:w-0 [&_section>div:first-child>h2~*]:whitespace-nowrap'
 /** What a card's heading has at its right waits for the pointer on the card (Rom's #3325); the keyboard on it, or its menu open, shows it too. */
 const HEADING_WAITS = '[&_section>div:first-child>h2~*]:transition-opacity [&:not(:hover)_section>div:first-child>h2~:not(:has(:focus-visible,[data-popup-open]))]:opacity-0'
 
@@ -131,7 +133,7 @@ export interface Arranging {
  * project never arranged on its own).
  *
  * With a mouse (`onCustomize`), each card has the press that starts arranging, last at its heading's end, and what else
- * its heading has there waits with it for the pointer. The same press, a check while the page is arranged, ends it.
+ * its heading has there waits with it for the pointer. The same press, Done while the page is arranged, ends it.
  */
 export function OverviewCards({
   arranged,
@@ -234,7 +236,7 @@ export function OverviewCards({
       // The card being moved stays where it was, faded, until it is dropped where the bar shows.
       // A card that draws nothing now (every tip opened) takes no room, but while it is arranged.
       // One that holds nothing (`EmptyNote`) stays its one line beside a taller card.
-      className={cn('group/overview-card relative flex min-w-0 flex-col has-[[data-empty]:only-child]:self-start', FLEX[width], onCustomize && HEADING_ROOM, onCustomize && !arranging && HEADING_WAITS, !arranging && 'has-[>div:empty]:hidden', arranging && 'cursor-grab rounded-lg outline-1 outline-offset-8 outline-hairline outline-dashed', dragging?.id === card.id && 'opacity-40')}
+      className={cn('group/overview-card relative flex min-w-0 flex-col has-[[data-empty]:only-child]:self-start', FLEX[width], onCustomize && (arranging ? DONE_ROOM : cn(HEADING_ROOM, HEADING_WAITS)), !arranging && 'has-[>div:empty]:hidden', arranging && 'cursor-grab rounded-lg outline-1 outline-offset-8 outline-hairline outline-dashed', dragging?.id === card.id && 'opacity-40')}
       {...(arranging && {
         draggable: true,
         onDragStart: (event: DragEvent) => {
@@ -258,13 +260,13 @@ export function OverviewCards({
             onStep={by => step(card.id, by)}
             onWidth={picked => write(changed(card.id, { width: picked }))}
             onHide={() => write(changed(card.id, { hidden: true }))}
-            // Where Customize stands above the card, the bar ends before it.
-            {...(onCustomize && card.headless && { className: 'right-9' })}
+            // Where Done stands above the card, the bar ends before it.
+            {...(onCustomize && card.headless && { className: 'right-17' })}
           />
         </>
       )}
       {onCustomize && <CustomizePress above={card.headless === true} arranging={arranging !== undefined} onPress={onCustomize} />}
-      {/* The card as it stands; while it is arranged, its own buttons asleep, its sentence still for a screen reader alone, so arranging moves nothing, and its heading's link to its page not drawn, its room kept. */}
+      {/* The card as it stands; while it is arranged, its own buttons asleep, its sentence still for a screen reader alone, so arranging moves nothing, and its heading's link to its page not drawn. */}
       <div inert={arranging !== undefined} data-nothing={`${card.label}: nothing to show now`} className={cn('flex min-w-0 flex-1 flex-col *:flex-1', arranging && 'select-none empty:min-h-16 empty:items-center empty:justify-center empty:text-sm empty:text-muted-foreground empty:before:flex-none empty:before:content-[attr(data-nothing)] [&_section>div:first-child>h2~*]:invisible')}>
         {card.node}
       </div>
@@ -351,28 +353,34 @@ export function OverviewCards({
 /**
  * The press that starts arranging the page, on each card, and ends it: one button throughout, so the pointer and the
  * keyboard are still on it. It ends on the card's edge, last at its heading, or `above` a card that has no heading. It
- * waits for the pointer on its card, or the keyboard on it; while the page is arranged it shows on every card.
+ * waits for the pointer on its card, or the keyboard on it; while the page is arranged it is a green Done on every card
+ * (Rom's pick, #3344).
  */
 function CustomizePress({ above, arranging, onPress }: { above: boolean; arranging: boolean; onPress: (press: HTMLButtonElement) => void }) {
-  const words = arranging ? 'Done' : 'Customize'
-  const Icon = arranging ? Check : SlidersHorizontal
   return (
     <Tooltip>
       <TooltipTrigger
         render={
           <Button
             data-customize
-            variant="ghost"
-            size="icon-sm"
-            aria-label={words}
             onClick={event => onPress(event.currentTarget)}
-            className={cn('absolute z-10', above ? 'right-0 bottom-full' : 'top-0 -right-1.5', !arranging && 'text-muted-foreground opacity-0 transition-opacity group-hover/overview-card:opacity-100 focus-visible:opacity-100')}
+            {...(arranging
+              ? { size: 'sm', className: cn('absolute right-0 z-10 h-6 gap-1 bg-success-fill pr-2 pl-1.5 text-xs font-semibold text-background shadow-xs hover:bg-success-fill-hover active:bg-success-fill-active', above ? 'bottom-full mb-0.5' : 'top-0.5') }
+              : { variant: 'ghost', size: 'icon-sm', 'aria-label': 'Customize', className: cn('absolute z-10 text-muted-foreground opacity-0 transition-opacity group-hover/overview-card:opacity-100 focus-visible:opacity-100', above ? 'right-0 bottom-full' : 'top-0 -right-1.5') })}
           />
         }
       >
-        <Icon className="size-4" aria-hidden />
+        {arranging ? (
+          <>
+            <Check className="size-3.5" strokeWidth={3} aria-hidden />
+            Done
+          </>
+        ) : (
+          <SlidersHorizontal className="size-4" aria-hidden />
+        )}
       </TooltipTrigger>
-      <TooltipContent>{words}</TooltipContent>
+      {/* Done says itself. */}
+      {!arranging && <TooltipContent>Customize</TooltipContent>}
     </Tooltip>
   )
 }

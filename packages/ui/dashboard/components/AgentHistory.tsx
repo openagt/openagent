@@ -248,7 +248,9 @@ export function AgentHistory({
 
   // Beside a page that scrolls as a page, the sidebar is fixed to the window, and a strip as wide
   // holds its place: one that scrolled with the page (even one that stuck at the top) moved with
-  // the page as it bounced at either end.
+  // the page as it bounced at either end. The strip is never what the browser holds still as the page
+  // changes height: first in the page and as tall, it was always picked, and what one reads moved
+  // each time something above it grew or shrank (Rom's #3343).
   const pinned = pageScrolls && !isMobile
 
   return (
@@ -259,7 +261,7 @@ export function AgentHistory({
     // Fixed to the window (or a phone's sheet), it stays put while the page scrolls: what opens from
     // it is placed against the window too, or each scroll carries it off and pulls it back a frame later.
     <PopupPlacementContext.Provider value={pinned || isMobile ? 'fixed' : 'absolute'}>
-      {pinned && <div aria-hidden className={cn('shrink-0', hidden ? 'w-16' : 'w-(--sidebar-width)')} />}
+      {pinned && <div aria-hidden className={cn('shrink-0 [overflow-anchor:none]', hidden ? 'w-16' : 'w-(--sidebar-width)')} />}
       <Sidebar
         ref={sidebar}
         className={cn('relative flex-row!', hidden ? 'w-16 border-r-0' : 'w-(--sidebar-width)', pinned && 'fixed top-(--top-banner,0px) left-0 z-20 h-[calc(100dvh-var(--top-banner,0px))]', peeking && 'z-30')}

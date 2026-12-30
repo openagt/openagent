@@ -56,3 +56,36 @@ test('"Waiting on human" says which session waits, also beside another card in a
     assert.ok(box && line && line.width > 50 && line.x + line.width <= box.x + box.width, 'and inside its row')
   })
 })
+
+test('what one reads on the Overview stays where it is as a card above it grows and shrinks', needsChrome, async () => {
+  await flow('overview-steady', async page => {
+    // Low enough for the cards to scroll.
+    await page.setViewportSize({ width: 1280, height: 500 })
+    await page.goto(`${demo().url}/${demo().project.id}`)
+    const working = card(page, '@openagt/sessions/working')
+    await working.getByText('No agent is at work.').waitFor()
+    await card(page, '@openagt/sessions/accounts').waitFor()
+    await page.waitForLoadState('networkidle')
+    // "At work" just above the screen.
+    await page.evaluate(`scrollTo(0, document.querySelector('[data-card="@openagt/sessions/working"]').getBoundingClientRect().bottom + scrollY + 10)`)
+    const read = card(page, '@openagt/scheduled-agents/scheduler')
+    /** How tall "At work" is, and where a card under it stands on the screen. */
+    const measure = async () => ({ tall: await working.evaluate(element => element.getBoundingClientRect().height), top: await read.evaluate(element => Math.round(element.getBoundingClientRect().top)) })
+    const rest = await measure()
+    for (const prompt of ['hold: the first', 'hold: the second']) {
+      const started = await demo().callPart<{ ok: true }>('@openagt/sessions', 'start', demo().project.id, { prompt, options: { 'git-branches': { worksIn: 'branch' } } })
+      assert.ok(started.ok)
+      await runIn(prompt, ['running'])
+    }
+    await working.getByRole('link').nth(1).waitFor({ state: 'attached' })
+    const grown = await measure()
+    assert.ok(grown.tall > rest.tall, 'the card above grew')
+    assert.equal(grown.top, rest.top)
+    const { id: agentId } = await runIn('hold: the second', ['running'])
+    await demo().callPart('@openagt/sessions', 'stop', demo().project.id, { agentId })
+    await working.getByRole('link').nth(1).waitFor({ state: 'detached' })
+    const shrunk = await measure()
+    assert.ok(shrunk.tall < grown.tall, 'the card above shrank')
+    assert.equal(shrunk.top, rest.top)
+  })
+})

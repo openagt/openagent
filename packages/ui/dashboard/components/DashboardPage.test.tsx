@@ -167,11 +167,12 @@ describe('the Overview', () => {
     const room = '[&_section>div:first-child:has(>h2)]:pr-7.5'
     expect(card.className.split(' ')).toContain(room)
     expect(pressOf('start', 'Customize').className.split(' ')).toContain('bottom-full')
-    // Arranged, the presses show at once, in the same room.
+    // Arranged, the presses show at once, each a Done, which is wider and has its own room.
     fireEvent.click(hot)
     expect(pressOf('@x/tickets/hot', 'Done')).toBe(hot)
+    expect(hot.textContent).toBe('Done')
     expect(hiddenAtRest(hot.parentElement!)).not.toContain(hot)
-    expect(card.className.split(' ')).toContain(room)
+    expect(card.className.split(' ')).toContain('[&_section>div:first-child:has(>h2)]:pr-17')
   })
 
   test('Done on any card ends arranging, and with every card taken off a Done stands by the tray', async () => {

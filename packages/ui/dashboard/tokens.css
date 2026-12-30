@@ -38,6 +38,8 @@
   /* Status: the whole vocabulary, four meanings and a merged pull request (green, amber, red,
      blue and violet 600). */
   --success: oklch(0.627 0.194 149.214);
+  /* The green a press is filled with: a step darker here, so the word on it reads (4.6:1). */
+  --success-fill: color-mix(in oklab, var(--success) 80%, var(--foreground));
   --warning: oklch(0.666 0.179 58.318);
   --danger: oklch(0.577 0.245 27.325);
   --info: oklch(0.546 0.245 262.881);
@@ -91,6 +93,7 @@
 
   /* The same meanings in the 400s (green, amber, red, blue, violet). */
   --success: oklch(0.792 0.209 151.711);
+  --success-fill: var(--success);
   --warning: oklch(0.828 0.189 84.429);
   --danger: oklch(0.704 0.191 22.216);
   --info: oklch(0.707 0.165 254.624);
