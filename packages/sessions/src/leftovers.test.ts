@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process'
 import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { leftOf, listeningIn, scanProcesses, stopProcesses, type SeenProcess } from './leftovers.js'
+import { leftOf, listeningIn, runOfProcess, scanProcesses, stopProcesses, type SeenProcess } from './leftovers.js'
 
 // What sessions leave running, as `/proc` shows it: a fake `/proc` of a few processes, and one real
 // `sleep` carrying a run's mark, found and stopped.
@@ -156,9 +156,11 @@ test('a real process carrying a run mark is found, and a stop ends it', async ()
     const found = await mine()
     assert.deepEqual(found.map(one => one.pid), [sleep.pid])
     assert.equal(found[0]!.command, 'sleep 60')
+    assert.equal(await runOfProcess(sleep.pid!), id)
     await stopProcesses(found, mine, found, { graceMs: 50 })
     await ended
     assert.deepEqual(await mine(), [])
+    assert.equal(await runOfProcess(sleep.pid!), undefined, 'it is gone')
   } finally {
     sleep.kill('SIGKILL')
   }

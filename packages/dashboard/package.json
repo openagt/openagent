@@ -47,6 +47,7 @@
     "@openagt/ask": "workspace:*",
     "@openagt/browser": "workspace:*",
     "@openagt/cleanup": "workspace:*",
+    "@openagt/computer-resources": "workspace:*",
     "@openagt/designs": "workspace:*",
     "@openagt/discord": "workspace:*",
     "@openagt/discover": "workspace:*",
