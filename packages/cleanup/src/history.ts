@@ -1,62 +1,37 @@
 import { COMPUTER, localStore, type Store } from '@openagt/local-data'
 
-// What Cleanup did, kept in this computer's data: its last clean-ups, for its Settings entry, and what to tell a
+// What Cleanup did, kept in this computer's data: its last clean-up, for its Settings entry, and what to tell a
 // session that goes on in a folder it cleaned.
 
 /** What was deleted of a session: the folders in its folder that can be rebuilt, or its whole folder. */
 export type What = 'rebuildable' | 'whole'
 
-/** One session's folder a clean-up deleted from. */
-export interface CleanedSession {
-  id: string
-  /** The project it is in; none for a session with no project. */
-  projectId?: string
-  /** What lists call it; none for a folder whose session OpenAgent has no record of. */
-  name?: string
-  what: What
-  /** The disk space what was deleted took. */
-  bytes: number
-}
-
-/** A session's folder something of could not be deleted, and why. */
-export interface FailedSession {
-  id: string
-  error: string
-}
-
-/** One clean-up. */
+/** A clean-up. */
 export interface CleanUp {
   /** When it began, ISO. */
   at: string
-  sessions: CleanedSession[]
-  failed: FailedSession[]
+  /** The last session it could not clean, and why, in words. */
+  error?: string
 }
 
 /** What the file holds. */
 export interface History {
-  /** When the last clean-up began, ISO, also one that deleted nothing. */
-  looked?: string
+  /** The last clean-up, also one that deleted nothing. */
+  last?: CleanUp
   /** `node_modules` were deleted, and pnpm's store still holds their files: it is cleaned once no session is at work. */
   pnpmDue?: true
-  /** The clean-ups that deleted something, or could not, the newest first, at most {@link KEPT}. */
-  cleanUps: CleanUp[]
   /** What was deleted of each session since it last worked, by its id: told to its agent when it goes on. */
   untold: Record<string, { at: string; what: What }>
 }
 
 const FILE = 'cleanup.json'
 
-/** How many clean-ups are kept. */
-const KEPT = 10
-
-const EMPTY: History = { cleanUps: [], untold: {} }
-
 function parse(text: string | undefined): History {
   try {
     const read = JSON.parse(text ?? '') as Partial<History> | null
-    return { ...EMPTY, ...read, cleanUps: Array.isArray(read?.cleanUps) ? read.cleanUps : [], untold: read?.untold ?? {} }
+    return { ...read, untold: read?.untold ?? {} }
   } catch {
-    return EMPTY
+    return { untold: {} }
   }
 }
 
@@ -66,10 +41,7 @@ export async function readHistory(store: Store = localStore()): Promise<History>
 
 /** Change what is kept, as it stands at that moment: a session's process and the dashboard's both write it. */
 export async function changeHistory(change: (history: History) => History, store: Store = localStore()): Promise<void> {
-  await store.save(COMPUTER, async files => {
-    const next = change(parse(await files.read(FILE)))
-    return { [FILE]: `${JSON.stringify({ ...next, cleanUps: next.cleanUps.slice(0, KEPT) }, null, 2)}\n` }
-  })
+  await store.save(COMPUTER, async files => ({ [FILE]: `${JSON.stringify(change(parse(await files.read(FILE))), null, 2)}\n` }))
 }
 
 const day = (iso: string): string => iso.slice(0, 10)

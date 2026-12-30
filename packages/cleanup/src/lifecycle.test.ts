@@ -11,7 +11,7 @@ import { cleanNow, cleanupLifecycle, isCleaning } from './lifecycle.js'
 // When a clean-up runs, against this computer's data, a test's own, which has no session.
 
 const host = { settings: memorySettings(), plugins: pluginsWithSessions(), projects: async () => [] }
-const looked = async (): Promise<string | undefined> => (await readHistory()).looked
+const looked = async (): Promise<string | undefined> => (await readHistory()).last?.at
 
 /** Look every 10 ms until `done` says so; how long the lifecycle rested before it was stopped. */
 async function started(done: () => Promise<boolean>): Promise<void> {
@@ -39,11 +39,11 @@ test('one clean-up at a time: asked again while one is under way, it is that one
 test('a clean-up is due a day after the last, and not before', async () => {
   const hoursAgo = (hours: number): string => new Date(Date.now() - hours * 60 * 60_000).toISOString()
   const recent = hoursAgo(20)
-  await changeHistory(history => ({ ...history, looked: recent }))
+  await changeHistory(history => ({ ...history, last: { at: recent } }))
   const until = Date.now() + 200
   await started(async () => Date.now() > until)
   assert.equal(await looked(), recent)
   const old = hoursAgo(24)
-  await changeHistory(history => ({ ...history, looked: old }))
+  await changeHistory(history => ({ ...history, last: { at: old } }))
   await started(async () => (await looked()) !== old && !isCleaning())
 })

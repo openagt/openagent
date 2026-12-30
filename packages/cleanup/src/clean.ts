@@ -4,10 +4,10 @@ import { dirname, join } from 'node:path'
 import { isPidAlive } from '@openagt/agent-driver'
 import { sessionsHome, type Store } from '@openagt/local-data'
 import type { Plugins, ProjectRef, Settings } from '@openagt/plugins'
-import { listRuns, lockHolder, runName, sessionsOf, type RunCard } from '@openagt/sessions'
+import { listRuns, lockHolder, sessionsOf, type RunCard } from '@openagt/sessions'
 import { listSessionFolders, worktreeDirEntries } from '@openagt/sessions/folder'
 import { prunePnpm, sizesOf, writtenSince } from './commands.js'
-import { changeHistory, readHistory, type CleanedSession, type History } from './history.js'
+import { changeHistory, readHistory } from './history.js'
 import { inUse } from './in-use.js'
 import { rebuildableIn } from './rebuildable.js'
 import { MONTH_DAYS, REBUILDABLE, REBUILDABLE_DAYS, WHOLE, WHOLE_MONTHS } from './settings.js'
@@ -16,8 +16,8 @@ import { MONTH_DAYS, REBUILDABLE, REBUILDABLE_DAYS, WHOLE, WHOLE_MONTHS } from '
  * A clean-up of this computer's session folders (#3322): what sessions installed and built stays in them for as long as
  * they do, and a session with no project keeps its folder forever.
  *
- * - **What can be rebuilt** (on): of a session not used for {@link REBUILDABLE_DAYS} days, what an install or a build
- *   makes again (`rebuildable.ts`). Nothing anyone made is lost.
+ * - **What can be rebuilt** (on): of a session not used for 14 days, or as many as a person sets, what an install or a
+ *   build makes again (`rebuildable.ts`). Nothing anyone made is lost.
  * - **Whole folders** (off until a person switches it on): of a session that ended and was not used for as many months as
  *   they set, its folder, with work that was not pushed. Its record stays.
  *
@@ -113,8 +113,6 @@ async function removeGoing(parents: readonly string[]): Promise<void> {
   for (const parent of parents) await remove(join(parent, GOING)).catch(() => {})
 }
 
-const said = (err: unknown): string => (err instanceof Error ? err.message : String(err))
-
 /** Clean up now. Answers once it is done; what it deletes is kept in its history as it goes. */
 export async function clean(host: CleanHost, deps: CleanDeps = {}): Promise<void> {
   const { store, signal } = deps
@@ -122,12 +120,12 @@ export async function clean(host: CleanHost, deps: CleanDeps = {}): Promise<void
   const uses = deps.inUse ?? inUse
   const isAlive = deps.isAlive ?? isPidAlive
   const at = now.toISOString()
-  const [rebuildable, whole, wholeMonths] = await Promise.all([host.settings.get(REBUILDABLE), host.settings.get(WHOLE), host.settings.get(WHOLE_MONTHS)])
+  const [rebuildable, rebuildableDays, whole, wholeMonths] = await Promise.all([host.settings.get(REBUILDABLE), host.settings.get(REBUILDABLE_DAYS), host.settings.get(WHOLE), host.settings.get(WHOLE_MONTHS)])
   const wholeDays = wholeMonths * MONTH_DAYS
   const projects = await host.projects()
   const sessions = await sessionsHere(projects)
   const known = new Set(sessions.map(session => session.id))
-  await changeHistory(history => ({ ...history, looked: at, untold: Object.fromEntries(Object.entries(history.untold).filter(([id, gone]) => gone.what === 'whole' || known.has(id))) }), store)
+  await changeHistory(history => ({ ...history, last: { at }, untold: Object.fromEntries(Object.entries(history.untold).filter(([id, gone]) => gone.what === 'whole' || known.has(id))) }), store)
   const parents = [...new Set(sessions.flatMap(session => session.folders.map(dirname)))]
   await removeGoing(parents)
 
@@ -141,54 +139,43 @@ export async function clean(host: CleanHost, deps: CleanDeps = {}): Promise<void
   }
 
   /** Delete the whole folder of a session, where it may go: whether it did. Only of one that ended, which its record says. */
-  const dropWhole = async (session: Session): Promise<CleanedSession | undefined> => {
-    if (session.card === undefined || !OVER.has(session.card.status) || !(await unusedFor(session, wholeDays))) return undefined
-    for (const folder of session.folders) if (await writtenSince(folder, wholeDays)) return undefined
-    const bytes = sum(await sizesOf(session.folders))
-    if ((await uses(session.folders)) || (await working(session))) return undefined
+  const dropWhole = async (session: Session): Promise<boolean> => {
+    if (session.card === undefined || !OVER.has(session.card.status) || !(await unusedFor(session, wholeDays))) return false
+    for (const folder of session.folders) if (await writtenSince(folder, wholeDays)) return false
+    if ((await uses(session.folders)) || (await working(session))) return false
     await sessionsOf(host.plugins).dropFiles({ id: session.id, ...(session.project ? { project: session.project } : {}) })
-    return cleaned(session, 'whole', bytes)
+    return true
   }
 
-  /** Delete what can be rebuilt in a session's folder: how much that was, none where nothing was worth it. */
-  const dropRebuildable = async (session: Session): Promise<CleanedSession | undefined> => {
-    if (!(await unusedFor(session, REBUILDABLE_DAYS))) return undefined
-    const found = (await Promise.all(session.folders.map(async folder => (await rebuildableIn(folder, REBUILDABLE_DAYS, now.getTime())).map(path => ({ path, folder }))))).flat()
+  /** Delete what can be rebuilt in a session's folder: whether anything was worth it. */
+  const dropRebuildable = async (session: Session): Promise<boolean> => {
+    if (!(await unusedFor(session, rebuildableDays))) return false
+    const found = (await Promise.all(session.folders.map(async folder => (await rebuildableIn(folder, rebuildableDays, now.getTime())).map(path => ({ path, folder }))))).flat()
     const sizes = await sizesOf(found.map(one => one.path))
     const worth = found.filter(one => (sizes.get(one.path) ?? 0) >= LEAST_BYTES)
-    if (worth.length === 0 || (await uses(session.folders)) || (await working(session))) return undefined
+    if (worth.length === 0 || (await uses(session.folders)) || (await working(session))) return false
     const going: string[] = []
     for (const { path, folder } of worth) going.push(await setAside(path, folder))
     for (const path of going) await remove(path)
-    return cleaned(session, 'rebuildable', sum(new Map(worth.map(({ path }) => [path, sizes.get(path)!]))))
+    return true
   }
 
-  const keep = (change: (cleanUp: History['cleanUps'][number]) => History['cleanUps'][number], history: History): History => {
-    const [last, ...before] = history.cleanUps
-    const current = last?.at === at ? last : { at, sessions: [], failed: [] }
-    return { ...history, cleanUps: [change(current), ...(last?.at === at ? before : history.cleanUps)] }
-  }
   for (const session of sessions) {
     if (signal?.aborted) return
     if (await working(session)) continue
+    const { id } = session
     try {
-      const done = (whole ? await dropWhole(session) : undefined) ?? (rebuildable ? await dropRebuildable(session) : undefined)
-      if (done === undefined) continue
-      await changeHistory(history => ({ ...keep(one => ({ ...one, sessions: [...one.sessions, done] }), history), pnpmDue: true, untold: { ...history.untold, [done.id]: { at, what: done.what } } }), store)
+      const what = whole && (await dropWhole(session)) ? 'whole' : rebuildable && (await dropRebuildable(session)) ? 'rebuildable' : undefined
+      if (what !== undefined) await changeHistory(history => ({ ...history, pnpmDue: true, untold: { ...history.untold, [id]: { at, what } } }), store)
     } catch (err) {
-      await changeHistory(history => keep(one => ({ ...one, failed: [...one.failed, { id: session.id, error: said(err) }] }), history), store)
+      const error = `Could not clean the session ${id}: ${err instanceof Error ? err.message : String(err)}`
+      console.log(`[cleanup] ${error}`)
+      await changeHistory(history => ({ ...history, last: { at, error } }), store)
     }
   }
   await removeGoing(parents)
   await cleanPnpm(host, deps)
 }
-
-function cleaned({ id, card, project }: Session, what: CleanedSession['what'], bytes: number): CleanedSession {
-  const name = card && runName({ title: card.title, prompt: card.intent }, card.branch)
-  return { id, ...(project ? { projectId: project.id } : {}), ...(name !== undefined ? { name } : {}), what, bytes }
-}
-
-const sum = (sizes: Map<string, number>): number => [...sizes.values()].reduce((all, bytes) => all + bytes, 0)
 
 /**
  * Clean pnpm's store of what the deleted `node_modules` alone used, once no session is at work: an install under way

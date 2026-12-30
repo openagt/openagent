@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { forgetRemembered, type ModuleCallResult } from '@openagt/ui/module'
 import { fakeHost, renderWithHost } from '@openagt/ui/module/testing'
 import { CleanupSettings } from './CleanupSettings.js'
@@ -16,12 +16,12 @@ const callComputer = vi.fn(async (name: string, input: object): Promise<ModuleCa
 })
 const sent = (name: string) => callComputer.mock.calls.filter(([called]) => called === name).map(([, input]) => input)
 const render = () => renderWithHost(<CleanupSettings />, fakeHost('@openagt/cleanup', { callComputer }))
-const months = () => screen.getByLabelText('Delete whole folders after') as HTMLInputElement
-
-const MB = 1024 * 1024
+const days = () => screen.getByLabelText('What can be rebuilt: after how many days unused') as HTMLInputElement
+const months = () => screen.getByLabelText('Whole session folders: after how many months unused') as HTMLInputElement
+const ago = (hours: number) => new Date(Date.now() - hours * 60 * 60_000).toISOString()
 
 beforeEach(() => {
-  read = { rebuildable: true, whole: false, wholeMonths: 3, cleaning: false, cleanUps: [] }
+  read = { rebuildable: true, rebuildableDays: 14, whole: false, wholeMonths: 3, cleaning: false }
   answer = { ok: true }
   callComputer.mockClear()
 })
@@ -31,40 +31,44 @@ afterEach(() => {
 })
 
 describe('Settings › Cleanup', () => {
-  test('what can be rebuilt is on, whole folders are off, and the months they go after wait for that switch', async () => {
+  test('the page says what it is for; each kind has its switch and its period in one row, the period of one that is off waiting for it', async () => {
     render()
     const rebuildable = await screen.findByRole('switch', { name: 'What can be rebuilt' })
+    expect(screen.getByText(/^Saves disk space/)).toBeTruthy()
     const whole = screen.getByRole('switch', { name: 'Whole session folders' })
     expect([rebuildable, whole].map(one => one.getAttribute('aria-checked'))).toEqual(['true', 'false'])
-    expect([months().value, months().disabled]).toEqual(['3', true])
+    expect([days(), months()].map(one => [one.value, one.disabled])).toEqual([['14', false], ['3', true]])
     expect(screen.getByText('None yet.')).toBeTruthy()
     fireEvent.click(whole)
     await waitFor(() => expect(sent('save')).toEqual([{ whole: true }]))
     await waitFor(() => expect(months().disabled).toBe(false))
   })
 
-  test('the months are saved as the field is left, and only when they changed', async () => {
+  test('a period is saved as its field is left, and only when it changed', async () => {
     read = { ...read, whole: true }
     render()
-    await screen.findByLabelText('Delete whole folders after')
-    fireEvent.change(months(), { target: { value: '3' } })
-    fireEvent.blur(months())
+    await screen.findByRole('switch', { name: 'What can be rebuilt' })
+    fireEvent.change(days(), { target: { value: '14' } })
+    fireEvent.blur(days())
     expect(sent('save')).toEqual([])
-    fireEvent.change(months(), { target: { value: '6' } })
+    fireEvent.change(days(), { target: { value: '7' } })
+    fireEvent.blur(days())
+    expect((await screen.findByRole('status')).textContent).toBe('Saved')
+    fireEvent.change(months(), { target: { value: '1' } })
     fireEvent.blur(months())
-    await waitFor(() => expect(sent('save')).toEqual([{ wholeMonths: 6 }]))
-    await waitFor(() => expect(months().value).toBe('6'))
+    await waitFor(() => expect(sent('save')).toEqual([{ rebuildableDays: 7 }, { wholeMonths: 1 }]))
+    await waitFor(() => expect([days().value, months().value]).toEqual(['7', '1']))
+    expect(screen.getByText(/month unused/)).toBeTruthy()
   })
 
-  test('months that are refused are said, and the saved ones come back', async () => {
-    read = { ...read, whole: true }
+  test('a period that is refused is said, and the saved one comes back', async () => {
     render()
-    await screen.findByLabelText('Delete whole folders after')
-    answer = { ok: false, error: 'Say a whole number of months, from 1 to 120.' }
-    fireEvent.change(months(), { target: { value: '0' } })
-    fireEvent.blur(months())
-    expect((await screen.findByRole('alert')).textContent).toBe('Say a whole number of months, from 1 to 120.')
-    await waitFor(() => expect(months().value).toBe('3'))
+    await screen.findByRole('switch', { name: 'What can be rebuilt' })
+    answer = { ok: false, error: 'Say a whole number of days, from 1 to 3650.' }
+    fireEvent.change(days(), { target: { value: '0' } })
+    fireEvent.blur(days())
+    expect((await screen.findByRole('alert')).textContent).toBe('Say a whole number of days, from 1 to 3650.')
+    await waitFor(() => expect(days().value).toBe('14'))
   })
 
   test('Clean up now begins one and says so; with both switched off there is nothing to begin', async () => {
@@ -81,52 +85,27 @@ describe('Settings › Cleanup', () => {
     expect(sent('start')).toEqual([])
   })
 
-  test('each clean-up says how much it deleted; pressed, of which sessions, the largest first, with a link to each', async () => {
-    const at = '2026-12-20T08:00:00.000Z'
-    read = {
-      ...read,
-      looked: at,
-      cleanUps: [
-        {
-          at,
-          count: 3,
-          bytes: 903 * MB,
-          sessions: [
-            { id: 'run-1', projectId: 'shop', name: 'Fix the login', what: 'rebuildable', bytes: 300 * MB },
-            { id: 'run-2', name: 'Read the news', what: 'whole', bytes: 600 * MB },
-            { id: 'run-3', what: 'rebuildable', bytes: 3 * MB },
-          ],
-          failed: [{ id: 'run-4', error: 'EACCES: not allowed' }],
-        },
-      ],
-    }
+  test('the last clean-up is said by how long ago it was, the exact time under the pointer; what it could not clean is said too', async () => {
+    const at = ago(3.5)
+    read = { ...read, last: { at } }
     render()
-    const list = await screen.findByRole('list', { name: 'Clean-ups' })
-    const line = within(list).getByRole('button')
-    expect(line.textContent).toMatch(/: deleted 903 MB from 3 sessions, could not clean 1 session$/)
-    expect(screen.queryByText('Fix the login')).toBeNull()
-    fireEvent.click(line)
-    expect(within(list).getAllByRole('link').map(link => link.textContent)).toEqual(['Read the news', 'Fix the login'])
-    expect(within(list).getByText('whole folder, 600 MB')).toBeTruthy()
-    expect(within(list).getByText('run-3')).toBeTruthy()
-    expect(within(list).getByText('run-4: EACCES: not allowed')).toBeTruthy()
-    expect(screen.queryByText(/nothing to delete/)).toBeNull()
-  })
-
-  test('a look that found nothing says so', async () => {
-    read = { ...read, looked: '2026-12-21T08:00:00.000Z' }
+    const time = await screen.findByText('3h ago')
+    expect(time.title).toBe(new Date(at).toLocaleString())
+    expect(time.parentElement!.textContent).toBe('3h ago')
+    cleanup()
+    forgetRemembered()
+    read = { ...read, last: { at, error: 'Could not clean the session run-1: EACCES: not allowed' } }
     render()
-    expect(await screen.findByText(/: nothing to delete$/)).toBeTruthy()
+    expect(await screen.findByText('Could not clean the session run-1: EACCES: not allowed')).toBeTruthy()
   })
 
   test('a teammate who may not change it reads why, and nothing can be pressed', async () => {
-    read = { ...read, whole: true, refused: 'Only @ann changes this.', cleanUps: [{ at: '2026-12-20T08:00:00.000Z', count: 1, bytes: 5 * MB }] }
+    read = { ...read, whole: true, refused: 'Only @ann changes this.' }
     render()
     expect((await screen.findByRole('note')).textContent).toBe('Only @ann changes this.')
     fireEvent.click(screen.getByRole('switch', { name: 'Whole session folders' }))
     fireEvent.click(screen.getByRole('button', { name: 'Clean up now' }))
     expect([...sent('save'), ...sent('start')]).toEqual([])
-    expect(months().disabled).toBe(true)
-    expect(screen.getByText(/deleted 5 MB from 1 session$/)).toBeTruthy()
+    expect([days().disabled, months().disabled]).toEqual([true, true])
   })
 })

@@ -11,7 +11,7 @@ import { acquireRunLock, releaseRunLock, writeRun, type RunCard } from '@openagt
 import { git, pluginsWithSessions, removeRepo, testRepo } from '@openagt/sessions/testing'
 import { clean, cleanPnpm, type CleanDeps } from './clean.js'
 import { changeHistory, readHistory } from './history.js'
-import { REBUILDABLE, WHOLE, WHOLE_MONTHS } from './settings.js'
+import { REBUILDABLE, REBUILDABLE_DAYS, WHOLE, WHOLE_MONTHS } from './settings.js'
 import { aged, daysAgo, files, NOW, repository } from './test-folders.js'
 
 // A clean-up of a sessions home made for each test: which sessions' folders it deletes from, what stays in them, and
@@ -67,19 +67,27 @@ test("what can be rebuilt goes from a session unused for 14 days, its work stays
     assert.ok(await there(join(old, 'shop/src/unsaved.ts')))
     assert.ok(await there(join(recent, 'shop/node_modules')))
     assert.equal(await there(join(sessionsHome(), '.cleanup')), false, 'nothing of its own is left')
-    const { looked, cleanUps, untold, pnpmDue } = await readHistory(store)
-    assert.equal(looked, NOW.toISOString())
-    assert.equal(cleanUps.length, 1)
-    const [one] = cleanUps[0]!.sessions
-    assert.deepEqual({ ...one, bytes: undefined }, { id: 'run-old', name: one?.name, what: 'rebuildable', bytes: undefined })
-    assert.match(one!.name!, /work of run-old/)
-    assert.ok(one!.bytes >= 2 * 1024 * 1024 && one!.bytes < 3 * 1024 * 1024, `${one!.bytes} bytes`)
+    const { last, untold, pnpmDue } = await readHistory(store)
+    assert.deepEqual(last, { at: NOW.toISOString() })
     assert.deepEqual(untold, { 'run-old': { at: NOW.toISOString(), what: 'rebuildable' } })
     assert.deepEqual([pruned(), pnpmDue, dropped], [1, undefined, []])
-    // A day later there is nothing left to delete: that it looked is kept, and no clean-up more.
-    await run({ now: () => new Date(NOW.getTime() + 60_000) })
+    // The next finds nothing left to delete: the last clean-up is that one, and the session is still to be told.
+    const later = new Date(NOW.getTime() + 60_000)
+    await run({ now: () => later })
     const after = await readHistory(store)
-    assert.deepEqual([after.looked, after.cleanUps.length, pruned()], [new Date(NOW.getTime() + 60_000).toISOString(), 1, 1])
+    assert.deepEqual(after.last, { at: later.toISOString() })
+    assert.deepEqual([after.untold, pruned()], [untold, 1])
+  }))
+
+test('what can be rebuilt goes after as many days as a person sets', () =>
+  setup(async ({ settings, run }) => {
+    const [old, recent] = [await session('run-20', 20), await session('run-3', 3)]
+    await settings.set(REBUILDABLE_DAYS, 30)
+    await run()
+    assert.ok(await there(join(old, 'shop/node_modules')))
+    await settings.set(REBUILDABLE_DAYS, 2)
+    await run()
+    assert.deepEqual([await there(join(old, 'shop/node_modules')), await there(join(recent, 'shop/node_modules'))], [false, false])
   }))
 
 test('a session at work, one that waits for its limit, and a folder another program uses are left as they are', () =>
@@ -88,10 +96,10 @@ test('a session at work, one that waits for its limit, and a folder another prog
     await acquireRunLock(sessionsHome(), 'run-locked', { pid: process.pid, isAlive: () => true })
     await run({ inUse: async asked => asked.includes(folders[3]!) })
     for (const folder of folders) assert.ok(await there(join(folder, 'shop/node_modules')), folder)
-    assert.deepEqual((await readHistory(store)).cleanUps, [])
+    assert.deepEqual((await readHistory(store)).untold, {})
     await releaseRunLock(sessionsHome(), 'run-locked', process.pid)
     await run()
-    assert.deepEqual((await readHistory(store)).cleanUps[0]?.sessions.map(one => one.id).sort(), ['run-locked', 'run-open'])
+    assert.deepEqual(Object.keys((await readHistory(store)).untold).sort(), ['run-locked', 'run-open'])
   }))
 
 test('a folder OpenAgent has no record of loses what can be rebuilt once no file was written in it for 14 days, and is never deleted whole', () =>
@@ -105,7 +113,7 @@ test('a folder OpenAgent has no record of loses what can be rebuilt once no file
     assert.ok(await there(join(folder, 'tmp/notes.md')))
     assert.ok(await there(join(used, 'shop/node_modules')))
     assert.deepEqual(dropped, [])
-    assert.deepEqual((await readHistory(store)).cleanUps[0]?.sessions.map(({ id, name, what }) => ({ id, name, what })), [{ id: '2026-01-02T03-04-05-006Z', name: undefined, what: 'rebuildable' }])
+    assert.deepEqual((await readHistory(store)).untold, { '2026-01-02T03-04-05-006Z': { at: NOW.toISOString(), what: 'rebuildable' } })
   }))
 
 test('whole folders stay until a person switches that on; then those of ended sessions go after as many months as they set, 3 at first', () =>
@@ -125,9 +133,8 @@ test('whole folders stay until a person switches that on; then those of ended se
     await settings.set(WHOLE_MONTHS, 1)
     await run({ now: () => new Date(NOW.getTime() + 1) })
     assert.deepEqual(dropped.sort(), ['run-40', 'run-92', 'run-94'])
-    const { cleanUps, untold } = await readHistory(store)
-    assert.deepEqual(cleanUps.map(one => one.sessions.map(({ id, what }) => `${id} ${what}`).sort()), [['run-40 whole', 'run-92 whole'], ['run-94 whole']])
-    assert.deepEqual(Object.keys(untold).sort(), ['run-40', 'run-92', 'run-94'], 'told when it goes on, though its folder is gone')
+    const { untold } = await readHistory(store)
+    assert.deepEqual(Object.entries(untold).map(([id, { what }]) => `${id} ${what}`).sort(), ['run-40 whole', 'run-92 whole', 'run-94 whole'], 'told when it goes on, though its folder is gone')
     assert.ok(await there(join(written, 'shop/node_modules')), 'what can be rebuilt is switched off')
   }))
 
@@ -150,9 +157,9 @@ test("a session's checkout of its project is cleaned as its folder is, and one f
         await run()
         assert.equal(await there(join(checkout, 'node_modules')), false)
         assert.ok(await there(join(checkout, 'README.md')))
-        const [cleanUp] = (await readHistory(store)).cleanUps
-        assert.deepEqual(cleanUp?.sessions.map(({ id, projectId, what }) => ({ id, projectId, what })), [{ id: 'run-shop', projectId: 'shop', what: 'rebuildable' }])
-        assert.deepEqual(cleanUp?.failed, [{ id: 'run-94', error: 'EACCES: not allowed' }])
+        const { last, untold } = await readHistory(store)
+        assert.deepEqual(last, { at: NOW.toISOString(), error: 'Could not clean the session run-94: EACCES: not allowed' })
+        assert.deepEqual(untold, { 'run-shop': { at: NOW.toISOString(), what: 'rebuildable' } })
       },
       [project],
       async () => {
@@ -174,7 +181,7 @@ test('what a clean-up cut short left is deleted by the next, and one asked to st
     await run({ signal: stopped.signal })
     assert.equal(await there(left), false)
     assert.ok(await there(join(folder, 'shop/node_modules')))
-    assert.deepEqual((await readHistory(store)).cleanUps, [])
+    assert.deepEqual((await readHistory(store)).untold, {})
   }))
 
 test("pnpm's store waits for a moment no session is at work: an install under way may be about to use a file of it", () =>

@@ -24,8 +24,8 @@ export function cleanNow(host: CleanHost, deps: CleanDeps = {}): Promise<void> {
 /** Clean up when the last clean-up was a day ago; else only pnpm's store, where that still waits for a moment no session works. */
 async function look(host: CleanHost, deps: CleanDeps): Promise<void> {
   const { readHistory } = await import('./history.js')
-  const { looked } = await readHistory(deps.store)
-  if (looked === undefined || Date.now() - Date.parse(looked) >= DUE_MS) return cleanNow(host, deps)
+  const { last } = await readHistory(deps.store)
+  if (last === undefined || Date.now() - Date.parse(last.at) >= DUE_MS) return cleanNow(host, deps)
   if (!isCleaning()) await (await import('./clean.js')).cleanPnpm(host, deps)
 }
 

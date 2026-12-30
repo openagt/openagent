@@ -1,16 +1,16 @@
 import { useState } from 'react'
-import { Button, Input, NO_PROJECT, SettingsRow, SettingsRowShapes, SettingsSection, Slot, ToggleRow, formatBytes, formatDateTime, inPlace, useModuleHost, usePolled, useSaved } from '@openagt/ui/module'
-import { REBUILDABLE_DAYS, WHOLE_MONTHS_LEAST, WHOLE_MONTHS_MOST } from '../src/settings.js'
-import { server, type CleanedSession, type CleanupRead, type Pressed, type ShownCleanUp } from './calls.js'
+import { Button, Input, SavedMark, SettingsRow, SettingsRowShapes, SettingsSection, Slot, ToggleRow, formatDateTime, formatRelative, useModuleHost, usePolled, useSaved } from '@openagt/ui/module'
+import { DAYS_MOST, MONTHS_MOST } from '../src/settings.js'
+import { server, type CleanUp, type CleanupRead, type Periods, type Pressed } from './calls.js'
 
-// Settings › Cleanup: what is deleted once a day to free disk space, each with its switch, after how long whole session
-// folders go, a press that cleans up now, and the last clean-ups with the sessions they deleted something of.
+// Settings › Cleanup: what is deleted once a day to save disk space, each kind a row with its switch and after how long
+// it goes, then the last clean-up and a press that cleans up now.
 
 /** How often the state is read again: often while a clean-up is under way. */
 const BUSY_MS = 1_500
 const EVERY_MS = 30_000
 
-const ABOUT = `Once a day, OpenAgent deletes what old sessions left on this computer. It leaves a folder alone while a session or another program uses it.`
+const ABOUT = "Saves disk space: once a day, OpenAgent deletes files of sessions you haven't used for a while. A folder that a session or another program is using is left alone."
 
 export function CleanupSettings() {
   const host = useModuleHost()
@@ -38,7 +38,7 @@ function Entry({ read, reload, onStarted }: { read: CleanupRead; reload: () => P
   const host = useModuleHost()
   const [error, setError] = useState<string>()
   // What was just switched, until a read made after it brings it back.
-  const [pressed, setPressed] = useState<Partial<Pick<CleanupRead, 'rebuildable' | 'whole'>>>({})
+  const [pressed, setPressed] = useState<Partial<Periods>>({})
   const act = async (press: () => Promise<Pressed>): Promise<Pressed> => {
     setError(undefined)
     const done = await press().catch((err: unknown): Pressed => ({ ok: false, error: err instanceof Error ? err.message : String(err) }))
@@ -46,34 +46,35 @@ function Entry({ read, reload, onStarted }: { read: CleanupRead; reload: () => P
     await reload().catch(() => {})
     return done
   }
-  const toggle = async (change: { rebuildable: boolean } | { whole: boolean }): Promise<Pressed> => {
+  const save = async (change: Partial<Periods>): Promise<Pressed> => {
     setPressed(change)
     const done = await act(() => server(host).save(change))
     setPressed({})
     return done
   }
-  const { rebuildable, whole } = { ...read, ...pressed }
+  const { rebuildable, rebuildableDays, whole, wholeMonths } = { ...read, ...pressed }
   const locked = read.refused !== undefined
   return (
     <div className="flex flex-col gap-6">
       <ToggleRow
         label="What can be rebuilt"
-        description={`Deletes node_modules and build folders that git ignores, once a session was not used for ${REBUILDABLE_DAYS} days. No work is lost: a session you go on with installs and builds again.`}
+        description="Deletes node_modules and build folders that git ignores. No work is lost: a session you go on with installs and builds again."
+        note={<Period of="What can be rebuilt" unit="day" most={DAYS_MOST} value={rebuildableDays} disabled={locked || !rebuildable} save={days => save({ rebuildableDays: days })} />}
         checked={rebuildable}
         disabled={locked}
-        onChange={next => toggle({ rebuildable: next })}
+        onChange={next => save({ rebuildable: next })}
       />
       <ToggleRow
         label="Whole session folders"
         description="Deletes everything in a session's folder, for good: work that was not pushed is lost. The session and its messages stay in OpenAgent."
+        note={<Period of="Whole session folders" unit="month" most={MONTHS_MOST} value={wholeMonths} disabled={locked || !whole} save={months => save({ wholeMonths: months })} />}
         checked={whole}
         disabled={locked}
-        onChange={next => toggle({ whole: next })}
+        onChange={next => save({ whole: next })}
       />
-      <WholeMonths months={read.wholeMonths} on={whole} locked={locked} save={wholeMonths => act(() => server(host).save({ wholeMonths }))} />
       <SettingsRow
         label="Last clean-up"
-        description={read.cleaning ? 'Cleaning up now…' : read.looked === undefined ? 'None yet.' : `${formatDateTime(read.looked)}${read.cleanUps[0]?.at === read.looked ? '' : ': nothing to delete'}`}
+        description={read.cleaning ? 'Cleaning up now…' : read.last === undefined ? 'None yet.' : <Last cleanUp={read.last} />}
         control={
           <Button
             variant="outline"
@@ -93,105 +94,57 @@ function Entry({ read, reload, onStarted }: { read: CleanupRead; reload: () => P
           {error ?? read.refused}
         </p>
       )}
-      {read.cleanUps.length > 0 && (
-        <ul aria-label="Clean-ups" className="flex flex-col gap-3 text-sm">
-          {read.cleanUps.map(cleanUp => (
-            <CleanUpItem key={cleanUp.at} cleanUp={cleanUp} />
-          ))}
-        </ul>
-      )}
     </div>
   )
 }
 
-/** After how many months whole session folders go: saved as the field is left, or on Enter. */
-function WholeMonths({ months, on, locked, save }: { months: number; on: boolean; locked: boolean; save: (months: number) => Promise<Pressed> }) {
+/** After how long a kind goes, in its row: "After [14] days unused". Saved as the field is left, or on Enter. */
+function Period({ of, unit, most, value, disabled, save }: { of: string; unit: 'day' | 'month'; most: number; value: number; disabled: boolean; save: (next: number) => Promise<Pressed> }) {
   const [typed, setTyped] = useState<string>()
   const { saved, confirm, reset } = useSaved()
+  const shown = typed ?? String(value)
   const keep = (): void => {
-    const next = Number(typed)
     if (typed === undefined) return
-    if (typed.trim() === '' || next === months) return setTyped(undefined)
-    void confirm(save(next)).then(() => setTyped(undefined))
+    if (typed.trim() === '' || Number(typed) === value) return setTyped(undefined)
+    void confirm(save(Number(typed))).then(() => setTyped(undefined))
   }
   return (
-    <SettingsRow
-      label="Delete whole folders after"
-      labelFor="cleanup-whole-months"
-      description="Once a session was not used for this long."
-      dimmed={!on}
-      saved={saved}
-      control={
-        <form
-          onSubmit={event => {
-            event.preventDefault()
-            keep()
-          }}
-          className="flex items-center gap-2 text-sm"
-        >
-          <Input
-            id="cleanup-whole-months"
-            type="number"
-            min={WHOLE_MONTHS_LEAST}
-            max={WHOLE_MONTHS_MOST}
-            value={typed ?? String(months)}
-            disabled={locked || !on}
-            onChange={event => {
-              reset()
-              setTyped(event.target.value)
-            }}
-            onBlur={keep}
-            className="w-24 text-right"
-          />
-          {(typed ?? String(months)) === '1' ? 'month' : 'months'}
-        </form>
-      }
-    />
+    <form
+      onSubmit={event => {
+        event.preventDefault()
+        keep()
+      }}
+      className="flex items-center gap-2"
+    >
+      After
+      <Input
+        type="number"
+        min={1}
+        max={most}
+        value={shown}
+        disabled={disabled}
+        aria-label={`${of}: after how many ${unit}s unused`}
+        onChange={event => {
+          reset()
+          setTyped(event.target.value)
+        }}
+        onBlur={keep}
+        className="w-18 max-md:h-11"
+      />
+      {`${unit}${shown === '1' ? '' : 's'} unused`}
+      {saved && <SavedMark />}
+    </form>
   )
 }
 
-const plural = (count: number): string => `${count} session${count === 1 ? '' : 's'}`
-
-/** One clean-up: when, how much it deleted, of how many sessions; pressed, which ones. */
-function CleanUpItem({ cleanUp: { at, count, bytes, sessions, failed = [] } }: { cleanUp: ShownCleanUp }) {
-  const [open, setOpen] = useState(false)
-  const said = [...(count > 0 ? [`deleted ${formatBytes(bytes)} from ${plural(count)}`] : []), ...(failed.length > 0 ? [`could not clean ${plural(failed.length)}`] : [])].join(', ')
-  const line = `${formatDateTime(at)}: ${said}`
-  if (sessions === undefined) return <li>{line}</li>
+/** When the last clean-up was, and what it could not clean: "3h ago". */
+function Last({ cleanUp: { at, error } }: { cleanUp: CleanUp }) {
   return (
-    <li>
-      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="text-left underline-offset-2 hover:underline">
-        {line}
-      </button>
-      {open && (
-        <ul className="mt-2 flex flex-col gap-1 pl-4 text-muted-foreground">
-          {[...sessions].sort((a, b) => b.bytes - a.bytes).map(session => (
-            <li key={session.id} className="flex justify-between gap-4">
-              <SessionName session={session} />
-              <span className="shrink-0">
-                {session.what === 'whole' ? 'whole folder, ' : ''}
-                {formatBytes(session.bytes)}
-              </span>
-            </li>
-          ))}
-          {failed.map(({ id, error }) => (
-            <li key={id} className="text-danger">
-              {id}: {error}
-            </li>
-          ))}
-        </ul>
-      )}
-    </li>
-  )
-}
-
-/** A session by its name, which opens its page; its folder's name alone where OpenAgent has no record of it. */
-function SessionName({ session: { id, projectId = NO_PROJECT, name } }: { session: CleanedSession }) {
-  const host = useModuleHost()
-  if (name === undefined) return <span className="min-w-0 truncate">{id}</span>
-  return (
-    <a href={host.agentHref(projectId, id)} onClick={inPlace(() => host.openAgent(projectId, id))} className="min-w-0 truncate underline-offset-2 hover:underline">
-      {name}
-    </a>
+    <>
+      <time dateTime={at} title={formatDateTime(at)} className="inline-block first-letter:uppercase">
+        {formatRelative(at)}
+      </time>
+      {error !== undefined && <span className="mt-0.5 block wrap-anywhere text-danger">{error}</span>}
+    </>
   )
 }
