@@ -37,7 +37,8 @@ type KeptCard = Pick<OverviewCard, 'id' | 'label' | 'order' | 'width' | 'minWidt
  * its package: with one project picked, the views of the packages that project does not have are
  * not, and before the projects are first read none is. A view of this computer's package is
  * always listed, and on the Overview of every project (`all`), so is a view of every project
- * (`everyProject`), given every project. Each is known by its package and its own id.
+ * (`showProjectsWithPluginOff`), given every project; one that is only there (`showOnlyWhenNoProjectSelected`) is on no other.
+ * Each is known by its package and its own id.
  */
 export function useModuleCards(projects: ProjectSummary[], all = false): OverviewCard[] {
   const { views, loaded } = useMountedModules()
@@ -47,10 +48,11 @@ export function useModuleCards(projects: ProjectSummary[], all = false): Overvie
   const cards = views['overview.card'].flatMap((view): OverviewCard[] => {
     // A notice stands under the card of what needs the person, and is none of the layout's.
     if (view.notice) return []
+    if (view.showOnlyWhenNoProjectSelected && !all) return []
     const View = view.View
     // A view of this computer's is about the computer: it is on every Overview, given every project shown.
     // So is a view of every project on the Overview of all: what it counts is each one's, whether its package is on there or not.
-    const having = view.computer || (all && view.everyProject) ? projectsHaving(projects.map(project => project.id), projects, label) : projectsHaving(view.projects, projects, label)
+    const having = view.computer || (all && view.showProjectsWithPluginOff) ? projectsHaving(projects.map(project => project.id), projects, label) : projectsHaving(view.projects, projects, label)
     if (having.length === 0 && !view.computer) return []
     const needsYou = !needsYouTaken && view.needsYou === true
     if (needsYou) needsYouTaken = true

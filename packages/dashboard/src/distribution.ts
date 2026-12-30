@@ -70,6 +70,9 @@ const DISTRIBUTION: DashboardDistribution = [
   // cleanup, a plugin that starts on, kept per computer: once a day it deletes what old sessions installed
   // and built, and, once a person switches that on, their whole folders.
   { package: '@openagt/cleanup', on: true },
+  // computer-resources, a plugin that starts on, kept per computer: how much of this computer its agents use, and
+  // whether it is powerful enough for them, on the Overview and on a page.
+  { package: '@openagt/computer-resources', on: true },
   // The plugins kept per project: ask and logs start on, the others once a person switches them on, in every project or in one.
   { package: '@openagt/ask', on: true },
   // logs: the sidebar's list of sessions and the Logs page, and the agents' look back at earlier runs.
