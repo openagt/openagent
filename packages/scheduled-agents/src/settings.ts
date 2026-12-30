@@ -1,14 +1,15 @@
 import { Refused, UsageError } from '@openagt/command'
-import { AGENTS, AGENT_LABELS, AGENT_SKILLS_DIR, DEFAULT_PUBLISH, MAX_AGENTS, isAgent, isAgents } from './names.js'
+import { AGENTS, AGENT_LABELS, AGENT_SKILLS_DIR, DEFAULT_PUBLISH, MAX_AGENTS, isAgent, isAgents, type AgentName } from './names.js'
 import { parseInterval, parseTimeOfDay, takesTimeOfDay } from './pace.js'
 import { ableAgents, homeAgent, type ScheduledCommand } from './schedule.js'
-import { agentAccounts } from './scheduler.js'
 import { PUBLISH_PICKS, agentInForce, modelInForce, withAgent, withModel, withPacePicked, withPick, type PublishPick, type State } from './state.js'
 
 /** The command a setting is for: its name, and the command as its skill schedules it, refused where none does. */
 export interface Target {
   name: string
   scheduled: () => Promise<ScheduledCommand>
+  /** The names of a coding agent's accounts on this computer, as its runs take them. */
+  accounts: (agent: AgentName) => Promise<string[]>
 }
 
 /**
@@ -74,13 +75,14 @@ export const SETTINGS = {
     }
   },
 
-  async account({ name, scheduled }, to) {
+  async account({ name, scheduled, accounts }, to) {
     if (to === 'skill') return s => withPick(s, 'accounts', name, undefined)
     const command = await scheduled()
+    const named = Object.fromEntries(await Promise.all(AGENTS.map(async agent => [agent, await accounts(agent)] as const)))
     return s => {
       // An account is one agent's: the pick is kept with the agent the command runs on here, and holds only while it does.
       const agent = agentInForce(s, command)
-      const names = agentAccounts(agent).map(account => account.name)
+      const names = named[agent]!
       if (!names.includes(to)) throw new Refused({ ok: false, reason: 'no-account', command: name, agent, account: to }, `${AGENT_LABELS[agent]} has no account named ${to} on this computer: ${names.join(', ')}`)
       return withPick(s, 'accounts', name, { agent, account: to })
     }

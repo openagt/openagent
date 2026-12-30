@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { configFile, writePrivate, type AgentAccount, type DriverRateWindow } from '@openagt/agent-driver'
+import { configFile, writePrivate, type AgentAccount, type AgentLogins, type DriverRateWindow } from '@openagt/agent-driver'
 import { inTurnFor, ownsIt, whoseIs, type TeamCaller } from '@openagt/team'
 
 // The accounts an agent's runs may use, when a person has more than one: their own login, which the
@@ -127,6 +127,40 @@ export function isLimited(account: AgentAccount, now: number): boolean {
 export function withLogin(accounts: AgentAccount[], ownThere: boolean, addedThere: (account: AgentAccount) => boolean = () => true): AgentAccount[] {
   const there = accounts.filter(a => (a.login === undefined ? ownThere : addedThere(a)))
   return there.length > 0 ? there : accounts
+}
+
+/** Whether an account of a list has its login here: the person's own where the agent has it, an added one whose login is not gone. */
+export interface LoginsThere {
+  ownThere: boolean
+  addedThere: (account: AgentAccount) => boolean
+}
+
+/** Whether the accounts of `logins`' list have their login in `env`. */
+export function loginsThere(logins: Pick<AgentLogins, 'ownLoginThere' | 'addedLoginThere'>, env: NodeJS.ProcessEnv): LoginsThere {
+  return { ownThere: logins.ownLoginThere(env), addedThere: account => logins.addedLoginThere?.(account, env) !== false }
+}
+
+/**
+ * The one account of an agent's, with several accounts per agent switched off (`SEVERAL_ACCOUNTS`):
+ * the person's own login where the agent has it, else the first added one signed in (the one Connect
+ * signed in), else the first added one, to sign in to again, else the person's own all the same: a
+ * run on it says what is wrong.
+ */
+export function oneAccount(accounts: AgentAccount[], { ownThere, addedThere }: LoginsThere): AgentAccount[] {
+  const own = accounts.find(a => a.login === undefined)
+  const added = accounts.filter(a => a.login !== undefined)
+  const one = (ownThere ? own : undefined) ?? added.find(addedThere) ?? added[0] ?? own
+  return one ? [one] : []
+}
+
+/**
+ * The accounts of a list a session may take, in the order it tries them: for `caller`, on a machine
+ * shared by a team, theirs and the shared ones ({@link accountsFor}); unless several accounts per
+ * agent are switched on, the one it runs on ({@link oneAccount}).
+ */
+export function takenAccounts(accounts: AgentAccount[], several: boolean, caller: TeamCaller | undefined, there: LoginsThere): AgentAccount[] {
+  const theirs = accountsFor(accounts, caller)
+  return several ? theirs : oneAccount(theirs, there)
 }
 
 /** The accounts a project's runs may use, by name, in the file's order; all of them when it names none, or none that is still there. */

@@ -1,7 +1,8 @@
 import { codingAgents } from '../agents.js'
 import type { AgentLogins } from '@openagt/agent-driver'
-import type { PackagePlugins } from '@openagt/plugins'
+import type { PackagePlugins, Plugins } from '@openagt/plugins'
 import { accountsPath } from './accounts.js'
+import { SEVERAL_ACCOUNTS } from './several.js'
 import { addingPath, startAddingProcess } from './adding.js'
 
 // Everything adding, removing and reading the accounts reach for beyond the list itself, in one
@@ -15,6 +16,8 @@ export interface LoginWiring {
   logins: () => Promise<readonly AgentLogins[]>
   /** Where a list's accounts are. */
   path: (list: string) => string
+  /** Whether several accounts per agent are switched on (`SEVERAL_ACCOUNTS`): else each agent has its one account. */
+  several: () => Promise<boolean>
   now: () => number
   /** The environment the agents' own logins are read in. */
   env: NodeJS.ProcessEnv
@@ -39,11 +42,12 @@ async function agentLogins(plugins: PackagePlugins): Promise<AgentLogins[]> {
   return logins
 }
 
-/** The logins of the user `env` is, on the coding agents of `plugins`. */
-export function loginWiring(plugins: PackagePlugins, env: NodeJS.ProcessEnv = process.env): LoginWiring {
+/** The logins of the user `env` is, on the coding agents of `plugins`, as their settings have them. */
+export function loginWiring(plugins: PackagePlugins & Pick<Plugins, 'settings'>, env: NodeJS.ProcessEnv = process.env): LoginWiring {
   return {
     logins: () => agentLogins(plugins),
     path: list => accountsPath(list, env),
+    several: () => plugins.settings.get(SEVERAL_ACCOUNTS),
     now: Date.now,
     env,
     headless: () => process.platform === 'linux' && !env['DISPLAY'] && !env['WAYLAND_DISPLAY'],

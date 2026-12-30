@@ -8,6 +8,7 @@ import { projectSessions, sessionsOf } from '../engine/sessions-of.js'
 import { metaOf, type AgentMeta } from '../rows/row.js'
 import { sessionRow } from '../rows/rows.js'
 import { NAME_RUNS } from '../name-runs.js'
+import { SEVERAL_ACCOUNTS } from '../accounts/several.js'
 import { defaultFirst } from '../profile-agent.js'
 import { codingAgents } from '../agents.js'
 import { modelsAccountOf, modelsOf, type AgentModels, type ModelsAccount } from '../models.js'
@@ -72,10 +73,11 @@ export interface AgentOffered {
  * account a session takes first, and that account (#2523): for `driver`, the one picked for the
  * session, `account`; on a machine shared by a team, one of the caller's.
  */
-export const agents = read(async (host: RpcComputerHost, input: { driver?: string; account?: string }): Promise<AgentOffered[]> =>
-  Promise.all(
+export const agents = read(async (host: RpcComputerHost, input: { driver?: string; account?: string }): Promise<AgentOffered[]> => {
+  const several = await host.settings.get(SEVERAL_ACCOUNTS)
+  return Promise.all(
     (await codingAgents(host.plugins)).map(async agent => {
-      const on = { ...(host.caller ? { caller: host.caller } : {}), ...(agent.id === input?.driver && typeof input.account === 'string' ? { account: input.account } : {}) }
+      const on = { several, ...(host.caller ? { caller: host.caller } : {}), ...(agent.id === input?.driver && typeof input.account === 'string' ? { account: input.account } : {}) }
       const [models, account] = await Promise.all([modelsOf(agent, on), agent.accounts ? modelsAccountOf(agent.accounts, on) : undefined])
       return {
         id: agent.id,
@@ -87,8 +89,8 @@ export const agents = read(async (host: RpcComputerHost, input: { driver?: strin
         ...(account ? { account } : {}),
       }
     }),
-  ),
-)
+  )
+})
 
 /**
  * What each coding agent runs where nothing is picked, by its id, in the project `projectId` or in
@@ -107,6 +109,15 @@ export const naming = read((host: RpcComputerHost, _input: object): Promise<bool
 /** Name each run started on this computer, or not: `setNaming`. */
 export const setNaming = act(async (host: RpcComputerHost, input: { on: boolean }): Promise<boolean> => {
   await host.settings.set(NAME_RUNS, input.on === true)
+  return input.on === true
+})
+
+/** Whether a coding agent has several accounts on this computer: `severalAccounts`. */
+export const severalAccounts = read((host: RpcComputerHost, _input: object): Promise<boolean> => host.settings.get(SEVERAL_ACCOUNTS))
+
+/** Let a coding agent have several accounts on this computer, or one: `setSeveralAccounts`. */
+export const setSeveralAccounts = act(async (host: RpcComputerHost, input: { on: boolean }): Promise<boolean> => {
+  await host.settings.set(SEVERAL_ACCOUNTS, input.on === true)
   return input.on === true
 })
 
@@ -131,7 +142,7 @@ function envFor(host: RpcComputerHost): NodeJS.ProcessEnv {
 
 /** The logins as the caller has them: on a machine shared by a team, theirs and the shared ones. */
 function wiringFor(host: RpcComputerHost) {
-  return loginWiring(host.plugins, envFor(host))
+  return loginWiring({ ...host.plugins, settings: host.settings }, envFor(host))
 }
 
 /** The commands of `account-rotation` that a press on the accounts card runs. */
@@ -146,7 +157,7 @@ export const changeAccounts = act(async (host: RpcComputerHost, input: { args: s
 })
 
 /** How adding stands for each list, where to sign in and why the last one did not go through: `adding`. */
-export const adding = read((host: RpcComputerHost, _input: object) => addingAll(loginWiring(host.plugins)))
+export const adding = read((host: RpcComputerHost, _input: object) => addingAll(loginWiring({ ...host.plugins, settings: host.settings })))
 
 /** Whether each coding agent can run here, and what a press does about what is missing: `states`. */
 export const states = read((host: RpcComputerHost, _input: object): Promise<AgentState[]> => agentStates(host.plugins))
@@ -262,7 +273,7 @@ export const files = read(async (host: RpcHost, input: { agentId?: string }): Pr
 /** Whether the run `agentId` of the project was stopped by its coding agent's usage limit, when the limit resets, and the account with room now: `limitStop`. */
 export const limitStop = read(async (host: RpcHost, input: { agentId: string }): Promise<LimitStop | null> => {
   if (typeof input?.agentId !== 'string' || !isRunId(input.agentId)) return null
-  return (await limitStopOf(host.plugins, host.root, input.agentId, host.caller ? { caller: host.caller } : {})) ?? null
+  return (await limitStopOf(host.plugins, host.root, input.agentId, { several: await host.settings.get(SEVERAL_ACCOUNTS), ...(host.caller ? { caller: host.caller } : {}) })) ?? null
 })
 
 /** Have a run its usage limit stopped go on from where it stopped, once there is room: `goOn`. */

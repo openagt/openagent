@@ -3,7 +3,7 @@ import { closeSync, mkdirSync, openSync } from 'node:fs'
 import { hostname } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { accountsFor, accountsPath, preferredFirst, readAccounts, copyHome, findCopiedRun, findRun, codingAgents, gitHostEnv, defaultsFor, lockHolder, machineBooted, readAccountUsage, readyToRun, runIdFrom, spawnResume, spawnRun, startsOn, sweep, withdrawMarker, writeMarker } from '@openagt/sessions'
+import { accountsPath, loginsThere, preferredFirst, readAccounts, takenAccounts, SEVERAL_ACCOUNTS, copyHome, findCopiedRun, findRun, codingAgents, gitHostEnv, defaultsFor, lockHolder, machineBooted, readAccountUsage, readyToRun, runIdFrom, spawnResume, spawnRun, startsOn, sweep, withdrawMarker, writeMarker } from '@openagt/sessions'
 import { isPidAlive, type AgentAccount } from '@openagt/agent-driver'
 import { callerEnv, guestOf, ownersOf, readTeam, teammateOf, teamPath, withRoleNow, type TeamCaller } from '@openagt/team'
 import { originUrl, remoteHostOf, nodeGitRunner, type GitRunner } from '@openagt/git'
@@ -94,9 +94,17 @@ export async function runHome(repo: string, id: string): Promise<string> {
   return copied !== undefined ? copyHome(copied) : sessionsHome()
 }
 
-/** A coding agent's accounts on this computer, in the order its runs try them: `first`, the one their person's Default profile starts on, then the others, the person's own login among them. A run for `caller`, a teammate, takes theirs and the shared ones. */
-export function agentAccounts(agent: AgentName, caller?: TeamCaller, first?: string): AgentAccount[] {
-  return preferredFirst(accountsFor(readAccounts(accountsPath(agent === 'codex' ? 'codex' : 'claude')), caller), first)
+/**
+ * A coding agent's accounts on this computer, in the order its runs try them: `first`, the one their
+ * person's Default profile starts on, then the others, the person's own login among them. A run for
+ * `caller`, a teammate, takes theirs and the shared ones. With several accounts per agent switched
+ * off, the agent's one, as its runs have it.
+ */
+export async function agentAccounts({ plugins, settings }: Handed, agent: AgentName, caller?: TeamCaller, first?: string): Promise<AgentAccount[]> {
+  const logins = (await codingAgents(plugins)).find(one => one.id === agent)?.accounts
+  const accounts = readAccounts(accountsPath(agent === 'codex' ? 'codex' : 'claude'))
+  const several = (await settings?.get(SEVERAL_ACCOUNTS)) ?? false
+  return preferredFirst(takenAccounts(accounts, several, caller, logins ? loginsThere(logins, process.env) : { ownThere: true, addedThere: () => true }), first)
 }
 
 /** What the Default profile of the person whose OpenAgent started this scheduler gives a run on `agent`, or the teammate's a run is for: nothing outside OpenAgent, where there are no settings. */
@@ -132,7 +140,7 @@ function projectDeps(repo: string, state: State, schedule: Schedule, checkMs: nu
     busy: async id => (await lockHolder(await runHome(repo, id), id, isPidAlive)) !== undefined,
     ready: agent => readyToRun(plugins, repo, agent),
     // All of the person's accounts on the agent; a teammate's and the shared ones for a run that is theirs.
-    accounts: async (agent, caller) => agentAccounts(agent, caller, (await defaultsOf(settings, agent, caller)).account),
+    accounts: async (agent, caller) => agentAccounts(wiring, agent, caller, (await defaultsOf(settings, agent, caller)).account),
     usage: (agent, account) => readAccountUsage(plugins, agent, account),
     // Where the plugins that limit unattended work let a run go, the usage limit's among them.
     limit: async args => (settings !== undefined ? automationRoom(plugins, settings, { ...args, dir: repo }) : {}),
@@ -357,7 +365,7 @@ export async function schedulerStatus(repo: string, { plugins, settings }: Hande
       ...(ref !== undefined && shared(command) ? await sharedInGit(repo, command.name, ref, git) : {}),
     })),
   )
-  const codingAccounts = Object.fromEntries(AGENTS.map(agent => [agent, agentAccounts(agent).map(account => account.name)])) as Record<AgentName, string[]>
+  const codingAccounts = Object.fromEntries(await Promise.all(AGENTS.map(async agent => [agent, (await agentAccounts({ plugins, settings }, agent)).map(account => account.name)]))) as Record<AgentName, string[]>
   return { ...state, running: state.pid !== undefined && isPidAlive(state.pid), schedule: commands, unreadable: schedule.unreadable, codingAccounts }
 }
 

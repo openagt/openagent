@@ -1,4 +1,4 @@
-import { accountsFor, accountsPath, freesIn, markLimited, noteWindows, pickAccount, preferredFirst, readAccounts, usableAccounts, withLogin } from './accounts.js'
+import { accountsPath, freesIn, markLimited, noteWindows, pickAccount, preferredFirst, readAccounts, takenAccounts, usableAccounts, withLogin, type LoginsThere } from './accounts.js'
 import { firstFree, stillLimited } from './recheck.js'
 import type { TeamCaller } from '@openagt/team'
 import { switchedAccountPrompt, switchedNotice } from '../log/go-on.js'
@@ -7,12 +7,15 @@ import type { AccountRotation, AccountTurn, AgentAccount, AgentLogins, DriverTur
 // The rotation a driver is handed (`AccountRotation`): a turn runs on the first
 // free account of the list, and one its account's limit stops, or its agent refuses the account,
 // goes on, the same conversation, with the next free one. The list and its order are
-// `accounts.ts`'s; what a session may use of it is its caller's (`AccountsOption`).
+// `accounts.ts`'s; what a session may use of it is its caller's (`AccountsOption`): with several
+// accounts per agent switched off, the agent's one account, which nothing makes it leave.
 
 /** Which accounts file a session runs on, and the account it starts on when that one is free. */
 export interface AccountsOption {
   /** The file. Default the list's own {@link accountsPath} in the session's environment. */
   path?: string
+  /** Whether several accounts per agent are switched on (`SEVERAL_ACCOUNTS`): else the session runs on the agent's one account, which no limit makes it leave, and the picks below say nothing. */
+  several?: boolean
   /** The account to start on, by name: the session's, its profile's or a scheduler's pick. Else the first free one. */
   prefer?: string
   /** The accounts this session may use, by name, in the file's order: a project's own few. All of them when unsaid, or when none of these is there any more. */
@@ -23,6 +26,12 @@ export interface AccountsOption {
   now?: () => number
   /** Whether the agent has a login of the person's own here. Default what it keeps in the session's environment ({@link AgentLogins.ownLoginThere}). */
   ownLoginThere?: (env: NodeJS.ProcessEnv) => boolean
+}
+
+/** The accounts of the file the session may use, in the order it tries them, as `option` says: those with a login here, where one has. */
+function usableOf(all: AgentAccount[], option: AccountsOption, there: LoginsThere): AgentAccount[] {
+  const taken = takenAccounts(all, option.several === true, option.caller, there)
+  return option.several ? withLogin(usableAccounts(taken, option.only), there.ownThere, there.addedThere) : taken
 }
 
 /** Every account the session may use is at its limit: the turn cannot go on. */
@@ -78,7 +87,7 @@ export function pickPassedOver(picked: string, on: string, agent: string, usable
  */
 export async function turnOnAccounts(on: TurnOnAccounts): Promise<DriverTurn> {
   const now = on.option.now ?? Date.now
-  const usable = (all: AgentAccount[]): AgentAccount[] => withLogin(usableAccounts(accountsFor(all, on.option.caller), on.option.only), on.ownThere ?? true, on.addedThere)
+  const usable = (all: AgentAccount[]): AgentAccount[] => usableOf(all, on.option, { ownThere: on.ownThere ?? true, addedThere: on.addedThere ?? (() => true) })
   const ended = (result: AccountTurn): DriverTurn => {
     if (result.turn === undefined) throw result.failure
     return result.turn
@@ -132,11 +141,10 @@ export async function turnOnAccounts(on: TurnOnAccounts): Promise<DriverTurn> {
 /** The accounts of an agent's list, as its driver is handed them: what its sessions run on. */
 export function accountRotation(logins: Pick<AgentLogins, 'list' | 'service' | 'ownLoginThere' | 'addedLoginThere' | 'usage'>, option: AccountsOption = {}): AccountRotation {
   const path = (env: NodeJS.ProcessEnv): string => option.path ?? accountsPath(logins.list, env)
-  const ownThere = (env: NodeJS.ProcessEnv): boolean => (option.ownLoginThere ?? logins.ownLoginThere)(env)
-  const addedThere = (env: NodeJS.ProcessEnv) => (account: AgentAccount): boolean => logins.addedLoginThere?.(account, env) !== false
+  const there = (env: NodeJS.ProcessEnv): LoginsThere => ({ ownThere: (option.ownLoginThere ?? logins.ownLoginThere)(env), addedThere: account => logins.addedLoginThere?.(account, env) !== false })
   return {
     // The one a session starts on, among the ones it may take: its person's and the shared ones, of the ones its profile names.
-    first: env => pickAccount(withLogin(usableAccounts(accountsFor(readAccounts(path(env)), option.caller), option.only), ownThere(env), addedThere(env)), (option.now ?? Date.now)(), option.prefer),
-    turn: (env, on) => turnOnAccounts({ ...on, option, path: path(env), agent: logins.service, ownThere: ownThere(env), addedThere: addedThere(env), stillLimited: account => stillLimited(account, logins, env, (option.now ?? Date.now)(), path(env)) }),
+    first: env => pickAccount(usableOf(readAccounts(path(env)), option, there(env)), (option.now ?? Date.now)(), option.prefer),
+    turn: (env, on) => turnOnAccounts({ ...on, option, path: path(env), agent: logins.service, ...there(env), stillLimited: account => stillLimited(account, logins, env, (option.now ?? Date.now)(), path(env)) }),
   }
 }

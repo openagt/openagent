@@ -35,7 +35,7 @@ export default defineUiModule({
       { place: 'overview.card', id: 'accounts', label: 'Coding agent accounts', order: CARD_ORDER.DAILY, width: '1/2', minWidth: '1/4', View: OverviewAccounts },
       { place: 'settings.section', id: AGENT_SETTINGS, title: 'Coding agent', icon: Bot, order: 40, View: AgentSettings },
       { place: 'settings.section', in: 'updates', id: 'agents', title: 'Coding agents', upToDate: agentsUpToDate, View: AgentUpdates },
-      { place: 'settings.section', in: 'accounts', id: 'accounts', title: 'Coding agent accounts', order: 40, View: () => <AccountsCard /> },
+      { place: 'settings.section', in: 'accounts', id: 'accounts', title: 'Coding agent accounts', order: 40, View: () => <AccountsCard inSettings /> },
     ],
     'ui.action': [installFix, connectFix],
     'ui.sessions': {

@@ -4,7 +4,8 @@ import { test } from 'node:test'
 import { mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { addAccount, accountsPath, hasAddedAccount, freesIn, markLimited, OWN_NAME, pickAccount, readAccounts, removeAccount, renameAccount, shownAccounts } from './accounts.js'
+import type { AgentAccount } from '@openagt/agent-driver'
+import { addAccount, accountsPath, hasAddedAccount, freesIn, markLimited, oneAccount, OWN_NAME, pickAccount, readAccounts, removeAccount, renameAccount, shownAccounts } from './accounts.js'
 import { accountRotation } from './rotation.js'
 import { testLogins } from './test-logins.js'
 
@@ -94,14 +95,53 @@ test('a rotation reads the list of the environment it is asked in, or the file i
     const codex = testLogins('codex', { ownLoginThere: given => given['OWN'] !== undefined })
     addAccount('Dani', 'x', accountsPath('codex', env))
     addAccount('Rom', 'y', accountsPath('codex', env))
-    assert.equal(accountRotation(codex).first(env)?.name, 'This computer')
-    assert.equal(accountRotation(claude).first(env)?.name, 'This computer')
-    assert.equal(accountRotation(codex, { prefer: 'Rom' }).first(env)?.name, 'Rom')
-    assert.equal(accountRotation(claude, { path: accountsPath('codex', env), prefer: 'Rom' }).first({})?.name, 'Rom')
-    assert.equal(accountRotation(codex).first({ XDG_CONFIG_HOME: dir })?.name, 'Dani', 'no login of the own here: the first added one')
+    assert.equal(accountRotation(codex, { several: true }).first(env)?.name, 'This computer')
+    assert.equal(accountRotation(claude, { several: true }).first(env)?.name, 'This computer')
+    assert.equal(accountRotation(codex, { several: true, prefer: 'Rom' }).first(env)?.name, 'Rom')
+    assert.equal(accountRotation(claude, { several: true, path: accountsPath('codex', env), prefer: 'Rom' }).first({})?.name, 'Rom')
+    assert.equal(accountRotation(codex, { several: true }).first({ XDG_CONFIG_HOME: dir })?.name, 'Dani', 'no login of the own here: the first added one')
     markLimited('This computer', NOW + HOUR, NOW, accountsPath('codex', env))
-    assert.equal(accountRotation(codex, { now: () => NOW }).first(env)?.name, 'Dani')
-    assert.equal(accountRotation(claude, { path: accountsPath('codex', env), now: () => NOW, ownLoginThere: () => false }).first(env)?.name, 'Dani')
+    assert.equal(accountRotation(codex, { several: true, now: () => NOW }).first(env)?.name, 'Dani')
+    assert.equal(accountRotation(claude, { several: true, path: accountsPath('codex', env), now: () => NOW, ownLoginThere: () => false }).first(env)?.name, 'Dani')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test("one account per agent is the person's own login where the agent has it, else the first added one signed in, else the first added one, to sign in to again", () => {
+  const own: AgentAccount = { name: OWN_NAME }
+  const dani: AgentAccount = { name: 'Dani', login: 'x' }
+  const rom: AgentAccount = { name: 'Rom', login: 'y' }
+  const signedIn = (...names: string[]) => (account: AgentAccount): boolean => names.includes(account.name)
+  assert.deepEqual(oneAccount([own, dani, rom], { ownThere: true, addedThere: signedIn('Dani', 'Rom') }), [own])
+  assert.deepEqual(oneAccount([own, dani, rom], { ownThere: false, addedThere: signedIn('Rom') }), [rom], 'the one Connect signed in')
+  assert.deepEqual(oneAccount([own, dani, rom], { ownThere: false, addedThere: signedIn() }), [dani])
+  assert.deepEqual(oneAccount([own], { ownThere: false, addedThere: signedIn() }), [own], 'no login at all: a run on it says what is wrong')
+  assert.deepEqual(oneAccount([rom], { ownThere: true, addedThere: signedIn('Rom') }), [rom], "a teammate's, of the accounts that are theirs")
+})
+
+test('with one account per agent, a session runs on it whatever it was told to take first, and a limit makes it leave for no other', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'accounts-one-'))
+  try {
+    const env = { XDG_CONFIG_HOME: dir, OWN: 'own' }
+    const codex = testLogins('codex', { ownLoginThere: given => given['OWN'] !== undefined })
+    addAccount('Dani', 'x', accountsPath('codex', env))
+    addAccount('Rom', 'y', accountsPath('codex', env))
+    assert.equal(accountRotation(codex, { prefer: 'Rom', only: ['Rom'] }).first(env)?.name, OWN_NAME, "a pick, or a profile's few, says nothing")
+    assert.equal(accountRotation(codex, { prefer: 'Rom' }).first({ XDG_CONFIG_HOME: dir })?.name, 'Dani', 'no login of the own here: the first added one')
+    const ran: string[] = []
+    const limit = new Error("You've hit your limit")
+    const turn = accountRotation(codex, { now: () => NOW }).turn(env, {
+      current: {},
+      text: 'go',
+      opts: {},
+      emit: () => {},
+      stopped: () => false,
+      continueFrom: () => {},
+      run: async account => (ran.push(account.name), { limited: true, resetsAt: NOW + HOUR, failure: limit }),
+    })
+    await assert.rejects(turn, error => error === limit)
+    assert.deepEqual(ran, [OWN_NAME])
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

@@ -77,8 +77,9 @@ test("a recorded run its limit stopped is read from its record's diary; another 
     const long: AnyDiaryLine[] = Array.from({ length: 4_000 }, (_, n) => ({ kind: 'output', id: `t${n}`, text: 'x'.repeat(200) }))
     await writeRun(root, { ...card, status: 'failed' }, [...long, ...stopped])
     const plugins = fakePlugins<SessionPlugin>({ sessions: { agents: [{ ...testAgent('claude-code'), accounts: { ...testLogins('claude'), service: 'Claude' } }] } })
-    const deps = { now: () => RESETS - 60_000, env: accounts.env }
+    const deps = { several: true, now: () => RESETS - 60_000, env: accounts.env }
     assert.deepEqual(await limitStopOf(plugins, root, ID, deps), { window: 'five_hour', resetsAt: RESETS, agent: 'Claude', roomOn: 'Work' })
+    assert.deepEqual(await limitStopOf(plugins, root, ID, { ...deps, several: false }), { window: 'five_hour', resetsAt: RESETS, agent: 'Claude' }, 'one account per agent: no other to go on on')
 
     const other = '2026-12-03T02-40-00-000Z'
     await writeRun(root, { ...card, id: other, status: 'failed' }, [{ kind: 'start', prompt: 'x' }, { kind: 'ended', status: 'failed', detail: 'claude-code exited (1)' }])

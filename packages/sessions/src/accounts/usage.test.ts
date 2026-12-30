@@ -10,9 +10,8 @@ import { testAgent } from '../engine/run-test-support.js'
 import type { SessionPlugin } from '../plugin.js'
 import { accountsPath, addAccount, markLimited, noteWindows, readAccounts } from './accounts.js'
 import { runCli } from './cli.js'
-import { testLogins } from './test-logins.js'
+import { severalWiring, testLogins } from './test-logins.js'
 import { readAccountUsage, readUsage } from './usage.js'
-import { loginWiring } from './wiring.js'
 
 // How full each account is: what its agent reads now (`RunAgent.accounts`, tested in each adapter),
 // else what its last run saw.
@@ -32,8 +31,13 @@ async function inDir(body: (env: NodeJS.ProcessEnv) => Promise<void>): Promise<v
 type Said = Record<string, { name: string; windows: { window: string; percentUsed: number; resetsAt?: number }[]; at?: number }[]>
 
 async function usage(env: NodeJS.ProcessEnv, ...logins: AgentLogins[]): Promise<Said> {
+  return usageOf(env, true, ...logins)
+}
+
+/** `usage`, with several accounts per agent switched on or off. */
+async function usageOf(env: NodeJS.ProcessEnv, several: boolean, ...logins: AgentLogins[]): Promise<Said> {
   const out: string[] = []
-  const code = await runCli(['usage'], { stdout: line => out.push(line), stderr: () => {}, env, wiring: { ...loginWiring(fakePlugins(), env), now: () => NOW, logins: () => Promise.resolve(logins) } })
+  const code = await runCli(['usage'], { stdout: line => out.push(line), stderr: () => {}, env, wiring: { ...severalWiring(env), several: () => Promise.resolve(several), now: () => NOW, logins: () => Promise.resolve(logins) } })
   assert.equal(code, 0)
   return JSON.parse(out[0]!) as Said
 }
@@ -55,6 +59,10 @@ test("each list's accounts in the order runs try them, as their agent reads them
       { name: 'This computer', windows: [] },
       { name: 'Dani', windows: [{ window: 'five_hour', percentUsed: 2 }, { window: 'seven_day', percentUsed: 12 }] },
     ])
+    // One account per agent: the one its sessions run on, and no other is asked.
+    asked.length = 0
+    assert.deepEqual((await usageOf(env, false, testLogins('claude'), codex))['codex'], [{ name: 'This computer', windows: [] }])
+    assert.deepEqual(asked, ['This computer'])
   }))
 
 test("an account its agent cannot read now says what its last run saw, as of then, a window gone past its reset empty again; its login is never said", () =>
@@ -110,7 +118,7 @@ test('checked again by hand, an account a limit keeps out is read anew, no readi
     markLimited('Dani', NOW + 3 * HOUR, NOW - HOUR, path)
     const asked: [string, number | undefined][] = []
     const claude = testLogins('claude', { usage: (account, _env, since) => (asked.push([account.name, since]), Promise.resolve(undefined)) })
-    await readUsage({ ...loginWiring(fakePlugins(), env), now: () => NOW, logins: () => Promise.resolve([claude]) }, true)
+    await readUsage({ ...severalWiring(env), now: () => NOW, logins: () => Promise.resolve([claude]) }, true)
     assert.deepEqual(asked, [
       ['This computer', undefined],
       ['Dani', NOW],

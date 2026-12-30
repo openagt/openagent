@@ -1,6 +1,7 @@
 import { attachments, isPidAlive, type Driver, type DriverReadiness, type PersonalSetup, type RunAgent } from '@openagt/agent-driver'
 import { accountRotation } from '../accounts/rotation.js'
 import { accountsPath, hasAddedAccount, readAccounts } from '../accounts/accounts.js'
+import { SEVERAL_ACCOUNTS } from '../accounts/several.js'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { closeSync, existsSync, mkdirSync, openSync, statSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
@@ -347,6 +348,8 @@ export async function runProject(repo: string, opts: ProjectRun, { plugins }: Pi
   const profile = await runProfile(rest.profile, plugins.settings, log)
   const accounts = accountsOn(profile, agent)
   const first = accountOn(profile, agent)
+  const several = await plugins.settings.get(SEVERAL_ACCOUNTS)
+  const on: DriverAccounts = { several, ...(accounts ? { only: accounts } : {}), ...(caller ? { caller } : {}), ...(first !== undefined ? { first } : {}) }
   // Kept on the run's mark from here on, as the session's own picks are: a profile changed since changes neither on a resume.
   const context = rest.context ?? profile.options['agent-driver']?.context
   const repos = picked ?? reposOn(profile, repo)
@@ -354,7 +357,7 @@ export async function runProject(repo: string, opts: ProjectRun, { plugins }: Pi
   const marked = given !== undefined && mark !== true
   // The name is asked for first of all: the run's account at the git host is read by its first
   // step, which takes a second or more, and is nothing the small model naming the run needs.
-  const naming = namedAtStart({ ...rest, marked }) ? askName(driverFor(agent, undefined, setup, accounts, caller, first), rest.prompt) : undefined
+  const naming = namedAtStart({ ...rest, marked }) ? askName(driverFor(agent, undefined, setup, on), rest.prompt) : undefined
   const asked = gitAccount ?? (await profileLoginFor(plugins, repo, profile))
   return runCommand(repo, {
     ...rest,
@@ -364,7 +367,7 @@ export async function runProject(repo: string, opts: ProjectRun, { plugins }: Pi
     id,
     plugins,
     marked,
-    driver: driverFor(agent, id, setup, accounts, caller, first),
+    driver: driverFor(agent, id, setup, on),
     profileOptions: legOptions(profile),
     ...(caller !== undefined ? { startedFor: caller } : {}),
     ...(asked !== undefined ? { gitAccount: asked } : {}),
@@ -399,6 +402,7 @@ export async function resumeProject(
   const accounts = accountsOn(profile, agent)
   // It goes on with the account it was on, else the one its profile starts on.
   const first = card?.account ?? accountOn(profile, agent)
+  const on: DriverAccounts = { several: await plugins.settings.get(SEVERAL_ACCOUNTS), ...(accounts ? { only: accounts } : {}), ...(startedFor ? { caller: startedFor } : {}), ...(first !== undefined ? { first } : {}) }
   return resumeRun(repo, {
     id: opts.id,
     plugins,
@@ -414,7 +418,7 @@ export async function resumeProject(
     ...(opts.publish !== undefined ? { publish: publishChange(opts.publish) ?? null } : {}),
     ...(opts.repos !== undefined && opts.repos.length > 0 ? { repos: opts.repos } : {}),
     ...(opts.context !== undefined ? { context: opts.context } : {}),
-    driver: (deps.driverFor ?? driverFor)(agent, opts.id, setup, accounts, startedFor, first),
+    driver: (deps.driverFor ?? driverFor)(agent, opts.id, setup, on),
     ...(startedFor !== undefined ? { startedFor } : {}),
     profileOptions: legOptions(profile),
     ...(opts.log ? { log: opts.log } : {}),
@@ -489,6 +493,18 @@ function legOptions(profile: Pick<Profile, 'options'>): RunOptions {
  */
 export const RUN_PICKS_ENV: readonly string[] = [ACCOUNT_ENV, GIT_ACCOUNT_ENV, PROFILE_ENV, PLUGINS_WITHOUT_ENV, PROJECT_SKILLS_ENV, INSTALLED_SKILLS_ENV, NAME_FILE_ENV, CALLER_ENV]
 
+/** The accounts a run's driver takes of its agent's list. */
+export interface DriverAccounts {
+  /** Whether several accounts per agent are switched on ({@link SEVERAL_ACCOUNTS}): else the run is on the agent's one account, and the picks below say nothing. */
+  several?: boolean
+  /** The accounts of its list the run takes, all of them when absent. */
+  only?: string[]
+  /** On a machine shared by a team, whom the run is for: only theirs and the shared ones. */
+  caller?: TeamCaller
+  /** The account it starts on where whoever started it picked none ({@link ACCOUNT_ENV}). */
+  first?: string
+}
+
 /**
  * The driver of a run on `agent`, as the agent builds it for a run: unrestricted, as nobody is
  * there to approve what it does in the run's checkout. The run's id is in the agent's
@@ -497,16 +513,14 @@ export const RUN_PICKS_ENV: readonly string[] = [ACCOUNT_ENV, GIT_ACCOUNT_ENV, P
  *
  * The coding agent starts with the person's own setup, as when started by hand, less the parts
  * this machine's config turns off (`personal:` in `config.ts`). How a part is turned off is the
- * agent's own business. `only` is the accounts of its list the run takes, all of them when absent;
- * `caller`, on a machine shared by a team, whom the run is for: only theirs and the shared ones;
- * `first`, the account it starts on where whoever started it picked none ({@link ACCOUNT_ENV}).
+ * agent's own business. Its accounts are as `on` says ({@link DriverAccounts}).
  */
-export function driverFor(agent: RunAgent, id: string | undefined, personal: PersonalSetup, only?: string[], caller?: TeamCaller, first?: string): Driver {
+export function driverFor(agent: RunAgent, id: string | undefined, personal: PersonalSetup, on: DriverAccounts = {}): Driver {
   // Without an id, a driver for no run's agent: a session that only names one.
   const env: NodeJS.ProcessEnv = Object.fromEntries(Object.entries(process.env).filter(([name]) => !RUN_PICKS_ENV.includes(name)))
   if (id !== undefined) env[AGENT_ID_ENV] = id
   // On the computer's accounts of the agent's list, or the few the run's profile names, the next free one taking over at a limit; the one to start on, when whoever started the run said.
-  const prefer = process.env[ACCOUNT_ENV]?.trim() || first
-  const accounts = agent.accounts ? accountRotation(agent.accounts, { ...(prefer ? { prefer } : {}), ...(only ? { only } : {}), ...(caller ? { caller } : {}) }) : undefined
+  const prefer = process.env[ACCOUNT_ENV]?.trim() || on.first
+  const accounts = agent.accounts ? accountRotation(agent.accounts, { ...(on.several ? { several: true } : {}), ...(prefer ? { prefer } : {}), ...(on.only ? { only: on.only } : {}), ...(on.caller ? { caller: on.caller } : {}) }) : undefined
   return agent.driver({ env, personal, ...(accounts ? { accounts } : {}) })
 }

@@ -1,6 +1,5 @@
 import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
-import { fakePlugins } from '@openagt/plugins/testing'
 import { mkdtemp, readFile, rm, stat } from 'node:fs/promises'
 import { hostname, tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -9,8 +8,8 @@ import type { AgentAccount, AgentLogins, SignInSaid } from '@openagt/agent-drive
 import { runAdding, type AddingNow } from './adding.js'
 import { accountsPath, addAccount, markLimited, OWN_NAME, readAccounts, renameAccount } from './accounts.js'
 import { runCli, USAGE } from './cli.js'
-import { testLogins } from './test-logins.js'
-import { loginWiring, type LoginWiring } from './wiring.js'
+import { severalWiring, testLogins } from './test-logins.js'
+import type { LoginWiring } from './wiring.js'
 
 // The command, on coding agents of a test's own (`test-logins.ts`): what each agent does with its
 // logins is its adapter's, tested there.
@@ -41,7 +40,7 @@ async function run(argv: string[], env: NodeJS.ProcessEnv, more: Partial<LoginWi
   const out: string[] = []
   const err: string[] = []
   const signIns: Promise<void>[] = []
-  const wiring: LoginWiring = { ...loginWiring(fakePlugins(), env), ...agents(), isRunning: () => true, ...more }
+  const wiring: LoginWiring = { ...severalWiring(env), ...agents(), isRunning: () => true, ...more }
   wiring.startAdding = (list, name) => void signIns.push(wiring.logins().then(all => runAdding(all.find(one => one.list === list)!, name, wiring)))
   const code = await runCli(argv, { stdout: line => out.push(line), stderr: line => err.push(line), env, wiring, ...(stdin !== undefined ? { stdin: () => Promise.resolve(stdin) } : {}) })
   await Promise.all(signIns)
@@ -72,6 +71,22 @@ test("list answers each list's accounts in the order runs try them, how full and
     assert.equal(claude[0]!.own, true)
     assert.equal(claude[1]!.own, false)
     assert.equal(typeof claude[1]!.limitedUntil, 'number')
+  }))
+
+test('with one account per agent, list answers the one each agent runs on, and add refuses another beside it, saying where to allow several; an agent with none adds its one', () =>
+  inDir(async env => {
+    const one: Partial<LoginWiring> = { several: () => Promise.resolve(false) }
+    addAccount('Dani', 'sk-ant-oat01-secret', accountsPath('claude', env))
+    assert.deepEqual(names(await run(['list'], env, one), 'claude'), ['This computer'])
+    const refused = await run(['add', 'claude', 'Rom'], env, { ...one, ...agents({ signIn: () => Promise.resolve({ ok: true, login: 'sk-ant-oat01-rom' }) }) })
+    assert.equal(refused.code, 1)
+    assert.match(refused.err.join('\n'), /Claude has an account here already\. To add another, switch on "Several accounts per agent" in Settings › Accounts\./)
+    assert.deepEqual(readAccounts(accountsPath('claude', env)).map(a => a.name), ['This computer', 'Dani'])
+    // No login of the person's own: the one is the added one.
+    const noOwn = { ...one, ...agents({ ownLoginThere: () => false }, { ownLoginThere: () => false, signIn: () => Promise.resolve({ ok: true, login: 'codex-rom' }) }) }
+    assert.deepEqual(names(await run(['list'], env, noOwn), 'claude'), ['Dani'])
+    assert.equal((await run(['add', 'codex', 'Rom'], env, noOwn)).code, 0)
+    assert.deepEqual(names(await run(['list'], env, noOwn), 'codex'), ['Rom'])
   }))
 
 test('add signs in by itself, keeps the login under the name, and nothing says the login', () =>
@@ -281,7 +296,7 @@ test('with no browser here, adding says the page to open, and the code brought b
     assert.deepEqual(pasted, ['the-code-here'])
     assert.deepEqual(names(await run(['list'], env), 'claude'), ['This computer', 'Dani'])
     assert.match((await run(['add-code', 'claude'], env, noBrowser, 'too-late-code')).err.join('\n'), /No login waits/)
-    await assert.rejects(stat(`${loginWiring(fakePlugins(), env).addingPath('claude')}.code`))
+    await assert.rejects(stat(`${severalWiring(env).addingPath('claude')}.code`))
   }))
 
 test('with no browser here, a code is said to be with the agent while it checks it, and to be refused when it does not take it, ready for another', () =>
@@ -337,7 +352,7 @@ test('one sign-in at a time for a list, and a sign-in whose process is gone is n
   inDir(async env => {
     let release!: () => void
     const claude = testLogins('claude', { signIn: () => new Promise(resolve => (release = () => resolve({ ok: true, login: 'y' }))) })
-    const wiring: LoginWiring = { ...loginWiring(fakePlugins(), env), logins: () => Promise.resolve([claude]), isRunning: () => true, startAdding: (_list, name) => void runAdding(claude, name, wiring) }
+    const wiring: LoginWiring = { ...severalWiring(env), logins: () => Promise.resolve([claude]), isRunning: () => true, startAdding: (_list, name) => void runAdding(claude, name, wiring) }
     const first: string[] = []
     assert.equal(await runCli(['add', 'claude', 'Dani'], { stdout: line => first.push(line), stderr: () => {}, env, wiring }), 0)
     assert.deepEqual(JSON.parse(first[0]!), { adding: { name: 'Dani' } })
@@ -355,7 +370,7 @@ test('add-cancel stops the sign-in under way and forgets it, keeping nothing', (
     const claude = testLogins('claude', { signIn: (_accounts, { signal }) => new Promise(resolve => signal!.addEventListener('abort', () => resolve({ ok: false, error: 'The login was stopped.' }))) })
     let signIn: Promise<void> | undefined
     const wiring: LoginWiring = {
-      ...loginWiring(fakePlugins(), env),
+      ...severalWiring(env),
       logins: () => Promise.resolve([claude]),
       isRunning: () => true,
       startAdding: (_list, name) => void (signIn = runAdding(claude, name, wiring, stop.signal)),
