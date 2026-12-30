@@ -22,8 +22,26 @@ test('what can be rebuilt is on, after 14 days; whole folders, after 3 months, a
     return rest
   }
   assert.deepEqual(await saved(), { rebuildable: true, rebuildableDays: 14, whole: false, wholeMonths: 3, entire: false, entireMonths: 12, cleaning: false })
-  for (const change of [{ whole: true }, { wholeMonths: 6 }, { rebuildable: false }, { rebuildableDays: 7 }, { entire: true }, { entireMonths: 24 }]) assert.deepEqual(await save(host, change), { ok: true })
-  assert.deepEqual(await saved(), { rebuildable: false, rebuildableDays: 7, whole: true, wholeMonths: 6, entire: true, entireMonths: 24, cleaning: false })
+  for (const change of [{ whole: true }, { wholeMonths: 6 }, { rebuildableDays: 7 }, { entire: true }, { entireMonths: 24 }]) assert.deepEqual(await save(host, change), { ok: true })
+  assert.deepEqual(await saved(), { rebuildable: true, rebuildableDays: 7, whole: true, wholeMonths: 6, entire: true, entireMonths: 24, cleaning: false })
+})
+
+test('a kind is on only while the one before it is: switched off it takes the later ones along, which stay off once it is on again', async () => {
+  const host = computerRpcHost()
+  const on = async () => {
+    const { rebuildable, whole, entire } = await state(host, {})
+    return [rebuildable, whole, entire]
+  }
+  const refused = { ok: false, error: 'Switch on the one above it first.' }
+  assert.deepEqual(await save(host, { entire: true }), refused)
+  assert.deepEqual(await on(), [true, false, false])
+  assert.deepEqual(await save(host, { whole: true, entire: true }), { ok: true })
+  assert.deepEqual(await on(), [true, true, true])
+  assert.deepEqual(await save(host, { rebuildable: false }), { ok: true })
+  assert.deepEqual(await on(), [false, false, false])
+  assert.deepEqual(await save(host, { whole: true }), refused)
+  assert.deepEqual(await save(host, { rebuildable: true }), { ok: true })
+  assert.deepEqual(await on(), [true, false, false])
 })
 
 test('a period that is no whole number, or out of its reach, is refused, and the one saved stays', async () => {

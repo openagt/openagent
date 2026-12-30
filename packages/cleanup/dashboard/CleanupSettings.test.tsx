@@ -38,11 +38,11 @@ describe('Settings › Cleanup', () => {
   test('the page says what it is for; each kind has its switch and its period in one row, the period of one that is off waiting for it', async () => {
     render()
     const rebuildable = await screen.findByRole('switch', { name: 'Delete build folders' })
-    expect(screen.getByText(/^Saves disk space/)).toBeTruthy()
+    expect(screen.getByText(/^Save disk space/)).toBeTruthy()
     const whole = screen.getByRole('switch', { name: 'Delete session folders' })
     expect([rebuildable, whole].map(one => one.getAttribute('aria-checked'))).toEqual(['true', 'false'])
     expect([days(), months()].map(one => [one.value, one.disabled])).toEqual([['14', false], ['3', true]])
-    expect(screen.getByText('Uses the settings above. No cleanup yet.')).toBeTruthy()
+    expect(screen.getByText('Uses the delete parameters above. No cleanup yet.')).toBeTruthy()
     fireEvent.click(whole)
     await waitFor(() => expect(sent('save')).toEqual([{ whole: true }]))
     await waitFor(() => expect(months().disabled).toBe(false))
@@ -71,7 +71,25 @@ describe('Settings › Cleanup', () => {
     expect(screen.getAllByRole('list', { name: 'Disk usage' }).length).toBe(2)
   })
 
+  test('a kind waits, greyed, for the one before it, and says which; that one switched off, it is off too', async () => {
+    render()
+    await screen.findByRole('switch', { name: 'Delete build folders' })
+    const kinds = () => ['build folders', 'session folders', 'entire sessions'].map(kind => screen.getByRole('switch', { name: `Delete ${kind}` }))
+    const stand = () => kinds().map(kind => `${kind.getAttribute('aria-checked') === 'true' ? 'on' : 'off'}${kind.hasAttribute('data-disabled') ? ', waits' : ''}`)
+    expect(stand()).toEqual(['on', 'off', 'off, waits'])
+    expect(screen.getAllByText(/^Needs/).map(one => one.textContent)).toEqual(['Needs “Delete session folders”'])
+    fireEvent.click(kinds()[2]!)
+    expect(sent('save')).toEqual([])
+    fireEvent.click(kinds()[1]!)
+    await waitFor(() => expect(stand()).toEqual(['on', 'on', 'off']))
+    expect(screen.queryByText(/^Needs/)).toBeNull()
+    fireEvent.click(kinds()[0]!)
+    await waitFor(() => expect(stand()).toEqual(['off', 'off, waits', 'off, waits']))
+    expect(screen.getAllByText(/^Needs/).map(one => one.textContent)).toEqual(['Needs “Delete build folders”', 'Needs “Delete session folders”'])
+  })
+
   test('entire sessions are off, say why logs are better kept, and are switched on with a period of their own', async () => {
+    read = { ...read, whole: true }
     render()
     const entire = await screen.findByRole('switch', { name: 'Delete entire sessions' })
     expect(entire.getAttribute('aria-checked')).toBe('false')
@@ -111,7 +129,7 @@ describe('Settings › Cleanup', () => {
     await waitFor(() => expect(days().value).toBe('14'))
   })
 
-  test('Clean up begins a cleanup and says so; with both switched off there is nothing to begin', async () => {
+  test('Clean up begins a cleanup and says so; with all switched off there is nothing to begin', async () => {
     render()
     fireEvent.click(await screen.findByRole('button', { name: 'Clean up' }))
     await waitFor(() => expect(sent('start')).toEqual([{}]))
@@ -131,7 +149,7 @@ describe('Settings › Cleanup', () => {
     render()
     const time = await screen.findByText('3h ago')
     expect(time.title).toBe(new Date(at).toLocaleString())
-    expect(time.parentElement!.textContent).toBe('Uses the settings above. Last cleanup: 3h ago')
+    expect(time.parentElement!.textContent).toBe('Uses the delete parameters above. Last cleanup: 3h ago')
     cleanup()
     forgetRemembered()
     read = { ...read, last: { at, error: 'Could not clean the session run-1: EACCES: not allowed' } }
