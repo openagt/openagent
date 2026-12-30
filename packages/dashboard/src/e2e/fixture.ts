@@ -21,9 +21,21 @@ export const FIXTURE_PLUGINS = ['tickets'] as const
 
 const exec = promisify(execFile)
 
-/** Run `git <args>` in `cwd`, failing loudly on error (a broken fixture is a test bug). */
+/**
+ * The variables that sign a program in as somebody, or name them: what an OpenAgent run hands its
+ * agent (`OPENAGENT_*`, `AGENT_ID`, its coding agent's folder, its GitHub token, the git settings
+ * that put its account's name on commits), and the logins a person's shell may set.
+ */
+const SOMEBODYS = /^(OPENAGENT_|AGENT_ID$|CLAUDE|ANTHROPIC_|CODEX_|OPENAI_|GH_|GITHUB_TOKEN$|GIT_CONFIG_|GIT_AUTHOR_|GIT_COMMITTER_)/
+
+/** `env` with no login and no name of whoever runs the demo, an agent or a person: the demo shows none of theirs, and no commit in it is theirs. */
+export function nobodysEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+  return Object.fromEntries(Object.entries(env).filter(([name]) => !SOMEBODYS.test(name)))
+}
+
+/** Run `git <args>` in `cwd` as the repository's own user, failing loudly on error (a broken fixture is a test bug). */
 export async function git(cwd: string, ...args: string[]): Promise<string> {
-  const { stdout } = await exec('git', args, { cwd })
+  const { stdout } = await exec('git', args, { cwd, env: nobodysEnv() })
   return stdout
 }
 
