@@ -60,7 +60,7 @@ function Entry({ read, reload, onStarted }: { read: CleanupRead; reload: () => P
         <DiskUsage key={disk.path} disk={disk} named={read.disks.length > 1} measuring={read.measuring} />
       ))}
       <Kind
-        label="What can be rebuilt"
+        label="Delete build folders"
         description="Deletes build folders (e.g. node_modules/, build/, dist/) that Git ignores. No work is lost: a session can be resumed (it will re-install and re-build)."
         on={rebuildable}
         period={{ unit: 'day', most: DAYS_MOST, value: rebuildableDays }}
@@ -69,7 +69,7 @@ function Entry({ read, reload, onStarted }: { read: CleanupRead; reload: () => P
         onPeriod={next => save({ rebuildableDays: next })}
       />
       <Kind
-        label="Whole session folders"
+        label="Delete session folders"
         description="Deletes everything in a session's folder forever: work that was not pushed is lost. The session and its messages stay in OpenAgent."
         on={whole}
         period={{ unit: 'month', most: MONTHS_MOST, value: wholeMonths }}
@@ -78,7 +78,7 @@ function Entry({ read, reload, onStarted }: { read: CleanupRead; reload: () => P
         onPeriod={next => save({ wholeMonths: next })}
       />
       <Kind
-        label="Entire sessions"
+        label="Delete entire sessions"
         description="Deletes a session forever, with its logs and its folder. We generally recommend keeping logs: deleting them saves little disk space, while breaking links to the session URL."
         on={entire}
         period={{ unit: 'month', most: MONTHS_MOST, value: entireMonths }}
@@ -87,8 +87,8 @@ function Entry({ read, reload, onStarted }: { read: CleanupRead; reload: () => P
         onPeriod={next => save({ entireMonths: next })}
       />
       <SettingsRow
-        label="Clean up now with the settings above"
-        description={read.cleaning ? 'Cleaning up now…' : read.last === undefined ? 'No cleanup yet.' : <Last cleanUp={read.last} />}
+        label="Clean up now"
+        description={read.cleaning ? 'Cleaning up now…' : <>Uses the settings above. {read.last === undefined ? 'No cleanup yet.' : <Last cleanUp={read.last} />}</>}
         control={
           <Button
             variant="outline"

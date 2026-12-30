@@ -16,9 +16,9 @@ const callComputer = vi.fn(async (name: string, input: object): Promise<ModuleCa
 })
 const sent = (name: string) => callComputer.mock.calls.filter(([called]) => called === name).map(([, input]) => input)
 const render = () => renderWithHost(<CleanupSettings />, fakeHost('@openagt/cleanup', { callComputer }))
-const days = () => screen.getByLabelText('What can be rebuilt: after how many days unused') as HTMLInputElement
-const months = () => screen.getByLabelText('Whole session folders: after how many months unused') as HTMLInputElement
-const entireMonths = () => screen.getByLabelText('Entire sessions: after how many months unused') as HTMLInputElement
+const days = () => screen.getByLabelText('Delete build folders: after how many days unused') as HTMLInputElement
+const months = () => screen.getByLabelText('Delete session folders: after how many months unused') as HTMLInputElement
+const entireMonths = () => screen.getByLabelText('Delete entire sessions: after how many months unused') as HTMLInputElement
 const GB = 1024 ** 3
 const DISK = { path: '/home/ann/.openagent-sessions', totalBytes: 132 * GB, freeBytes: 90 * GB, openagentBytes: 5.8 * GB }
 const parts = () => within(screen.getByRole('list', { name: 'Disk usage' })).getAllByRole('listitem').map(part => part.textContent)
@@ -37,12 +37,12 @@ afterEach(() => {
 describe('Settings › Cleanup', () => {
   test('the page says what it is for; each kind has its switch and its period in one row, the period of one that is off waiting for it', async () => {
     render()
-    const rebuildable = await screen.findByRole('switch', { name: 'What can be rebuilt' })
+    const rebuildable = await screen.findByRole('switch', { name: 'Delete build folders' })
     expect(screen.getByText(/^Saves disk space/)).toBeTruthy()
-    const whole = screen.getByRole('switch', { name: 'Whole session folders' })
+    const whole = screen.getByRole('switch', { name: 'Delete session folders' })
     expect([rebuildable, whole].map(one => one.getAttribute('aria-checked'))).toEqual(['true', 'false'])
     expect([days(), months()].map(one => [one.value, one.disabled])).toEqual([['14', false], ['3', true]])
-    expect(screen.getByText('No cleanup yet.')).toBeTruthy()
+    expect(screen.getByText('Uses the settings above. No cleanup yet.')).toBeTruthy()
     fireEvent.click(whole)
     await waitFor(() => expect(sent('save')).toEqual([{ whole: true }]))
     await waitFor(() => expect(months().disabled).toBe(false))
@@ -73,7 +73,7 @@ describe('Settings › Cleanup', () => {
 
   test('entire sessions are off, say why logs are better kept, and are switched on with a period of their own', async () => {
     render()
-    const entire = await screen.findByRole('switch', { name: 'Entire sessions' })
+    const entire = await screen.findByRole('switch', { name: 'Delete entire sessions' })
     expect(entire.getAttribute('aria-checked')).toBe('false')
     expect(screen.getByText(/We generally recommend keeping logs: deleting them saves little disk space, while breaking links to the session URL\.$/)).toBeTruthy()
     expect([entireMonths().value, entireMonths().disabled]).toEqual(['12', true])
@@ -87,7 +87,7 @@ describe('Settings › Cleanup', () => {
   test('a period is saved as its field is left, and only when it changed', async () => {
     read = { ...read, whole: true }
     render()
-    await screen.findByRole('switch', { name: 'What can be rebuilt' })
+    await screen.findByRole('switch', { name: 'Delete build folders' })
     fireEvent.change(days(), { target: { value: '14' } })
     fireEvent.blur(days())
     expect(sent('save')).toEqual([])
@@ -103,7 +103,7 @@ describe('Settings › Cleanup', () => {
 
   test('a period that is refused is said, and the saved one comes back', async () => {
     render()
-    await screen.findByRole('switch', { name: 'What can be rebuilt' })
+    await screen.findByRole('switch', { name: 'Delete build folders' })
     answer = { ok: false, error: 'Say a whole number of days, from 1 to 3650.' }
     fireEvent.change(days(), { target: { value: '0' } })
     fireEvent.blur(days())
@@ -131,7 +131,7 @@ describe('Settings › Cleanup', () => {
     render()
     const time = await screen.findByText('3h ago')
     expect(time.title).toBe(new Date(at).toLocaleString())
-    expect(time.parentElement!.textContent).toBe('Last cleanup: 3h ago')
+    expect(time.parentElement!.textContent).toBe('Uses the settings above. Last cleanup: 3h ago')
     cleanup()
     forgetRemembered()
     read = { ...read, last: { at, error: 'Could not clean the session run-1: EACCES: not allowed' } }
@@ -143,7 +143,7 @@ describe('Settings › Cleanup', () => {
     read = { ...read, whole: true, refused: 'Only @ann changes this.' }
     render()
     expect((await screen.findByRole('note')).textContent).toBe('Only @ann changes this.')
-    fireEvent.click(screen.getByRole('switch', { name: 'Whole session folders' }))
+    fireEvent.click(screen.getByRole('switch', { name: 'Delete session folders' }))
     fireEvent.click(screen.getByRole('button', { name: 'Clean up' }))
     expect([...sent('save'), ...sent('start')]).toEqual([])
     expect([days().disabled, months().disabled]).toEqual([true, true])

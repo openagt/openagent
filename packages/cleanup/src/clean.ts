@@ -16,9 +16,9 @@ import { ENTIRE, ENTIRE_MONTHS, MONTH_DAYS, REBUILDABLE, REBUILDABLE_DAYS, WHOLE
  * A clean-up of this computer's session folders (#3322): what sessions installed and built stays in them for as long as
  * they do, and a session with no project keeps its folder forever.
  *
- * - **What can be rebuilt** (on): of a session not used for 14 days, or as many as a person sets, what an install or a
+ * - **Build folders** (on): of a session not used for 14 days, or as many as a person sets, what an install or a
  *   build makes again (`rebuildable.ts`). Nothing anyone made is lost.
- * - **Whole folders** (off until a person switches it on): of a session that ended and was not used for as many months as
+ * - **Session folders** (off until a person switches it on): of a session that ended and was not used for as many months as
  *   they set, its folder, with work that was not pushed. Its record stays.
  * - **Entire sessions** (off until a person switches it on): the same, its record too, so its page and its logs are gone.
  *
