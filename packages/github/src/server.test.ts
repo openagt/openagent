@@ -165,7 +165,7 @@ test("a working session's requests opened from a clone outside it are its own as
   }
 })
 
-test("a failed check: a press asks the run, with the end of the check's log, never while it works", async () => {
+test("a failed check: a press asks the run, with the check's log, never while it works", async () => {
   const dir = mkdtempSync(join(tmpdir(), 'fix-checks-'))
   try {
     execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir })
@@ -193,7 +193,7 @@ test("a failed check: a press asks the run, with the end of the check's log, nev
     assert.equal(line.kind, 'message')
     assert.equal(
       line.kind === 'message' ? line.text : '',
-      `On your pull request #5 (${url}):\n- The check "test" failed (${job}).\n  The end of its log:\n\n\`\`\`\nFAIL cart.test.ts\n\`\`\`\n\n${FIX_CHECK_ASK}\n${FIX_COMMENT_ASK}`,
+      `On your pull request #5 (${url}):\n- The check "test" failed (${job}).\n  Its log:\n\n\`\`\`\nFAIL cart.test.ts\n\`\`\`\n\n${FIX_CHECK_ASK}\n${FIX_COMMENT_ASK}`,
     )
     assert.deepEqual(await checksHelp(host, { agentId: RUN, url }), { asked: true }, 'its hover says it is on it')
 
