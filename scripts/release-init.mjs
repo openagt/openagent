@@ -27,7 +27,7 @@ import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { LISTING_TIMEOUT_MS, REGISTRY, RELEASE_WORKFLOW, packument, publicPackages, publishedByRelease, repositoryOf, waitUntil, withPlaceholder } from './release.mjs'
+import { LISTING_TIMEOUT_MS, REGISTRY, RELEASE_WORKFLOW, listed, packument, publicPackages, publishedByRelease, repositoryOf, waitUntil, withPlaceholder } from './release.mjs'
 
 /** `npm trust` came with npm 11.15.0. */
 const NPM_TRUST = [11, 15, 0]
@@ -87,6 +87,19 @@ async function findNpm(dir) {
   return [process.execPath, join(dir, 'package', 'bin', 'npm-cli.js')]
 }
 
+/** The first version of a missing package, a placeholder. */
+const PLACEHOLDER_VERSION = '0.0.0'
+
+/**
+ * Waits until npm lists the placeholder of each of `packages`: the ones it still does not list, none
+ * when it lists all. The placeholder itself, not only the package: npm shows a new package at once, with
+ * a version of its own, `0.0.0-stage`, and lists what was published minutes later. What the workflow
+ * publishes before that becomes npm's `latest`, despite its tag (#3337).
+ */
+export function waitForPlaceholders(packages, options = {}) {
+  return waitUntil(packages, pkg => listed(pkg.name, PLACEHOLDER_VERSION, options), options)
+}
+
 /** How often the job that publishes the first versions is asked whether it is over, while npm is asked for them. */
 const JOB_CHECK_MS = 60_000
 
@@ -141,7 +154,7 @@ async function main(scratch) {
   // 2. A first version for each missing package
   for (const pkg of missing) {
     console.log(`\nPublishing a placeholder of ${pkg.name}`)
-    if (!withPlaceholder(pkg.name, '0.0.0', repo, dir => npm('publish', '--access', 'public', dir))) throw new Error(`The placeholder of ${pkg.name} could not be published`)
+    if (!withPlaceholder(pkg.name, PLACEHOLDER_VERSION, repo, dir => npm('publish', '--access', 'public', dir))) throw new Error(`The placeholder of ${pkg.name} could not be published`)
   }
 
   // 3. The connections
@@ -175,9 +188,8 @@ async function main(scratch) {
   }
   if (failed.length > 0) throw new Error(`Not connected: ${failed.join(', ')}. Run this again; npm's answer above says why.`)
 
-  // 4. The first versions, once npm's registry lists the placeholders: it lists a new package a minute or
-  //    more after it is published, and a release stops at one it does not list.
-  const unlisted = await waitUntil(missing, async pkg => (await packument(pkg.name)) !== null, { log: console.log })
+  // 4. The first versions, once npm's registry lists the placeholders
+  const unlisted = await waitForPlaceholders(missing, { log: console.log })
   if (unlisted.length > 0) {
     throw new Error(`Not listed by npm after ${LISTING_TIMEOUT_MS / 60_000} minutes: ${unlisted.map(pkg => pkg.name).join(', ')}. Run this again.`)
   }
