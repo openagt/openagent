@@ -256,6 +256,8 @@ describe('the Overview', () => {
     const card = screen.getByText("a package's card")
     expect(card.closest('[inert]')).not.toBeNull()
     expect(hot!.closest('[inert]')).toBeNull()
+    // The dialog has the room of the page's column, so a width is the same share of it.
+    expect(screen.getByRole('dialog').className.split(' ')).toContain('md:w-[min(61rem,calc(100vw-2rem))]')
     const preview = hot!.closest('[class*="basis-full"]')!
     expect(preview.contains(card)).toBe(true)
     expect(preview.className.split(' ')).toContain('@4xl:basis-[calc(66.667%_-_0.667rem)]')

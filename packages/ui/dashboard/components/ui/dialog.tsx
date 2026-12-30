@@ -1,7 +1,7 @@
 'use client'
 import { Dialog as BaseDialog } from '@base-ui/react/dialog'
 import { X } from 'lucide-react'
-import type { ReactNode, RefObject } from 'react'
+import { createContext, useContext, type ReactNode, type RefObject } from 'react'
 import { cn } from '../../lib/utils.js'
 import { buttonVariants } from './button.js'
 import { InSection } from './section.js'
@@ -45,6 +45,9 @@ export const DIALOG_POPUP_CLASS = cn(
 /** Around a dialog's presses: 44 high on a phone, under the thumb. */
 export const DIALOG_PRESSES_CLASS = 'max-md:[&_button]:h-11'
 
+/** Whether a dialog drawn here is as wide as a page's column, for what stands on a page: the Overview's previews of its cards. The packages' dialogs have no use for it. */
+export const PageWide = createContext(false)
+
 export function Dialog({
   open,
   onOpenChange,
@@ -62,8 +65,8 @@ export function Dialog({
   children: ReactNode
   /** The dialog's presses, under what scrolls. */
   footer?: ReactNode
-  /** Room for a form with several parts, or with `page` for what stands on a page, as wide as there. */
-  wide?: boolean | 'page'
+  /** Room for a form with several parts. */
+  wide?: boolean
   /** A click outside closes nothing. */
   keepOnOutsidePress?: boolean
   /** The field that has the focus once it opens; else, or while that field is disabled, the first thing in it that takes the focus. */
@@ -71,6 +74,7 @@ export function Dialog({
   /** Where the focus goes once it closes, for a dialog whose press is gone by then (a menu's item); else the press that opened it. */
   finalFocus?: RefObject<HTMLElement | null>
 }) {
+  const page = useContext(PageWide)
   return (
     <BaseDialog.Root open={open} onOpenChange={onOpenChange} disablePointerDismissal={keepOnOutsidePress}>
       <BaseDialog.Portal>
@@ -80,7 +84,7 @@ export function Dialog({
           data-overlay="dialog"
           initialFocus={initialFocus && (() => (initialFocus.current?.matches(':enabled') ? initialFocus.current : true))}
           {...(finalFocus ? { finalFocus } : {})}
-          className={cn(DIALOG_POPUP_CLASS, wide === 'page' ? 'md:w-[min(61rem,calc(100vw-2rem))]' : wide ? 'md:w-[min(46rem,calc(100vw-2rem))]' : 'md:w-[min(34rem,calc(100vw-2rem))]')}
+          className={cn(DIALOG_POPUP_CLASS, page ? 'md:w-[min(61rem,calc(100vw-2rem))]' : wide ? 'md:w-[min(46rem,calc(100vw-2rem))]' : 'md:w-[min(34rem,calc(100vw-2rem))]')}
         >
           <div className="mb-4 flex shrink-0 items-center justify-between gap-3">
             <BaseDialog.Title className="text-base font-semibold">{title}</BaseDialog.Title>

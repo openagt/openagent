@@ -5,7 +5,7 @@ import { useHoldInPlace } from '../lib/scroller.js'
 import { cn } from '../lib/utils.js'
 import { CARD_FLEX, OverviewRows, type Placed } from './OverviewRows.js'
 import { Button } from './ui/button.js'
-import { Dialog } from './ui/dialog.js'
+import { Dialog, PageWide } from './ui/dialog.js'
 import { SavedMark, useSaved, type SaveOutcome } from './ui/saved.js'
 
 /** A press under the cards: a finger's height on a phone. */
@@ -67,17 +67,19 @@ function AddCards({ cards, onAdd }: { cards: Placed[]; onAdd: (id: string) => vo
         <Plus className="size-4" aria-hidden />
         Add cards
       </Button>
-      <Dialog open={open} onOpenChange={setOpen} title="Add cards" wide={drawn.current.length > 0 && 'page'} initialFocus={first}>
-        {drawn.current.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Every card is on the Overview.</p>
-        ) : (
-          <OverviewRows rows={rows}>
-            {drawn.current.map((placed, at) => (
-              <CardPreview key={placed.card.id} {...placed} press={at === 0 ? first : undefined} onAdd={() => add(placed.card.id, at)} />
-            ))}
-          </OverviewRows>
-        )}
-      </Dialog>
+      <PageWide.Provider value={drawn.current.length > 0}>
+        <Dialog open={open} onOpenChange={setOpen} title="Add cards" initialFocus={first}>
+          {drawn.current.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Every card is on the Overview.</p>
+          ) : (
+            <OverviewRows rows={rows}>
+              {drawn.current.map((placed, at) => (
+                <CardPreview key={placed.card.id} {...placed} press={at === 0 ? first : undefined} onAdd={() => add(placed.card.id, at)} />
+              ))}
+            </OverviewRows>
+          )}
+        </Dialog>
+      </PageWide.Provider>
     </>
   )
 }
