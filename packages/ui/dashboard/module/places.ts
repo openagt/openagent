@@ -107,12 +107,12 @@ export interface UiCardEntry {
    */
   needsYou?: true
   /**
-   * On the Overview of every project, it is given every project shown, whether its package is
-   * on there or not: a card of what the dashboard knows of each project (its runs), not only
+   * On Home, the Overview with no project picked, it is given every project, whether its package
+   * is on there or not: a card of what the dashboard knows of each project (its runs), not only
    * of what its package keeps. With a project picked, it is drawn as any card.
    */
-  everyProject?: true
-  /** It is only on Home, the Overview with no project picked: with one picked, it would say the same, whichever that is (the computer's CPU). */
+  showOnHomeForAllProjects?: true
+  /** It is only on Home: with a project picked, it would say the same, whichever that is (the computer's CPU). */
   showOnHomeOnly?: true
 }
 
@@ -127,7 +127,7 @@ export interface UiNoticeEntry {
 
 /** What an Overview card, or a notice there, is given. */
 export interface UiCardProps {
-  /** The registered projects that have the module (every one, for a card of every project on the Overview of all), in the registry's order; with a project picked, that one alone. */
+  /** The registered projects that have the module (every one on Home, for a card that is `showOnHomeForAllProjects`), in the registry's order; with a project picked, that one alone. */
   projects: UiProject[]
 }
 
