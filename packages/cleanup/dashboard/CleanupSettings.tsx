@@ -135,7 +135,7 @@ function AutomaticCleanup({ picked, locked, save }: { picked: Picked; locked: bo
           {options.map(({ level: option, label, description, period, keep }) => (
             <div key={option}>
               {/* The dot is named by its label alone, and described by what it deletes. */}
-              <label className="flex items-start gap-2.5 has-[[data-disabled]]:opacity-50">
+              <label className="flex items-start gap-2 has-[[data-disabled]]:opacity-50">
                 <RadioGroupItem value={option} aria-label={label} {...(description !== undefined ? { 'aria-describedby': `${id}-${option}` } : {})} className="mt-0.5" />
                 <span className="min-w-0 max-w-md">
                   <span className="flex items-center gap-2 text-sm font-medium">
@@ -150,7 +150,7 @@ function AutomaticCleanup({ picked, locked, save }: { picked: Picked; locked: bo
                 </span>
               </label>
               {period && keep && (
-                <div className="mt-1 pl-6.5 text-xs leading-5 text-muted-foreground">
+                <div className="mt-1 pl-6 text-xs leading-5 text-muted-foreground">
                   <Period of={label} {...period} disabled={locked || !reaches(level, option)} save={keep} />
                 </div>
               )}
