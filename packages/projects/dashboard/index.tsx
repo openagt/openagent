@@ -39,7 +39,7 @@ export default defineUiModule({
       { place: 'settings.section', id: 'repos', title: 'Repos', icon: FolderSearch, order: 60, View: RepoFolders },
       // A project's first tab: the project itself, its name, logo and repos, and Remove project at its foot.
       { place: 'settings.section', id: PROJECT_SETTINGS, title: 'General', icon: SlidersHorizontal, order: 0, project: true, View: ProjectSettings },
-      { place: 'overview.card', id: 'project-info', label: 'Projects', order: CARD_ORDER.RARELY, width: '1/3', minWidth: '1/4', View: ProjectInfoCard },
+      { place: 'overview.card', id: 'project-info', label: 'Projects', order: CARD_ORDER.WEEKLY, width: '1/3', minWidth: '1/4', View: ProjectInfoCard },
     ],
     'ui.action': [
       // Last, and apart: the one item of the project's menu that takes something away.

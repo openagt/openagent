@@ -81,8 +81,10 @@ export const CARD_ORDER = {
   HALF_DAILY: 400,
   /** Looked at once a day: the usage. */
   DAILY: 500,
+  /** Looked at once a week: what each project is, and who works on them. */
+  WEEKLY: 600,
   /** Looked at now and then: what is set up once. */
-  RARELY: 600,
+  RARELY: 700,
 } as const
 
 /** An Overview card. */

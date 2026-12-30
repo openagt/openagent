@@ -21,8 +21,8 @@ const START = 'start'
 // then the box that starts a session, first until the person moves it or takes it off, and a focused at-a-glance
 // board of the cards the installed packages declare — what needs a human ("Waiting on human", `ui-card-waiting`'s card) with
 // the notices under it and the tips beside it, then the others by how often a person looks at them (`CARD_ORDER`, #3327): the
-// agents working now, the tickets package's AI Queue and hot tickets, the automations and the account's usage, and last what is
-// set up once. A card with nothing to show says so in its middle, a sentence under a quiet glyph ("No agent is at work.").
+// agents working now, the tickets package's AI Queue and hot tickets, the automations and the account's usage, the members and
+// the projects, and last what is set up once. A card with nothing to show says so in its middle, a sentence under a quiet glyph ("No agent is at work.").
 // The page has no header (Rom's #2449): a line of counts under its name said again what the cards and the sidebar's badge
 // say, and Customize, its one press, stands in its corner.
 // With one project picked in the sidebar's project select (#1513), every
@@ -66,8 +66,9 @@ export function DashboardPage({
     { id: START, label: 'Prompt box', order: 0, width: '1', minWidth: '1', node: start },
     // The cards the installed packages declare (#1818): a package's own summary of its data, only
     // when one of the projects shown (every registered one, or the picked one alone) has the package.
-    // By their orders (`CARD_ORDER`, #3327), their widths so that the cards of one place fill rows of their own: a card that
-    // comes or goes (the tips all opened, nothing left running, a package switched off) moves no card of another row.
+    // By their orders (`CARD_ORDER`, #3327), their widths so that the cards of one place fill rows of their own, the last two
+    // places one between them: a card that comes or goes (the tips all opened, nothing left running, a package switched
+    // off) moves no card of another row.
     ...moduleCards,
   ]
   // Until a layout names them, the cards stand by their order.
