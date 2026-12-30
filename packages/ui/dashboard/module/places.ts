@@ -107,11 +107,11 @@ export interface UiCardEntry {
    */
   needsYou?: true
   /**
-   * On the Overview with no project selected, it is given every project, whether its package is
-   * on there or not: a card of what the dashboard knows of each project (its runs), not only
-   * of what its package keeps. With a project selected, it is drawn as any card.
+   * On the Overview with no project selected, it is given every project, those its plugin is off in
+   * too: a card of what the dashboard knows of each project (its runs), not only of what its
+   * package keeps. With a project selected, it is drawn as any card: not where its plugin is off.
    */
-  showAllProjectsWhenNoneSelected?: true
+  showProjectsWithPluginOff?: true
   /** It is only on the Overview with no project selected: with one selected, it would say the same, whichever that is (the computer's CPU). */
   showOnlyWhenNoProjectSelected?: true
 }
@@ -127,7 +127,7 @@ export interface UiNoticeEntry {
 
 /** What an Overview card, or a notice there, is given. */
 export interface UiCardProps {
-  /** The registered projects that have the module (with no project selected, every one for a card that says `showAllProjectsWhenNoneSelected`), in the registry's order; with a project selected, that one alone. */
+  /** The registered projects that have the module (with no project selected, every one for a card that says `showProjectsWithPluginOff`), in the registry's order; with a project selected, that one alone. */
   projects: UiProject[]
 }
 
