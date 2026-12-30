@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode, type RefObject } from 'react'
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode, type RefObject } from 'react'
 import { ChevronDown, Settings, Sparkles } from 'lucide-react'
 import {
   BACKDROP_CLASS,
@@ -17,7 +17,7 @@ import {
   useProjects,
   useViewsAt,
 } from '@openagt/ui/module'
-import { BasePopover as Popover, Drawer, POPUP_MOTION_CLASS, SESSIONS_ID, TooltipsPastBox, useMountedModules } from '@openagt/ui/module/sessions'
+import { BasePopover as Popover, Drawer, LauncherGlideContext, POPUP_MOTION_CLASS, SESSIONS_ID, TooltipsPastBox, useMountedModules } from '@openagt/ui/module/sessions'
 import { ComposerControls, useControlsSaid, type ControlBox } from './ComposerControls.js'
 import type { UiSaidEntry } from './places.js'
 import { LoadingIcon, type SessionSetup } from './SessionSetup.js'
@@ -28,7 +28,8 @@ import { LoadingIcon, type SessionSetup } from './SessionSetup.js'
 // account after a person's, then a gear for the rest (what the agent does when it finishes is a
 // set-once pick, said in the menu and on the button's hover, not on its face: #2675), and one press opens one menu with everything a session starts with. On a
 // desktop a wide menu of two columns, under the button or over it where the page has no room
-// below (a session's box, at the page's foot): at the left where the session works (the projects
+// below (a session's box, at the page's foot); on the New session page over it, wider than the box,
+// the two in the middle of the screen (#3369): at the left where the session works (the projects
 // module's list, `composer.control` at `project`), at the right how it works, every pick one
 // click, no submenus: first a tinted band with the agent profile (`head`), which every pick
 // under it starts from (Rom's pick B, #3108), then one list with no headings (#3111): the agent (`agent`), then the session (the modules' `setup` lines, the
@@ -227,7 +228,7 @@ export function BoxMenu({
       ) : (
         <Popover.Root open={open} onOpenChange={setOpen}>
           {trigger(Popover.Trigger)}
-          <DesktopMenu side={launcher ? 'bottom' : 'top'} wide={leftColumn !== null} box={box} over={!launcher} button={button} back={back}>
+          <DesktopMenu side={launcher ? 'bottom' : 'top'} wide={leftColumn !== null} box={box} over={!launcher} open={open} button={button} back={back}>
             <TooltipsPastBox value={null}>
               {/* Beside each other where the box has the room; on a narrow one, the sheet's way: over each other, scrolled as one. */}
               <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain @[44rem]:flex-row @[44rem]:overflow-hidden">
@@ -261,7 +262,8 @@ function keepFocusButInFields(event: ReactMouseEvent) {
 /**
  * The desktop's menu, as wide as the message box (Rom: "even bigger"; his: "same prompt area width",
  * 2026-11-27), from the box's left edge: under the button, or in a session over the box, where the
- * page has no room below it. Opened by a click, it leaves the caret in the message box, and its
+ * page has no room below it. On the New session page it is wider than the box, over the button, and
+ * the page glides so that the two are in the middle of the screen (`useMiddle`, #3369). Opened by a click, it leaves the caret in the message box, and its
  * presses take no focus, but its search does: what is typed goes on into the box (Rom, #2983).
  * Opened from the keyboard or by a touch, it holds the focus itself, not its search, and Tab reaches
  * it. Shut, by a pick, Escape, its button or a press beside it, it gives the focus `back`; what took
@@ -269,10 +271,12 @@ function keepFocusButInFields(event: ReactMouseEvent) {
  * touch leaves it on the button, as the keyboard would come up. An Esc that Vimium keeps from the
  * page in the box still shuts it (`data-caret-outside`, ui's lib/vimium-escape.ts).
  */
-function DesktopMenu({ side, wide, box, over, button, back, children }: { side: 'bottom' | 'top'; wide: boolean; box?: RefObject<HTMLElement | null> | undefined; /** Stand over the box rather than by the button. */ over: boolean; button: RefObject<HTMLElement | null>; back: RefObject<HTMLElement | null>; children: ReactNode }) {
+function DesktopMenu({ side, wide, box, over, open, button, back, children }: { side: 'bottom' | 'top'; wide: boolean; box?: RefObject<HTMLElement | null> | undefined; /** Stand over the box rather than by the button. */ over: boolean; open: boolean; button: RefObject<HTMLElement | null>; back: RefObject<HTMLElement | null>; children: ReactNode }) {
   const position = usePopupPosition()
-  const width = useWidthOf(box)
+  const boxWidth = useWidthOf(box)
   const popup = useRef<HTMLDivElement>(null)
+  const middle = useMiddle({ open, popup, button, box })
+  const width = middle ? middle.width : boxWidth
   const finalFocus = (closeType: string): HTMLElement | boolean => {
     if (closeType === 'touch') return true
     const now = document.activeElement
@@ -281,7 +285,7 @@ function DesktopMenu({ side, wide, box, over, button, back, children }: { side: 
   }
   return (
     <Popover.Portal keepMounted>
-      <Popover.Positioner {...position} {...(over && box ? { anchor: box } : {})} side={side} align="start" sideOffset={6} className="z-50 outline-none">
+      <Popover.Positioner {...position} {...(over && box ? { anchor: box } : {})} side={side} align="start" sideOffset={MENU_GAP} {...middle?.position} className="z-50 outline-none">
         <Popover.Popup
           ref={popup}
           initialFocus={(openType: string) => (openType === 'mouse' || openType === 'pen' ? false : popup.current)}
@@ -291,13 +295,81 @@ function DesktopMenu({ side, wide, box, over, button, back, children }: { side: 
           data-caret-outside
           aria-label="Session setup"
           style={width !== undefined ? { width } : undefined}
-          className={cn(MENU_SURFACE_CLASS, POPUP_MOTION_CLASS, '@container flex flex-col max-h-[min(36rem,var(--available-height))] max-w-[var(--available-width)] overflow-hidden rounded-lg', width === undefined && (wide ? 'w-[47.5rem]' : 'w-[28rem]'))}
+          className={cn(MENU_SURFACE_CLASS, POPUP_MOTION_CLASS, '@container flex flex-col max-w-[var(--available-width)] overflow-hidden rounded-lg', middle ? 'max-h-[min(36rem,calc(100dvh-4.5rem))]' : 'max-h-[min(36rem,var(--available-height))]', width === undefined && (wide ? 'w-[47.5rem]' : 'w-[28rem]'))}
         >
           {children}
         </Popover.Popup>
       </Popover.Positioner>
     </Popover.Portal>
   )
+}
+
+/** Between the menu and what it stands by. */
+const MENU_GAP = 6
+
+/** The menu's width on the New session page, where the page has the room: each row's picks on one line. */
+const MIDDLE_WIDTH = 896
+
+/**
+ * On the New session page, the menu over its button, the two as one group in the middle of the
+ * screen (#3369): how wide the menu is and where it stands, once the page has glided the button
+ * there. The menu is drawn at that place from the start, and the button comes to it. Null on
+ * every other page.
+ */
+function useMiddle({ open, popup, button, box }: { open: boolean; popup: RefObject<HTMLElement | null>; button: RefObject<HTMLElement | null>; box?: RefObject<HTMLElement | null> | undefined }) {
+  const glide = useContext(LauncherGlideContext)
+  const { collisionPadding } = usePopupPosition()
+  const pageWidth = useWidthOf(glide?.rest)
+  // Kept as the menu shuts, so it fades where it stands while the page glides back.
+  const [down, setDown] = useState(0)
+
+  useLayoutEffect(() => {
+    if (!glide || !open) return
+    const place = () => {
+      const height = popup.current?.offsetHeight
+      const at = restOf(button.current, glide)
+      if (!height || !at) return
+      const top = (window.innerHeight + height + MENU_GAP - at.height) / 2
+      const next = Math.round(top - at.top)
+      setDown(next)
+      glide.glideTo(next)
+    }
+    place()
+    window.addEventListener('resize', place)
+    // The menu grows as its lines come in, and the page as the box is typed in.
+    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(place)
+    for (const each of [popup.current, glide.rest.current]) if (each) observer?.observe(each)
+    return () => {
+      window.removeEventListener('resize', place)
+      observer?.disconnect()
+      glide.glideTo(0)
+    }
+  }, [glide, open, popup, button])
+
+  // Drawn anew with each change of its place or of the page's width, which is how the menu knows to follow.
+  const anchor = useMemo(
+    () => ({
+      getBoundingClientRect: () => {
+        const at = glide && restOf(button.current, glide)
+        const across = (box?.current ?? button.current)?.getBoundingClientRect()
+        return at && across ? new DOMRect(across.x, at.top + down, across.width, at.height) : new DOMRect()
+      },
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [glide, button, box, down, pageWidth],
+  )
+  if (!glide) return null
+  return {
+    width: pageWidth === undefined ? undefined : Math.min(MIDDLE_WIDTH, pageWidth - 2 * collisionPadding),
+    position: { anchor, side: 'top', align: 'center', collisionAvoidance: { side: 'none', align: 'shift' } } as const,
+  }
+}
+
+/** Where the button stands with the page at rest, however far its glide has it now. */
+function restOf(button: HTMLElement | null, { rest, group }: { rest: RefObject<HTMLElement | null>; group: RefObject<HTMLElement | null> }): { top: number; height: number } | null {
+  if (!button || !rest.current || !group.current) return null
+  const at = button.getBoundingClientRect()
+  return { top: at.top - (group.current.getBoundingClientRect().top - rest.current.getBoundingClientRect().top), height: at.height }
 }
 
 /** The box's text that `holder` holds: its editor's editable element, which keeps its caret where it was as it takes the focus. */
