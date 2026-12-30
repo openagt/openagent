@@ -890,7 +890,9 @@ test('a ready prompt opens the conversation at once and starts the turn only whe
   const turn = await ready.prompt('Name this: fix the flaky login test')
   assert.equal(turn.text, 'Created hello.txt')
   assert.deepEqual(requests(seen!).at(-1), { method: 'turn/start', params: { threadId: 'thread-1', input: [{ type: 'text', text: 'Name this: fix the flaky login test', text_elements: [] }] } })
-  assert.deepEqual((requests(seen!).find(r => r.method === 'thread/start')!.params as { developerInstructions?: string }).developerInstructions, 'You name coding sessions.')
+  const opened = requests(seen!).find(r => r.method === 'thread/start')!.params as { developerInstructions?: string; ephemeral?: boolean }
+  assert.equal(opened.developerInstructions, 'You name coding sessions.')
+  assert.equal(opened.ephemeral, true, 'nobody goes back to it, so Codex saves no session file')
 })
 
 // The request codex-cli 0.166.0 sends when its agent calls request_user_input

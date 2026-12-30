@@ -144,6 +144,8 @@ export interface CodexTurnRequest {
   sandbox: CodexSandbox
   /** The framing, given to a fresh conversation as Codex's developer instructions. */
   framing?: string
+  /** Nobody goes back to this conversation: Codex writes no session file of it. */
+  unsaved?: true
   model?: string
   /** The conversation to continue; without it, a fresh one starts. */
   resumeId?: string
@@ -390,7 +392,7 @@ export class CodexAppServerParser implements AgentCliParser {
       // Before the conversation opens, which is when Codex reads its skills.
       if (this.turn.skillsRoot !== undefined) this.request('skills/extraRoots/set', { extraRoots: [this.turn.skillsRoot] }, () => [], () => [])
       if (this.turn.resumeId !== undefined) this.request('thread/resume', { ...thread, threadId: this.turn.resumeId }, onThread)
-      else this.request('thread/start', { ...thread, ...(this.turn.framing ? { developerInstructions: this.turn.framing } : {}) }, onThread)
+      else this.request('thread/start', { ...thread, ...(this.turn.framing ? { developerInstructions: this.turn.framing } : {}), ...(this.turn.unsaved ? { ephemeral: true } : {}) }, onThread)
       return []
     })
   }

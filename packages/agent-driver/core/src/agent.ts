@@ -214,6 +214,8 @@ export interface DriverStartOptions {
    * (`--tools ""`), which takes a turn from ~23,000 tokens to ~3,600. Codex has none: its tools
    * ride on its feature flags, which go off one by one, and what is left is its own base
    * instructions — ~11,300 tokens down to ~8,800.
+   *
+   * Neither saves its conversation: nobody goes back to it.
    */
   noTools?: boolean
   /**
