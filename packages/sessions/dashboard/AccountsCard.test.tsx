@@ -730,38 +730,48 @@ describe("the Overview's Usage card (#3361)", () => {
     const { host } = hostFor(async args => ({ ok: true, output: args[0] === 'usage' ? usage : args[0] === 'list' ? accounts : {} }))
     renderWithHost(<UsageCard />, host)
   }
-  const advice = (): (string | null)[] => within(screen.getByRole('list', { name: 'Advice' })).getAllByRole('listitem').map(item => item.textContent)
-  const thisWeek = () => screen.getByRole('listitem', { name: 'This week' })
+  /** The line of a week, "Claude: 40% left · Slow down a little"; none where the card has no such line. */
+  const weekOf = (name: string): string | undefined => {
+    const title = screen.queryByText(`${name} this week`)
+    return title ? (title.nextElementSibling?.textContent ?? '') : undefined
+  }
+  const barOf = (name: string): string | null | undefined => screen.queryByRole('meter', { name: `${name} this week` })?.getAttribute('aria-valuenow')
 
-  test('one scale has a mark for each agent and one for all, and one bar what is left of all, a part for each agent as long as its capacity', async () => {
-    renderUsage({ claude: [on('Rom', 'Ultra'), on('Dani', 'Max')], codex: [on('Rom C', 'plus')] }, { claude: [week('Rom', 35, 3.5), week('Dani', 60, 3.5)], codex: [week('Rom C', 90, 2)] })
+  test('all accounts, and each agent over its own, have a line: one bar of what is left, and beside it what to do about the pace', async () => {
+    renderUsage({ claude: [on('Rom', 'Ultra'), on('Dani', 'Max')], codex: [on('Rom C', 'plus'), on('Dani C', 'plus')] }, { claude: [week('Rom', 35, 3.5), week('Dani', 60, 3.5)], codex: [week('Rom C', 90, 2), week('Dani C', 70, 2)] })
     expect(await screen.findByText('Usage')).toBeTruthy()
-    await screen.findByRole('list', { name: 'Advice' })
-    expect(advice()).toEqual(['AllClaude, All: Slow down a little', 'Codex: Use more'])
-    const parts = within(thisWeek()).getAllByRole('meter')
-    expect(parts.map(part => [part.getAttribute('aria-label'), part.getAttribute('aria-valuenow'), part.style.flexGrow])).toEqual([['Claude', '40', '25'], ['Codex', '90', '1']])
-    expect(within(thisWeek()).getByText('42% left')).toBeTruthy()
+    await waitFor(() => expect(weekOf('All accounts')).toBe('43% left · Slow down a little'))
+    expect(weekOf('Claude')).toBe('40% left · Slow down a little')
+    expect(weekOf('Codex')).toBe('80% left · Use more')
+    expect(['All accounts', 'Claude', 'Codex'].map(barOf)).toEqual(['43', '40', '80'])
+    // Each over its own accounts, whose rows need no mark of the agent.
+    const claude = screen.getByRole('region', { name: 'Claude Code' })
+    expect(within(claude).getByText('Claude this week')).toBeTruthy()
+    expect(within(claude).getAllByRole('button', { name: /^Details of/ })).toHaveLength(2)
+    expect(rowOf('Rom').querySelector('button svg[viewBox="0 0 24 24"][fill="currentColor"]')).toBeNull()
   })
 
-  test('nothing is said twice: accounts of one agent have no mark for all, and one account no bar of its own over its row', async () => {
+  test('nothing is said twice: accounts of one agent have no line for all, and one account no bar over its own', async () => {
     renderUsage({ claude: [on('Rom', 'Ultra')], codex: [] }, { claude: [week('Rom', 80, 3.5)], codex: [] })
-    await screen.findByRole('list', { name: 'Advice' })
-    expect(advice()).toEqual(['Claude: Use more'])
-    expect(within(thisWeek()).queryByRole('meter')).toBeNull()
+    await waitFor(() => expect(weekOf('Claude')).toBe('Use more'))
+    expect(barOf('Claude')).toBeUndefined()
+    expect(weekOf('All accounts')).toBeUndefined()
+    expect(weekOf('Codex')).toBeUndefined()
   })
 
   test('an agent none of whose accounts can be used now has no advice: when the first of them can again is said', async () => {
     const now = Date.now()
     renderUsage({ claude: [on('Rom', 'Ultra', { limitedUntil: now + 3 * HOUR }), on('Dani', 'Ultra')], codex: [on('Rom C', 'pro')] }, { claude: [week('Rom', 40, 2), week('Dani', 0, 4)], codex: [week('Rom C', 51, 3.5)] })
-    await screen.findByRole('list', { name: 'Advice' })
-    expect(advice()).toEqual(['Codex: On pace'])
-    expect(within(thisWeek()).getByText('Claude is used up, resets in 3 h')).toBeTruthy()
+    await waitFor(() => expect(weekOf('Claude')).toBe('20% left · Used up, resets in 3 h'))
+    expect(weekOf('Codex')).toBe('On pace')
+    expect(weekOf('All accounts')).toMatch(/^30% left · (?!Used up)/)
   })
 
-  test('an account signed out or refused does not count; with none that counts, the card has its accounts alone', async () => {
+  test("an account signed out or refused does not count; with none that counts, its agent's line is its name alone", async () => {
     renderUsage({ claude: [on('Rom', 'Ultra', { signedOut: true }), on('Dani', 'Ultra', { limitedUntil: Date.now() + HOUR, refused: 'No plan' })], codex: [] }, { claude: [week('Rom', 40, 2), week('Dani', 50, 4)], codex: [] })
     await screen.findByRole('button', { name: 'Details of Rom' })
     await waitFor(() => expect(document.querySelector('.animate-pulse')).toBeNull())
-    expect(screen.queryByRole('listitem', { name: 'This week' })).toBeNull()
+    expect(weekOf('Claude')).toBe('')
+    expect(screen.queryByRole('meter')).toBeNull()
   })
 })
