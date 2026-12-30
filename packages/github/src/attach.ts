@@ -1,5 +1,5 @@
 import { stat } from 'node:fs/promises'
-import { basename, extname, normalize, resolve } from 'node:path'
+import { basename, dirname, extname, resolve } from 'node:path'
 import { errorMessage } from '@openagt/git'
 import { UsageError } from '@openagt/command'
 import type { GhRunner } from './gh.js'
@@ -31,9 +31,27 @@ export interface Picture {
   alt: string
 }
 
-/** The pictures `said` names, each `<file>` or `<file>#<alt text>`, from `cwd`; a usage error for one GitHub would not take, before anything is sent. */
-export async function picturesOf(cwd: string, said: string[]): Promise<Picture[]> {
-  return Promise.all(
+/** A picture a text shows, `![alt](<address>)`; or code, matched first, where GitHub shows none. */
+const SHOWN = /```[\s\S]*?```|`[^`\n]+`|(!\[[^\]]*\]\()([^()\s]*)\)/g
+
+/**
+ * The picture the text shows at `address`: the one of that path, else, for a file name alone, the
+ * one of that name wherever its file is: `./shot.png` is `--attach /tmp/shot.png` (#3329).
+ */
+function shownAt(cwd: string, address: string, pictures: Picture[]): Picture | undefined {
+  const samePath = pictures.find(({ file }) => resolve(cwd, file) === resolve(cwd, address))
+  if (samePath !== undefined || dirname(address) !== '.') return samePath
+  const sameName = pictures.filter(({ file }) => basename(file) === basename(address))
+  return sameName.length === 1 ? sameName[0] : undefined
+}
+
+/**
+ * The pictures `said` names, each `<file>` or `<file>#<alt text>`, from `cwd`, for the comment
+ * `body`. A usage error, before anything is sent, for one GitHub would not take, and for one
+ * `body` shows that is neither attached nor on the web: GitHub would show a broken picture.
+ */
+export async function picturesOf(cwd: string, said: string[], body: string): Promise<Picture[]> {
+  const pictures = await Promise.all(
     said.map(async each => {
       const [, file, alt] = /^([^#]*)#?(.*)$/s.exec(each)!
       const type = PICTURES[extname(file!).toLowerCase()]
@@ -45,27 +63,31 @@ export async function picturesOf(cwd: string, said: string[]): Promise<Picture[]
       return { file: file!, type, alt: alt!.trim() || basename(file!, extname(file!)) }
     }),
   )
+  for (const [shown, , address] of body.matchAll(SHOWN)) {
+    if (address === undefined || /^https?:\/\//i.test(address) || shownAt(cwd, address, pictures)) continue
+    throw new UsageError(`the text shows "${shown}", which GitHub would show broken: give its file with --attach, by the same path, or a web address`)
+  }
+  return pictures
 }
 
 /**
- * `body` with `pictures`, once GitHub has them: in place of the file where the text shows it
+ * `body` with `pictures`, once GitHub has them: each where the text shows it
  * (`![alt](./shot.png)`), else at the end. Throws when GitHub does not take one.
  */
 export async function withPictures(cwd: string, body: string, pictures: Picture[], gh: GhRunner): Promise<string> {
   if (pictures.length === 0) return body
   const repository = (await gh(['api', 'repos/{owner}/{repo}', '--jq', '.id'], cwd)).trim()
-  let text = body
-  for (const picture of pictures) {
-    const url = await upload(cwd, picture, repository, gh)
-    let shown = false
-    text = text.replace(/(!\[[^\]]*\]\()([^()\s]+)\)/g, (whole, before: string, path: string) => {
-      if (normalize(path) !== normalize(picture.file)) return whole
-      shown = true
-      return `${before}${url})`
-    })
-    if (!shown) text = `${text.trimEnd()}\n\n![${picture.alt.replace(/[\\[\]]/g, '\\$&').replace(/\s+/g, ' ')}](${url})`
-  }
-  return text
+  const urls = new Map<Picture, string>()
+  for (const picture of pictures) urls.set(picture, await upload(cwd, picture, repository, gh))
+  const shown = new Set<Picture>()
+  const text = body.replace(SHOWN, (whole, before: string | undefined, address: string | undefined) => {
+    const picture = address !== undefined ? shownAt(cwd, address, pictures) : undefined
+    if (picture === undefined) return whole
+    shown.add(picture)
+    return `${before}${urls.get(picture)})`
+  })
+  const rest = pictures.filter(picture => !shown.has(picture))
+  return [rest.length > 0 ? text.trimEnd() : text, ...rest.map(picture => `![${picture.alt.replace(/[\\[\]]/g, '\\$&').replace(/\s+/g, ' ')}](${urls.get(picture)})`)].join('\n\n')
 }
 
 /** Send `picture` to GitHub, for the repository of GitHub's id `repository`: its address there. */

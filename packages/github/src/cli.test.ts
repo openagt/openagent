@@ -680,7 +680,24 @@ test('comment --attach: each picture is sent to GitHub, then shown where the tex
       assert.match(bodyOf(asked.at(-1)!)!, /Here\.\n\n!\[menu\]\(https:\/\/github\.com\/user-attachments\/assets\/menu\.png-id\)/)
     }
 
+    // The text names the file alone, --attach where it is (#3329). By path first, when two have the name.
+    await mkdir(join(dir, 'before'))
+    await writeFile(join(dir, 'before', 'menu.png'), 'x')
+    const elsewhere = await run(dir, ['comment', '7', '--body', '![Before](./menu.png), as `![alt](./code.png)`', '--attach', join(dir, 'before', 'menu.png')], { gh, env: {} })
+    assert.equal(elsewhere.code, 0, elsewhere.err)
+    assert.match(bodyOf(asked.at(-1)!)!, /\n\n!\[Before\]\(https:\/\/github\.com\/user-attachments\/assets\/menu\.png-id\), as `!\[alt\]\(\.\/code\.png\)`\n\n<!--/)
+    let sent = 0
+    const numbered = answering(() => `https://github.com/user-attachments/assets/${++sent}\n`)
+    assert.equal((await run(dir, ['comment', '7', '--body', '![Now](menu.png) ![Before](before/menu.png)', '--attach', join(dir, 'before', 'menu.png'), '--attach', join(dir, 'menu.png')], { gh: numbered, env: {} })).code, 0)
+    assert.match(bodyOf(asked.at(-1)!)!, /!\[Now\]\(https:\/\/github\.com\/user-attachments\/assets\/2\) !\[Before\]\(https:\/\/github\.com\/user-attachments\/assets\/1\)\n\n<!--/)
+
     asked.length = 0
+    for (const broken of ['![A](./other.png)', '![A]()', '![A](after/menu.png)']) {
+      const refused = await run(dir, ['comment', '7', '--body', broken, '--attach', 'menu.png'], { gh, env: {} })
+      assert.equal(refused.code, 2, broken)
+      assert.ok(refused.err.includes(`the text shows "${broken}"`), refused.err)
+    }
+    assert.equal((await run(dir, ['comment', '7', '--body', '![A](./menu.png)'], { gh, env: {} })).code, 2, 'not attached')
     for (const wrong of ['notes.txt', 'missing.png', 'empty.png']) assert.equal((await run(dir, ['comment', '7', '--body', 'x', '--attach', wrong], { gh, env: {} })).code, 2, wrong)
     assert.equal(asked.length, 0, 'a usage error asks GitHub nothing')
 
