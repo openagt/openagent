@@ -58,3 +58,22 @@ test("a package's code imports no file of another package by its path", () => {
   )
   assert.deepEqual(across, [])
 })
+
+test("a package's code imports no ./server and no ./dashboard of another package: they are that package's own two halves (#3281)", () => {
+  const halves = packages.flatMap(pkg =>
+    usesOf(pkg).flatMap(({ file, from }) => (/^@openagt\/[^/]+\/(server|dashboard)$/.test(from) && !from.startsWith(`${pkg.name}/`) && !FOR_BUILD_OR_TESTS.test(file) ? [`${file} imports ${from}`] : [])),
+  )
+  assert.deepEqual(halves, [])
+})
+
+test('a util-* package is a library that knows nothing of OpenAgent: it is no module, and depends on no package of the repository but another util-* (#3003)', () => {
+  const broken = packages
+    .filter(pkg => pkg.name.startsWith('@openagt/util-'))
+    .flatMap(pkg => [
+      ...['./module', './dashboard'].filter(entry => Object.hasOwn(pkg.exports ?? {}, entry)).map(entry => `${pkg.name} has a ${entry} entry`),
+      ...Object.keys({ ...pkg.dependencies, ...pkg.peerDependencies, ...pkg.optionalDependencies })
+        .filter(name => name.startsWith('@openagt/') && !name.startsWith('@openagt/util-'))
+        .map(name => `${pkg.name} depends on ${name}`),
+    ])
+  assert.deepEqual(broken, [])
+})
