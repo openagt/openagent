@@ -12,6 +12,16 @@ export const MONTH_DAYS = 31
 /** Whether a period is one a person may set: a whole number, from 1 to `most`. */
 export const isPeriod = (value: unknown, most: number): value is number => Number.isInteger(value) && (value as number) >= 1 && (value as number) <= most
 
+/**
+ * What a person changed, with what goes along. A session's whole folder, and the entire session, are deleted with what
+ * can be rebuilt in it, so to keep that alone makes no sense: either of them switched on switches it on, and it switched
+ * off switches both off. So nothing that loses work is ever switched on but by the person.
+ */
+export function withLinked<Change extends { rebuildable?: boolean; whole?: boolean; entire?: boolean }>(change: Change): Change {
+  if (change.rebuildable === false) return { ...change, whole: false, entire: false }
+  return change.whole === true || change.entire === true ? { ...change, rebuildable: true } : change
+}
+
 const bool = (value: unknown): boolean | undefined => (typeof value === 'boolean' ? value : undefined)
 
 /** Whether what can be rebuilt is deleted: `node_modules` and build folders. */

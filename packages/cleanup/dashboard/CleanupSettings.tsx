@@ -1,16 +1,16 @@
-import { useState } from 'react'
-import { Button, Input, SavedMark, SettingsRow, SettingsRowShapes, SettingsSection, Slot, ToggleRow, formatDateTime, formatRelative, useModuleHost, usePolled, useSaved } from '@openagt/ui/module'
-import { DAYS_MOST, MONTHS_MOST } from '../src/settings.js'
-import { server, type CleanUp, type CleanupRead, type Periods, type Pressed } from './calls.js'
+import { useId, useState, type ReactNode } from 'react'
+import { Button, Checkbox, Code, Input, SavedMark, SettingsRow, SettingsRowShapes, SettingsSection, Slot, cn, formatBytes, formatDateTime, formatRelative, useModuleHost, usePolled, useSaved } from '@openagt/ui/module'
+import { DAYS_MOST, MONTHS_MOST, withLinked } from '../src/settings.js'
+import { server, type CleanUp, type CleanupRead, type Disk, type Periods, type Pressed } from './calls.js'
 
-// Settings › Cleanup: what is deleted once a day to save disk space, each kind a row with its switch and after how long
-// it goes, then the last clean-up and a press that cleans up now.
+// Settings › Cleanup: how full the disk is, then what is deleted once a day to save disk space, a box for each kind
+// with after how long it goes, then a press that cleans up now, with when the last cleanup was.
 
-/** How often the state is read again: often while a clean-up is under way. */
+/** How often the state is read again: often while a cleanup is under way, or what OpenAgent uses is being measured. */
 const BUSY_MS = 1_500
 const EVERY_MS = 30_000
 
-const ABOUT = "Saves disk space: once a day, OpenAgent deletes files of sessions you haven't used for a while. A folder that a session or another program is using is left alone."
+const ABOUT = "Save disk space: delete files of old sessions that haven't been used for a while."
 
 export function CleanupSettings() {
   const host = useModuleHost()
@@ -19,7 +19,7 @@ export function CleanupSettings() {
     () =>
       server(host)
         .state({})
-        .then(read => (setBusy(read.cleaning), read)),
+        .then(read => (setBusy(read.cleaning || read.measuring), read)),
     null,
     busy ? BUSY_MS : EVERY_MS,
     [busy],
@@ -27,7 +27,7 @@ export function CleanupSettings() {
   )
   return (
     <SettingsSection description={ABOUT}>
-      <Slot of={state} shape={<SettingsRowShapes rows={4} />}>
+      <Slot of={state} shape={<SettingsRowShapes rows={3} />}>
         {() => state.value && <Entry read={state.value} reload={state.reload} onStarted={() => setBusy(true)} />}
       </Slot>
     </SettingsSection>
@@ -37,7 +37,7 @@ export function CleanupSettings() {
 function Entry({ read, reload, onStarted }: { read: CleanupRead; reload: () => Promise<unknown>; onStarted: () => void }) {
   const host = useModuleHost()
   const [error, setError] = useState<string>()
-  // What was just switched, until a read made after it brings it back.
+  // What was just changed, until a read made after it brings it back.
   const [pressed, setPressed] = useState<Partial<Periods>>({})
   const act = async (press: () => Promise<Pressed>): Promise<Pressed> => {
     setError(undefined)
@@ -47,56 +47,33 @@ function Entry({ read, reload, onStarted }: { read: CleanupRead; reload: () => P
     return done
   }
   const save = async (change: Partial<Periods>): Promise<Pressed> => {
-    setPressed(change)
+    setPressed(withLinked(change))
     const done = await act(() => server(host).save(change))
     setPressed({})
     return done
   }
-  const { rebuildable, rebuildableDays, whole, wholeMonths, entire, entireMonths } = { ...read, ...pressed }
+  const periods: Periods = { ...read, ...pressed }
   const locked = read.refused !== undefined
   return (
     <div className="flex flex-col gap-6">
-      <Kind
-        label="What can be rebuilt"
-        description="Deletes node_modules and build folders that git ignores. No work is lost: a session you go on with installs and builds again."
-        on={rebuildable}
-        period={{ unit: 'day', most: DAYS_MOST, value: rebuildableDays }}
-        locked={locked}
-        onSwitch={next => save({ rebuildable: next })}
-        onPeriod={next => save({ rebuildableDays: next })}
-      />
-      <Kind
-        label="Whole session folders"
-        description="Deletes everything in a session's folder, for good: work that was not pushed is lost. The session and its messages stay in OpenAgent."
-        on={whole}
-        period={{ unit: 'month', most: MONTHS_MOST, value: wholeMonths }}
-        locked={locked}
-        onSwitch={next => save({ whole: next })}
-        onPeriod={next => save({ wholeMonths: next })}
-      />
-      <Kind
-        label="Entire sessions"
-        description="Deletes a session for good, with its logs and its folder. We generally recommend keeping logs: deleting them saves little disk space, and breaks links to the session."
-        on={entire}
-        period={{ unit: 'month', most: MONTHS_MOST, value: entireMonths }}
-        locked={locked}
-        onSwitch={next => save({ entire: next })}
-        onPeriod={next => save({ entireMonths: next })}
-      />
+      {read.disks.map(disk => (
+        <DiskUsage key={disk.path} disk={disk} named={read.disks.length > 1} measuring={read.measuring} />
+      ))}
+      <AutomaticCleanup periods={periods} locked={locked} save={save} />
       <SettingsRow
-        label="Last clean-up"
-        description={read.cleaning ? 'Cleaning up now…' : read.last === undefined ? 'None yet.' : <Last cleanUp={read.last} />}
+        label="Clean up now"
+        description={read.cleaning ? 'Cleaning up now…' : <>Uses the delete parameters above. {read.last === undefined ? 'No cleanup yet.' : <Last cleanUp={read.last} />}</>}
         control={
           <Button
             variant="outline"
             loading={read.cleaning}
-            disabled={locked || (!rebuildable && !whole && !entire)}
+            disabled={locked || !(periods.rebuildable || periods.whole || periods.entire)}
             onClick={() => {
               onStarted()
               void act(() => server(host).start({}))
             }}
           >
-            Clean up now
+            Clean up
           </Button>
         }
       />
@@ -115,12 +92,79 @@ interface PeriodOf {
   value: number
 }
 
-/** One kind of what is deleted: its switch, and after how long it goes. */
-function Kind({ label, description, on, period, locked, onSwitch, onPeriod }: { label: string; description: string; on: boolean; period: PeriodOf; locked: boolean; onSwitch: (next: boolean) => Promise<Pressed>; onPeriod: (next: number) => Promise<Pressed> }) {
-  return <ToggleRow label={label} description={description} note={<Period of={label} {...period} disabled={locked || !on} save={onPeriod} />} checked={on} disabled={locked} onChange={onSwitch} />
+/** What is deleted by itself: a box for each kind, ticked while it is, each after its own period. */
+function AutomaticCleanup({ periods, locked, save }: { periods: Periods; locked: boolean; save: (change: Partial<Periods>) => Promise<Pressed> }) {
+  const { rebuildable, rebuildableDays, whole, wholeMonths, entire, entireMonths } = periods
+  return (
+    <SettingsRow
+      stacked
+      label="Automatic cleanup"
+      control={
+        <div role="group" aria-label="Automatic cleanup" className="grid gap-4">
+          <Kind
+            label="Session folder, only build folders"
+            description={
+              <>
+                Delete build folders (e.g. <Code>node_modules/</Code>, <Code>build/</Code>, <Code>dist/</Code>) that Git ignores. No work is lost: a session can be resumed (it will re-install and re-build).
+              </>
+            }
+            on={rebuildable}
+            period={{ unit: 'day', most: DAYS_MOST, value: rebuildableDays }}
+            locked={locked}
+            onTick={next => save({ rebuildable: next })}
+            onPeriod={next => save({ rebuildableDays: next })}
+          />
+          <Kind
+            label="Session folder"
+            description="Delete everything in a session's folder forever: work that was not pushed is lost. The session and its messages stay in OpenAgent."
+            on={whole}
+            period={{ unit: 'month', most: MONTHS_MOST, value: wholeMonths }}
+            locked={locked}
+            onTick={next => save({ whole: next })}
+            onPeriod={next => save({ wholeMonths: next })}
+          />
+          <Kind
+            label="Entire session"
+            description="Delete a session forever, with its logs and its folder. We generally recommend keeping logs: deleting them saves little disk space, while breaking links to the session URL."
+            on={entire}
+            period={{ unit: 'month', most: MONTHS_MOST, value: entireMonths }}
+            locked={locked}
+            onTick={next => save({ entire: next })}
+            onPeriod={next => save({ entireMonths: next })}
+          />
+        </div>
+      }
+    />
+  )
 }
 
-/** After how long a kind goes, in its row: "After [14] days unused". Saved as the field is left, or on Enter. */
+/** One kind of what is deleted: its box, what it deletes, and after how long, greyed while it is not ticked. */
+function Kind({ label, description, on, period, locked, onTick, onPeriod }: { label: string; description: ReactNode; on: boolean; period: PeriodOf; locked: boolean; onTick: (next: boolean) => Promise<Pressed>; onPeriod: (next: number) => Promise<Pressed> }) {
+  const id = useId()
+  const { saved, confirm } = useSaved()
+  return (
+    <div>
+      {/* The box is named by its label alone, and described by what it deletes. */}
+      <label className="flex items-start gap-2 has-[[data-disabled]]:opacity-50">
+        <Checkbox checked={on} disabled={locked} onCheckedChange={next => void confirm(onTick(next === true))} aria-label={label} aria-describedby={id} className="mt-0.5" />
+        <span className="min-w-0 max-w-md">
+          <span className="flex items-center gap-2 text-sm font-medium">
+            {label}
+            {saved && <SavedMark />}
+          </span>
+          <span id={id} className="mt-0.5 block text-xs text-faint-foreground">
+            {description}
+          </span>
+        </span>
+      </label>
+      <div className="mt-1 pl-6 text-xs leading-5 text-muted-foreground">
+        <Period of={label} {...period} disabled={locked || !on} save={onPeriod} />
+      </div>
+    </div>
+  )
+}
+
+/** After how long something goes, under it: "After [14] days unused". Saved as the field is left, or on Enter. */
 function Period({ of, unit, most, value, disabled, save }: PeriodOf & { of: string; disabled: boolean; save: (next: number) => Promise<Pressed> }) {
   const [typed, setTyped] = useState<string>()
   const { saved, confirm, reset } = useSaved()
@@ -136,7 +180,8 @@ function Period({ of, unit, most, value, disabled, save }: PeriodOf & { of: stri
         event.preventDefault()
         keep()
       }}
-      className="flex items-center gap-2"
+      // Greyed as one line while it does not apply, the field with its words.
+      className={cn('flex items-center gap-2', disabled && 'opacity-50')}
     >
       After
       <Input
@@ -151,7 +196,7 @@ function Period({ of, unit, most, value, disabled, save }: PeriodOf & { of: stri
           setTyped(event.target.value)
         }}
         onBlur={keep}
-        className="w-18 max-md:h-11"
+        className="w-18 disabled:opacity-100 max-md:h-11"
       />
       {`${unit}${shown === '1' ? '' : 's'} unused`}
       {saved && <SavedMark />}
@@ -159,11 +204,52 @@ function Period({ of, unit, most, value, disabled, save }: PeriodOf & { of: stri
   )
 }
 
-/** When the last clean-up was, and what it could not clean: "3h ago". */
+/** How full a disk is: a bar of the whole disk, split into what OpenAgent uses, what everything else does and what is free, each with its size under it. Named by its folder where there are several. */
+function DiskUsage({ disk: { path, totalBytes, freeBytes, openagentBytes }, named, measuring }: { disk: Disk; named: boolean; measuring: boolean }) {
+  const usedBytes = totalBytes - freeBytes
+  const parts = [
+    ...(openagentBytes === undefined
+      ? [{ name: 'Used', bytes: usedBytes, fill: 'bg-foreground/50' }]
+      : [
+          { name: 'OpenAgent', bytes: openagentBytes, fill: 'bg-primary' },
+          { name: 'Everything else', bytes: Math.max(usedBytes - openagentBytes, 0), fill: 'bg-foreground/50' },
+        ]),
+    { name: 'Free', bytes: freeBytes, fill: 'bg-foreground/10' },
+  ]
+  return (
+    <SettingsRow
+      stacked
+      label="Disk usage"
+      description={`${named ? `${path}: ` : ''}${formatBytes(usedBytes)} of ${formatBytes(totalBytes)} used`}
+      control={
+        <div className="space-y-2">
+          {/* What is small still shows, as a dot. */}
+          <div aria-hidden className="flex h-2 gap-0.5 overflow-hidden rounded-full">
+            {parts.map(({ name, bytes, fill }) => (
+              <div key={name} title={`${name}: ${formatBytes(bytes)}`} className={cn('basis-0', bytes > 0 && 'min-w-1', fill)} style={{ flexGrow: bytes / totalBytes }} />
+            ))}
+          </div>
+          <ul aria-label="Disk usage" className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+            {parts.map(({ name, bytes, fill }) => (
+              <li key={name} className="flex items-center gap-1.5">
+                <span aria-hidden className={cn('size-2 shrink-0 rounded-full', fill)} />
+                {name} <span className="text-foreground">{formatBytes(bytes)}</span>
+              </li>
+            ))}
+            {openagentBytes === undefined && measuring && <li>Measuring what OpenAgent uses…</li>}
+          </ul>
+        </div>
+      }
+    />
+  )
+}
+
+/** When the last cleanup was, and what it could not clean: "Last cleanup: 3h ago". */
 function Last({ cleanUp: { at, error } }: { cleanUp: CleanUp }) {
   return (
     <>
-      <time dateTime={at} title={formatDateTime(at)} className="inline-block first-letter:uppercase">
+      Last cleanup:{' '}
+      <time dateTime={at} title={formatDateTime(at)}>
         {formatRelative(at)}
       </time>
       {error !== undefined && <span className="mt-0.5 block wrap-anywhere text-danger">{error}</span>}

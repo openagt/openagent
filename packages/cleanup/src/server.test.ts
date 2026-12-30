@@ -16,9 +16,30 @@ test('reading the state only reads; saving and starting change it', () => {
 
 test('what can be rebuilt is on, after 14 days; whole folders, after 3 months, and entire sessions, after 12, are off, until a person says otherwise', async () => {
   const host = computerRpcHost()
-  assert.deepEqual(await state(host, {}), { rebuildable: true, rebuildableDays: 14, whole: false, wholeMonths: 3, entire: false, entireMonths: 12, cleaning: false })
-  for (const change of [{ whole: true }, { wholeMonths: 6 }, { rebuildable: false }, { rebuildableDays: 7 }, { entire: true }, { entireMonths: 24 }]) assert.deepEqual(await save(host, change), { ok: true })
-  assert.deepEqual(await state(host, {}), { rebuildable: false, rebuildableDays: 7, whole: true, wholeMonths: 6, entire: true, entireMonths: 24, cleaning: false })
+  /** What is saved, without how full the disk is (`disk.test.ts`). */
+  const saved = async () => {
+    const { disks: _, measuring: __, ...rest } = await state(host, {})
+    return rest
+  }
+  assert.deepEqual(await saved(), { rebuildable: true, rebuildableDays: 14, whole: false, wholeMonths: 3, entire: false, entireMonths: 12, cleaning: false })
+  for (const change of [{ whole: true }, { wholeMonths: 6 }, { rebuildableDays: 7 }, { entire: true }, { entireMonths: 24 }]) assert.deepEqual(await save(host, change), { ok: true })
+  assert.deepEqual(await saved(), { rebuildable: true, rebuildableDays: 7, whole: true, wholeMonths: 6, entire: true, entireMonths: 24, cleaning: false })
+})
+
+test('whole folders and entire sessions switched on switch what can be rebuilt on, never each other; it switched off switches both off, and on again neither', async () => {
+  const host = computerRpcHost()
+  /** What is on once `change` is saved. */
+  const after = async (change: Parameters<typeof save>[1]) => {
+    assert.deepEqual(await save(host, change), { ok: true })
+    const { rebuildable, whole, entire } = await state(host, {})
+    return { rebuildable, whole, entire }
+  }
+  assert.deepEqual(await after({ rebuildable: false }), { rebuildable: false, whole: false, entire: false })
+  assert.deepEqual(await after({ entire: true }), { rebuildable: true, whole: false, entire: true })
+  assert.deepEqual(await after({ whole: true }), { rebuildable: true, whole: true, entire: true })
+  assert.deepEqual(await after({ entire: false }), { rebuildable: true, whole: true, entire: false })
+  assert.deepEqual(await after({ rebuildable: false }), { rebuildable: false, whole: false, entire: false })
+  assert.deepEqual(await after({ rebuildable: true }), { rebuildable: true, whole: false, entire: false })
 })
 
 test('a period that is no whole number, or out of its reach, is refused, and the one saved stays', async () => {
@@ -29,7 +50,7 @@ test('a period that is no whole number, or out of its reach, is refused, and the
   assert.deepEqual([rebuildableDays, wholeMonths, entireMonths], [14, 3, 12])
 })
 
-test('on a machine shared by a team, everyone sees the last clean-up, and only its owners change anything', async () => {
+test('on a machine shared by a team, everyone sees the last cleanup, and only its owners change anything', async () => {
   const last = { at: '2026-12-20T00:00:00.000Z' }
   await changeHistory(history => ({ ...history, last }))
   const member = computerRpcHost({ caller: caller(false) })
