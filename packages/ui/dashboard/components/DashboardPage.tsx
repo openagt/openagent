@@ -3,10 +3,10 @@ import { flushSync } from 'react-dom'
 import { SlidersHorizontal } from 'lucide-react'
 import { Button } from './ui/button.js'
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js'
-import { updatePreferences, usePreferences, usePreferencesLoaded } from '../lib/preferences.js'
+import { usePreferences, usePreferencesLoaded } from '../lib/preferences.js'
 import { OnboardingChecklist } from './OnboardingChecklist.js'
 import { OverviewNotices, useModuleCards, type OverviewCard } from './ModuleCards.js'
-import { OverviewCards, TakeOffMark, UnderCards, type Arranging, type Under } from './CustomizeOverview.js'
+import { OverviewCards, type Under } from './CustomizeOverview.js'
 import { ALL_PROJECTS, arrangeCards } from '../../src/client.js'
 import type { ProjectSummary } from '../../src/index.js'
 import type { ReadState } from '../lib/use-async.js'
@@ -24,7 +24,8 @@ const START = 'start'
 // agents working now, the tickets package's AI Queue and hot tickets, the automations and the account's usage, the members and
 // the projects, and last what is set up once. A card with nothing to show says so in its middle, a sentence under a quiet glyph ("No agent is at work.").
 // The page has no header (Rom's #2449): a line of counts under its name said again what the cards and the sidebar's badge
-// say. Customize, its one press, stands on each card, under the pointer (Rom's #3325), or in the page's corner where nothing hovers.
+// say. Customize stands on each card, under the pointer (Rom's #3325), or in the page's corner where nothing hovers; under the
+// cards stand Add cards and Reset to the default (#3351).
 // With one project picked in the sidebar's project select (#1513), every
 // part but the usage bar shows that project's only, and the cards of packages it does not have are
 // not drawn.
@@ -36,6 +37,7 @@ const START = 'start'
 // for nobody. Both are in the history, where a component nothing renders belongs.
 export function DashboardPage({
   waitingState,
+  cardsRead,
   projects,
   scope,
   start,
@@ -44,6 +46,8 @@ export function DashboardPage({
   start: ReactNode
   /** What is known of what waits on the person: until it is read, by this visit or an earlier one, no card is drawn after the card of it. */
   waitingState: ReadState
+  /** Whether the projects and every package's code are in: the page then knows every card there is. */
+  cardsRead: boolean
   /** Every registered project. */
   projects: ProjectSummary[]
   /** The one project the page shows (#1513), or null for all: the cards show only its, and a card of a package it does not have is not drawn. */
@@ -106,14 +110,7 @@ export function DashboardPage({
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [editing])
-  const scopeName = scope === null ? undefined : projects.find(project => project.id === scope)?.name
-  const own = layouts?.[layoutKey] !== undefined
-  const resetWords = layoutKey === ALL_PROJECTS ? 'Reset to the default layout' : 'Use the all-projects layout'
   const phone = useIsMobile()
-  const reset = (): void => {
-    const { [layoutKey]: _dropped, ...rest } = layouts ?? {}
-    updatePreferences({ overviewLayouts: rest })
-  }
 
   // What needs the person leads the cards; the modules' notices come right under it, wherever the layout puts it.
   // OpenAgent's own update is no notice here: the Settings gear's dot says it.
@@ -123,32 +120,12 @@ export function DashboardPage({
     node: <OverviewNotices projects={shownProjects} />,
   }
 
-  const arranging: Arranging = {
-    layouts,
-    layoutKey,
-    notice: (
-      <>
-        <span className="font-medium text-foreground">{scopeName !== undefined ? `Arranging the layout for ${scopeName}.` : 'Arranging the layout for all projects.'}</span>{' '}
-        {scopeName !== undefined ? 'Each project keeps its own; a project you never arranged uses the all-projects one.' : 'A project you never arranged on its own uses it too.'} Drag a card by its handle, pick its width, or take it off with <TakeOffMark />. On a phone every card is full width.
-      </>
-    ),
-    ...(own
-      ? {
-          reset: (
-            <Button variant="secondary" className="max-md:h-11" onClick={reset}>
-              {resetWords}
-            </Button>
-          ),
-        }
-      : {}),
-  }
-
   return (
     <HeadlessPage
       title="Overview"
       actions={
         hovers ? undefined : editing ? (
-          // Alone in the corner: the press that gives up the page's own layout stands in the tray. Focused as it takes Customize's place, which the press took away from the keyboard.
+          // Focused as it takes Customize's place, which the press took away from the keyboard.
           <Button autoFocus {...(phone ? {} : { size: 'sm' as const })} onClick={done}>
             Done
           </Button>
@@ -163,23 +140,13 @@ export function DashboardPage({
         )
       }
     >
-      {/* Arranging keeps the parts in their order and where they stand: the updates stay, and what arranging adds comes after the parts. */}
+      {/* Arranging keeps the parts in their order and where they stand: the updates stay. */}
       <div className="space-y-10">
         {/* What a new install can still set up, first while a step is open (his pick): a session cannot start before its first one. */}
         {!onboardingDismissed && <OnboardingChecklist />}
-        {!layoutRead ? null : editing || arranged.some(({ hidden }) => !hidden) ? (
+        {layoutRead && (
           // On a first visit the parts come in from the top: none is drawn under "Waiting on human" until it has answered, as it grows from its waiting room by more than a line.
-          <OverviewCards arranged={arranged} under={underNeedsYou} until={needsYouWaits ? needsYou : undefined} arranging={editing ? arranging : undefined} onCustomize={hovers ? pressCustomize : undefined} />
-        ) : (
-          <>
-            <UnderCards under={underNeedsYou} />
-            <div className="flex flex-wrap items-center gap-3">
-              <p className="text-sm text-muted-foreground">Every card is off the Overview. Press Customize to put some back.</p>
-              <Button data-customize variant="secondary" onClick={() => setEditing(true)}>
-                Customize
-              </Button>
-            </div>
-          </>
+          <OverviewCards arranged={arranged} under={underNeedsYou} until={needsYouWaits ? needsYou : undefined} cardsRead={cardsRead} layouts={layouts} layoutKey={layoutKey} arranging={editing} onCustomize={hovers ? pressCustomize : undefined} />
         )}
       </div>
     </HeadlessPage>

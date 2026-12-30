@@ -80,6 +80,7 @@ export function MainPane({ address, shell, settings, waitingState, agentStarted 
     return (
       <DashboardPage
         waitingState={waitingState}
+        cardsRead={addressesRead}
         projects={projects}
         scope={scope}
         start={
