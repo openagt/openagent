@@ -336,11 +336,11 @@ export function localHost(deps: LocalHostDeps) {
     ),
 
     /**
-     * Throw away the files of a run no process works on, whatever they hold: its folder, as {@link delete} does, and the
+     * Delete the folder of a run no process works on, whatever it holds: its checkout, as {@link delete} does, and the
      * folder its copies of repos are in. Its record stays: it is still listed, and a message goes on with it in a
      * folder made anew, its branch checked out again where the project has it.
      */
-    dropFiles: thenListedAnew((run: RunRef): Promise<void> =>
+    deleteFolder: thenListedAnew((run: RunRef): Promise<void> =>
       oneAtATime(keyOf(run), async () => {
         if (!isRunId(run.id)) throw new Error(`invalid session id: ${run.id}`)
         const dir = placeOf(run.project)

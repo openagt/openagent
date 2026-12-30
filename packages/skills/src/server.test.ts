@@ -46,7 +46,7 @@ async function repository(): Promise<{ root: string; done: () => Promise<void> }
   return { root, done: () => rm(dir, { recursive: true, force: true }) }
 }
 
-/** The modules of a distribution: github's skill, and plugins that give a skill, only a step, a step in every session, or nothing. All on, but what `off` names. */
+/** The modules of a distribution: github's skill, and plugins that give a skill, only a step, or nothing. All on, but what `off` names. */
 function modulesOf(off: readonly string[] = []): Plugins {
   const giving = (name: string): SkillsPlugin => ({ skills: { runSkills: () => [{ name, dir: `/skills/${name}` }] } })
   const plugin = (name: string, label: string, gives: object) => ({ module: { name, plugin: { scope: 'project' as const, label }, ...gives }, on: !off.includes(name) })
@@ -56,7 +56,6 @@ function modulesOf(off: readonly string[] = []): Plugins {
       { module: { name: 'git-branches' } },
       plugin('ask', 'Ask', giving('ask')),
       plugin('notify', 'Notify', { sessions: { end: () => {} } }),
-      { module: { name: 'cleanup', plugin: { scope: 'computer', label: 'Cleanup', everySession: true }, ...{ sessions: { beforeAgent: () => {} } } }, on: true },
       plugin('notifications-browser', 'Notifications', {}),
     ],
     { store: memoryStore() },
@@ -68,7 +67,7 @@ test('the reads only read; installing, updating, removing and switching act', ()
   for (const fn of [installSkill, updateSkill, removeSkill, switchSkill]) assert.equal(rpcKind(fn), 'act')
 })
 
-test("a session picks from the plugins on that give its runs a skill or a step; the skills of those with no switch are no pick, nor is a plugin every session has; the project's own skills, committed, are listed", async () => {
+test("a session picks from the plugins on that give its runs a skill or a step; the skills of those with no switch are no pick; the project's own skills, committed, are listed", async () => {
   const { root, done } = await repository()
   try {
     await skill(root, 'plan', true)

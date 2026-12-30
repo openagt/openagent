@@ -69,7 +69,7 @@ async function launcherMain(host: RpcHost): Promise<string | undefined> {
  * What a session in the project picks from in the Skills line: the plugins on there that give its
  * runs something, the skills of its modules with no switch, and the project's own skills; with no project (a
  * session with none), the plugins every project has; with `every` (a profile's
- * editor, for any project), every plugin that gives runs something, off or on. None that says every session has it (`everySession`).
+ * editor, for any project), every plugin that gives runs something, off or on.
  */
 export const skillChoices = read(async (host: RpcHost, input: { every?: boolean }): Promise<SkillChoices> => {
   const project = await host.project()
@@ -83,10 +83,10 @@ export const skillChoices = read(async (host: RpcHost, input: { every?: boolean 
   const skillsIn = ({ name }: ModuleDefinition): string[] => given.filter(skill => skill.module === name).map(skill => skill.name)
   return {
     always: modules.filter(module => !module.plugin).flatMap(skillsIn),
-    // One that gives no skill may still do something in a session (`SessionPlugin`, of a package that builds on this one). One every session has is no pick.
+    // One that gives no skill may still do something in a session (`SessionPlugin`, of a package that builds on this one).
     plugins: modules.flatMap(module => {
       const skills = skillsIn(module)
-      return module.plugin && !module.plugin.everySession && (skills.length > 0 || 'sessions' in module) ? [{ name: module.name, label: module.plugin.label ?? module.name, skills }] : []
+      return module.plugin && (skills.length > 0 || 'sessions' in module) ? [{ name: module.name, label: module.plugin.label ?? module.name, skills }] : []
     }),
     project: own,
     installed: installed.map(({ name, on }) => ({ name, on })),

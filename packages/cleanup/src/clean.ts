@@ -126,8 +126,7 @@ export async function clean(host: CleanHost, deps: CleanDeps = {}): Promise<void
   const [rebuildable, rebuildableDays, whole, wholeMonths, entire, entireMonths] = await Promise.all([host.settings.get(REBUILDABLE), host.settings.get(REBUILDABLE_DAYS), host.settings.get(WHOLE), host.settings.get(WHOLE_MONTHS), host.settings.get(ENTIRE), host.settings.get(ENTIRE_MONTHS)])
   const projects = await host.projects()
   const sessions = await sessionsHere(projects)
-  const known = new Set(sessions.map(session => session.id))
-  await changeHistory(history => ({ ...history, last: { at }, untold: Object.fromEntries(Object.entries(history.untold).filter(([id]) => known.has(id))) }), store)
+  await changeHistory(history => ({ ...history, last: { at } }), store)
   const parents = [...new Set(sessions.flatMap(session => session.folders.map(dirname)))]
   await removeGoing(parents)
 
@@ -150,22 +149,22 @@ export async function clean(host: CleanHost, deps: CleanDeps = {}): Promise<void
   const refOf = ({ id, project }: Session) => ({ id, ...(project ? { project } : {}) })
 
   /** Delete the whole folder of a session, where it may go: whether it did. */
-  const dropWhole = async (session: Session): Promise<boolean> => {
+  const deleteFolder = async (session: Session): Promise<boolean> => {
     if (session.folders.length === 0 || !(await mayGo(session, wholeMonths))) return false
-    await sessionsOf(host.plugins).dropFiles(refOf(session))
+    await sessionsOf(host.plugins).deleteFolder(refOf(session))
     return true
   }
 
-  /** Delete a session, where it may go: whether it did. Its files first: with its record gone, nothing would know whose they are. */
-  const dropEntire = async (session: Session): Promise<boolean> => {
+  /** Delete a session, where it may go: whether it did. Its folder first: with its record gone, nothing would know whose it is. */
+  const deleteEntire = async (session: Session): Promise<boolean> => {
     if (!(await mayGo(session, entireMonths))) return false
-    await sessionsOf(host.plugins).dropFiles(refOf(session))
+    await sessionsOf(host.plugins).deleteFolder(refOf(session))
     await sessionsOf(host.plugins).delete(refOf(session))
     return true
   }
 
   /** Delete what can be rebuilt in a session's folder: whether anything was worth it. */
-  const dropRebuildable = async (session: Session): Promise<boolean> => {
+  const deleteRebuildable = async (session: Session): Promise<boolean> => {
     if (!(await unusedFor(session, rebuildableDays))) return false
     const found = (await Promise.all(session.folders.map(async folder => (await rebuildableIn(folder, rebuildableDays, now.getTime())).map(path => ({ path, folder }))))).flat()
     const sizes = await sizesOf(found.map(one => one.path))
@@ -182,12 +181,8 @@ export async function clean(host: CleanHost, deps: CleanDeps = {}): Promise<void
     if (await working(session)) continue
     const { id } = session
     try {
-      if (entire && (await dropEntire(session))) {
-        await changeHistory(history => ({ ...history, pnpmDue: true }), store)
-        continue
-      }
-      const what = whole && (await dropWhole(session)) ? 'whole' : rebuildable && (await dropRebuildable(session)) ? 'rebuildable' : undefined
-      if (what !== undefined) await changeHistory(history => ({ ...history, pnpmDue: true, untold: { ...history.untold, [id]: { at, what } } }), store)
+      const deleted = (entire && (await deleteEntire(session))) || (whole && (await deleteFolder(session))) || (rebuildable && (await deleteRebuildable(session)))
+      if (deleted) await changeHistory(history => ({ ...history, pnpmDue: true }), store)
     } catch (err) {
       const error = `Could not clean the session ${id}: ${err instanceof Error ? err.message : String(err)}`
       console.log(`[cleanup] ${error}`)

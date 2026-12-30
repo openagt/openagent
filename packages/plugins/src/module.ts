@@ -11,8 +11,6 @@ export interface PluginInfo {
   label?: string
   /** What it does, in one short sentence: what its package says of itself when unsaid. */
   about?: string
-  /** No session goes without it while it is on: what it does is this computer's, so it is not among the plugins a session, or an agent profile, picks from. */
-  everySession?: true
 }
 
 /**

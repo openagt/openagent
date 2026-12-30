@@ -24,7 +24,6 @@ test("the modules on: with no project, the plugins every project has; in a proje
     const every = (await choices(NO_PROJECT, { every: true })) as { plugins: { name: string }[] }
     assert.ok(every.plugins.some(plugin => plugin.name === 'tickets'), 'every plugin a run gets something from, off ones too')
     assert.equal(every.plugins.some(plugin => plugin.name === 'notifications-browser'), false, 'not one a run gets nothing from')
-    assert.equal(every.plugins.some(plugin => plugin.name === 'cleanup'), false, 'nor one no session goes without')
 
     // A project on GitHub, with tickets on: github's and the scheduler's skills are every run's there, tickets' a pick beside ask's and logs'.
     const shop = join(dir, 'shop')
