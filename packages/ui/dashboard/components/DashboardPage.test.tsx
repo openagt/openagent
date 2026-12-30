@@ -43,9 +43,9 @@ vi.mock('./ModuleCards.js', async () => {
   const notes = { id: '@x/notes/recent', label: 'Notes', order: 41, width: '1/3', minWidth: '1/4', node: <div>notes</div> }
   return { OverviewNotices: () => null, useModuleCards: () => [waiting, working, usage, notes, ...(modules.gone ? [] : [{ id: '@x/tickets/hot', label: 'Hot tickets', order: 50, width: '1/2', minWidth: '1/3', node }])] }
 })
-// The screen's size, as the page reads it: a desktop's unless a test says a phone's.
-const screenSize = vi.hoisted(() => ({ phone: false }))
-vi.mock('../lib/use-mobile.js', async original => ({ ...(await original<typeof import('../lib/use-mobile.js')>()), useIsMobile: () => screenSize.phone }))
+// The screen, as the page reads it: a desktop's with a mouse, unless a test says a phone's, or a touch tablet's.
+const screenSize = vi.hoisted(() => ({ phone: false, touch: false }))
+vi.mock('../lib/use-mobile.js', async original => ({ ...(await original<typeof import('../lib/use-mobile.js')>()), useIsMobile: () => screenSize.phone, useHovers: () => !screenSize.phone && !screenSize.touch }))
 const prefs = vi.hoisted(() => ({ value: { onboardingDismissed: true } as Record<string, unknown>, loaded: true, updatePreferences: vi.fn() }))
 vi.mock('../lib/preferences.js', () => ({ usePreferences: () => prefs.value, usePreferencesLoaded: () => prefs.loaded, updatePreferences: prefs.updatePreferences }))
 
@@ -62,11 +62,17 @@ const show = (...args: Parameters<typeof overview>) => render(overview(...args))
 /** The cards drawn, in order, each with its grid classes. */
 const drawn = () => [...document.querySelectorAll<HTMLElement>('[data-card]')].map(el => ({ id: el.dataset['card'], spans: el.className }))
 
+/** The first card's press of this name: Customize, or Done while the page is arranged. Each card has one. */
+const press = (name: 'Customize' | 'Done') => screen.getAllByRole('button', { name })[0]!
+/** The press of the card `id`. */
+const pressOf = (id: string, name: 'Customize' | 'Done') => within(document.querySelector<HTMLElement>(`[data-card="${id}"]`)!).getByRole('button', { name })
+
 /** Every card's id, in the cards' own order. */
 const ALL = ['start', 'waiting-on-human', '@x/working', '@x/usage', '@x/notes/recent', '@x/tickets/hot']
 
 beforeEach(() => {
   screenSize.phone = false
+  screenSize.touch = false
   prefs.value = { onboardingDismissed: true }
   prefs.loaded = true
   prefs.updatePreferences.mockReset()
@@ -139,10 +145,74 @@ describe('the Overview', () => {
     expect(drawn()[0]!.id).toBe('waiting-on-human')
   })
 
-  test('the page has no header: its name is said to a screen reader only, and Customize is a press named by its label', async () => {
+  test('the page has no header: its name is said to a screen reader only, and Customize is a press on every card, named by its label', async () => {
     show()
     expect((await screen.findByRole('heading', { level: 1 })).className).toBe('sr-only')
-    expect(screen.getByRole('button', { name: 'Customize' }).textContent).toBe('')
+    expect(screen.getAllByRole('button', { name: 'Customize' }).map(one => one.closest<HTMLElement>('[data-card]')?.dataset['card'])).toEqual(ALL)
+    expect(press('Customize').textContent).toBe('')
+  })
+
+  test("a card's Customize and what its heading has at its right wait for the pointer on the card, their room kept; the prompt box, with no heading, has its Customize above it", async () => {
+    show()
+    await screen.findByText('Waiting on human')
+    const hot = pressOf('@x/tickets/hot', 'Customize')
+    expect(hiddenAtRest(hot.parentElement!)).toEqual([hot])
+    expect(hot.className.split(' ')).toEqual(expect.arrayContaining(['group-hover/overview-card:opacity-100', 'focus-visible:opacity-100', 'top-0']))
+    const card = document.querySelector<HTMLElement>('[data-card="@x/tickets/hot"]')!
+    const waits = card.className.split(' ').find(name => name.endsWith(':opacity-0'))!
+    // The heading's link is what the class names, and nothing else in the card is.
+    const link = screen.getByRole('link', { name: 'Every ticket of the project' }).parentElement!
+    expect(waits).toContain('section>div:first-child>h2~')
+    expect([...card.querySelectorAll('section>div:first-child>h2~*')]).toEqual([link])
+    const room = '[&_section>div:first-child:has(>h2)]:pr-7.5'
+    expect(card.className.split(' ')).toContain(room)
+    expect(pressOf('start', 'Customize').className.split(' ')).toContain('bottom-full')
+    // Arranged, the presses show at once, in the same room.
+    fireEvent.click(hot)
+    expect(pressOf('@x/tickets/hot', 'Done')).toBe(hot)
+    expect(hiddenAtRest(hot.parentElement!)).not.toContain(hot)
+    expect(card.className.split(' ')).toContain(room)
+  })
+
+  test('Done on any card ends arranging, and with every card taken off a Done stands by the tray', async () => {
+    show()
+    await screen.findByText('Waiting on human')
+    fireEvent.click(pressOf('@x/usage', 'Customize'))
+    expect(screen.getAllByRole('button', { name: 'Done' })).toHaveLength(ALL.length)
+    fireEvent.click(pressOf('@x/tickets/hot', 'Done'))
+    expect(screen.queryByRole('toolbar')).toBeNull()
+    expect(document.activeElement).toBe(pressOf('@x/tickets/hot', 'Customize'))
+    cleanup()
+    prefs.value = { onboardingDismissed: true, overviewLayouts: { '*': ALL.map(id => ({ id, hidden: true })) } }
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: 'Customize' }))
+    const done = screen.getByRole('button', { name: 'Done' })
+    expect(screen.getByRole('region', { name: 'Cards not on the page' }).contains(done)).toBe(true)
+    expect(document.activeElement).toBe(done)
+    fireEvent.click(done)
+    expect(screen.queryByRole('region', { name: 'Cards not on the page' })).toBeNull()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Customize' }))
+  })
+
+  test('with its card taken off while arranging, Esc gives the keyboard to the first Customize there is', async () => {
+    const view = show()
+    await screen.findByText('Waiting on human')
+    fireEvent.click(pressOf('start', 'Customize'))
+    prefs.value = { onboardingDismissed: true, overviewLayouts: { '*': [{ id: 'start', hidden: true }] } }
+    view.rerender(overview())
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(document.activeElement).toBe(pressOf('waiting-on-human', 'Customize'))
+  })
+
+  test("where nothing hovers, a touch tablet, the page's corner has the one Customize, then Done, and the headings show all they have", async () => {
+    screenSize.touch = true
+    show()
+    await screen.findByText('Waiting on human')
+    const one = screen.getByRole('button', { name: 'Customize' })
+    expect(one.closest('[data-card]')).toBeNull()
+    for (const { spans } of drawn()) expect(spans).not.toContain('opacity-0')
+    fireEvent.click(one)
+    expect(screen.getByRole('button', { name: 'Done' }).closest('[data-card]')).toBeNull()
   })
 
   test('the box that starts a session is a card: first until the person moves it, taken off and put back where it stood, full width at any place', async () => {
@@ -151,11 +221,11 @@ describe('the Overview', () => {
     expect(drawn().map(card => card.id)).toEqual(ALL)
     // The same box throughout: what was typed in it stays, and it does not take the keyboard as if it were new.
     const box = screen.getByText('the box')
-    fireEvent.click(screen.getByRole('button', { name: 'Customize' }))
+    fireEvent.click(press('Customize'))
     expect(screen.getByText('the box')).toBe(box)
-    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+    fireEvent.click(press('Done'))
     expect(screen.getByText('the box')).toBe(box)
-    fireEvent.click(screen.getByRole('button', { name: 'Customize' }))
+    fireEvent.click(press('Customize'))
     // Asleep while it is arranged, with no width to pick.
     expect(screen.getByText('the box').closest('[inert]')).toBeTruthy()
     expect(screen.queryByRole('group', { name: 'Width of Prompt box' })).toBeNull()
@@ -170,7 +240,7 @@ describe('the Overview', () => {
     show()
     await screen.findByText('Waiting on human')
     expect(screen.queryByText('the box')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Customize' }))
+    fireEvent.click(press('Customize'))
     fireEvent.click(screen.getByRole('button', { name: 'Add Prompt box' }))
     expect(saved().map(place => place.id)).toEqual(ALL)
     expect(saved()[0]).toEqual({ id: 'start' })
@@ -191,7 +261,7 @@ describe('the Overview', () => {
   test('Customize arranges the page on its cards: a width, ✕ to the tray, + back from it, the arrow keys to move; each change is this page\'s layout at once', async () => {
     prefs.value = { onboardingDismissed: true, overviewLayouts: { '*': [{ id: '@x/usage' }], p1: [{ id: '@x/usage' }, { id: '@x/notes/recent', hidden: true }] } }
     show('p1')
-    fireEvent.click(await screen.findByRole('button', { name: 'Customize' }))
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Customize' }))[0]!)
     expect(screen.getByRole('status').textContent).toMatch(/Arranging the layout for alpha/)
     // Every shown card has its bar.
     expect(screen.getAllByRole('toolbar').map(bar => bar.getAttribute('aria-label'))).toEqual(['Usage', 'Prompt box', 'Waiting on human', 'At work', 'Hot tickets'])
@@ -218,27 +288,25 @@ describe('the Overview', () => {
     // Back to the all-projects layout: the project's own is forgotten, and the other layouts stay.
     fireEvent.click(screen.getByRole('button', { name: 'Use the all-projects layout' }))
     expect(saved()).toEqual({ '*': [{ id: '@x/usage' }] })
-    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+    fireEvent.click(press('Done'))
     expect(screen.queryByRole('toolbar')).toBeNull()
   })
 
   test("while the page is arranged, a card's own buttons are asleep: no focus, no press", async () => {
     show()
-    fireEvent.click(await screen.findByRole('button', { name: 'Customize' }))
-    // The press that took Customize away hands the keyboard to Done, not to the page.
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Done' }))
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Customize' }))[0]!)
     const asleep = screen.getByText("a package's card").closest<HTMLElement>('[inert]')!
     // Its heading's link is not drawn, however long its words.
     const link = screen.getByRole('link', { name: 'Every ticket of the project' }).parentElement!
     expect([...asleep.querySelectorAll('section>div:first-child>h2~*')]).toEqual([link])
     expect(asleep.className.split(' ')).toContain('[&_section>div:first-child>h2~*]:invisible')
-    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+    fireEvent.click(press('Done'))
     expect(screen.getByText("a package's card").closest('[inert]')).toBeNull()
   })
 
   test("while the page is arranged, a card's bar stands above the card, on its frame: it covers none of the card, however narrow, and moves none of it", async () => {
     show()
-    fireEvent.click(await screen.findByRole('button', { name: 'Customize' }))
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Customize' }))[0]!)
     const bar = screen.getByRole('toolbar', { name: 'Hot tickets' })
     const card = screen.getByText("a package's card").closest<HTMLElement>('[inert]')!
     // Beside the card, not in it, and laid out of the flow: the card's heading and rows stand where they stood.
@@ -249,7 +317,7 @@ describe('the Overview', () => {
 
   test("while the page is arranged, a part's sentence is still for a screen reader alone, so arranging moves nothing", async () => {
     show()
-    fireEvent.click(await screen.findByRole('button', { name: 'Customize' }))
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Customize' }))[0]!)
     const sentence = screen.getByText('The tickets to do first')
     expect(sentence.className).toBe('sr-only')
     expect(sentence.closest('[inert]')!.className).not.toMatch(/sr-only/)
@@ -260,7 +328,7 @@ describe('the Overview', () => {
     prefs.value = { onboardingDismissed: true, overviewLayouts: { '*': [{ id: '@x/notes/recent', hidden: true }] } }
     const bar = document.body.appendChild(document.createElement('span'))
     render(<PhoneBarActions.Provider value={bar}>{overview()}</PhoneBarActions.Provider>)
-    fireEvent.click(await screen.findByRole('button', { name: 'Customize' }))
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Customize' }))[0]!)
     const tray = screen.getByRole('region', { name: 'Cards not on the page' })
     const reset = within(tray).getByRole('button', { name: 'Reset to the default layout' })
     // Under the tray's two sentences, in its full words.
@@ -276,11 +344,11 @@ describe('the Overview', () => {
   test('Esc leaves Customize as Done does, and the keyboard is back on Customize', async () => {
     prefs.value = { onboardingDismissed: true, overviewLayouts: { '*': [{ id: '@x/usage' }] } }
     show()
-    fireEvent.click(await screen.findByRole('button', { name: 'Customize' }))
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Customize' }))[0]!)
     expect(screen.getAllByRole('toolbar').length).toBeGreaterThan(0)
     fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
     expect(screen.queryByRole('toolbar')).toBeNull()
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Customize' }))
+    expect(document.activeElement).toBe(press('Customize'))
   })
 
   // jsdom has no DragEvent, and what stands in for it says no pointer position.
@@ -299,7 +367,7 @@ describe('the Overview', () => {
   test('a card dragged from the tray shows where it lands, a bar beside the card under the pointer or at the end, and lands there', async () => {
     prefs.value = { onboardingDismissed: true, overviewLayouts: { '*': [{ id: '@x/notes/recent', hidden: true }] } }
     show()
-    fireEvent.click(await screen.findByRole('button', { name: 'Customize' }))
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Customize' }))[0]!)
     const chip = within(screen.getByRole('region', { name: 'Cards not on the page' })).getByRole('listitem', { name: 'Notes' })
     const transfer = { dataTransfer: { effectAllowed: '', setData: () => {} } }
     fireEvent.dragStart(chip, transfer)
@@ -326,7 +394,7 @@ describe('the Overview', () => {
 
   test('a card dragged is dropped wherever the pointer is, off the cards too: it lands beside the nearest one', async () => {
     show()
-    fireEvent.click(await screen.findByRole('button', { name: 'Customize' }))
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Customize' }))[0]!)
     standCards()
     const transfer = { dataTransfer: { effectAllowed: '', setData: () => {} } }
     fireEvent.dragStart(document.querySelector('[data-card="@x/notes/recent"]')!, transfer)
@@ -350,7 +418,7 @@ describe('the Overview', () => {
   test('over the tray no bar shows: a card of the page dropped there leaves it, one of the tray stays', async () => {
     prefs.value = { onboardingDismissed: true, overviewLayouts: { '*': [{ id: '@x/notes/recent', hidden: true }] } }
     show()
-    fireEvent.click(await screen.findByRole('button', { name: 'Customize' }))
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Customize' }))[0]!)
     standCards()
     const transfer = { dataTransfer: { effectAllowed: '', setData: () => {} } }
     const tray = screen.getByRole('region', { name: 'Cards not on the page' })
@@ -371,7 +439,7 @@ describe('the Overview', () => {
 
   test('a card that leaves the page while it is dragged (its package removed) is dropped on nothing: no layout is written', async () => {
     const { rerender } = show()
-    fireEvent.click(await screen.findByRole('button', { name: 'Customize' }))
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Customize' }))[0]!)
     const transfer = { dataTransfer: { effectAllowed: '', setData: () => {} } }
     fireEvent.dragStart(document.querySelector('[data-card="@x/tickets/hot"]')!, transfer)
     modules.gone = true
@@ -395,7 +463,7 @@ describe('the Overview', () => {
 
   test('a card dragged on the page leaves the page still, shows where it lands, and moves only when dropped', async () => {
     show()
-    fireEvent.click(await screen.findByRole('button', { name: 'Customize' }))
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Customize' }))[0]!)
     const transfer = { dataTransfer: { effectAllowed: '', setData: () => {} } }
     const before = drawn().map(card => card.id)
     standCards()
@@ -417,7 +485,7 @@ describe('the Overview', () => {
     try {
       window.matchMedia = ((query: string) => ({ ...reduced(query), matches: false })) as typeof window.matchMedia
       show()
-      fireEvent.click(await screen.findByRole('button', { name: 'Customize' }))
+      fireEvent.click((await screen.findAllByRole('button', { name: 'Customize' }))[0]!)
       fireEvent.keyDown(screen.getByRole('button', { name: 'Move Usage: arrow keys' }), { key: 'ArrowRight' })
       fireEvent.click(screen.getByRole('button', { name: 'Take Notes off the page' }))
       expect(slide).not.toHaveBeenCalled()

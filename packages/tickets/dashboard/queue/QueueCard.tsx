@@ -1,5 +1,5 @@
 import { FastForward, ListTodo, Play } from 'lucide-react'
-import { PageLink, Panel, PanelGroup, PanelNote, PanelRow, PartDescription, Slot, useIsMobile, useModuleHost, WordsShape, type FileNames, type UiCardProps } from '@openagt/ui/module'
+import { PageLink, Panel, PanelGroup, PanelNote, PanelRow, PartDescription, Slot, useModuleHost, WordsShape, type FileNames, type UiCardProps } from '@openagt/ui/module'
 import { StartAgentButton } from '../StartAgentButton.js'
 import { fanOutLabel, fanOutPress, unclaimedEntries, workOnEntryPrompt } from '../../src/queue/module.js'
 import { EntryTitle, entryView } from './entry.js'
@@ -8,15 +8,15 @@ import { BatchCount } from './batch-count.js'
 import { useQueueReads, type ProjectRead } from './reads.js'
 
 // The Overview's AI Queue card: in each project with open entries, the first entries no agent is on,
-// the work agents pick up next, numbered by their place in the queue; at its heading a link to the
-// Queue page that says how many wait, where an entry is also removed and added. An entry an agent is on is at
+// the work agents pick up next, numbered by their place in the queue; at its heading how many wait and a link to the
+// Queue page, where an entry is also removed and added. An entry an agent is on is at
 // work, and the At work part lists it. Its data is each project's queue, read through the server
 // part as the page reads it, the very list an agent reads. An entry that names a file another page opens reads as that page's name for it (a
 // ticket's title).
 //
 // Two ways to act, and they are different acts. The play button beside an entry STARTS it: one
 // agent, on that entry alone, and the dashboard lands on the run. The project's batch act, at the
-// card's heading (at the project's own with several), is a fan-out that starts one agent per top
+// card's foot (at the project's name with several), is a fan-out that starts one agent per top
 // entry, as many as the count beside it says, each pinned to its own entry, without leaving the
 // Overview. Both are split buttons: the chevron beside each hands its prompt to the project's
 // launcher instead of spending an agent on the settings the card cannot show.
@@ -31,24 +31,19 @@ export function QueueCard({ projects }: UiCardProps) {
   const { inFlight, error } = starts
 
   const shown = reads.filter(read => read.entries.length > 0 || read.error !== undefined)
-  // With one project, its batch act is the card's own, at its heading, before the way to the whole queue;
-  // on a phone, where the heading has no room for it, at the card's foot.
+  // With one project, its batch act is the card's own, at its foot: what a card's heading has waits for the pointer
+  // (Rom's #3325), and the card's main act does not.
   const single = shown.length === 1 ? shown[0] : undefined
-  const mobile = useIsMobile()
   const waiting = shown.reduce((sum, read) => sum + startable(read, names).length, 0)
   return (
     <PanelGroup
       bare
       title="AI Queue"
+      count={waiting > 0 ? waiting : undefined}
       action={
-        <>
-          {single && !mobile && <BatchStart read={single} names={names} starts={starts} />}
-          {state !== 'unknown' && (
-            <PageLink href={host.pageHref('queue')} onOpen={() => host.openPage('queue')}>
-              {shown.length > 0 ? `All ${waiting} waiting` : 'Queue'}
-            </PageLink>
-          )}
-        </>
+        <PageLink href={host.pageHref('queue')} onOpen={() => host.openPage('queue')}>
+          Queue
+        </PageLink>
       }
     >
       <PartDescription>Tasks AI will work on next</PartDescription>
@@ -126,7 +121,7 @@ export function QueueCard({ projects }: UiCardProps) {
                             />
                           )
                         })}
-                        {single === read && mobile && startable(read, names).length > 0 && (
+                        {single === read && startable(read, names).length > 0 && (
                           <li className="relative flex items-center justify-end gap-2 px-4 py-3 before:absolute before:top-0 before:right-4 before:left-4 before:h-px before:bg-hairline">
                             <BatchStart read={read} names={names} starts={starts} />
                           </li>

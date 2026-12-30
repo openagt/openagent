@@ -115,7 +115,7 @@ export function Page({
  * row. What the page shows starts right under it, so it stands level with the sidebar's first press.
  * On a phone the bar names the page and holds the presses, at its end.
  */
-export function HeadlessPage({ title, actions, children }: { title: string; actions: ReactNode; children: ReactNode }) {
+export function HeadlessPage({ title, actions, children }: { title: string; actions?: ReactNode; children: ReactNode }) {
   const phone = useIsMobile()
   const phoneActions = useContext(PhoneBarActions)
   return (
