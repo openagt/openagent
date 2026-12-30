@@ -107,9 +107,11 @@ describe('AccountsCard', () => {
     expect(within(rowOf('Work')).getByText('Limited, resets in 3 h')).toBeTruthy()
     expect(limitsOf('Old')).toEqual(['5 h: 60% left'])
     expect(limitsOf('Ada C')).toEqual(['month: 90% left'])
-    // Read now with a month and no 5 hours: its plan has none.
-    expect(within(rowOf('Ada C')).getByText('No limit')).toBeTruthy()
-    expect(within(rowOf('Ada')).queryByText('No limit')).toBeNull()
+    // Two limits have their names on the row, and so has a lone 5 hours; a lone month goes without (#3367).
+    const names = (name: string) => within(rowOf(name)).getAllByRole('meter').map(limit => /^(5 h|Week|Month)/.exec(limit.textContent!)?.[0])
+    expect(names('Ada')).toEqual(['5 h', 'Week'])
+    expect(names('Old')).toEqual(['5 h'])
+    expect(names('Ada C')).toEqual([undefined])
     // Work is at its limit, so Ada is the one runs take.
     expect(within(screen.getByRole('region', { name: 'Claude Code' })).getByText('In use').closest('li')!.textContent).toContain('Ada')
     // Whose it is and where it comes from are behind the row.
@@ -178,6 +180,9 @@ describe('AccountsCard', () => {
     // A teammate's is theirs to pay.
     expect(within(rowOf('Theirs')).queryByRole('link', { name: /^Pay/ })).toBeNull()
     await openRow('Dani_4')
+    // Open, the row has it among its presses, once: a narrow row shows it there alone (#3367).
+    fireEvent.click(row.getByRole('button', { name: 'Check Dani_4 again' }))
+    await waitFor(() => expect(callComputer.mock.calls.filter(([name]) => name === 'recheck')).toHaveLength(2))
     const fact = [...rowOf('Dani_4').querySelectorAll('dl > div')].map(one => [one.querySelector('dt')!.textContent, one.querySelector('dd')!.textContent] as const)
     expect(fact.find(([name]) => name === 'Refused')?.[1]?.startsWith(`${refused}Kept out until `)).toBe(true)
     expect(fact.some(([name]) => name === 'Limit')).toBe(false)
@@ -596,7 +601,6 @@ describe('AccountsCard', () => {
     await waitFor(() => expect(rowOf('Fresh').textContent).toContain('Getting usage…'))
     expect(rowOf('Read').textContent).toContain('Not used yet')
     expect(screen.queryByRole('meter')).toBeNull()
-    expect(screen.queryByText('No limit')).toBeNull()
   })
 
   test('a sign-in found under way opens its dialog; Cancel stops it; why one did not go through while nobody watched is said in the card', async () => {
@@ -737,12 +741,12 @@ describe("the Overview's Usage card (#3361)", () => {
   }
   /** What the accounts of `Claude`, or `All accounts`, are used for together: "40% left · Slow down a little"; none where the card does not say it. */
   const together = (name: string): string | undefined => {
-    const card = screen.queryByRole('meter', { name })?.parentElement!.parentElement
+    const card = screen.queryByRole('meter', { name })?.parentElement
     return card ? `${screen.getByRole('meter', { name }).getAttribute('aria-valuetext')} · ${card.lastElementChild!.textContent}` : undefined
   }
   /** Where its flag stands on its bar, and how fast its speedometer goes. */
   const drawn = (name: string) => {
-    const card = screen.getByRole('meter', { name }).parentElement!.parentElement!
+    const card = screen.getByRole('meter', { name }).parentElement!
     return { flag: card.querySelector('[data-flag]')?.getAttribute('data-flag'), speed: card.querySelector('[data-speed]')?.getAttribute('data-speed') }
   }
 
@@ -756,12 +760,12 @@ describe("the Overview's Usage card (#3361)", () => {
     expect(drawn('Claude')).toEqual({ flag: '60', speed: '1.50' })
     // 8 a day of 200, where the week after the reset lasts at 40.
     expect(drawn('Codex')).toEqual({ flag: '16', speed: '0.20' })
-    // Each in a card of its own, its accounts under it, whose rows need no mark of the agent.
+    // All in one card (#3367), each agent's beside its accounts, whose rows need no mark of the agent.
     const claude = screen.getByRole('region', { name: 'Claude Code' })
     expect(within(claude).getByRole('meter', { name: 'Claude' })).toBeTruthy()
     expect(within(claude).getAllByRole('button', { name: /^Details of/ })).toHaveLength(2)
     expect(rowOf('Rom').querySelector('button svg[viewBox="0 0 24 24"][fill="currentColor"]')).toBeNull()
-    expect(new Set(['All accounts', 'Claude', 'Codex'].map(name => screen.getByRole('meter', { name }).closest('.shadow-sm'))).size).toBe(3)
+    expect(new Set(['All accounts', 'Claude', 'Codex'].map(name => screen.getByRole('meter', { name }).closest('.shadow-sm'))).size).toBe(1)
   })
 
   test('one colour for the bar, the speedometer and the advice: green up to the pace that lasts, orange past it, red at a lot', async () => {
@@ -778,7 +782,7 @@ describe("the Overview's Usage card (#3361)", () => {
     expect(await colorAt(10)).toMatch(/var\(--danger\) 100%/)
   })
 
-  test('accounts of one agent have no card for all of them', async () => {
+  test('accounts of one agent have no line for all of them', async () => {
     renderUsage({ claude: [on('Rom', 'Ultra')], codex: [] }, { claude: [week('Rom', 80, 3.5)], codex: [] })
     await waitFor(() => expect(together('Claude')).toBe('80% left · Use more'))
     expect(together('All accounts')).toBeUndefined()
