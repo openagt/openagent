@@ -11,13 +11,13 @@ import { pluginsWithSessions } from '@openagt/sessions/testing'
 import { computerRpcHost, fakeApp } from '@openagt/ui/testing'
 import { rpcKind } from '@openagt/ui/rpc'
 import { readEarlier } from './history.js'
+import type { Look } from './last-hour.js'
 import { measuring, monitor } from './lifecycle.js'
-import type { Look } from './monitor.js'
 import { now, past, pointsOf } from './server.js'
 
 // The server part over the plugin's own life: on this computer, a process of a session's spinning.
 
-const look = (at: number, given: Partial<Look> = {}): Look => ({ at, agents: 0.5, other: 0.25, runnable: 6, cpus: 4, memory: { total: 100, used: 60 }, agentsMemory: 20, sessions: new Map(), ...given })
+const look = (at: number, given: Partial<Look> = {}): Look => ({ at, agents: 0.5, other: 0.25, runnable: 6, cpus: 4, memory: { total: 100, used: 60 }, agentsMemory: 20, ...given })
 
 test('a point is half a minute of looks, on average; the last is the last look alone, as the figures beside the graph are', () => {
   assert.deepEqual(pointsOf([look(0), look(5_000, { agents: 0.25, runnable: 2 }), look(30_000, { runnable: 0 }), look(35_000, { agents: 0.1 })]), [

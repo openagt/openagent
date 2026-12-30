@@ -6,8 +6,8 @@ import { diskReader, type Disk } from './disk.js'
 import { verdictOf, type Verdict } from './enough.js'
 import { gpuReader, type Gpu } from './gpu.js'
 import { readEarlier } from './history.js'
+import { KEPT_MS, type Look } from './last-hour.js'
 import { monitor } from './lifecycle.js'
-import { KEPT_MS, type Look } from './monitor.js'
 
 // computer-resources' server part (`@openagt/ui/rpc`): what its card and its page read, in no project, since they are about the computer.
 
@@ -109,7 +109,7 @@ export const now = read(async (host: RpcComputerHost, _input: object): Promise<N
   const looks = (measured?.looks ?? []).filter(look => Date.now() - look.at < KEPT_MS)
   const last = looks.at(-1)
   if (measured === undefined || last === undefined) return null
-  const using = [...last.sessions].map(([id, use]) => ({ id, ...use })).sort((a, b) => b.cpu - a.cpu || b.memory - a.memory)
+  const using = [...measured.sessions].map(([id, use]) => ({ id, ...use })).sort((a, b) => b.cpu - a.cpu || b.memory - a.memory)
   const [names, hours, itsGpu, itsDisk] = await Promise.all([named(host, using.map(({ id }) => id)), measured.hours(), gpu(), disk()])
   const shown = using.flatMap(use => (names.has(use.id) ? [{ ...use, ...names.get(use.id)! }] : [])).slice(0, NAMED)
   // One the caller does not see, or that another OpenAgent on this computer started, is only counted.

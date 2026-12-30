@@ -86,6 +86,24 @@ test("where it is not known whose a process is, nothing is said to be the agents
   expect(screen.queryByText(/your agents \d|GPU|Disk|Sessions using/)).toBeNull()
 })
 
+test("time nothing was measured in is left empty, and says so; an update's restart leaves no such time", async () => {
+  // Measured from 55 to 53 min ago, and for the last 9 minutes, but for a restart 8 min ago.
+  const minutes = [55, 54, 53, 9, 8.6, 7, 6, 5, 4, 3, 2, 1, 0]
+  show({ ...NOW, points: minutes.map(ago => point({ at: AT - ago * 60_000, other: 2.9 })) })
+  const cpu = await screen.findByRole('region', { name: 'CPU' })
+  // The first 5 minutes have no room for the words.
+  expect(within(cpu).getAllByText('Not measured').length).toBe(1)
+  const graph = within(cpu).getByRole('img').parentElement!
+  // Its line is in two parts: before the empty time, and after it.
+  expect([...graph.querySelectorAll('path[fill="none"]')].map(path => path.getAttribute('d')!.split('M').length - 1)).toEqual([2])
+  graph.getBoundingClientRect = () => new DOMRect(0, 0, 60, 112)
+  const at = (minutesAgo: number): string => {
+    fireEvent.pointerMove(graph, { clientX: 60 - minutesAgo })
+    return within(graph).getByRole('tooltip').textContent!
+  }
+  expect([58, 54, 30, 8, 0].map(at)).toEqual(['58 min ago: not measured', '54 min ago0 waiting0 your agents2.9 everything else', '30 min ago: not measured', '9 min ago0 waiting0 your agents2.9 everything else', 'Now0 waiting0 your agents2.9 everything else'])
+})
+
 test('while nothing was measured yet, it is loading', async () => {
   show(null)
   expect(await screen.findByText('Loading…')).toBeTruthy()
