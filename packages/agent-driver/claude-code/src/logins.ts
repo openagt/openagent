@@ -29,12 +29,17 @@ export const READING_KEPT_MS = 6 * 60_000
 /** How long Claude Code's logout gets: a page's call ends at 30 seconds. */
 const LOG_OUT_MS = 25_000
 
+/** A model's own week by the name a turn gives it: `Current week (Opus)` is `seven_day_opus`. */
+function modelWeek(label: string): string | undefined {
+  const model = /\(([^)]+)\)/.exec(label)?.[1]?.trim().toLowerCase()
+  return model ? `seven_day_${model}` : undefined
+}
+
 /** A `/usage` reading in the names a turn's own windows go by; none for one that said nothing. */
 function readingWindows(quota: DriverQuota): UsageWindow[] | undefined {
   if (!quota.available) return undefined
-  const named = { session: 'five_hour', week: 'seven_day' } as const
   const windows = quota.windows.flatMap((window): UsageWindow[] => {
-    const name = window.kind === 'session' || window.kind === 'week' ? named[window.kind] : undefined
+    const name = window.kind === 'session' ? 'five_hour' : window.kind === 'week' ? 'seven_day' : window.kind === 'week-model' ? modelWeek(window.label) : undefined
     return name ? [{ window: name, percentUsed: window.percentUsed, ...(window.resetsAt !== undefined ? { resetsAt: window.resetsAt } : {}) }] : []
   })
   return windows.length > 0 ? windows : undefined

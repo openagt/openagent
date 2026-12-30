@@ -1,28 +1,24 @@
-import { QUOTA_WEEK_MS } from '@openagt/agent-driver/browser'
-import { quotaBoundaryStatus, quotaHeadroom } from './quota-boundary.js'
-import type { DriverQuota, DriverQuotaWindow, DriverRateWindow, AgentAccount } from '@openagt/agent-driver'
+import { QUOTA_WEEK_MS, type DriverQuotaWindow, type UsageWindow } from '@openagt/agent-driver/browser'
+import { QUOTA_UNREAD, quotaBoundaryStatus, quotaHeadroom } from './quota-boundary.js'
 
-// Unattended work on the accounts of one agent: it starts when any account is under the line,
-// and on that one. How an account's windows are read is the agent's: Claude's own login live,
-// an added one by what the last turn on it said (its login may not read `/usage`); every Codex
-// login live, from its own home.
+// One account against the line, by its windows as its agent reads them now.
 
-/** How long each of the windows a rate-limit line names lasts, a week where it says no other: one past its reset has begun again. */
+/** How long each of the windows a reading names lasts, a week where it says no other: one past its reset has begun again. */
 const LASTS: Record<string, number> = { five_hour: 5 * 60 * 60_000, thirty_day: 30 * 24 * 60 * 60_000 }
 
 /** An account's windows as the boundary reads them; one whose reset has passed is empty again, until its next. */
-export function accountWindows(windows: readonly DriverRateWindow[], now: number): DriverQuotaWindow[] {
-  return windows.map(w => {
-    const lasts = LASTS[w.window] ?? QUOTA_WEEK_MS
-    let resetsAt = w.resetsAt
-    while (resetsAt <= now) resetsAt += lasts
-    const percentUsed = resetsAt === w.resetsAt ? w.percentUsed : 0
-    return { ...labelled(w.window), percentUsed, resetsAt }
+export function accountWindows(windows: readonly UsageWindow[], now: number): DriverQuotaWindow[] {
+  return windows.map(({ window, percentUsed, resetsAt }) => {
+    if (resetsAt === undefined) return { ...labelled(window), percentUsed }
+    const lasts = LASTS[window] ?? QUOTA_WEEK_MS
+    let next = resetsAt
+    while (next <= now) next += lasts
+    return { ...labelled(window), percentUsed: next === resetsAt ? percentUsed : 0, resetsAt: next }
   })
 }
 
 /**
- * A rate-limit line's window by the names `/usage` gives it: `seven_day_opus` is the Opus week.
+ * A reading's window by the words a person knows it by: `seven_day_opus` is the Opus week.
  * Codex's 30-day window is no week: the boundary paces a week's allowance over its seven days, and
  * a month measured against it would stand down three weeks in four. It is gated only when full.
  */
@@ -35,64 +31,18 @@ function labelled(window: string): Pick<DriverQuotaWindow, 'label' | 'kind'> {
   return { label: window, kind: 'unknown' }
 }
 
-/** What is known of how full an account is: its windows, room for sure, or why it cannot be told. */
-export type AccountReading = { windows: DriverQuotaWindow[] } | { room: true } | { reason: string }
-
-/** How an account is read. */
-export type ReadAccount = (account: AgentAccount, now: number) => Promise<AccountReading>
-
 /**
- * Claude's accounts: the person's own read live (`own`, `/usage`); an added one by what its last
- * turn said, and one no turn has said its week of yet is taken to have room: it is the account a
- * person added to be used.
+ * Why unattended work does not go on an account now, `offset` points from its boundary the line;
+ * nothing where it has room. `windows` is its reading: with none there is no telling. One with no
+ * week (a plan with only a month) has room until a window is full.
  */
-export function readClaudeAccount(own: () => Promise<DriverQuota>): ReadAccount {
-  return async (account, now) => {
-    if (account.login === undefined) {
-      const quota = await own()
-      return quota.available ? { windows: quota.windows } : { reason: `${account.name}'s quota could not be read` }
-    }
-    const windows = accountWindows(account.windows ?? [], now)
-    return windows.some(w => w.kind === 'week') ? { windows } : { room: true }
+export function whyNotOn(windows: readonly UsageWindow[] | undefined, { now, model, offset }: { now: number; model?: string; offset: number }): string | undefined {
+  if (windows === undefined) return QUOTA_UNREAD
+  const current = accountWindows(windows, now)
+  if (!current.some(w => w.kind === 'week')) {
+    const full = current.find(w => w.kind !== 'week-model' && w.percentUsed >= 100)
+    return full && `${full.label} is used up`
   }
-}
-
-/**
- * Codex's accounts, each read live from its own home (`usage`). A week is gated by the boundary as
- * Claude's is; an account with none (a plan with only a month) has room until a window is full.
- */
-export function readCodexAccount(usage: (account: AgentAccount) => Promise<DriverRateWindow[]>): ReadAccount {
-  return async (account, now) => {
-    const read = await usage(account).then(
-      windows => accountWindows(windows, now),
-      () => undefined,
-    )
-    if (read === undefined) return { reason: `${account.name}'s usage could not be read` }
-    if (read.some(w => w.kind === 'week')) return { windows: read }
-    const full = read.find(w => w.percentUsed >= 100)
-    return full ? { reason: `${account.name}: ${full.label} is used up` } : { room: true }
-  }
-}
-
-/** The account unattended work goes on, or why none: every account past the line, `offset` points from its boundary. */
-export async function accountWithRoom(
-  accounts: readonly AgentAccount[],
-  read: ReadAccount,
-  input: { now: number; model?: string },
-  offset: number,
-  agent = 'Claude',
-): Promise<{ account: string } | { reason: string }> {
-  const why: string[] = []
-  for (const account of accounts) {
-    const reading = await read(account, input.now)
-    if ('room' in reading) return { account: account.name }
-    if ('reason' in reading) {
-      why.push(reading.reason)
-      continue
-    }
-    const headroom = quotaHeadroom(quotaBoundaryStatus({ windows: reading.windows, ...input, limitOffset: offset }))
-    if (headroom.start) return { account: account.name }
-    why.push(`${account.name}: ${headroom.reason}`)
-  }
-  return { reason: `every ${agent} account is past the line (${why.join('; ')})` }
+  const headroom = quotaHeadroom(quotaBoundaryStatus({ windows: current, now, ...(model !== undefined ? { model } : {}), limitOffset: offset }))
+  return headroom.start ? undefined : headroom.reason
 }

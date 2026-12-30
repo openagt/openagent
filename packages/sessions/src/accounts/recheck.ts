@@ -6,9 +6,10 @@ import { isLimited, markFree } from './accounts.js'
 // passed over for its limit, its agent is asked how full it is now: a reading taken since the
 // limit, with room in every window, frees it on the list.
 
-/** Whether a reading has room: it says at least one window, and none of them used up and not reset by `now`. */
+/** Whether a reading has room: it says at least one window, and none of them used up and not reset by `now`. A single model's own week (`seven_day_opus`) is left out: the account's other models run on. */
 export function readingHasRoom(windows: readonly UsageWindow[], now: number): boolean {
-  return windows.length > 0 && !windows.some(window => window.percentUsed >= 100 && (window.resetsAt === undefined || window.resetsAt > now))
+  const account = windows.filter(window => !window.window.startsWith('seven_day_'))
+  return account.length > 0 && !account.some(window => window.percentUsed >= 100 && (window.resetsAt === undefined || window.resetsAt > now))
 }
 
 /**

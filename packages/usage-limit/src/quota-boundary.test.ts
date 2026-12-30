@@ -9,8 +9,9 @@ const DAY = 24 * 60 * 60 * 1000
 /** 2026-07-20T12:00:00Z, a Monday. */
 const NOW = Date.UTC(2026, 6, 20, 12, 0, 0)
 
-function weekWindow(percentUsed: number, resetsAtText = 'Jul 25 at 7am (UTC)'): DriverQuotaWindow {
-  return { label: 'Current week (all models)', kind: 'week', percentUsed, resetsAtText }
+/** The account's own week, which resets on Saturday at 7am. */
+function weekWindow(percentUsed: number): DriverQuotaWindow {
+  return { label: 'Current week (all models)', kind: 'week', percentUsed, resetsAt: Date.UTC(2026, 6, 25, 7) }
 }
 
 test('measures the account week against the boundary', () => {
@@ -44,10 +45,8 @@ test('the selected model\'s own week binds too, and only that model\'s', () => {
 
 test('reports nothing when the week cannot be placed', () => {
   assert.equal(quotaBoundaryStatus({ windows: [], now: NOW }), undefined)
-  // A week window with no reset prose: the percentage alone says nothing about
-  // where in the week we are.
+  // A week with no reset: the percentage alone says nothing about where in the week we are.
   assert.equal(quotaBoundaryStatus({ windows: [{ label: 'Current week (all models)', kind: 'week', percentUsed: 16 }], now: NOW }), undefined)
-  assert.equal(quotaBoundaryStatus({ windows: [weekWindow(16, 'later')], now: NOW }), undefined)
 })
 
 test('the limit is the boundary until the user moves it (#960)', () => {

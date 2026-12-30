@@ -63,6 +63,7 @@ test('a reading has room when no window is used up, or the one used up has reset
   assert.equal(readingHasRoom(FULL, NOW + HOUR), true)
   assert.equal(readingHasRoom([{ window: 'five_hour', percentUsed: 100 }], NOW + 10 * HOUR), false, 'no reset said: still used up')
   assert.equal(readingHasRoom([], NOW), false, 'a reading of nothing says nothing')
+  assert.equal(readingHasRoom([...ROOM, { window: 'seven_day_opus', percentUsed: 100 }], NOW), true, "one model's own week, used up, keeps no other model out")
 })
 
 test('a session on an account a limit kept out stays on it when its agent says it has room again (a bigger plan): no one else\'s account is taken', withFile(async path => {
