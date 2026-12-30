@@ -79,42 +79,63 @@ test('a card of the Overview is dropped from anywhere on the page, and the page 
   })
 })
 
-test('Add cards puts several cards back in one go, staying where it is on the screen, and Reset to the default stands beside it', needsChrome, async () => {
+test('Add cards previews the cards off the page and puts several back in one go; Reset to default, beside it, stays where it is on the screen and says it is saved', needsChrome, async () => {
   await flow('add-cards', async page => {
     await page.setViewportSize({ width: 1280, height: 500 })
     await page.goto(`${demo().url}/${demo().project.id}`)
     const add = page.getByRole('button', { name: 'Add cards' })
-    const reset = page.getByRole('button', { name: 'Reset to the default' })
+    const reset = page.getByRole('button', { name: 'Reset to default' })
+    const saved = page.getByText('Saved', { exact: true })
     // There once every card is.
     await add.waitFor()
     await page.waitForLoadState('networkidle')
     // The other story of this file left a layout of its own.
-    if ((await reset.getAttribute('aria-disabled')) !== 'true') await reset.click()
+    await reset.click()
+    await saved.waitFor()
     await page.waitForFunction(`document.querySelector('[data-card]').dataset.card === 'start'`)
     const all = await ids(page)
-    assert.deepEqual([await add.getAttribute('aria-disabled'), await reset.getAttribute('aria-disabled')], ['true', 'true'])
+    /** Where the presses under the cards stand, once the cards' own content is in. */
+    const stands = async () => (await page.waitForLoadState('networkidle'), (await reset.boundingBox())!.y)
 
-    const card = page.locator('[data-card]').nth(1)
-    await card.hover()
-    await card.locator('[data-customize]').click()
-    for (const name of ['Waiting on human', 'Discover', 'Usage']) await page.getByRole('button', { name: `Take ${name} off the page` }).click()
+    // With every card on the page there is nothing to add, and it says so.
+    await add.click()
+    await page.getByRole('dialog').getByText('Every card is on the Overview.').waitFor()
     await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+
+    const takeOff = async (names: string[]) => {
+      const card = page.locator('[data-card]').nth(1)
+      await card.hover()
+      await card.locator('[data-customize]').click()
+      for (const name of names) await page.getByRole('button', { name: `Take ${name} off the page` }).click()
+      await page.keyboard.press('Escape')
+    }
+    // The prompt box takes the keyboard wherever it is drawn anew, but not from the dialog, nor from the press under the cards.
+    await takeOff(['Prompt box', 'Discover', 'Usage'])
     assert.equal((await ids(page)).length, all.length - 3)
 
+    await reset.scrollIntoViewIfNeeded()
+    const before = await stands()
     await add.click()
-    const items = page.getByRole('menuitem')
-    const stands = (await add.boundingBox())!.y
-    for (const left of [['Waiting on human', 'Discover', 'Usage'], ['Discover', 'Usage'], ['Usage']]) {
-      assert.deepEqual(await items.allTextContents(), left)
-      // The card's own content comes in a moment after it.
-      await page.waitForLoadState('networkidle')
-      assert.ok(Math.abs((await add.boundingBox())!.y - stands) <= 1, 'the press keeps its place as the cards come back above it')
-      await items.first().click()
-      await page.waitForFunction(`document.querySelectorAll('[role=menuitem]').length === ${left.length - 1}`)
+    const presses = page.locator('[data-overlay="dialog"] [data-add]')
+    for (const left of [['Prompt box', 'Discover', 'Usage'], ['Discover', 'Usage'], ['Usage']]) {
+      assert.deepEqual(await presses.evaluateAll(all => all.map(one => one.getAttribute('aria-label'))), left.map(name => `Add ${name}`))
+      await page.waitForFunction(`document.activeElement.ariaLabel === 'Add ${left[0]}'`)
+      await presses.first().click()
+      await page.waitForFunction(`document.querySelectorAll('[data-card]').length === ${all.length - left.length + 1}`)
     }
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
     assert.deepEqual(await ids(page), all)
-    assert.equal(await add.getAttribute('aria-disabled'), 'true')
+    assert.ok(Math.abs((await stands()) - before) <= 1, 'the presses keep their place as the cards come back above them')
+
+    await takeOff(['Prompt box', 'Discover', 'Usage'])
+    await reset.scrollIntoViewIfNeeded()
+    const resting = await stands()
     await reset.click()
-    await page.waitForFunction(`[...document.querySelectorAll('button')].find(one => one.textContent === 'Reset to the default').ariaDisabled === 'true'`)
+    await saved.waitFor()
+    await page.waitForFunction(`document.querySelectorAll('[data-card]').length === ${all.length}`)
+    assert.deepEqual(await ids(page), all)
+    assert.ok(Math.abs((await stands()) - resting) <= 1, 'Reset stays under the pointer as the page changes above it')
+    await page.waitForFunction(`document.activeElement.textContent === 'Reset to default'`)
   })
 })

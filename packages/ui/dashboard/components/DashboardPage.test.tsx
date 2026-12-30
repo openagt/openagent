@@ -69,13 +69,15 @@ const pressOf = (id: string, name: 'Customize' | 'Done') => within(document.quer
 
 /** The two presses under the cards. */
 const addCards = () => screen.getByRole('button', { name: 'Add cards' })
-const reset = () => screen.getByRole('button', { name: 'Reset to the default' })
-/** Whether a press has nothing to do now: dimmed, and still the keyboard's. */
-const idle = (one: HTMLElement) => one.getAttribute('aria-disabled') === 'true' && !(one as HTMLButtonElement).disabled
-/** Open Add cards, and give its menu's items. */
+const reset = () => screen.getByRole('button', { name: 'Reset to default' })
+/** The presses of the cards previewed in the dialog of Add cards. */
+const previewed = () => within(screen.getByRole('dialog', { name: 'Add cards' })).getAllByRole('button', { name: /^Add / })
+const names = (presses: HTMLElement[]) => presses.map(one => one.getAttribute('aria-label'))
+/** Open Add cards, and give its presses. */
 const offered = async () => {
   fireEvent.click(addCards())
-  return within(await screen.findByRole('menu')).getAllByRole('menuitem')
+  await screen.findByRole('dialog')
+  return previewed()
 }
 /** The layouts last written. */
 const written = () => (prefs.updatePreferences.mock.lastCall![0] as { overviewLayouts: Record<string, { id: string; hidden?: true; width?: string }[]> }).overviewLayouts
@@ -88,7 +90,7 @@ beforeEach(() => {
   screenSize.touch = false
   prefs.value = { onboardingDismissed: true }
   prefs.loaded = true
-  prefs.updatePreferences.mockReset()
+  prefs.updatePreferences.mockReset().mockResolvedValue({ ok: true })
   modules.gone = false
   modules.stale = false
 })
@@ -198,68 +200,99 @@ describe('the Overview', () => {
     expect(document.activeElement).toBe(pressOf('@x/tickets/hot', 'Customize'))
   })
 
-  test('Add cards and Reset to the default always stand under the cards, arranged or not, each dimmed while it has nothing to do (#3351)', async () => {
-    show()
-    await screen.findByText('Waiting on human')
+  test('Add cards and Reset to default always stand under the cards, arranged or not, and are never dimmed (#3351, #3355)', async () => {
     const stand = () => {
-      const [add, back] = [addCards(), reset()]
-      for (const one of [add, back]) expect([...document.querySelectorAll('[data-card]')].every(card => card.compareDocumentPosition(one) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true)
-      return [idle(add), idle(back)]
+      for (const one of [addCards(), reset()] as HTMLButtonElement[]) {
+        expect([...document.querySelectorAll('[data-card]')].every(card => card.compareDocumentPosition(one) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true)
+        expect([one.disabled, one.getAttribute('aria-disabled')]).toEqual([false, null])
+      }
     }
-    expect(stand()).toEqual([true, true])
-    // With nothing to do, a press of the keyboard does nothing either.
-    fireEvent.click(addCards())
-    fireEvent.click(reset())
-    expect(screen.queryByRole('menu')).toBeNull()
-    expect(prefs.updatePreferences).not.toHaveBeenCalled()
-    fireEvent.click(press('Customize'))
-    expect(stand()).toEqual([true, true])
-    cleanup()
-    prefs.value = { onboardingDismissed: true, overviewLayouts: { '*': [{ id: '@x/usage' }] } }
     show()
     await screen.findByText('Waiting on human')
-    expect(stand()).toEqual([true, false])
+    stand()
+    fireEvent.click(press('Customize'))
+    stand()
     cleanup()
     prefs.value = { onboardingDismissed: true, overviewLayouts: { '*': [{ id: '@x/usage', hidden: true }] } }
     show()
     await screen.findByText('Waiting on human')
-    expect(stand()).toEqual([false, false])
+    stand()
   })
 
-  test('Add cards lists the cards off the page and puts each back where it stood, without Customize; it stays open until the last is back', async () => {
+  test('with every card on the page, Add cards says so', async () => {
+    show()
+    await screen.findByText('Waiting on human')
+    fireEvent.click(addCards())
+    const dialog = await screen.findByRole('dialog', { name: 'Add cards' })
+    expect(within(dialog).getByText('Every card is on the Overview.')).toBeTruthy()
+    expect(within(dialog).queryByRole('button', { name: /^Add / })).toBeNull()
+  })
+
+  test('Add cards previews the cards off the page and puts each back where it stood, without Customize; it stays open until the last is back', async () => {
     prefs.value = { onboardingDismissed: true, overviewLayouts: { '*': ALL.map(id => ({ id, ...(id === 'start' || id === '@x/usage' ? { hidden: true } : {}) })) } }
     const view = show()
     await screen.findByText('Waiting on human')
-    const items = await offered()
-    expect(items.map(item => item.textContent)).toEqual(['Prompt box', 'Usage'])
-    fireEvent.click(items[0]!)
+    const presses = await offered()
+    expect(names(presses)).toEqual(['Add Prompt box', 'Add Usage'])
+    await waitFor(() => expect(document.activeElement).toBe(presses[0]))
+    fireEvent.click(presses[0]!)
+    expect(prefs.updatePreferences).toHaveBeenCalledOnce()
     expect(written()['*']).toEqual(ALL.map(id => ({ id, ...(id === '@x/usage' ? { hidden: true } : {}) })))
     prefs.value = { onboardingDismissed: true, overviewLayouts: written() }
     view.rerender(overview())
-    const left = within(screen.getByRole('menu')).getAllByRole('menuitem')
-    expect(left.map(item => item.textContent)).toEqual(['Usage'])
-    fireEvent.click(left[0]!)
+    expect(names(previewed())).toEqual(['Add Usage'])
+    // Anywhere on the card is its press.
+    fireEvent.click(within(screen.getByRole('dialog')).getByText('usage'))
     expect(written()['*']).toEqual(ALL.map(id => ({ id })))
-    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(screen.queryByRole('toolbar')).toBeNull()
   })
 
-  test("Reset to the default gives up this page's own layout, and only it: a project's page then stands as the all-projects one", async () => {
+  test("a card is previewed as it would stand on the page: what it shows, its presses asleep, at its own width, under its name", async () => {
+    prefs.value = { onboardingDismissed: true, overviewLayouts: { '*': [{ id: '@x/tickets/hot', hidden: true, width: '2/3' }] } }
+    show()
+    await screen.findByText('Waiting on human')
+    const [hot] = await offered()
+    const card = screen.getByText("a package's card")
+    expect(card.closest('[inert]')).not.toBeNull()
+    expect(hot!.closest('[inert]')).toBeNull()
+    const preview = hot!.closest('[class*="basis-full"]')!
+    expect(preview.contains(card)).toBe(true)
+    expect(preview.className.split(' ')).toContain('@4xl:basis-[calc(66.667%_-_0.667rem)]')
+    // Its own heading gives way to the name over it.
+    expect(within(preview as HTMLElement).getByRole('heading', { name: 'Hot tickets' }).closest('[inert]')).toBeNull()
+    expect(card.closest('[inert]')!.className).toContain('[&_section:not(section_section)>div:first-child:has(>h3)]:hidden')
+  })
+
+  test("Reset to default gives up this page's own layout, and only it, and says it is saved beside it: a project's page then stands as the all-projects one", async () => {
     prefs.value = { onboardingDismissed: true, overviewLayouts: { '*': [{ id: '@x/usage' }], p1: [{ id: '@x/tickets/hot' }] } }
     show('p1')
     await screen.findByText('Waiting on human')
+    expect(screen.queryByText('Saved')).toBeNull()
     fireEvent.click(reset())
     expect(written()).toEqual({ '*': [{ id: '@x/usage' }] })
+    expect((await screen.findByText('Saved')).previousElementSibling).toBe(reset())
     cleanup()
     show()
     await screen.findByText('Waiting on human')
     fireEvent.click(reset())
     expect(written()).toEqual({ p1: [{ id: '@x/tickets/hot' }] })
     cleanup()
-    // Never arranged on its own: nothing to give up there.
+    // Never arranged on its own: the others' layouts stay, and it says so all the same.
     show('p2')
     await screen.findByText('Waiting on human')
-    expect(idle(reset())).toBe(true)
+    fireEvent.click(reset())
+    expect(written()).toEqual({ '*': [{ id: '@x/usage' }], p1: [{ id: '@x/tickets/hot' }] })
+    await screen.findByText('Saved')
+  })
+
+  test('a reset that is not stored does not say it is saved', async () => {
+    prefs.updatePreferences.mockResolvedValue({ ok: false })
+    show()
+    await screen.findByText('Waiting on human')
+    fireEvent.click(reset())
+    await act(async () => {})
+    expect(screen.queryByText('Saved')).toBeNull()
   })
 
   test('nothing stands under the cards before every card is in: it would be pushed down, and forget the cards still to come', async () => {
@@ -354,9 +387,10 @@ describe('the Overview', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Take Waiting on human off the page' }))
     expect(written()['p1']!.find(place => place.id === 'waiting-on-human')).toEqual({ id: 'waiting-on-human', hidden: true })
     // Add cards brings one back, where it stood.
-    const items = await offered()
-    expect(items.map(item => item.textContent)).toEqual(['Notes'])
-    fireEvent.click(items[0]!)
+    const presses = await offered()
+    expect(names(presses)).toEqual(['Add Notes'])
+    fireEvent.click(presses[0]!)
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(written()['p1']![1]).toEqual({ id: '@x/notes/recent' })
     // The arrow keys on a card's handle move it among the cards on the page: Usage passes the box.
     // (Each press here is read against the layout the page started with: the stand-in preferences do not change.)
@@ -547,9 +581,9 @@ describe('the Overview', () => {
     const said = await screen.findByText('Every card is off the Overview.')
     expect(said.compareDocumentPosition(addCards()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Customize' })).toBeNull()
-    const items = await offered()
-    expect(items).toHaveLength(ALL.length)
-    fireEvent.click(items.find(item => item.textContent === 'Usage')!)
+    const presses = await offered()
+    expect(presses).toHaveLength(ALL.length)
+    fireEvent.click(presses.find(one => one.getAttribute('aria-label') === 'Add Usage')!)
     expect(written()['*']!.find(place => place.id === '@x/usage')).toEqual({ id: '@x/usage' })
   })
 

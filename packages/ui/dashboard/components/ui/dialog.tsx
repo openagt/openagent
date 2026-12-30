@@ -62,8 +62,8 @@ export function Dialog({
   children: ReactNode
   /** The dialog's presses, under what scrolls. */
   footer?: ReactNode
-  /** Room for a form with several parts. */
-  wide?: boolean
+  /** Room for a form with several parts, or with `page` for what stands on a page, as wide as there. */
+  wide?: boolean | 'page'
   /** A click outside closes nothing. */
   keepOnOutsidePress?: boolean
   /** The field that has the focus once it opens; else, or while that field is disabled, the first thing in it that takes the focus. */
@@ -80,7 +80,7 @@ export function Dialog({
           data-overlay="dialog"
           initialFocus={initialFocus && (() => (initialFocus.current?.matches(':enabled') ? initialFocus.current : true))}
           {...(finalFocus ? { finalFocus } : {})}
-          className={cn(DIALOG_POPUP_CLASS, wide ? 'md:w-[min(46rem,calc(100vw-2rem))]' : 'md:w-[min(34rem,calc(100vw-2rem))]')}
+          className={cn(DIALOG_POPUP_CLASS, wide === 'page' ? 'md:w-[min(61rem,calc(100vw-2rem))]' : wide ? 'md:w-[min(46rem,calc(100vw-2rem))]' : 'md:w-[min(34rem,calc(100vw-2rem))]')}
         >
           <div className="mb-4 flex shrink-0 items-center justify-between gap-3">
             <BaseDialog.Title className="text-base font-semibold">{title}</BaseDialog.Title>
