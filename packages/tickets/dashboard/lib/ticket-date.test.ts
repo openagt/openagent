@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { ticketAge, ticketDay } from './ticket-date.js'
+import { closedAge, closedDay, ticketAge, ticketDay } from './ticket-date.js'
 
 // A ticket named on the 13th, as the command dates it: that day's midnight in UTC.
 const named = { file: '2026-11-13_dark-mode.md', date: '2026-11-13T00:00:00.000Z' }
@@ -24,5 +24,12 @@ describe('a ticket\'s age, in days', () => {
 
   test('the tooltip says the day, with no hour', () => {
     expect(ticketDay(named)).toBe(new Date(2026, 10, 13).toLocaleDateString())
+  })
+
+  test('the day it closed reads the same way; what is no day, as written', () => {
+    expect(closedAge('2026-11-13', new Date(2026, 10, 13, 21, 31))).toBe('today')
+    expect(closedAge('2026-11-13', new Date(2026, 10, 16))).toBe('3d ago')
+    expect(closedDay('2026-11-13')).toBe(new Date(2026, 10, 13).toLocaleDateString())
+    expect([closedAge('last week'), closedDay('last week')]).toEqual(['last week', 'last week'])
   })
 })

@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import type { CardWidth, ProjectSummary } from '../../src/index.js'
 import { CARD_WIDTHS } from '../../src/client.js'
 import { useMountedModules } from '../lib/use-modules.js'
+import { CARD_ORDER } from '../module/places.js'
 import { projectsHaving, ModuleSlot } from './ModulePageView.js'
 import { useProjectLabel } from '../lib/project-labels.js'
 import { SentenceShape } from './ui/slot.js'
@@ -10,11 +11,13 @@ import { SentenceShape } from './ui/slot.js'
 export interface OverviewCard {
   id: string
   label: string
-  /** Its place until a layout names it, lower first: the Overview's own tiles first, then its own cards, then the packages' (50 when unsaid). */
+  /** Its place until a layout names it, lower first: the box that starts a session first, then the packages' cards, by `CARD_ORDER`. */
   order: number
   width: CardWidth
   minWidth: CardWidth
   node: ReactNode
+  /** It has no heading of its own (the prompt box): its Customize stands above it, not at a heading's end. */
+  headless?: boolean
   /** The card of what needs the person (`needsYou`): the notices stand under it. */
   needsYou?: boolean
   /** Its package's code is not in yet: the room the last load's card of what needs the person took, held for it. */
@@ -55,7 +58,7 @@ export function useModuleCards(projects: ProjectSummary[], all = false): Overvie
       {
         id: `${view.package}/${view.id}`,
         label: view.label,
-        order: view.order ?? 50,
+        order: view.order ?? CARD_ORDER.RARELY,
         width: view.width ?? '1/2',
         minWidth: view.minWidth ?? '1/3',
         ...(needsYou ? { needsYou } : {}),

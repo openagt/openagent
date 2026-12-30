@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Check, ListPlus, Loader2 } from 'lucide-react'
-import { Button, Linked, Tooltip, TooltipContent, TooltipTrigger, useModuleHost, useOpenAgentDown, usePolled, type ButtonProps, type UiActionResult } from '@openagt/ui/module'
+import { Button, Linked, Tooltip, TooltipContent, TooltipTrigger, cn, useModuleHost, useOpenAgentDown, usePolled, type ButtonProps, type UiActionResult } from '@openagt/ui/module'
 import type { TicketAsLink } from '../../src/module.js'
 import { queueLinks, queuedLinks } from './add-to-queue.js'
 
@@ -67,6 +67,7 @@ export function AddToQueue({
   label = done => (done ? 'Queued' : 'Add to queue'),
   tooltip,
   disabled = false,
+  iconWhenNarrow = false,
   onDone,
 }: {
   targets: readonly ProjectLinks[]
@@ -76,6 +77,8 @@ export function AddToQueue({
   label?: (done: boolean, stand: QueueStand) => string
   tooltip?: ReactNode
   disabled?: boolean
+  /** In a narrow `@container` the press is its icon alone, its words said to a screen reader; give it a `tooltip`. */
+  iconWhenNarrow?: boolean
   /** The press put every link on the queue. */
   onDone?: () => void
 }) {
@@ -105,7 +108,7 @@ export function AddToQueue({
   const content = (
     <>
       <Icon className={!rested && running ? 'h-3.5 w-3.5 animate-spin' : 'h-3.5 w-3.5'} aria-hidden />
-      <span className="max-md:min-w-0 max-md:truncate">{!rested && running ? 'Adding…' : label(rested, stand)}</span>
+      <span className={cn('max-md:min-w-0 max-md:truncate', iconWhenNarrow && '@max-md:sr-only')}>{!rested && running ? 'Adding…' : label(rested, stand)}</span>
     </>
   )
   // Working or done, it keeps the focus it was pressed with: a disabled press would drop it to the page.

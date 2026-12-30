@@ -9,13 +9,18 @@ const PHONE = '(width < 48rem)'
 // Tailwind's `max-lg` asks.
 const NARROW = '(width < 64rem)'
 
-// jsdom has no matchMedia; wide there rather than throwing.
+// A mouse on a screen wider than a phone's: what shows only under the pointer can be reached there, and nowhere else.
+const HOVERS = '(width >= 48rem) and (hover: hover) and (pointer: fine)'
+
+// jsdom has no matchMedia; wide and with a mouse there rather than throwing.
 const query = (media: string) => (typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia(media) : undefined)
 
 /** Whether the screen is a phone's, now. */
 export const isMobileScreen = () => query(PHONE)?.matches ?? false
 
 const isNarrowScreen = () => query(NARROW)?.matches ?? false
+
+const isHoverScreen = () => query(HOVERS)?.matches ?? true
 
 const watching = (media: string) => (listener: () => void) => {
   const mql = query(media)
@@ -24,6 +29,7 @@ const watching = (media: string) => (listener: () => void) => {
 }
 const watchPhone = watching(PHONE)
 const watchNarrow = watching(NARROW)
+const watchHovers = watching(HOVERS)
 
 /** Whether the screen is a phone's, read at the first paint: the app has no server render to agree with. */
 export function useIsMobile() {
@@ -33,4 +39,9 @@ export function useIsMobile() {
 /** Whether the screen is too narrow for a row's name, facts and presses on one line, a phone's too. */
 export function useIsNarrow() {
   return useSyncExternalStore(watchNarrow, isNarrowScreen, () => false)
+}
+
+/** Whether a press may wait for the pointer to show: there is a mouse, and the screen is no phone's. */
+export function useHovers() {
+  return useSyncExternalStore(watchHovers, isHoverScreen, () => true)
 }

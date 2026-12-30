@@ -209,7 +209,8 @@ function Row({ hot, showProject, reload }: { hot: HotTicket; showProject: boolea
       </Button>
     </>
   ) : lane !== 'working' && !heldBack(ticket) ? (
-    <AddToQueue targets={[{ projectId: project.id, links: [ticketLink(ticket)] }]} resetKey={`${project.id}:${ticket.file}`} />
+    // In a narrow card its icon alone, so the title keeps the room (Rom's #3326).
+    <AddToQueue targets={[{ projectId: project.id, links: [ticketLink(ticket)] }]} resetKey={`${project.id}:${ticket.file}`} iconWhenNarrow tooltip="Add to queue" />
   ) : null
   const { Icon, says, tone } = stateOf(hot)
   // The short fact at the row's end, in grey.

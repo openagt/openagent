@@ -9,7 +9,7 @@
 // compose with the rest of the dashboard — a run started, a claim's holder as a run, a plan's author —
 // comes from the dashboard's own services.
 import { ListTodo, Ticket } from 'lucide-react'
-import { defineUiModule } from '@openagt/ui/module'
+import { CARD_ORDER, defineUiModule } from '@openagt/ui/module'
 import { TicketsModulePage } from './TicketsModulePage.js'
 import { HotTicketsCard } from './HotTicketsCard.js'
 import { namesOf, unlistedOf, POPULATE_ACTION, populatedProject, UPDATE_TICKETS_PROMPT } from '../src/module.js'
@@ -36,8 +36,8 @@ export default defineUiModule({
         },
       },
       { place: 'app.page', id: 'queue', label: 'Queue', icon: ListTodo, View: QueuePage },
-      { place: 'overview.card', id: 'hot', label: 'Hot tickets', order: 7, width: '1/3', minWidth: '1/4', View: HotTicketsCard },
-      { place: 'overview.card', id: 'queue', label: 'AI Queue', order: 8, width: '2/3', minWidth: '1/2', View: QueueCard },
+      { place: 'overview.card', id: 'queue', label: 'AI Queue', order: CARD_ORDER.HALF_DAILY, width: '2/3', minWidth: '1/2', View: QueueCard },
+      { place: 'overview.card', id: 'hot', label: 'Hot tickets', order: CARD_ORDER.HALF_DAILY + 10, width: '1/3', minWidth: '1/4', View: HotTicketsCard },
     ],
     'ui.option': [
       // A session update-tickets, plan-tickets or triage starts opens with what its check found: each issue that changed, the tickets it works on.

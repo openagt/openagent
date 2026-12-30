@@ -12,7 +12,7 @@ import type { ProjectSummary } from '../../src/index.js'
 import type { ReadState } from '../lib/use-async.js'
 import { HeadlessPage } from './Page.js'
 import { overlayOpen, pressed } from '../lib/shortcut.js'
-import { useIsMobile } from '../lib/use-mobile.js'
+import { useHovers, useIsMobile } from '../lib/use-mobile.js'
 
 /** The id of the box that starts a session, in a layout. */
 const START = 'start'
@@ -20,10 +20,11 @@ const START = 'start'
 // The Overview landing page (#1139): what a new install can still set up ("Set up OpenAgent") while a step is open,
 // then the box that starts a session, first until the person moves it or takes it off, and a focused at-a-glance
 // board of the cards the installed packages declare — what needs a human ("Waiting on human", `ui-card-waiting`'s card) with
-// the notices under it, then the agents working now and the account's usage (`sessions`' cards), then the others, in two
-// columns (#1818: the tickets package's hot tickets and AI Queue, the scheduler package's Automations). A card with nothing to show says so in its middle, a sentence under a quiet glyph ("No agent is at work.").
+// the notices under it and the tips beside it, then the others by how often a person looks at them (`CARD_ORDER`, #3327): the
+// agents working now, the tickets package's AI Queue and hot tickets, the automations and the account's usage, the members and
+// the projects, and last what is set up once. A card with nothing to show says so in its middle, a sentence under a quiet glyph ("No agent is at work.").
 // The page has no header (Rom's #2449): a line of counts under its name said again what the cards and the sidebar's badge
-// say, and Customize, its one press, stands in its corner.
+// say. Customize, its one press, stands on each card, under the pointer (Rom's #3325), or in the page's corner where nothing hovers.
 // With one project picked in the sidebar's project select (#1513), every
 // part but the usage bar shows that project's only, and the cards of packages it does not have are
 // not drawn.
@@ -62,13 +63,12 @@ export function DashboardPage({
   const cards: OverviewCard[] = [
     // The box that starts a session, first until the person moves it, the whole row at any place (Rom's #2451:
     // the person moves it or takes it off as any card; "New agent session" starts one without it).
-    { id: START, label: 'Prompt box', order: 0, width: '1', minWidth: '1', node: start },
+    { id: START, label: 'Prompt box', order: 0, width: '1', minWidth: '1', headless: true, node: start },
     // The cards the installed packages declare (#1818): a package's own summary of its data, only
     // when one of the projects shown (every registered one, or the picked one alone) has the package.
-    // By their orders: under what needs the person, what is at work and the usage a half each (his pick: the usage's sentence
-    // needs the room), then a column two thirds wide down the page's left and one a third wide beside it, the cards taking
-    // their turns in both: each third comes after the card it stands beside, so what stands under what needs the person
-    // never moves the thirds to the left.
+    // By their orders (`CARD_ORDER`, #3327), their widths so that the cards of one place fill rows of their own, the last two
+    // places one between them: a card that comes or goes (the tips all opened, nothing left running, a package switched
+    // off) moves no card of another row.
     ...moduleCards,
   ]
   // Until a layout names them, the cards stand by their order.
@@ -83,11 +83,20 @@ export function DashboardPage({
   // Arranging the page, on its cards themselves: the layout of this page (the picked project's, else
   // all projects'), changed at once as the person moves, sizes and hides the cards.
   const [editing, setEditing] = useState(false)
-  // Done, or Esc unless it closes something open first; the keyboard goes back to Customize, drawn in Done's place.
+  const hovers = useHovers()
+  // Done, or Esc unless it closes something open first; the keyboard goes back to the Customize it was started with, or to
+  // the first one when that one's card is off the page.
   const customize = useRef<HTMLButtonElement>(null)
   const done = (): void => {
     flushSync(() => setEditing(false))
-    customize.current?.focus()
+    const press = customize.current?.isConnected ? customize.current : document.querySelector<HTMLElement>('[data-customize]')
+    press?.focus()
+  }
+  /** A card's own press: Customize, or Done while the page is arranged. */
+  const pressCustomize = (press: HTMLButtonElement): void => {
+    customize.current = press
+    if (editing) done()
+    else setEditing(true)
   }
   useEffect(() => {
     if (!editing) return
@@ -138,7 +147,7 @@ export function DashboardPage({
     <HeadlessPage
       title="Overview"
       actions={
-        editing ? (
+        hovers ? undefined : editing ? (
           // Alone in the corner: the press that gives up the page's own layout stands in the tray. Focused as it takes Customize's place, which the press took away from the keyboard.
           <Button autoFocus {...(phone ? {} : { size: 'sm' as const })} onClick={done}>
             Done
@@ -160,13 +169,13 @@ export function DashboardPage({
         {!onboardingDismissed && <OnboardingChecklist />}
         {!layoutRead ? null : editing || arranged.some(({ hidden }) => !hidden) ? (
           // On a first visit the parts come in from the top: none is drawn under "Waiting on human" until it has answered, as it grows from its waiting room by more than a line.
-          <OverviewCards arranged={arranged} under={underNeedsYou} until={needsYouWaits ? needsYou : undefined} arranging={editing ? arranging : undefined} />
+          <OverviewCards arranged={arranged} under={underNeedsYou} until={needsYouWaits ? needsYou : undefined} arranging={editing ? arranging : undefined} onCustomize={hovers ? pressCustomize : undefined} />
         ) : (
           <>
             <UnderCards under={underNeedsYou} />
             <div className="flex flex-wrap items-center gap-3">
               <p className="text-sm text-muted-foreground">Every card is off the Overview. Press Customize to put some back.</p>
-              <Button variant="secondary" onClick={() => setEditing(true)}>
+              <Button data-customize variant="secondary" onClick={() => setEditing(true)}>
                 Customize
               </Button>
             </div>

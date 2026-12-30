@@ -8,7 +8,7 @@
 // each project is and where it lives (#2536). Its reads and writes are its own server part's
 // (`../src/server.ts`), this computer's.
 import { useRef } from 'react'
-import { defineUiModule, PROJECT_SETTINGS, useModuleHost } from '@openagt/ui/module'
+import { CARD_ORDER, defineUiModule, PROJECT_SETTINGS, useModuleHost } from '@openagt/ui/module'
 import { FolderSearch, SlidersHorizontal, Trash2 } from 'lucide-react'
 import { ADD_PROJECT } from '../src/attention.js'
 import { AddProjectPanel } from './AddProjectPanel.js'
@@ -39,8 +39,7 @@ export default defineUiModule({
       { place: 'settings.section', id: 'repos', title: 'Repos', icon: FolderSearch, order: 60, View: RepoFolders },
       // A project's first tab: the project itself, its name, logo and repos, and Remove project at its foot.
       { place: 'settings.section', id: PROJECT_SETTINGS, title: 'General', icon: SlidersHorizontal, order: 0, project: true, View: ProjectSettings },
-      // Right after "Waiting on human" (5, two thirds wide), in the third beside it.
-      { place: 'overview.card', id: 'project-info', label: 'Projects', order: 6, width: '1/3', minWidth: '1/4', View: ProjectInfoCard },
+      { place: 'overview.card', id: 'project-info', label: 'Projects', order: CARD_ORDER.WEEKLY, width: '1/3', minWidth: '1/4', View: ProjectInfoCard },
     ],
     'ui.action': [
       // Last, and apart: the one item of the project's menu that takes something away.

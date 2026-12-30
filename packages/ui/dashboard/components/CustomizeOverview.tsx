@@ -1,12 +1,14 @@
 import { isValidElement, useRef, useState, type DragEvent, type ReactNode, type RefObject } from 'react'
 import { flushSync } from 'react-dom'
-import { ChevronLeft, ChevronRight, GripVertical, Plus, X } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, GripVertical, Plus, SlidersHorizontal, X } from 'lucide-react'
 import { widthsFor, type CardWidth, type OverviewLayouts } from '../../src/client.js'
 import { usePageDrag } from '../lib/page-drag.js'
 import { updatePreferences } from '../lib/preferences.js'
 import { cn } from '../lib/utils.js'
 import type { OverviewCard } from './ModuleCards.js'
 import { FadeWhileStale } from './FadeWhileStale.js'
+import { Button } from './ui/button.js'
+import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js'
 
 /** A card as the layout placed it: its width, and whether it is hidden. */
 export interface Placed {
@@ -70,6 +72,11 @@ function Grid({ children, rows }: { children: ReactNode; rows?: RefObject<HTMLDi
 
 const WIDTH_WORDS: Record<CardWidth, string> = { '1/4': '¼', '1/3': '⅓', '1/2': '½', '2/3': '⅔', '3/4': '¾', '1': 'Full' }
 
+/** Where Customize stands on the cards: the room kept for it at the end of a card's heading, whether it shows or not, so nothing moves as it does. */
+const HEADING_ROOM = '[&_section>div:first-child:has(>h2)]:pr-7.5'
+/** What a card's heading has at its right waits for the pointer on the card (Rom's #3325); the keyboard on it, or its menu open, shows it too. */
+const HEADING_WAITS = '[&_section>div:first-child>h2~*]:transition-opacity [&:not(:hover)_section>div:first-child>h2~:not(:has(:focus-visible,[data-popup-open]))]:opacity-0'
+
 /** What is being dragged: a card on the page, or one from the tray. */
 type Dragging = { id: string; from: 'page' | 'tray' }
 
@@ -122,18 +129,24 @@ export interface Arranging {
  * or loses what was typed in it. Every change is the layout at once, the cards sliding to their
  * new places: this page's (the picked project's, or the one of every project, which also lays out a
  * project never arranged on its own).
+ *
+ * With a mouse (`onCustomize`), each card has the press that starts arranging, last at its heading's end, and what else
+ * its heading has there waits with it for the pointer. The same press, a check while the page is arranged, ends it.
  */
 export function OverviewCards({
   arranged,
   under,
   until,
   arranging,
+  onCustomize,
 }: {
   arranged: Placed[]
   under: Under
   /** A card whose first answer is still out and can outgrow its waiting room: nothing after it is drawn yet, so nothing is pushed when it answers. */
   until?: string | undefined
   arranging?: Arranging | undefined
+  /** Customize was pressed on a card, or Done: told the press. None where nothing hovers: the page's own corner has that press, and the headings show all they have. */
+  onCustomize?: ((press: HTMLButtonElement) => void) | undefined
 }) {
   const [dragging, setDragging] = useState<Dragging | null>(null)
   const rows = useRef<HTMLDivElement>(null)
@@ -220,7 +233,8 @@ export function OverviewCards({
       data-card={card.id}
       // The card being moved stays where it was, faded, until it is dropped where the bar shows.
       // A card that draws nothing now (every tip opened) takes no room, but while it is arranged.
-      className={cn('flex min-w-0 flex-col', FLEX[width], !arranging && 'has-[>div:empty]:hidden', arranging && 'relative cursor-grab rounded-lg outline-1 outline-offset-8 outline-hairline outline-dashed', dragging?.id === card.id && 'opacity-40')}
+      // One that holds nothing (`EmptyNote`) stays its one line beside a taller card.
+      className={cn('group/overview-card relative flex min-w-0 flex-col has-[[data-empty]:only-child]:self-start', FLEX[width], onCustomize && HEADING_ROOM, onCustomize && !arranging && HEADING_WAITS, !arranging && 'has-[>div:empty]:hidden', arranging && 'cursor-grab rounded-lg outline-1 outline-offset-8 outline-hairline outline-dashed', dragging?.id === card.id && 'opacity-40')}
       {...(arranging && {
         draggable: true,
         onDragStart: (event: DragEvent) => {
@@ -244,9 +258,12 @@ export function OverviewCards({
             onStep={by => step(card.id, by)}
             onWidth={picked => write(changed(card.id, { width: picked }))}
             onHide={() => write(changed(card.id, { hidden: true }))}
+            // Where Customize stands above the card, the bar ends before it.
+            {...(onCustomize && card.headless && { className: 'right-9' })}
           />
         </>
       )}
+      {onCustomize && <CustomizePress above={card.headless === true} arranging={arranging !== undefined} onPress={onCustomize} />}
       {/* The card as it stands; while it is arranged, its own buttons asleep, its sentence still for a screen reader alone, so arranging moves nothing, and its heading's link to its page not drawn, its room kept. */}
       <div inert={arranging !== undefined} data-nothing={`${card.label}: nothing to show now`} className={cn('flex min-w-0 flex-1 flex-col *:flex-1', arranging && 'select-none empty:min-h-16 empty:items-center empty:justify-center empty:text-sm empty:text-muted-foreground empty:before:flex-none empty:before:content-[attr(data-nothing)] [&_section>div:first-child>h2~*]:invisible')}>
         {card.node}
@@ -290,7 +307,17 @@ export function OverviewCards({
                 'Not on the page: drag one onto a card to put it there, or press + to put it back where it stood.'
               )}
             </p>
-            {arranging.reset !== undefined && <div className={cn(tray.length > 0 && 'mb-3')}>{arranging.reset}</div>}
+            {(arranging.reset !== undefined || (onCustomize && shown.length === 0)) && (
+              <div className={cn('flex flex-wrap gap-2', tray.length > 0 && 'mb-3')}>
+                {/* With no card on the page, no card has the press that ends arranging. */}
+                {onCustomize && shown.length === 0 && (
+                  <Button autoFocus onClick={event => onCustomize(event.currentTarget)}>
+                    Done
+                  </Button>
+                )}
+                {arranging.reset}
+              </div>
+            )}
             {tray.length > 0 && (
               <ul className="flex flex-wrap gap-2">
                 {tray.map(({ card }) => (
@@ -321,17 +348,46 @@ export function OverviewCards({
   )
 }
 
+/**
+ * The press that starts arranging the page, on each card, and ends it: one button throughout, so the pointer and the
+ * keyboard are still on it. It ends on the card's edge, last at its heading, or `above` a card that has no heading. It
+ * waits for the pointer on its card, or the keyboard on it; while the page is arranged it shows on every card.
+ */
+function CustomizePress({ above, arranging, onPress }: { above: boolean; arranging: boolean; onPress: (press: HTMLButtonElement) => void }) {
+  const words = arranging ? 'Done' : 'Customize'
+  const Icon = arranging ? Check : SlidersHorizontal
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            data-customize
+            variant="ghost"
+            size="icon-sm"
+            aria-label={words}
+            onClick={event => onPress(event.currentTarget)}
+            className={cn('absolute z-10', above ? 'right-0 bottom-full' : 'top-0 -right-1.5', !arranging && 'text-muted-foreground opacity-0 transition-opacity group-hover/overview-card:opacity-100 focus-visible:opacity-100')}
+          />
+        }
+      >
+        <Icon className="size-4" aria-hidden />
+      </TooltipTrigger>
+      <TooltipContent>{words}</TooltipContent>
+    </Tooltip>
+  )
+}
+
 /** The ✕ a card's bar takes it off the page with, as a sentence names it: the bar's own icon, drawn whatever fonts the computer has, its box cut to the glyph so it sits on the line as a letter does. */
 export function TakeOffMark() {
   return <X role="img" aria-label="X" viewBox="5 5 14 14" className="inline size-[7px] align-baseline" />
 }
 
 /** The bar above a card while the page is arranged, so it covers none of the card: its handle, its widths, and ✕. */
-function CardBar({ label, widths, width, first, last, onStep, onWidth, onHide }: { label: string; widths: CardWidth[]; width: CardWidth; first: boolean; last: boolean; onStep: (by: -1 | 1) => void; onWidth: (width: CardWidth) => void; onHide: () => void }) {
+function CardBar({ label, widths, width, first, last, onStep, onWidth, onHide, className }: { label: string; widths: CardWidth[]; width: CardWidth; first: boolean; last: boolean; onStep: (by: -1 | 1) => void; onWidth: (width: CardWidth) => void; onHide: () => void; className?: string }) {
   return (
     // On the card's frame, over its top edge and above the card: it covers none of the card, however narrow the card or
     // long its title, and the card keeps its place. Its ground hides the frame's line under it, nothing else.
-    <div role="toolbar" aria-label={label} className="absolute right-0 bottom-full z-10 flex h-5 items-center gap-1 bg-background px-1 pointer-coarse:gap-6">
+    <div role="toolbar" aria-label={label} className={cn('absolute right-0 bottom-full z-10 flex h-5 items-center gap-1 bg-background px-1 pointer-coarse:gap-6', className)}>
       <button
         type="button"
         aria-label={`Move ${label}: arrow keys`}

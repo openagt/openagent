@@ -8,7 +8,7 @@
 // account). Each reads through the
 // package's server part, which answers for this computer.
 import { Bot } from 'lucide-react'
-import { defineUiModule } from '@openagt/ui/module'
+import { CARD_ORDER, defineUiModule } from '@openagt/ui/module'
 import { AccountsCard, OverviewAccounts } from './AccountsCard.js'
 import { AgentControl } from './AgentMenu.js'
 import { AgentSettings } from './AgentSettings.js'
@@ -29,12 +29,12 @@ export default defineUiModule({
   hooks: {
     'ui.view': [
       { place: 'composer.control', id: 'agent', at: 'agent', View: AgentControl },
-      { place: 'overview.card', id: 'working', label: 'At work', order: 6, width: '1/2', minWidth: '1/2', View: AtWork },
-      { place: 'overview.card', id: 'usage', label: 'Usage', order: 9, width: '1/2', minWidth: '1/3', View: Usage },
-      { place: 'overview.card', id: 'left-running', label: 'Left running', order: 7.5, width: '1/2', minWidth: '1/3', everyProject: true, View: LeftRunningCard },
+      { place: 'overview.card', id: 'working', label: 'At work', order: CARD_ORDER.HOURLY, width: '1', minWidth: '1/2', View: AtWork },
+      { place: 'overview.card', id: 'usage', label: 'Usage', order: CARD_ORDER.DAILY, width: '1/2', minWidth: '1/3', View: Usage },
+      { place: 'overview.card', id: 'left-running', label: 'Left running', order: CARD_ORDER.HOURLY + 10, width: '1', minWidth: '1/3', everyProject: true, View: LeftRunningCard },
       { place: 'chat.part', at: 'activity', id: 'left-running', order: 10, View: LeftPart },
       { place: 'overview.card', notice: true, id: 'low-disk', View: DiskNotice },
-      { place: 'overview.card', id: 'accounts', label: 'Coding agent accounts', order: 44, width: '1/3', minWidth: '1/4', View: OverviewAccounts },
+      { place: 'overview.card', id: 'accounts', label: 'Coding agent accounts', order: CARD_ORDER.RARELY, width: '1/3', minWidth: '1/4', View: OverviewAccounts },
       { place: 'settings.section', id: AGENT_SETTINGS, title: 'Coding agent', icon: Bot, order: 40, View: AgentSettings },
       { place: 'settings.section', in: 'updates', id: 'agents', title: 'Coding agents', upToDate: agentsUpToDate, View: AgentUpdates },
       { place: 'settings.section', in: 'accounts', id: 'accounts', title: 'Coding agent accounts', order: 40, View: () => <AccountsCard /> },

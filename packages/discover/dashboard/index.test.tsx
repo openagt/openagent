@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { forgetRemembered, type ModuleCallResult, type UiProject } from '@openagt/ui/module'
+import { CARD_ORDER, forgetRemembered, type ModuleCallResult, type UiProject } from '@openagt/ui/module'
 import { fakeHost, mountedOf, NO_MODULES, renderWithHost, ShellProjectsContext, type MountedModules } from '@openagt/ui/module/testing'
 import { TIPS, type Seen, type TipId } from '../src/seen.js'
 import { DiscoverCard } from './DiscoverCard.js'
@@ -33,11 +33,11 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
-test('the module adds one page, with no row, and one card of the Overview, a third wide, right before the queue', () => {
+test('the module adds one page, with no row, and one card of the Overview, a third wide, right after what waits on the person', () => {
   const views = discover.hooks['ui.view'] ?? []
   expect(views.map(view => `${view.place} ${view.id}`)).toEqual(['app.page discover', 'overview.card tips'])
   expect(views[0]?.place === 'app.page' && views[0].unlisted).toBe(true)
-  expect(views[1]).toMatchObject({ width: '1/3', order: 8 })
+  expect(views[1]).toMatchObject({ width: '1/3', order: CARD_ORDER.MUST_SEE })
 })
 
 describe('the card', () => {

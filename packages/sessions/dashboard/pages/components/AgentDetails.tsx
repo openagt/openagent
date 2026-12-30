@@ -1,5 +1,5 @@
-import { PackageLogo } from '@openagt/ui/module'
-import { formatDateTimeShort } from '@openagt/ui/module/sessions'
+import { PackageLogo, formatAge, formatDateTime } from '@openagt/ui/module'
+import { useNow } from '@openagt/ui/module/sessions'
 import { agentOf, modelName, useAgents } from '@openagt/sessions/parts'
 import type { RunEvent } from '../../../src/log/run-event.js'
 import type { AgentMeta } from '../../../src/rows/row.js'
@@ -28,16 +28,22 @@ function spend(events: RunEvent[]): { costUsd?: number; turns: number } {
 export type AgentDetailsCard = Pick<AgentMeta, 'driver' | 'model' | 'effort' | 'contextTokens' | 'contextWindow'> & Partial<Pick<AgentMeta, 'startedAt' | 'contextCap'>>
 
 /** A fact's label and its value; `logo`, an agent's mark, drawn before the value. */
-function Fact({ label, value, logo }: { label: string; value: string; logo?: string | undefined }) {
+function Fact({ label, value, title, logo }: { label: string; value: string; title?: string; logo?: string | undefined }) {
   return (
     <span className="flex items-center gap-1.5">
       <span className="text-muted-foreground/70">{label}</span>
-      <span className="flex items-center gap-1 tabular-nums text-foreground">
+      <span title={title} className="flex items-center gap-1 tabular-nums text-foreground">
         {logo !== undefined && <PackageLogo svg={logo} className="size-3.5" />}
         {value}
       </span>
     </span>
   )
+}
+
+/** How long ago the run started, counted on while the strip is open; the moment itself under the pointer. */
+function Started({ at }: { at: string }) {
+  useNow(true)
+  return <Fact label="Started" value={formatAge(at)} title={formatDateTime(at)} />
 }
 
 export function AgentDetails({ events, card, pr }: { events: RunEvent[]; card?: AgentDetailsCard | undefined; pr?: { number: number; url: string; state?: string | undefined } | undefined }) {
@@ -50,7 +56,7 @@ export function AgentDetails({ events, card, pr }: { events: RunEvent[]; card?: 
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-border px-4 py-2 text-xs">
       {agent && <Fact label="Coding agent" value={agent} logo={ran?.logo} />}
       {model && <Fact label="Model" value={model} />}
-      {card?.startedAt && <Fact label="Started" value={formatDateTimeShort(card.startedAt)} />}
+      {card?.startedAt && <Started at={card.startedAt} />}
       {costUsd !== undefined && <Fact label="Spent" value={`$${costUsd.toFixed(2)}`} />}
       {turns > 0 && <Fact label="Turns" value={String(turns)} />}
       {pr && (

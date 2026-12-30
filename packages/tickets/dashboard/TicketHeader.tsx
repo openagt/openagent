@@ -23,7 +23,7 @@ import { TICKETS_DIR } from '../src/names.js'
 import type { WorkspaceTicketDetail } from './lib/types.js'
 import { releaseClaim } from './lib/release.js'
 import { parsePriority } from './lib/ticket-priority.js'
-import { dayAsWritten, ticketAge, ticketDay } from './lib/ticket-date.js'
+import { closedAge, closedDay, ticketAge, ticketDay } from './lib/ticket-date.js'
 import { STAGE_LABEL, claimStanding, ticketStage } from './lib/ticket-stage.js'
 import { TicketStartActions } from './TicketStartActions.js'
 import { TicketSessions, type TicketSession } from './TicketSessions.js'
@@ -114,7 +114,7 @@ export function TicketHeader({
       {/* A closed ticket says so under its title on every screen, with the pull request that closed it. */}
       {ticket.closed ? (
         <p className="mt-2 text-sm text-muted-foreground">
-          Closed{ticket.closed.on ? ` on ${dayAsWritten(ticket.closed.on)}` : ''}
+          Closed{ticket.closed.on && <> <span title={closedDay(ticket.closed.on)}>{closedAge(ticket.closed.on)}</span></>}
           {ticket.pr && (
             <>
               {' by '}
@@ -256,7 +256,7 @@ export function TicketFacts({
         )}
         {ticket.closed?.on && (
           <Fact name="Closed">
-            <span>{dayAsWritten(ticket.closed.on)}</span>
+            <span title={closedDay(ticket.closed.on)}>{closedAge(ticket.closed.on)}</span>
           </Fact>
         )}
         {ticket.pr && (
