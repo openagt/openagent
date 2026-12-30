@@ -50,7 +50,7 @@ test('a card of the Overview is dropped from anywhere on the page, and the page 
     // Until the person arranges them, the cards stand by how soon and how often one is looked at (`CARD_ORDER`).
     assert.deepEqual(
       before.map(id => id.slice(id.indexOf('/') + 1)),
-      ['start', 'ui-card-waiting/waiting', 'discover/tips', 'sessions/working', 'sessions/left-running', 'tickets/queue', 'tickets/hot', 'scheduled-agents/scheduler', 'sessions/usage', 'logs/members', 'projects/project-info', 'sessions/accounts'],
+      ['start', 'ui-card-waiting/waiting', 'discover/tips', 'sessions/working', 'sessions/left-running', 'tickets/queue', 'tickets/hot', 'scheduled-agents/scheduler', 'sessions/accounts', 'logs/members', 'projects/project-info'],
     )
 
     const rest = await firstTop(page)
@@ -97,14 +97,14 @@ test('Add cards puts several cards back in one go, staying where it is on the sc
     const card = page.locator('[data-card]').nth(1)
     await card.hover()
     await card.locator('[data-customize]').click()
-    for (const name of ['Waiting on human', 'Discover', 'Usage']) await page.getByRole('button', { name: `Take ${name} off the page` }).click()
+    for (const name of ['Waiting on human', 'Discover', 'Coding agent accounts']) await page.getByRole('button', { name: `Take ${name} off the page` }).click()
     await page.keyboard.press('Escape')
     assert.equal((await ids(page)).length, all.length - 3)
 
     await add.click()
     const items = page.getByRole('menuitem')
     const stands = (await add.boundingBox())!.y
-    for (const left of [['Waiting on human', 'Discover', 'Usage'], ['Discover', 'Usage'], ['Usage']]) {
+    for (const left of [['Waiting on human', 'Discover', 'Coding agent accounts'], ['Discover', 'Coding agent accounts'], ['Coding agent accounts']]) {
       assert.deepEqual(await items.allTextContents(), left)
       // The card's own content comes in a moment after it.
       await page.waitForLoadState('networkidle')

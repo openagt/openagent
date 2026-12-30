@@ -21,13 +21,13 @@ const START = 'start'
 // then the box that starts a session, first until the person moves it or takes it off, and a focused at-a-glance
 // board of the cards the installed packages declare — what needs a human ("Waiting on human", `ui-card-waiting`'s card) with
 // the notices under it and the tips beside it, then the others by how often a person looks at them (`CARD_ORDER`, #3327): the
-// agents working now, the tickets package's AI Queue and hot tickets, the automations and the account's usage, the members and
+// agents working now, the tickets package's AI Queue and hot tickets, the automations and the coding agents' accounts, the members and
 // the projects, and last what is set up once. A card with nothing to show says so in its middle, a sentence under a quiet glyph ("No agent is at work.").
 // The page has no header (Rom's #2449): a line of counts under its name said again what the cards and the sidebar's badge
 // say. Customize stands on each card, under the pointer (Rom's #3325), or in the page's corner where nothing hovers; under the
 // cards stand Add cards and Reset to the default (#3351).
 // With one project picked in the sidebar's project select (#1513), every
-// part but the usage bar shows that project's only, and the cards of packages it does not have are
+// part but the coding agents' accounts shows that project's only, and the cards of packages it does not have are
 // not drawn.
 //
 // It replaced the denser board this started as (#471) — KPI tiles, a two-week activity chart, agent

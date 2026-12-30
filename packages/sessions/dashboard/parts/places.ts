@@ -1,4 +1,4 @@
-// The places of a session's page, of its message box and of the usage card that other modules fill, beside the dashboard's own
+// The places of a session's page and of its message box that other modules fill, beside the dashboard's own
 // (`@openagt/ui/module`): each is declared in the dashboard's lists of places, so a module fills it with the same
 // hooks (`ui.view`, `ui.action`, `ui.option`).
 import type { ComponentType } from 'react'
@@ -132,21 +132,6 @@ declare module '@openagt/ui/module' {
     'chat.promptCards': {
       /** `prompt` as cards; none when it is not a prompt the module shows as cards, or reads as none of them. */
       cards(prompt: UiPrompt): UiPromptCards | undefined
-    }
-    /**
-     * A line on the bars of the Overview's usage card, with a handle that moves it: the same line on
-     * every account, each on its own week, as many percentage points from the account's pace (how much
-     * of its week is gone by now). The first module's.
-     */
-    'usage.line': {
-      /** What the line marks, as the card says it before where it is: "Automations stop at" ("39% left on this account"). */
-      label: string
-      /** Where it is, in points from the pace, negative before it: read again every ten seconds. */
-      read(host: ModuleHost): Promise<number>
-      /** Move it: asked once the handle rests. */
-      move(host: ModuleHost, points: number): Promise<UiActionResult>
-      /** How many points either side of the pace the handle goes. */
-      reach: number
     }
   }
 }

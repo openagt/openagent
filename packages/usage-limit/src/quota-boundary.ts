@@ -1,9 +1,10 @@
 import { boundaryFromResetsAt, type DriverQuotaWindow, type QuotaBoundary } from '@openagt/agent-driver/browser'
+import { daysOf, paceName } from './line.js'
 
 /**
  * The stand-down: unattended work stops once a window in force passes the boundary plus the line. The boundary, how
- * much of the account's week may have been spent by now, is agent-driver's (its `usage/quota-boundary.ts`, #879/#960),
- * which the usage card draws. Work a person asks for cannot be starved so by work nobody asked for.
+ * much of the account's week may have been spent by now, is agent-driver's (its `usage/quota-boundary.ts`, #879/#960).
+ * Work a person asks for cannot be starved so by work nobody asked for.
  */
 
 /** One quota window measured against the boundary. */
@@ -20,8 +21,7 @@ export interface BoundaryWindow {
  * The line unattended work actually stops at (#960).
  *
  * The boundary is the policy; this is the policy plus whatever the user asked for with the
- * slider. They are separate values because the panel draws both: moving your own limit should
- * not silently redraw the boundary it is measured against.
+ * slider.
  */
 export interface QuotaLimit {
   /** Where the limit sits, 0-100. */
@@ -111,7 +111,7 @@ export function quotaHeadroom(quota: QuotaBoundaryStatus | undefined): QuotaDeci
   const reached = quota.reached
   if (!reached) return { start: true }
   const { limit, boundary } = quota
-  const offset = Math.round(limit.offset * 10) / 10
-  const moved = offset === 0 ? '' : ` (${offset > 0 ? '+' : ''}${offset} points on the week's pace)`
+  const days = daysOf(limit.offset)
+  const moved = days === 0 ? '' : ` (${paceName(days)})`
   return { start: false, reason: `${reached.label} has ${Math.round(100 - reached.percentUsed)}% left: on day ${boundary.day} of the week automations stop at ${Math.round(100 - limit.percent)}% left${moved}` }
 }

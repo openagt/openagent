@@ -48,7 +48,7 @@ async function accountUsage(logins: AgentLogins, account: AgentAccount, wiring: 
 
 /**
  * How full `account` of the coding agent `agent` is now, for what starts sessions by itself: the
- * agent's own reading, which the usage card shows. None where the agent cannot read it now (it is
+ * agent's own reading, which the accounts card shows. None where the agent cannot read it now (it is
  * signed out, or its service does not answer): what the account's last run saw is not said in its
  * place, as the account may have been used elsewhere since.
  */

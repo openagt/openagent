@@ -14,7 +14,7 @@ export interface AutomationLimitArgs {
   /** The accounts it may take, in the order runs try them: none of them at a limit now. */
   accounts: readonly AgentAccount[]
   /**
-   * How full one of them is now, as the usage card reads it: its windows; none where its agent cannot
+   * How full one of them is now, as the accounts card reads it: its windows; none where its agent cannot
    * read it now. A reading may take seconds, so ask only for the accounts you need.
    */
   usage(account: AgentAccount): Promise<readonly UsageWindow[] | undefined>

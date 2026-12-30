@@ -4,13 +4,15 @@ import type { UsageWindow } from '@openagt/agent-driver/browser'
 import { server } from './reads.js'
 import { useReadingAgain } from './reading-again.js'
 
-// A list's accounts as the menu under the message box and the usage card show them: in the order
+// A list's accounts as the menu under the message box and other packages' pages (`parts/accounts.ts`) show them: in the order
 // runs try them, each by its name, how full it is and whether a limit keeps it out. Read off the
 // server part's `list` and `usage`, what the accounts card reads too: the one the Default profile
 // starts on first. A session's own pick, and a profile's, is put first here ({@link startingOn}).
 
 /** One of an account's usage windows, by how long it lasts. */
 export interface AccountWindow {
+  /** The window as the agent's reading names it: `seven_day`. */
+  window: string
   /** `5 h`, `week`, `month`. */
   label: string
   /** How much of it is gone, 0-100. */
@@ -19,7 +21,7 @@ export interface AccountWindow {
   resetsAt?: number
 }
 
-/** One account as the menu and the usage card show it. */
+/** One account as the menu and those pages show it. */
 export interface AccountRow {
   /** The account as the list names it: what a command takes. */
   id: string
@@ -77,7 +79,7 @@ const SELDOM_MS = 30_000
 
 /** An account's windows as `usage` says them, as the rows show them: by how long each lasts, shortest first. */
 export function accountWindows(windows: readonly UsageWindow[]): AccountWindow[] {
-  return windows.flatMap(window => (LABELS[window.window] !== undefined ? [{ label: LABELS[window.window]!, percent: window.percentUsed, ...(window.resetsAt !== undefined ? { resetsAt: window.resetsAt } : {}) }] : []))
+  return windows.flatMap(window => (LABELS[window.window] !== undefined ? [{ window: window.window, label: LABELS[window.window]!, percent: window.percentUsed, ...(window.resetsAt !== undefined ? { resetsAt: window.resetsAt } : {}) }] : []))
 }
 
 /** A list's rows, from what `list` and `usage` answered for it. */
@@ -129,11 +131,11 @@ export function startingOn(view: AccountsView, account: string | undefined, only
  * could not be read.
  */
 export function useAllAccounts(
-  host: ModuleHost,
+  host: Pick<ModuleHost, 'callComputer'>,
   on = true,
   launcher = false,
 ): { views: Record<string, AccountsView> | undefined; known: boolean; recheck: () => Promise<void> } {
-  // The launcher's are this page's alone (#2478: each teammate's own order); elsewhere kept for the next visit too: the usage card says nothing of the own login while runs use others, from its first frame.
+  // The launcher's are this page's alone (#2478: each teammate's own order); elsewhere kept for the next visit too.
   const keep = (read: string) => (launcher ? { remember: `sessions:launcher-${read}` } : { remember: `sessions:${read}`, stored: true as const })
   const listed = usePolled<Record<string, unknown> | undefined>(on ? () => server(host).list({}) : null, undefined, SELDOM_MS, [on], keep('accounts'))
   const used = usePolled<Record<string, unknown> | undefined>(on ? () => server(host).usage({}) : null, undefined, SELDOM_MS, [on], keep('usage'))
@@ -187,7 +189,7 @@ export function accountUse(account: AccountRow): AccountUse {
 
 /**
  * The account a run takes first: the first with room, as the rotation skips one a limit
- * keeps out (#2762), the usage card's "in use"; the first of all when every one is at its limit,
+ * keeps out (#2762), the accounts card's "in use"; the first of all when every one is at its limit,
  * or there is one.
  */
 export function takenAccount(view: AccountsView): AccountRow | undefined {
@@ -199,4 +201,33 @@ export function takenAccount(view: AccountsView): AccountRow | undefined {
 export function firstAccount(view: AccountsView | undefined): ({ name: string } & AccountUse) | undefined {
   const first = view && takenAccount(view)
   return first && { name: first.name, ...accountUse(first) }
+}
+
+/** How long until `until`: "12 min", "2 h 10 min", and from a day on, in days: "2 days". */
+export function timeUntil(until: number, now: number): string {
+  const minutes = Math.max(1, Math.ceil((until - now) / 60_000))
+  const hours = Math.floor(minutes / 60)
+  const rest = minutes % 60
+  if (hours >= 24) {
+    const days = Math.round(hours / 24)
+    return days === 1 ? '1 day' : `${days} days`
+  }
+  return hours === 0 ? `${rest} min` : rest === 0 ? `${hours} h` : `${hours} h ${rest} min`
+}
+
+/**
+ * A used up window, as a limit is said: when it resets, the one that frees last where several are
+ * full (#2535). The longest window, the one a bar or a ring shows, is "used up, resets in 3 days"; a
+ * shorter one says its name: "5 h used up, resets in 2 h". Shortest first, as an account's are.
+ */
+export function fullWords(windows: readonly AccountWindow[], now: number): string | undefined {
+  const full = windows.filter(window => window.percent >= 100 && window.resetsAt !== undefined && window.resetsAt > now)
+  const last = full.reduce<(typeof full)[number] | undefined>((latest, window) => (latest === undefined || window.resetsAt! > latest.resetsAt! ? window : latest), undefined)
+  if (last === undefined) return undefined
+  return `${last === windows[windows.length - 1] ? 'used up' : `${last.label} used up`}, resets in ${timeUntil(last.resetsAt!, now)}`
+}
+
+/** Why a limit, or its agent's refusal, keeps an account out until `until`, and how long still: "limited, resets in 2 h", "refused, tried again in 1 h". */
+export function keptOutWords({ limitedUntil, refused }: { limitedUntil: number; refused?: string | undefined }, now: number): string {
+  return `${refused !== undefined ? 'refused, tried again' : 'limited, resets'} in ${timeUntil(limitedUntil, now)}`
 }

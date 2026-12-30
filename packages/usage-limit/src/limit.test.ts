@@ -5,7 +5,7 @@ import { createPlugins, type Plugins } from '@openagt/plugins'
 import type { AgentAccount, UsageWindow } from '@openagt/agent-driver'
 import { memoryStore } from '@openagt/local-data/testing'
 import type { AutomationRoom, ScheduledAgentsPlugin } from '@openagt/scheduled-agents/plugin'
-import { LINE } from './line.js'
+import { LINE, daysOf, paceName, pointsOf } from './line.js'
 import usageLimitModule from './module.js'
 
 const NOW = Date.parse('2026-09-16T14:01:00.000Z')
@@ -39,10 +39,10 @@ test("on, a run goes on the first account under the computer's one line, whoever
   const used = { 'This computer': 60, Dani: 45 }
   // Half a day of the week's allowance past the boundary until it is moved: 43% + 7, so 45% has room.
   assert.deepEqual(await room(plugins, [ROM, DANI], used), { room: { account: 'Dani' }, read: ['This computer', 'Dani'] })
-  await plugins.settings.set(LINE, -10)
+  await plugins.settings.set(LINE, pointsOf(-1))
   const none = (await room(plugins, [ROM, DANI], used)).room
   assert.ok('reason' in none)
-  assert.match(none.reason, /^every account is past the line \(This computer: .* automations stop at 67% left \(-10 points on the week's pace\); Dani: .*\)$/)
+  assert.match(none.reason, /^every account is past the line \(This computer: .* automations stop at 71% left \(1 day behind an even pace\); Dani: .*\)$/)
   await plugins.settings.set(LINE, 30)
   assert.deepEqual(await room(plugins, [ROM, DANI], used), { room: { account: 'This computer' }, read: ['This computer'] }, 'the first has room: the next is not read')
 })
@@ -60,8 +60,23 @@ test('an account that cannot be read now is passed over, and with no other the r
   assert.deepEqual((await room(plugins, [ROM], {})).room, { reason: 'every account is past the line (This computer: the quota could not be read, so there is no way to tell what is spare)' })
 })
 
-test('the line is held to the reach of the handle, and anything but a number reads as unset', () => {
+test('the line is held to half days, three and a half either way, and anything but a number reads as unset', () => {
   assert.equal(LINE.parse(80), 50)
   assert.equal(LINE.parse(-80), -50)
+  // One set in points before it was days: the half day nearest to it.
+  assert.equal(LINE.parse(-12), pointsOf(-1))
   assert.equal(LINE.parse('7'), undefined)
+})
+
+test('the line in words: how many days behind or ahead of an even pace', () => {
+  assert.deepEqual([-3.5, -1, -0.5, 0, 0.5, 1.5, 2].map(paceName), [
+    '3½ days behind an even pace',
+    '1 day behind an even pace',
+    '½ day behind an even pace',
+    'an even pace',
+    '½ day ahead of an even pace',
+    '1½ days ahead of an even pace',
+    '2 days ahead of an even pace',
+  ])
+  assert.deepEqual([-3.5, -0.5, 0, 2].map(days => daysOf(pointsOf(days))), [-3.5, -0.5, 0, 2])
 })

@@ -51,7 +51,7 @@ test('parseQuotaReadout reads each window off a real readout, and when each rese
   ])
 })
 
-test("a full week said as Claude Code 2.1 words it for an added account resets at the time it names: the usage card says when (#2535)", () => {
+test("a full week said as Claude Code 2.1 words it for an added account resets at the time it names: the accounts card says when (#2535)", () => {
   const quota = parseQuotaReadout(['Current week (all models): 100% used · resets Dec 9, 4am (Europe/Budapest)', 'Current week (Fable): 14% used · resets Dec 9, 4am (Europe/Budapest)'].join('\n'), Date.UTC(2026, 11, 6, 21))
   assert.ok(quota.available)
   // Europe/Budapest is UTC+1 in December.
