@@ -63,7 +63,7 @@ function Entry({ read, reload, onStarted }: { read: CleanupRead; reload: () => P
       <AutomaticCleanup periods={periods} locked={locked} save={save} />
       <SettingsRow
         label="Clean up now"
-        description={read.cleaning ? 'Cleaning up now…' : <>Uses the delete parameters above. {read.last === undefined ? 'No cleanup yet.' : <Last cleanUp={read.last} />}</>}
+        description={read.cleaning ? 'Cleaning up now…' : <>Uses the delete options above. {read.last === undefined ? 'No cleanup yet.' : <Last cleanUp={read.last} />}</>}
         control={
           <Button
             variant="outline"
@@ -126,7 +126,7 @@ function AutomaticCleanup({ periods, locked, save }: { periods: Periods; locked:
           />
           <Kind
             label="Entire session"
-            description="Delete a session forever, with its logs and its folder. We generally recommend keeping logs: deleting them saves little disk space, while breaking links to the session URL."
+            description="Delete a session forever, including its logs. We generally recommend against this: deleting logs saves little disk space, while it breaks links to the session URL."
             on={entire}
             period={{ unit: 'month', most: MONTHS_MOST, value: entireMonths }}
             locked={locked}
