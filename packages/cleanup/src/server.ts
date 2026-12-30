@@ -1,5 +1,6 @@
 import { anyOwner, type TeamCaller } from '@openagt/team'
 import { act, read, type RpcComputerHost } from '@openagt/ui/rpc'
+import { measureAgain, readDisks, type Disk } from './disk.js'
 import { readHistory, type CleanUp } from './history.js'
 import { cleanNow, isCleaning } from './lifecycle.js'
 import { DAYS_MOST, ENTIRE, ENTIRE_MONTHS, isPeriod, MONTHS_MOST, REBUILDABLE, REBUILDABLE_DAYS, WHOLE, WHOLE_MONTHS } from './settings.js'
@@ -24,10 +25,14 @@ export interface Periods {
 
 /** What Settings › Cleanup reads. */
 export interface CleanupRead extends Periods {
-  /** A clean-up is under way. */
+  /** A cleanup is under way. */
   cleaning: boolean
   /** The last one, also one that deleted nothing; none before the first. */
   last?: CleanUp
+  /** The disks OpenAgent's folders are on: one, on most computers. */
+  disks: Disk[]
+  /** What OpenAgent uses of them is being measured. */
+  measuring: boolean
   /** On a machine shared by a team, why this person may change nothing here. */
   refused?: string
 }
@@ -36,7 +41,7 @@ export interface CleanupRead extends Periods {
 const refusal = (caller: TeamCaller | undefined): string | undefined => (caller && !caller.owner ? `Only ${anyOwner(caller.owners)} changes this.` : undefined)
 
 export const state = read(async (host: RpcComputerHost, _input: object): Promise<CleanupRead> => {
-  const [rebuildable, rebuildableDays, whole, wholeMonths, entire, entireMonths, { last }] = await Promise.all([
+  const [rebuildable, rebuildableDays, whole, wholeMonths, entire, entireMonths, { last }, disks] = await Promise.all([
     host.settings.get(REBUILDABLE),
     host.settings.get(REBUILDABLE_DAYS),
     host.settings.get(WHOLE),
@@ -44,9 +49,10 @@ export const state = read(async (host: RpcComputerHost, _input: object): Promise
     host.settings.get(ENTIRE),
     host.settings.get(ENTIRE_MONTHS),
     readHistory(),
+    host.projects().then(readDisks),
   ])
   const refused = refusal(host.caller)
-  return { rebuildable, rebuildableDays, whole, wholeMonths, entire, entireMonths, cleaning: isCleaning(), ...(last !== undefined ? { last } : {}), ...(refused !== undefined ? { refused } : {}) }
+  return { rebuildable, rebuildableDays, whole, wholeMonths, entire, entireMonths, cleaning: isCleaning(), ...disks, ...(last !== undefined ? { last } : {}), ...(refused !== undefined ? { refused } : {}) }
 })
 
 /** Save what is deleted, and after how long: each of them that is given. */
@@ -68,6 +74,6 @@ export const save = act(async (host: RpcComputerHost, { rebuildable, rebuildable
 export const start = act(async (host: RpcComputerHost, _input: object): Promise<Pressed> => {
   const refused = refusal(host.caller)
   if (refused !== undefined) return { ok: false, error: refused }
-  void cleanNow({ settings: host.settings, plugins: host.plugins, projects: () => host.projects() })
+  void cleanNow({ settings: host.settings, plugins: host.plugins, projects: () => host.projects() }).then(measureAgain)
   return { ok: true }
 })

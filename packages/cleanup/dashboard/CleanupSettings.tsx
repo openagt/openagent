@@ -1,16 +1,16 @@
 import { useState } from 'react'
-import { Button, Input, SavedMark, SettingsRow, SettingsRowShapes, SettingsSection, Slot, ToggleRow, formatDateTime, formatRelative, useModuleHost, usePolled, useSaved } from '@openagt/ui/module'
+import { Button, Input, SavedMark, SettingsRow, SettingsRowShapes, SettingsSection, Slot, ToggleRow, formatBytes, formatDateTime, formatRelative, useModuleHost, usePolled, useSaved } from '@openagt/ui/module'
 import { DAYS_MOST, MONTHS_MOST } from '../src/settings.js'
 import { server, type CleanUp, type CleanupRead, type Periods, type Pressed } from './calls.js'
 
-// Settings › Cleanup: what is deleted once a day to save disk space, each kind a row with its switch and after how long
-// it goes, then the last clean-up and a press that cleans up now.
+// Settings › Cleanup: how full the disk is, then what is deleted once a day to save disk space, each kind a row with its
+// switch and after how long it goes, then a press that cleans up now, with when the last cleanup was.
 
-/** How often the state is read again: often while a clean-up is under way. */
+/** How often the state is read again: often while a cleanup is under way, or what OpenAgent uses is being measured. */
 const BUSY_MS = 1_500
 const EVERY_MS = 30_000
 
-const ABOUT = "Saves disk space: once a day, OpenAgent deletes files of sessions you haven't used for a while. A folder that a session or another program is using is left alone."
+const ABOUT = "Saves disk space: deletes files of old sessions that haven't been used for a while."
 
 export function CleanupSettings() {
   const host = useModuleHost()
@@ -19,7 +19,7 @@ export function CleanupSettings() {
     () =>
       server(host)
         .state({})
-        .then(read => (setBusy(read.cleaning), read)),
+        .then(read => (setBusy(read.cleaning || read.measuring), read)),
     null,
     busy ? BUSY_MS : EVERY_MS,
     [busy],
@@ -27,7 +27,7 @@ export function CleanupSettings() {
   )
   return (
     <SettingsSection description={ABOUT}>
-      <Slot of={state} shape={<SettingsRowShapes rows={4} />}>
+      <Slot of={state} shape={<SettingsRowShapes rows={5} />}>
         {() => state.value && <Entry read={state.value} reload={state.reload} onStarted={() => setBusy(true)} />}
       </Slot>
     </SettingsSection>
@@ -56,9 +56,10 @@ function Entry({ read, reload, onStarted }: { read: CleanupRead; reload: () => P
   const locked = read.refused !== undefined
   return (
     <div className="flex flex-col gap-6">
+      {read.disks.length > 0 && <SettingsRow label="Disk usage" description={<DiskUsage disks={read.disks} measuring={read.measuring} />} control={null} />}
       <Kind
         label="What can be rebuilt"
-        description="Deletes node_modules and build folders that git ignores. No work is lost: a session you go on with installs and builds again."
+        description="Deletes build folders (e.g. node_modules/, build/, dist/) that Git ignores. No work is lost: a session can be resumed (it will re-install and re-build)."
         on={rebuildable}
         period={{ unit: 'day', most: DAYS_MOST, value: rebuildableDays }}
         locked={locked}
@@ -67,7 +68,7 @@ function Entry({ read, reload, onStarted }: { read: CleanupRead; reload: () => P
       />
       <Kind
         label="Whole session folders"
-        description="Deletes everything in a session's folder, for good: work that was not pushed is lost. The session and its messages stay in OpenAgent."
+        description="Deletes everything in a session's folder forever: work that was not pushed is lost. The session and its messages stay in OpenAgent."
         on={whole}
         period={{ unit: 'month', most: MONTHS_MOST, value: wholeMonths }}
         locked={locked}
@@ -76,7 +77,7 @@ function Entry({ read, reload, onStarted }: { read: CleanupRead; reload: () => P
       />
       <Kind
         label="Entire sessions"
-        description="Deletes a session for good, with its logs and its folder. We generally recommend keeping logs: deleting them saves little disk space, and breaks links to the session."
+        description="Deletes a session forever, with its logs and its folder. We generally recommend keeping logs: deleting them saves little disk space, while breaking links to the session URL."
         on={entire}
         period={{ unit: 'month', most: MONTHS_MOST, value: entireMonths }}
         locked={locked}
@@ -84,8 +85,8 @@ function Entry({ read, reload, onStarted }: { read: CleanupRead; reload: () => P
         onPeriod={next => save({ entireMonths: next })}
       />
       <SettingsRow
-        label="Last clean-up"
-        description={read.cleaning ? 'Cleaning up now…' : read.last === undefined ? 'None yet.' : <Last cleanUp={read.last} />}
+        label="Clean up now with the settings above"
+        description={read.cleaning ? 'Cleaning up now…' : read.last === undefined ? 'No cleanup yet.' : <Last cleanUp={read.last} />}
         control={
           <Button
             variant="outline"
@@ -96,7 +97,7 @@ function Entry({ read, reload, onStarted }: { read: CleanupRead; reload: () => P
               void act(() => server(host).start({}))
             }}
           >
-            Clean up now
+            Clean up
           </Button>
         }
       />
@@ -159,11 +160,23 @@ function Period({ of, unit, most, value, disabled, save }: PeriodOf & { of: stri
   )
 }
 
-/** When the last clean-up was, and what it could not clean: "3h ago". */
+/** How full each disk is: "42 GB of 132 GB used, 91 GB free. OpenAgent uses 5.8 GB.", each named by its folder where there are several. */
+function DiskUsage({ disks, measuring }: Pick<CleanupRead, 'disks' | 'measuring'>) {
+  return disks.map(({ path, totalBytes, freeBytes, openagentBytes }) => (
+    <span key={path} className="block wrap-anywhere">
+      {disks.length > 1 && `${path}: `}
+      {`${formatBytes(totalBytes - freeBytes)} of ${formatBytes(totalBytes)} used, ${formatBytes(freeBytes)} free.`}
+      {openagentBytes !== undefined ? ` OpenAgent uses ${formatBytes(openagentBytes)}.` : measuring && ' Measuring what OpenAgent uses…'}
+    </span>
+  ))
+}
+
+/** When the last cleanup was, and what it could not clean: "Last cleanup: 3h ago". */
 function Last({ cleanUp: { at, error } }: { cleanUp: CleanUp }) {
   return (
     <>
-      <time dateTime={at} title={formatDateTime(at)} className="inline-block first-letter:uppercase">
+      Last cleanup:{' '}
+      <time dateTime={at} title={formatDateTime(at)}>
         {formatRelative(at)}
       </time>
       {error !== undefined && <span className="mt-0.5 block wrap-anywhere text-danger">{error}</span>}

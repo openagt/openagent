@@ -19,10 +19,12 @@ const render = () => renderWithHost(<CleanupSettings />, fakeHost('@openagt/clea
 const days = () => screen.getByLabelText('What can be rebuilt: after how many days unused') as HTMLInputElement
 const months = () => screen.getByLabelText('Whole session folders: after how many months unused') as HTMLInputElement
 const entireMonths = () => screen.getByLabelText('Entire sessions: after how many months unused') as HTMLInputElement
+const GB = 1024 ** 3
+const DISK = { path: '/home/ann/.openagent-sessions', totalBytes: 132 * GB, freeBytes: 90 * GB, openagentBytes: 5.8 * GB }
 const ago = (hours: number) => new Date(Date.now() - hours * 60 * 60_000).toISOString()
 
 beforeEach(() => {
-  read = { rebuildable: true, rebuildableDays: 14, whole: false, wholeMonths: 3, entire: false, entireMonths: 12, cleaning: false }
+  read = { rebuildable: true, rebuildableDays: 14, whole: false, wholeMonths: 3, entire: false, entireMonths: 12, cleaning: false, disks: [DISK], measuring: false }
   answer = { ok: true }
   callComputer.mockClear()
 })
@@ -39,17 +41,35 @@ describe('Settings › Cleanup', () => {
     const whole = screen.getByRole('switch', { name: 'Whole session folders' })
     expect([rebuildable, whole].map(one => one.getAttribute('aria-checked'))).toEqual(['true', 'false'])
     expect([days(), months()].map(one => [one.value, one.disabled])).toEqual([['14', false], ['3', true]])
-    expect(screen.getByText('None yet.')).toBeTruthy()
+    expect(screen.getByText('No cleanup yet.')).toBeTruthy()
     fireEvent.click(whole)
     await waitFor(() => expect(sent('save')).toEqual([{ whole: true }]))
     await waitFor(() => expect(months().disabled).toBe(false))
+  })
+
+  test('how full the disk is stands over the rest, with what OpenAgent uses, or that it is being measured; several disks are each named', async () => {
+    const said = (path: string) => screen.findByText((_, element) => element?.tagName === 'SPAN' && element.textContent === path)
+    render()
+    expect(await said('42 GB of 132 GB used, 90 GB free. OpenAgent uses 5.8 GB.')).toBeTruthy()
+    cleanup()
+    forgetRemembered()
+    const { openagentBytes: _, ...unmeasured } = DISK
+    read = { ...read, disks: [unmeasured], measuring: true }
+    render()
+    expect(await said('42 GB of 132 GB used, 90 GB free. Measuring what OpenAgent uses…')).toBeTruthy()
+    cleanup()
+    forgetRemembered()
+    read = { ...read, disks: [DISK, { path: '/data/shop/.branches', totalBytes: 500 * GB, freeBytes: 300 * GB, openagentBytes: 2 * GB }], measuring: false }
+    render()
+    expect(await said('/home/ann/.openagent-sessions: 42 GB of 132 GB used, 90 GB free. OpenAgent uses 5.8 GB.')).toBeTruthy()
+    expect(await said('/data/shop/.branches: 200 GB of 500 GB used, 300 GB free. OpenAgent uses 2 GB.')).toBeTruthy()
   })
 
   test('entire sessions are off, say why logs are better kept, and are switched on with a period of their own', async () => {
     render()
     const entire = await screen.findByRole('switch', { name: 'Entire sessions' })
     expect(entire.getAttribute('aria-checked')).toBe('false')
-    expect(screen.getByText(/We generally recommend keeping logs: deleting them saves little disk space, and breaks links to the session\.$/)).toBeTruthy()
+    expect(screen.getByText(/We generally recommend keeping logs: deleting them saves little disk space, while breaking links to the session URL\.$/)).toBeTruthy()
     expect([entireMonths().value, entireMonths().disabled]).toEqual(['12', true])
     fireEvent.click(entire)
     await waitFor(() => expect(entireMonths().disabled).toBe(false))
@@ -85,9 +105,9 @@ describe('Settings › Cleanup', () => {
     await waitFor(() => expect(days().value).toBe('14'))
   })
 
-  test('Clean up now begins one and says so; with both switched off there is nothing to begin', async () => {
+  test('Clean up begins a cleanup and says so; with both switched off there is nothing to begin', async () => {
     render()
-    fireEvent.click(await screen.findByRole('button', { name: 'Clean up now' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Clean up' }))
     await waitFor(() => expect(sent('start')).toEqual([{}]))
     expect(await screen.findByText('Cleaning up now…')).toBeTruthy()
     cleanup()
@@ -95,17 +115,17 @@ describe('Settings › Cleanup', () => {
     callComputer.mockClear()
     read = { ...read, cleaning: false, rebuildable: false }
     render()
-    fireEvent.click(await screen.findByRole('button', { name: 'Clean up now' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Clean up' }))
     expect(sent('start')).toEqual([])
   })
 
-  test('the last clean-up is said by how long ago it was, the exact time under the pointer; what it could not clean is said too', async () => {
+  test('the last cleanup is said by how long ago it was, the exact time under the pointer; what it could not clean is said too', async () => {
     const at = ago(3.5)
     read = { ...read, last: { at } }
     render()
     const time = await screen.findByText('3h ago')
     expect(time.title).toBe(new Date(at).toLocaleString())
-    expect(time.parentElement!.textContent).toBe('3h ago')
+    expect(time.parentElement!.textContent).toBe('Last cleanup: 3h ago')
     cleanup()
     forgetRemembered()
     read = { ...read, last: { at, error: 'Could not clean the session run-1: EACCES: not allowed' } }
@@ -118,7 +138,7 @@ describe('Settings › Cleanup', () => {
     render()
     expect((await screen.findByRole('note')).textContent).toBe('Only @ann changes this.')
     fireEvent.click(screen.getByRole('switch', { name: 'Whole session folders' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Clean up now' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Clean up' }))
     expect([...sent('save'), ...sent('start')]).toEqual([])
     expect([days().disabled, months().disabled]).toEqual([true, true])
   })
