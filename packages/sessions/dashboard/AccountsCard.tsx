@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Check, Copy, Info, MoreHorizontal, Plus } from 'lucide-react'
-import { Linked, Button, HEADING_PRESS_CLASS, isUnreachable, useAskOn, Dialog, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, FocusHome, GaugeFace, quotaLeft, Input, Panel, PanelGroup, Skeleton, Slot, Tooltip, TooltipContent, TooltipTrigger, cn, useModuleHost, useOpenAgentDown, usePerson, usePolled, type ModuleHost } from '@openagt/ui/module'
+import { Linked, Button, HEADING_PRESS_CLASS, isUnreachable, useAskOn, Dialog, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, FocusHome, GaugeFace, quotaLeft, Input, Panel, PanelGroup, Skeleton, Slot, Tooltip, TooltipContent, TooltipTrigger, cn, formatAge, formatDateTime, useModuleHost, useOpenAgentDown, usePerson, usePolled, type ModuleHost } from '@openagt/ui/module'
 import { ClaudeLogo, CodexLogo } from './logos.js'
 import { server, useAgentStates } from './reads.js'
 import { InstallAgent } from './setup.js'
@@ -142,19 +142,29 @@ function source(account: Account): string {
       ? `login on ${account.computer}`
       : 'your login'
     : account.added !== undefined
-      ? `added ${new Date(account.added).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
+      ? `added ${formatAge(account.added)}`
       : 'added'
   if (account.of === undefined) return where
   const whose = account.mine ? 'yours' : account.of
   return [whose, account.shared ? 'shared with the team' : where].join(' · ')
 }
 
-/** A moment as the open row says it: today's by its time, "9:00 PM"; one within the week around by its day too, "Sat 9:00 PM"; else by its date, "Nov 23, 9:00 PM". */
+/** A moment to come, as the open row says it: today's by its time, "9:00 PM"; one within the week by its day too, "Sat 9:00 PM"; else by its date, "Nov 23, 9:00 PM". */
 function moment(at: number, now: number): string {
   const time = { hour: 'numeric', minute: '2-digit' } as const
   if (new Date(at).toDateString() === new Date(now).toDateString()) return new Date(at).toLocaleTimeString(undefined, time)
-  const soon = Math.abs(at - now) < 6 * 24 * 60 * 60_000
+  const soon = at - now < 6 * 24 * 60 * 60_000
   return new Date(at).toLocaleString(undefined, soon ? { weekday: 'short', ...time } : { month: 'short', day: 'numeric', ...time })
+}
+
+/** A moment past, as the open row says it: how long ago it was, the moment itself under the pointer. */
+function Ago({ at }: { at: number }) {
+  const iso = new Date(at).toISOString()
+  return (
+    <time dateTime={iso} title={formatDateTime(iso)}>
+      {formatAge(iso)}
+    </time>
+  )
 }
 
 /** "1st", "2nd", "3rd", "4th". */
@@ -205,11 +215,11 @@ function AccountFacts({ agent, account, reads, reading, now, place, inUse, next 
           ))
         )}
       </Fact>
-      {windows.length > 0 && <Fact name="Read">{reads?.at !== undefined ? `${moment(reads.at, now)}, by its last run` : 'Now'}</Fact>}
+      {windows.length > 0 && <Fact name="Read">{reads?.at !== undefined ? <><Ago at={reads.at} />, by its last run</> : 'Now'}</Fact>}
       {isLimited(account, now) && account.refused === undefined && (
         <Fact name="Limit">
           <span className="text-warning">{`Resets ${moment(account.limitedUntil!, now)}`}</span>
-          {account.limitedAt !== undefined && <span className="text-muted-foreground">{`, hit ${moment(account.limitedAt, now)}`}</span>}
+          {account.limitedAt !== undefined && <span className="text-muted-foreground">, hit <Ago at={account.limitedAt} /></span>}
         </Fact>
       )}
       {isLimited(account, now) && account.refused !== undefined && (

@@ -16,7 +16,10 @@ function dayOf(ticket: { file: string; date: string }): Date | undefined {
 /** How old a ticket is, in days: "today", "yesterday", "3d ago", then weeks and years as the other ages read. */
 export function ticketAge(ticket: { file: string; date: string }, now = new Date()): string {
   const day = dayOf(ticket)
-  if (!day) return '—'
+  return day ? ageOf(day, now) : '—'
+}
+
+function ageOf(day: Date, now: Date): string {
   // Rounded: a day across a change of the clocks is 23 or 25 hours long.
   const days = Math.max(0, Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() - day.getTime()) / 86_400_000))
   if (days === 0) return 'today'
@@ -26,10 +29,21 @@ export function ticketAge(ticket: { file: string; date: string }, now = new Date
   return `${Math.floor(days / 365)}y ago`
 }
 
-/** A day written yyyy-mm-dd (the day a ticket closed), as a local date; as written where it is not one. */
-export function dayAsWritten(day: string): string {
+/** The local day written yyyy-mm-dd (the day a ticket closed); none where it is not one. */
+function writtenDay(day: string): Date | undefined {
   const [, y, m, d] = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day) ?? []
-  return y ? new Date(Number(y), Number(m) - 1, Number(d)).toLocaleDateString() : day
+  return y ? new Date(Number(y), Number(m) - 1, Number(d)) : undefined
+}
+
+/** How long ago the day a ticket closed was, as {@link ticketAge} says a ticket's; as written where it is no day. */
+export function closedAge(on: string, now = new Date()): string {
+  const day = writtenDay(on)
+  return day ? ageOf(day, now) : on
+}
+
+/** The day a ticket closed, as a local date, for the age's tooltip; as written where it is no day. */
+export function closedDay(on: string): string {
+  return writtenDay(on)?.toLocaleDateString() ?? on
 }
 
 /** The day a ticket is dated by, as a local date, for the age's tooltip: a day has no hour to show. */

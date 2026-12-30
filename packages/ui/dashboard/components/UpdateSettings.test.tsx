@@ -202,10 +202,10 @@ test('an install from npm up to date: the card says the version that runs and wh
 })
 
 test('a failed build says so on the card with Try again, why, the end of its log, and that OpenAgent goes on as it was', async () => {
-  update.onOpenAgentUpdate.mockResolvedValue({ from: 'checkout', running: COMMIT, state: { step: 'failed', to: NEXT, error: 'The build of fedcba9 failed: `pnpm build` exited with code 1', at: '2026-12-03T21:00:00Z', log: 'error TS2322: nope', logFile: '/home/me/.local/state/openagent/builds/0f1e2d3c4b5a/fedcba.log' } })
+  update.onOpenAgentUpdate.mockResolvedValue({ from: 'checkout', running: COMMIT, state: { step: 'failed', to: NEXT, error: 'The build of fedcba9 failed: `pnpm build` exited with code 1', at: ago(3), log: 'error TS2322: nope', logFile: '/home/me/.local/state/openagent/builds/0f1e2d3c4b5a/fedcba.log' } })
   inTeam({ on: false })
   const status = await card('The build of fedcba9 (main) failed')
-  expect(within(status).getByText(/OpenAgent goes on as it was$/)).toBeTruthy()
+  expect(within(status).getByText(/OpenAgent goes on as it was$/).textContent).toBe('3h ago. OpenAgent goes on as it was')
   expect(within(status).getByText('The build of fedcba9 failed: `pnpm build` exited with code 1')).toBeTruthy()
   expect(within(status).getByText('error TS2322: nope')).toBeTruthy()
   expect(within(status).getByText('The whole log: /home/me/.local/state/openagent/builds/0f1e2d3c4b5a/fedcba.log')).toBeTruthy()
@@ -287,7 +287,7 @@ test('the latest updates are listed, each its commit by its hash, linked, and it
 describe('when OpenAgent next updates automatically (#3216)', () => {
   /** The card's last grey line, once it reads `text`. */
   const says = async (status: HTMLElement, text: string | null): Promise<void> => {
-    await vi.waitFor(() => expect(status.querySelector('[aria-live=off]')?.textContent || null).toBe(text))
+    await vi.waitFor(() => expect(status.querySelector('p[aria-live=off]')?.textContent || null).toBe(text))
   }
   /** A moment `minutes` from now, and some seconds. */
   const inMinutes = (minutes: number): string => new Date(Date.now() + minutes * 60_000 + 30_000).toISOString()
