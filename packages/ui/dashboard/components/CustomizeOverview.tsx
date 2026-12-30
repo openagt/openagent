@@ -351,11 +351,11 @@ export function OverviewCards({
 /**
  * The press that starts arranging the page, on each card, and ends it: one button throughout, so the pointer and the
  * keyboard are still on it. It ends on the card's edge, last at its heading, or `above` a card that has no heading. It
- * waits for the pointer on its card, or the keyboard on it; while the page is arranged it shows on every card.
+ * waits for the pointer on its card, or the keyboard on it; while the page is arranged it shows on every card, a button
+ * with an edge, solid on the card under the pointer or with the keyboard on it (Rom's #3343): solid on all, it crowds the page.
  */
 function CustomizePress({ above, arranging, onPress }: { above: boolean; arranging: boolean; onPress: (press: HTMLButtonElement) => void }) {
   const words = arranging ? 'Done' : 'Customize'
-  const Icon = arranging ? Check : SlidersHorizontal
   return (
     <Tooltip>
       <TooltipTrigger
@@ -366,11 +366,18 @@ function CustomizePress({ above, arranging, onPress }: { above: boolean; arrangi
             size="icon-sm"
             aria-label={words}
             onClick={event => onPress(event.currentTarget)}
-            className={cn('absolute z-10', above ? 'right-0 bottom-full' : 'top-0 -right-1.5', !arranging && 'text-muted-foreground opacity-0 transition-opacity group-hover/overview-card:opacity-100 focus-visible:opacity-100')}
+            className={cn('absolute z-10', above ? 'right-0 bottom-full' : 'top-0 -right-1.5', arranging ? 'hover:bg-transparent active:bg-transparent' : 'text-muted-foreground opacity-0 transition-opacity group-hover/overview-card:opacity-100 focus-visible:opacity-100')}
           />
         }
       >
-        <Icon className="size-4" aria-hidden />
+        {arranging ? (
+          // Drawn smaller than the press, which stays where Customize was: its right edge on the card's.
+          <span className={cn('absolute flex size-5.5 items-center justify-center rounded-md bg-card text-foreground ring-1 ring-border transition-colors group-hover/overview-card:bg-primary group-hover/overview-card:text-primary-foreground group-hover/overview-card:ring-primary in-focus-visible:bg-primary in-focus-visible:text-primary-foreground in-focus-visible:ring-primary', above ? 'right-0' : 'right-1.5')}>
+            <Check className="size-4" aria-hidden />
+          </span>
+        ) : (
+          <SlidersHorizontal className="size-4" aria-hidden />
+        )}
       </TooltipTrigger>
       <TooltipContent>{words}</TooltipContent>
     </Tooltip>

@@ -46,6 +46,8 @@ test('a card of the Overview is dropped from anywhere on the page, and the page 
     await press.click()
     assert.equal(await press.getAttribute('aria-label'), 'Done')
     assert.deepEqual(await page.evaluate(place), at)
+    // Solid on the card under the pointer alone.
+    await page.waitForFunction(`(([first, pointed, ...rest]) => pointed !== first && rest.every(one => one === first))([...document.querySelectorAll('[data-customize] > span')].map(done => getComputedStyle(done).backgroundColor))`)
     const before = await ids(page)
     // Until the person arranges them, the cards stand by how soon and how often one is looked at (`CARD_ORDER`).
     assert.deepEqual(
