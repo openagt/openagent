@@ -78,3 +78,43 @@ test('a card of the Overview is dropped from anywhere on the page, and the page 
     await page.getByRole('button', { name: 'Done' }).first().click()
   })
 })
+
+test('Add cards puts several cards back in one go, staying where it is on the screen, and Reset to the default stands beside it', needsChrome, async () => {
+  await flow('add-cards', async page => {
+    await page.setViewportSize({ width: 1280, height: 500 })
+    await page.goto(`${demo().url}/${demo().project.id}`)
+    const add = page.getByRole('button', { name: 'Add cards' })
+    const reset = page.getByRole('button', { name: 'Reset to the default' })
+    // There once every card is.
+    await add.waitFor()
+    await page.waitForLoadState('networkidle')
+    // The other story of this file left a layout of its own.
+    if ((await reset.getAttribute('aria-disabled')) !== 'true') await reset.click()
+    await page.waitForFunction(`document.querySelector('[data-card]').dataset.card === 'start'`)
+    const all = await ids(page)
+    assert.deepEqual([await add.getAttribute('aria-disabled'), await reset.getAttribute('aria-disabled')], ['true', 'true'])
+
+    const card = page.locator('[data-card]').nth(1)
+    await card.hover()
+    await card.locator('[data-customize]').click()
+    for (const name of ['Waiting on human', 'Discover', 'Usage']) await page.getByRole('button', { name: `Take ${name} off the page` }).click()
+    await page.keyboard.press('Escape')
+    assert.equal((await ids(page)).length, all.length - 3)
+
+    await add.click()
+    const items = page.getByRole('menuitem')
+    const stands = (await add.boundingBox())!.y
+    for (const left of [['Waiting on human', 'Discover', 'Usage'], ['Discover', 'Usage'], ['Usage']]) {
+      assert.deepEqual(await items.allTextContents(), left)
+      // The card's own content comes in a moment after it.
+      await page.waitForLoadState('networkidle')
+      assert.ok(Math.abs((await add.boundingBox())!.y - stands) <= 1, 'the press keeps its place as the cards come back above it')
+      await items.first().click()
+      await page.waitForFunction(`document.querySelectorAll('[role=menuitem]').length === ${left.length - 1}`)
+    }
+    assert.deepEqual(await ids(page), all)
+    assert.equal(await add.getAttribute('aria-disabled'), 'true')
+    await reset.click()
+    await page.waitForFunction(`[...document.querySelectorAll('button')].find(one => one.textContent === 'Reset to the default').ariaDisabled === 'true'`)
+  })
+})

@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, type RefObject } from 'react'
+import { scrollerOf } from './scroller.js'
 
 /** How near the top or the bottom of what scrolls a drag starts scrolling it, in pixels: a browser waits for its last 20 or so. */
 const EDGE = 120
@@ -14,22 +15,16 @@ export function scrollSpeed(y: number, { top, bottom }: { top: number; bottom: n
   return SPEED * (depth(bottom - y) - depth(y - top))
 }
 
-/** What scrolls `element`: its nearest ancestor that scrolls, or the page. */
-function scrollerOf(element: Element | null): Element | null {
-  for (let at = element?.parentElement; at; at = at.parentElement) {
-    if (/auto|scroll/.test(getComputedStyle(at).overflowY) && at.scrollHeight > at.clientHeight) return at
-  }
-  return document.scrollingElement
-}
-
 /**
  * While `active`, a drag is followed over the whole page, not only over what it can land on (#3250).
- * `over` says whether it can be dropped where it is; what scrolls `within` scrolls while the
- * pointer is near its top or bottom, or past them.
+ * It can be dropped anywhere; what scrolls `within` scrolls while the pointer is near its top or
+ * bottom, or past them.
  */
-export function usePageDrag(active: boolean, within: RefObject<Element | null>, { over, drop }: { over: (event: DragEvent) => boolean; drop: () => void }): void {
+export function usePageDrag(active: boolean, within: RefObject<Element | null>, { over, drop }: { over: (event: DragEvent) => void; drop: () => void }): void {
   const onOver = useEffectEvent((event: DragEvent) => {
-    if (over(event)) event.preventDefault()
+    // Not canceled, the browser refuses the drop.
+    event.preventDefault()
+    over(event)
   })
   const onDrop = useEffectEvent((event: DragEvent) => {
     event.preventDefault()

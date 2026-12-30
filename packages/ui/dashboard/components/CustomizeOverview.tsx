@@ -3,11 +3,13 @@ import { flushSync } from 'react-dom'
 import { Check, ChevronLeft, ChevronRight, GripVertical, Plus, SlidersHorizontal, X } from 'lucide-react'
 import { widthsFor, type CardWidth, type OverviewLayouts } from '../../src/client.js'
 import { usePageDrag } from '../lib/page-drag.js'
+import { useHeldInPlace } from '../lib/scroller.js'
 import { updatePreferences } from '../lib/preferences.js'
 import { cn } from '../lib/utils.js'
 import type { OverviewCard } from './ModuleCards.js'
 import { FadeWhileStale } from './FadeWhileStale.js'
 import { Button } from './ui/button.js'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu.js'
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js'
 
 /** A card as the layout placed it: its width, and whether it is hidden. */
@@ -44,7 +46,7 @@ export interface Under {
 }
 
 /** An {@link Under}'s room in the rows: none when it draws nothing, so it leaves no gap. */
-export function UnderCards({ under }: { under: Under }) {
+function UnderCards({ under }: { under: Under }) {
   return <div className="min-w-0 basis-full space-y-2 empty:hidden">{under.node}</div>
 }
 
@@ -79,9 +81,6 @@ const DONE_ROOM = '[&_section>div:first-child:has(>h2)]:pr-17 [&_section>div:fir
 /** What a card's heading has at its right waits for the pointer on the card (Rom's #3325); the keyboard on it, or its menu open, shows it too. */
 const HEADING_WAITS = '[&_section>div:first-child>h2~*]:transition-opacity [&:not(:hover)_section>div:first-child>h2~:not(:has(:focus-visible,[data-popup-open]))]:opacity-0'
 
-/** What is being dragged: a card on the page, or one from the tray. */
-type Dragging = { id: string; from: 'page' | 'tray' }
-
 /** Where a dragged card lands: beside a card, or at the end. */
 type Aim = { id: string; side: 'before' | 'after' } | 'end'
 
@@ -104,16 +103,6 @@ function DropBar({ side }: { side: 'before' | 'after' }) {
   return <span data-drop={side} aria-hidden className={cn('pointer-events-none absolute inset-y-0 z-20 w-1 rounded-full bg-primary', side === 'before' ? '-left-4.5' : '-right-4.5')} />
 }
 
-/** Arranging the cards: the layouts it writes to, and what is said above the tray. */
-export interface Arranging {
-  layouts: OverviewLayouts | undefined
-  layoutKey: string
-  /** What arranging does. */
-  notice: ReactNode
-  /** The press that gives up this page's own layout, while it has one: in the tray, under its words. */
-  reset?: ReactNode
-}
-
 /**
  * The Overview's cards in rows, each at its width, in their order, a row's cards filling it. The
  * cards of one row are as tall as its tallest, their content at the top: three bottoms at three
@@ -122,15 +111,16 @@ export interface Arranging {
  * While the person arranges them (`arranging`), on the cards themselves (his pick over a list in a
  * panel): each card on the page is drawn as it stands, at its width, with a small bar on its top
  * edge — a handle it is dragged by (or moved with the arrow keys; on a touch screen, by the buttons
- * either side), the widths it fits, and ✕, which puts it in the tray. The tray, under the cards,
- * holds the ones not on the page: dragged onto the page, one lands where its bar shows; its + puts
- * it back where it stood; a card dragged onto the tray leaves the page. While a card is dragged, from the
- * tray or on the page, the cards stand still and a bar in a gap shows where it lands: wherever the
- * pointer is, over the sidebar too, beside the card nearest to it. The cards'
+ * either side), the widths it fits, and ✕, which takes it off the page. While a card is dragged, the
+ * cards stand still and a bar in a gap shows where it lands: wherever the pointer is, over the
+ * sidebar too, beside the card nearest to it. The cards'
  * own buttons do nothing meanwhile, and the cards are the same ones throughout: none is read again
  * or loses what was typed in it. Every change is the layout at once, the cards sliding to their
  * new places: this page's (the picked project's, or the one of every project, which also lays out a
  * project never arranged on its own).
+ *
+ * Under the cards, arranged or not (Rom's pick, #3351): Add cards, a menu of the ones off the page, which puts each
+ * back where it stood, and Reset to the default.
  *
  * With a mouse (`onCustomize`), each card has the press that starts arranging, last at its heading's end, and what else
  * its heading has there waits with it for the pointer. The same press, Done while the page is arranged, ends it.
@@ -139,6 +129,9 @@ export function OverviewCards({
   arranged,
   under,
   until,
+  cardsRead,
+  layouts,
+  layoutKey,
   arranging,
   onCustomize,
 }: {
@@ -146,14 +139,19 @@ export function OverviewCards({
   under: Under
   /** A card whose first answer is still out and can outgrow its waiting room: nothing after it is drawn yet, so nothing is pushed when it answers. */
   until?: string | undefined
-  arranging?: Arranging | undefined
+  /** Whether `arranged` has every card there is. Until then nothing under the cards is drawn: it would be pushed down, and a layout written then would forget the cards still to come. */
+  cardsRead: boolean
+  /** The layouts a change is written to, under `layoutKey`, this page's. */
+  layouts: OverviewLayouts | undefined
+  layoutKey: string
+  arranging: boolean
   /** Customize was pressed on a card, or Done: told the press. None where nothing hovers: the page's own corner has that press, and the headings show all they have. */
   onCustomize?: ((press: HTMLButtonElement) => void) | undefined
 }) {
-  const [dragging, setDragging] = useState<Dragging | null>(null)
+  /** The id of the card being dragged. */
+  const [dragging, setDragging] = useState<string | null>(null)
   const rows = useRef<HTMLDivElement>(null)
-  const trayBox = useRef<HTMLElement>(null)
-  // Where the card being dragged lands ({@link aimAt}), none while it is over the tray. It is drawn as a bar in the gap,
+  // Where the card being dragged lands ({@link aimAt}), none until it has moved. It is drawn as a bar in the gap,
   // over the page, never as room in the grid: a slot that took room pushed the cards from under the
   // pointer, which then aimed elsewhere, and the slot flickered between the two.
   const [aimed, setAimed] = useState<Aim | undefined>(undefined)
@@ -164,11 +162,10 @@ export function OverviewCards({
   /** The layout changed: by a press or a key, the cards stand in their new places at once. None (the card moved is gone): nothing is written. */
   const write = (next: Placed[] | undefined): void => {
     if (next === undefined) return
-    if (arranging === undefined) return
     updatePreferences({
       overviewLayouts: {
-        ...arranging.layouts,
-        [arranging.layoutKey]: next.map(({ card, width, hidden }) => ({ id: card.id, ...(hidden ? { hidden: true as const } : {}), ...(width !== card.width ? { width } : {}) })),
+        ...layouts,
+        [layoutKey]: next.map(({ card, width, hidden }) => ({ id: card.id, ...(hidden ? { hidden: true as const } : {}), ...(width !== card.width ? { width } : {}) })),
       },
     })
   }
@@ -195,7 +192,7 @@ export function OverviewCards({
   /** The layout with the card `id` changed. */
   const changed = (id: string, picked: Partial<Pick<Placed, 'width' | 'hidden'>>): Placed[] => arranged.map(placed => (placed.card.id === id ? { ...placed, ...picked } : placed))
   const shown = arranged.filter(placed => !placed.hidden)
-  const tray = arranged.filter(placed => placed.hidden)
+  const off = arranged.filter(placed => placed.hidden).map(({ card }) => card)
   /** The card one step earlier or later among the shown ones. */
   const step = (id: string, by: -1 | 1): void => {
     const at = shown.findIndex(placed => placed.card.id === id)
@@ -205,7 +202,7 @@ export function OverviewCards({
     write(moved(id, by < 0 ? shown[to]!.card.id : shown[to + 1]?.card.id, false))
   }
   /** Put the dragged card where it is aimed. */
-  const land = ({ id }: Dragging, to: Aim): void => {
+  const land = (id: string, to: Aim): void => {
     if (to === 'end') return slide(moved(id, undefined, false))
     // Dropped beside itself: it stays where it was.
     if (to.id === id) return
@@ -215,16 +212,11 @@ export function OverviewCards({
   }
   usePageDrag(dragging !== null, rows, {
     over: event => {
-      const overTray = event.target instanceof Node && trayBox.current?.contains(event.target) === true
-      const to = overTray ? undefined : aimAt(rows.current, event.clientX, event.clientY)
-      setAimed(was => (was !== undefined && to !== undefined && sameAim(was, to) ? was : to))
-      // A card of the tray dropped on the tray stays there.
-      return !overTray || dragging?.from === 'page'
+      const to = aimAt(rows.current, event.clientX, event.clientY)
+      setAimed(was => (was !== undefined && sameAim(was, to) ? was : to))
     },
     drop: () => {
-      if (dragging && aimed !== undefined) land(dragging, aimed)
-      // On the tray: the card leaves the page.
-      else if (dragging?.from === 'page') slide(changed(dragging.id, { hidden: true }))
+      if (dragging !== null && aimed !== undefined) land(dragging, aimed)
       endDrag()
     },
   })
@@ -236,12 +228,12 @@ export function OverviewCards({
       // The card being moved stays where it was, faded, until it is dropped where the bar shows.
       // A card that draws nothing now (every tip opened) takes no room, but while it is arranged.
       // One that holds nothing (`EmptyNote`) stays its one line beside a taller card.
-      className={cn('group/overview-card relative flex min-w-0 flex-col has-[[data-empty]:only-child]:self-start', FLEX[width], onCustomize && (arranging ? DONE_ROOM : cn(HEADING_ROOM, HEADING_WAITS)), !arranging && 'has-[>div:empty]:hidden', arranging && 'cursor-grab rounded-lg outline-1 outline-offset-8 outline-hairline outline-dashed', dragging?.id === card.id && 'opacity-40')}
+      className={cn('group/overview-card relative flex min-w-0 flex-col has-[[data-empty]:only-child]:self-start', FLEX[width], onCustomize && (arranging ? DONE_ROOM : cn(HEADING_ROOM, HEADING_WAITS)), !arranging && 'has-[>div:empty]:hidden', arranging && 'cursor-grab rounded-lg outline-1 outline-offset-8 outline-hairline outline-dashed', dragging === card.id && 'opacity-40')}
       {...(arranging && {
         draggable: true,
         onDragStart: (event: DragEvent) => {
           event.dataTransfer.effectAllowed = 'move'
-          setDragging({ id: card.id, from: 'page' })
+          setDragging(card.id)
         },
         onDragEnd: endDrag,
         style: { viewTransitionName: transitionName(card.id) },
@@ -250,7 +242,7 @@ export function OverviewCards({
       {arranging && (
         <>
           {/* Where the dragged card lands: a bar in the gap at this card's edge, laid over the page. */}
-          {dragging && aimed !== undefined && (aimed === 'end' ? card.id === last && <DropBar side="after" /> : aimed.id === card.id && <DropBar side={aimed.side} />)}
+          {dragging !== null && aimed !== undefined && (aimed === 'end' ? card.id === last && <DropBar side="after" /> : aimed.id === card.id && <DropBar side={aimed.side} />)}
           <CardBar
             label={card.label}
             widths={widthsFor(card)}
@@ -265,9 +257,9 @@ export function OverviewCards({
           />
         </>
       )}
-      {onCustomize && <CustomizePress above={card.headless === true} arranging={arranging !== undefined} onPress={onCustomize} />}
+      {onCustomize && <CustomizePress above={card.headless === true} arranging={arranging} onPress={onCustomize} />}
       {/* The card as it stands; while it is arranged, its own buttons asleep, its sentence still for a screen reader alone, so arranging moves nothing, and its heading's link to its page not drawn. */}
-      <div inert={arranging !== undefined} data-nothing={`${card.label}: nothing to show now`} className={cn('flex min-w-0 flex-1 flex-col *:flex-1', arranging && 'select-none empty:min-h-16 empty:items-center empty:justify-center empty:text-sm empty:text-muted-foreground empty:before:flex-none empty:before:content-[attr(data-nothing)] [&_section>div:first-child>h2~*]:invisible')}>
+      <div inert={arranging} data-nothing={`${card.label}: nothing to show now`} className={cn('flex min-w-0 flex-1 flex-col *:flex-1', arranging && 'select-none empty:min-h-16 empty:items-center empty:justify-center empty:text-sm empty:text-muted-foreground empty:before:flex-none empty:before:content-[attr(data-nothing)] [&_section>div:first-child>h2~*]:invisible')}>
         {card.node}
       </div>
     </FadeWhileStale>
@@ -278,73 +270,14 @@ export function OverviewCards({
   return (
     <div className="space-y-10">
       <Grid rows={rows}>
-        {/* No card on the page: the room they would stand in, to drop the first one into. */}
-        {arranging && shown.length === 0 && (
-          <div
-            data-empty
-            className={cn('flex min-h-40 basis-full items-center justify-center rounded-lg border-2 border-dashed text-sm text-muted-foreground transition-colors', dragging && aimed === 'end' ? 'border-primary bg-primary/5 text-primary' : 'border-border')}
-          >
-            No card on the page. Drag one here, or press its +.
-          </div>
-        )}
         {drawnTo < 0 ? cards : cards.slice(0, drawnTo + 1)}
+        {cardsRead && shown.length === 0 && <p className="basis-full text-sm text-muted-foreground">Every card is off the Overview.</p>}
       </Grid>
-      {arranging && (
-        <>
-          {/* Under the parts, so arranging moves none of them: what it does, and the tray of the cards not on the page. A card dragged here leaves the page. */}
-          <section
-            aria-label="Cards not on the page"
-            ref={trayBox}
-            className={cn('rounded-lg border border-dashed border-border px-3 py-3', dragging?.from === 'page' && 'border-primary bg-accent/40')}
-          >
-            <p role="status" className="mb-2 text-sm text-muted-foreground">
-              {arranging.notice}
-            </p>
-            <p className="mb-2 text-sm text-muted-foreground">
-              {tray.length === 0 ? (
-                <>
-                  Every card is on the page. Drag one here, or press its <TakeOffMark />, to take it off.
-                </>
-              ) : (
-                'Not on the page: drag one onto a card to put it there, or press + to put it back where it stood.'
-              )}
-            </p>
-            {(arranging.reset !== undefined || (onCustomize && shown.length === 0)) && (
-              <div className={cn('flex flex-wrap gap-2', tray.length > 0 && 'mb-3')}>
-                {/* With no card on the page, no card has the press that ends arranging. */}
-                {onCustomize && shown.length === 0 && (
-                  <Button autoFocus onClick={event => onCustomize(event.currentTarget)}>
-                    Done
-                  </Button>
-                )}
-                {arranging.reset}
-              </div>
-            )}
-            {tray.length > 0 && (
-              <ul className="flex flex-wrap gap-2">
-                {tray.map(({ card }) => (
-                  <li
-                    key={card.id}
-                    aria-label={card.label}
-                    draggable
-                    onDragStart={event => {
-                      event.dataTransfer.effectAllowed = 'move'
-                      setDragging({ id: card.id, from: 'tray' })
-                    }}
-                    onDragEnd={endDrag}
-                    className="flex cursor-grab items-center gap-1 rounded-md border border-border bg-card py-0.5 pr-0.5 pl-2 text-sm"
-                  >
-                    <GripVertical className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
-                    {card.label}
-                    <button type="button" aria-label={`Add ${card.label}`} onClick={() => write(changed(card.id, { hidden: false }))} className="focus-ring flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
-                      <Plus className="h-3.5 w-3.5" aria-hidden />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        </>
+      {cardsRead && drawnTo < 0 && (
+        <div className="flex flex-wrap gap-2">
+          <AddCards cards={off} rows={rows} onAdd={id => write(changed(id, { hidden: false }))} />
+          <ResetLayout layouts={layouts} layoutKey={layoutKey} />
+        </div>
       )}
     </div>
   )
@@ -385,9 +318,43 @@ function CustomizePress({ above, arranging, onPress }: { above: boolean; arrangi
   )
 }
 
-/** The ✕ a card's bar takes it off the page with, as a sentence names it: the bar's own icon, drawn whatever fonts the computer has, its box cut to the glyph so it sits on the line as a letter does. */
-export function TakeOffMark() {
-  return <X role="img" aria-label="X" viewBox="5 5 14 14" className="inline size-[7px] align-baseline" />
+/** A press under the cards: a finger's height on a phone; with nothing to do now it is dimmed, and still the keyboard's, which `disabled` would drop to the page. */
+const FOOT_PRESS = 'max-md:h-11 aria-disabled:pointer-events-none aria-disabled:opacity-50'
+
+/**
+ * The press that puts cards back on the page, each picked from a menu of the ones off it, which stays open until the
+ * last is back: meanwhile the press keeps its place, and the menu with it, as the cards come back in the `rows` above.
+ */
+function AddCards({ cards, rows, onAdd }: { cards: OverviewCard[]; rows: RefObject<HTMLDivElement | null>; onAdd: (id: string) => void }) {
+  const none = cards.length === 0
+  const [open, setOpen] = useState(false)
+  const press = useRef<HTMLButtonElement>(null)
+  useHeldInPlace(open, press, rows)
+  return (
+    <DropdownMenu open={open} onOpenChange={opens => setOpen(opens && !none)}>
+      <DropdownMenuTrigger ref={press} render={<Button variant="secondary" aria-disabled={none || undefined} className={FOOT_PRESS} />}>
+        <Plus className="size-4" aria-hidden />
+        Add cards
+      </DropdownMenuTrigger>
+      <DropdownMenuContent>
+        {cards.map(card => (
+          <DropdownMenuItem key={card.id} closeOnClick={cards.length === 1} onClick={() => onAdd(card.id)}>
+            {card.label}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+/** The press that gives up this page's own layout, once it has one: a project's page then stands as the all-projects one does. */
+function ResetLayout({ layouts, layoutKey }: { layouts: OverviewLayouts | undefined; layoutKey: string }) {
+  const { [layoutKey]: own, ...rest } = layouts ?? {}
+  return (
+    <Button variant="secondary" aria-disabled={own === undefined || undefined} className={FOOT_PRESS} onClick={() => own !== undefined && updatePreferences({ overviewLayouts: rest })}>
+      Reset to the default
+    </Button>
+  )
 }
 
 /** The bar above a card while the page is arranged, so it covers none of the card: its handle, its widths, and ✕. */
