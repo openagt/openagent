@@ -5,9 +5,9 @@ import { inPlace } from '../../lib/in-place.js'
 
 // The presses (module/theme.css's scale): `default` is the primary, solid, one a view at most;
 // `secondary` a card's white under a hairline, for every other press; `ghost` a toolbar's, a row's own, an icon's;
-// `outline` what holds a value; `destructive` solid, in a confirmation; `success` solid green, what ends a mode;
-// `link` text that goes somewhere. Hover raises the contrast a step, a press two, and a pressed button
-// gives way a little (to 97%, quick and easing out), unless motion is turned down.
+// `outline` what holds a value; `destructive` solid, in a confirmation; `link` text that goes
+// somewhere. Hover raises the contrast a step, a press two, and a pressed button gives way a little
+// (to 97%, quick and easing out), unless motion is turned down.
 const buttonVariants = cva(
   'focus-ring inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap transition-[color,background-color,border-color,box-shadow,scale] ease-out motion-safe:active:not-disabled:scale-97 disabled:pointer-events-none disabled:opacity-50',
   {
@@ -20,8 +20,6 @@ const buttonVariants = cva(
         // A confirmed destructive action (#1032): --danger is a fill, so its label inverts the
         // opposite way (text-background).
         destructive: 'bg-danger text-background hover:bg-danger-hover active:bg-danger-active',
-        // What ends a mode the page is in, on the thing itself (the Overview's Done, on each card).
-        success: 'bg-success-fill text-background shadow-xs hover:bg-success-fill-hover active:bg-success-fill-active',
         link: 'h-auto px-0 text-primary underline-offset-4 hover:underline',
       },
       size: {

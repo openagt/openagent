@@ -365,7 +365,7 @@ function CustomizePress({ above, arranging, onPress }: { above: boolean; arrangi
             data-customize
             onClick={event => onPress(event.currentTarget)}
             {...(arranging
-              ? { variant: 'success', size: 'sm', className: cn('absolute right-0 z-10 h-6 gap-1 pr-2 pl-1.5 text-xs font-semibold', above ? 'bottom-full mb-0.5' : 'top-0.5') }
+              ? { size: 'sm', className: cn('absolute right-0 z-10 h-6 gap-1 bg-success-fill pr-2 pl-1.5 text-xs font-semibold text-background shadow-xs hover:bg-success-fill-hover active:bg-success-fill-active', above ? 'bottom-full mb-0.5' : 'top-0.5') }
               : { variant: 'ghost', size: 'icon-sm', 'aria-label': 'Customize', className: cn('absolute z-10 text-muted-foreground opacity-0 transition-opacity group-hover/overview-card:opacity-100 focus-visible:opacity-100', above ? 'right-0 bottom-full' : 'top-0 -right-1.5') })}
           />
         }
