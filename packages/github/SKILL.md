@@ -56,7 +56,7 @@ github comment <number> --body "The new menu: ![The new menu](./menu.png)" --att
 github comment <number> --body "Before and after:" --attach './before.png#Before' --attach './after.png#After'
 ```
 
-A picture the text shows by its file goes there; any other goes at the end, its alt text what follows the `#`. It takes write access to the repository. When a picture cannot be sent, nothing is posted.
+A picture the text shows by its file goes there, by the same path as in `--attach` or by its file name alone; any other goes at the end, its alt text what follows the `#`. It takes write access to the repository. When a picture cannot be sent, or the text shows one that is neither attached nor a web address, nothing is posted.
 
 `<number>` may be a discussion's (GitHub Discussions): the comment goes there. To answer a comment of a discussion, or a reply to one, in its thread:
 
