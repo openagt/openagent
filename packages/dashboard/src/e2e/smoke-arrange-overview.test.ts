@@ -30,21 +30,22 @@ test('a card of the Overview is dropped from anywhere on the page, and the page 
     // Low enough for the cards to scroll.
     await page.setViewportSize({ width: 1280, height: 500 })
     await page.goto(`${demo().url}/${demo().project.id}`)
+    // The packages' cards come a moment after the Overview's own.
+    await page.locator('[data-card]').nth(3).waitFor()
+    await page.waitForLoadState('networkidle')
     // On the second card, which is a package's, at its heading's end: shown by the pointer on the card, and in the same place a Done.
     const card = page.locator('[data-card]').nth(1)
     const press = card.locator('[data-customize]')
-    await card.waitFor()
     const opacity = `getComputedStyle(document.querySelectorAll('[data-card]')[1].querySelector('[data-customize]')).opacity`
     assert.equal(await page.evaluate(opacity), '0')
     await card.hover()
     await page.waitForFunction(`${opacity} === '1'`)
-    const at = await press.boundingBox()
+    // Where it is laid out, not where it is drawn: a press gives way a little under the pointer.
+    const place = `(({ offsetLeft, offsetTop, offsetWidth, offsetHeight }) => [offsetLeft, offsetTop, offsetWidth, offsetHeight])(document.querySelectorAll('[data-card]')[1].querySelector('[data-customize]'))`
+    const at = await page.evaluate(place)
     await press.click()
     assert.equal(await press.getAttribute('aria-label'), 'Done')
-    assert.deepEqual(await press.boundingBox(), at)
-    // The packages' cards come a moment after the Overview's own.
-    await page.locator('[data-card]').nth(3).waitFor()
-    await page.waitForLoadState('networkidle')
+    assert.deepEqual(await page.evaluate(place), at)
     const before = await ids(page)
 
     const rest = await firstTop(page)
