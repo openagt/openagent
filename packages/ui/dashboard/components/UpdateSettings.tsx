@@ -17,7 +17,7 @@ import {
 import { Linked } from './Logins.js'
 import { usePolled } from '../lib/use-async.js'
 import { reloadPage, useOutdatedPage } from '../lib/build-watch.js'
-import { formatAge, formatClock, formatDateTime, formatDuration, formatElapsed, formatRelative } from '../lib/format-date.js'
+import { formatAge, formatDateTime, formatDuration, formatElapsed, formatRelative } from '../lib/format-date.js'
 import { useAction } from '../lib/use-action.js'
 import { useNow } from '../lib/use-now.js'
 import { useTeam } from '../lib/team.js'
@@ -310,7 +310,7 @@ function statusOf(update: OpenAgentUpdate, list: UpdateList | null | undefined, 
       return { icon: CheckCircle2, tone: 'text-info', title: <>{target(state.to)} is ready</>, line: 'This OpenAgent was not started by its launcher: its next start runs it', press: 'check' }
     case 'failed':
       return state.to !== undefined
-        ? { icon: CircleAlert, tone: 'text-danger', title: <>The {checkout ? 'build' : 'install'} of {target(state.to)} failed</>, line: `${formatClock(state.at)}. OpenAgent goes on as it was`, press: 'retry' }
+        ? { icon: CircleAlert, tone: 'text-danger', title: <>The {checkout ? 'build' : 'install'} of {target(state.to)} failed</>, line: <><time aria-live="off" dateTime={state.at} title={formatDateTime(state.at)}>{formatAge(state.at)}</time>. OpenAgent goes on as it was</>, press: 'retry' }
         : { icon: CircleAlert, tone: 'text-danger', title: 'Could not check for updates', line: state.error, press: 'check' }
   }
 }
@@ -342,8 +342,8 @@ function NextAutomatic({ update: { state, next }, now }: { update: OpenAgentUpda
 /** Where the update stands, on a card: its icon, its words, a grey line, and the one press that fits, Check again over how long ago it looked ("Checked 20s ago") and saying "Checking…" while the page looks; a failure with the end of its log. `ownersOnly`, the words set when the viewer is a teammate: Update now and Try again are held back for Check again, and the card says who updates. `auto`, OpenAgent updates automatically: the card says when it next does. */
 function StatusCard({ update, auto, list, searching, ownersOnly, pressed, onCheck, onUpdate }: { update: OpenAgentUpdate; auto: boolean; list: UpdateList | null | undefined; searching: boolean; ownersOnly: string | undefined; pressed: boolean; onCheck: () => void; onUpdate: () => void }) {
   const step = update.state.step
-  // A second at a time while it builds, and while it may say how long ago it looked or when it next updates.
-  const now = useNow(auto || step === 'building' || step === 'current' || step === 'available')
+  // A second at a time while it builds, and while it may say how long ago it looked or failed, or when it next updates.
+  const now = useNow(auto || step === 'building' || step === 'current' || step === 'available' || step === 'failed')
   const status = statusOf(update, list, searching, now)
   const Icon = status.icon
   const withheld = ownersOnly !== undefined && (status.press === 'update' || status.press === 'retry')

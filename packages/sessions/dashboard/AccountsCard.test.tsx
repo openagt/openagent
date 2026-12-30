@@ -82,7 +82,7 @@ describe('AccountsCard', () => {
   })
 
   test('says how full each account is as Settings does, by its longest window, and its place in the order; which one sessions start on is the Default profile\'s to say, not a press here (#3072)', async () => {
-    renderCard(listed([{ name: 'Work', own: false, limitedUntil: Date.now() + 3 * HOUR }, { name: 'This computer', who: 'Ada', own: true, computer: 'Mac' }, { name: 'Spare', own: false }, { name: 'Old', own: false }], [{ name: 'This computer', who: 'Ada C', own: true }]), {
+    renderCard(listed([{ name: 'Work', own: false, limitedUntil: Date.now() + 3 * HOUR, limitedAt: Date.now() - 2.5 * HOUR }, { name: 'This computer', who: 'Ada', own: true, computer: 'Mac' }, { name: 'Spare', own: false }, { name: 'Old', own: false }], [{ name: 'This computer', who: 'Ada C', own: true }]), {
       claude: [
         { name: 'Work', windows: [{ window: 'five_hour', percentUsed: 100 }] },
         { name: 'This computer', windows: [{ window: 'five_hour', percentUsed: 2 }, { window: 'seven_day', percentUsed: 61 }] },
@@ -112,9 +112,9 @@ describe('AccountsCard', () => {
     expect(screen.queryByRole('button', { name: /first$/ })).toBeNull()
     await openRow('Old')
     // What its last run saw, said with when.
-    expect(facts('Old')).toMatchObject({ Usage: '60% left of 5 hours', Read: expect.stringMatching(/, by its last run$/) })
+    expect(facts('Old')).toMatchObject({ Usage: '60% left of 5 hours', Read: expect.stringMatching(/^\d+[smhdwy] ago, by its last run$/) })
     await openRow('Work')
-    expect(facts('Work')).toMatchObject({ From: 'Added', Limit: expect.stringMatching(/^Resets /), Order: '1st of 4' })
+    expect(facts('Work')).toMatchObject({ From: 'Added', Limit: expect.stringMatching(/^Resets .*, hit 2h ago$/), Order: '1st of 4' })
     await openRow('Ada')
     expect(facts('Ada')).toMatchObject({ From: 'Your Claude login on Mac', Order: '2nd of 4 · in use' })
   })
@@ -550,7 +550,7 @@ describe('AccountsCard', () => {
     expect(ring.textContent).toBe('usage')
     expect(row('Fresh').textContent).not.toContain('–')
     // Where it comes from stays on its line.
-    expect(row('Fresh').textContent).toMatch(/added \w+ \d+|added \d+ \w+/)
+    expect(row('Fresh').textContent).toMatch(/added \d+[smhdwy] ago/)
     // Read with nothing to say: the dash, as before.
     expect(row('Read').querySelector('svg.animate-spin')).toBeNull()
     expect(row('Read').textContent).toContain('–')

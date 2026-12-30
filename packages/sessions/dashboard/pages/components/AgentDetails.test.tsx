@@ -46,11 +46,11 @@ describe('AgentDetails', () => {
     expect(screen.queryByText('Model')).toBeNull()
   })
 
-  test('when the run started, off its card, to the minute', () => {
-    const at = new Date(2026, 10, 13, 12, 9, 57, 484)
+  test('how long ago the run started, off its card, the moment itself under the pointer', () => {
+    const at = new Date(Date.now() - 3.5 * 60 * 60_000)
     render(<AgentDetails events={[]} card={{ driver: 'claude-code', startedAt: at.toISOString() }} />)
-    // In the machine's language, as the person reads it: "Nov 13, 12:09 PM" in American English.
-    expect(shown('Started')).toBe(at.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))
+    expect(shown('Started')).toBe('3h ago')
+    expect(screen.getByText('Started').nextElementSibling?.getAttribute('title')).toBe(at.toLocaleString())
   })
 
   test('before the card is listed, no agent or model is named', () => {
