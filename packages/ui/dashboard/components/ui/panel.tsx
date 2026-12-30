@@ -87,22 +87,15 @@ export function PanelGroup({ title, badge, count, action, bare = false, children
   )
 }
 
-// What a card holds when it holds nothing: its sentence in the card's middle, under a quiet glyph that says what would be here.
-const EMPTY = 'flex-col items-center justify-center gap-3 px-4 py-8 text-center'
-const emptyGlyph = 'size-10 items-center justify-center rounded-full bg-foreground/5 text-faint-foreground'
-
 /**
- * What a card holds when it holds nothing: its sentence in the card's middle, under a quiet glyph (`icon`)
- * that says what would be here. The card keeps its surface, so an empty part stands on the page as a full one does.
+ * What a card holds when it holds nothing: its sentence in the card's middle, after a quiet glyph (`icon`) that says
+ * what would be here, as tall as a row of one line (Rom's #3326). The card keeps its surface, so an empty part stands
+ * on the page as a full one does. `data-empty` says so to what lays the card out: the Overview never stretches it.
  */
 export function EmptyNote({ icon: Icon, children }: { icon?: LucideIcon | undefined; children: ReactNode }) {
   return (
-    <div className={cn('flex text-sm text-muted-foreground', EMPTY)}>
-      {Icon !== undefined && (
-        <span aria-hidden className={cn('flex', emptyGlyph)}>
-          <Icon className="size-5" strokeWidth={1.5} />
-        </span>
-      )}
+    <div data-empty className="flex items-center justify-center gap-2 px-4 py-3 text-center text-sm text-muted-foreground">
+      {Icon !== undefined && <Icon className="size-4 shrink-0 text-faint-foreground" aria-hidden />}
       <p>{children}</p>
     </div>
   )
@@ -114,12 +107,8 @@ export function EmptyNote({ icon: Icon, children }: { icon?: LucideIcon | undefi
  */
 export function PanelNote({ icon: Icon, children }: { icon?: LucideIcon; children: ReactNode }) {
   return (
-    <li className="group/note px-4 py-3 text-sm text-muted-foreground only:flex only:flex-col only:items-center only:justify-center only:gap-3 only:py-8 only:text-center">
-      {Icon !== undefined && (
-        <span aria-hidden className={cn('hidden group-only/note:flex', emptyGlyph)}>
-          <Icon className="size-5" strokeWidth={1.5} />
-        </span>
-      )}
+    <li {...(Icon !== undefined && { 'data-empty': true })} className="group/note px-4 py-3 text-sm text-muted-foreground only:flex only:items-center only:justify-center only:gap-2 only:text-center">
+      {Icon !== undefined && <Icon className="hidden size-4 shrink-0 text-faint-foreground group-only/note:block" aria-hidden />}
       {children}
     </li>
   )

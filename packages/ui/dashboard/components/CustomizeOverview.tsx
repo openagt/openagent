@@ -233,7 +233,8 @@ export function OverviewCards({
       data-card={card.id}
       // The card being moved stays where it was, faded, until it is dropped where the bar shows.
       // A card that draws nothing now (every tip opened) takes no room, but while it is arranged.
-      className={cn('group/overview-card relative flex min-w-0 flex-col', FLEX[width], onCustomize && HEADING_ROOM, onCustomize && !arranging && HEADING_WAITS, !arranging && 'has-[>div:empty]:hidden', arranging && 'cursor-grab rounded-lg outline-1 outline-offset-8 outline-hairline outline-dashed', dragging?.id === card.id && 'opacity-40')}
+      // One that holds nothing (`EmptyNote`) stays its one line beside a taller card.
+      className={cn('group/overview-card relative flex min-w-0 flex-col has-[[data-empty]:only-child]:self-start', FLEX[width], onCustomize && HEADING_ROOM, onCustomize && !arranging && HEADING_WAITS, !arranging && 'has-[>div:empty]:hidden', arranging && 'cursor-grab rounded-lg outline-1 outline-offset-8 outline-hairline outline-dashed', dragging?.id === card.id && 'opacity-40')}
       {...(arranging && {
         draggable: true,
         onDragStart: (event: DragEvent) => {
