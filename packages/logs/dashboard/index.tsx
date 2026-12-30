@@ -3,7 +3,7 @@
 // each, both read by this module (`sessions.ts`), as the ones the search (⌘K) finds are. And one
 // Overview card, Members, on a computer shared by a team: who is on it, with their sessions.
 import { ScrollText } from 'lucide-react'
-import { defineUiModule } from '@openagt/ui/module'
+import { CARD_ORDER, defineUiModule } from '@openagt/ui/module'
 import { LogsPage } from './LogsPage.js'
 import { MembersCard } from './MembersCard.js'
 import { SidebarLog } from './SidebarLog.js'
@@ -15,7 +15,7 @@ export default defineUiModule({
     'ui.view': [
       { place: 'app.sidebar', id: 'sessions', View: SidebarLog },
       { place: 'app.page', id: 'logs', label: 'Logs', icon: ScrollText, View: LogsPage },
-      { place: 'overview.card', id: 'members', label: 'Members', order: 45, width: '1/3', minWidth: '1/4', everyProject: true, View: MembersCard },
+      { place: 'overview.card', id: 'members', label: 'Members', order: CARD_ORDER.RARELY, width: '1/3', minWidth: '1/4', everyProject: true, View: MembersCard },
     ],
     'ui.option': [{ place: 'jump.places', id: 'sessions', label: 'Sessions', recent: true, list: sessionsToFind }],
   },

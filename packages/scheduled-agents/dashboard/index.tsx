@@ -4,7 +4,7 @@
 // `publish`, `add`, `edit` and `remove` to save; `show` to open an automation, `try` and `write-line`
 // for its shell line, and `now` to start a row at once.
 import { CalendarClock } from 'lucide-react'
-import { defineUiModule } from '@openagt/ui/module'
+import { CARD_ORDER, defineUiModule } from '@openagt/ui/module'
 import { AutomationsPage } from './AutomationsPage.js'
 import { SchedulerCard } from './SchedulerCard.js'
 
@@ -13,7 +13,7 @@ export default defineUiModule({
   hooks: {
     'ui.view': [
       { place: 'app.page', id: 'automations', label: 'Automations', icon: CalendarClock, View: AutomationsPage },
-      { place: 'overview.card', id: 'scheduler', label: 'Automations', order: 90, View: SchedulerCard },
+      { place: 'overview.card', id: 'scheduler', label: 'Automations', order: CARD_ORDER.DAILY, View: SchedulerCard },
     ],
   },
 })

@@ -23,7 +23,7 @@ import { SESSIONS_ID } from '../../src/project-address.js'
 export * as Y from 'yjs'
 export type { LiveConnection, LivePerson, ModuleCallResult, ModuleCommandResult, ProjectionRead, WaitingItem }
 export type * from './places.js'
-export { ACCOUNTS_SETTINGS, PLUGINS_SETTINGS, PROJECT_SETTINGS, TEAM_SETTINGS, defineUiModule } from './places.js'
+export { ACCOUNTS_SETTINGS, CARD_ORDER, PLUGINS_SETTINGS, PROJECT_SETTINGS, TEAM_SETTINGS, defineUiModule } from './places.js'
 
 /**
  * The project a module's server part is called in where its box has no project of its own: a

@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ComponentType } from 'react'
 import { flushSync } from 'react-dom'
-import { RENDER_KINDS, UPDATES_SETTINGS } from '../module/places.js'
+import { CARD_ORDER, RENDER_KINDS, UPDATES_SETTINGS } from '../module/places.js'
 import { onModules, type DashboardModule } from '../rpc/modules.js'
 import type { ActionPlace, OptionPlace, RenderKind, RenderKinds, UiAction, UiActionAt, UiModuleDefinition, UiOption, UiRender, UiSettingsEntry, UiSettingsPart, UiTextRender, UiView, ViewPlace } from '../module/index.js'
 import type { UiSessions } from '../module/session-pages.js'
@@ -38,7 +38,7 @@ export type MountedAction<P extends ActionPlace> = Mounted<UiActionAt<P>>
 /** The option at `place`, as the shell mounts it. */
 export type MountedOption<P extends OptionPlace> = Mounted<Extract<UiOption, { place: P }>>
 
-/** The place of an entry that names none: a card, a Settings entry, an option. */
+/** The place of an entry that names none: a Settings entry, an option. A card's is {@link CARD_ORDER}'s `RARELY`. */
 export const DEFAULT_ORDER = 50
 
 /**
@@ -183,9 +183,9 @@ export function preloadModules(): void {
   for (const { url } of modules as DashboardModule[]) document.head.append(Object.assign(document.createElement('link'), { rel: 'modulepreload', href: url }))
 }
 
-/** The order cards and Settings entries are drawn in: by `order` (50 when unsaid), then by package name. */
-export function byMountOrder(a: { order?: number; package: string }, b: { order?: number; package: string }): number {
-  return (a.order ?? DEFAULT_ORDER) - (b.order ?? DEFAULT_ORDER) || a.package.localeCompare(b.package)
+/** The order cards and Settings entries are drawn in: by `order` (`unsaid` for one that names none), then by package name. */
+export function byMountOrder(a: { order?: number; package: string }, b: { order?: number; package: string }, unsaid = DEFAULT_ORDER): number {
+  return (a.order ?? unsaid) - (b.order ?? unsaid) || a.package.localeCompare(b.package)
 }
 
 /**
@@ -348,7 +348,7 @@ function mount(loadedModules: { module: DashboardModule; definition: UiModuleDef
   }
   // Numbers, not a list the shell keeps: a third package sits between two others without the shell knowing it exists.
   // The entries of the other places say no order, and stay in the order the modules are loaded.
-  for (const [place, at] of Object.entries(views)) if (place !== 'app.page' && at.some(view => 'order' in view && view.order !== undefined)) at.sort(byMountOrder)
+  for (const [place, at] of Object.entries(views)) if (place !== 'app.page' && at.some(view => 'order' in view && view.order !== undefined)) at.sort((a, b) => byMountOrder(a, b, place === 'overview.card' ? CARD_ORDER.RARELY : DEFAULT_ORDER))
   // The pages by their own order alone: at the same order they stay in the order the modules are loaded.
   const pages = views['app.page'] as MountedView<'app.page'>[]
   pages.sort((a, b) => (a.order ?? DEFAULT_ORDER) - (b.order ?? DEFAULT_ORDER))
