@@ -175,7 +175,7 @@ const HELP_MS = 3_000
 
 /**
  * Who fixes a conflict or a failed check: a press that goes on with the session with the
- * conflict and each failed check with the end of its log; no press while the session works, which
+ * conflict and each failed check with its log; no press while the session works, which
  * says "Fixing…" when the press here is what it works on. Never two fixes at once.
  */
 function FixPart({ projectId, agentId, working, url }: { projectId: string; agentId: string; working: boolean; url: string }) {

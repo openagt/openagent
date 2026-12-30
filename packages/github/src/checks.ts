@@ -1,3 +1,4 @@
+import { stripVTControlCharacters } from 'node:util'
 import type { PullRequestCheck, PullRequestCheckState } from '@openagt/sessions'
 import { nodeGhRunner, type GhRunner } from './gh.js'
 import { REQUESTS_LIMIT } from './requests.js'
@@ -5,8 +6,8 @@ import { REQUESTS_LIMIT } from './requests.js'
 /**
  * The checks of a repository's open pull requests, every one's in one read: what the mark beside a
  * request's number fills, passes or fails by. And the words a red check is told to a run in, the
- * same from github-auto-reply's `/reply` as from the press that asks the agent to fix it, with the
- * end of a failed GitHub Actions job's log.
+ * same from github-auto-reply's `/reply` as from the press that asks the agent to fix it, with a
+ * failed GitHub Actions job's log.
  */
 
 /** The gh command line of the one read: every open request's checks, with the head commit they are of and its branch, and whether it conflicts with the branch it goes into, of the working directory's repository or of `repo` (`owner/name`). */
@@ -120,8 +121,8 @@ export function redChecksLine(red: readonly RedCheck[]): string {
   return red.length === 1 ? `The check ${names} failed (${red[0]!.url ?? 'no link'}).` : `The checks ${and(red.map(r => `"${r.name}" (${r.url ?? 'no link'})`))} failed.`
 }
 
-/** The most lines of a failed job's log a run is handed: its end, where the error is. */
-export const LOG_TAIL_LINES = 60
+/** The most characters of a failed job's log a run is handed: Claude Code shows its agent no more than the start of an output of twice as many. */
+export const LOG_LIMIT = 20_000
 
 /** The GitHub Actions job a check's page is of, by its repository and its id: none for a check of another app, or a commit status. */
 export function actionsJobOf(url: string | undefined): { repo: string; job: string } | undefined {
@@ -130,20 +131,24 @@ export function actionsJobOf(url: string | undefined): { repo: string; job: stri
 }
 
 /**
- * The end of a failed GitHub Actions job's log, its failed steps' (`gh run view --log-failed`), each
- * line without the job's and the step's names and its time: none for a check of another app, or a
- * log gh cannot read (expired, not allowed).
+ * A failed GitHub Actions job's log, its failed steps' (`gh run view --log-failed`), without the
+ * job's and the step's names, the times and the colours: none for a check of another app, or a log
+ * gh cannot read (expired, not allowed). Of one longer than `limit`, its end, after a line that says
+ * how much is left out and which command prints it all: the reason may stand further up (#3364).
  */
-export async function failedLogTail(url: string | undefined, cwd: string, gh: GhRunner = nodeGhRunner(), lines: number = LOG_TAIL_LINES): Promise<string | undefined> {
+export async function failedLog(url: string | undefined, cwd: string, gh: GhRunner = nodeGhRunner(), limit: number = LOG_LIMIT): Promise<string | undefined> {
   const job = actionsJobOf(url)
   if (job === undefined) return undefined
-  const log = await gh(['run', 'view', '--repo', job.repo, '--job', job.job, '--log-failed'], cwd).catch(() => '')
-  const said = log
+  const command = ['run', 'view', '--repo', job.repo, '--job', job.job, '--log-failed']
+  const lines = stripVTControlCharacters(await gh(command, cwd).catch(() => ''))
     .split('\n')
-    .map(line => line.replace(/^[^\t]*\t[^\t]*\t/, '').replace(/^﻿?\d{4}-\d\d-\d\dT[\d:.]+Z ?/, '').replace(/\r$/, ''))
-    .filter((line, at, all) => line.trim() !== '' || (at > 0 && at < all.length - 1))
-  while (said.length > 0 && said.at(-1)!.trim() === '') said.pop()
-  return said.length > 0 ? said.slice(-lines).join('\n') : undefined
+    .map(line => line.replace(/^[^\t]*\t[^\t]*\t/, '').replace(/^\uFEFF?\d{4}-\d\d-\d\dT[\d:.]+Z ?/, '').trimEnd())
+  const log = lines.join('\n').replace(/^\n+|\n+$/g, '')
+  if (log.length <= limit) return log || undefined
+  const cut = log.length - limit
+  // From the start of a line, unless the last one is over the limit
+  const from = log.indexOf('\n', cut - 1) + 1 || cut
+  return `(Characters left out here: ${from}. The whole log: gh ${command.join(' ')})\n${log.slice(from)}`
 }
 
 /** The line a run is told its pull request's conflict with `base` in: `/reply`'s, and the press's that asks it to fix it. */
@@ -168,13 +173,13 @@ export const FIX_COMMENT_ASK =
 
 /**
  * What a run is told to fix its pull request: its conflict with the branch it goes into and each
- * failed check in `/reply`'s words, the end of each check's log where GitHub has it, what
+ * failed check in `/reply`'s words, each check's log where GitHub has it, what
  * `/reply`'s skill asks of each, and how it says so on the pull request.
  */
 export function fixText(pr: { number: number; url: string }, own: boolean, { conflictsWith, failed }: { conflictsWith?: string | undefined; failed: readonly (RedCheck & { log?: string | undefined })[] }): string {
   const lines = failed.map(check => {
     const line = `- ${redChecksLine([check])}`
-    return check.log !== undefined ? `${line}\n  The end of its log:\n\n${fence(check.log)}` : line
+    return check.log !== undefined ? `${line}\n  Its log:\n\n${fence(check.log)}` : line
   })
   const conflict = conflictsWith !== undefined ? [`- ${conflictLine(conflictsWith)}`] : []
   const asks = [...(conflictsWith !== undefined ? [FIX_CONFLICT_ASK] : []), ...(failed.length > 0 ? [FIX_CHECK_ASK] : []), FIX_COMMENT_ASK]

@@ -508,7 +508,7 @@ function fixAskedOf(agentId: string, run: RunSummary | undefined): string | unde
 
 /**
  * Ask the run to fix its request: it goes on with its conflict with the branch it goes into and each
- * failed check, in the words an automation that hands them tells them in (`FIX_CHECK_ASK`), with the end of each check's log.
+ * failed check, in the words an automation that hands them tells them in (`FIX_CHECK_ASK`), with each check's log.
  * Refused while the run works: it is told one thing to fix at a time, and what an automation handed it may be what it is on.
  */
 export const fixPr = act(async (host: RpcHost, { agentId, url }: { agentId: string; url: string }): Promise<Pressed> => {

@@ -411,6 +411,20 @@ const MARK = /<!-- architecture-validated: ([0-9a-f]{40}) -->/
 /** Whether a comment asks to validate: its first line is `/validate`, alone. */
 export const asksToValidate = body => /^\/validate[ \t]*(\r?\n|$)/.test(body)
 
+/**
+ * What a red check says: the changes that wait (`waiting`), new since the commit `validated` when one was, then what it asks the
+ * agent of the pull request: to explain them to the reviewer (#3008), as diffs (#3041). In that order: an agent reads the end of a
+ * failed check's log (#3364).
+ */
+export const validationRequest = ({ waiting, validated, reviewer, repository, number }) =>
+  `@${reviewer} must \`/validate\` the change to the architecture listed below${validated === null ? '' : `, which is new since the last validation, at ${validated}`}.\n\n` +
+  `${changeText(waiting)}\n\n` +
+  `Ping @${reviewer} and explain why the changes listed above are needed. ` +
+  `Assume @${reviewer} has read nothing else of this pull request: not its description, its diff, its issue or its ticket. ` +
+  `So explain it step by step, giving all the context it needs, so that your comment alone is enough for @${reviewer} to decide whether to validate them. ` +
+  'Also list all changes to plugin hooks and exports in your comment, using code diff blocks. ' +
+  `Above each block, link its file's diff: \`[<path>](https://github.com/${repository}/pull/${number}/files#diff-<sha256 of path>)\`.`
+
 /** The answer to `/validate`, which keeps the commit it validated for the checks to come. */
 export const validationReply = sha => `Validated: the exports, commands and dependencies of the packages as of ${sha}.\n\n<!-- architecture-validated: ${sha} -->`
 
@@ -432,7 +446,7 @@ function say(text) {
 
 const gh = (...args) => execFileSync('gh', ['api', ...args], { encoding: 'utf8', maxBuffer: MAX_BUFFER, stdio: ['ignore', 'pipe', 'inherit'] })
 
-/** The check: whether it passes. Red, it asks the agent of the pull request to explain the change to the reviewer (#3008), as diffs (#3041). */
+/** The check: whether it passes. */
 async function lintChange({ repository, number, baseRef, head, reviewer }) {
   const git = gitIn(ROOT)
   const base = 'refs/architecture/base'
@@ -458,15 +472,7 @@ async function lintChange({ repository, number, baseRef, head, reviewer }) {
     say(`@${reviewer} validated this change to the architecture, at ${sha}.\n\n${changeText(change)}`)
     return true
   }
-  say(
-    `@${reviewer} must \`/validate\` the change to the architecture listed below${validated === null ? '' : `, which is new since the last validation, at ${sha}`}.\n\n` +
-      `Ping @${reviewer} and explain why these changes are needed. ` +
-      `Assume @${reviewer} has read nothing else of this pull request: not its description, its diff, its issue or its ticket. ` +
-      `So explain it step by step, giving all the context it needs, so that your comment alone is enough for @${reviewer} to decide whether to validate them. ` +
-      'Also list all changes to plugin hooks and exports in your comment, using code diff blocks. ' +
-      `Above each block, link its file's diff: \`[<path>](https://github.com/${repository}/pull/${number}/files#diff-<sha256 of path>)\`.\n\n` +
-      changeText(waiting),
-  )
+  say(validationRequest({ waiting, validated: validated === null ? null : sha, reviewer, repository, number }))
   return false
 }
 

@@ -1,7 +1,7 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { FIX_CHECK_ASK, FIX_COMMENT_ASK, FIX_CONFLICT_ASK, actionsJobOf, checksArgs, checksGoing, failedLogTail, fixText, parseChecks, redChecksLine } from './checks.js'
+import { FIX_CHECK_ASK, FIX_COMMENT_ASK, FIX_CONFLICT_ASK, actionsJobOf, checksArgs, checksGoing, failedLog, fixText, parseChecks, redChecksLine } from './checks.js'
 
 // The checks of a repository's open pull requests and their conflicts, every one's in one read, and the words a red check and a conflict are told to a run in.
 
@@ -80,7 +80,7 @@ test("a red check in /reply's words: one by its page, several each by theirs", (
   assert.equal(redChecksLine([{ name: 'a', url: 'https://x/1' }, { name: 'b', url: 'https://x/2' }, { name: 'c' }]), 'The checks "a" (https://x/1), "b" (https://x/2) and "c" (no link) failed.')
 })
 
-test("what a run is told to fix its request's failed checks: the request, each check in /reply's words with the end of its log, and what /reply's skill asks", () => {
+test("what a run is told to fix its request's failed checks: the request, each check in /reply's words with its log, and what /reply's skill asks", () => {
   const text = fixText({ number: 12, url: 'https://github.com/o/r/pull/12' }, true, {
     failed: [
       { name: 'test', url: 'https://github.com/o/r/actions/runs/1/job/2', log: 'FAIL cart.test.ts\n```js\nexpect(1).toBe(2)\n```' },
@@ -92,7 +92,7 @@ test("what a run is told to fix its request's failed checks: the request, each c
     [
       'On your pull request #12 (https://github.com/o/r/pull/12):',
       '- The check "test" failed (https://github.com/o/r/actions/runs/1/job/2).',
-      '  The end of its log:',
+      '  Its log:',
       '',
       '````',
       'FAIL cart.test.ts',
@@ -126,18 +126,29 @@ test("what a run is told to fix its request's conflict: the conflict first, in /
   assert.deepEqual(both.slice(-3), [FIX_CONFLICT_ASK, FIX_CHECK_ASK, FIX_COMMENT_ASK], 'what to do of each, then how to say it, once')
 })
 
-test("the end of a failed GitHub Actions job's log, its failed steps', without the job's and the step's names and the times; none for another app's check or a log gh cannot read", async () => {
+test("a failed GitHub Actions job's log, its failed steps', without the job's and the step's names, the times and the colours; none for another app's check or a log gh cannot read", async () => {
   assert.deepEqual(actionsJobOf('https://github.com/o/r/actions/runs/123/job/456'), { repo: 'o/r', job: '456' })
   assert.equal(actionsJobOf('https://vercel.com/o/r/1'), undefined)
+  const url = 'https://github.com/o/r/actions/runs/123/job/456'
   const asked: string[][] = []
-  const lines = Array.from({ length: 80 }, (_, i) => `test\tRun tests\t2026-12-11T10:00:${String(i % 60).padStart(2, '0')}.1234567Z line ${i}`)
   const gh = async (args: string[]) => {
     asked.push(args)
-    return `${lines.join('\n')}\n\n`
+    return ['\uFEFF2026-12-11T10:00:00.1234567Z one', '2026-12-11T10:00:01.1234567Z ', '2026-12-11T10:00:02.1234567Z \u001b[31mtwo\u001b[39m\r'].map(line => `test\tRun tests\t${line}\n`).join('') + '\n'
   }
-  const tail = await failedLogTail('https://github.com/o/r/actions/runs/123/job/456', '/repo', gh, 3)
-  assert.equal(tail, 'line 77\nline 78\nline 79')
+  assert.equal(await failedLog(url, '/repo', gh), 'one\n\ntwo')
   assert.deepEqual(asked, [['run', 'view', '--repo', 'o/r', '--job', '456', '--log-failed']])
-  assert.equal(await failedLogTail('https://vercel.com/1', '/repo', gh), undefined)
-  assert.equal(await failedLogTail('https://github.com/o/r/actions/runs/1/job/2', '/repo', async () => Promise.reject(new Error('log not found'))), undefined)
+  assert.equal(await failedLog('https://vercel.com/1', '/repo', gh), undefined)
+  assert.equal(await failedLog(url, '/repo', async () => Promise.reject(new Error('log not found'))), undefined)
+  assert.equal(await failedLog(url, '/repo', async () => '\n'), undefined)
+})
+
+test('a failed job\'s log is handed whole up to the limit; of a longer one its end, from the start of a line, after what says how much is left out and how to read it all', async () => {
+  const url = 'https://github.com/o/r/actions/runs/123/job/456'
+  const log = async () => 'first\nsecond\nthird\n'
+  const said = 'The whole log: gh run view --repo o/r --job 456 --log-failed)'
+  assert.equal(await failedLog(url, '/repo', log, 18), 'first\nsecond\nthird')
+  for (const limit of [17, 12]) assert.equal(await failedLog(url, '/repo', log, limit), `(Characters left out here: 6. ${said}\nsecond\nthird`)
+  assert.equal(await failedLog(url, '/repo', log, 3), `(Characters left out here: 15. ${said}\nird`, 'a last line longer than the limit')
+  const long = `Ping the reviewer\n${'x'.repeat(100)}\n`.repeat(100)
+  assert.equal(await failedLog(url, '/repo', async () => long), long.trimEnd(), 'over 60 lines, and whole')
 })
