@@ -16,9 +16,9 @@ const callComputer = vi.fn(async (name: string, input: object): Promise<ModuleCa
 })
 const sent = (name: string) => callComputer.mock.calls.filter(([called]) => called === name).map(([, input]) => input)
 const render = () => renderWithHost(<CleanupSettings />, fakeHost('@openagt/cleanup', { callComputer }))
-const days = () => screen.getByLabelText('Build folders: after how many days unused') as HTMLInputElement
-const months = () => screen.getByLabelText('Also session folders: after how many months unused') as HTMLInputElement
-const entireMonths = () => screen.getByLabelText('Also entire sessions: after how many months unused') as HTMLInputElement
+const days = () => screen.getByLabelText('Session folder, only build folders: after how many days unused') as HTMLInputElement
+const months = () => screen.getByLabelText('Session folder: after how many months unused') as HTMLInputElement
+const entireMonths = () => screen.getByLabelText('Session, including logs: after how many months unused') as HTMLInputElement
 const GB = 1024 ** 3
 const DISK = { path: '/home/ann/.openagent-sessions', totalBytes: 132 * GB, freeBytes: 90 * GB, openagentBytes: 5.8 * GB }
 const picked = () => screen.getAllByRole('radio').filter(one => one.getAttribute('aria-checked') === 'true').map(one => one.getAttribute('aria-label'))
@@ -38,17 +38,17 @@ afterEach(() => {
 describe('Settings › Cleanup', () => {
   test('the page says what it is for; one pick says how much is deleted, each option with the ones above it, whose periods can be set', async () => {
     render()
-    await screen.findByRole('radiogroup', { name: 'What to delete' })
+    await screen.findByRole('radiogroup', { name: 'Automatic cleanup' })
     expect(screen.getByText(/^Save disk space/)).toBeTruthy()
-    expect(screen.getAllByRole('radio').map(one => one.getAttribute('aria-label'))).toEqual(['Nothing', 'Build folders', 'Also session folders', 'Also entire sessions'])
+    expect(screen.getAllByRole('radio').map(one => one.getAttribute('aria-label'))).toEqual(['Disable', 'Session folder, only build folders', 'Session folder', 'Session, including logs'])
     const periods = () => [days(), months(), entireMonths()].map(one => (one.disabled ? 'off' : one.value))
-    expect([picked(), periods()]).toEqual([['Build folders'], ['14', 'off', 'off']])
+    expect([picked(), periods()]).toEqual([['Session folder, only build folders'], ['14', 'off', 'off']])
     expect(screen.getByText('Uses the delete parameters above. No cleanup yet.')).toBeTruthy()
-    fireEvent.click(screen.getByText('Also entire sessions'))
-    await waitFor(() => expect([picked(), periods()]).toEqual([['Also entire sessions'], ['14', '3', '12']]))
+    fireEvent.click(screen.getByText('Session, including logs'))
+    await waitFor(() => expect([picked(), periods()]).toEqual([['Session, including logs'], ['14', '3', '12']]))
     expect((await screen.findByRole('status')).textContent).toBe('Saved')
-    fireEvent.click(screen.getByText('Nothing'))
-    await waitFor(() => expect([picked(), periods()]).toEqual([['Nothing'], ['off', 'off', 'off']]))
+    fireEvent.click(screen.getByText('Disable'))
+    await waitFor(() => expect([picked(), periods()]).toEqual([['Disable'], ['off', 'off', 'off']]))
     expect(sent('save')).toEqual([{ level: 'entire' }, { level: 'nothing' }])
   })
 
@@ -78,15 +78,15 @@ describe('Settings › Cleanup', () => {
   test('each option says what it loses, and why logs are better kept', async () => {
     render()
     const said = async (name: string) => document.getElementById((await screen.findByRole('radio', { name })).getAttribute('aria-describedby')!)!.textContent
-    expect(await said('Build folders')).toMatch(/^Delete build folders \(e\.g\. node_modules\/, build\/, dist\/\) that Git ignores\. No work is lost/)
-    expect(await said('Also session folders')).toMatch(/work that was not pushed is lost/)
-    expect(await said('Also entire sessions')).toMatch(/We generally recommend keeping logs: deleting them saves little disk space, while breaking links to the session URL\.$/)
+    expect(await said('Session folder, only build folders')).toMatch(/^Delete build folders \(e\.g\. node_modules\/, build\/, dist\/\) that Git ignores\. No work is lost/)
+    expect(await said('Session folder')).toMatch(/work that was not pushed is lost/)
+    expect(await said('Session, including logs')).toMatch(/We generally recommend keeping logs: deleting them saves little disk space, while breaking links to the session URL\.$/)
   })
 
   test('a period is saved as its field is left, and only when it changed', async () => {
     read = { ...read, level: 'whole' }
     render()
-    await screen.findByRole('radio', { name: 'Build folders' })
+    await screen.findByRole('radio', { name: 'Session folder, only build folders' })
     fireEvent.change(days(), { target: { value: '14' } })
     fireEvent.blur(days())
     expect(sent('save')).toEqual([])
@@ -102,7 +102,7 @@ describe('Settings › Cleanup', () => {
 
   test('a period that is refused is said, and the saved one comes back', async () => {
     render()
-    await screen.findByRole('radio', { name: 'Build folders' })
+    await screen.findByRole('radio', { name: 'Session folder, only build folders' })
     answer = { ok: false, error: 'Say a whole number of days, from 1 to 3650.' }
     fireEvent.change(days(), { target: { value: '0' } })
     fireEvent.blur(days())
@@ -142,7 +142,7 @@ describe('Settings › Cleanup', () => {
     read = { ...read, level: 'whole', refused: 'Only @ann changes this.' }
     render()
     expect((await screen.findByRole('note')).textContent).toBe('Only @ann changes this.')
-    fireEvent.click(screen.getByRole('radio', { name: 'Also entire sessions' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Session, including logs' }))
     fireEvent.click(screen.getByRole('button', { name: 'Clean up' }))
     expect([...sent('save'), ...sent('start')]).toEqual([])
     expect([days().disabled, months().disabled]).toEqual([true, true])

@@ -59,7 +59,7 @@ function Entry({ read, reload, onStarted }: { read: CleanupRead; reload: () => P
       {read.disks.map(disk => (
         <DiskUsage key={disk.path} disk={disk} named={read.disks.length > 1} measuring={read.measuring} />
       ))}
-      <WhatToDelete picked={picked} locked={locked} save={save} />
+      <AutomaticCleanup picked={picked} locked={locked} save={save} />
       <SettingsRow
         label="Clean up now"
         description={read.cleaning ? 'Cleaning up now…' : <>Uses the delete parameters above. {read.last === undefined ? 'No cleanup yet.' : <Last cleanUp={read.last} />}</>}
@@ -93,15 +93,15 @@ interface PeriodOf {
 }
 
 /** How much is deleted: one pick, each option all of the ones above it too, so each of those keeps its period, to be set while it is reached. */
-function WhatToDelete({ picked, locked, save }: { picked: Picked; locked: boolean; save: (change: Partial<Picked>) => Promise<Pressed> }) {
+function AutomaticCleanup({ picked, locked, save }: { picked: Picked; locked: boolean; save: (change: Partial<Picked>) => Promise<Pressed> }) {
   const id = useId()
   const { saved, confirm } = useSaved()
   const { level, rebuildableDays, wholeMonths, entireMonths } = picked
   const options: { level: Level; label: string; description?: ReactNode; period?: PeriodOf; keep?: (next: number) => Promise<Pressed> }[] = [
-    { level: 'nothing', label: 'Nothing' },
+    { level: 'nothing', label: 'Disable' },
     {
       level: 'rebuildable',
-      label: 'Build folders',
+      label: 'Session folder, only build folders',
       description: (
         <>
           Delete build folders (e.g. <Code>node_modules/</Code>, <Code>build/</Code>, <Code>dist/</Code>) that Git ignores. No work is lost: a session can be resumed (it will re-install and re-build).
@@ -112,14 +112,14 @@ function WhatToDelete({ picked, locked, save }: { picked: Picked; locked: boolea
     },
     {
       level: 'whole',
-      label: 'Also session folders',
+      label: 'Session folder',
       description: "Delete everything in a session's folder forever: work that was not pushed is lost. The session and its messages stay in OpenAgent.",
       period: { unit: 'month', most: MONTHS_MOST, value: wholeMonths },
       keep: next => save({ wholeMonths: next }),
     },
     {
       level: 'entire',
-      label: 'Also entire sessions',
+      label: 'Session, including logs',
       description: 'Delete a session forever, with its logs and its folder. We generally recommend keeping logs: deleting them saves little disk space, while breaking links to the session URL.',
       period: { unit: 'month', most: MONTHS_MOST, value: entireMonths },
       keep: next => save({ entireMonths: next }),
@@ -128,9 +128,10 @@ function WhatToDelete({ picked, locked, save }: { picked: Picked; locked: boolea
   return (
     <SettingsRow
       stacked
-      label="What to delete"
+      label="Automatic cleanup"
+      description="Each option also deletes what the ones above it delete."
       control={
-        <RadioGroup aria-label="What to delete" value={level} onValueChange={next => void confirm(save({ level: next as Level }))} disabled={locked} className="gap-4">
+        <RadioGroup aria-label="Automatic cleanup" value={level} onValueChange={next => void confirm(save({ level: next as Level }))} disabled={locked} className="gap-4">
           {options.map(({ level: option, label, description, period, keep }) => (
             <div key={option}>
               {/* The dot is named by its label alone, and described by what it deletes. */}
@@ -177,7 +178,8 @@ function Period({ of, unit, most, value, disabled, save }: PeriodOf & { of: stri
         event.preventDefault()
         keep()
       }}
-      className="flex items-center gap-2"
+      // Greyed as one line while it does not apply, the field with its words.
+      className={cn('flex items-center gap-2', disabled && 'opacity-50')}
     >
       After
       <Input
@@ -192,7 +194,7 @@ function Period({ of, unit, most, value, disabled, save }: PeriodOf & { of: stri
           setTyped(event.target.value)
         }}
         onBlur={keep}
-        className="w-18 max-md:h-11"
+        className="w-18 disabled:opacity-100 max-md:h-11"
       />
       {`${unit}${shown === '1' ? '' : 's'} unused`}
       {saved && <SavedMark />}
