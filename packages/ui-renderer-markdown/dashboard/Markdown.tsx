@@ -59,7 +59,7 @@ import codexLightMark from '@openagt/github/assets/codex-light.svg'
 // of OpenAgent's own marks from the module's own file, one elsewhere on the web as a chip that
 // loads it on a click, and in what a person typed (`typed`), as they wrote it.
 export function Markdown({ text, look = 'chat', fade = false, images, typed = false }: UiMarkdownProps) {
-  const shown = useMemo(() => ({ images, typed }), [images, typed])
+  const shown = useMemo(() => ({ images, typed, asWritten: typed || look === 'inline' }), [images, typed, look])
   // One line said by a tool (a check's problem, a hook's refusal): what it puts in backticks is code, and an address is a link.
   if (look === 'inline') return <Shown.Provider value={shown}>{inline(text)}</Shown.Provider>
   const page = look === 'page'
@@ -73,8 +73,12 @@ export function Markdown({ text, look = 'chat', fade = false, images, typed = fa
   )
 }
 
-/** How the text's images are drawn: those kept on this computer, by their address as written, and whether a person typed the text. */
-const Shown = createContext<{ images?: Readonly<Record<string, string>> | undefined; typed: boolean }>({ typed: false })
+/**
+ * How the text's images are drawn: those kept on this computer, by their address as written, and
+ * whether a person typed the text. `asWritten`: its backslashes are its own (typed by a person, or a
+ * tool's line), where in Markdown one before a sign says the sign is no mark.
+ */
+const Shown = createContext<{ images?: Readonly<Record<string, string>> | undefined; typed: boolean; asWritten: boolean }>({ typed: false, asWritten: false })
 
 /** Each look's type and room between its blocks. */
 const LOOK_CLASS = {
@@ -199,17 +203,22 @@ function CodeBlock({ lines, language, document, wrap = false }: { lines: string[
   return wrap ? <div className="py-2">{box}</div> : box
 }
 
-/** A pipe-table row's cells, outer empties dropped (`| a | b |` -> ['a', 'b']). */
+/** A pipe-table row's cells, outer empties dropped (`| a | b |` -> ['a', 'b']); a `\|` is a pipe of the cell's own. */
 function tableCells(row: string): string[] {
-  const cells = row.trim().split('|')
+  const cells = row.trim().split(/(?<!\\)\|/)
   if (cells[0]?.trim() === '') cells.shift()
   if (cells[cells.length - 1]?.trim() === '') cells.pop()
-  return cells.map(c => c.trim())
+  return cells.map(c => c.trim().replaceAll('\\|', '|'))
 }
 
 /** The GFM header separator (`| --- | :-: |`), which is what makes pipe rows a table. */
 function isTableSeparator(row: string): boolean {
   return tableCells(row).length > 0 && tableCells(row).every(c => /^:?-+:?$/.test(c))
+}
+
+/** How each column is set, off the separator's colons: `:-:` in the middle, `--:` at the end, any other at the start. */
+function tableAlign(separator: string): string[] {
+  return tableCells(separator).map(c => (!c.endsWith(':') ? 'text-start' : c.startsWith(':') ? 'text-center' : 'text-end'))
 }
 
 /** A line with the tabs of its indent as spaces, a tab counting as one list level. */
@@ -250,8 +259,22 @@ function isRule(line: string): boolean {
   return /^\s*(?:([-*_])\1{2,}|([-*_])(?: \2){2,})\s*$/.test(line)
 }
 
-function isFence(line: string): boolean {
-  return /^\s*```/.test(line)
+/**
+ * The marks a line opens a fenced block with, three or more backticks or `~`, and the language after
+ * them; undefined for any other line, one that closes its backticks itself (code in a sentence) too.
+ */
+function fenceOf(line: string): { marks: string; language: string } | undefined {
+  const fence = /^\s*(`{3,}(?!.*`)|~{3,})\s*([\w+-]*)/.exec(line)
+  return fence ? { marks: fence[1]!, language: fence[2]!.toLowerCase() } : undefined
+}
+
+/**
+ * Whether a line closes the block that `marks` opened: as many of the same at least, alone on the
+ * line. So a block of four backticks holds one of three whole, as a text about markdown writes it.
+ */
+function closesFence(line: string, marks: string): boolean {
+  const alone = line.trim()
+  return alone.length >= marks.length && alone === marks[0]!.repeat(alone.length)
 }
 
 /** How deep a quote in a quote or a list in a list is still drawn as one: past it the lines are plain text, so no text can nest without end. */
@@ -266,11 +289,11 @@ const MAX_DEPTH = 12
 function listEnd(lines: string[], from: number): number {
   const base = listMarker(lines[from]!)!.indent
   let end = from + 1
-  let fenced = false
+  let marks: string | undefined
   for (let i = from + 1; i < lines.length; i++) {
     const line = lines[i]!
-    if (fenced) {
-      if (isFence(line)) fenced = false
+    if (marks !== undefined) {
+      if (closesFence(line, marks)) marks = undefined
       end = i + 1
       continue
     }
@@ -278,7 +301,7 @@ function listEnd(lines: string[], from: number): number {
     const under = indentOf(line) >= base + 2
     const item = listMarker(line) !== null && !isRule(line)
     if (!under && !item) break
-    if (under && isFence(line)) fenced = true
+    if (under) marks = fenceOf(line)?.marks
     end = i + 1
   }
   return end
@@ -298,26 +321,21 @@ function renderList(lines: string[], look: Look, depth: number, key: number): Re
   // do not count: the code between its fences is cut together, by what the least indented of its
   // lines allows, so it keeps its shape.
   let margin = Infinity
-  let fenced = false
-  let fences: [from: number, to: number][] = []
-
-  const closeFence = () => {
-    if (!fenced) return
-    fenced = false
-    fences.at(-1)![1] = under.length - 1
-  }
+  // The marks of the block being read, and the lines of the item's blocks: from the one after the
+  // opening fence up to its closing fence, or the item's end.
+  let marks: string | undefined
+  let fences: { from: number; to?: number }[] = []
 
   const closeItem = () => {
     if (text === null) return
-    closeFence()
+    marks = undefined
     const task = /^\[([ xX])\]\s+(.*)$/.exec(text)
     const cuts = under.map(() => margin)
-    for (const [from, to] of fences) {
+    for (const { from, to = under.length } of fences) {
       // The fence's own two lines are cut as any line under the item; the code between them together.
-      const code = (i: number) => i > from && !isFence(under[i]!)
       let least = margin
-      for (let i = from; i <= to; i++) if (code(i) && under[i]!.trim()) least = Math.min(least, indentOf(under[i]!))
-      for (let i = from; i <= to; i++) if (code(i)) cuts[i] = least
+      for (let i = from; i < to; i++) if (under[i]!.trim()) least = Math.min(least, indentOf(under[i]!))
+      for (let i = from; i < to; i++) cuts[i] = least
     }
     const nested = under.length > 0 ? renderBlocks(under.map((l, i) => cutIndent(l, cuts[i]!)), look, depth + 1) : null
     items.push(
@@ -367,9 +385,12 @@ function renderList(lines: string[], look: Look, depth: number, key: number): Re
   }
 
   for (const [at, line] of lines.entries()) {
-    if (fenced) {
+    if (marks !== undefined) {
+      if (closesFence(line, marks)) {
+        fences.at(-1)!.to = under.length
+        marks = undefined
+      }
       under.push(line)
-      if (isFence(line)) closeFence()
       continue
     }
     const marker = listMarker(line)
@@ -387,10 +408,8 @@ function renderList(lines: string[], look: Look, depth: number, key: number): Re
     } else if (line.trim()) {
       under.push(line)
       margin = Math.min(margin, indentOf(line))
-      if (isFence(line)) {
-        fenced = true
-        fences.push([under.length - 1, under.length - 1])
-      }
+      marks = fenceOf(line)?.marks
+      if (marks !== undefined) fences.push({ from: under.length })
     } else if (under.length > 0) {
       // A blank line counts only between two lines that are under the item.
       under.push(line)
@@ -407,7 +426,7 @@ function isLayoutTag(line: string): boolean {
 
 /** A line that starts a block of its own rather than going on with the paragraph above it. */
 function startsBlock(line: string): boolean {
-  return isLayoutTag(line) || /^\s*<h[1-6]\b/i.test(line) || isFence(line) || /^\s*\|.*\|\s*$/.test(line) || /^#{1,6}\s/.test(line) || isRule(line) || /^\s*>/.test(line) || listMarker(line) !== null
+  return isLayoutTag(line) || /^\s*<h[1-6]\b/i.test(line) || fenceOf(line) !== undefined || /^\s*\|.*\|\s*$/.test(line) || /^#{1,6}\s/.test(line) || isRule(line) || /^\s*>/.test(line) || listMarker(line) !== null
 }
 
 /**
@@ -439,14 +458,14 @@ function inlineLines(text: string): ReactNode {
  * row shaded, a line between two rows; its first column kept on one line and the others at least
  * wide enough to read, the card scrolling sideways when the page is narrower than that.
  */
-function PageTable({ header, body }: { header: string[]; body: string[][] }) {
+function PageTable({ header, body, align }: { header: string[]; body: string[][]; align: string[] }) {
   return (
     <div className="overflow-x-auto rounded-lg border border-hairline">
       <table className="min-w-full border-separate border-spacing-0 text-sm">
         <thead>
           <tr>
             {header.map((cell, i) => (
-              <th key={i} className="border-b border-hairline bg-muted px-3 py-2 text-left font-semibold">
+              <th key={i} className={cn('border-b border-hairline bg-muted px-3 py-2 font-semibold', align[i] ?? 'text-start')}>
                 {inline(cell)}
               </th>
             ))}
@@ -456,7 +475,7 @@ function PageTable({ header, body }: { header: string[]; body: string[][] }) {
           {body.map((cells, r) => (
             <tr key={r}>
               {header.map((_, c) => (
-                <td key={c} className={cn('px-3 py-2 align-top', r > 0 && 'border-t border-hairline', c === 0 ? 'whitespace-nowrap' : 'min-w-40')}>
+                <td key={c} className={cn('px-3 py-2 align-top', align[c], r > 0 && 'border-t border-hairline', c === 0 ? 'whitespace-nowrap' : 'min-w-40')}>
                   {inline(cells[c] ?? '')}
                 </td>
               ))}
@@ -473,17 +492,17 @@ function PageTable({ header, body }: { header: string[]; body: string[][] }) {
  * elements, not a component of its own: the words of a message being written fade in through
  * the elements they are in (`wordsIn`), which a component's would hide.
  */
-function replyTable(header: string[], body: string[][], look: Look, key: number): ReactNode {
+function replyTable(header: string[], body: string[][], align: string[], look: Look, key: number): ReactNode {
   const { compact, chat } = look
   // As T3 Code sets a cell: 0.75rem at its sides, none at the table's own, and a faint rule under every row.
-  const cell = chat ? 'border-b border-foreground/5 px-3 text-start align-top first:pl-0 last:pr-0' : cn('border-b border-hairline align-top', compact ? 'py-1 pr-3' : 'py-2 pr-6')
+  const cell = chat ? 'border-b border-foreground/5 px-3 align-top first:pl-0 last:pr-0' : cn('border-b border-hairline align-top', compact ? 'py-1 pr-3' : 'py-2 pr-6')
   const table = (
     <div key={key} className="overflow-x-auto">
       <table className={cn('w-full border-collapse', !chat && '[&_tbody_tr:last-child_td]:border-b-0', compact ? 'text-xs' : 'text-sm')}>
         <thead>
           <tr>
             {header.map((text, i) => (
-              <th key={i} className={cn(cell, chat ? 'py-[0.55rem] font-semibold' : 'text-left font-medium')}>
+              <th key={i} className={cn(cell, align[i] ?? 'text-start', chat ? 'py-[0.55rem] font-semibold' : 'font-medium')}>
                 {inline(text)}
               </th>
             ))}
@@ -493,7 +512,7 @@ function replyTable(header: string[], body: string[][], look: Look, key: number)
           {body.map((cells, r) => (
             <tr key={r}>
               {header.map((_, c) => (
-                <td key={c} className={cn(cell, chat && 'max-w-96 py-[0.45rem] break-words')}>
+                <td key={c} className={cn(cell, align[c], chat && 'max-w-96 py-[0.45rem] break-words')}>
                   {inline(cells[c] ?? '')}
                 </td>
               ))}
@@ -593,7 +612,7 @@ function Heading({ level, text, page = false }: { level: number; text: string; p
 function renderBlocks(lines: string[], look: Look, depth = 0): ReactNode[] {
   const { compact, document, wrap = false, chat = false } = look
   const blocks: ReactNode[] = []
-  let code: { lines: string[]; language: string } | null = null
+  let code: { lines: string[]; language: string; marks: string } | null = null
   let table: string[] = []
   let key = 0
 
@@ -606,7 +625,8 @@ function renderBlocks(lines: string[], look: Look, depth = 0): ReactNode[] {
     if (rows.length >= 2 && isTableSeparator(rows[1]!)) {
       const header = tableCells(rows[0]!)
       const body = rows.slice(2).map(tableCells)
-      blocks.push(document ? <PageTable key={key++} header={header} body={body} /> : replyTable(header, body, look, key++))
+      const align = tableAlign(rows[1]!)
+      blocks.push(document ? <PageTable key={key++} header={header} body={body} align={align} /> : replyTable(header, body, align, look, key++))
     } else {
       for (const row of rows) blocks.push(<p key={key++}>{inline(row)}</p>)
     }
@@ -614,19 +634,17 @@ function renderBlocks(lines: string[], look: Look, depth = 0): ReactNode[] {
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!
-    const fence = /^\s*```\s*([\w+-]*)/.exec(line)
-    if (fence) {
-      if (code === null) {
-        flushTable()
-        code = { lines: [], language: fence[1]!.toLowerCase() }
-      } else {
+    if (code !== null) {
+      if (closesFence(line, code.marks)) {
         blocks.push(<FencedBlock key={key++} lines={code.lines} language={code.language} document={document} wrap={wrap} chat={chat} />)
         code = null
-      }
+      } else code.lines.push(line)
       continue
     }
-    if (code !== null) {
-      code.lines.push(line)
+    const fence = fenceOf(line)
+    if (fence) {
+      flushTable()
+      code = { lines: [], ...fence }
       continue
     }
 
@@ -699,11 +717,12 @@ function renderBlocks(lines: string[], look: Look, depth = 0): ReactNode[] {
   return blocks
 }
 
-// Inline spans: `code`, [text](url), **bold**, *italic*, bare URLs, `#12`. Applied left-to-right,
-// non-overlapping; code wins over the rest so a URL inside backticks stays literal, and what bold
-// or italic wraps is read the same way, so a file name in bold is still code. A star with a space
-// on its inner side opens or closes nothing, as in Markdown: `GIT_AUTHOR_* and GIT_COMMITTER_*`
-// keeps its stars. Links render only for http(s) targets. A link to a file path (no scheme:
+// Inline spans: `code`, [text](url), **bold**, *italic* or _italic_, ~~struck through~~, bare URLs,
+// `#12`. Applied left-to-right, non-overlapping; code wins over the rest so a URL inside backticks
+// stays literal, and what bold or italic wraps is read the same way, so a file name in bold is still
+// code. A star with a space on its inner side opens or closes nothing, as in Markdown:
+// `GIT_AUTHOR_* and GIT_COMMITTER_*` keeps its stars, and an underscore inside a word is the word's
+// (`snake_case`). Links render only for http(s) targets. A link to a file path (no scheme:
 // `/repo/a.md`, `src/a.ts`) is the file's name as inline code with the path on hover: the browser
 // cannot open a file, and the raw `[a.md](/repo/a.md)` read as noise. Anything else stays plain text.
 const LINK_CLASS = 'text-primary underline underline-offset-2 break-all'
@@ -755,13 +774,17 @@ function PathMark({ path }: { path: string }) {
   return isFolder(path) ? <Folder aria-hidden data-folder className={cn(at, 'opacity-70')} /> : <FileIcon path={path.replace(/[#?].*$/, '')} className={at} />
 }
 
+/** The place in a file a link's path ends in, as coding agents write one: `:12`, `:12:5`, `:12-20`. */
+const PLACE = /:\d+(?:[:-]\d+)?$/
+
 /** A link to a file or a folder (`[a.md](docs/a.md)`), its mark before its name: opens it where files open, else its name as code, its path on hover. */
 function FileLink({ label, path }: { label: string; path: string }) {
-  const open = useContext(FileLinks)?.(path)
-  if (open) return <FileButton label={label} path={path} open={open} marked />
+  const file = path.replace(PLACE, '')
+  const open = useContext(FileLinks)?.(file)
+  if (open) return <FileButton label={label} path={file} open={open} marked />
   return (
     <code title={path} className={CODE_CLASS}>
-      <PathMark path={path} />
+      <PathMark path={file} />
       {label}
     </code>
   )
@@ -959,16 +982,49 @@ function link(href: string, label: string, key: number): ReactNode {
   )
 }
 
+/** A sign with a backslash before it (`\\*`): the sign, no mark of the text's; both, where the backslash is the text's own. */
+function Escaped({ token }: { token: string }) {
+  return useContext(Shown).asWritten ? token : token.slice(1)
+}
+
+/** What a span of code holds: a space inside each of its ends only keeps a backtick off the marks. */
+function codeIn(token: string): string {
+  const text = /^(`+)([^]+)\1$/.exec(token)![2]!
+  return /^ [^]*[^ ][^]* $/.test(text) ? text.slice(1, -1) : text
+}
+
+/** The marks inside a line, each its own way of {@link inline}'s to be drawn, the first that fits taken. */
+const SPANS = [
+  /\\[!-/:-@[-`{-~]/,
+  // Between as many backticks as opened it, so code may hold fewer or more: ``a ` b``.
+  /(?<!`)(?<ticks>`+)(?!`)[^]+?(?<!`)\k<ticks>(?!`)/,
+  /\[!\[[^\]]*\]\([^\s)]+\)\]\([^\s)]+\)/,
+  /!\[[^\]]*\]\([^\s)]+\)/,
+  /<img\b[^>]*>|<\/?picture\b[^>]*>|<source\b[^>]*>|<a\s[^>]*>[^<]*<\/a>|<br\s*\/?>/,
+  // To an address, the parentheses it opens its own; or to a file, with the place in it or without.
+  /\[[^\]]+\]\((?:https?:\/\/(?:[^\s()]|\([^\s()]*\))+|[^\s):]+|(?=[^\s):]*[./])[^\s):]+:\d+(?:[:-]\d+)?)\)/,
+  /~~(?!\s)[^~]+(?<!\s)~~/,
+  // A star inside is the text's, or opens or closes italics: **both *this* and `a_*`**.
+  /\*\*(?!\s)(?:[^*]|\*(?!\*)|\*(?=\*\*(?!\*)))+?(?<!\s)\*\*(?!\*)/,
+  /\*(?!\s)[^*]+(?<!\s)\*/,
+  /(?<!\w)_(?![\s_])[^_]+(?<!\s)_(?!\w)/,
+  /https?:\/\/[^\s<>\]]+/,
+  /(?<![\w/&#])#\d+\b/,
+]
+  .map(span => span.source)
+  .join('|')
+
 function inline(text: string): ReactNode {
   const parts: ReactNode[] = []
-  const re = /(`[^`]+`|\[!\[[^\]]*\]\([^\s)]+\)\]\([^\s)]+\)|!\[[^\]]*\]\([^\s)]+\)|<img\b[^>]*>|<\/?picture\b[^>]*>|<source\b[^>]*>|<a\s[^>]*>[^<]*<\/a>|<br\s*\/?>|\[[^\]]+\]\((?:https?:\/\/)?[^\s):]+\)|\*\*(?!\s)[^*]+(?<!\s)\*\*|\*(?!\s)[^*]+(?<!\s)\*|https?:\/\/[^\s<>\]]+|(?<![\w/&#])#\d+\b)/g
+  const re = new RegExp(SPANS, 'g')
   let last = 0
   let m: RegExpExecArray | null
   let key = 0
   while ((m = re.exec(text))) {
     if (m.index > last) parts.push(<Fragment key={key++}>{text.slice(last, m.index)}</Fragment>)
     const token = m[0]
-    if (token.startsWith('`')) parts.push(<InlineCode key={key++} text={token.slice(1, -1)} />)
+    if (token.startsWith('\\')) parts.push(<Escaped key={key++} token={token} />)
+    else if (token.startsWith('`')) parts.push(<InlineCode key={key++} text={codeIn(token)} />)
     else if (token.startsWith('[![') || token.startsWith('![')) {
       // An image, alone or as a link's whole label: `![npm](…badge.svg)`, `[![npm](…)](…/package)`.
       const image = /!\[([^\]]*)\]\(([^\s)]+)\)(?:\]\(([^\s)]+)\))?/.exec(token)!
@@ -981,14 +1037,13 @@ function inline(text: string): ReactNode {
       parts.push(href && /^https?:\/\//.test(href) ? link(href, label, key++) : href ? <FileLink key={key++} label={label} path={href} /> : <Fragment key={key++}>{label}</Fragment>)
     } else if (/^<br/i.test(token)) parts.push(<br key={key++} />)
     else if (token.startsWith('[')) {
-      const parsed = /^\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/.exec(token)
-      const file = /^\[([^\]]+)\]\(([^\s):]+)\)$/.exec(token)
-      if (parsed) parts.push(link(parsed[2]!, parsed[1]!, key++))
-      else if (file?.[2]!.startsWith('#')) parts.push(<HeadingLink key={key++} label={file[1]!} to={file[2]!.slice(1)} />)
-      else if (file) parts.push(<FileLink key={key++} label={file[1]!} path={file[2]!} />)
-      else parts.push(<Fragment key={key++}>{token}</Fragment>)
-    } else if (token.startsWith('**')) parts.push(<strong key={key++}>{inline(token.slice(2, -2))}</strong>)
-    else if (token.startsWith('*')) parts.push(<em key={key++}>{inline(token.slice(1, -1))}</em>)
+      const [, label, to] = /^\[([^\]]+)\]\((.+)\)$/.exec(token)! as unknown as [string, string, string]
+      if (/^https?:\/\//.test(to)) parts.push(link(to, label, key++))
+      else if (to.startsWith('#')) parts.push(<HeadingLink key={key++} label={label} to={to.slice(1)} />)
+      else parts.push(<FileLink key={key++} label={label} path={to} />)
+    } else if (token.startsWith('~~')) parts.push(<del key={key++}>{inline(token.slice(2, -2))}</del>)
+    else if (token.startsWith('**')) parts.push(<strong key={key++}>{inline(token.slice(2, -2))}</strong>)
+    else if (token.startsWith('*') || token.startsWith('_')) parts.push(<em key={key++}>{inline(token.slice(1, -1))}</em>)
     else if (token.startsWith('#')) parts.push(<IssueRef key={key++} number={token.slice(1)} />)
     else {
       // A bare address, as GitHub links it: the punctuation that ends the sentence, and a `)` it did not open, are the words after it.

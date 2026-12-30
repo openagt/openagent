@@ -33,6 +33,20 @@ describe('Markdown tables (#869)', () => {
     expect(screen.getByText('| just | pipes |')).toBeTruthy()
   })
 
+  test('a column is set as its separator says: at the start, in the middle or at the end', () => {
+    for (const look of ['chat', 'compact', 'document'] as const) {
+      render(<Markdown text={'| a | b | c |\n| --- | :-: | --: |\n| 1 | 2 | 3 |'} look={look} />)
+      expect(screen.getAllByRole('columnheader').map(th => /text-(start|center|end)/.exec(th.className)?.[1])).toEqual(['start', 'center', 'end'])
+      expect(screen.getAllByRole('cell').map(td => /text-(start|center|end)/.exec(td.className)?.[1])).toEqual(['start', 'center', 'end'])
+      cleanup()
+    }
+  })
+
+  test("a pipe with a backslash before it is a cell's own, in code too", () => {
+    render(<Markdown text={'| test | for |\n| --- | --- |\n| z-test \\| t-test | `a \\| b` |'} />)
+    expect(screen.getAllByRole('cell').map(td => td.textContent)).toEqual(['z-test | t-test', 'a | b'])
+  })
+
   test('a short row leaves its missing cells empty instead of collapsing the column', () => {
     render(<Markdown text={'| a | b |\n| --- | --- |\n| only |'} />)
     expect(screen.getAllByRole('cell')).toHaveLength(2)
@@ -138,6 +152,28 @@ describe('Markdown links (#948)', () => {
     }
     expect(['a.ts', 'LICENSE', 'Makefile', 'the UI', 'docs'].map(mark)).toEqual(['file', 'file', 'file', 'folder', 'folder'])
     expect(document.body.textContent).toContain('See a.ts, LICENSE, Makefile, the UI and docs.')
+  })
+
+  test('an address with a port, or with parentheses or a colon of its own, is a link', () => {
+    const to = ['http://localhost:3000/settings', 'https://en.wikipedia.org/wiki/Set_(mathematics)', 'https://github.com/settings/apps/new?name=a:b']
+    render(<Markdown text={to.map((href, i) => `[page ${i}](${href})`).join(' and ')} />)
+    expect(screen.getAllByRole('link').map(a => [a.textContent, a.getAttribute('href')])).toEqual(to.map((href, i) => [`page ${i}`, href]))
+    expect(document.body.textContent).toBe('page 0 and page 1 and page 2')
+  })
+
+  test('a link to a place in a file is the file, which it opens, the place on hover', () => {
+    const opened: string[] = []
+    render(<Markdown text={'See [index.ts](/repo/server/index.ts:12) and [app.ts](src/app.ts:4-9).'} />)
+    expect(screen.getByText('index.ts').getAttribute('title')).toBe('/repo/server/index.ts:12')
+    expect(document.body.textContent).toBe('See index.ts and app.ts.')
+    cleanup()
+    render(
+      <FileLinks.Provider value={path => () => opened.push(path)}>
+        <Markdown text={'See [app.ts](src/app.ts:4-9).'} />
+      </FileLinks.Provider>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'app.ts' }))
+    expect(opened).toEqual(['src/app.ts'])
   })
 
   test('a javascript: target stays plain text', () => {
@@ -690,5 +726,61 @@ describe('Markdown emphasis', () => {
     const { container } = render(<Markdown text="an *italic* word and a **bold** one" />)
     expect(container.querySelector('em')?.textContent).toBe('italic')
     expect(container.querySelector('strong')?.textContent).toBe('bold')
+  })
+})
+
+describe('the marks inside a line, as GitHub reads them', () => {
+  /** The text as it is drawn, each mark by its element. */
+  const drawn = (text: string, props: Partial<Parameters<typeof Markdown>[0]> = {}) => {
+    const { container } = render(<Markdown text={text} {...props} />)
+    const html = container.querySelector('p')!.innerHTML.replace(/ (?:class|title)="[^"]*"/g, '')
+    cleanup()
+    return html
+  }
+
+  test('code between two backticks may hold one, and a space inside each end is not its own', () => {
+    expect(drawn('Not ``a`b`` but `` `r1` ``.')).toBe('Not <code>a`b</code> but <code>`r1`</code>.')
+    expect(drawn('one ` alone')).toBe('one ` alone')
+  })
+
+  test('what is struck through, and italics between underscores; an underscore inside a word is the word’s', () => {
+    expect(drawn('~~Babysit AI~~ and _Reported by a person._')).toBe('<del>Babysit AI</del> and <em>Reported by a person.</em>')
+    expect(drawn('snake_case_name, __init__.py, ~5 and ~10')).toBe('snake_case_name, __init__.py, ~5 and ~10')
+  })
+
+  test('bold holds italics, and a star of its own', () => {
+    expect(drawn('**Do it, *without* the fix:** now')).toBe('<strong>Do it, <em>without</em> the fix:</strong> now')
+    expect(drawn('**all *of it***')).toBe('<strong>all <em>of it</em></strong>')
+    expect(drawn('**The `GIT_AUTHOR_*` ones** and **more**')).toBe('<strong>The <code>GIT_AUTHOR_*</code> ones</strong> and <strong>more</strong>')
+  })
+
+  test('a sign with a backslash before it is the sign; in what a person typed or a tool said, both stay', () => {
+    expect(drawn('renderPageClient()\\. Before, \\*it\\* was \\`x\\`, in `a\\.b` and C:\\Users')).toBe('renderPageClient(). Before, *it* was `x`, in <code>a\\.b</code> and C:\\Users')
+    expect(drawn('match \\d+\\.', { typed: true })).toBe('match \\d+\\.')
+    const { container } = render(<Markdown text={'match \\d+\\.'} look="inline" />)
+    expect(container.textContent).toBe('match \\d+\\.')
+  })
+})
+
+describe('fenced blocks', () => {
+  test('a block of four backticks, or of ~, holds one of three whole', () => {
+    for (const marks of ['````', '~~~']) {
+      render(<Markdown text={`${marks}md\nRun:\n\`\`\`bash\npnpm test\n\`\`\`\n${marks}\nafter`} />)
+      expect([...document.querySelectorAll('pre')].map(pre => pre.textContent)).toEqual(['Run:\n```bash\npnpm test\n```'])
+      expect(screen.getByText('after').tagName).toBe('P')
+      cleanup()
+    }
+  })
+
+  test('so does one under a list item, which goes on after it', () => {
+    render(<Markdown text={'1. write:\n   ````md\n   ```bash\n     pnpm test\n   ```\n   ````\n2. next'} />)
+    expect([...document.querySelectorAll('pre')].map(pre => pre.textContent)).toEqual(['```bash\n  pnpm test\n```'])
+    expect(screen.getAllByRole('listitem')).toHaveLength(2)
+  })
+
+  test('a line that closes its own backticks opens no block', () => {
+    render(<Markdown text={'```pnpm test``` runs them\nafter'} />)
+    expect(document.querySelector('pre')).toBeNull()
+    expect(screen.getByText('pnpm test').tagName).toBe('CODE')
   })
 })
