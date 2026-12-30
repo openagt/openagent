@@ -44,7 +44,7 @@ export function ThisWeek({ agents, now }: { agents: readonly AgentWeek[]; now: n
   if (going.length > 1)
     marks.push({ name: 'All', mark: <span className="rounded-full border border-hairline bg-card px-1.5 text-[11px] leading-4 font-semibold">All</span>, advice: adviceFor(going.flatMap(agent => agent.accounts), now) })
   return (
-    <li aria-label="This week" className="col-span-full space-y-3 bg-foreground/3 px-4 py-3.5 text-xs font-medium">
+    <li aria-label="This week" className="col-span-full space-y-3 bg-foreground/3 px-4 py-3 text-xs font-medium">
       <p className="text-sm font-semibold">This week</p>
       {marks.length > 0 && (
         <ul aria-label="Advice" className="grid grid-cols-5 gap-x-0.5">
