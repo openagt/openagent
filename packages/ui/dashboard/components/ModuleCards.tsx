@@ -15,6 +15,8 @@ export interface OverviewCard {
   width: CardWidth
   minWidth: CardWidth
   node: ReactNode
+  /** It has no heading of its own (the prompt box): its Customize stands above it, not at a heading's end. */
+  headless?: boolean
   /** The card of what needs the person (`needsYou`): the notices stand under it. */
   needsYou?: boolean
   /** Its package's code is not in yet: the room the last load's card of what needs the person took, held for it. */

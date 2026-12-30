@@ -7,6 +7,7 @@ import { needsChrome, smoke } from './smoke.js'
 // The Overview arranged by a drag, in a real browser (smoke.ts): its own drag and drop, where a card
 // lands and how the page scrolls under it, none of which jsdom has.
 
+// Playwright's browser says it has a mouse: Customize, then Done, stand on the cards, under the pointer.
 const { demo, flow } = smoke()
 
 const ids = (page: Page) => page.evaluate<string[]>(`[...document.querySelectorAll('[data-card]')].map(card => card.dataset.card)`)
@@ -29,7 +30,18 @@ test('a card of the Overview is dropped from anywhere on the page, and the page 
     // Low enough for the cards to scroll.
     await page.setViewportSize({ width: 1280, height: 500 })
     await page.goto(`${demo().url}/${demo().project.id}`)
-    await page.getByRole('button', { name: 'Customize' }).click()
+    // On the second card, which is a package's, at its heading's end: shown by the pointer on the card, and in the same place a Done.
+    const card = page.locator('[data-card]').nth(1)
+    const press = card.locator('[data-customize]')
+    await card.waitFor()
+    const opacity = `getComputedStyle(document.querySelectorAll('[data-card]')[1].querySelector('[data-customize]')).opacity`
+    assert.equal(await page.evaluate(opacity), '0')
+    await card.hover()
+    await page.waitForFunction(`${opacity} === '1'`)
+    const at = await press.boundingBox()
+    await press.click()
+    assert.equal(await press.getAttribute('aria-label'), 'Done')
+    assert.deepEqual(await press.boundingBox(), at)
     // The packages' cards come a moment after the Overview's own.
     await page.locator('[data-card]').nth(3).waitFor()
     await page.waitForLoadState('networkidle')
@@ -55,6 +67,6 @@ test('a card of the Overview is dropped from anywhere on the page, and the page 
     const wanted = [before.at(-1)!, ...before.slice(0, -1)]
     for (let tries = 0; tries < 50 && (await ids(page))[0] !== wanted[0]; tries++) await page.waitForTimeout(50)
     assert.deepEqual(await ids(page), wanted)
-    await page.getByRole('button', { name: 'Done' }).click()
+    await page.getByRole('button', { name: 'Done' }).first().click()
   })
 })
