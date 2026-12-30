@@ -1,9 +1,9 @@
 import type { GitAccounts } from '@openagt/git/plugin'
-import { sameLogin } from '@openagt/team'
+import { isAgentLogin, sameLogin } from '@openagt/team'
 import { VM_URL } from './address.js'
 import { browsersSignedIn, ownLoginWords, ownLogins, type OwnLogin } from './own-logins.js'
 import { HOST, readReach, type ReachedRepo } from './reach.js'
-import { isAgentLogin, readSafety, type Safety } from './safety.js'
+import { readSafety, type Safety } from './safety.js'
 import type { Warning, WarningsArgs } from './warning.js'
 
 // What Settings › Safe and the red bar warn of: on a computer whose VM is on, that agents run

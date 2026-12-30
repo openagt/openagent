@@ -503,7 +503,7 @@ test("a collaborator on no team starts a run that is theirs as its guest, as the
   }
 })
 
-test("a new run is not started for a call an agent elsewhere took already, someone else's 👀 on it since it was written; whoever wrote it, a 👀 from before an edit, or this machine's own 👀 on a call it told and that waits for a run, takes nothing; known taken, it is not asked again (#2665)", async () => {
+test("a new run is not started for a call an agent elsewhere took already, an agent account's 👀 on it since it was written; whoever wrote it, a person's 👀 (#3323), a 👀 from before an edit, or this machine's own 👀 on a call it told and that waits for a run, takes nothing; known taken, it is not asked again (#2665)", async () => {
   const eyes = (...on: [string, string][]) => ({ reactions: { nodes: on.map(([login, createdAt]) => ({ user: { login }, createdAt })) } })
   const words = (id: string, over: Record<string, unknown>) => ({ id, author: { login: 'brillout' }, createdAt: AFTER, lastEditedAt: null, ...over })
   assert.deepEqual(
@@ -530,7 +530,7 @@ test("a new run is not started for a call an agent elsewhere took already, someo
     const gh: GhRunner = async args => {
       if (args[1] !== 'graphql') return 'HTTP/2.0 200 OK\n\n[]'
       if (args[3]!.startsWith('query=mutation')) return (ours.push(...[...args[3]!.matchAll(/subjectId: "([^"]+)"/g)].map(m => m[1]!)), '{}')
-      if (args[3]!.includes('nodes(ids:')) return (asked.push(args), JSON.stringify({ data: { nodes: [words('I_1', eyes(['suleimansh-agent', '2026-10-19T11:00:35Z'])), words('I_2', eyes(...(ours.includes('I_2') ? [['octo-agent', '2026-10-19T11:00:40Z'] as [string, string]] : [])))] } }))
+      if (args[3]!.includes('nodes(ids:')) return (asked.push(args), JSON.stringify({ data: { nodes: [words('I_1', eyes(['suleimansh-agent', '2026-10-19T11:00:35Z'])), words('I_2', eyes(['suleimansh', '2026-10-19T11:00:35Z'], ...(ours.includes('I_2') ? [['octo-agent', '2026-10-19T11:00:40Z'] as [string, string]] : [])))] } }))
       return JSON.stringify(answer([], [call(1), call(2)]))
     }
     let now = 1_000_000

@@ -6,7 +6,7 @@ import { actedSince, copyHome, handWhileWorking, listCopiedRuns, listRuns, proje
 import type { InboxLine } from '@openagt/agent-driver'
 import { MISSED_WAKES, open, owe, owedForPath, owedPath, readOwed, updateOwed, type OwedLine } from './owed.js'
 import type { Plugins } from '@openagt/plugins'
-import { sameLogin } from '@openagt/team'
+import { isAgentLogin, sameLogin } from '@openagt/team'
 import { errorMessage, nodeGitRunner, type GitRunner } from '@openagt/git'
 import { agentsAssigned, type AssignedAgents } from '@openagt/github/plugin'
 import { dashboardUrl } from '@openagt/local-data/secure-address'
@@ -98,10 +98,10 @@ import { calledHere, runsHere } from './accounts-here.js'
  * its start while it works, from its end once it ended, as one whose agent never started does. The
  * cache lost, a run counts from its last turn's start again. For a thread no run is on, new is
  * after the row was switched on on this machine (`--since`): a call made before starts nothing.
- * Without `--since`, no run is started. Nor for a call an agent elsewhere took already, someone
- * other than its writer's 👀 on it since it was written (#2665: a machine started a run 35s after
- * another put its 👀), the 👀 of the account it names for a call naming one: asked in one call,
- * only when a run would start, and kept in the cache.
+ * Without `--since`, no run is started. Nor for a call an agent elsewhere took already, the 👀 of
+ * an agent's account other than its writer on it since it was written (#2665: a machine started a run
+ * 35s after another put its 👀), or of the account it names for a call naming one; a person's own 👀
+ * takes nothing (#3323): asked in one call, only when a run would start, and kept in the cache.
  *
  * A run started for a thread is whoever called's, the first of them when several called the same
  * agent there at once: its record, its picture, its accounts at the coding agent and its picks are
@@ -1758,7 +1758,7 @@ export function takenElsewhere(output: unknown): string[] {
 /**
  * `answers` without the new runs whose calls an agent elsewhere took: any of their words with a 👀
  * since written ({@link takenElsewhere}) of the account the run would work as (`accountOf`), or of
- * anyone but their writer for a call that names none. A call naming two agents is a call of each:
+ * any agent's account (`isAgentLogin`) but their writer for a call that names none: a person's 👀 says no agent took it (#3323). A call naming two agents is a call of each:
  * one's 👀, its run here or elsewhere, takes nothing from the other. Asked in one call, of the
  * words not known taken yet (`known`); left when GitHub cannot say: better two answers than none.
  * A 👀 this machine put as it told a call that waits for a run (`ours`, as `<id> <login>`, or `<id>`
@@ -1769,7 +1769,7 @@ async function leftToOthers(answers: Answer[], known: readonly string[], gh: GhR
   const calls = answers.filter(answer => 'for' in answer)
   const takes = (eyes: readonly string[], answer: Answer): boolean => {
     const account = accountOf(answer)?.toLowerCase()
-    return answer.seen.some(id => eyes.some(eye => eye.startsWith(`${id} `) && (account === undefined || eye.slice(id.length + 1) === account)))
+    return answer.seen.some(id => eyes.some(eye => eye.startsWith(`${id} `) && (account === undefined ? isAgentLogin(eye.slice(id.length + 1)) : eye.slice(id.length + 1) === account)))
   }
   const ask = [...new Set(calls.filter(answer => !takes(known, answer)).flatMap(answer => answer.seen))]
   const now = ask.length === 0 ? [] : await gh(eyesArgs(ask), repo).then(answered => takenElsewhere(JSON.parse(answered) as unknown), () => [])

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { changeSafety, isAgentLogin, readSafety, safetyPath } from './safety.js'
+import { changeSafety, readSafety, safetyPath } from './safety.js'
 
 const home = () => ({ XDG_CONFIG_HOME: mkdtempSync(join(tmpdir(), 'openagent-safety-')) })
 
@@ -29,9 +29,4 @@ test('a file that does not read leaves Safe Mode on, never off', () => {
 test("beside the registry: a dot file in the person's home, or in $XDG_CONFIG_HOME", () => {
   assert.equal(safetyPath({ HOME: '/home/ann' }), '/home/ann/.openagent-safety.json')
   assert.equal(safetyPath({ HOME: '/home/ann', XDG_CONFIG_HOME: '/cfg' }), '/cfg/openagent-safety.json')
-})
-
-test('an agent account ends in -agent, with a name before it', () => {
-  for (const login of ['ann-agent', 'Ann-Agent', 'acme-bot-agent']) assert.equal(isAgentLogin(login), true, login)
-  for (const login of ['ann', 'agent', '-agent', 'ann-agents', 'annagent', 'agent-ann']) assert.equal(isAgentLogin(login), false, login)
 })
