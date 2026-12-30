@@ -6,5 +6,5 @@ test('the module adds the card, on the Overview of every project alone, and its 
   expect(views.map(view => `${view.place} ${view.id}`)).toEqual(['app.page computer', 'overview.card this-computer'])
   const [page, card] = views
   expect(page?.place === 'app.page' && page.unlisted).toBe(true)
-  expect(card?.place === 'overview.card' && !card.notice && card.onlyEveryProject).toBe(true)
+  expect(card?.place === 'overview.card' && !card.notice && card.showOnHomeOnly).toBe(true)
 })

@@ -71,8 +71,8 @@ test('a card of every project is given every project on the Overview of all, its
   expect(screen.queryByText(/hot/)).toBeNull()
 })
 
-test('a card that is only on the Overview of all is not on that of a project', () => {
-  const views = [{ ...card('@x/computer', 'cpu'), onlyEveryProject: true as const }, card('@x/tickets', 'hot')]
+test('a card that is only on Home is not on the Overview of a project', () => {
+  const views = [{ ...card('@x/computer', 'cpu'), showOnHomeOnly: true as const }, card('@x/tickets', 'hot')]
   const wrapper = ({ children }: { children: ReactNode }) => <ModulesContext.Provider value={mountedOf({ views: { 'overview.card': views } })}>{children}</ModulesContext.Provider>
   const cards = (all: boolean) => renderHook(() => useModuleCards(projects, all), { wrapper }).result.current.map(one => one.id)
   expect(cards(true)).toEqual(['@x/computer/cpu', '@x/tickets/hot'])
