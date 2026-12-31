@@ -86,6 +86,13 @@ function asAllAdded(text: string): string {
   return lines.map(line => `+${line}`).join('\n')
 }
 
+/**
+ * A diff in git's own words, whatever the person's git is set to: not their diff tool's
+ * (`diff.external`), not the text a converter made of the file (`textconv`), whose line numbers are
+ * not the file's, and with no color codes in it (`color.diff=always`).
+ */
+const PLAIN = ['--no-ext-diff', '--no-textconv', '--no-color'] as const
+
 /** How a diff is read: between two commits rather than against the checkout, and with how many unchanged lines around each change. */
 export interface DiffOptions {
   range?: { from: string; to: string }
@@ -129,9 +136,9 @@ export async function readFileDiff(
   // `HEAD` is missing in a repo with no commits yet; the working-tree diff is the honest answer
   // there rather than an error.
   const raw = range
-    ? await git(['diff', `--unified=${context}`, range.from, range.to, '--', path], cwd).catch(() => '')
-    : await git(['diff', `--unified=${context}`, 'HEAD', '--', path], cwd)
-        .catch(() => git(['diff', `--unified=${context}`, '--', path], cwd))
+    ? await git(['diff', ...PLAIN, `--unified=${context}`, range.from, range.to, '--', path], cwd).catch(() => '')
+    : await git(['diff', ...PLAIN, `--unified=${context}`, 'HEAD', '--', path], cwd)
+        .catch(() => git(['diff', ...PLAIN, `--unified=${context}`, '--', path], cwd))
         .catch(() => '')
   if (!raw.trim()) return null
   const images = imageFileType(path) !== undefined ? { images: await imagesOf(cwd, path, status, range) } : {}
@@ -165,13 +172,16 @@ export interface NumstatEntry {
   binary: boolean
 }
 
+/** What asks git for its counts of each file (`git diff`), for {@link parseNumstat}: a rename as a file gone and one new, and each name as it is. */
+export const NUMSTAT = ['--numstat', '--no-renames', '-z'] as const
+
 /**
- * Parse `git diff --numstat` output: `added<TAB>removed<TAB>path`, with `-` for both counts
+ * Parse `git diff --numstat -z` output: `added<TAB>removed<TAB>path`, with `-` for both counts
  * on a binary file. A path with a tab in it is joined back whole, not dropped.
  */
 export function parseNumstat(out: string): NumstatEntry[] {
   const entries: NumstatEntry[] = []
-  for (const line of out.split('\n')) {
+  for (const line of out.split('\0')) {
     const [added, removed, ...rest] = line.split('\t')
     const path = rest.join('\t')
     if (!path || added === undefined || removed === undefined) continue
@@ -198,8 +208,8 @@ export async function readFileChanges(
   const paths = Object.keys(statuses).filter(safeRepoPath)
   if (paths.length === 0) return []
 
-  const numstat = await git(['-c', 'core.quotePath=false', 'diff', '--numstat', '--no-renames', 'HEAD'], cwd)
-    .catch(() => git(['-c', 'core.quotePath=false', 'diff', '--numstat', '--no-renames'], cwd))
+  const numstat = await git(['diff', ...NUMSTAT, 'HEAD'], cwd)
+    .catch(() => git(['diff', ...NUMSTAT], cwd))
     .catch(() => '')
   const counted = new Map(parseNumstat(numstat).map(entry => [entry.path, entry]))
 

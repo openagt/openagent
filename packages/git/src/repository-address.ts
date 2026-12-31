@@ -45,7 +45,9 @@ export function remoteHostOf(remote: string): string | undefined {
 /**
  * What a person typed as a repository's address, read: `github.com/you/shop`, the same with
  * `https://` before it, `ssh://git@github.com/you/shop.git`, or `git@github.com:you/shop.git`.
- * The address of a page of it reads as the repository: `github.com/you/shop/issues/3`.
+ * The address of a page of it reads as the repository: `github.com/you/shop/issues/3`. So does the
+ * command that clones it, as its host's Code button and its README give it: `git clone <address>`,
+ * `gh repo clone you/shop`.
  * Undefined for anything else: a folder on this disk, another kind of address, a name that could
  * be read as an option or lead out of the folder projects are cloned into. Pure, so the page can
  * tell an address from a search word as it is typed, before the daemon is asked anything.
@@ -79,8 +81,19 @@ function pageless(host: string, path: string): string {
   return (TWO_PART_HOSTS.has(host.toLowerCase()) ? kept.slice(0, 2) : kept).join('/')
 }
 
+/** A command that clones one repository, with nothing else asked of it: its tool when that is `gh`, and what it clones. */
+const CLONES = /^(?:\$\s+)?(?:git|(gh)\s+repo)\s+clone\s+(["']?)(\S+?)\2$/
+
+/** The address in a command that clones it; what was typed when it is no such command. */
+function outOfCommand(typed: string): string {
+  const [, gh, , given] = CLONES.exec(typed) ?? []
+  if (given === undefined) return typed
+  // `gh` takes a repository of GitHub by its name alone.
+  return gh !== undefined && /^[^/:]+\/[^/:]+$/.test(given) ? `github.com/${given}` : given
+}
+
 export function typedRepository(typed: string): TypedRepository | undefined {
-  const said = typed.trim().replace(/\/+$/, '')
+  const said = outOfCommand(typed.trim()).replace(/\/+$/, '')
   if (!said || said.length > MAX_TYPED || /[\s\x00-\x1f\x7f]/.test(said)) return undefined
   const scp = /^([a-z0-9_][a-z0-9._-]*)@([^:/@]+):([^:].*)$/i.exec(said)
   const web = scp ? null : /^(?:(https|ssh):\/\/(?:([a-z0-9_][a-z0-9._-]*)@)?)?([^:/@]+)(?::(\d{1,5}))?\/(.+)$/i.exec(said)

@@ -639,6 +639,7 @@ export interface BackgroundTask {
 /**
  * One file a tool call changed, as the call's own CLI reports it: the path as the CLI names it,
  * how many lines the call added and how many it removed, and `created` when the call made the file.
+ * A file it moved is said by its new path.
  */
 export interface FileChange {
   path: string

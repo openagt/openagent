@@ -76,7 +76,8 @@ export async function mergeBranch(repo: string, branch: string, git: GitRunner =
   const from = (await git(['merge-base', into, commit], repo)).trim()
   if (from !== commit) {
     try {
-      await git(['merge', '--no-edit', '-m', `Merge branch '${branch}'`, ref], repo)
+      // `--ff`: a person whose git merges only what is straight ahead (`merge.ff=only`) asked for this one.
+      await git(['merge', '--ff', '--no-edit', '-m', `Merge branch '${branch}'`, ref], repo)
     } catch (err) {
       const files = (await git(['diff', '--name-only', '--diff-filter=U'], repo).catch(() => '')).split('\n').filter(Boolean)
       await git(['merge', '--abort'], repo).catch(() => {})

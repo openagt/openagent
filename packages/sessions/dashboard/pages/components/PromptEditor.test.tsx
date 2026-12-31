@@ -211,6 +211,22 @@ test('two projects of one name are told apart in the `@` menu and in the text, a
   expect(onMentionRemoved.mock.calls).toEqual([['/repos/openagt']])
 })
 
+test('the `#` menu opens after an opening bracket too, the file called what was typed first', async () => {
+  const ref = createRef<PromptEditorHandle>()
+  render(<PromptEditor ref={ref} onChange={vi.fn()} onSubmit={vi.fn()} projects={[]} files={['e2e/smoke-jump.test.ts', 'lib/jump.ts']} />)
+  const box = await waitFor(() => {
+    const el = document.querySelector('[role="textbox"]')
+    if (!el) throw new Error('editor not mounted yet')
+    return el as HTMLElement
+  })
+  act(() => void ref.current!.loadTemplate('Rename it (see #jum'))
+  await waitFor(() => expect(box.getAttribute('aria-expanded')).toBe('true'))
+  expect(screen.getAllByRole('option').map(row => row.textContent)).toEqual([expect.stringContaining('jump.ts'), expect.stringContaining('smoke-jump.test.ts')])
+  // Within a word it is no trigger: an issue's number, a page's place.
+  act(() => void ref.current!.loadTemplate('repo#jum'))
+  await waitFor(() => expect(box.getAttribute('aria-expanded')).toBe('false'))
+})
+
 describe('words given back after the draft (append)', () => {
   async function renderDraft() {
     const ref = createRef<PromptEditorHandle>()

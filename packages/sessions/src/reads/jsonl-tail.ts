@@ -1,5 +1,6 @@
 import { watch, type FSWatcher } from 'node:fs'
 import { open } from 'node:fs/promises'
+import { StringDecoder } from 'node:string_decoder'
 
 /**
  * Tails an append-only JSONL log, calling `onLine` for each complete line as it
@@ -12,6 +13,8 @@ import { open } from 'node:fs/promises'
 export class JsonlTailer<T> {
   private offset = 0
   private partial = ''
+  /** Holds the bytes of a character the last read ended in the middle of, until the rest is read. */
+  private decoder = new StringDecoder('utf8')
   private lastMtimeMs = 0
   private adoptMtime = false
 
@@ -57,6 +60,7 @@ export class JsonlTailer<T> {
       if (size < this.offset || rewritten) {
         this.offset = 0
         this.partial = ''
+        this.decoder = new StringDecoder('utf8')
         this.onReset?.()
       }
       this.lastMtimeMs = mtimeMs
@@ -65,7 +69,7 @@ export class JsonlTailer<T> {
       const buf = Buffer.alloc(size - this.offset)
       await fd.read(buf, 0, buf.length, this.offset)
       this.offset = size
-      this.partial += buf.toString('utf8')
+      this.partial += this.decoder.write(buf)
       const lines = this.partial.split('\n')
       this.partial = lines.pop() ?? '' // trailing fragment with no newline yet
       for (const line of lines) {

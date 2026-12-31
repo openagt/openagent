@@ -78,6 +78,11 @@ describe("the session's repos", () => {
     ])
   })
 
+  test('a search lists what is called so first: every folder has the name of the home it is in', () => {
+    const repos = ['/home/me/notes', '/home/me/some-home', '/home/me/home-page'].map(path => row(path))
+    expect(repoGroups([], repos, [], 'home')[0]!.items.map(item => item.label)).toEqual(['home-page', 'some-home', 'notes'])
+  })
+
   test('a picked repo past the first ones listed is on top, so it can be taken off without a search', () => {
     const repos = Array.from({ length: 80 }, (_, n) => row(`/home/me/r${n}`))
     const shown = repoGroups([], repos, [], '')[0]!.items.length

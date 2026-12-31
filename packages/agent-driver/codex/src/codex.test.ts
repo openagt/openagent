@@ -720,6 +720,8 @@ test('a Codex change to files that finished says each file it changed: lines add
       // An added file whose own content holds a line like a hunk's is content all the same.
       { path: '/ws/new.diff', kind: 'add', diff: 'notes\n@@ -1 +1 @@\n+x\n' },
       { path: '/ws/gone2.txt', kind: 'delete', diff: '@@ -1 +0,0 @@\n-bye\n' },
+      // A file moved is where it went.
+      { path: '/ws/from.txt', kind: { type: 'update', move_path: '/ws/to.txt' }, diff: patch },
       // No diff given: the file is named, with no size. No path: nothing to name.
       { path: '/ws/bare.txt', kind: 'update' },
       { kind: 'add', diff: 'x' },
@@ -746,9 +748,36 @@ test('a Codex change to files that finished says each file it changed: lines add
         { path: '/ws/gone.txt', added: 0, removed: 2 },
         { path: '/ws/new.diff', added: 3, removed: 0, created: true },
         { path: '/ws/gone2.txt', added: 0, removed: 1 },
+        { path: '/ws/to.txt', added: 3, removed: 2 },
         { path: '/ws/bare.txt', added: 0, removed: 0 },
       ],
     },
+  ])
+  await session.dispose()
+})
+
+test('a search of the web is said once it is over, by what it looked for or the page it opened: as it starts, Codex says neither', async () => {
+  const events: DriverEvent[] = []
+  const search = (done: boolean, id: string, fields: Record<string, unknown>) => item(!done, { type: 'webSearch', id, ...fields })
+  const turn = [
+    search(false, 'ws_1', { query: '', action: { type: 'other' } }),
+    search(true, 'ws_1', { query: 'vitest docs', action: { type: 'search', query: 'vitest docs', queries: ['vitest docs', 'vitest api'] } }),
+    search(false, 'ws_2', { query: '', action: { type: 'other' } }),
+    search(true, 'ws_2', { query: '', action: { type: 'search', query: null, queries: ['jsdom layout'] } }),
+    search(true, 'ws_3', { query: 'https://vitest.dev', action: { type: 'openPage', url: 'https://vitest.dev' } }),
+    search(true, 'ws_4', { query: "'pool' in https://vitest.dev", action: { type: 'findInPage', url: 'https://vitest.dev', pattern: 'pool' } }),
+    search(true, 'ws_5', { query: '', action: null }),
+    item(false, { type: 'agentMessage', id: 'msg_1', text: 'Done', phase: 'final_answer' }),
+    completed('completed'),
+  ]
+  const session = await new CodexDriver({ spawn: fakeAppServer({ turn }) }).start({ cwd: '/ws', onEvent: e => events.push(e) })
+  await session.prompt('go')
+  assert.deepEqual(events.filter(e => e.type === 'action'), [
+    { type: 'action', label: 'webSearch', detail: 'vitest docs', id: 'ws_1' },
+    { type: 'action', label: 'webSearch', detail: 'jsdom layout', id: 'ws_2' },
+    { type: 'action', label: 'openPage', detail: 'https://vitest.dev', id: 'ws_3' },
+    { type: 'action', label: 'findInPage', detail: 'pool', id: 'ws_4' },
+    { type: 'action', label: 'webSearch', id: 'ws_5' },
   ])
   await session.dispose()
 })

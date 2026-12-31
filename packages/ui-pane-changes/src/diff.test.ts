@@ -1,10 +1,12 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { mkdtemp, writeFile } from 'node:fs/promises'
+import { execFileSync } from 'node:child_process'
+import { appendFile, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { readFileChanges, readFileDiff } from './diff.js'
+import { readFileStatuses } from './status.js'
 import { MAX_PREVIEW_LINES } from '@openagt/ui/checkout-file'
 
 const PATCH = [
@@ -115,7 +117,7 @@ test('an unsafe path is refused before any read', async () => {
   assert.equal(await readFileDiff('/repo', '../../etc/passwd', 'modified', {}, git), null)
 })
 
-const NUMSTAT = ['3\t1\tsrc/a.ts', '0\t7\tsrc/gone.ts', '-\t-\tlogo.png'].join('\n')
+const NUMSTAT = ['3\t1\tsrc/a.ts', '0\t7\tsrc/gone.ts', '-\t-\tlogo.png'].join('\0')
 
 test('readFileChanges counts every changed file from one numstat, not a diff each', async () => {
   let calls = 0
@@ -136,6 +138,43 @@ test('readFileChanges counts every changed file from one numstat, not a diff eac
   ])
 })
 
+test("the person's own git settings change nothing of what is read: their diff tool, their colors, a converter", async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'file-changes-settings-'))
+  try {
+    const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd: dir })
+    git('init', '-q')
+    await writeFile(join(dir, '.gitattributes'), '*.txt diff=shouted\n')
+    await writeFile(join(dir, 'a.txt'), 'one\ntwo\n')
+    git('add', '-A')
+    git('commit', '-qm', 'a')
+    await appendFile(join(dir, 'a.txt'), 'three\n')
+    const plain = await readFileDiff(dir, 'a.txt', 'modified')
+    assert.match(plain?.patch ?? '', /^@@ -1,2 \+1,3 @@\n one\n two\n\+three$/m)
+    for (const [name, value] of [['diff.external', 'echo'], ['color.ui', 'always'], ['color.diff', 'always'], ['diff.shouted.textconv', 'tr a-z A-Z <'], ['status.showUntrackedFiles', 'no']] as const) git('config', name, value)
+    assert.deepEqual(await readFileDiff(dir, 'a.txt', 'modified'), plain)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('a name git would quote is read as it is: its status, its counts and its diff', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'file-changes-names-'))
+  try {
+    const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd: dir })
+    git('init', '-q')
+    const names = ['café.txt', 'say "hi".txt', 'from -> to.txt']
+    for (const name of names) await writeFile(join(dir, name), 'one\n')
+    git('add', '-A')
+    git('commit', '-qm', 'a')
+    for (const name of names) await appendFile(join(dir, name), 'two\n')
+    const changes = await readFileChanges(dir, await readFileStatuses(dir))
+    assert.deepEqual(changes.map(({ path, status, added }) => ({ path, status, added })).sort((a, b) => a.path.localeCompare(b.path)), names.map(path => ({ path, status: 'modified', added: 1 })).sort((a, b) => a.path.localeCompare(b.path)))
+    for (const name of names) assert.equal((await readFileDiff(dir, name, 'modified'))?.added, 1, name)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
 test('readFileChanges counts an untracked file, which no diff lists', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'file-changes-'))
   await writeFile(join(dir, 'new.ts'), 'a\nb\nc\n')
@@ -144,7 +183,7 @@ test('readFileChanges counts an untracked file, which no diff lists', async () =
 })
 
 test('readFileChanges is sorted by path, so a live session does not reshuffle the list', async () => {
-  const git = async () => ['1\t0\tz.ts', '1\t0\ta.ts', '1\t0\tm.ts'].join('\n')
+  const git = async () => ['1\t0\tz.ts', '1\t0\ta.ts', '1\t0\tm.ts'].join('\0')
   const changes = await readFileChanges('/repo', { 'z.ts': 'modified', 'a.ts': 'modified', 'm.ts': 'modified' }, git)
   assert.deepEqual(
     changes.map(c => c.path),

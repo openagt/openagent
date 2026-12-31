@@ -83,6 +83,20 @@ test('a branch whose checkout is gone fast-forwards the default branch; a branch
   }
 })
 
+test("a branch is merged also for a person whose git merges only what is straight ahead (`merge.ff=only`)", async () => {
+  const repo = await localRepo()
+  try {
+    const { path, branch } = await createCheckout(repo, { agentId: 'run4' }, git)
+    await commit(path, 'theirs.txt', 'theirs\n', 'theirs')
+    await commit(repo, 'mine.txt', 'mine\n', 'mine')
+    await git(['config', 'merge.ff', 'only'], repo)
+    assert.equal((await mergeBranch(repo, branch, git)).ok, true)
+    assert.equal(await readFile(join(repo, 'theirs.txt'), 'utf8'), 'theirs\n')
+  } finally {
+    await rm(repo, { recursive: true, force: true })
+  }
+})
+
 test('a conflict changes nothing and names the files; uncommitted work in the checkout, another branch in the folder and no such branch are each refused', async () => {
   const repo = await localRepo()
   try {
