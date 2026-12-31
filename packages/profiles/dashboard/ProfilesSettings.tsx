@@ -16,7 +16,7 @@ import { HashLink } from './HashLink.js'
 import { AutoMenu, autoPickIn, useAutoLevels, ComposerControls, SetupRow, SetupRows, useRowSaves, type ControlBox } from '@openagt/sessions/parts'
 import { DEFAULT_PROFILE } from '@openagt/sessions/browser'
 import type { RunOptions } from '@openagt/sessions'
-import { removeProfile, saveProfile, useProfiles, type Profile, type ProfileChange, type ProfileOptions, type ProfileSaved } from './calls.js'
+import { readProfiles, removeProfile, saveProfile, useProfiles, type Profile, type ProfileChange, type ProfileOptions, type ProfileSaved } from './calls.js'
 
 // Settings › Agent profiles (#2394): a profile is a name and a saved set of run options, made once and used
 // in any project or none. Every profile stands open on the page, Default first (#3078), then
@@ -39,6 +39,14 @@ function useInTurn(): InTurn {
     last.current = made.catch(() => {})
     return made
   }
+}
+
+/** The options `kept` now with what a pick changed of the ones it was made over, `shown`: what another tab or device picked meanwhile stays. */
+function pickedOver(kept: ProfileOptions, shown: ProfileOptions, picked: ProfileOptions): ProfileOptions {
+  const was: Record<string, unknown> = { ...shown }
+  const now: Record<string, unknown> = { ...picked }
+  const changed = Object.keys({ ...was, ...now }).filter(key => JSON.stringify(was[key]) !== JSON.stringify(now[key]))
+  return { ...kept, ...Object.fromEntries(changed.map(key => [key, now[key]])) }
 }
 
 /** Settings › Agent profiles (his ask, 11-28: Profiles and Permissions belong in Settings). */
@@ -66,8 +74,11 @@ export function ProfilesSettings() {
     newProfile.current?.focus()
   }, [profiles])
   const defaults = profiles?.find(profile => profile.id === DEFAULT_PROFILE)?.options ?? {}
-  const save = async (change: ProfileChange): Promise<ProfileSaved> => {
-    const done = await inTurn(() => saveProfile(host, change))
+  const save = async (change: ProfileChange, shown?: ProfileOptions): Promise<ProfileSaved> => {
+    const done = await inTurn(async () => {
+      const kept = shown && (await readProfiles(host)).find(profile => profile.id === change.id)?.options
+      return saveProfile(host, kept ? { ...change, options: pickedOver(kept, shown, change.options ?? {}) } : change)
+    })
     if (done.ok) await reload()
     return done
   }
@@ -146,7 +157,7 @@ export function ProfilesSettings() {
  * says; one that could not be saved goes back to what is saved, and why is said under the rows. Default's name stays, and
  * Default is never removed.
  */
-function ProfileSection({ profile, defaults, onSave, onRemove, onRemoved, headingRef }: { profile: Profile; defaults: ProfileOptions; onSave: (change: ProfileChange) => Promise<ProfileSaved>; onRemove: () => Promise<void>; onRemoved: () => void; headingRef?: Ref<HTMLAnchorElement> }) {
+function ProfileSection({ profile, defaults, onSave, onRemove, onRemoved, headingRef }: { profile: Profile; defaults: ProfileOptions; onSave: (change: ProfileChange, shown?: ProfileOptions) => Promise<ProfileSaved>; onRemove: () => Promise<void>; onRemoved: () => void; headingRef?: Ref<HTMLAnchorElement> }) {
   const [removing, setRemoving] = useState(false)
   // The options as last picked, until they are saved and read back.
   const [picked, setPicked] = useState<ProfileOptions | undefined>()
@@ -161,7 +172,7 @@ function ProfileSection({ profile, defaults, onSave, onRemove, onRemoved, headin
   const { publish: publishUnder, ...under } = defaults
   const pick = async (next: ProfileOptions) => {
     setPicked(next)
-    await saves.confirm(saving.run(() => onSave({ id: profile.id, options: next }), 'Could not save the pick.'))
+    await saves.confirm(saving.run(() => onSave({ id: profile.id, options: next }, options), 'Could not save the pick.'))
     setPicked(now => (now === next ? undefined : now))
   }
   const box: ControlBox = {

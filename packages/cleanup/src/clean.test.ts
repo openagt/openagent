@@ -9,8 +9,10 @@ import { memorySettings } from '@openagt/plugins/testing'
 import type { ProjectRef, Settings } from '@openagt/plugins'
 import { acquireRunLock, deleteRun, findRun, releaseRunLock, writeRun, type RunCard } from '@openagt/sessions'
 import { git, pluginsWithSessions, removeRepo, testRepo } from '@openagt/sessions/testing'
+import type { AppContext } from '@openagt/ui/plugin'
 import { clean, cleanPnpm, type CleanDeps } from './clean.js'
 import { changeHistory, readHistory } from './history.js'
+import { cleanNow, cleanupLifecycle } from './lifecycle.js'
 import { ENTIRE, ENTIRE_MONTHS, REBUILDABLE, REBUILDABLE_DAYS, WHOLE, WHOLE_MONTHS } from './settings.js'
 import { aged, daysAgo, files, NOW, repository } from './test-folders.js'
 
@@ -204,6 +206,33 @@ test('what a clean-up cut short left is deleted by the next, and one asked to st
     stopped.abort()
     await run({ signal: stopped.signal })
     assert.equal(await there(left), false)
+    assert.ok(await there(join(folder, 'shop/node_modules')))
+  }))
+
+test('what a person switches off while it cleans up stays from then on', async () => {
+  let on: Setup | undefined
+  await setup(
+    async setup => {
+      on = setup
+      await setup.settings.set(REBUILDABLE, false)
+      await setup.settings.set(WHOLE, true)
+      for (const id of ['run-a', 'run-b', 'run-c']) await session(id, 100)
+      await setup.run()
+      assert.equal(setup.folders.length, 1)
+    },
+    [],
+    async () => on!.settings.set(WHOLE, false),
+  )
+})
+
+test('a clean-up a person asked for ends too once Cleanup is switched off, or OpenAgent stops', () =>
+  setup(async ({ settings, store }) => {
+    const folder = await session('run-old', 20)
+    const off = new AbortController()
+    const host = { settings, plugins: pluginsWithSessions(), projects: async () => [] }
+    cleanupLifecycle({ firstMs: 60_000, lookMs: 60_000 }).started!({ ...host, signal: off.signal } as unknown as AppContext)
+    off.abort()
+    await cleanNow(host, { now: () => NOW, store, inUse: async () => false, prune: async () => undefined })
     assert.ok(await there(join(folder, 'shop/node_modules')))
   }))
 

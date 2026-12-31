@@ -70,7 +70,7 @@ function useOpensAs(project: UiProject): string | undefined {
 
 export function EditPanel({
   project,
-  scheduled,
+  scheduled: listed,
   opened,
   refused,
   agents: codingAgents,
@@ -104,6 +104,8 @@ export function EditPanel({
   /** Where the keyboard goes once the dialog closes: the row's Edit press. */
   finalFocus?: RefObject<HTMLElement | null>
 }) {
+  /** The row as the panel opened: what is changed is held against it, so a save sends the person's changes alone, over what another tab or device set meanwhile. */
+  const [scheduled] = useState(listed)
   const title = rowTitle(scheduled)
   /** What the file said when the panel opened, or was last saved from here. */
   const [file, setFile] = useState<AutomationDraft | undefined>(opened?.draft)
