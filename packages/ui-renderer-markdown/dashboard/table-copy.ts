@@ -2,9 +2,14 @@
 // each copy holds the words a person sees (no backticks, no stars), as CSV, as HTML, or as a PNG
 // of the table as it is drawn.
 
-/** The table's rows, header first, each a list of its cells' words. */
+/** The table's rows, header first, each a list of its cells' words, a new line where a cell breaks its own (`<br>`). */
 export function tableRows(table: HTMLTableElement): string[][] {
-  return Array.from(table.rows, row => Array.from(row.cells, cell => (cell.textContent ?? '').trim()))
+  const words = (cell: HTMLElement) => {
+    const copy = cell.cloneNode(true) as HTMLElement
+    for (const br of copy.querySelectorAll('br')) br.replaceWith('\n')
+    return copy.textContent.trim()
+  }
+  return Array.from(table.rows, row => Array.from(row.cells, words))
 }
 
 /** As a spreadsheet reads it: a cell with a comma, a quote or a line break in quotes, its quotes doubled. */
@@ -18,7 +23,7 @@ const escaped = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt
 /** A plain HTML table: its first row the header, no styles of the page's. */
 export function asHtml(rows: string[][]): string {
   const [header = [], ...body] = rows
-  const row = (cells: string[], tag: 'th' | 'td') => `<tr>${cells.map(text => `<${tag}>${escaped(text)}</${tag}>`).join('')}</tr>`
+  const row = (cells: string[], tag: 'th' | 'td') => `<tr>${cells.map(text => `<${tag}>${escaped(text).replaceAll('\n', '<br>')}</${tag}>`).join('')}</tr>`
   return `<table><thead>${row(header, 'th')}</thead><tbody>${body.map(cells => row(cells, 'td')).join('')}</tbody></table>`
 }
 

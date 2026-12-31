@@ -13,6 +13,13 @@ describe('a page’s comments', () => {
   })
 })
 
+describe('the lines a page opens with that say what it is', () => {
+  test('are a block of YAML; a rule, and one further down, are the page’s', () => {
+    expect(pageText('---\nname: deploy\ndescription: Deploy the shop.\n---\n\n# Deploy')).toBe('~~~~yaml\nname: deploy\ndescription: Deploy the shop.\n~~~~\n\n# Deploy')
+    for (const text of ['---\nNot this\n---\n', '# A\n---\nname: b\n---\n', '---\nname: never closed\n']) expect(pageText(text), text).toBe(text)
+  })
+})
+
 describe('a link whose address is given elsewhere in the page', () => {
   const site = '\n\n[site]: https://a.b/c "The site"'
   test.each([

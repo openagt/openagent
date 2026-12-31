@@ -3,15 +3,21 @@
  * space, less what ends the sentence around it. Its last `.`, `,`, `:`, `;`, `!`, `?`, quote, `*`, `_`
  * or `~` stays out of the link, and so does a closing `)` the address did not open: `(see
  * https://example.com/a).` links `https://example.com/a`, and `https://en.wikipedia.org/wiki/Set_(mathematics)`
- * keeps its own. Inside an address they stay: `https://example.com/a.b?c=1` is whole.
+ * keeps its own. Inside an address they stay: `https://example.com/a.b?c=1` is whole. A curly quote, or a
+ * sign of a script that puts no space after one (`https://example.com。次`), ends it too, unless letters of
+ * such a script are the address's own by then.
  */
 
 /** What ends a sentence after an address, never the address's own last character. */
 const SENTENCE_END = new Set(['.', ',', ':', ';', '!', '?', '"', "'", '*', '_', '~'])
 
+/** The signs no keyboard types into an address: curly quotes, and the punctuation of Chinese, Japanese and Arabic. */
+const SENTENCE_SIGN = /[“”‘’«»\u3000-\u303f\uff00-\uffef،؛؟۔]/
+
 /** The address `candidate` begins with, from `https://` to the next space: without the punctuation that ends the sentence around it. */
 export function addressIn(candidate: string): string {
-  let end = candidate.length
+  const foreign = candidate.search(/[^!-~]/)
+  let end = foreign > 0 && SENTENCE_SIGN.test(candidate[foreign]!) ? foreign : candidate.length
   for (;;) {
     const last = candidate[end - 1]
     if (last === undefined) return ''
