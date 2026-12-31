@@ -84,10 +84,14 @@ export function readWorkspaceFile(cwd: string, path: string): Promise<string> {
 /** How long a tool call's detail may be: enough for a long command, short enough to keep the diary lean. */
 const DETAIL_MAX = 200
 
+/** The start of `text`, `length` long at most, and its end: neither with half an emoji where it was cut, which reads as `�`. */
+const startOf = (text: string, length: number): string => text.slice(0, length).replace(/[\uD800-\uDBFF]$/, '')
+const endOf = (text: string, length: number): string => text.slice(-length).replace(/^[\uDC00-\uDFFF]/, '')
+
 /** A tool call's detail as a driver emits it: flattened to one line and cut to 200 characters. */
 export function oneLine(text: string): string {
   const flat = text.replace(/\s+/g, ' ').trim()
-  return flat.length > DETAIL_MAX ? flat.slice(0, DETAIL_MAX - 1) + '…' : flat
+  return flat.length > DETAIL_MAX ? startOf(flat, DETAIL_MAX - 1) + '…' : flat
 }
 
 /**
@@ -121,7 +125,7 @@ export function cutOutput(text: string): string {
   const whole = shownText(text).replace(/\s+$/, '')
   if (whole.length <= OUTPUT_MAX) return whole
   const half = OUTPUT_MAX / 2
-  return `${whole.slice(0, half)}\n… ${whole.length - OUTPUT_MAX} characters cut …\n${whole.slice(-half)}`
+  return `${startOf(whole, half)}\n… ${whole.length - OUTPUT_MAX} characters cut …\n${endOf(whole, half)}`
 }
 
 /**

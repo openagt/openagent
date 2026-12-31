@@ -24,6 +24,15 @@ export const CLAUDE_CODE_CALLS: AgentCalls = {
     Agent: { verb: 'Started agent', doing: 'Starting agent', kind: 'other', detail: 'task' },
     TodoWrite: { verb: 'Updated todos', doing: 'Updating todos', kind: 'other' },
     ToolSearch: { verb: 'Loaded tools', doing: 'Loading tools', kind: 'other' },
+    // Not a tool: the conversation's compaction, said as a step (`StreamJsonParser`).
+    Compact: { verb: 'Compacted the conversation', doing: 'Compacting the conversation', kind: 'other' },
+    // By the agent's words for what it watches: "Watched: errors in deploy.log".
+    Monitor: { verb: 'Watched:', doing: 'Watching:', kind: 'other' },
+    TaskOutput: { verb: 'Read the output of a background task', doing: 'Reading the output of a background task', kind: 'other' },
+    TaskStop: { verb: 'Stopped a background task', doing: 'Stopping a background task', kind: 'other' },
+    ScheduleWakeup: { verb: 'Set a wake-up:', doing: 'Setting a wake-up:', kind: 'other' },
+    SendMessage: { verb: 'Messaged', doing: 'Messaging', kind: 'other' },
+    ListAgents: { verb: 'Listed the agents', doing: 'Listing the agents', kind: 'other' },
   },
   families: [{ pattern: 'mcp__(.+?)__(.+)', verb: 'Used $1:', doing: 'Using $1:', target: '$2', kind: 'other' }],
 }

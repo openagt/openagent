@@ -7,7 +7,7 @@ import { userContent } from './claude-code-content.js'
 // its stdin, are the session's (`claude-code.ts`).
 
 /** The input keys, in order, whose value says what a tool call did; the first one present is the call's detail. */
-const DETAIL_KEYS = ['skill', 'command', 'file_path', 'notebook_path', 'path', 'url', 'pattern', 'query', 'description', 'prompt']
+const DETAIL_KEYS = ['skill', 'command', 'file_path', 'notebook_path', 'path', 'url', 'pattern', 'query', 'to', 'reason', 'description', 'prompt']
 
 /**
  * The tools Claude Code starts an in-process subagent with. `Agent` is its name today; `Task` is
@@ -78,6 +78,16 @@ function callSummary(input: unknown): { summary?: string } {
   const summary = (input as Record<string, unknown>)['description']
   if (typeof summary !== 'string' || summary.trim() === '' || toolArgument(input) === summary) return {}
   return { summary: summary.replace(/\s+/g, ' ').trim() }
+}
+
+/**
+ * What a call was given, as its step says it. What the agent watches with Monitor is said by its own
+ * words for it, which the tool asks it for; the shell loop it watches by is what the step opens.
+ */
+function callGiven(tool: string, input: Record<string, unknown>): { detail?: string; whole?: string; summary?: string } {
+  const [command, words] = [input['command'], input['description']]
+  if (tool === 'Monitor' && typeof words === 'string' && words.trim() !== '') return { detail: oneLine(words), ...(typeof command === 'string' ? { whole: cutOutput(command) } : {}) }
+  return { ...callArgument(toolArgument(input)), ...callSummary(input) }
 }
 
 /** The ids of the requests for what the CLI loaded, and for its MCP servers. */
@@ -222,6 +232,8 @@ export class StreamJsonParser {
   private asked: Question | undefined
   /** The ids of the agent's AskUserQuestion calls: the question is the card, not a step. */
   private readonly askCalls = new Set<string>()
+  /** The step the conversation's compaction is said by, while Claude Code compacts it. */
+  private compacting: string | undefined
   /** The person asked for the turn to end ({@link stop}): an end that is not a success is that stop. */
   private stopping = false
   /** The turn's `result` said it succeeded. */
@@ -327,6 +339,27 @@ export class StreamJsonParser {
     this.answered = true
     this.io.end()
     return true
+  }
+
+  /**
+   * Claude Code makes a summary of the conversation, which takes it a while, and goes on with that
+   * in its place: a step of the agent's, said as it begins (`status: "compacting"`), or once it is
+   * done by a CLI that did not say it began (`compact_boundary`). One that failed says why.
+   */
+  private compaction(obj: Record<string, unknown>): DriverEvent[] {
+    const began = this.compacting
+    const id = typeof obj['uuid'] === 'string' ? obj['uuid'] : randomUUID()
+    if (obj['subtype'] === 'compact_boundary') {
+      this.compacting = undefined
+      return began === undefined ? [{ type: 'action', label: 'Compact', id }] : []
+    }
+    if (obj['status'] === 'compacting' && began === undefined) {
+      this.compacting = id
+      return [{ type: 'action', label: 'Compact', id }]
+    }
+    if (began === undefined || typeof obj['compact_result'] !== 'string' || obj['compact_result'] === 'success') return []
+    this.compacting = undefined
+    return [{ type: 'output', id: began, text: typeof obj['compact_error'] === 'string' ? cutOutput(obj['compact_error']) : '', failed: true }]
   }
 
   /** Every task the CLI runs in the background is stopped, as its ■ stops one: what the person's Stop ends with the turn. */
@@ -496,6 +529,7 @@ export class StreamJsonParser {
     // background is over when its task is, and its call's answer only said it began.
     // The calls the agent waits on, for Send now, by their task: one begins in the foreground, and
     // is over when its task is or when it goes on in the background.
+    if (type === 'system' && (obj['subtype'] === 'status' || obj['subtype'] === 'compact_boundary')) return this.compaction(obj)
     if (type === 'system' && typeof obj['task_id'] === 'string') this.foregroundTask(obj['subtype'], obj['task_id'], obj)
     // The call a task runs, which may go in the background now or later (Send now).
     if (type === 'system' && obj['subtype'] === 'task_started' && typeof obj['task_id'] === 'string' && typeof obj['tool_use_id'] === 'string') {
@@ -664,7 +698,7 @@ export class StreamJsonParser {
           this.commands.set(block['id'], oneLine(input['command']))
           this.unanswered.add(block['id'])
         }
-        events.push({ type: 'action', label: block['name'], ...callArgument(toolArgument(block['input'])), ...callSummary(block['input']), ...(typeof block['id'] === 'string' ? { id: block['id'] } : {}), ...tag })
+        events.push({ type: 'action', label: block['name'], ...callGiven(block['name'], input), ...(typeof block['id'] === 'string' ? { id: block['id'] } : {}), ...tag })
         // An `Agent` call is a subagent of its own: said beside its row, never instead of it. The
         // call's id is the subagent's, so its result ends the same row; a call without one cannot
         // be paired with its result and is left as the plain row it always was. A subagent's own

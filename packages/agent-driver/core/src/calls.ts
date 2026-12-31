@@ -68,10 +68,10 @@ export interface SaidCall {
   kind: CallKind
 }
 
-/** `imageView` reads "Image view"; a name that is already words is left as it is. */
+/** `imageView` reads "Image view", `ExitPlanMode` "Exit plan mode"; a name that is already words is left as it is. */
 function asWords(label: string): string {
-  if (!/^[a-z]+([A-Z][a-z]*)+$/.test(label)) return label
-  const words = label.replace(/[A-Z]/g, c => ` ${c.toLowerCase()}`)
+  if (!/^[A-Za-z][a-z]+([A-Z][a-z]*)+$/.test(label)) return label
+  const words = label.replace(/(?!^)[A-Z]/g, c => ` ${c.toLowerCase()}`)
   return words.charAt(0).toUpperCase() + words.slice(1)
 }
 

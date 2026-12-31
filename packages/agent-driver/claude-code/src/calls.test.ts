@@ -27,6 +27,23 @@ test('every tool has its word for a call still going on', () => {
   )
 })
 
+test('the tools it works in the background and with other agents by are said in words', () => {
+  assert.deepEqual(said('Monitor', 'errors in deploy.log'), { verb: 'Watched:', doing: 'Watching:', target: 'errors in deploy.log', detail: 'errors in deploy.log', kind: 'other' })
+  assert.deepEqual(said('TaskStop'), { verb: 'Stopped a background task', doing: 'Stopping a background task', kind: 'other' })
+  assert.deepEqual(said('ScheduleWakeup', 'CI takes about 8 minutes'), { verb: 'Set a wake-up:', doing: 'Setting a wake-up:', target: 'CI takes about 8 minutes', detail: 'CI takes about 8 minutes', kind: 'other' })
+  assert.deepEqual(said('SendMessage', 'reviewer'), { verb: 'Messaged', doing: 'Messaging', target: 'reviewer', detail: 'reviewer', kind: 'other' })
+  assert.equal(said('ListAgents').verb, 'Listed the agents')
+})
+
+test("the conversation's compaction is said in words", () => {
+  assert.deepEqual(said('Compact'), { verb: 'Compacted the conversation', doing: 'Compacting the conversation', kind: 'other' })
+})
+
+test('a tool with no words of its own is said by its name, as words', () => {
+  assert.equal(said('ExitPlanMode').verb, 'Exit plan mode')
+  assert.equal(said('LSP').verb, 'LSP')
+})
+
 test('the calls that start a subagent have the task as their detail', () => {
   assert.equal(said('Agent', 'Map the pages').task, true)
   assert.equal(said('Task', 'Map the pages').task, true)
