@@ -127,7 +127,9 @@ async function factsOfToken(token: string, cwd: string, gh: GhRunner, login?: st
     return await whoAmI((args, at, env, input) => asAccount(gh, none)(args, at, { ...env, GH_TOKEN: token }, input), cwd)
   } catch (err) {
     const detail = errorMessage(err)
-    throw new Refused({ ok: false, reason: 'no-token', ...(login !== undefined ? { login } : {}), detail }, `GitHub did not take ${login !== undefined ? `${login}'s login` : 'the login'}: ${detail}`)
+    const whose = login !== undefined ? `${login}'s login` : 'the login'
+    // Only GitHub's own 401 says the login is over: a GitHub out of reach says nothing of it.
+    throw new Refused({ ok: false, reason: 'no-token', ...(login !== undefined ? { login } : {}), detail }, /\bHTTP 401\b/.test(detail) ? `GitHub no longer takes ${whose}: add ${login ?? 'the account'} again in OpenAgent's Settings › Accounts` : `GitHub could not be asked about ${whose}: ${detail}`)
   } finally {
     rmSync(none, { recursive: true, force: true })
   }

@@ -249,12 +249,16 @@ export function errorMessage(err: unknown): string {
 
 /**
  * The line of a failed git invocation worth showing: git's own `fatal:` / `error:` / `remote:`
- * line when there is one, else the first line, else a placeholder. One that ends in a colon ("… would
+ * line when there is one, else the last lines printed (a hook's, which says why it stopped git), else a placeholder. One that ends in a colon ("… would
  * be overwritten by merge:") goes on with the files git names under it, each on an indented line: the first five.
  */
 export function gitReason(err: unknown): string {
-  const lines = errorMessage(err).split('\n').filter(line => line.trim())
-  const at = Math.max(0, lines.findIndex(line => /^\s*(fatal|error|remote):/i.test(line)))
+  const said = errorMessage(err).split('\n').filter(line => line.trim())
+  // execFile's own first line, the command: only worth showing when git printed nothing.
+  const lines = said.length > 1 && said[0]!.startsWith('Command failed:') ? said.slice(1) : said
+  const at = lines.findIndex(line => /^\s*(fatal|error|remote):/i.test(line))
+  // "Not committing merge; use 'git commit'": whoever asked undoes the merge.
+  if (at === -1) return lines.filter(line => !line.startsWith('Not committing merge')).slice(-3).map(line => line.trim()).join(' · ') || 'git failed'
   const reason = lines[at]?.trim() ?? 'git failed'
   if (!reason.endsWith(':')) return reason
   const rest = lines.slice(at + 1)

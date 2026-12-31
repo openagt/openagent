@@ -620,6 +620,8 @@ function createRefusalLine(outcome: (CreateOffer | CreateOutcome) & { ok: false 
       return `GitHub could not be reached as you: ${outcome.detail}`
     case 'create-failed':
       return `the repository could not be created: ${outcome.detail}`
+    case 'not-pushed':
+      return `the repository ${outcome.repository} was created and is the project's origin, but the project could not be pushed to it: ${outcome.detail}`
   }
 }
 
