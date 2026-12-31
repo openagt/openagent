@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
-import { InSection, Section } from './section.js'
+import { InSection, Section, SmallSections } from './section.js'
 
 afterEach(cleanup)
 
@@ -36,5 +36,19 @@ describe('Section', () => {
       </InSection>,
     )
     expect(screen.getByRole('heading', { name: 'Every agent starts with', level: 3 }).className).toContain('text-sm')
+  })
+
+  test('on a page of Settings, a section is a part of the page, no level skipped, and its heading as small as the page\'s own', () => {
+    render(
+      <SmallSections>
+        <Section title="Accounts">
+          <Section title="Claude Code">
+            <p>rows</p>
+          </Section>
+        </Section>
+      </SmallSections>,
+    )
+    expect(screen.getByRole('heading', { name: 'Accounts', level: 2 }).className).toContain('text-sm')
+    expect(screen.getByRole('heading', { name: 'Claude Code', level: 3 }).className).toContain('text-sm')
   })
 })

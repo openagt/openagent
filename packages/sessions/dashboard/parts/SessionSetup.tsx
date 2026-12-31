@@ -79,10 +79,10 @@ export function SetupGroup({ icon, label, children }: { icon?: ReactNode; label:
   return (
     <Group.Provider value={label}>
       <section aria-label={label} className="border-t border-hairline first:border-t-0">
-        <h4 className="flex items-center gap-2 px-3 py-2 text-sm font-medium">
+        <h3 className="flex items-center gap-2 px-3 py-2 text-sm font-medium">
           {icon && <span className="flex size-4 shrink-0 items-center justify-center">{icon}</span>}
           {label}
-        </h4>
+        </h3>
         {children}
       </section>
     </Group.Provider>

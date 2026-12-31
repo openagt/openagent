@@ -1,5 +1,6 @@
 import { useId } from 'react'
 import { SHORTCUTS, SHORTCUT_PLACES, shortcutKeys, type ShortcutId } from '../lib/shortcut.js'
+import { useHeadingTag } from './ui/section.js'
 
 /** Settings' entry of the shortcuts, which `?` opens. */
 export const SHORTCUTS_ENTRY = 'shortcuts'
@@ -32,11 +33,12 @@ export function ShortcutList() {
 /** A place's shortcuts: its name 8 over its rows, which stand on the content's edge with no rule between them, one line each, 44 from one to the next. */
 function Place({ place, ids }: { place: string; ids: ShortcutId[] }) {
   const heading = useId()
+  const Heading = useHeadingTag()
   return (
     <section aria-labelledby={heading} className="space-y-2">
-      <h3 id={heading} className="text-sm font-semibold">
+      <Heading id={heading} className="text-sm font-semibold">
         {place}
-      </h3>
+      </Heading>
       <ul className="flex flex-col gap-6">
         {ids.map(id => (
           <li key={id} className="flex items-center justify-between gap-4">
