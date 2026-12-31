@@ -6,7 +6,7 @@ import { test } from 'node:test'
 import { appendFile, mkdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { findRun, type RunCard, restartedPrompt, hideLiveDir, liveDir, readLiveCard, markerCard, writeMarker, acquireRunLock, runStderrPath, waitingPath, PAUSED_DETAIL, EMPTY_KEPT_MS, sweep, git, readUntimedDiary, removeRepo, testRepo } from '@openagt/sessions/testing/run'
-import { logCardFile, logDiaryFile, takeInbox } from '@openagt/agent-driver'
+import { appendInbox, logCardFile, logDiaryFile, takeInbox } from '@openagt/agent-driver'
 import { createCheckout } from '../checkout.js'
 
 // The sweep on real checkouts: the live card and diary as agent-driver's log leaves them, and the
@@ -85,21 +85,26 @@ test('a run at work when the machine went down goes on by itself once it is up, 
       { kind: 'action', label: 'Bash', detail: 'pnpm test:changed', id: 'call-1', at: '2026-09-16T14:03:00.000Z' },
       { kind: 'action', label: 'Bash', detail: 'git status', id: 'call-2', at: '2026-09-16T14:03:01.000Z' },
       { kind: 'output', id: 'call-2', text: '', at: '2026-09-16T14:03:02.000Z' },
+      { kind: 'queued', text: 'The docs too.', id: 'q1', at: '2026-09-16T14:03:02.500Z' },
+      { kind: 'queued', text: 'Never mind.', id: 'q2', at: '2026-09-16T14:03:02.600Z' },
+      { kind: 'unqueued', id: 'q2', at: '2026-09-16T14:03:02.700Z' },
       { kind: 'background', tasks: [{ id: 'b1', since: '2026-09-16T14:03:03.000Z', description: 'the dev server', command: 'pnpm dev' }], at: '2026-09-16T14:03:03.000Z' },
     ]
     for (const id of ['down', 'after']) await appendFile(join(liveDir(worktreePath(repo, id)), logDiaryFile(id)), working.map(l => JSON.stringify(l) + '\n').join('') + '\0'.repeat(339))
     const asked: unknown[] = []
+    // Sent since its process died: its record said it worked, so nothing took it.
+    await appendInbox(waitingPath(repo, 'after'), { kind: 'message', text: 'go on' })
     const deps = { plugins: withCheckouts(), host: 'this-box', isAlive: () => false, now: () => NOW, bootedAt: booted, resume: async (dir: string, run: { id: string; inbox?: true }) => (asked.push([dir, run]), { id: run.id }) }
     const result = await sweep(repo, deps)
     assert.deepEqual(result.recorded.sort((a, b) => a.id.localeCompare(b.id)), [{ id: 'after', status: 'failed' }, { id: 'down', status: 'paused' }])
     assert.deepEqual((await readUntimedDiary(repo, 'after')).at(-1), { kind: 'ended', status: 'failed', detail: 'its process died before the run ended' })
     assert.deepEqual((await readUntimedDiary(repo, 'down')).at(-1), { kind: 'ended', status: 'paused', detail: PAUSED_DETAIL, by: { openagent: 'restart' } })
-    assert.deepEqual(await takeInbox(waitingPath(repo, 'down')), [{ kind: 'message', text: restartedPrompt(['pnpm test:changed', 'pnpm dev']), by: { openagent: 'restart' } }], 'the restart line first, with what the machine cut off')
-    assert.deepEqual(asked, [[repo, { id: 'down', inbox: true }]])
+    assert.deepEqual(await takeInbox(waitingPath(repo, 'down')), [{ kind: 'message', text: restartedPrompt(['pnpm test:changed', 'pnpm dev']), by: { openagent: 'restart' } }, { kind: 'message', text: 'The docs too.', id: 'q1', later: true }], 'the restart line first, with what the machine cut off, then what was queued')
+    assert.deepEqual(asked.sort(), [[repo, { id: 'after', inbox: true }], [repo, { id: 'down', inbox: true }]], 'the one a message waits for goes on with it')
     assert.ok(result.kept.some(k => k.id === 'down' && k.reason === 'paused'), 'its checkout is where it goes on')
     // The next tick finds it as it left it: not resumed again.
     await sweep(repo, deps)
-    assert.equal(asked.length, 1)
+    assert.equal(asked.length, 2)
   } finally {
     await removeRepo(repo)
   }

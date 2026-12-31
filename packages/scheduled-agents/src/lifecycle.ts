@@ -1,3 +1,5 @@
+import { hostname } from 'node:os'
+import { isPidAlive } from '@openagt/agent-driver'
 import type { ProjectRef, Settings } from '@openagt/plugins'
 import type { AppContext, AppLifecycle } from '@openagt/ui/plugin'
 import type { PluginRow } from './plugin-rows.js'
@@ -12,6 +14,8 @@ export interface SchedulersDeps {
   isOn: (repo: string, settings: Settings) => Promise<boolean>
   /** Stop it: `stop`, or `stop --unless-keep-alive`. */
   stop: (repo: string, settings: Settings, opts: { unlessKeepAlive?: boolean }) => Promise<unknown>
+  /** End what a session's own process could not, in the project at `repo`: where a scheduler runs, its every tick does. */
+  sweep: (repo: string, app: AppContext) => Promise<unknown>
   log: (line: string) => void
   /** How often the projects are looked at again. */
   everyMs: number
@@ -27,7 +31,8 @@ export interface SchedulersDeps {
  * minute of the last one being switched off there. As OpenAgent stops, and as a project is removed,
  * it stops unless a person set it to keep running (`stop --unless-keep-alive`); a project removed
  * with its files loses what the scheduler left in it then (`cleanup`). A start that fails is told,
- * and tried again at the next look.
+ * and tried again at the next look. A project with no scheduler has its sessions swept at each look
+ * all the same: one whose process died would say it works for ever, and take no message.
  */
 export function schedulersLifecycle(deps: Partial<SchedulersDeps> = {}): AppLifecycle {
   // Read only once it is needed: OpenAgent loads every module as it starts.
@@ -36,6 +41,10 @@ export function schedulersLifecycle(deps: Partial<SchedulersDeps> = {}): AppLife
   const stop = deps.stop ?? (async (repo, settings, opts) => (await scheduler()).stopScheduler(repo, settings, opts))
   const isOn = deps.isOn ?? (async (repo, settings) => (await scheduler()).isAutomationOn(repo, settings))
   const log = deps.log ?? (line => console.log(line))
+  const sweep = deps.sweep ?? (async (repo, { plugins }) => {
+    const sessions = await import('@openagt/sessions')
+    await sessions.sweep(repo, { plugins, host: hostname(), isAlive: isPidAlive, bootedAt: sessions.machineBooted(), log })
+  })
   const said = (err: unknown): string => (err instanceof Error ? err.message : String(err))
   const follow = async (project: ProjectRef, app: AppContext): Promise<PluginRow[]> => {
     try {
@@ -65,17 +74,24 @@ export function schedulersLifecycle(deps: Partial<SchedulersDeps> = {}): AppLife
     const on = await Promise.all(repos.map(repo => isOn(repo, app.settings)))
     return new Set(repos.filter((_, i) => on[i]))
   }
+  /** The sweep under way, which no look waits for. */
+  let sweeping: Promise<void> | undefined
+  const sweepEach = async (projects: readonly ProjectRef[], app: AppContext): Promise<void> => {
+    for (const { dir } of projects) await sweep(dir, app).catch((err: unknown) => log(`[scheduler] could not sweep the sessions of ${dir}: ${said(err)}`))
+  }
   // One look at a time: a slow one is not joined by the next.
   let looking: Promise<void> = Promise.resolve()
   const look = (app: AppContext): Promise<void> =>
     (looking = looking
       .then(async () => {
         if (app.signal.aborted) return
-        for (const project of await app.projects()) await follow(project, app)
+        const projects = await app.projects()
+        for (const project of projects) await follow(project, app)
         const on = await whereOn(app)
         for (const repo of on) await startIn(repo, app)
         // Its last automation was switched off: nothing is left to start there, kept alive or not.
         for (const repo of [...started]) if (!on.has(repo)) await stopIn(repo, app)
+        sweeping ??= sweepEach(projects.filter(({ dir }) => !on.has(dir)), app).finally(() => (sweeping = undefined))
       })
       .catch((err: unknown) => log(`[scheduler] could not read where an automation is on: ${said(err)}`)))
   return {

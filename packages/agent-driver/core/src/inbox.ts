@@ -52,6 +52,12 @@ export async function takeInbox(path: string): Promise<InboxLine[]> {
   return lines
 }
 
+/** Put `lines` back in the inbox, before what came since: a turn that failed took them and never handed them on, so they are the next turn's. */
+export async function putBack(path: string, lines: readonly InboxLine[]): Promise<void> {
+  if (lines.length === 0) return
+  for (const line of [...lines, ...(await takeInbox(path))]) await appendInbox(path, line)
+}
+
 function isInboxLine(value: unknown): value is InboxLine {
   if (!value || typeof value !== 'object') return false
   const v = value as Record<string, unknown>
@@ -142,7 +148,10 @@ export async function finishTurn(
     waiting = [...after, ...(await takeInbox(opts.inbox))]
     if (line.kind === 'message' && line.id !== undefined && waiting.some(other => other.kind === 'cancel' && other.id === line.id)) continue
     // Sent as one prompt alone: what comes meanwhile waits behind what waits already, and goes after it, in order.
-    const { held, ...sent } = await session.prompt(promptOf(line), { ...further, ...(attached !== undefined ? { attached } : {}), resume: true, drain: false, ...attachmentsOf(line), ...(line.by !== undefined ? { by: line.by } : {}) })
+    const { held, ...sent } = await session.prompt(promptOf(line), { ...further, ...(attached !== undefined ? { attached } : {}), resume: true, drain: false, ...attachmentsOf(line), ...(line.by !== undefined ? { by: line.by } : {}) }).catch(async (err: unknown) => {
+      await putBack(opts.inbox!, waiting)
+      throw err
+    })
     last = sent
     if (last.stopped) return last
     waiting = [...waiting, ...(held ?? []), ...(await takeInbox(opts.inbox))]

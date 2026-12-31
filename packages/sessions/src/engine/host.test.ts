@@ -426,6 +426,53 @@ test("a Stop signals the process the run's card names, here; a run that ended, o
   }
 })
 
+test('a Stop right after a message to an ended run stops the run that goes on with it, and is not told that it had already ended', async () => {
+  const repo = await testRepo()
+  const child = spawn(process.execPath, ['-e', "process.on('SIGINT', () => process.exit(7)); setInterval(() => {}, 1000); process.stdout.write('up')"], { stdio: ['ignore', 'pipe', 'ignore'] })
+  try {
+    await new Promise(resolve => child.stdout.once('data', resolve))
+    const project = projectAt(repo)
+    const id = '2026-09-16T14-01-00-000Z'
+    await writeMarker(repo, { ...markerCard({ id, startedAt: NOW.toISOString(), prompt: 'fix it', driver: 'claude-code', mark: { host: HERE } }), status: 'done', endedAt: NOW.toISOString() })
+    await liveCard(repo, id, 'done', { pid: 999_999, host: HERE })
+    // The resume the message asks for takes a moment to work, and takes the message as it does.
+    const { host: here } = host({
+      startingMs: 10_000,
+      spawnResume: async () =>
+        void setTimeout(() => void takeInbox(waitingPath(repo, id)).then(() => liveCard(repo, id, 'running', { pid: child.pid, host: HERE })), 600),
+    })
+    await here.steer({ id, project }, { kind: 'message', text: 'go on' })
+    const exited = new Promise(resolve => child.once('exit', resolve))
+    await here.stop({ id, project })
+    assert.equal(await exited, 7)
+
+    // One that waits for its answer goes on with none queued for after it: it had ended.
+    await liveCard(repo, id, 'waiting', { pid: 999_999, host: HERE })
+    await appendInbox(waitingPath(repo, id), { kind: 'message', text: 'later', id: 'q1', later: true })
+    const asked = Date.now()
+    await assert.rejects(here.stop({ id, project }), /It had already ended/)
+    assert.ok(Date.now() - asked < 5_000)
+  } finally {
+    child.kill('SIGKILL')
+    await removeRepo(repo)
+  }
+})
+
+test('a message queued behind a question, taken back while no process works, is queued no more in the log', async () => {
+  const repo = await testRepo()
+  try {
+    const project = projectAt(repo)
+    const id = '2026-09-16T14-01-00-000Z'
+    await writeMarker(repo, { ...markerCard({ id, startedAt: NOW.toISOString(), prompt: 'fix it', driver: 'claude-code', mark: { host: HERE } }), status: 'waiting', endedAt: NOW.toISOString() })
+    const { host: here, resumes } = host()
+    await here.steer({ id, project }, { kind: 'cancel', id: 'q1' })
+    assert.deepEqual((await readDiary(repo, id))?.map(({ at: _at, ...line }) => line), [{ kind: 'unqueued', id: 'q1' }])
+    assert.deepEqual(resumes, [])
+  } finally {
+    await removeRepo(repo)
+  }
+})
+
 test("who stopped a run, and what a press did to it, are written in its log: its checkout's diary while it works, its record once it ended", async () => {
   const repo = await testRepo()
   const child = spawn(process.execPath, ['-e', 'process.on("SIGINT", () => process.exit(0)); setInterval(() => {}, 1000)'], { stdio: 'ignore' })

@@ -849,6 +849,18 @@ test('ClaudeCodeSession resumes the same session for a chat turn (#714)', async 
   assert.ok(!captured.includes('--append-system-prompt'))
 })
 
+test('a first turn that fails has begun a conversation, which the next message goes on with', async () => {
+  const seen: string[][] = []
+  const spawn: SpawnLike = (cmd, args, opts) => {
+    seen.push([...args])
+    return fakeSpawn([JSON.stringify({ type: 'system', subtype: 'init', session_id: 'sess-1' }), JSON.stringify({ type: 'result', subtype: 'success', is_error: seen.length === 1, result: 'API Error: 529' })], seen.length === 1 ? 1 : 0)(cmd, args, opts)
+  }
+  const session = await new ClaudeCodeDriver({ spawn }).start({ cwd: '/ws' })
+  await assert.rejects(session.prompt('go'), /529/)
+  await session.prompt('go on', { resume: true })
+  assert.equal(seen[1]![seen[1]!.indexOf('--resume') + 1], 'sess-1')
+})
+
 test('ClaudeCodeSession seeds a given session id so the opening prompt resumes it (#720)', async () => {
   let captured: string[] = []
   const spawn: SpawnLike = (_cmd, args) => {

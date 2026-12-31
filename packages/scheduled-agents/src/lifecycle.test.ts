@@ -33,12 +33,28 @@ function scheduling(on: string[], deps: Partial<SchedulersDeps> = {}) {
     stop: async (repo, _settings, opts) => void calls.push(`stop ${repo}${opts.unlessKeepAlive ? ' unless kept alive' : ''}`),
     isOn: async repo => app.on.includes(repo),
     follow: async () => [],
+    sweep: async () => {},
     log: line => void logged.push(line),
     everyMs: 20,
     ...deps,
   })
   return { app, context, lifecycle, calls, logged }
 }
+
+test("a project with no scheduler has its sessions swept at each look, as a scheduler's every tick does; one that cannot be swept is told, and no look waits for it", async () => {
+  const swept: string[] = []
+  const { app, context, lifecycle, logged } = scheduling(['/a', '/b'], {
+    sweep: async repo => {
+      swept.push(repo)
+      if (repo === '/c') throw new Error('no such folder')
+    },
+  })
+  await lifecycle.started!(context)
+  await eventually(() => swept.length >= 4)
+  app.stop.abort()
+  assert.deepEqual(swept.slice(0, 4), ['/c', '/d', '/c', '/d'])
+  assert.equal(logged[0], '[scheduler] could not sweep the sessions of /c: no such folder')
+})
 
 test('the scheduler runs in each project an automation is on in for as long as OpenAgent runs: switched on there, it starts within a look; its last one switched off, it stops, kept alive or not; as OpenAgent stops, it stops unless kept alive', async () => {
   const { app, context, lifecycle, calls } = scheduling(['/a', '/b'])
