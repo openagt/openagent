@@ -8,6 +8,7 @@ import { basename, join } from 'node:path'
 import type { GhRunner } from './gh.js'
 import { VERIFIED_MS, accountLogins, ghState, hasWorkflowScope, isAccountDir, keepVerified, loginUnderWay, runEnv, runsAccount, settleAdded, startLogin, stopLogin, verifiedToken } from './accounts.js'
 import { jobState, startJob } from './job.js'
+import { tokenOf } from './working-account.js'
 import { gitDirsOf } from './in-run.js'
 import { sessionFolder } from '@openagt/sessions/folder'
 import { sessionsHome } from '@openagt/local-data'
@@ -112,6 +113,20 @@ test(
     const taken = (words: string, ok: boolean) => ghState(root, '/r', says(words)).then(state => assert.deepEqual(state, { installed: true, accounts: [{ login: 'octo', ok }] }, words))
     for (const words of ['error connecting to api.github.com', 'gh: API rate limit exceeded for user ID 42. (HTTP 403)', 'gh: Service Unavailable (HTTP 503)']) await taken(words, true)
     for (const words of ['gh: Bad credentials (HTTP 401)', 'To get started with GitHub CLI, please run:  gh auth login']) await taken(words, false)
+  }),
+)
+
+test(
+  'a login is said to be over only when GitHub says so; out of reach, GitHub says nothing of it',
+  withDir(async root => {
+    account(root, 'octo')
+    const says = (words: string) =>
+      tokenOf('octo', join(root, 'octo'), '/r', async args => {
+        if (args[0] === 'auth') return 'tok-octo\n'
+        throw new Error(words)
+      }).then(() => '', (err: Error) => err.message)
+    assert.equal(await says('gh: Bad credentials (HTTP 401)'), "GitHub no longer takes octo's login: add octo again in OpenAgent's Settings › Accounts")
+    assert.equal(await says('error connecting to api.github.com'), "GitHub could not be asked about octo's login: error connecting to api.github.com")
   }),
 )
 

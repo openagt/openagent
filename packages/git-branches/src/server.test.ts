@@ -163,6 +163,10 @@ test('Discard puts the changed files back as the branch has them and deletes the
     assert.match(await readFile(join(at.worktree, 'index.html'), 'utf8'), /Hello, world!/)
     await assert.rejects(() => stat(join(at.worktree, 'new.txt')))
     assert.equal(git(at.worktree, 'branch', '--show-current').trim(), at.branch)
+    // An agent stopped in the middle of a commit leaves git's lock: git's reason is said, not the command and all it printed.
+    await writeFile(join(git(at.worktree, 'rev-parse', '--absolute-git-dir').trim(), 'index.lock'), '')
+    const locked = await discard(host, { agentId: 'run1' })
+    assert.match(locked.ok ? '' : locked.error, /^Could not discard the changes: fatal: Unable to create '[^']+index\.lock': File exists\.$/)
   } finally {
     await rm(at.dir, { recursive: true, force: true })
   }

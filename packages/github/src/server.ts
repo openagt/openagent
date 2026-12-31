@@ -219,7 +219,7 @@ export const openPr = act(async (host: RpcHost, { agentId, repo, draft }: { agen
   if (!read || !offered.open || read.at.branch === undefined) return { ok: false, error: offered.pr ? `This session already has PR #${offered.pr.number}.` : 'This session has no work to open a pull request for.' }
   const { cwd, branch } = { cwd: read.at.cwd, branch: read.at.branch }
   const git = await originGit(cwd, gitAccountsOf(host.plugins).git)
-  if (!git) return { ok: false, error: 'OpenAgent has no account to push this branch as: add one in Settings › Accounts.' }
+  if (!git) return { ok: false, error: 'OpenAgent can use no account to push this branch: add one in Settings › Accounts, or, if one is there, check your connection and try again.' }
   // An account that cannot write to the project pushes to its fork, made ready now (publish.ts).
   const pushed = await pushAsAccount(cwd, branch, git)
   if (!pushed.ok) return { ok: false, error: `Could not push the branch: ${pushed.error}` }
@@ -251,7 +251,7 @@ export const updatePr = act(async (host: RpcHost, { agentId, repo }: { agentId: 
   const read = await readRunPr(host.root, agentId, ended.run, repo)
   if (!read || read.at.branch === undefined) return { ok: false, error: 'This session recorded no branch to push.' }
   const git = await originGit(read.at.cwd, gitAccountsOf(host.plugins).git)
-  if (!git) return { ok: false, error: 'OpenAgent has no account to push this branch as: add one in Settings › Accounts.' }
+  if (!git) return { ok: false, error: 'OpenAgent can use no account to push this branch: add one in Settings › Accounts, or, if one is there, check your connection and try again.' }
   // Where Open PR pushed: the account's fork where it cannot write to the project.
   const pushed = await pushAsAccount(read.at.cwd, read.at.branch, git)
   forgetRequests(read.at.cwd, read.at.branch)
@@ -324,7 +324,7 @@ export const repositoryOffer = read(async (host: RpcHost): Promise<{ repository?
 export const createRepository = act(async (host: RpcHost): Promise<Pressed> => {
   if (!(await host.project())) return { ok: false, error: 'A session with no project has no repository to create.' }
   const created = await cliAnswer(['create'], host.root)
-  return created.ok ? { ok: true, said: `Created ${String((created.output as { repository?: unknown }).repository ?? 'the repository')}.` } : { ok: false, error: `Could not create the repository: ${created.error}` }
+  return created.ok ? { ok: true, said: `Created ${String((created.output as { repository?: unknown }).repository ?? 'the repository')}.` } : { ok: false, error: `${created.error.charAt(0).toUpperCase()}${created.error.slice(1)}` }
 })
 
 /**

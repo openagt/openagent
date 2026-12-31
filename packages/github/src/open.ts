@@ -117,7 +117,9 @@ export async function openRequest(cwd: string, opts: OpenOptions): Promise<OpenO
       request = url && number !== undefined ? { number, url } : await openRequestOf(cwd, branch, gh)
       if (!request) return { ok: false, reason: 'open-failed', branch, detail: 'gh printed no pull request URL' }
     } catch (err) {
-      return { ok: false, reason: 'open-failed', branch, detail: errorMessage(err) }
+      const said = errorMessage(err)
+      // GitHub's words for a branch it does not have: one never pushed, as from a checkout with uncommitted work, which is not pushed here.
+      return { ok: false, reason: 'open-failed', branch, detail: /Head ref must be a branch/i.test(said) ? 'GitHub does not have the branch: commit your work, push it with `branches push`, then open it again' : said }
     }
   }
   if (!opts.merge) return { ok: true, branch, request, existing }
