@@ -100,6 +100,21 @@ test("an update runs the agent's own update, says the version it now has, and it
   assert.deepEqual(await updates.update('claude'), { ok: false, error: 'unknown coding agent' })
 })
 
+test('an update that ends well and updates nothing says so, with its last words: installed by a package manager, it only names the command to run instead', async () => {
+  const brew: RunProgram = async (bin, args) => (args[0] === 'update' ? 'Claude is managed by Homebrew.\n\nTo update, run:\n  brew upgrade claude-code\n' : bin === 'claude' ? '2.1.300 (Claude Code)' : 'codex-cli 0.166.0')
+  const updates = agentUpdates({ agents: agents(), run: brew, latest: async pkg => NPM[pkg]! })
+  await updates.read()
+  assert.deepEqual(await updates.update('claude-code'), { ok: false, error: 'brew upgrade claude-code' })
+  // At the newest already, there is nothing to update.
+  await updates.read()
+  assert.deepEqual(await updates.update('codex'), { ok: true, version: '0.166.0' })
+})
+
+test('an update stopped for taking too long says so, not how far it got', async () => {
+  const slow: RunProgram = async (_bin, args) => (args[0] === 'update' ? Promise.reject(Object.assign(new Error('Command failed'), { killed: true, code: null, said: 'Checking for updates to latest version…' })) : '2.1.300')
+  assert.deepEqual(await agentUpdates({ agents: agents(), run: slow, latest: async pkg => NPM[pkg]! }).update('claude-code'), { ok: false, error: 'It took too long, and was stopped.' })
+})
+
 test('while an update runs, every read says so, whoever pressed it; once it ends, none does', async () => {
   let finish: (said: string) => void = () => {}
   const run: RunProgram = async (bin, args) => (args[0] === 'update' ? new Promise(resolve => (finish = resolve)) : bin === 'codex' ? 'codex-cli 0.144.4' : Promise.reject(new Error('ENOENT')))

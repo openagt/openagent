@@ -145,13 +145,18 @@ function runInstall(command: string): Promise<void> {
     }
     child.stdout.on('data', keep)
     child.stderr.on('data', keep)
-    const timer = setTimeout(() => endGroup(group!, 'SIGKILL'), INSTALL_MS)
+    let late = false
+    const timer = setTimeout(() => {
+      late = true
+      endGroup(group!, 'SIGKILL')
+    }, INSTALL_MS)
     child.once('error', err => (clearTimeout(timer), reject(err)))
     child.once('close', code => {
       clearTimeout(timer)
       if (group !== undefined) installGroups.delete(group)
       if (code === 0) resolve()
-      else reject(new Error(said.trim().split('\n').slice(-3).join('\n') || (code === null ? 'It took too long, and was stopped.' : `It ended with ${code}.`)))
+      // Stopped for taking too long, its last lines are only how far it got.
+      else reject(new Error((late ? '' : said.trim().split('\n').slice(-3).join('\n')) || (code === null ? 'It took too long, and was stopped.' : `It ended with ${code}.`)))
     })
   })
 }
