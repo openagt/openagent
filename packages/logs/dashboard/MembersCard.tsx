@@ -1,6 +1,6 @@
 import { useRef } from 'react'
 import { ChevronDown } from 'lucide-react'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger, HEADING_PRESS_CLASS, MenuTick, NO_PROJECT, PageLink, Panel, PanelGroup, PanelShape, PersonMark, Slot, TEAM_SETTINGS, Tooltip, TooltipContent, TooltipTrigger, cn, formatAge, rpcClient, useModuleHost, usePolled, useProjects, type UiCardProps } from '@openagt/ui/module'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger, HEADING_PRESS_CLASS, MenuTick, NO_PROJECT, PageLink, Panel, PanelGroup, PanelShape, PersonMark, Slot, TEAM_SETTINGS, Tooltip, TooltipContent, TooltipTrigger, formatAge, rpcClient, useModuleHost, usePolled, useProjects, type UiCardProps } from '@openagt/ui/module'
 import type { Member } from '../src/members.js'
 import { askAnywhere } from './sessions.js'
 import { TIMESPANS, useTimespan } from './timespan.js'
@@ -8,7 +8,7 @@ import { TIMESPANS, useTimespan } from './timespan.js'
 // The Overview's Members card, on a computer shared by a team (Team mode) alone: who uses how much
 // (#3380). The people in Settings › Team, and nobody else (#3180), but for whoever never signed in and
 // has no session to show (#3379), each with their share of what the sessions of all of them cost, in
-// the project shown, or everywhere: those they started in the timespan picked beside the title. A bar
+// the project shown, or everywhere: those they started in the timespan picked at the title's right. A bar
 // under the name is as long as the share: the longest is first and as wide as there is room, and none
 // has a track, which read as progress towards something. When a member started their last session is
 // under the pointer. With Team mode off, no card.
@@ -83,29 +83,28 @@ export function MembersCard({ projects }: UiCardProps) {
     <PanelGroup
       bare
       title="Members"
-      // Beside the title, not at the heading's end, whose presses show only under the pointer: a share says nothing without its timespan.
-      badge={
-        <DropdownMenu>
-          <DropdownMenuTrigger className={cn(HEADING_PRESS_CLASS, '-ml-2 font-normal')} aria-label={`Timespan: ${timespan.label}`}>
-            {timespan.label}
-            <ChevronDown className="size-3.5" aria-hidden />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="min-w-32">
-            <DropdownMenuRadioGroup value={timespan.id} onValueChange={(id: string) => pick(id)}>
-              {TIMESPANS.map(({ id, label }) => (
-                <DropdownMenuRadioItem key={id} value={id}>
-                  <span className="flex-1">{label}</span>
-                  <MenuTick on={id === timespan.id} />
-                </DropdownMenuRadioItem>
-              ))}
-            </DropdownMenuRadioGroup>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      }
       action={
-        <PageLink href={host.settingsHref(TEAM_SETTINGS)} onOpen={() => host.openSettings(TEAM_SETTINGS)}>
-          Team
-        </PageLink>
+        <>
+          <DropdownMenu>
+            <DropdownMenuTrigger className={HEADING_PRESS_CLASS} aria-label={`Timespan: ${timespan.label}`}>
+              {timespan.label}
+              <ChevronDown className="size-3.5" aria-hidden />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-32">
+              <DropdownMenuRadioGroup value={timespan.id} onValueChange={(id: string) => pick(id)}>
+                {TIMESPANS.map(({ id, label }) => (
+                  <DropdownMenuRadioItem key={id} value={id}>
+                    <span className="flex-1">{label}</span>
+                    <MenuTick on={id === timespan.id} />
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <PageLink href={host.settingsHref(TEAM_SETTINGS)} onOpen={() => host.openSettings(TEAM_SETTINGS)}>
+            Team
+          </PageLink>
+        </>
       }
     >
       <Slot of={{ state, value: members ?? [] }} shape={<PanelShape />} hold>
