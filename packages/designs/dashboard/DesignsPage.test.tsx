@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, test } from 'vitest'
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { forgetRemembered } from '@openagt/ui/module'
 import { renderWithHost } from '@openagt/ui/module/testing'
+import { Unreachable } from '../../ui/dashboard/lib/rpc.js'
 import { DesignsPage } from './DesignsPage.js'
 import { designsHost, listed } from './test-host.js'
 
@@ -35,6 +36,22 @@ describe('the Designs page', () => {
     expect(host.call).toHaveBeenCalledWith('p', 'list', {})
     fireEvent.click(card)
     expect(host.openPage).toHaveBeenCalledWith('designs', ['2026-12-11_cart'], 'p')
+  })
+
+  test('designs that cannot be read are not said to be none; with OpenAgent out of reach, the ones read stay', async () => {
+    const host = show()
+    await screen.findByText('Cart page options')
+    host.call.mockClear().mockRejectedValue(new Unreachable())
+    document.dispatchEvent(new Event('visibilitychange'))
+    await waitFor(() => expect(host.call).toHaveBeenCalledWith('p', 'list', {}))
+    await act(async () => {})
+    expect(screen.getByText('Cart page options')).toBeTruthy()
+    cleanup()
+    forgetRemembered()
+    host.call.mockResolvedValue({ ok: false, error: 'git timed out' })
+    renderWithHost(<DesignsPage projects={[{ id: 'p', name: 'shop' }]} />, host)
+    expect((await screen.findByRole('alert')).textContent).toBe('Could not read the designs of shop: git timed out')
+    expect(screen.queryByText(/No design yet/)).toBeNull()
   })
 
   test("a design whose session is gone says so on its card, never the session's id", async () => {

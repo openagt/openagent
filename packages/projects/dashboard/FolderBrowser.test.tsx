@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { fakeHost, renderWithHost } from '@openagt/ui/module/testing'
+import { Unreachable } from '../../ui/dashboard/lib/rpc.js'
 import { browseTree, HOME_REFUSED } from './folder-tree.testing.js'
 
 const browseFolder = vi.hoisted(() => vi.fn())
@@ -69,6 +70,14 @@ describe('FolderBrowser (#2818)', () => {
     expect(field().value).toBe('~/oss/v')
     expect(fireEvent.keyDown(field(), { key: 'Tab' })).toBe(false)
     expect(field().value).toBe('~/oss/vike/')
+  })
+
+  test('opened while OpenAgent cannot be reached, it reads the folder again until it can', async () => {
+    shown()
+    cleanup()
+    browseFolder.mockRejectedValueOnce(new Unreachable())
+    renderWithHost(<Browser onChoose={() => {}} />, fakeHost('@openagt/projects'))
+    expect(await screen.findByRole('option', { name: 'oss' }, { timeout: 5_000 })).toBeTruthy()
   })
 
   test('Shift with Home or End selects the path, as in any field', async () => {

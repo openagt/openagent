@@ -631,7 +631,7 @@ export function AddProjectDialog({
                   </div>
                   <div className="max-h-[min(24rem,calc(100dvh-12rem))] overflow-y-auto overscroll-contain p-1.5">
                     <Combobox.Empty className="px-2 py-1.5 text-sm text-muted-foreground empty:hidden">
-                      {typed.trim() ? 'No repo by that name. Paste its address to add it.' : hosted.some(one => one.loading || one.unreached || one.hint) ? '' : 'No repos to list. Add a GitHub account in Settings › Accounts, or paste a repo’s address.'}
+                      {typed.trim() ? (choices.where.some(one => one.loading) ? '' : 'No repo by that name. Paste its address to add it.') : hosted.some(one => one.loading || one.unreached || one.hint) ? '' : 'No repos to list. Add a GitHub account in Settings › Accounts, or paste a repo’s address.'}
                     </Combobox.Empty>
                     <Combobox.List>
                       {(group: DialogGroup) => (
@@ -663,7 +663,7 @@ export function AddProjectDialog({
                       )}
                     </Combobox.List>
                     {(view === 'github' || typed.trim()) &&
-                      hosted.map(one => (one.loading ? <p key={one.key} role="status" className="px-2 py-1.5 text-xs text-muted-foreground">{one.loadingWords}</p> : one.unreached || one.hint ? <p key={one.key} className="px-2 py-1.5 text-xs text-muted-foreground">{one.unreached ?? one.hint}</p> : null))}
+                      (view === 'github' ? hosted : choices.where).map(one => (one.loading ? <p key={one.key} role="status" className="px-2 py-1.5 text-xs text-muted-foreground">{one.loadingWords}</p> : one.unreached || one.hint ? <p key={one.key} className="px-2 py-1.5 text-xs text-muted-foreground">{one.unreached ?? one.hint}</p> : null))}
                   </div>
                   {effects && view === 'start' && !typed.trim() && (
                     <div className="min-h-0 overflow-y-auto overscroll-contain border-t border-hairline px-4 py-3">

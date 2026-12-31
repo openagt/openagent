@@ -15,6 +15,25 @@ afterEach(() => {
 const entry = (label: string): UiMenuEntry => ({ id: label, label, text: `${label} ` })
 const labels = (list: readonly UiMenuEntry[]) => list.map(({ label }) => label)
 
+test('a delete that is refused, or that does not reach OpenAgent, says why; what each module offers is known once all have answered', async () => {
+  let listed = (_: UiMenuEntry[]) => {}
+  const remove = vi.fn(async (): Promise<{ ok: true } | { ok: false; error: string }> => ({ ok: false, error: 'read-only file system' }))
+  const options: MountedOption<'composer.menu'>[] = [{ place: 'composer.menu', id: 'prompts', list: () => new Promise(resolve => (listed = resolve)), remove, package: '@x/prompts', projects: ['p1'] }]
+  const wrapper = ({ children }: { children: ReactNode }) => <ModulesContext.Provider value={mountedOf({ options: { 'composer.menu': options } })}>{children}</ModulesContext.Provider>
+  const { result } = renderHook(() => useMenuEntries('p1'), { wrapper })
+  expect(result.current.known).toBe(false)
+  await act(async () => listed([entry('My sweep')]))
+  expect(result.current.known).toBe(true)
+  const removing = () => {
+    const outcome = result.current.remove(result.current.list[0]!)
+    void Promise.resolve().then(() => Promise.resolve()).then(() => setTimeout(() => listed([entry('My sweep')])))
+    return outcome
+  }
+  await act(async () => expect(await removing()).toBe('read-only file system'))
+  remove.mockRejectedValueOnce(new Error('OpenAgent is not answering.'))
+  await act(async () => expect(await removing()).toBe('OpenAgent is not answering.'))
+})
+
 test('the box offers what every module on in its project lists; one whose read fails keeps what it listed last, and the others move on', async () => {
   const skills = vi.fn(async () => [entry('/plan')])
   const prompts = vi.fn(async () => [entry('My sweep')])

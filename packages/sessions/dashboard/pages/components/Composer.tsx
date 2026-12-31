@@ -153,7 +153,7 @@ export const Composer = forwardRef<ComposerHandle, {
   const down = useContext(DaemonDown)
   // The images and files dropped, pasted or picked into the box, kept as they come by the modules that keep them, and with its draft.
   const attachments = useBoxAttachments(draftKey)
-  // Words about what was dropped or pasted, above the box until the next drop or send.
+  // Words about what was dropped or pasted, or a saved prompt that could not be deleted, above the box until the next drop, delete or send.
   const [attachNote, setAttachNote] = useState<string | null>(null)
   // Something to send: words, or an image or a file alone.
   const hasMessage = prompt.trim() !== '' || attachments.attachments.length > 0
@@ -310,10 +310,11 @@ export const Composer = forwardRef<ComposerHandle, {
   const commandsEl = (
     <CommandsMenu
       entries={menu.list}
+      known={menu.known}
       busy={busy}
       onLoad={loadFromMenu}
       onNew={savePrompt}
-      onDelete={entry => void menu.remove(entry)}
+      onDelete={entry => void menu.remove(entry).then(refused => setAttachNote(refused === undefined ? null : `“${entry.label}” was not deleted: ${refused}`))}
       onAddFiles={takesFiles ? () => fileInput.current?.click() : undefined}
       onAddFile={addContext && files.length > 0 ? { project: projectName ?? 'this project', add: () => setTimeout(() => editorRef.current?.type('#'), 0) } : undefined}
     />

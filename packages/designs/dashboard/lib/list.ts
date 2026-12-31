@@ -1,6 +1,6 @@
 import { readAgents, type ModuleAgent } from '@openagt/sessions/parts'
 import { useEffect, useRef, useState } from 'react'
-import { runsAgain, usePolled, type ModuleHost } from '@openagt/ui/module'
+import { isUnreachable, runsAgain, usePolled, type ModuleHost } from '@openagt/ui/module'
 import type { DesignRead, DesignStatus } from '../../src/design.js'
 import type { Comment } from '../../src/thread.js'
 import { designsClient } from './client.js'
@@ -31,6 +31,8 @@ export async function projectDesigns(host: ModuleHost, project: { id: string; na
   try {
     listed = await designsClient(host).list(project.id, {})
   } catch (err) {
+    // OpenAgent did not answer: the page keeps what it showed and asks again.
+    if (isUnreachable(err)) throw err
     return { designs: [], sessions: {}, error: err instanceof Error ? err.message : String(err) }
   }
   const ids = [...new Set(listed.flatMap(design => (design.design?.session !== undefined ? [design.design.session] : [])))]
