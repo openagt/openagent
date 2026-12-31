@@ -99,7 +99,7 @@ function Members({ first, members, isOwner, onChanged }: { first: TeamPerson; me
             key={member.login}
             {...(member.person ? { person: member.person } : {})}
             login={member.login}
-            detail={[member.owner ? 'owner' : undefined, signedInWords(member)].filter(Boolean).join(' · ')}
+            detail={`${member.owner ? 'owner' : 'member'} · ${signedInWords(member)}`}
             {...(isOwner
               ? {
                   menu: (
