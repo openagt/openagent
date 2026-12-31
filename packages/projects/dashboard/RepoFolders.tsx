@@ -49,7 +49,7 @@ function Folders({ folders, onChanged }: { folders: string[]; onChanged: () => v
           heading's line of help, the three one group. */}
       <Section title="Folders searched on this computer" className="relative">
         <p className="max-w-md text-xs text-faint-foreground">Your home folder, and the folders added here or with &ldquo;Search another folder&hellip;&rdquo; in the picker.</p>
-        <Button variant="ghost" size="sm" className="max-md:-ml-2 max-md:h-11 md:absolute md:-top-0.5 md:right-0" disabled={busy} ref={opener} onClick={() => setAdding(true)}>
+        <Button variant="secondary" size="sm" className="max-md:h-11 md:absolute md:-top-0.5 md:right-0" disabled={busy} ref={opener} onClick={() => setAdding(true)}>
           <FolderPlus className="size-4" aria-hidden />
           Search another folder&hellip;
         </Button>

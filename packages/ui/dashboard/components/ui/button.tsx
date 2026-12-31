@@ -4,7 +4,8 @@ import { cn } from '../../lib/utils.js'
 import { inPlace } from '../../lib/in-place.js'
 
 // The presses (module/theme.css's scale): `default` is the primary, solid, one a view at most;
-// `secondary` a card's white under a hairline, for every other press; `ghost` a toolbar's, a row's own, an icon's;
+// `secondary` a card's white under a hairline, for every other press with words, a Cancel and a row's own too, so
+// it looks like a button before the pointer is on it (#3391); `ghost` an icon's, or one of a toolbar's or filter row's;
 // `outline` what holds a value; `destructive` solid, in a confirmation; `link` text that goes
 // somewhere. Hover raises the contrast a step, a press two, and a pressed button gives way a little
 // (to 97%, quick and easing out), unless motion is turned down.

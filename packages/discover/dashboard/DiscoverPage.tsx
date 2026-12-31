@@ -57,7 +57,7 @@ function TipCard({ tip, opened, onOpen }: { tip: Tip; opened: boolean; onOpen: S
             onOpen(tip.id)
             tip.go?.()
           })}
-          className={cn(buttonVariants({ variant: opened ? 'ghost' : 'secondary' }), 'self-start max-md:h-11', opened && '-ml-3 text-muted-foreground')}
+          className={cn(buttonVariants({ variant: 'secondary' }), 'self-start max-md:h-11', opened && 'text-muted-foreground')}
         >
           {tip.press}
         </a>

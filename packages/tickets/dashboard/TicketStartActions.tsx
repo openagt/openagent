@@ -89,9 +89,9 @@ export function TicketStartActions({
           Not queued
         </span>
       )}
-      {/* The page's one primary press; on a list's row, a ghost press among many rows. */}
+      {/* The page's one primary press; on a list's row, one of the many rows' own. */}
       <StartAgentButton
-        variant={compact ? 'ghost' : 'default'}
+        variant={compact ? 'secondary' : 'default'}
         size={compact ? 'sm' : 'default'}
         icon={<step.Icon className="size-4" aria-hidden />}
         label={step.now}

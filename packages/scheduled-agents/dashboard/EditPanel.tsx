@@ -289,7 +289,7 @@ export function EditPanel({
       </div>,
       <div className="flex justify-end gap-2">
         {/* The keyboard lands on the way out, not on the deletion. */}
-        <Button autoFocus variant="ghost" disabled={saving} onClick={back}>
+        <Button autoFocus variant="secondary" disabled={saving} onClick={back}>
           Cancel
         </Button>
         <Button variant="destructive" disabled={saving || down} onClick={() => void remove()}>
@@ -392,11 +392,11 @@ export function EditPanel({
         <div className="ml-auto flex gap-2">
           {/* Only what the tool wrote is the tool's to delete. */}
           {scheduled.editable && opened && (
-            <Button ref={removeButton} variant="ghost" disabled={saving} onClick={() => (setAsking(true), setFailed(undefined))} className="text-danger">
+            <Button ref={removeButton} variant="secondary" disabled={saving} onClick={() => (setAsking(true), setFailed(undefined))} className="text-danger">
               Remove
             </Button>
           )}
-          <Button variant="ghost" disabled={saving} onClick={onClose}>
+          <Button variant="secondary" disabled={saving} onClick={onClose}>
             Cancel
           </Button>
           <Button disabled={saving || down || problem !== undefined || !dirty} onClick={() => void save()}>

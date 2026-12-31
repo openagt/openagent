@@ -95,7 +95,7 @@ export function RemoveProjectDialog({ on: { projectId }, onDone }: { on: { proje
             <AlertDialog.Close
               ref={cancel}
               render={
-                <Button variant="ghost" disabled={busy}>
+                <Button variant="secondary" disabled={busy}>
                   Cancel
                 </Button>
               }

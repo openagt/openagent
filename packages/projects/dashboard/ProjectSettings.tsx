@@ -421,7 +421,7 @@ function ProjectIdentityForm({ project: listed }: { project: ProjectSummary }) {
                   Upload picture
                 </Button>
                 {project.logo && (
-                  <Button variant="ghost" disabled={!mayChange || pictureBusy} onClick={removePicture}>
+                  <Button variant="secondary" disabled={!mayChange || pictureBusy} onClick={removePicture}>
                     Remove picture
                   </Button>
                 )}
@@ -549,7 +549,7 @@ function AddRepo({ own, added, busy, onAdd }: { own: string | undefined; added: 
         disabled={busy}
         {...search.trigger}
         render={
-          <Button variant="ghost" size="sm" className="max-md:-ml-2 max-md:h-11">
+          <Button variant="secondary" size="sm" className="max-md:h-11">
             <Plus className="size-4" aria-hidden />
             Add repo
           </Button>

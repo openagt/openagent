@@ -433,7 +433,7 @@ function AddAccount({ agent, now, failed, suggested, field, onChanged, onClose }
         </p>
       )}
       <div className="flex justify-end">
-        <Button variant="ghost" onClick={onClose}>
+        <Button variant="secondary" onClick={onClose}>
           Cancel
         </Button>
       </div>
@@ -623,10 +623,10 @@ function AccountRow({
               <div className="flex items-center gap-x-1">
                 <p className="mr-auto text-xs text-muted-foreground">{out ? 'Signed out' : billing !== undefined ? 'Payment failed, or plan ended' : upperFirst(keptOutWords({ limitedUntil: account.limitedUntil!, refused: account.refused }, now))}</p>
                 {/* Over the press that covers the row. */}
-                <span className="relative flex shrink-0 items-center gap-1">
+                <span className="relative flex shrink-0 items-center gap-2">
                   {/* Where it has no room, and once the row is open, it is among the row's presses. */}
                   {refused && !isOpen && (
-                    <Button variant="ghost" size="sm" className="text-muted-foreground @max-[30rem]/account:hidden" disabled={busy} aria-label={`Check ${shown} again`} onClick={onCheckAgain}>
+                    <Button variant="secondary" size="sm" className="@max-[30rem]/account:hidden" disabled={busy} aria-label={`Check ${shown} again`} onClick={onCheckAgain}>
                       Check again
                     </Button>
                   )}
@@ -676,36 +676,36 @@ function AccountRow({
                 <p className="text-xs text-muted-foreground">
                   {open.asking === 'logout' ? `Logs ${agent.name} out on ${account.computer ?? 'this computer'}, your terminal too.` : agent.remove}
                 </p>
-                <div role="group" aria-label={open.asking === 'logout' ? `Log out ${shown}` : `Remove ${shown}'s account`} className="flex items-center gap-1">
+                <div role="group" aria-label={open.asking === 'logout' ? `Log out ${shown}` : `Remove ${shown}'s account`} className="flex items-center gap-2">
                   <Button size="sm" variant="destructive" disabled={busy} onClick={() => onPress(open.asking === 'logout' ? ['logout', agent.id] : ['remove', agent.id, account.name])}>
                     {open.asking === 'logout' ? 'Log out' : 'Remove'}
                   </Button>
-                  <Button ref={cancel} size="sm" variant="ghost" disabled={busy} onClick={() => onOpen({})}>
+                  <Button ref={cancel} size="sm" variant="secondary" disabled={busy} onClick={() => onOpen({})}>
                     Cancel
                   </Button>
                 </div>
               </>
             ) : (
               <>
-              <div className="-ml-2 flex flex-wrap items-center gap-1">
+              <div className="flex flex-wrap items-center gap-2">
                 {refused && (
-                  <Button variant="ghost" size="sm" disabled={busy} aria-label={`Check ${shown} again`} onClick={onCheckAgain}>
+                  <Button variant="secondary" size="sm" disabled={busy} aria-label={`Check ${shown} again`} onClick={onCheckAgain}>
                     Check again
                   </Button>
                 )}
                 {/* On a machine shared by a team, the owner lets everyone's runs use it, or stops. */}
                 {account.of !== undefined && account.mine && (
-                  <Button variant="ghost" size="sm" disabled={busy} aria-label={account.shared ? `Stop sharing ${shown}` : `Share ${shown} with the team`} onClick={() => onPress(['share', agent.id, account.name, account.shared ? 'off' : 'on'])}>
+                  <Button variant="secondary" size="sm" disabled={busy} aria-label={account.shared ? `Stop sharing ${shown}` : `Share ${shown} with the team`} onClick={() => onPress(['share', agent.id, account.name, account.shared ? 'off' : 'on'])}>
                     {account.shared ? 'Stop sharing' : 'Share with the team'}
                   </Button>
                 )}
                 {account.own && account.mine !== false && (
-                  <Button variant="ghost" size="sm" className="hover:text-danger" disabled={busy} aria-label={`Log out ${shown}`} onClick={() => onOpen({ asking: 'logout' })}>
+                  <Button variant="secondary" size="sm" className="hover:text-danger" disabled={busy} aria-label={`Log out ${shown}`} onClick={() => onOpen({ asking: 'logout' })}>
                     Log out
                   </Button>
                 )}
                 {!account.own && account.mine !== false && (
-                  <Button variant="ghost" size="sm" className="hover:text-danger" disabled={busy} aria-label={`Remove ${shown}'s account`} onClick={() => onOpen({ asking: 'remove' })}>
+                  <Button variant="secondary" size="sm" className="hover:text-danger" disabled={busy} aria-label={`Remove ${shown}'s account`} onClick={() => onOpen({ asking: 'remove' })}>
                     Remove
                   </Button>
                 )}
