@@ -3,6 +3,7 @@ name: update-tickets
 description: Bring the project's tickets up to date with its issue tracker, and queue the work of the plain quick wins among the new issues, unattended.
 disable-model-invocation: true
 schedule:
+  description: Bring the tickets up to date with the issues, and queue the quick wins among the new ones.
   every: 5m
   waits-for: when an issue is new or changed
   when: |-

@@ -43,4 +43,5 @@ test("the warning that `gh` is signed in has \"Log out\" for whoever is alone he
   assert.deepEqual(fixed(team('bob', false)), [undefined, undefined])
   const bob = { caller: team('bob', false) } as unknown as RpcComputerHost
   assert.deepEqual(await ghLogout(bob, { login: 'ann' }), { ok: false, error: 'Only @ann or @cy can log it out.' })
+  assert.deepEqual(await ghLogout(bob, { login: 'Cy' }), { ok: false, error: 'Only @Cy can log it out.' }, 'an owner is named once')
 })

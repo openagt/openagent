@@ -76,8 +76,13 @@ export function lima(args: readonly string[], { input, timeoutMs = 60_000, place
     child.stdin.on('error', () => {})
     child.stdin.end(input ?? '')
     child.on('error', reject)
-    child.on('close', (code, signal) => (code === 0 ? resolve(out) : reject(new Error(signal ? `OpenAgent stopped waiting after ${Math.round(timeoutMs / 60_000)} minutes` : lastSaid(said) || lastSaid(out) || `limactl ${args[0]} failed`))))
+    child.on('close', (code, signal) => (code === 0 ? resolve(out) : reject(new Error(signal ? `OpenAgent stopped waiting after ${minutes(timeoutMs)}` : lastSaid(said) || lastSaid(out) || `limactl ${args[0]} failed`))))
   })
+}
+
+function minutes(ms: number): string {
+  const count = Math.round(ms / 60_000)
+  return `${count} minute${count === 1 ? '' : 's'}`
 }
 
 /** The last line a program said, out of Lima's own way of saying it (`time=… level=fatal msg="…"`). */

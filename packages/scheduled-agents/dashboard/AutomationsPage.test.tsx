@@ -67,7 +67,7 @@ const disabled = (control: HTMLElement): boolean => (control as HTMLButtonElemen
 /** The radios of a dialog that pick what its runs do when they finish. */
 const publish = (panel: HTMLElement): HTMLElement => within(panel).getByRole('radiogroup', { name: 'When it finishes' })
 const PR = 'Open a pull request'
-const MERGE = 'Merge every PR'
+const MERGE = 'Merge every pull request'
 /** Pick one of the two. */
 const choose = (group: HTMLElement, label: string): void => void fireEvent.click(radio(group, label))
 /** The one picked. */
@@ -803,7 +803,7 @@ describe("the Edit panel of a skill's row", () => {
     expect(within(editor).getByText('Applies only to this project on this computer.')).toBeTruthy()
     choose(menu, MERGE)
     expect(chosen(menu)).toBe(MERGE)
-    expect(within(editor).getByText('Every day. Claude Code. Merge every PR.')).toBeTruthy()
+    expect(within(editor).getByText('Every day. Claude Code. Merge every pull request.')).toBeTruthy()
     // Nothing is saved until Save.
     expect(saves(runCommand)).toEqual([])
     fireEvent.click(within(editor).getByRole('button', { name: 'Save' }))
@@ -1376,7 +1376,7 @@ describe('the Edit panel of a row a person made', () => {
     fireEvent.change(within(many).getByLabelText('How many agents'), { target: { value: '2' } })
     expect(within(many).getByText('agents at once')).toBeTruthy()
     choose(publish(panel), MERGE)
-    expect(within(panel).getByText('When someone commented, at most every 30 minutes. Up to 2 at once. Claude Code. Merge every PR.')).toBeTruthy()
+    expect(within(panel).getByText('When someone commented, at most every 30 minutes. Up to 2 at once. Claude Code. Merge every pull request.')).toBeTruthy()
     const statusReads = call.mock.calls.filter(([, name]) => name === 'status').length
     fireEvent.click(within(panel).getByRole('button', { name: 'Save' }))
     const saved = await screen.findByText(/^A new schedule applies now\./)
@@ -2647,7 +2647,7 @@ describe('a row with each', () => {
     await screen.findByRole('region', { name: 'gemstack' })
     expect(within(row('/reply')).getByText('When a maintainer wrote /agent')).toBeTruthy()
     const said = await inForce('/reply', panel => expect(showing(within(part(panel, 'What it runs on')).getByLabelText('Model'))).not.toMatch(/^As the skill says/))
-    expect(said).toContain('Claude Code, Haiku 5.5. Merge every PR.')
+    expect(said).toContain('Claude Code, Haiku 5.5. Merge every pull request.')
   })
 
   test('a run the last look could not continue, its coding agent not ready, holds back that run alone: the row still runs now, beside a run it continued', async () => {

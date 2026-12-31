@@ -490,7 +490,7 @@ describe("a design's comments", () => {
     const stopRun = vi.fn(async () => ({ ok: true as const }))
     const host = designsHost(answer, [{ id: 'run-1', status: 'running', startedAt: '2026-12-11T10:00:00.000Z', title: 'Cart page design' }], { stopRun })
     renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, host)
-    const pill = await screen.findByRole('status', { name: 'Cart page design is working on a request' })
+    const pill = await screen.findByRole('status', { name: '“Cart page design” is working on a request' })
     expect(pill.textContent).toBe('Thinking…')
     const thread = await openThread(/And the total bolder/)
     const row = thread.querySelector<HTMLElement>('[data-working]')!
@@ -518,7 +518,7 @@ describe("a design's comments", () => {
     const agents = vi.fn(async () => [{ id: 'run-1', status, startedAt: '2026-12-11T10:00:00.000Z', title: 'Cart page design' }])
     const stopRun = vi.fn(async () => (status === 'running' ? { ok: true as const } : { ok: false as const, error: 'Nothing to stop.' }))
     renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, designsHost(answer, agents, { stopRun }))
-    const pill = await screen.findByRole('status', { name: 'Cart page design is working on a request' })
+    const pill = await screen.findByRole('status', { name: '“Cart page design” is working on a request' })
     expect(pill.textContent).toBe('Thinking…')
     // Nothing to stop yet: Stop waits for the session, and says nothing of it.
     fireEvent.click(within(pill).getByRole('button', { name: 'Stop' }))
@@ -582,7 +582,7 @@ describe("a design's comments", () => {
     const since = Date.now()
     const agents = vi.fn(async () => (Date.now() - since < 1_000 ? [] : [{ id: 'run-1', status: 'running' as const, startedAt: '2026-12-11T10:00:00.000Z', title: 'Cart page design' }]))
     renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, designsHost(answer, agents))
-    expect(await screen.findByRole('status', { name: 'Cart page design is working on a request' }, { timeout: 3_500 })).toBeTruthy()
+    expect(await screen.findByRole('status', { name: '“Cart page design” is working on a request' }, { timeout: 3_500 })).toBeTruthy()
   })
 
   test('an ask whose session is gone starts a new session with it, and the comment says it went there', async () => {

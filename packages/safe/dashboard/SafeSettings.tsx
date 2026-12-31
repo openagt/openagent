@@ -141,6 +141,8 @@ function VmRow({ vm, reload }: { vm: VmRead | null; reload: () => Promise<void> 
     if (!done.ok) setFailed(done.error)
     await reload()
   }
+  // A failed set-up says why in its dialog.
+  const error = failed ?? (vm?.failed && vm.failed.what !== 'set up' ? `Could not ${vm.failed.what} the VM: ${vm.failed.words}` : undefined)
   const has = vm !== null && vm.vm !== 'none'
   const doing = vm?.doing
   const on = vm?.vm === 'on'
@@ -174,9 +176,9 @@ function VmRow({ vm, reload }: { vm: VmRead | null; reload: () => Promise<void> 
               </Button>
             </div>
           )}
-          {(failed ?? (vm?.failed && vm.failed.what !== 'set up' ? vm.failed.words : undefined)) !== undefined && (
+          {error !== undefined && (
             <p role="alert" className="mt-2 text-xs text-danger">
-              {failed ?? vm?.failed?.words}
+              {error}
             </p>
           )}
           {vm && (

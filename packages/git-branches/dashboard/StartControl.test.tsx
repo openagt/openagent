@@ -242,6 +242,11 @@ describe("a session's start", () => {
 })
 
 describe('Branches, with repos copied into the session', () => {
+  test("in the project's own folder, one copied repo is one repo", async () => {
+    renderWithHost(<StartControl in="launcher" projectId="p1" options={{ 'git-branches': { repos: [{ name: 'notes', from: '/home/me/notes' }] } }} onChange={() => {}} busy={false} say={() => {}} worksIn="folder" />, host)
+    expect((await screen.findByRole('button', { name: 'Branches each repo starts from' })).textContent).toBe('1 repo')
+  })
+
   test("a row per repo, the project's first, each with the branch it starts from; a copy's pick goes with the Start, and its main branch picked again drops it", async () => {
     const onChange = vi.fn()
     const options: RunOptions = { publish: 'commit', 'git-branches': { repos: [{ name: 'notes', from: '/home/me/notes' }] } }

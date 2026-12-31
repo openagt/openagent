@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { CircleAlert, TriangleAlert } from 'lucide-react'
 import type { RunOptions } from '../../../src/run-options.js'
-import { Button, cn, InlineMarkdown, useIsMobile, useLoaded, usePreferences, type ProjectSummary } from '@openagt/ui/module'
+import { Button, capitalized, cn, InlineMarkdown, useIsMobile, useLoaded, usePreferences, type ProjectSummary } from '@openagt/ui/module'
 import { attentionKey, keepDraft, keepDraftAttachments, RunSetupSteps, SESSIONS_ID, shortcut, stashPendingDraft, useAttention, type Attention, type StartPicks } from '@openagt/ui/module/sessions'
 import { AutoMenu, autoPickIn, autoSaid, levelsWithFolder, useAutoLevels } from '@openagt/sessions/parts'
 import type { PublishPick } from '../../../src/in-dashboard/publish-levels.js'
@@ -231,7 +231,8 @@ export function StartAgentForm({
         notes={
           <>
             {/* A start that hit what the check says says nothing the boxes below do not. */}
-            {error && !readiness?.problems.length && <Refusal {...said(error)} />}
+            {/* A reason may be worded to go on after "could not start:". */}
+            {error && !readiness?.problems.length && <Refusal {...said(capitalized(error))} />}
             {/* What the check says its agent's own fix is for, a module's item about the run says, with its press. */}
             {readiness?.problems
               .filter(problem => !(problem === readiness.fix?.problem && runItems > 0) && !answered.has(problem))

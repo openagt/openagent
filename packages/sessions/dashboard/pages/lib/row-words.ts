@@ -81,9 +81,9 @@ function driverWords(event: DriverEvent): RowWords | undefined {
       // The reading is a row only when the quota is tight (EventList drops the rest), and the
       // time it comes back is said on the reader's own clock, not in the machine's spelling.
       const window = limitWindowWords(event.limit.window)
-      const resets = `resets ${formatResetMoment(event.limit.resetsAt)}`
-      if (event.limit.status === 'rejected') return { said: `The ${window} usage limit was reached`, thing: resets }
-      if (event.limit.status === 'allowed_warning') return { said: `The ${window} usage limit is almost reached`, thing: resets }
+      const resets = formatResetMoment(event.limit.resetsAt)
+      if (event.limit.status === 'rejected') return { said: `The ${window} usage limit was reached. It resets`, thing: resets }
+      if (event.limit.status === 'allowed_warning') return { said: `The ${window} usage limit is almost reached. It resets`, thing: resets }
       return undefined
     }
     default:

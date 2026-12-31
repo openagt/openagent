@@ -12,7 +12,7 @@ import type { DriverEffort } from '@openagt/agent-driver/browser'
 /** How a row's runs may end, as a person picks it, in the order offered, with its label: the default first. */
 export const PUBLISH_LABELS: Readonly<Record<PublishPick, string>> = {
   pr: 'Open a pull request',
-  merge: 'Merge every PR',
+  merge: 'Merge every pull request',
 }
 
 /** What each choice means, under its label. */

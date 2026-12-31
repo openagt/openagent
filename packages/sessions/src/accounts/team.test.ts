@@ -102,8 +102,8 @@ test('the command, run for a person, lists theirs and changes only theirs', () =
     const listed = JSON.parse((await run(['list'], SULEIMAN)).out[0]!) as { claude: { name: string }[] }
     assert.deepEqual(listed.claude.map(a => a.name), ['Suleiman'])
     const refused = await run(['remove', 'claude', 'Dani 2'], SULEIMAN)
-    assert.deepEqual([refused.code, refused.err], [1, ['That claude account is someone else’s: only they can change it.']])
-    assert.equal((await run(['logout', 'claude'], SULEIMAN)).err[0], "That claude account is @nitedani's: only they can change it.")
+    assert.deepEqual([refused.code, refused.err], [1, ['That Claude account is someone else’s: only they can change it.']])
+    assert.equal((await run(['logout', 'claude'], SULEIMAN)).err[0], "That Claude account is @nitedani's: only they can change it.")
     const shared = await run(['share', 'claude', 'Suleiman', 'on'], SULEIMAN)
     assert.equal(shared.code, 0)
     assert.equal(readAccounts(accountsPath('claude', env)).find(a => a.name === 'Suleiman')?.shared, true)

@@ -47,7 +47,7 @@ function ProjectSkills({ project: { id, name } }: { project: UiProject }) {
     </a>
   )
   return (
-    <SettingsSection description={<>The installed skills {label}’s agents get. Each follows {installed} until you switch it here. An agent profile or a session can override it.</>}>
+    <SettingsSection description={<>The installed skills that {label}’s agents get. Each follows {installed} until you switch it here. An agent profile or a session can override it.</>}>
       <Slot of={read} shape={<SettingsRowShapes />}>
         {shown =>
           shown &&

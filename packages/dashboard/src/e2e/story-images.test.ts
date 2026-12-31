@@ -85,7 +85,7 @@ test('a screenshot goes with the start and with a message to the ended run, and 
     // A screenshot is kept up to the size the agent takes (#2439 let none past 16 KB through), and one past it is refused in the store's words.
     const sized = (bytes: number) => Buffer.concat([Buffer.from(PNG, 'base64'), Buffer.alloc(bytes - Buffer.from(PNG, 'base64').length)]).toString('base64')
     assert.ok((await keep('image/png', sized(IMAGE_MAX_BYTES))).ok, 'an image as large as the agent takes is kept')
-    assert.deepEqual(await keep('image/png', sized(IMAGE_MAX_BYTES + 1)), { ok: false, error: 'The image is larger than 3.75 MB, the most an agent can read' })
+    assert.deepEqual(await keep('image/png', sized(IMAGE_MAX_BYTES + 1)), { ok: false, error: 'The image is over 3.75 MB, the most an agent can read' })
   } finally {
     await world.close()
   }

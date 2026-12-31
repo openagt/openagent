@@ -184,7 +184,7 @@ describe('ProjectList, the left column of the box\'s menu', () => {
     renderPicker({ where: [GITHUB([], { unreached: 'GitHub could not be reached: its repos are not listed.' }), broken] })
     await openMenu(trigger())
     expect(await screen.findByText('GitHub could not be reached: its repos are not listed.')).toBeTruthy()
-    expect(screen.getByText('Could not load some repos (On GitLab).')).toBeTruthy()
+    expect(screen.getByText('On GitLab: could not load some repos.')).toBeTruthy()
     expect(screen.getByRole('option', { name: /vike/ })).toBeTruthy()
   })
 

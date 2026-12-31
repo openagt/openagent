@@ -346,7 +346,9 @@ export const Composer = forwardRef<ComposerHandle, {
               variant={later === swapped ? 'default' : 'ghost'}
               size="icon-sm"
               onClick={later ? () => submit(undefined, true) : submit}
-              disabled={held || !hasMessage}
+              disabled={busy || !hasMessage}
+              // Held by something else, it only refuses the press: a disabled one takes no pointer, and its hover would never say what holds it.
+              aria-disabled={held || undefined}
               aria-hidden={!hasMessage}
               tabIndex={hasMessage ? undefined : -1}
               aria-label={later ? queueLabel : submitLabel}
@@ -357,7 +359,7 @@ export const Composer = forwardRef<ComposerHandle, {
                 IN_BOX,
                 hasMessage
                   ? // Full while it spins; faded while something else holds it (another press sending, OpenAgent not answering).
-                    cn('ml-0 scale-100 opacity-100', spins ? 'disabled:opacity-100' : 'disabled:opacity-40')
+                    cn('ml-0 scale-100 opacity-100', spins ? 'disabled:opacity-100' : 'disabled:opacity-40 aria-disabled:opacity-40')
                   // The hidden press takes no room: its own width (1.75rem) back.
                   : 'pointer-events-none -ml-7 scale-50 opacity-0 disabled:opacity-0',
               )}

@@ -240,7 +240,7 @@ export const setAside = act(async (host: RpcHost, { agentId, repo }: { agentId: 
   const kept = ended.run?.facts?.['git-branches']?.setAside ?? []
   try {
     if (!kept.includes(tip)) await projectSessions(host).record(agentId, { 'git-branches': { setAside: [...kept, tip] } })
-    return noted(host, agentId, repo !== undefined ? `${repo}'s work discarded, its branch kept` : 'Work discarded, its branch kept', { ok: true, said: 'Discarded: removed from Waiting on human. The branch and its commits are kept.' })
+    return noted(host, agentId, repo !== undefined ? `${repo}'s work discarded, its branch kept` : 'Work discarded, its branch kept', { ok: true, said: 'Discarded. The branch is kept.' })
   } catch (err) {
     return { ok: false, error: `Could not discard it: ${errorMessage(err)}` }
   }

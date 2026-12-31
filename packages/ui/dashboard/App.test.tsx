@@ -974,7 +974,7 @@ describe('module cards on the Overview (#1818)', () => {
     const before = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
     expect(before(queue, tickets)).toBe(true)
     expect(before(tickets, audit)).toBe(true)
-    expect((await screen.findByRole('alert')).textContent).toBe('The boom card failed: kaboom')
+    expect((await screen.findByRole('alert')).textContent).toBe('Boom card failed: kaboom')
   })
 
   test('a card may start a run without landing on it; by default the dashboard lands on the run', async () => {

@@ -11,8 +11,8 @@ import type { Attachment } from './draft.js'
 /** The report-bug plugin's server part, as the page calls it. */
 export type Server = ComputerRpcClient<typeof import('../src/server.js')>
 
-/** How a post ended: never still under way. */
-export type Ended = Exclude<Outcome, { state: 'posting' | 'unknown' }>
+/** How a post ended: never still under way. A failed one may be `unsure`: nobody knows whether the issue was made. */
+export type Ended = Exclude<Outcome, { state: 'posting' | 'unknown' }> & { unsure?: true }
 
 /** How often the page asks how the post goes, and for how long: `gh` is given five minutes. */
 const ASK_EVERY_MS = 1000
@@ -54,5 +54,5 @@ export async function submit(server: Server, report: Omit<Report, 'post' | 'alts
   }
   if (outcome?.state === 'posted' || outcome?.state === 'failed') return outcome
   if (outcome?.state === 'unknown' && !accepted) return { state: 'failed', error: 'Could not reach OpenAgent: nothing was posted.' }
-  return { state: 'failed', error: `The report may have been posted all the same: check the issues of ${REPOSITORY} before you post it again.` }
+  return { state: 'failed', unsure: true, error: `The report may have been posted: check the issues of ${REPOSITORY} before you post it again.` }
 }

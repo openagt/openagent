@@ -41,7 +41,7 @@ export function UpdateRowStatus() {
   const stands = updating ? words : count > 0 ? `${count} ${count === 1 ? 'update' : 'updates'} out` : upToDate ? 'up to date' : undefined
   const said = [version, stands].filter(each => each !== undefined)
   if (said.length === 0) return null
-  const title = notice.updating ? `${words}: sessions keep working meanwhile` : (words ?? (upToDate ? 'Everything is up to date' : undefined))
+  const title = notice.updating ? [`${openAgentWords(notice)}: sessions keep working meanwhile`, ...notice.others.map(other => other.words)].join('. ') : (words ?? (upToDate ? 'Everything is up to date' : undefined))
   return (
     <span className="ml-auto flex min-w-0 items-center gap-2" title={title}>
       {version !== undefined && (

@@ -204,7 +204,7 @@ export function useWhere(open: boolean, again: number, known: ReadonlySet<string
           const answer = await option.repos(host)
           return { key, label: option.label, loadingWords, repos: answer.repos, loading: answer.loading === true, ...(answer.unreached !== undefined ? { unreached: answer.unreached } : {}), ...(answer.hint !== undefined ? { hint: answer.hint } : {}) }
         } catch {
-          return { key, label: option.label, loadingWords, repos: [], loading: false, unreached: `Could not load some repos (${option.label}).` }
+          return { key, label: option.label, loadingWords, repos: [], loading: false, unreached: `${option.label}: could not load some repos.` }
         }
       }),
     ).then(answers => live && setRead(answers))
@@ -595,7 +595,7 @@ export function AddProjectDialog({
               {view === 'new' ? (
                 <form onSubmit={event => void make(event)} className="flex flex-col gap-3 p-4">
                   <label htmlFor="new-project-name" className="text-sm text-muted-foreground">
-                    Project name. OpenAgent creates an empty repo in <span className="font-mono text-xs">~/projects/{name.trim() || 'name'}</span>.
+                    Project name. OpenAgent makes an empty repo in <span className="font-mono text-xs">~/projects/{name.trim() || 'name'}</span>.
                   </label>
                   <Input id="new-project-name" ref={inputRef} value={name} onChange={event => setName(event.target.value)} placeholder="my-app" spellCheck={false} autoCapitalize="none" autoCorrect="off" disabled={making.busy} />
                   {making.error && <p role="alert" className="text-sm text-danger"><Linked text={making.error} /></p>}

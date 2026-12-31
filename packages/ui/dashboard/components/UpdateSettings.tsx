@@ -144,8 +144,8 @@ export function UpdateSettings() {
           description={
             ownersOnly ??
             (checkout
-              ? `Installs each new commit of ${branch}, then restarts OpenAgent. Sessions keep working meanwhile.`
-              : 'Installs each new release, then restarts OpenAgent. Sessions keep working meanwhile.')
+              ? `Installs new commits of ${branch}, then restarts OpenAgent. Sessions keep working.`
+              : 'Installs new releases, then restarts OpenAgent. Sessions keep working.')
           }
           checked={auto}
           disabled={!owner || busy}

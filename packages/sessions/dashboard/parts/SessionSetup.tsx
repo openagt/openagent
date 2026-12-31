@@ -230,7 +230,7 @@ export function SetupSaid({ icon, label, value, tip }: { icon: ReactNode; label:
           {value}
           <span className="sr-only">{`. ${tip}`}</span>
         </TooltipTrigger>
-        <TooltipContent>{tip}</TooltipContent>
+        <TooltipContent className="max-w-[22rem]">{tip}</TooltipContent>
       </Tooltip>
     </SetupRow>
   )

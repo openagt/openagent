@@ -58,8 +58,8 @@ describe('the chat says a row in its own words', () => {
   test("the quota reads in words, and comes back on the reader's own clock", () => {
     const at = Date.UTC(2026, 9, 16, 18, 30)
     const quota = (status: string): RunEvent => ({ kind: 'driver', event: { type: 'rate-limit', limit: { status, window: 'five_hour', resetsAt: at } } }) as RunEvent
-    expect(rowWords(quota('rejected'))).toEqual({ said: 'The five-hour usage limit was reached', thing: `resets ${formatResetMoment(at)}` })
-    expect(rowWords(quota('allowed_warning'))?.said).toBe('The five-hour usage limit is almost reached')
+    expect(rowWords(quota('rejected'))).toEqual({ said: 'The five-hour usage limit was reached. It resets', thing: formatResetMoment(at) })
+    expect(rowWords(quota('allowed_warning'))?.said).toBe('The five-hour usage limit is almost reached. It resets')
     // A quota that is fine is no row, as it is no line in the terminal either.
     expect(rowWords(quota('allowed'))).toBeUndefined()
   })

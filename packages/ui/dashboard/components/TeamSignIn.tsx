@@ -92,7 +92,7 @@ export function SignInSteps({
         {NO_ACCESS}
         <p className="flex items-center gap-2 text-xs text-muted-foreground">
           <Loader2 className="size-3.5 animate-spin" aria-hidden />
-          {retrying ? 'Could not get GitHub’s answer. Trying again…' : 'Waiting for your approval on GitHub. This page then continues by itself.'}
+          {retrying ? 'Could not get GitHub’s answer. Trying again…' : 'Waiting for your approval on GitHub. This page then continues.'}
         </p>
         <Button variant="secondary" size="sm" onClick={() => (cancel(), onCancel?.())}>
           Cancel

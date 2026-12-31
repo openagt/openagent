@@ -10,7 +10,7 @@ schedule:
   check-every: 15s
   signal: github-auto-reply signal
   description: Answer new issues and maintainers' comments on GitHub, and keep agents' pull requests free of failing checks and conflicts.
-  waits-for: when a maintainer opens an issue or writes to an agent on GitHub, or an agent's pull request has a failing check or a conflict, or is merged
+  waits-for: when a maintainer opens an issue or writes to an agent, or an agent's pull request fails a check, conflicts or merges
   finishes: Depends on the session it answers.
 ---
 

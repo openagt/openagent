@@ -37,7 +37,7 @@ import {
 import { SetupLoading, SetupRow, SetupSaid, usePickClass, type UiComposerControlProps } from '@openagt/sessions/parts'
 import type { StartFrom } from '../src/start-from.js'
 import { server, type StartPlaces } from './calls.js'
-import { reposIn, withRepos } from './ReposControl.js'
+import { counted, reposIn, withRepos } from './ReposControl.js'
 import { folderName } from '../src/repo-names.js'
 
 // The branch a run starts from, a row of the box's menu (`composer.control` at `context`), after
@@ -104,7 +104,7 @@ function BranchesMenu({ projectId, inFolder, own, repos, onRepos, busy }: { proj
     <SetupRow icon={<GitBranch aria-hidden />} label="Branches">
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <Tooltip>
-        <TooltipTrigger render={<DropdownMenuTrigger disabled={busy} aria-label="Branches each repo starts from" className={MENU_TRIGGER_OPEN_CLASS} render={<BranchButton label={`${repos.length + (places ? 1 : 0)} repos`} />} />} />
+        <TooltipTrigger render={<DropdownMenuTrigger disabled={busy} aria-label="Branches each repo starts from" className={MENU_TRIGGER_OPEN_CLASS} render={<BranchButton label={counted(repos.length + (places ? 1 : 0))} />} />} />
         <TooltipContent>{said}</TooltipContent>
       </Tooltip>
       <DropdownMenuContent align="start" className="w-[20rem] max-w-[var(--available-width)]">

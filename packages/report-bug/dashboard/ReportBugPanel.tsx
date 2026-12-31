@@ -215,7 +215,8 @@ export function ReportBugPanel({
             )}
             {failure !== undefined && (
               <p role="alert" className="text-xs text-danger [overflow-wrap:anywhere]">
-                Posting failed. <Linked text={failure.error} />
+                {!failure.unsure && 'Posting failed. '}
+                <Linked text={failure.error} />
                 {failure.cannot === 'gh-too-old' && (
                   <>
                     {' '}

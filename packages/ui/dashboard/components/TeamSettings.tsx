@@ -72,7 +72,7 @@ export function TeamSettings() {
       />
       <Members first={first} members={team.members ?? []} isOwner={isOwner} onChanged={reload} />
       {isOwner && <AddTeammate onAdded={reload} />}
-      {isFirst && <p className="text-xs text-faint-foreground">If you get locked out, delete ~/.openagent-team.json on this computer. This turns Team mode off and removes everyone you added.</p>}
+      {isFirst && <p className="text-xs text-faint-foreground">If you get locked out, delete ~/.openagent-team.json on this computer. This turns Team mode off and removes everyone.</p>}
     </SettingsSection>
   )
 }

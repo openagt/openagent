@@ -69,7 +69,7 @@ export function withLogouts(items: Warning[], caller: TeamCaller | undefined): W
 /** Log the person's `gh` out of `login`: its warning goes at once. */
 export const ghLogout = act(async (host: RpcComputerHost, { login }: { login: string }): Promise<Pressed> => {
   if (typeof login !== 'string') return { ok: false, error: 'No login was given.' }
-  if (!mayLogOut(host.caller, login)) return { ok: false, error: `Only @${login} or ${anyOwner(host.caller?.owners ?? [])} can log it out.` }
+  if (!mayLogOut(host.caller, login)) return { ok: false, error: `Only ${anyOwner([login, ...(host.caller?.owners ?? []).filter(owner => !sameLogin(owner, login))])} can log it out.` }
   try {
     await logOutOfGh(login)
   } catch (err) {

@@ -21,7 +21,8 @@ export function askedSession(design: Pick<Design, 'session'> | undefined, commen
 /** What sending an ask does to its session, by how it stands: none known, or gone, starts one. */
 export function reachWords(agent: Pick<ModuleAgent, 'status' | 'title' | 'name' | 'ask'> | undefined | null): Reach {
   if (!agent) return { name: 'a new session', words: 'It starts when you send this.' }
-  const name = sessionName(agent)
+  // Quoted: a session is often named by what it was asked, which would read on as part of the sentence.
+  const name = `the session “${sessionName(agent)}”`
   if (agent.status === 'running') return { name, words: 'This session is working, and reads this at its next step.' }
   if (agent.status === 'waiting') return { name, words: 'This session is waiting for an answer, and gets this instead.' }
   return { name, words: 'This session is not running: sending this resumes it.' }
@@ -40,6 +41,9 @@ export interface AskWork {
 
 /** What the agent at work is called while its session is not known yet (a new one starting). */
 export const AN_AGENT = 'The agent'
+
+/** The agent at work as a sentence names it: its session's name in quotes, once it is known. */
+export const workerNamed = (name: string): string => (name === AN_AGENT ? AN_AGENT : `“${name}”`)
 
 /**
  * How long a fresh ask is on its way: its session not seen at work in that time, nobody is at work

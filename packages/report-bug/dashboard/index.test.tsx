@@ -301,6 +301,17 @@ test('a report that was posted is not there when the panel opens again: a new on
   expect(within(panel()).getByRole<HTMLInputElement>('textbox', { name: 'Title' }).value).toBe('')
 })
 
+test('a Post nobody knows the end of is not called failed: the issue may be there', async () => {
+  outcome = { state: 'unknown' }
+  mount()
+  fireEvent.click(press())
+  write('The Designs tab is empty', 'It says no design.')
+  await waitFor(() => expect(postButton().disabled).toBe(false))
+  fireEvent.click(postButton())
+  expect((await within(panel()).findByRole('alert')).textContent).toBe('The report may have been posted: check the issues of openagt/openagent before you post it again.')
+  outcome = POSTED
+})
+
 test('a Post that made no issue says why, and the draft stays to be posted again', async () => {
   outcome = { state: 'failed', error: 'HTTP 403: Resource not accessible by personal access token' }
   mount()

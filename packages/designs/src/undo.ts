@@ -113,7 +113,7 @@ export async function carry(data: string, folder: string, fromDir: string, toDir
     if (will === undefined || was === will) continue
     const html = await readDesignFile(data, folder, board.file)
     const next = html === undefined || was === undefined ? will : carryHtml(was, will, html)
-    if (next === undefined) throw new DesignError(`The same part of ${board.title} was changed later: undo that change first.`)
+    if (next === undefined) throw new DesignError(`The same part of “${board.title}” was changed later: undo that change first.`)
     if (next !== html) writes.push([board.file, next])
   }
   const { status: _status, picked: _picked, pr: _pr, options: _options, ...rest } = present

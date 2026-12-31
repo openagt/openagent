@@ -170,8 +170,8 @@ export function reposSaid(names: readonly string[]): string {
   return names.length === 0 ? "Repos to copy into the session's folder" : `Copied into the session's folder: ${names.join(', ')}`
 }
 
-/** How many repos, in words: what the button's name says after it. */
-const counted = (count: number): string => `${count} repo${count === 1 ? '' : 's'}`
+/** How many repos, in words. */
+export const counted = (count: number): string => `${count} repo${count === 1 ? '' : 's'}`
 
 // The row's list, one on both pages: the repos the session works with (Rom's "repos are
 // just context"), as Claude Code on the web's repo picker (his pick D, 11-26). The picked ones are
@@ -319,7 +319,7 @@ export function ReposMenu({
                       </MenuMark>
                     </div>
                   )}
-                  <Combobox.Empty className="px-2 py-1.5 text-xs text-muted-foreground empty:hidden">{repos === null ? '' : 'No repo by that name.'}</Combobox.Empty>
+                  <Combobox.Empty className="px-2 py-1.5 text-xs text-muted-foreground empty:hidden">{typed.trim() === '' || repos === null || repos.loading ? '' : 'No repo by that name.'}</Combobox.Empty>
                   <Combobox.List>
                     {(group: Group) => (
                       <Combobox.Group key={group.value} items={group.items}>

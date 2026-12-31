@@ -341,7 +341,7 @@ test("an answer is undone alone: its change is taken out of the boards, a later 
     assert.deepEqual(await boards(), ['a.html', 'b.html'])
     assert.deepEqual([(await design(host, { folder }))?.design?.status, (await design(host, { folder }))?.design?.picked], ['picked', 'b.html'])
     await writeFile(at('a.html'), page('By hand', 'green'))
-    assert.deepEqual(await undo(host, { folder, id: second, reply: 0, undone: false }), { ok: false, error: 'The same part of A was changed later: undo that change first.' })
+    assert.deepEqual(await undo(host, { folder, id: second, reply: 0, undone: false }), { ok: false, error: 'The same part of “A” was changed later: undo that change first.' })
     assert.equal(await readFile(at('a.html'), 'utf8'), page('By hand', 'green'))
     await writeFile(at('a.html'), page('Pay', 'green'))
 

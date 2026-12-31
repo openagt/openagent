@@ -181,8 +181,8 @@ function InstalledRow({ skill, differs, own, again }: { skill: ListedSkill; diff
     ...(own.length > 0 ? [{ fact: `${inWords(own)} ${own.length === 1 ? 'uses its own copy' : 'use their own copies'}`, className: 'whitespace-normal' }] : []),
     // Said in words only where no check says it: for a tag, or where GitHub does not say where the commit stands.
     ...(upToDate !== undefined && !standing?.newest ? [`Already up to date with ${upToDate}`] : []),
-    ...(updating.error ? [{ fact: updating.error, className: 'text-danger' }] : []),
-    ...(switching.error ? [{ fact: switching.error, className: 'text-danger' }] : []),
+    ...(updating.error ? [{ fact: updating.error, className: 'whitespace-normal text-danger' }] : []),
+    ...(switching.error ? [{ fact: switching.error, className: 'whitespace-normal text-danger' }] : []),
   ]
   return (
     <SettingsItem

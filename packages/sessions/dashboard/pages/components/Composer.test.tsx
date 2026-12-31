@@ -296,7 +296,7 @@ describe('Composer (#721)', () => {
       </DaemonDown.Provider>,
     )
     fireEvent.change(screen.getByLabelText('prompt'), { target: { value: 'ship it' } })
-    expect(screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(true)
+    expect(sendHeld()).toBe(true)
     fireEvent.click(screen.getByText('editor-submit'))
     expect(onSubmit).not.toHaveBeenCalled()
     expect(editorText()).toBe('ship it')
@@ -311,7 +311,7 @@ describe('Composer (#721)', () => {
       </DaemonDown.Provider>,
     )
     fireEvent.change(screen.getByLabelText('prompt'), { target: { value: 'ship it' } })
-    expect(screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(false)
+    expect(sendHeld()).toBe(false)
     fireEvent.click(screen.getByText('editor-submit'))
     expect(onSubmit).toHaveBeenCalledWith('ship it', { later: false, attachments: [] })
   })
@@ -590,6 +590,9 @@ describe('Composer (#721)', () => {
 
 })
 
+/** Whether the send refuses its press. */
+const sendHeld = (): boolean => screen.getByRole('button', { name: 'Send' }).getAttribute('aria-disabled') === 'true'
+
 // The bordered box: the nearest element around the editor that draws the border.
 const box = (): HTMLElement => {
   let el: HTMLElement = screen.getByLabelText('prompt')
@@ -748,7 +751,7 @@ describe('images', () => {
     expect(row.querySelector('img')!.className).toContain('object-contain')
     await waitFor(() => expect(sendImage).toHaveBeenCalledWith('image/png', PNG))
     fireEvent.change(screen.getByLabelText('prompt'), { target: { value: 'What word is in it?' } })
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(false))
+    await waitFor(() => expect(sendHeld()).toBe(false))
     fireEvent.click(screen.getByRole('button', { name: 'Send' }))
     expect(onSubmit).toHaveBeenCalledWith('What word is in it?', { later: false, attachments: [kept(1)] })
   })
@@ -759,7 +762,7 @@ describe('images', () => {
     expect(screen.queryByRole('button', { name: 'Send' })).toBeNull()
     paste([image()])
     expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull()
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(false))
+    await waitFor(() => expect(sendHeld()).toBe(false))
     fireEvent.click(screen.getByRole('button', { name: 'Send' }))
     expect(onSubmit).toHaveBeenCalledWith('', { later: false, attachments: [kept(1)] })
     // The first send settles before the next press counts.
@@ -779,12 +782,17 @@ describe('images', () => {
     paste([image()])
     await waitFor(() => expect(sendImage).toHaveBeenCalledTimes(1))
     expect(screen.getByRole('status', { name: 'Uploading the image' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(true)
+    expect(sendHeld()).toBe(true)
+    // Its hover says what it waits for, which a disabled press, taking no pointer, never would.
+    expect((screen.getByRole('button', { name: 'Send' }) as HTMLButtonElement).disabled).toBe(false)
+    expect((await hoverTooltip(screen.getByRole('button', { name: 'Send' }))).textContent).toBe('The images are still uploading')
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    expect(onSubmit).not.toHaveBeenCalled()
     await act(async () => answer({ ok: true, name: kept(2) }))
-    expect(screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(false)
+    expect(sendHeld()).toBe(false)
     drop([image('big.png')])
     expect(await screen.findByRole('img', { name: 'Image 2: The image is larger than the agent takes' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(true)
+    expect(sendHeld()).toBe(true)
     fireEvent.click(screen.getByRole('button', { name: 'Remove image 2' }))
     fireEvent.click(screen.getByRole('button', { name: 'Send' }))
     expect(onSubmit).toHaveBeenCalledWith('Look', { later: false, attachments: [kept(2)] })
@@ -883,7 +891,7 @@ describe('files', () => {
     // Kept, it downloads from the store.
     expect((await screen.findByRole('link', { name: 'Download spec.pdf' })).getAttribute('href')).toBe(`/_files/${keptFile('spec.pdf')}`)
     fireEvent.change(screen.getByLabelText('prompt'), { target: { value: 'Read these' } })
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(false))
+    await waitFor(() => expect(sendHeld()).toBe(false))
     fireEvent.click(screen.getByRole('button', { name: 'Send' }))
     expect(onSubmit).toHaveBeenCalledWith('Read these', { later: false, attachments: [keptImage, keptFile('spec.pdf')] })
   })
@@ -897,9 +905,9 @@ describe('files', () => {
     drop([Object.defineProperty(new File(['PK'], 'logs.zip', { type: 'application/zip' }), 'size', { value: 101 * 1024 * 1024 })])
     expect(await screen.findByRole('group', { name: 'logs.zip: The file is larger than 100 MB' })).toBeTruthy()
     expect(sendFile).toHaveBeenCalledTimes(1)
-    expect(screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(true)
+    expect(sendHeld()).toBe(true)
     fireEvent.click(screen.getByRole('button', { name: 'Remove logs.zip' }))
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(false))
+    await waitFor(() => expect(sendHeld()).toBe(false))
     fireEvent.click(screen.getByRole('button', { name: 'Send' }))
     expect(onSubmit).toHaveBeenCalledWith('Look', { later: false, attachments: [keptFile('scan.heic')] })
   })

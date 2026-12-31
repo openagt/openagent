@@ -144,7 +144,7 @@ export function JumpDetails({ about, recents, waiting, projectOf }: {
           <p className="text-xs text-muted-foreground">Press Enter to open the project.</p>
         </>
       ) : (
-        <p className="text-xs text-muted-foreground">{about.folder !== undefined ? 'Not a project yet. Press Enter to add it.' : 'Not on this computer. Press Enter to clone it and add it as a project.'}</p>
+        <p className="text-xs text-muted-foreground">{about.folder !== undefined ? 'Not a project yet. Press Enter to add it.' : 'Not on this computer. Press Enter to clone and add it.'}</p>
       )}
     </>
   )

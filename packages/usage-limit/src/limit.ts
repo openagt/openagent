@@ -15,5 +15,5 @@ export const usageLimit: AutomationLimit = async ({ model, accounts, usage, now,
     if (reason === undefined) return { account: account.name }
     why.push(`${account.name}: ${reason}`)
   }
-  return { reason: `no account has usage left for automations (${why.join('; ')})` }
+  return { reason: `automations can use no account now (${why.join('; ')})` }
 }

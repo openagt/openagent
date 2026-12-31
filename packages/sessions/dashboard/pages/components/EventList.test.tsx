@@ -61,7 +61,7 @@ describe('EventList conversation rows', () => {
     expect(screen.getByText(/five-hour usage limit is almost reached/)).toBeTruthy()
     expect(screen.getByText(/five-hour usage limit was reached/)).toBeTruthy()
     // When it comes back is said on the reader's own clock, not in the machine's spelling.
-    expect(screen.getAllByText(`resets ${formatResetMoment(Date.UTC(2026, 8, 30, 11, 30))}`)).toHaveLength(2)
+    expect(screen.getAllByText(formatResetMoment(Date.UTC(2026, 8, 30, 11, 30)))).toHaveLength(2)
     expect(screen.queryByText(/2026-09-30T11:30/)).toBeNull()
   })
 

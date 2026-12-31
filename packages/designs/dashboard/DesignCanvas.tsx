@@ -25,7 +25,7 @@ import { AskBar } from './AskBar.js'
 import { designAsks } from './lib/asks.js'
 import { BoardLinksContext, useBoardLinks } from './lib/boardlinks.js'
 import { type BoardActs } from './lib/boards.js'
-import type { AskWork } from './lib/reach.js'
+import { workerNamed, type AskWork } from './lib/reach.js'
 import { boardHtml } from './lib/client.js'
 import { changedBetween } from './lib/css.js'
 import { useDrawings, type Drawing, type Drawings } from './lib/drawings.js'
@@ -2128,14 +2128,14 @@ function Thinking({ work, onRefused }: { work: AskWork; onRefused: (why: string)
       .finally(() => setStopping(false))
   }
   return (
-    <div data-thinking role="status" aria-label={`${work.name} is working on a request`} onPointerDown={event => event.stopPropagation()} className="flex items-center gap-2 rounded-full bg-card py-1 pr-1 pl-3 text-xs shadow-md ring-1 ring-hairline">
+    <div data-thinking role="status" aria-label={`${workerNamed(work.name)} is working on a request`} onPointerDown={event => event.stopPropagation()} className="flex items-center gap-2 rounded-full bg-card py-1 pr-1 pl-3 text-xs shadow-md ring-1 ring-hairline">
       <Sparkles aria-hidden className="size-3.5 animate-pulse text-muted-foreground" />
       <span className="text-shimmer">Thinking…</span>
       <Tooltip>
         <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Stop" disabled={stopping} onClick={stop} className="size-6 rounded-full" />}>
           <Square aria-hidden className="size-3 fill-current" />
         </TooltipTrigger>
-        <TooltipContent>Stop {work.name}</TooltipContent>
+        <TooltipContent>Stop the agent</TooltipContent>
       </Tooltip>
     </div>
   )

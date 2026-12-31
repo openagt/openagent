@@ -188,6 +188,12 @@ test('a VM has its presses, and deleting it lists first the work in it that is p
   await waitFor(() => expect(calls('remove')).toEqual([{}]))
 })
 
+test('work on the VM that failed is said in its row, with what it was', async () => {
+  vm = { vm: 'on', answers: true, room, size: { cpus: 4, memory: 8, disk: 100 }, failed: { what: 'resize', words: 'the disk is in use' } }
+  render()
+  expect(await screen.findByText('Could not resize the VM: the disk is in use')).toBeTruthy()
+})
+
 test('in the VM, it says agents are in one, with no switch for it', async () => {
   warnings = { items: [], whole: true, safeMode: true, vm: 'inside' }
   render()

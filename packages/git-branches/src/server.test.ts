@@ -181,7 +181,7 @@ test('Discard of commits never pushed keeps them all and writes their last one o
         kept = facts['git-branches']?.setAside ?? kept
       } }) })
     assert.equal((await handoff(host, { agentId: 'run1' }))?.setAside, undefined)
-    assert.deepEqual(await setAside(host, { agentId: 'run1' }), { ok: true, said: 'Discarded: removed from Waiting on human. The branch and its commits are kept.' })
+    assert.deepEqual(await setAside(host, { agentId: 'run1' }), { ok: true, said: 'Discarded. The branch is kept.' })
     assert.deepEqual(recorded, [{ 'git-branches': { setAside: [tip] } }])
     // Nothing of it went: the branch is where it was, and its read says it is set aside.
     assert.equal(git(at.dir, 'rev-parse', at.branch).trim(), tip)

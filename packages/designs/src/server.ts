@@ -535,7 +535,7 @@ export const rethink = act(async (host, input: { folder: string; id: string }): 
     const before = (await readComments(data, input.folder)).find(each => each.id === input.id)
     const asks = before ? asksOf(before) : []
     const last = asks.at(-1)
-    if (!design || !before || !last) throw new DesignError('No such request.')
+    if (!design || !before || !last) throw new DesignError('Could not find this request: it may have been deleted.')
     if (before.resolved) throw new DesignError('This thread is resolved: open it again first.')
     if (!last.answer) throw new DesignError(owed(before) ? 'The agent has not answered yet.' : 'No answer to try again.')
     const restored = last.answer.reply.undone !== undefined || isKept(last.kept)

@@ -134,7 +134,7 @@ export async function updateSkill(name: string, deps: InstallDeps): Promise<Upda
     const { source } = from
     const read = await readStaged(from, deps.reserved)
     if (!read.ok) return read
-    if (read.name !== name) return { ok: false, error: `The skill at ${source.address} is now named ${read.name}. Remove ${name}, then add ${read.name}.` }
+    if (read.name !== name) return { ok: false, error: `This skill is now named ${read.name} on GitHub. Remove it here, then add it again.` }
     // A copy edited by hand, or lost, counts as changed: it is put back.
     const changed = !(await sameFiles(from.dir, join(folder, name)))
     const updated: InstalledSkill = { ...skill, description: read.description, source: { address: source.address, commit: source.commit }, at: changed ? (deps.now ?? (() => new Date()))().toISOString() : skill.at }

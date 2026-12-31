@@ -42,7 +42,7 @@ test("on, a run goes on the first account under the computer's one line, whoever
   await plugins.settings.set(LINE, pointsOf(-1))
   const none = (await room(plugins, [ROM, DANI], used)).room
   assert.ok('reason' in none)
-  assert.match(none.reason, /^no account has usage left for automations \(This computer: .* automations stop at 71% left \(1 day behind an even pace\); Dani: .*\)$/)
+  assert.match(none.reason, /^automations can use no account now \(This computer: .* automations stop at 71% left \(1 day behind an even pace\); Dani: .*\)$/)
   await plugins.settings.set(LINE, 30)
   assert.deepEqual(await room(plugins, [ROM, DANI], used), { room: { account: 'This computer' }, read: ['This computer'] }, 'the first has room: the next is not read')
 })
@@ -57,7 +57,7 @@ test('an added account is held to how full it is now, not to what its last run s
 test('an account that cannot be read now is passed over, and with no other the run waits', async () => {
   const plugins = distribution(true)
   assert.deepEqual((await room(plugins, [ROM, DANI], { Dani: 10 })).room, { account: 'Dani' })
-  assert.deepEqual((await room(plugins, [ROM], {})).room, { reason: 'no account has usage left for automations (This computer: its usage could not be read)' })
+  assert.deepEqual((await room(plugins, [ROM], {})).room, { reason: 'automations can use no account now (This computer: its usage could not be read)' })
 })
 
 test('the line is held to half days, three and a half either way, and anything but a number reads as unset', () => {

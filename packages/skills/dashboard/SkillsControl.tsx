@@ -150,7 +150,7 @@ function SessionSkills({ names, tip }: { names: readonly string[]; tip: string }
               ))}
           <span className="sr-only">{`. ${tip}`}</span>
         </TooltipTrigger>
-        <TooltipContent>{tip}</TooltipContent>
+        <TooltipContent className="max-w-[22rem]">{tip}</TooltipContent>
       </Tooltip>
       {rest.length > 0 && (
         <DropdownMenu>

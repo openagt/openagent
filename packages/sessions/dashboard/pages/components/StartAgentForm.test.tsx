@@ -633,6 +633,14 @@ describe('StartAgentForm (#1774)', () => {
     expect(screen.queryByText('Start an agent')).toBeNull()
   })
 
+  test('why a start failed is a sentence of its own, also when it is worded to go on after "could not start:"', () => {
+    onRemote.mockResolvedValue({ remote: true })
+    startSays.error = "the session's process ended before the session started"
+    render(<StartAgentForm {...props} />)
+    expect(screen.getByRole('alert').textContent).toBe("The session's process ended before the session started")
+    startSays.error = null
+  })
+
   test('typing after a failed start drops the red line', () => {
     onRemote.mockResolvedValue({ remote: true })
     startReset.mockClear()

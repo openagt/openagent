@@ -38,7 +38,7 @@ import { GONE_SESSION, sessionName, useAgent } from './lib/list.js'
 import { usePeople } from './lib/people.js'
 import { useDesignRoom } from './lib/live.js'
 import { PeopleHere } from './LivePeople.js'
-import { AN_AGENT, useReach } from './lib/reach.js'
+import { AN_AGENT, useReach, workerNamed } from './lib/reach.js'
 import { boardViewOf, pageIn, statesOf, withBoardView, withPage, withStates, type BoardView } from './lib/states.js'
 import { designPath } from './lib/route.js'
 import { boardsWords, statusTone, writingBoard } from './lib/words.js'
@@ -286,7 +286,7 @@ export function DesignPage({ projectId, folder, comment }: { projectId: string; 
               room={room}
               start={boardView}
               goTo={goTo}
-              followed={work ? (work.name === AN_AGENT ? 'the agent' : work.name) : working && agent ? sessionName(agent) : undefined}
+              followed={work ? (work.name === AN_AGENT ? 'the agent' : workerNamed(work.name)) : working && agent ? workerNamed(sessionName(agent)) : undefined}
               onView={onView}
               className="flex-1"
             />

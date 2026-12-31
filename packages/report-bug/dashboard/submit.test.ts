@@ -85,5 +85,5 @@ test('a Post whose answer was lost is asked about, never sent again: posted all 
 
 test('when OpenAgent started again while it posted, the person is told to look before posting again', async () => {
   const { server } = fakeServer([{ state: 'posting' }, { state: 'unknown' }])
-  expect(await submit(server, report, [], noPause)).toEqual({ state: 'failed', error: 'The report may have been posted all the same: check the issues of openagt/openagent before you post it again.' })
+  expect(await submit(server, report, [], noPause)).toEqual({ state: 'failed', unsure: true, error: 'The report may have been posted: check the issues of openagt/openagent before you post it again.' })
 })

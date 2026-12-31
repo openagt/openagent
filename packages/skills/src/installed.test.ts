@@ -230,6 +230,19 @@ test("its folder gone from the default branch: the update is refused, and the sk
   }
 })
 
+test('one whose SKILL.md got another name is not updated: it says its new name, and what to do', async () => {
+  const { repo, settings, deps, done } = await setUp({ 'style/SKILL.md': STYLE })
+  try {
+    await installSkill({ address: 'https://github.com/me/skills/tree/main/style', on: true }, deps)
+    const before = await settings.get(INSTALLED_SKILLS)
+    await push(repo.work, { 'style/SKILL.md': STYLE.replace('name: style', 'name: writing') })
+    assert.deepEqual(await updateSkill('style', later(deps)), { ok: false, error: 'This skill is now named writing on GitHub. Remove it here, then add it again.' })
+    assert.deepEqual(await settings.get(INSTALLED_SKILLS), before)
+  } finally {
+    await done()
+  }
+})
+
 test('one added from a tag stays on its tag', async () => {
   const { repo, deps, done } = await setUp({ 'style/SKILL.md': STYLE })
   try {

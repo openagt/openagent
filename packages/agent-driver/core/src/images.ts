@@ -87,9 +87,9 @@ export async function hasImage(name: string, env: NodeJS.ProcessEnv = process.en
  */
 export async function keepImage(type: string, bytes: Buffer, env: NodeJS.ProcessEnv = process.env): Promise<{ ok: true; name: string } | { ok: false; error: string }> {
   const kind = AGENT_KINDS.find(one => KINDS[one].type === type)
-  if (kind === undefined) return { ok: false, error: 'The agent can read only PNG, JPEG, GIF and WebP images' }
+  if (kind === undefined) return { ok: false, error: 'The agent can read only PNG, JPEG, GIF and WebP' }
   if (!KINDS[kind].is(bytes)) return { ok: false, error: `This is not a ${kind.toUpperCase()} image` }
-  if (bytes.length > IMAGE_MAX_BYTES) return { ok: false, error: `The image is larger than ${IMAGE_MAX_BYTES / 1024 / 1024} MB, the most an agent can read` }
+  if (bytes.length > IMAGE_MAX_BYTES) return { ok: false, error: `The image is over ${IMAGE_MAX_BYTES / 1024 / 1024} MB, the most an agent can read` }
   return { ok: true, name: await keep(kind, bytes, env) }
 }
 

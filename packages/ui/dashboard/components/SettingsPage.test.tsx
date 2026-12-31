@@ -306,6 +306,9 @@ describe('the Settings list', () => {
     rerender(list({ ...none, updating: true }))
     expect(marks(row('Updates: Updating OpenAgent'))).toEqual([undefined, false, true])
     expect(row('Updates: Updating OpenAgent').querySelector('[title]')?.getAttribute('title')).toBe('Updating OpenAgent: sessions keep working meanwhile')
+    // Another update out is said after it, not between OpenAgent and its sessions.
+    rerender(list({ ...none, updating: true, others: [codex] }))
+    expect(row('Updates: Updating OpenAgent, Codex 0.172.0 is out').querySelector('[title]')?.getAttribute('title')).toBe('Updating OpenAgent: sessions keep working meanwhile. Codex 0.172.0 is out')
     // Updated and not seen yet is the gear's dot alone: the row says what runs, and that it is the newest.
     rerender(list({ ...none, version: 'main', upToDate: true, updated: { from: 'aaaa1111aaaa', to: 'bbbb2222bbbb' } }))
     expect(marks(row('Updates: main, up to date'))).toEqual([undefined, true, false])
@@ -429,7 +432,7 @@ describe('the Settings list', () => {
 
   test('a project\u2019s entry that throws breaks only itself', () => {
     show('scheduler', null, 'p2')
-    expect(screen.getByText('The Scheduler settings failed: boom')).toBeTruthy()
+    expect(screen.getByText('Scheduler settings failed: boom')).toBeTruthy()
     expect(tabs('other')).toContain('Tickets')
   })
 

@@ -160,6 +160,7 @@ describe("the session's repos", () => {
     render(<ReposMenu picked={[]} projects={[]} busy={false} onChange={() => {}} />)
     await openMenu(context())
     expect(await screen.findByText('Looking for repos…')).toBeTruthy()
+    expect(screen.queryByText('No repo by that name.')).toBeNull()
     const before = onRepos.mock.calls.length
     onRepos.mockResolvedValue({ repos: [{ path: '/home/me/oss/vike', name: 'vike' }], ...READ })
     await waitFor(() => expect(onRepos.mock.calls.length).toBeGreaterThan(before), { timeout: 4000 })

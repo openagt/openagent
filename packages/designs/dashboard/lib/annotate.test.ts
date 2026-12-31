@@ -84,6 +84,7 @@ describe('who an ask goes to', () => {
   })
   test('what an ask does to it, in words', () => {
     expect(reachWords(null)?.name).toBe('a new session')
+    expect(reachWords({ status: 'done', title: 'commit the cart page' })?.name, 'a name that reads as part of the sentence, quoted').toBe('the session “commit the cart page”')
     expect(reachWords({ status: 'running', title: 'Cart' })?.words).toMatch(/reads this/)
     expect(reachWords({ status: 'done', title: 'Cart' })?.words).toMatch(/resumes it/)
   })
