@@ -43,8 +43,11 @@ const GIT_READ_OPS = new Set([
   'symbolic-ref',
 ])
 
-/** Subcommands bounded by the network rather than by this machine. */
-const GIT_SLOW_OPS = new Set(['clone', 'fetch', 'pull', 'push', 'ls-remote'])
+/**
+ * Subcommands bounded by the network rather than by this machine; and `merge`, by the hook the repository runs after one
+ * (`post-merge`, which often installs its packages): stopped in it, a merge that was done read as one that failed.
+ */
+const GIT_SLOW_OPS = new Set(['clone', 'fetch', 'merge', 'pull', 'push', 'ls-remote'])
 
 /** `git branch` flags that only list or query; any other `branch` invocation writes a ref. */
 const GIT_BRANCH_READ_FLAGS = new Set(['--list', '-l', '--contains', '--no-contains', '--merged', '--no-merged', '--points-at', '--show-current', '-r', '--remotes', '-a', '--all', '-v', '-vv', '--verbose'])

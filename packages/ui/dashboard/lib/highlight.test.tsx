@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { renderHook, waitFor } from '@testing-library/react'
 import { languageOf, languageOfFence, useHighlighted, useHighlightedIn, type Piece } from './highlight.js'
 
@@ -61,6 +61,22 @@ test('a file’s lines come back in pieces, each the kind of word it is', async 
   expect(lines).toHaveLength(2)
   expect(lines[0]!.map(piece => piece.text).join('')).toBe('const a = 1')
   expect(lines[0]!.find(piece => piece.text === 'const')!.kind).toBe('keyword')
+})
+
+test.each(['shiki/core', 'shiki/langs/rust.mjs'])('code is in colour again after %s could not be loaded once, the connection lost: the next code asks for it again', async part => {
+  vi.resetModules()
+  const { useHighlighted } = await import('./highlight.js')
+  const failed = vi.fn(() => {
+    throw new Error('Failed to fetch')
+  })
+  vi.doMock(part, failed)
+  const first = renderHook(() => useHighlighted('let a = 1;', 'a.rs'))
+  await waitFor(() => expect(failed).toHaveBeenCalled(), { timeout: 5000 })
+  await new Promise(resolve => setTimeout(resolve, 20))
+  expect(first.result.current).toBeNull()
+  vi.doUnmock(part)
+  const next = renderHook(() => useHighlighted('let b = 2;', 'b.rs'))
+  await waitFor(() => expect(next.result.current).not.toBeNull(), { timeout: 5000 })
 })
 
 test('a file of no language listed, and one too long to colour at once, stay plain', async () => {

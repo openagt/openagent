@@ -480,6 +480,15 @@ describe('an answer stored for the next visit', () => {
     expect(result.current).toMatchObject({ value: 0, state: 'unknown' })
   })
 
+  test('a page that opens lets go of the answers that no longer stand: they took the room the unsent drafts need', async () => {
+    const old = JSON.stringify({ at: Date.now() - STORED_STANDS_MS - 1000, value: 3 })
+    const fresh = JSON.stringify({ at: Date.now(), value: 3 })
+    for (const [key, text] of [['openagent:read:session:1', old], ['openagent:read:session:2', fresh], ['openagent:read:broken', '{'], ['a-draft', 'not sent yet']]) localStorage.setItem(key!, text!)
+    vi.resetModules()
+    await import('./use-async.js')
+    expect(Object.keys(localStorage).sort()).toEqual(['a-draft', 'openagent:read:session:2'])
+  })
+
   test('only a read that asks for it is stored', async () => {
     const plain = renderHook(() => usePolled(() => Promise.resolve(3), 0, 10_000, [], { remember: 'plain' }))
     await settle()

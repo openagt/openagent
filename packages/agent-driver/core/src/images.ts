@@ -81,14 +81,16 @@ export async function hasImage(name: string, env: NodeJS.ProcessEnv = process.en
 }
 
 /**
- * Keep `bytes`, an image of the media type `type`, and answer the name it is kept under: the same
- * name for the same image, kept once. Refused, with why, when the bytes are not an image of that
- * kind or are more than the agents take.
+ * Keep `bytes`, an image said to be of the media type `type`, and answer the name it is kept under: the
+ * same name for the same image, kept once. Its kind is what its bytes are: a browser reads `type` off the
+ * file's name, and a JPEG saved as `photo.png` opens everywhere else. Refused, with why, when the bytes
+ * are no image the agents read or are more than they take.
  */
 export async function keepImage(type: string, bytes: Buffer, env: NodeJS.ProcessEnv = process.env): Promise<{ ok: true; name: string } | { ok: false; error: string }> {
-  const kind = AGENT_KINDS.find(one => KINDS[one].type === type)
-  if (kind === undefined) return { ok: false, error: 'The agent reads PNG, JPEG, GIF and WebP images' }
-  if (!KINDS[kind].is(bytes)) return { ok: false, error: `This is not a ${kind.toUpperCase()} image` }
+  const said = AGENT_KINDS.find(one => KINDS[one].type === type)
+  if (said === undefined) return { ok: false, error: 'The agent reads PNG, JPEG, GIF and WebP images' }
+  const kind = AGENT_KINDS.find(one => KINDS[one].is(bytes))
+  if (kind === undefined) return { ok: false, error: `This is not a ${said.toUpperCase()} image` }
   if (bytes.length > IMAGE_MAX_BYTES) return { ok: false, error: 'The image is larger than the agent takes' }
   return { ok: true, name: await keep(kind, bytes, env) }
 }
