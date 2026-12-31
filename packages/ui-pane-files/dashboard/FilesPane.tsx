@@ -310,9 +310,11 @@ export function FilesPane({ projectId, agentId, activity, show, context, copiesO
   // session's folder, `…/<session>/tmp/shot.png`, and is the tree's `Scratch/shot.png`.
   useEffect(() => {
     if (show === undefined || show.at <= showTaken || files.length === 0) return
-    showTaken = show.at
     const path = fileAt(files, show.path) ?? (agentId !== undefined && repos?.scratch ? scratchFileAt(repos.scratch.name, files, agentId, show.path) : undefined)
-    if (path !== undefined) open(path, false)
+    // Not in the tree: it may be older than the file, one the agent just made. The ask waits for the next read of it.
+    if (path === undefined) return
+    showTaken = show.at
+    open(path, false)
   }, [show, files])
   const header = (
     <FilesHeader

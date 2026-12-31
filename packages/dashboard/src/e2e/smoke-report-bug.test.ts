@@ -90,6 +90,20 @@ test('a picture of the page is the page as the browser shows it, without the rep
   })
 })
 
+test('on a phone, the report opened from the column stands over it, and is written and closed there', needsChrome, async () => {
+  await flow('report-bug-phone', async page => {
+    await withReportBug(page)
+    await page.setViewportSize({ width: 390, height: 800 })
+    await page.getByRole('button', { name: 'More', exact: true }).click()
+    await page.getByRole('button', { name: 'Report a bug' }).click()
+    const title = panel(page).getByRole('textbox', { name: 'Title' })
+    await title.click({ timeout: 5_000 })
+    await title.fill('The sidebar is cut off')
+    await panel(page).getByRole('button', { name: 'Close' }).click({ timeout: 5_000 })
+    await panel(page).waitFor({ state: 'detached' })
+  })
+})
+
 test('an area dragged out is taken alone, and what is drawn on it in the editor is in the picture attached', needsChrome, async () => {
   await flow('report-bug-area', async page => {
     await withReportBug(page)

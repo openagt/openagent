@@ -274,6 +274,14 @@ function OpenCard({ projectId, agentId, question: choice, active = false, focuse
   const card = useRef<HTMLElement>(null)
   const questions = useRef<(HTMLDivElement | null)[]>([])
 
+  // Refused, the keyboard goes back to where it was in the card, once the controls are on again: a field that is off loses it.
+  const back = useRef<HTMLElement | null>(null)
+  useEffect(() => {
+    if (busy || error === null) return
+    back.current?.focus()
+    back.current = null
+  }, [busy, error])
+
   const change = (i: number, draft: Draft) => {
     if (busy) return
     setAt(i)
@@ -284,6 +292,7 @@ function OpenCard({ projectId, agentId, question: choice, active = false, focuse
   // focus in the card goes on, read as it is pressed: the card's buttons are off while it sends.
   const deliver = (fn: () => Promise<unknown>) => {
     const handOn = card.current?.contains(document.activeElement) === true && !isMobileScreen()
+    back.current = handOn && document.activeElement instanceof HTMLElement ? document.activeElement : null
     void run(fn, 'Could not send your answer — try again.').then(outcome => {
       if (!outcome.ok) return
       setSent(true)
@@ -390,7 +399,7 @@ function OpenCard({ projectId, agentId, question: choice, active = false, focuse
         />
       ))}
       <div className="flex items-center gap-2 border-t border-foreground/5 px-4 pt-3 pb-4">
-        <span role={error ? 'alert' : busy ? 'status' : undefined} className={cn('min-w-0 flex-1 truncate text-xs', error ? 'text-danger' : 'text-muted-foreground')}>
+        <span role={error ? 'alert' : busy ? 'status' : undefined} className={cn('min-w-0 flex-1 text-xs', error ? 'wrap-anywhere text-danger' : 'truncate text-muted-foreground')}>
           {line}
         </span>
         <button type="button" disabled={busy || down || !ready} onClick={submit} className="flex h-7 items-center gap-1.5 rounded-md bg-foreground px-3 text-sm font-medium text-background hover:bg-foreground/90 disabled:opacity-60">

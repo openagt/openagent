@@ -94,6 +94,8 @@ export function BrowserPanel({ projectId, agentId, activity }: UiPaneProps) {
           spellCheck={false}
           autoComplete="off"
           autoCapitalize="off"
+          // Esc leaves off editing the address: it never stops the agent.
+          data-own-escape
           disabled={!live}
           value={address}
           onChange={e => setAddress(e.target.value)}

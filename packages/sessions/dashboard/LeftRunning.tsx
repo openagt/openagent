@@ -86,6 +86,8 @@ function StopLeft({ agentId, left, onStopped }: { agentId: string; left: LeftPro
   const label = refused !== null ? `Could not stop ${name}: ${refused}` : stopping ? `Stopping ${name}` : `Stop ${name}`
   return (
     <Tooltip>
+      {/* Said beside it, not by its colour alone; why, in its tooltip. */}
+      {refused !== null && <span role="alert" className="shrink-0 text-xs text-danger">Not stopped</span>}
       <TooltipTrigger
         render={
           <button

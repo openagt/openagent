@@ -223,7 +223,12 @@ export function OverviewCards({
             last={at === shown.length - 1}
             onStep={by => step(card.id, by)}
             onWidth={picked => write(changed(card.id, { width: picked }))}
-            onHide={() => write(changed(card.id, { hidden: true }))}
+            onHide={() => {
+              flushSync(() => write(changed(card.id, { hidden: true })))
+              // Its bin is gone with it: the keyboard goes to the bin of the card that took its place, or of the one before.
+              const bins = rows.current?.querySelectorAll<HTMLElement>('[role="toolbar"] > :last-child > button')
+              bins?.[Math.min(at, bins.length - 1)]?.focus()
+            }}
             // Where Done stands above the card, the bar ends before it.
             {...(onCustomize && card.headless && { className: 'right-17' })}
           />
