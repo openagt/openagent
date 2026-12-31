@@ -88,8 +88,8 @@ const DETAIL = 'mt-0.5 mb-3 ml-0.5 flex flex-col gap-1.5'
 // itself one click further. With a detail or an output it opens, on a click: the detail whole in a
 // box (a command with "$" in front) and, under it, what the call printed, in a box that scrolls; a
 // call that failed has a red mark, and opened, its exit code when it has one.
-function CallLine(call: Call) {
-  const [open, setOpen] = useState(false)
+function CallLine({ opened = false, ...call }: Call & { /** It was open as a line of its own, before another step joined it. */ opened?: boolean }) {
+  const [open, setOpen] = useState(opened)
   const openFile = useContext(OpenFile)
   const { words, label, opens, kind } = callWords(call, useContext(RunCalls), openFile, useContext(Checkout))
   const icon = <StepIcon icon={KIND_ICONS[kind]} failed={call.output?.failed === true} />
@@ -553,6 +553,8 @@ export function BackgroundLine({ tasks }: { tasks: readonly BackgroundTask[] }) 
 // The step going on now is no part of it: the chat's last row says it (`LiveRow`).
 export function ToolCalls({ steps, live = false }: { steps: readonly ToolStep[]; /** The steps are of the turn going on: the cards under them say so (`UiCallProps.live`). */ live?: boolean }) {
   const [open, setOpen] = useState(false)
+  // The lone step opened: once another joins it, the group's line stands in its place, and what was being read stays open in it.
+  const [openedAlone, setOpenedAlone] = useState<string>()
   const openFile = useContext(OpenFile)
   const agentCalls = useContext(RunCalls)
   const checkout = useContext(Checkout)
@@ -574,6 +576,10 @@ export function ToolCalls({ steps, live = false }: { steps: readonly ToolStep[];
   const words = one?.label ?? summaryWords(summary)
   const head = one ? one.words : <span className="min-w-0 truncate text-left">{words}</span>
   const opens = one ? one.opens : true
+  const toggle = () => {
+    setOpenedAlone(only?.type === 'action' && !open ? only.id : undefined)
+    setOpen(!open)
+  }
   const groupAt = [...shown].reverse().find(step => step.at !== undefined)?.at
   // The line's mark: a lone call's own, the kind's when the steps are all of one kind, else a tool.
   const kinds = new Set(callsSaid.map(call => call.kind))
@@ -584,7 +590,7 @@ export function ToolCalls({ steps, live = false }: { steps: readonly ToolStep[];
       <div className="group/status relative flex items-center gap-2">
         {opens ? (
           // A lone step's arrow stands at the row's end, always there, as T3 Code's; a group's line has none until the pointer is on it.
-          <Opens open={open} label={words} onToggle={() => setOpen(o => !o)} end={one !== undefined && (only?.type === 'action' && only.at !== undefined ? <HoverClock at={only.at} group="status" /> : true)} className={cn('gap-1.5 py-0.5 hover:text-foreground', one !== undefined && 'flex-1')}>
+          <Opens open={open} label={words} onToggle={toggle} end={one !== undefined && (only?.type === 'action' && only.at !== undefined ? <HoverClock at={only.at} group="status" /> : true)} className={cn('gap-1.5 py-0.5 hover:text-foreground', one !== undefined && 'flex-1')}>
             {mark}
             {head}
           </Opens>
@@ -602,7 +608,7 @@ export function ToolCalls({ steps, live = false }: { steps: readonly ToolStep[];
           <CallDetail {...only} />
         ) : (
           <div role="group" aria-label="Steps" className="flex flex-col">
-            {shown.map((step, at) => (step.type === 'action' ? <CallLine key={at} {...step} /> : <ThoughtLine key={at} text={step.text} at={step.at} />))}
+            {shown.map((step, at) => (step.type === 'action' ? <CallLine key={at} {...step} opened={step.id !== undefined && step.id === openedAlone} /> : <ThoughtLine key={at} text={step.text} at={step.at} />))}
           </div>
         ))}
       <CallCards calls={calls} live={live} />
