@@ -1,6 +1,7 @@
 import { Plus, UserRound } from 'lucide-react'
 import { QuotaDot, Segmented, inPlace, quotaLeft } from '@openagt/ui/module'
 import { SetupRow, useBoxMenu } from '@openagt/sessions/parts'
+import { AUTOMATIC_ACCOUNT } from '../src/browser.js'
 import { accountUse, longest, runAccounts, takenAccount, timeUntil, type AccountRow, type AccountsView } from './accounts.js'
 
 // The accounts of a coding agent, in the Account row of the menu under the message box and of a
@@ -35,8 +36,10 @@ export function AccountRing({ account }: { account: AccountRow | undefined }) {
 /**
  * The Account row: the coding agent's accounts in the row, one press each, as the
  * Coding agent, Model and Effort rows are (#2797: no dropdown inside the box's menu), each after the
- * ring of what is left of it, the rest in its tooltip (Rom's pick D, #3229), the one the session
- * starts on lit (the first with room, as the launcher's line names it). One a limit keeps out, or its
+ * ring of what is left of it, the rest in its tooltip (Rom's pick D, #3229), the one picked lit (at
+ * its limit, the one the session starts on in its place, as the launcher's line names it). Before
+ * them, of two or more, `Automatic`: none is picked, and a session starts on the one that resets
+ * first (Rom's pick, #3418). One a limit keeps out, or its
  * agent refused, picked: its agent is asked again, now, whether it still is, as that can end before
  * its time (a bigger plan, a bill paid). After them, in the launcher, a press that adds an account in
  * Settings › Accounts. In a started session, the account it is on is lit, and another picked goes
@@ -45,6 +48,7 @@ export function AccountRing({ account }: { account: AccountRow | undefined }) {
 export function AgentAccountsRow({
   view,
   value,
+  automatic,
   busy,
   note,
   onPick,
@@ -54,16 +58,23 @@ export function AgentAccountsRow({
   view: AccountsView
   /** The account lit, by its name: a started session's, whatever a limit says of it. Unsaid, the one a session starts on. */
   value?: string | undefined
+  /** None is picked: `Automatic` is lit. Unsaid where it is not offered, in a started session, which is on an account. */
+  automatic?: boolean
   busy: boolean
   /** Said beside the row's label: "From your next message on", for a session's pick. */
   note?: string
+  /** Told the account picked, or {@link AUTOMATIC_ACCOUNT}. */
   onPick: (account: string) => void
   /** Add account: a link where it goes. */
   add?: { href: string; onGo: () => void }
   onRecheck: () => Promise<void>
 }) {
   const menu = useBoxMenu()
-  const lit = value ?? takenAccount(view)?.id
+  const accounts = runAccounts(view)
+  const taken = takenAccount(view)
+  // Of one account there is nothing to pick.
+  const offersAutomatic = automatic !== undefined && accounts.length > 1
+  const lit = value ?? (offersAutomatic && automatic ? AUTOMATIC_ACCOUNT : taken?.id)
   const pick = (id: string): void => {
     onPick(id)
     if (view.accounts.find(account => account.id === id)?.limitedUntil !== undefined) void onRecheck().catch(() => {})
@@ -78,20 +89,23 @@ export function AgentAccountsRow({
           value={lit ?? null}
           disabled={busy}
           className="min-w-0"
-          options={runAccounts(view).map(account => {
-            const { left } = accountUse(account)
-            return {
-              value: account.id,
-              icon: <AccountRing account={account} />,
-              label: (
-                <>
-                  <span className="max-w-32 min-w-0 truncate">{account.name}</span>
-                  {left !== undefined && <span className="sr-only">{`, ${left}`}</span>}
-                </>
-              ),
-              description: standingWords(account, view.now),
-            }
-          })}
+          options={[
+            ...(offersAutomatic ? [{ value: AUTOMATIC_ACCOUNT, label: 'Automatic', description: `The account that resets first${automatic && taken ? `: ${taken.name} now` : ''}` }] : []),
+            ...accounts.map(account => {
+              const { left } = accountUse(account)
+              return {
+                value: account.id,
+                icon: <AccountRing account={account} />,
+                label: (
+                  <>
+                    <span className="max-w-32 min-w-0 truncate">{account.name}</span>
+                    {left !== undefined && <span className="sr-only">{`, ${left}`}</span>}
+                  </>
+                ),
+                description: standingWords(account, view.now),
+              }
+            }),
+          ]}
           onChange={pick}
         />
         {add && (

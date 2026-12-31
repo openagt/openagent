@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { configFile, writePrivate, type AgentAccount, type DriverRateWindow } from '@openagt/agent-driver'
+import { configFile, writePrivate, type AgentAccount, type DriverRateWindow, type UsageWindow } from '@openagt/agent-driver'
 import { inTurnFor, ownsIt, whoseIs, type TeamCaller } from '@openagt/team'
 
 // The accounts an agent's runs may use, when a person has more than one: their own login, which the
@@ -14,7 +14,7 @@ import { inTurnFor, ownsIt, whoseIs, type TeamCaller } from '@openagt/team'
 /** How long an account that hit a limit without saying when it frees is left alone. */
 const UNSAID_LIMIT_MS = 5 * 60 * 60_000
 
-/** The file: the accounts in the order runs try them. The person's own is the one with no login. */
+/** The file: the accounts in the order they were added. The person's own is the one with no login. */
 interface AccountsFile {
   accounts: AgentAccount[]
 }
@@ -129,7 +129,7 @@ export function withLogin(accounts: AgentAccount[], ownThere: boolean, addedTher
   return there.length > 0 ? there : accounts
 }
 
-/** The accounts a project's runs may use, by name, in the file's order; all of them when it names none, or none that is still there. */
+/** The accounts a project's runs may use, by name, in the order given; all of them when it names none, or none that is still there. */
 export function usableAccounts(accounts: AgentAccount[], only: readonly string[] | undefined): AgentAccount[] {
   if (only === undefined) return accounts
   const kept = accounts.filter(a => only.includes(a.name))
@@ -174,7 +174,28 @@ export function markFree(name: string, path: string): AgentAccount[] {
 
 /** The accounts with `name`'s windows as a turn just said them. */
 export function noteWindows(name: string, windows: DriverRateWindow[], now: number, path: string): AgentAccount[] {
-  return changeAccounts(accounts => accounts.map(a => (a.name === name ? { ...a, windows, windowsAt: now } : a)), path)
+  return changeAccounts(accounts => accounts.map(a => (a.name === name ? { ...a, ...resetOf(windows), windows, windowsAt: now } : a)), path)
+}
+
+/** When the limit that counts for an account's place in the order resets, where `windows` says it: its week's, or its month's for a plan with no week. Not the 5 hours': what is left of those is back the same day. */
+function resetOf(windows: readonly UsageWindow[]): Pick<AgentAccount, 'resetsAt'> {
+  const resetsAt = (windows.find(one => one.window === 'seven_day') ?? windows.find(one => one.window === 'thirty_day'))?.resetsAt
+  return resetsAt !== undefined ? { resetsAt } : {}
+}
+
+/** Two readings of one reset this close are the same: one says it to the second, another to the minute. */
+const SAME_RESET_MS = 60_000
+
+/**
+ * What an account's place in the order goes by ({@link accountsFor}), as its agent says it now: when
+ * it resets and its plan. Written only where it changed, as an open page asks every few seconds.
+ */
+export function notePlace(name: string, windows: readonly UsageWindow[], plan: string | undefined, path: string): void {
+  const account = readAccounts(path).find(a => a.name === name)
+  if (!account) return
+  const said = { ...resetOf(windows), ...(plan !== undefined ? { plan } : {}) }
+  const moved = said.resetsAt !== undefined && Math.abs(said.resetsAt - (account.resetsAt ?? 0)) > SAME_RESET_MS
+  if (moved || (said.plan !== undefined && said.plan !== account.plan)) changeAccounts(accounts => accounts.map(a => (a.name === name ? { ...a, ...said } : a)), path)
 }
 
 /** How long until `until`, in words: "3 h 20 min", "12 min", "less than a minute". */
@@ -194,8 +215,8 @@ export function freesIn(until: number, now: number): string {
  */
 export type ShownAccount = Omit<AgentAccount, 'login'> & { own: boolean; of?: string; mine?: boolean }
 
-export function shownAccounts(accounts: AgentAccount[], caller?: TeamCaller): ShownAccount[] {
-  return accountsFor(accounts, caller).map(({ login, ...rest }) => ({ ...rest, own: login === undefined, ...(caller ? { of: whoseIs(caller, rest), mine: ownsIt(caller, rest) } : {}) }))
+export function shownAccounts(accounts: AgentAccount[], caller?: TeamCaller, now?: number): ShownAccount[] {
+  return accountsFor(accounts, caller, now).map(({ login, ...rest }) => ({ ...rest, own: login === undefined, ...(caller ? { of: whoseIs(caller, rest), mine: ownsIt(caller, rest) } : {}) }))
 }
 
 /** The account named `name` shared with the team, or not. Only its owner shares it. */
@@ -213,12 +234,24 @@ export function shareAccount(name: string, shared: boolean, caller: TeamCaller, 
 
 /**
  * The accounts a run started for `caller` may use, in the order it tries them: theirs, then the
- * ones teammates share ({@link inTurnFor}). A teammate's account is taken only when all of
- * the caller's own are at a limit (or past their line, for unattended work). All of them in the
- * file's order, with no caller.
+ * ones teammates share ({@link inTurnFor}), each in turn by {@link firstToReset}. A teammate's
+ * account is taken only when all of the caller's own are at a limit (or past their line, for
+ * unattended work). All of them with no caller.
  */
-export function accountsFor(accounts: AgentAccount[], caller: TeamCaller | undefined): AgentAccount[] {
-  return inTurnFor(caller, accounts, account => account)
+export function accountsFor(accounts: AgentAccount[], caller: TeamCaller | undefined, now: number = Date.now()): AgentAccount[] {
+  return inTurnFor(caller, firstToReset(accounts, now), account => account)
+}
+
+/**
+ * The accounts, the one that resets first first (#3418): what is left of an account is lost as it
+ * resets. One with no reset to come known goes after them: its week begins with its next run, or
+ * nothing said it yet. A free plan goes after every paid one, whenever it resets: its agent offers
+ * it few of its models. In the order given where two are alike.
+ */
+function firstToReset(accounts: readonly AgentAccount[], now: number): AgentAccount[] {
+  const free = (account: AgentAccount): number => (account.plan?.toLowerCase() === 'free' ? 1 : 0)
+  const resets = (account: AgentAccount): number => (account.resetsAt !== undefined && account.resetsAt > now ? account.resetsAt : Number.MAX_VALUE)
+  return [...accounts].sort((a, b) => free(a) - free(b) || resets(a) - resets(b))
 }
 
 /** Whether the person added an account to `list` beside the login its agent keeps. */

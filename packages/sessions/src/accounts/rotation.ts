@@ -5,7 +5,7 @@ import { switchedAccountPrompt, switchedNotice } from '../log/go-on.js'
 import type { AccountRotation, AccountTurn, AgentAccount, AgentLogins, DriverTurn, RotatedTurn } from '@openagt/agent-driver'
 
 // The rotation a driver is handed (`AccountRotation`): a turn runs on the first
-// free account of the list, and one its account's limit stops, or its agent refuses the account,
+// free account in the order the list is taken in, and one its account's limit stops, or its agent refuses the account,
 // goes on, the same conversation, with the next free one. The list and its order are
 // `accounts.ts`'s; what a session may use of it is its caller's (`AccountsOption`).
 
@@ -13,9 +13,9 @@ import type { AccountRotation, AccountTurn, AgentAccount, AgentLogins, DriverTur
 export interface AccountsOption {
   /** The file. Default the list's own {@link accountsPath} in the session's environment. */
   path?: string
-  /** The account to start on, by name: the session's, its profile's or a scheduler's pick. Else the first free one. */
+  /** The account to start on, by name: the session's, its profile's or a scheduler's pick. Else the first free one, the one that resets first ({@link accountsFor}). */
   prefer?: string
-  /** The accounts this session may use, by name, in the file's order: a project's own few. All of them when unsaid, or when none of these is there any more. */
+  /** The accounts this session may use, by name: a project's own few. All of them when unsaid, or when none of these is there any more. */
   only?: readonly string[]
   /** On a machine shared by a team, who the run is for: only their accounts and the shared ones are taken. */
   caller?: TeamCaller
@@ -79,7 +79,7 @@ export function pickPassedOver(picked: string, on: string, agent: string, usable
  */
 export async function turnOnAccounts(on: TurnOnAccounts): Promise<DriverTurn> {
   const now = on.option.now ?? Date.now
-  const usable = (all: AgentAccount[]): AgentAccount[] => withLogin(usableAccounts(accountsFor(all, on.option.caller), on.option.only), on.ownThere ?? true, on.addedThere)
+  const usable = (all: AgentAccount[]): AgentAccount[] => withLogin(usableAccounts(accountsFor(all, on.option.caller, now()), on.option.only), on.ownThere ?? true, on.addedThere)
   const ended = (result: AccountTurn): DriverTurn => {
     if (result.turn === undefined) throw result.failure
     return result.turn
@@ -140,8 +140,9 @@ export function accountRotation(logins: Pick<AgentLogins, 'list' | 'service' | '
   return {
     // The one a session starts on, among the ones it may take: its person's and the shared ones, of the ones its profile names. One is no choice, as for a turn.
     first: env => {
-      const all = withLogin(usableAccounts(accountsFor(readAccounts(path(env)), option.caller), option.only), ownThere(env), addedThere(env))
-      return all.length < 2 ? all[0] : pickAccount(all, (option.now ?? Date.now)(), option.prefer)
+      const now = (option.now ?? Date.now)()
+      const all = withLogin(usableAccounts(accountsFor(readAccounts(path(env)), option.caller, now), option.only), ownThere(env), addedThere(env))
+      return all.length < 2 ? all[0] : pickAccount(all, now, option.prefer)
     },
     turn: (env, on) => turnOnAccounts({ ...on, option, path: path(env), agent: logins.service, ownThere: ownThere(env), addedThere: addedThere(env), stillLimited: account => stillLimited(account, logins, env, (option.now ?? Date.now)(), path(env)) }),
   }

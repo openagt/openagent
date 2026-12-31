@@ -177,8 +177,8 @@ test('a run goes on its accounts, starting on the one whoever started it named, 
   const personal = { memory: true, connectors: true, skills: true }
   const codex = testAgent('codex', { accounts: 'codex' })
   const claude = testAgent('claude-code', { accounts: 'claude' })
-  const on = async (agent: ReturnType<typeof testAgent>): Promise<string> => {
-    driverFor(agent, 'run-1', personal)
+  const on = async (agent: ReturnType<typeof testAgent>, profiled?: string): Promise<string> => {
+    driverFor(agent, 'run-1', personal, undefined, undefined, profiled)
     return takes(agent)
   }
   const before = process.env[ACCOUNT_ENV]
@@ -189,6 +189,11 @@ test('a run goes on its accounts, starting on the one whoever started it named, 
     process.env[ACCOUNT_ENV] = ' Dani '
     assert.equal(await on(codex), 'Dani')
     assert.equal(await on(claude), 'Dani')
+    // Set to nothing, `Automatic`: its profile's is not taken either.
+    process.env[ACCOUNT_ENV] = ''
+    assert.equal(await on(codex, 'Dani'), 'This computer')
+    delete process.env[ACCOUNT_ENV]
+    assert.equal(await on(codex, 'Dani'), 'Dani')
   } finally {
     if (before === undefined) delete process.env[ACCOUNT_ENV]
     else process.env[ACCOUNT_ENV] = before

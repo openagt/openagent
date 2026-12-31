@@ -1,10 +1,10 @@
-import { accountsFor, isLimited, markFree, markLimited, readAccounts } from './accounts.js'
+import { accountsFor, isLimited, markFree, markLimited, notePlace, readAccounts } from './accounts.js'
 import { readingHasRoom } from './recheck.js'
 import { callerFromEnv } from '@openagt/team'
 import type { PackagePlugins } from '@openagt/plugins'
 import { codingAgents } from '../agents.js'
 import type { LoginWiring } from './wiring.js'
-import type { AgentAccount, AgentLogins, UsageWindow } from '@openagt/agent-driver'
+import type { AgentAccount, AgentLogins, LoginWho, UsageWindow } from '@openagt/agent-driver'
 
 // How full each account is, now where it can be known: the agent reads it where it can
 // (`RunAgent.accounts`: Claude Code the person's own login, Codex every login), and an account it
@@ -40,7 +40,12 @@ async function accountUsage(logins: AgentLogins, account: AgentAccount, wiring: 
   const now = wiring.now()
   // One its agent refused is freed by a reading only when the person asked to check again: room in its windows says nothing of its plan, but they may have just paid.
   if (live && limited && (recheck || account.refused === undefined) && readingHasRoom(live, now)) markFree(account.name, wiring.path(logins.list))
-  if (live) return { name: account.name, windows: shown(live, now) }
+  if (live) {
+    // The order runs take the accounts in goes by what is read here, so it is the one the card's resets say.
+    const { plan } = await logins.whoIs(account, wiring.env).catch((): LoginWho => ({}))
+    notePlace(account.name, live, plan, wiring.path(logins.list))
+    return { name: account.name, windows: shown(live, now) }
+  }
   const ended = limited ? undefined : logins.planEnded?.(account, wiring.env)
   if (ended !== undefined) markLimited(account.name, undefined, now, wiring.path(logins.list), ended)
   return { name: account.name, windows: shown(account.windows ?? [], now), ...(account.windowsAt !== undefined ? { at: account.windowsAt } : {}) }
@@ -65,7 +70,7 @@ export async function readAccountUsage(plugins: PackagePlugins, agent: string, a
 export async function readUsage(wiring: LoginWiring, recheck = false): Promise<Record<string, AccountUsage[]>> {
   const all = await wiring.logins()
   const caller = callerFromEnv(wiring.env)
-  const read = await Promise.all(all.map(logins => Promise.all(accountsFor(readAccounts(wiring.path(logins.list)), caller).map(account => accountUsage(logins, account, wiring, recheck)))))
+  const read = await Promise.all(all.map(logins => Promise.all(accountsFor(readAccounts(wiring.path(logins.list)), caller, wiring.now()).map(account => accountUsage(logins, account, wiring, recheck)))))
   return Object.fromEntries(all.map((logins, at) => [logins.list, read[at]!]))
 }
 
@@ -124,7 +129,7 @@ async function recordedUsage(wiring: LoginWiring): Promise<Record<string, Accoun
   return Object.fromEntries(
     all.map(logins => [
       logins.list,
-      accountsFor(readAccounts(wiring.path(logins.list)), caller).map((account): AccountUsage => ({ name: account.name, windows: shown(account.windows ?? [], now), ...(account.windowsAt !== undefined ? { at: account.windowsAt } : {}), unread: true })),
+      accountsFor(readAccounts(wiring.path(logins.list)), caller, now).map((account): AccountUsage => ({ name: account.name, windows: shown(account.windows ?? [], now), ...(account.windowsAt !== undefined ? { at: account.windowsAt } : {}), unread: true })),
     ]),
   )
 }

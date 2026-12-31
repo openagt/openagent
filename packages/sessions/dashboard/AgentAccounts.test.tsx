@@ -41,7 +41,7 @@ describe('Agent accounts', () => {
     expect(screen.queryByRole('button')).toBeNull()
   })
 
-  test('a limit says when it frees: the one limited is said so, the first free one is in use and the one after it next', () => {
+  test('a limit says when it frees: the one limited is said so, and the first free one is the next session\'s', () => {
     const rows = accountRows(
       [
         { name: 'This computer', who: 'Suleiman', own: true, limitedUntil: NOW + 2 * HOUR },
@@ -54,8 +54,8 @@ describe('Agent accounts', () => {
     // Who shares it: a teammate, never for the caller's own, nor on a machine of one person, where the list says nothing of it.
     expect(rows.map(row => [row.name, row.state, row.limitedUntil, row.sharedBy])).toEqual([
       ['Suleiman', 'limited', NOW + 2 * HOUR, undefined],
-      ['Dani', 'in-use', undefined, undefined],
-      ['Old', 'next', undefined, "@nitedani's"],
+      ['Dani', 'next', undefined, undefined],
+      ['Old', undefined, undefined, "@nitedani's"],
     ])
     expect(rows[1]!.windows).toEqual([{ window: 'five_hour', label: '5 h', percent: 3 }, { window: 'seven_day', label: 'week', percent: 20 }])
   })

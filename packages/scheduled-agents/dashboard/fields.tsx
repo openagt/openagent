@@ -443,7 +443,7 @@ export interface RunsOnDraft {
   model: ModelDraft
   /** A level of the model, as the agent names it; `skill` for the person's Default profile's. */
   effort: 'skill' | (string & {})
-  /** One of the agent's accounts on this computer, by its name; `skill` for the one their Default profile starts on, else whichever has room. */
+  /** One of the agent's accounts on this computer, by its name; `skill` for the one their Default profile starts on, else the one with room that resets first. */
   account: 'skill' | (string & {})
 }
 
@@ -484,7 +484,7 @@ function withPicked(first: string, offered: readonly { value: string; label: str
  * picks: what the skill names, else what the person's Default profile picks for that agent, as
  * their sessions start on. The levels are the model's own, so a level is offered only once the row names a model; the
  * first follows the Default profile. The accounts are the agent's on this computer; the first
- * follows it too, else is whichever has room. Picking another agent starts the rest from their first choice,
+ * follows it too, else is the one with room that resets first. Picking another agent starts the rest from their first choice,
  * and another model its level: each is one agent's, a level one model's.
  */
 export function RunsOnFields({

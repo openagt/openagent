@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Bot, ChevronDown, Gauge, Shrink, Sparkles, UserRound, Users } from 'lucide-react'
 import type { AgentDriverOptions, AgentPicks, ContextPick, ProfileAgentOptions, RunOptions } from '../src/run-options.js'
 import type { AgentDefaults } from '../src/in-force.js'
-import { DEFAULT_CONTEXT_CAP, capWords, capsUnder, holdsFullWindow, agentOver, profileAgentOver, inForce } from '../src/browser.js'
+import { DEFAULT_CONTEXT_CAP, capWords, capsUnder, holdsFullWindow, agentOver, profileAgentOver, inForce, AUTOMATIC_ACCOUNT } from '../src/browser.js'
 import type { DriverEffort } from '@openagt/agent-driver/browser'
 import {
   MenuTick,
@@ -26,7 +26,7 @@ import {
 } from '@openagt/ui/module'
 import { effortLabel, SetupGroup, SetupLine, SetupLoading, SetupRow, SetupSaid, type UiComposerControlProps, type UiSaidEntry } from '@openagt/sessions/parts'
 import { AccountRing, AgentAccountsRow, standingWords } from './AgentAccounts.js'
-import { accountUse, firstAccount, runAccounts, startingOn, useAccounts, useAllAccounts, type AccountRow } from './accounts.js'
+import { accountUse, firstAccount, runAccounts, startingOn, useAccounts, useAllAccounts, type AccountRow, type AccountsView } from './accounts.js'
 import { agentOptions, listedId, modelEfforts, modelName, modelWindow, newestAndMore, sharedStart, type AgentOption, type ModelOption } from './models.js'
 import { CapItems, FULL_WINDOW, fullWindowWords } from './pages/components/ContextCaps.js'
 import { useAgentsOffered, useDefaults } from './reads.js'
@@ -36,7 +36,7 @@ import type { AgentOffered } from '../src/in-dashboard/server.js'
 // one menu under the message box (`composer.control` at `agent`, his pick A, 2026-11-27): a row each,
 // every choice in view, one press each. The models are the picked agent's own, so an incompatible
 // pair (Codex with a Claude model) can't be chosen, and the levels the picked model's own. Then a row
-// of the agent's accounts on this computer, the one the session starts on lit: who runs it is
+// of the agent's accounts on this computer, the one picked lit, or `Automatic` where none is: who runs it is
 // picked where what runs is. The menu's button says the model and the level ("Opus 5.5 Low"), then the account by a ring of how full it is.
 //
 // Never "Default" (his ask, 2026-12-01), which names nothing: where nothing is picked, the model and
@@ -66,6 +66,12 @@ type Change<T> = { [K in keyof T]?: T[K] | undefined }
 
 /** What a change leaves: the parts that are set. */
 const changed = <T,>(change: Change<T>): T => Object.fromEntries(Object.entries(change).filter(([, value]) => value !== undefined)) as T
+
+/** The account pressed in the Account row, as options keep it over `under`, the pick beneath them: `Automatic` is no pick, but where it undoes that one. */
+const accountPicked = (pressed: string, under: string | undefined): string | undefined => (pressed === AUTOMATIC_ACCOUNT && !under ? undefined : pressed)
+
+/** Whether none of the accounts a run can take is the one picked, so a session starts on the one that resets first. */
+const isAutomatic = (view: AccountsView, picked: string | undefined): boolean => !runAccounts(view).some(account => account.id === picked)
 
 /** The options with agent-driver's slice changed, a run's or a profile's, an empty one left out. */
 function withSlice(options: RunOptions, slice: Change<AgentDriverOptions & ProfileAgentOptions>): RunOptions {
@@ -512,8 +518,9 @@ function PickAgent({ projectId, options, defaults: under, onChange, busy, say }:
         view && (
           <AgentAccountsRow
             view={view}
+            automatic={isAutomatic(view, slice.account)}
             busy={busy}
-            onPick={account => change({ account })}
+            onPick={account => change({ account: accountPicked(account, agent && held.agents?.[agent.id]?.account) })}
             add={{ href: host.settingsHref(ACCOUNTS_SETTINGS), onGo: () => host.openSettings(ACCOUNTS_SETTINGS) }}
             onRecheck={recheck}
           />
@@ -555,6 +562,7 @@ function ProfileAgents({ options, defaults: under, onChange, busy }: UiComposerC
               label={one.label}
               logo={one.logo}
               picks={slice.agents?.[one.value] ?? {}}
+              under={held.agents?.[one.value]?.account}
               defaults={byAgent?.[one.value] ?? { efforts: {} }}
               busy={busy}
               onPick={next => change({ agents: { ...own.agents, [one.value]: changed<AgentPicks>({ ...own.agents?.[one.value], ...next }) } })}
@@ -568,7 +576,7 @@ function ProfileAgents({ options, defaults: under, onChange, busy }: UiComposerC
 }
 
 /** One coding agent's rows in a profile's editor: the model, the effort and the account its sessions start on, and the accounts of its `list` they may take (`only`). */
-function AgentGroup({ id, label, logo, picks, defaults, busy, onPick, list, only = [], onOnly = () => {} }: { id: string; label: string; logo: string | undefined; picks: AgentPicks; defaults: AgentDefaults; busy: boolean; onPick: (picks: Change<AgentPicks>) => void; list?: string; only?: readonly string[]; onOnly?: (accounts: string[]) => void }) {
+function AgentGroup({ id, label, logo, picks, under, defaults, busy, onPick, list, only = [], onOnly = () => {} }: { id: string; label: string; logo: string | undefined; picks: AgentPicks; /** The account Default starts it on, beneath the profile's. */ under: string | undefined; defaults: AgentDefaults; busy: boolean; onPick: (picks: Change<AgentPicks>) => void; list?: string; only?: readonly string[]; onOnly?: (accounts: string[]) => void }) {
   const host = useModuleHost()
   // The models are those of the account it starts on.
   const { agents: offered } = useAgentsOffered(host, { driver: id, ...(picks.account !== undefined ? { account: picks.account } : {}) })
@@ -592,7 +600,7 @@ function AgentGroup({ id, label, logo, picks, defaults, busy, onPick, list, only
           onModel={model => onPick({ model, effort: effortOn(agent, model, picks.effort) })}
         />
       )}
-      {list !== undefined && !known ? <SetupLoading icon={<UserRound aria-hidden />} label="Account" /> : view && <AgentAccountsRow view={view} busy={busy} onPick={account => onPick({ account })} onRecheck={recheck} />}
+      {list !== undefined && !known ? <SetupLoading icon={<UserRound aria-hidden />} label="Account" /> : view && <AgentAccountsRow view={view} automatic={isAutomatic(view, picks.account)} busy={busy} onPick={account => onPick({ account: accountPicked(account, under) })} onRecheck={recheck} />}
       {list !== undefined && <ProfileAccounts label={label} list={list} picked={only} busy={busy} onChange={onOnly} />}
     </SetupGroup>
   )

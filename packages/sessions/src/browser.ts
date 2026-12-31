@@ -7,6 +7,7 @@ export { isPrompt, NO_WINDOW, reachingBack, windowOf } from './log/log-window.js
 export { pendingChoices, pickedIds } from './log/open-choices.js'
 export { foldScreenRows } from './log/screens.js'
 export { agentOver, profileAgentOver } from './picks-over.js'
+export { AUTOMATIC_ACCOUNT } from './run-options.js'
 export { STARTING_AT_MOST_MS } from './starting.js'
 export { STOPPED_ACT } from './stopped.js'
 export { DEFAULT_PROFILE } from './profiles.js'

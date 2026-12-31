@@ -346,13 +346,14 @@ describe('the control under the message box', () => {
     expect(await screen.findByText(why)).toBeTruthy()
   })
 
-  test("the agent's Account row has its accounts in view, one press each with how full each is, the one the session starts on lit, and opens no list (#2797); a press picks another for this session (#3072), Add account opens Settings › Accounts", async () => {
+  test("the agent's Account row has its accounts in view, one press each with how full each is, `Automatic` before them, lit while none is picked, and opens no list (#2797); a press picks another for this session (#3072), Add account opens Settings › Accounts", async () => {
     const { host, callComputer } = hostFor()
     const seen = vi.fn()
     const say = vi.fn()
     renderWithHost(<Box box="launcher" seen={seen} say={say} />, host)
-    await waitFor(() => expect(within(segments('Account')).getAllByRole('radio').map(radio => radio.textContent)).toEqual(['Ada, 78% left', 'Dani, 39% left']))
-    expect(pickedIn('Account')).toBe('Ada, 78% left')
+    await waitFor(() => expect(within(segments('Account')).getAllByRole('radio').map(radio => radio.textContent)).toEqual(['Automatic', 'Ada, 78% left', 'Dani, 39% left']))
+    expect(pickedIn('Account')).toBe('Automatic')
+    expect(within(segments('Account')).getByRole('radio', { name: 'Automatic' }).getAttribute('aria-description')).toBe('The account that resets first: Ada now')
     expect(screen.queryByRole('button', { name: 'Account' })).toBeNull()
     fireEvent.click(within(segments('Account')).getByRole('radio', { name: /Dani/ }))
     expect(seen).toHaveBeenLastCalledWith({ 'agent-driver': { driver: 'claude-code', account: 'Dani' } })
@@ -364,6 +365,35 @@ describe('the control under the message box', () => {
     expect(add.getAttribute('href')).toBe('/settings/accounts')
     fireEvent.click(add)
     expect(host.openSettings).toHaveBeenCalledWith('accounts')
+  })
+
+  test("`Automatic` undoes the account picked, the profile's too: the session starts on the one that resets first, whichever the Default profile starts on (#3418)", async () => {
+    // The server says which one the Default profile picks, in the place it has by its reset.
+    const { host } = hostFor({ list: { ...LISTED, claude: [LISTED.claude[0], { ...LISTED.claude[1], picked: true }] } })
+    const seen = vi.fn()
+    const say = vi.fn()
+    const press = (name: RegExp | string) => fireEvent.click(within(segments('Account')).getByRole('radio', { name }))
+    renderWithHost(<Box box="launcher" defaults={profile({ driver: 'claude-code', agents: { 'claude-code': { account: 'Dani' } } })} seen={seen} say={say} />, host)
+    await waitFor(() => expect(pickedIn('Account')).toBe('Dani, 39% left'))
+    press('Automatic')
+    expect(seen).toHaveBeenLastCalledWith({ 'agent-driver': { driver: 'claude-code', account: '' } })
+    await waitFor(() => expect(pickedIn('Account')).toBe('Automatic'))
+    expect(say.mock.lastCall?.[0]?.words).toContain('Account: Ada, 78% left')
+    cleanup()
+    // With no pick beneath it, it is no pick.
+    renderWithHost(<Box box="launcher" seen={seen} />, host)
+    await waitFor(() => expect(pickedIn('Account')).toBe('Automatic'))
+    press(/Dani/)
+    await waitFor(() => expect(pickedIn('Account')).toBe('Dani, 39% left'))
+    press('Automatic')
+    expect(seen).toHaveBeenLastCalledWith({ 'agent-driver': { driver: 'claude-code' } })
+    cleanup()
+    // In a profile's editor, over Default's.
+    renderWithHost(<Box box="profile" defaults={profile({ agents: { 'claude-code': { account: 'Dani' } } })} seen={seen} />, host)
+    await waitFor(() => expect(pickedIn('Account')).toBe('Dani, 39% left'))
+    press('Automatic')
+    expect(seen).toHaveBeenLastCalledWith(profile({ agents: { 'claude-code': { account: '' } } }))
+    await waitFor(() => expect(pickedIn('Account')).toBe('Automatic'))
   })
 
   test("picking another account in the launcher offers that account's models: the models are read again, asked on it (#2523)", async () => {
@@ -383,7 +413,7 @@ describe('the control under the message box', () => {
     expect(callComputer).toHaveBeenCalledWith('agents', { driver: 'codex', account: 'Pro' })
   })
 
-  test("the launcher's Account row asks again whether one said limited still is as it is picked: its agent says, and the row shows what it found (#3229); while a limit keeps the first out, the line and the lit account name the one with room the run takes (#2762)", async () => {
+  test("the launcher's Account row asks again whether one said limited still is as it is picked: its agent says, and the row shows what it found (#3229); while a limit keeps the first out, the line and `Automatic` name the one with room the run takes (#2762)", async () => {
     let limited = true
     const { host: base } = hostFor()
     const listed = () => ({ ...LISTED, claude: [{ ...LISTED.claude[0], ...(limited ? { limitedUntil: Date.now() + 2 * 60 * 60_000 } : {}) }, LISTED.claude[1]] })
@@ -395,7 +425,7 @@ describe('the control under the message box', () => {
     })
     const say = vi.fn()
     renderWithHost(<Box box="launcher" say={say} />, { ...base, callComputer })
-    await waitFor(() => expect(pickedIn('Account')).toBe('Dani, 39% left'))
+    await waitFor(() => expect(within(segments('Account')).getByRole('radio', { name: 'Automatic' }).getAttribute('aria-description')).toBe('The account that resets first: Dani now'))
     expect(say.mock.lastCall?.[0]?.words).toContain('Account: Dani, 39% left')
     expect(within(segments('Account')).getByRole('radio', { name: /Ada/ }).textContent).toBe('Ada, limited')
     // One with room is picked with nothing asked again.
@@ -432,7 +462,7 @@ describe('the control under the message box', () => {
     await waitFor(() => expect(say).toHaveBeenLastCalledWith({ words: "Coding agent: Claude Code · Model: Opus 5.5 (Claude Code's default: none picked) · Effort: Low · Account: Ada", short: entries('Opus 5.5 Low', 'Ada') }))
     expect(say.mock.calls.flatMap(([said]) => (said ? [said.short] : []))).toEqual([entries('Opus 5.5 Low', 'Ada')])
     // Its row names the account, and says how full it is once that is read.
-    await waitFor(() => expect(pickedIn('Account')).toBe('Ada'))
+    await waitFor(() => expect(within(segments('Account')).getAllByRole('radio').map(radio => radio.textContent)).toEqual(['Automatic', 'Ada', 'Dani']))
   })
 
   test("the launcher's accounts read hanging does not keep the agent from being picked: its rows are drawn at once, the Account row loading until they come (#3147); the menu button says the agent, model and effort without the account after a moment", async () => {
@@ -456,7 +486,7 @@ describe('the control under the message box', () => {
     expect(within(segments('Coding agent')).getAllByRole('radio').map(radio => radio.textContent)).toEqual(['Claude Code', 'Codex'])
     answer({ ok: true, output: LISTED })
     await waitFor(() => expect(say).toHaveBeenLastCalledWith({ words: "Coding agent: Claude Code · Model: Opus 5.5 (Claude Code's default: none picked) · Effort: Low · Account: Ada, 78% left", short: entries('Opus 5.5 Low', 'Ada', 22) }))
-    await waitFor(() => expect(pickedIn('Account')).toMatch(/^Ada/))
+    await waitFor(() => expect(pickedIn('Account')).toBe('Automatic'))
     expect(rows()).toEqual(ROWS)
   })
 
