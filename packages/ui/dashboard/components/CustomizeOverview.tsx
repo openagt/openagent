@@ -37,12 +37,17 @@ function withUnder<T extends { card: OverviewCard }>(cards: T[], under: Under, d
 
 const WIDTH_WORDS: Record<CardWidth, string> = { '1/4': '¼', '1/3': '⅓', '1/2': '½', '2/3': '⅔', '3/4': '¾', '1': 'Full' }
 
-/** Where Customize stands on the cards: the room kept for it at the end of a card's heading, whether it shows or not, so nothing moves as it does. */
+/** Where Customize stands on the cards: the room kept for it at the end of a card's heading, whether it shows or not. */
 const HEADING_ROOM = '[&_section>div:first-child:has(>h2)]:pr-7.5'
 /** The same for Done, which is wider: what the heading has at its right, not drawn meanwhile, gives it its width and keeps its height, so the name is cut no sooner than it must. */
 const DONE_ROOM = '[&_section>div:first-child:has(>h2)]:pr-17 [&_section>div:first-child>h2~*]:w-0 [&_section>div:first-child>h2~*]:whitespace-nowrap'
-/** What a card's heading has at its right waits for the pointer on the card (Rom's #3325); the keyboard on it, or its menu open, shows it too. */
-const HEADING_WAITS = '[&_section>div:first-child>h2~*]:transition-opacity [&:not(:hover)_section>div:first-child>h2~:not(:has(:focus-visible,[data-popup-open]))]:opacity-0'
+/**
+ * What a card's heading has at its right waits for the pointer on the card (Rom's #3325); the keyboard on it, or its menu
+ * open, shows it too. Meanwhile it takes no width, so it cuts no name (#3397): it runs out to its left, under the name,
+ * and so shows and fades where it stands.
+ */
+const HEADING_WAITS =
+  '[&_section>div:first-child>h2~*]:transition-opacity [&:not(:hover)_section>div:first-child>h2~:not(:has(:focus-visible,[data-popup-open]))]:opacity-0 [&:not(:hover)_section>div:first-child>h2~:not(:has(:focus-visible,[data-popup-open]))]:w-0 [&:not(:hover)_section>div:first-child>h2~:not(:has(:focus-visible,[data-popup-open]))]:justify-end [&:not(:hover)_section>div:first-child>h2~:not(:has(:focus-visible,[data-popup-open]))]:whitespace-nowrap'
 
 /** Where a dragged card lands: beside a card, or at the end. */
 type Aim = { id: string; side: 'before' | 'after' } | 'end'

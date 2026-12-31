@@ -4,8 +4,9 @@ import { server, type Now } from './calls.js'
 import { AreaGraph, Legend, Part, type Layer, type Tone } from './graphs.js'
 import { VerdictLine } from './VerdictLine.js'
 
-// The Overview's card of this computer (#3340): whether it is powerful enough for its agents, its CPU and its memory over the
-// last hour, the agents' share apart from everything else, the sessions using the most, and its GPU and its disk.
+// The Overview's card of this computer (#3340): its CPU and its memory over the last hour, the agents' share apart from
+// everything else, the sessions using the most, and its GPU and its disk. Whether it is powerful enough for its agents is said
+// only when it is not (#3396): its page always says it.
 
 /** How often it is read again: as often as the computer is looked at. */
 const EVERY_MS = 5_000
@@ -156,9 +157,6 @@ function Others({ now: { gpu, disk } }: { now: Now }) {
 function Shape() {
   return (
     <Card>
-      <div className="px-4 py-3">
-        <Skeleton className="h-5 w-1/2" />
-      </div>
       <Part className="grid gap-x-8 gap-y-6 @2xl:grid-cols-2">
         <Skeleton className="h-52" />
         <Skeleton className="h-52" />
@@ -171,21 +169,22 @@ export function ComputerCard() {
   const host = useModuleHost()
   const { value, state, failing } = usePolled<Now | null>(() => server(host).now({}), null, EVERY_MS, [], { remember: 'computer-resources:now' })
   return (
-    <PanelGroup bare title="This computer">
-      <PartDescription>How much of this computer your agents use, and whether it is powerful enough for them</PartDescription>
+    <PanelGroup
+      bare
+      title="Computer"
+      action={
+        <PageLink href={host.pageHref('computer')} onOpen={() => host.openPage('computer')}>
+          Past months
+        </PageLink>
+      }
+    >
+      <PartDescription>How much of this computer your agents use, and a warning when it is not powerful enough for them</PartDescription>
       {/* No look yet, OpenAgent just started: as while it is read. */}
       <Slot of={{ value, state: value === null ? 'unknown' : state, ...(failing !== undefined ? { failing } : {}) }} shape={<Shape />} className="@container">
         {now =>
           now && (
             <Card>
-              <VerdictLine
-                verdict={now.verdict}
-                action={
-                  <PageLink href={host.pageHref('computer')} onOpen={() => host.openPage('computer')}>
-                    Past months
-                  </PageLink>
-                }
-              />
+              {now.verdict.enough === false && <VerdictLine verdict={now.verdict} />}
               <Graphs now={now} />
               <Sessions now={now} />
               <Others now={now} />
