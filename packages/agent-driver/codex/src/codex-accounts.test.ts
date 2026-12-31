@@ -139,6 +139,10 @@ test('Codex\'s rate-limit windows are named by how long they last, full ones cap
     ],
   )
   assert.deepEqual(codexWindows(null), [])
+  // A model with a limit of its own (`limitId`) says its windows the same way: they are not the account's.
+  const full = { primary: { usedPercent: 100, windowDurationMins: 300, resetsAt: 1 }, secondary: null }
+  assert.deepEqual(codexWindows({ ...full, limitId: 'codex_bengalfox' }), [])
+  assert.equal(codexWindows({ ...full, limitId: 'codex' }).length, 1)
 })
 
 test('a Codex probe that closes stdin before answering fails without crashing its caller', async () => {
