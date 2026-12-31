@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom'
 import { Plus } from 'lucide-react'
 import { useHoldInPlace } from '../lib/scroller.js'
 import { cn } from '../lib/utils.js'
-import { CARD_FLEX, OverviewRows, type Placed } from './OverviewRows.js'
+import { cardBasis, OverviewRows, type Placed } from './OverviewRows.js'
 import { Button } from './ui/button.js'
 import { Dialog, PageWide } from './ui/dialog.js'
 import { SavedMark, useSaved, type SaveOutcome } from './ui/saved.js'
@@ -90,7 +90,7 @@ function AddCards({ cards, onAdd }: { cards: Placed[]; onAdd: (id: string) => vo
  */
 function CardPreview({ card, width, press, onAdd }: Placed & { press: RefObject<HTMLButtonElement | null> | undefined; onAdd: () => void }) {
   return (
-    <div onClick={onAdd} className={cn('group/preview min-w-0 cursor-pointer self-start', CARD_FLEX[width], 'grow-0')}>
+    <div onClick={onAdd} className={cn('group/preview min-w-0 cursor-pointer self-start', cardBasis({ card, width }))}>
       <div className="mb-2 flex items-center justify-between gap-3">
         <h3 className="min-w-0 truncate text-base font-semibold">{card.label}</h3>
         {/* Its press is the card's, which it is in. */}

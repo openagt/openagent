@@ -89,3 +89,35 @@ test('what one reads on the Overview stays where it is as a card above it grows 
     assert.equal(shrunk.top, rest.top)
   })
 })
+
+test('a card at ⅓ is a third wide, also alone in its row; Responsive fills what its row has left', needsChrome, async () => {
+  await flow('overview-card-width', async page => {
+    // The whole column, 56rem of cards, so a third is a third.
+    await page.setViewportSize({ width: 1500, height: 900 })
+    await page.goto(demo().url)
+    const COMPUTER = '@openagt/computer-resources/this-computer'
+    const QUEUE = '@openagt/tickets/queue'
+    await page.getByRole('button', { name: 'Add cards' }).waitFor()
+    await card(page, COMPUTER).hover()
+    await card(page, COMPUTER).locator('[data-customize]').click()
+    const widths = page.getByRole('group', { name: 'Width of This computer' })
+    /** Pick a width: how wide the card then stands in its column, and whether the next card is beside it. */
+    const pick = async (name: string) => {
+      await widths.getByRole('button', { name, exact: true }).click()
+      await widths.locator(`[aria-pressed="true"]`).and(widths.getByRole('button', { name, exact: true })).waitFor()
+      const [own, next] = await boxes(page, COMPUTER, QUEUE)
+      const column = await card(page, COMPUTER).evaluate(element => element.parentElement!.getBoundingClientRect().width)
+      return { share: Math.round((own!.width / column) * 100), beside: own!.y === next!.y }
+    }
+    assert.equal(await widths.locator('[aria-pressed="true"]').textContent(), 'Full')
+    // The AI Queue takes two thirds: it fits beside a third, and beside nothing wider.
+    assert.deepEqual(await pick('⅓'), { share: 31, beside: true })
+    assert.deepEqual(await pick('½'), { share: 48, beside: false })
+    assert.deepEqual(await pick('Responsive'), { share: 31, beside: true })
+    // Above a full-width card it is alone in its row.
+    for (const _ of [1, 2]) await page.getByRole('button', { name: 'Move This computer: arrow keys' }).press('ArrowUp')
+    await page.waitForFunction(`[...document.querySelectorAll('[data-card]')].findIndex(card => card.dataset.card === '${COMPUTER}') === 3`)
+    assert.deepEqual(await pick('⅓'), { share: 31, beside: false })
+    assert.deepEqual(await pick('Responsive'), { share: 100, beside: false })
+  })
+})
