@@ -128,6 +128,7 @@
   --color-danger-hover: color-mix(in oklab, var(--danger) 85%, var(--foreground));
   --color-danger-active: color-mix(in oklab, var(--danger) 70%, var(--foreground));
   --color-info: var(--info);
+  --color-info-calm: var(--info-calm);
   --color-merged: var(--merged);
 
   /* The shadcn sidebar reads its own `--sidebar-*` family so a sidebar can be themed apart from

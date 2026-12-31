@@ -70,11 +70,35 @@ describe('how fast, beside the fastest pace that lasts', () => {
 
   test('over 1 only where the advice is to slow down', () => {
     // They would run out some day this week, but what is saved now is lost at the big one's reset, in two hours.
-    expect(paceFor([week(2, 0.1), week(5, 3, 1)], NOW)).toEqual({ advice: 'on-pace', speed: 1 })
+    expect(paceFor([week(2, 0.1), week(5, 3, 1)], NOW)).toMatchObject({ advice: 'on-pace', speed: 1 })
     for (let left = 2; left < 100; left += 7)
       for (const days of [0.2, 1, 3, 5, 6.5]) {
         const pace = paceFor([week(left, days), week(60, 2, 5)], NOW)
         expect(pace.speed > 1).toBe(pace.advice.startsWith('slow-down'))
+      }
+  })
+})
+
+describe('how far it is among the paces with the same advice', () => {
+  const within = (...accounts: CountedAccount[]) => paceFor(accounts, NOW).within
+
+  test('from the slowest to the fastest, a faster one always further', () => {
+    for (const lefts of [[100, 90, 80, 60, 56], [52, 51.5, 51], [49, 45, 40, 30], [28, 25, 21]]) {
+      const all = lefts.map(left => within(week(left, 3.5)))
+      expect(all).toEqual([...all].sort((a, b) => a - b))
+      expect(new Set(all).size).toBe(all.length)
+      expect(new Set(lefts.map(left => advice(week(left, 3.5)).replace(/-(a-bit-)?more$/, ''))).size).toBe(1)
+    }
+    expect(within(week(100, 3.5))).toBe(0)
+    expect(within(week(1, 3.5))).toBe(1)
+  })
+
+  test('0 to 1, whatever the accounts', () => {
+    for (let left = 0; left <= 100; left += 5)
+      for (const days of [0.2, 1, 3, 5, 6.95]) {
+        const far = within(week(left, days), week(60, 2, 5))
+        expect(far).toBeGreaterThanOrEqual(0)
+        expect(far).toBeLessThanOrEqual(1)
       }
   })
 })
