@@ -3,7 +3,6 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import type { PullRequestCheck } from '@openagt/sessions'
 import { fakeHost, renderWithHost } from '@openagt/ui/module/testing'
 import { ChecksCard, ChecksMark, checksSum, checkTime, checksWords, prSum } from './ChecksMark.js'
-import { RunPrLabels } from './RunPrLabels.js'
 
 // The mark of a pull request's conflict or checks after its number, and its hover.
 
@@ -77,14 +76,6 @@ describe('the mark', () => {
       expect(link.querySelector('svg')!.getAttribute('class')).toContain('text-warning')
       cleanup()
     }
-    render(<RunPrLabels prs={[{ number: 7, url: URL, state: 'open', conflictsWith: 'main' }]} run={RUN} />)
-    expect(screen.getAllByRole('link').map(link => link.getAttribute('aria-label'))).toEqual(['PR #7 open, on GitHub', "Can't merge: conflicts with main, on GitHub"])
-  })
-
-  test("under the message box, the request's label holds its number's link, then its checks' own", () => {
-    render(<RunPrLabels prs={[{ number: 7, url: URL, state: 'open', checks: RUNNING }]} run={RUN} />)
-    expect(screen.getAllByRole('link').map(link => link.getAttribute('aria-label'))).toEqual(['PR #7 open, on GitHub', 'Checks running: 3 of 7 done, on GitHub'])
-    expect(screen.getAllByRole('link')[0]!.closest('[data-pr-url]')?.getAttribute('data-pr-url')).toBe(URL)
   })
 })
 

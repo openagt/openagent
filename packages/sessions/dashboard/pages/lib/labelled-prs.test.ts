@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest'
-import { labelledPrs, type RunPr } from './pr-marks.js'
+import type { RunPr } from '@openagt/sessions/parts'
+import { labelledPrs } from './labelled-prs.js'
 
 // Which of a session's pull requests are labelled under its message box (#3368: 33 of them took four lines).
 

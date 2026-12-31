@@ -3,7 +3,7 @@ import { useViewsAt } from '@openagt/ui/module'
 import { Views } from '@openagt/ui/module/sessions'
 import type { UiChatPartAt, UiChatPartProps, UiPrChecksProps, UiRunProps } from './places.js'
 import { prStateOf } from './pr-marks.js'
-import { PrChecksAt, type WorkRowPr } from './WorkRow.js'
+import { PrChecksAt, TitledRows, type WorkRowPr } from './WorkRow.js'
 
 // The parts of a session's page the modules draw (`chat.part`), and the marks of its pull requests' checks (`pr.checks`).
 
@@ -27,9 +27,13 @@ function ChecksMarks(props: UiPrChecksProps) {
   return <Views views={useViewsAt('pr.checks', props.projectId)} props={props} label="pull request checks" />
 }
 
-/** The run whose Changes rows are drawn inside: each row draws its pull request's checks (`pr.checks`) as the run's, after its number. */
-export function RowsOfRun({ run, children }: { run: UiRunProps; children: ReactNode }) {
+/** The run whose Changes rows are drawn inside: each row draws its pull request's checks (`pr.checks`) as the run's, after its number, and, `titled`, says its pull request's title (`TitledRows`). */
+export function RowsOfRun({ run, titled = false, children }: { run: UiRunProps; titled?: boolean; children: ReactNode }) {
   const { projectId, agentId, working } = run
   const checksOf = useCallback((pr: WorkRowPr) => <ChecksMarks projectId={projectId} agentId={agentId} working={working} pr={{ ...pr, state: pr.state === undefined ? undefined : prStateOf(pr.state) }} />, [projectId, agentId, working])
-  return <PrChecksAt.Provider value={checksOf}>{children}</PrChecksAt.Provider>
+  return (
+    <TitledRows.Provider value={titled}>
+      <PrChecksAt.Provider value={checksOf}>{children}</PrChecksAt.Provider>
+    </TitledRows.Provider>
+  )
 }

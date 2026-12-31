@@ -23,9 +23,6 @@ export const WorkRowPlace = createContext<'activity' | 'line'>('activity')
  */
 export const OpenChanges = createContext<((repo?: string) => void) | undefined>(undefined)
 
-/** Opens the session's Activity panel, whose Changes list every pull request: what the labels' "+N open" under the message box presses. */
-export const OpenActivity = createContext<(() => void) | undefined>(undefined)
-
 /**
  * Whether the rows say their pull requests' titles, in the Changes of a session with many: rows of one
  * repo differ by nothing else. A project's row says it in place of the project's name, a copy's

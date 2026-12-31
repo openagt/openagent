@@ -2,11 +2,14 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Keyboar
 import { flushSync } from 'react-dom'
 import { ChevronRight, X } from 'lucide-react'
 import { Linked, cn } from '@openagt/ui/module'
-import { ChatParts, labelledPrs, OpenActivity, partPrs, type UiChatPartProps, RowsOfRun, usePressSaid, WorkRowPlace } from '@openagt/sessions/parts'
+import { ChatParts, partPrs, type UiChatPartProps, RowsOfRun, usePressSaid, WorkRowPlace } from '@openagt/sessions/parts'
+import { labelledPrs } from '../lib/labelled-prs.js'
 import { askActivity } from '../lib/panes.js'
+import { WorkRows } from './EarlierPrRows.js'
+import { PrLabels } from './PrLabels.js'
 
 // A session's next step, at its message box (his picks, 12-09). Its label stands at the right of the
-// row under the box: the session's pull requests, as the modules draw them (`chat.part` at `labels`; of
+// row under the box: the session's pull requests (`PrLabels`; of
 // many, only open ones, `labelledPrs`), or, with none there, the step that waits by its press's words. While the session works the modules' labels are
 // drawn with no request too: they read its requests, and so find one it opens on the way. Its card opens on the box itself, at the box's
 // right edge, while the pointer or the keyboard is on the label or on the card, and at a tap of the
@@ -31,7 +34,7 @@ const prLabelOf = (target: EventTarget | null, place: HTMLElement | null): Eleme
   return found && place?.contains(found) ? found : null
 }
 
-/** The pull request a label is of, by its address (the git host's labels have it, as `WorkRow` does). */
+/** The pull request a label is of, by its address (`PrLabels` has it, as `WorkRow` does). */
 const prUrlOf = (label: Element | null): string | null => label?.getAttribute('data-pr-url') ?? null
 
 /** Whether `label` stands on a line above `other`'s: between it and the card. */
@@ -46,7 +49,7 @@ const hasOwnPress = (target: EventTarget | null): boolean => target instanceof E
 /** How long the card stays once the pointer has left it and its label: the time to cross from one to the other. */
 const LEAVE_MS = 150
 
-/** A label's look, as a pull request's (the git host's `RunPrLabels`). */
+/** A label's look, as a pull request's (`PrLabels`). */
 const LABEL = 'inline-flex h-6 shrink-0 items-center gap-1 rounded-full border border-border px-2 text-xs text-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus'
 
 export function useNextStep(run: UiChatPartProps): {
@@ -208,12 +211,9 @@ export function useNextStep(run: UiChatPartProps): {
         stay()
       }}
     >
-      {/* Drawn while the session works, with no request yet: the modules' labels read its requests, and so find one it opens. */}
-      {(prs.length > 0 || run.working) && (
-        <OpenActivity.Provider value={askActivity}>
-          <ChatParts at="labels" run={run} />
-        </OpenActivity.Provider>
-      )}
+      <PrLabels prs={prs} run={run} />
+      {/* Drawn while the session works, with no request yet: its git host's module reads its requests there, and so finds one it opens. */}
+      {(prs.length > 0 || run.working) && <ChatParts at="labels" run={run} />}
       {labels.length === 0 && now.count > 0 && (
         <button type="button" aria-label={`Next step: ${words}`} aria-expanded={oneStep ? undefined : shown} className={LABEL} onClick={pressStep}>
           {words}
@@ -243,7 +243,7 @@ export function useNextStep(run: UiChatPartProps): {
       <div ref={setRows} className="min-w-0 flex-1" hidden={saying}>
         <WorkRowPlace.Provider value="line">
           <RowsOfRun run={run}>
-            <ChatParts at="work" run={run} />
+            <WorkRows run={run} />
           </RowsOfRun>
         </WorkRowPlace.Provider>
       </div>

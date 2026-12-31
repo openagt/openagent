@@ -418,7 +418,7 @@ export interface RunPr {
  * ones it noted as it opened them from anywhere else, a clone outside its session (`notedRequests`), and
  * kept as its own (`keepOwner`) for the lists of runs, which mark
  * them on its row: its page, its Changes and its row in the sidebar show a request as soon as it is opened.
- * Read every few seconds while the run's page shows (`RunPrs`).
+ * Read every few seconds while the run's page shows (`ReadPrs`).
  */
 export const runPrs = read(async (host: RpcHost, { agentId }: { agentId: string }): Promise<RunPr[]> => {
   if (!isRunId(agentId)) return []

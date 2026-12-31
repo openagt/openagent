@@ -196,8 +196,8 @@ export interface UiMessageProps extends UiRunProps {
 export type UiChatPartAt =
   /**
    * The rows of the panel of a session's work above its message box: one per pull
-   * request of the project the session opened before its last, the oldest first (github's, each
-   * with its own next steps: `chat.handoff` with its number), the project's
+   * request of the project the session opened before its last, the oldest first (the page's own, each
+   * with its own next steps: `chat.handoff` with its number), then the modules': the project's
    * (git-branches': its branch, what the branch holds, its pull request and its next steps), then
    * one per repo the session holds work in beside its project (git-branches' copies of repos), each
    * with its next steps (`chat.handoff`, with the repo for a copy). A row with nothing to say draws
@@ -210,7 +210,11 @@ export type UiChatPartAt =
    * project's row draws them in it.
    */
   | 'summary'
-  /** Labels at the right of the row under a session's message box: github's pull request labels. With a step waiting, the pointer on them opens its card on the box. */
+  /**
+   * At the right of the row under a session's message box, after the labels of its pull requests, which
+   * the page draws itself. github draws nothing there: while the page shows, it reads the
+   * session's requests again at GitHub. With a step waiting, the pointer on them opens its card on the box.
+   */
   | 'labels'
   /**
    * Rows of the Environment of a session's Activity panel, after where it runs and its project:
