@@ -156,7 +156,7 @@ function useSettingsModel({ entry, openItem, onEntry, scope, projects, closed = 
       >
         {mark}
         {/* Beside a status, the name stays whole: the status is what is cut. */}
-        <span className={cn('truncate', status !== undefined && 'shrink-0')}>{title}</span>
+        <span title={title} className={cn('truncate', status !== undefined && 'shrink-0')}>{title}</span>
         {status}
       </a>
     </li>
