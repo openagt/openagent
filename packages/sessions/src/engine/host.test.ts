@@ -454,7 +454,7 @@ test('a Stop right after a message to an ended run stops the run that goes on wi
     await liveCard(repo, id, 'waiting', { pid: 999_999, host: HERE })
     await appendInbox(waitingPath(repo, id), { kind: 'message', text: 'later', id: 'q1', later: true })
     const asked = Date.now()
-    await assert.rejects(here.stop({ id, project }), /It had already ended/)
+    await assert.rejects(here.stop({ id, project }), /The session had already ended/)
     assert.ok(Date.now() - asked < 5_000)
   } finally {
     child.kill('SIGKILL')

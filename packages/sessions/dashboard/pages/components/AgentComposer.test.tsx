@@ -230,10 +230,10 @@ describe('AgentComposer slot control (#1455)', () => {
   })
 
   test('a Stop that reached nothing says why, and Stop is offered again', async () => {
-    sendStop.mockResolvedValue({ ok: false, error: 'It had already ended.' })
+    sendStop.mockResolvedValue({ ok: false, error: 'The session had already ended.' })
     renderComposer({ agentId: 'run-refused' })
     fireEvent.click(screen.getByRole('button', { name: 'Stop agent' }))
-    expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'It had already ended.')
+    expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'The session had already ended.')
     expect(screen.getByRole('button', { name: 'Stop agent' }).getAttribute('aria-disabled')).toBeNull()
   })
 
