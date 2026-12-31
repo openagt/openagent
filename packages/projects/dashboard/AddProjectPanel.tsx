@@ -158,7 +158,7 @@ export function AddProjectPanel({
             <p className="mt-2 text-sm text-muted-foreground">It is cloned into the projects folder of this computer, with the logins this computer has.</p>
             {error && <p role="alert" className="mt-3 text-sm text-danger"><Linked text={error} /></p>}
             <div className={cn(PRESSES, 'justify-end')}>
-              <Button type="button" variant="ghost" onClick={onClose}>
+              <Button type="button" variant="secondary" onClick={onClose}>
                 Cancel
               </Button>
               <Button type="submit" loading={busy} disabled={!typed.trim()}>
@@ -174,7 +174,7 @@ export function AddProjectPanel({
             </p>
             {error && <p role="alert" className="mt-3 text-sm text-danger"><Linked text={error} /></p>}
             <div className={cn(PRESSES, 'justify-end')}>
-              <Button type="button" variant="ghost" onClick={onClose}>
+              <Button type="button" variant="secondary" onClick={onClose}>
                 Cancel
               </Button>
               <Button type="button" autoFocus loading={busy} onClick={() => void add()}>

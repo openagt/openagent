@@ -115,7 +115,7 @@ function Accounts({ accounts: p, onChanged }: { accounts: AccountsRead; onChange
                         <Button size="sm" variant="destructive" loading={busy} onClick={() => void act(account.login, 'remove', () => server(host).forget(NO_PROJECT, { login: account.login }))}>
                           {busy ? 'Removing…' : 'Remove'}
                         </Button>
-                        <Button size="sm" variant="ghost" disabled={busy} onClick={() => setRemoving(undefined)}>
+                        <Button size="sm" variant="secondary" disabled={busy} onClick={() => setRemoving(undefined)}>
                           Cancel
                         </Button>
                       </span>

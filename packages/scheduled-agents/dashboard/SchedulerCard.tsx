@@ -170,12 +170,12 @@ function OnRow({ project, command, stopped, lookedAt, runHref, onOpenRun, reload
       {/* Not where it would start nothing: what held every start back at the last look holds this one too. */}
       {cannotRun(command) === undefined && (stopped || heldBy(command) !== 'every start') && (
         <Button
-          variant="ghost"
+          variant="secondary"
           size="sm"
           disabled={busy || down}
           onClick={() => void runNow()}
           aria-label={`Run ${rowTitle(command)} now`}
-          className="-mr-2 ml-auto"
+          className="ml-auto"
         >
           {busy ? 'Starting…' : 'Run now'}
         </Button>

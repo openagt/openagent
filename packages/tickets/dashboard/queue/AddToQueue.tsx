@@ -114,7 +114,7 @@ export function AddToQueue({
   // Working or done, it keeps the focus it was pressed with: a disabled press would drop it to the page.
   const held = running || rested
   const props: ButtonProps = {
-    variant: 'ghost',
+    variant: 'secondary',
     size: 'sm',
     // On a phone the button gives up width, and its words are cut with an ellipsis.
     className: 'gap-1.5 md:shrink-0 max-md:min-w-0 aria-disabled:pointer-events-none aria-disabled:opacity-50',

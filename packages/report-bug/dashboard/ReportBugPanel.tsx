@@ -164,7 +164,7 @@ export function ReportBugPanel({
               <ExternalLink className="size-3.5" aria-hidden />
               Open on GitHub
             </ButtonLink>
-            <Button type="button" variant="ghost" size="sm" className="text-muted-foreground" onClick={onAnother}>
+            <Button type="button" variant="secondary" size="sm" onClick={onAnother}>
               Report another bug
             </Button>
           </div>

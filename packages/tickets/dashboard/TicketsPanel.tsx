@@ -178,7 +178,7 @@ function TicketRow({ listed, showStage, busy, starting, isSelected, onToggleSele
       }
       actions={
         offered && !phone ? (
-          <span className="-mr-1.5 flex items-center gap-2">
+          <span className="flex items-center gap-2">
             <TicketStartActions compact {...startProps} />
           </span>
         ) : undefined
@@ -219,7 +219,7 @@ export function TicketsPanel({
           {hiddenByFilter} ticket{hiddenByFilter === 1 ? '' : 's'} hidden by the filters.
         </p>
         {onClearFilters && (
-          <Button variant="ghost" className="-ml-3" onClick={onClearFilters}>
+          <Button variant="secondary" onClick={onClearFilters}>
             Clear filters
           </Button>
         )}
@@ -272,7 +272,7 @@ export function ProjectTicketsPresses({ projectId, primary = true }: { projectId
         onConfigure={() => host.configureRun(projectId, UPDATE_TICKETS_PROMPT)}
         lastImportedAt={meta.lastImportedAt}
       />
-      <ButtonLink variant={primary ? 'default' : 'ghost'} className={cn(!primary && '-mr-3')} href={host.pageHref('tickets', [NEW_TICKET], projectId)} onGo={() => host.openPage('tickets', [NEW_TICKET], projectId)}>
+      <ButtonLink variant={primary ? 'default' : 'secondary'} href={host.pageHref('tickets', [NEW_TICKET], projectId)} onGo={() => host.openPage('tickets', [NEW_TICKET], projectId)}>
         <Plus className="size-4" aria-hidden /> New ticket
       </ButtonLink>
     </>

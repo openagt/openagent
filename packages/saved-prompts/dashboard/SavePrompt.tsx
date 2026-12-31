@@ -111,7 +111,7 @@ export function SavePrompt({ projectId, text, onDone }: UiPromptSaveProps) {
           </p>
         )}
         <div className="mt-1 flex items-center justify-end gap-2">
-          <Button type="button" variant="ghost" onClick={() => onDone(false)}>
+          <Button type="button" variant="secondary" onClick={() => onDone(false)}>
             Cancel
           </Button>
           <Button type="submit" disabled={busy || !trimmedLabel || !trimmedPrompt}>
