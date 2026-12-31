@@ -511,6 +511,8 @@ export function JumpPalette({ waiting, pages, projects, scope, here, hrefOf, go 
                   className="h-5 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-faint-foreground max-md:text-base"
                   onKeyDown={event => {
                     across(event)
+                    // Held with Shift, they select what is typed, as in any field: Base UI would mark the first row, or the last.
+                    if (event.shiftKey && (event.key === 'Home' || event.key === 'End')) event.preventBaseUIHandler()
                     const place = marked.current
                     // Base UI leaves a key held with ⌘ or Ctrl to the page. A repo to add has no page.
                     if (!place?.to || !pressed(event, 'newTab')) return

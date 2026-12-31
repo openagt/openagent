@@ -116,6 +116,16 @@ describe('the jump', () => {
     box.remove()
   })
 
+  test('Shift with Home or End selects what is typed, as in any field; alone, each goes to an end of the list', async () => {
+    draw()
+    await openedJump()
+    const input = screen.getByRole('combobox', { name: 'Jump to' })
+    for (const key of ['Home', 'End']) {
+      expect(fireEvent.keyDown(input, { key, shiftKey: true }), `Shift+${key} is the field's`).toBe(true)
+      expect(fireEvent.keyDown(input, { key }), `${key} is the list's`).toBe(false)
+    }
+  })
+
   test('empty, it lists the picked project’s recent sessions, one waiting on human among them, then every project, what else waits on you and the pages', async () => {
     const elsewhere: Waiting = { ...WAITING, projectId: 'blog', projectName: 'blog', run: 'r-post', title: 'Name the post' }
     draw({ scope: 'shop', waiting: [WAITING, elsewhere] })

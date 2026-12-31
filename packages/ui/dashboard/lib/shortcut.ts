@@ -62,9 +62,11 @@ export function typedInto(target: EventTarget | null): boolean {
 /**
  * What a key held with ⌘ or Ctrl types, for a shortcut. A keyboard of another script (Cyrillic, Greek, Hebrew,
  * Arabic, Thai) types none of a shortcut's letters: its key is then the letter a Latin keyboard has there, which is
- * also printed on it. A keyboard that types Latin letters is taken at its word, wherever it has them (AZERTY, Dvorak).
+ * also printed on it. A keyboard that types Latin letters is taken at its word, wherever it has them (AZERTY, Dvorak),
+ * in the case Shift gives: with Caps Lock on, Ctrl+K comes as `K`.
  */
 function keyOf(event: KeyPress): string {
+  if (/^[a-z]$/i.test(event.key)) return event.shiftKey ? event.key.toUpperCase() : event.key.toLowerCase()
   // Which key of the keyboard it is, whatever it types: `KeyK`.
   const letter = 'code' in event ? /^Key([A-Z])$/.exec(String(event.code))?.[1] : undefined
   if (letter === undefined || event.altKey || !/^[\p{L}\p{M}]$/u.test(event.key) || /^\p{Script=Latin}$/u.test(event.key)) return event.key
