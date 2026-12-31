@@ -330,6 +330,9 @@ const DISCUSSION_PAGE = 100
 /** A pull request's last reviews the read has, each with its line comments (a reply in a line comment's thread is a review of its own): each costs as much as the pull request's comments. */
 const REVIEWS_LIMIT = 10
 
+/** The same, of a pull request read alone, as one with words the read has not is: line comments written one by one are a review each. */
+const REVIEWS_ALONE = 50
+
 /** The issues a pull request closes that the read has: the runs of a pull request closing an issue work on it. */
 const CLOSES_LIMIT = 10
 
@@ -346,7 +349,10 @@ const WEB_FLOW = 'web-flow'
 export const MAINTAINERS = new Set(['OWNER', 'MEMBER', 'COLLABORATOR'])
 
 /** What an agent puts on what it posts. */
-export const AGENT_MARK = '🤖'
+const AGENT_MARK = '🤖'
+
+/** Whether an agent wrote `body`: it has {@link AGENT_MARK} or `comment`'s hidden mark, in a line of its own words. One a person quotes to answer it is theirs. */
+export const agentSigned = (body: string): boolean => body.split('\n').some(line => !/^\s*>/.test(line) && (line.includes(AGENT_MARK) || line.includes(COMMENT_MARK)))
 
 /** The word that calls the agent: `/agent` with nothing of a word or a path on either side. */
 export const MENTION = /(?<![\w/])\/agent(?![\w/-])/
@@ -419,15 +425,15 @@ const TEXT = `${WORDS} editor { __typename login }`
 /** An issue's words, as the query reads them, with its last `comments`. */
 const issueFields = (comments = 30): string => `number title state ${TEXT} comments(last: ${comments}) { nodes { ${WORDS} } }`
 
-/** A pull request's words and branch, as the query reads them, with its last `comments`: all a closed one needs. */
-const pullRequestFields = (comments = 30): string => `number title state ${TEXT} headRefName isCrossRepository headRepository { nameWithOwner } maintainerCanModify
+/** A pull request's words and branch, as the query reads them, with its last `comments` and `reviews`: all a closed one needs. */
+const pullRequestFields = (comments = 30, reviews = REVIEWS_LIMIT): string => `number title state ${TEXT} headRefName isCrossRepository headRepository { nameWithOwner } maintainerCanModify
         mergedAt mergedBy { login } autoMergeRequest { enabledAt }
         closingIssuesReferences(first: ${CLOSES_LIMIT}) { nodes { url } }
         comments(last: ${comments}) { nodes { ${WORDS} } }
-        reviews(last: ${REVIEWS_LIMIT}) {
+        reviews(last: ${reviews}) {
           nodes {
             id author { login } authorAssociation body state submittedAt lastEditedAt url ${EYES}
-            comments(first: 30) { nodes { ${WORDS} path line replyTo { url } } }
+            comments(first: 100) { nodes { ${WORDS} path line replyTo { url } } }
           }
         }`
 
@@ -454,9 +460,9 @@ const QUERY = `query($owner: String!, $name: String!, $issues: Int!, $prs: Int!)
         ${pullRequestFields()}
         mergeable baseRef { name target { ... on Commit { committedDate statusCheckRollup { state } } } }
         commits(last: 1) {
-          nodes { commit { oid statusCheckRollup { contexts(first: 50) { nodes {
+          nodes { commit { oid statusCheckRollup { contexts(first: 100) { nodes {
             __typename
-            ... on CheckRun { name conclusion completedAt detailsUrl checkSuite { id status } }
+            ... on CheckRun { name conclusion completedAt detailsUrl checkSuite { id status workflowRun { runNumber workflow { id } } } }
             ... on StatusContext { context state createdAt targetUrl }
           } } } } }
         }
@@ -648,9 +654,11 @@ const by = (node: Node): { by?: string } => (author(node) !== undefined ? { by: 
 /** When words were written, or last edited when that is later: an edit that adds a call is a call. */
 const writtenAt = (node: Node, written: string): string | undefined => {
   const at = text(node[written])
-  const edited = text(node['lastEditedAt'])
-  return at === undefined ? undefined : edited !== undefined && Date.parse(edited) > Date.parse(at) ? edited : at
+  return at === undefined ? undefined : latest(at, text(node['lastEditedAt']))
 }
+
+/** The later of two times. */
+const latest = (at: string | undefined, other: string | undefined): string | undefined => (at === undefined || (other !== undefined && Date.parse(other) > Date.parse(at)) ? other : at)
 
 /** A comment's or a review's id, for its 👀, and whether it has one. */
 const seen = (node: Node): { seen?: string; eyed?: true } => (text(node['id']) !== undefined ? { seen: text(node['id'])!, ...(hasEyes(node) ? { eyed: true as const } : {}) } : {})
@@ -667,7 +675,7 @@ export const hasEyes = (node: Node): boolean => {
  */
 function maintainers(node: Node, agents: readonly string[]): { body: string; call: boolean; named: string[] } | undefined {
   const body = text(node['body'])?.trim()
-  if (!body || body.includes(AGENT_MARK) || body.includes(COMMENT_MARK) || !MAINTAINERS.has(String(node['authorAssociation']))) return undefined
+  if (!body || agentSigned(body) || !MAINTAINERS.has(String(node['authorAssociation']))) return undefined
   const call = callIn(body, agents)
   return { body, call: call !== undefined, named: call?.named ?? [] }
 }
@@ -687,7 +695,7 @@ export interface Said {
 export function hear(said: Said, agents: readonly string[], node: Node, at: string | undefined, line: string, short: string, thread?: string, edit?: true): void {
   const body = text(node['body'])?.trim()
   const url = text(node['url'])
-  if (body !== undefined && at && (body.includes(COMMENT_MARK) || body.includes(AGENT_MARK))) said.replies.push({ body, at, ...by(node), ...(url !== undefined ? { url } : {}), ...(thread !== undefined ? { thread } : {}), ...runOfComment(body) })
+  if (body !== undefined && at && agentSigned(body)) said.replies.push({ body, at, ...by(node), ...(url !== undefined ? { url } : {}), ...(thread !== undefined ? { thread } : {}), ...runOfComment(body) })
   const words = maintainers(node, agents)
   if (!words || !at) return
   const came: Came = { at, line: `${line}:\n${words.body}`, short: `${short}: ${words.body}`, body: words.body, ...(url !== undefined ? { url } : {}), ...seen(node), ...by(node), ...(thread !== undefined ? { thread } : {}), ...(edit ? { edit } : {}) }
@@ -804,13 +812,16 @@ function pullRequestOf(pr: Node, called: readonly string[], agents: readonly str
   if (!known(pr) || typeof pr['headRefName'] !== 'string' || typeof pr['isCrossRepository'] !== 'boolean') return undefined
   const said = threadWords(pr, called)
   for (const review of nodes(pr['reviews'])) {
-    const changes = review['state'] === 'CHANGES_REQUESTED'
-    hear(said, called, review, writtenAt(review, 'submittedAt'), `@${login(review)} ${changes ? 'requested changes' : 'reviewed'} (${review['url']})`, `@${login(review)} ${changes ? 'requested changes on' : 'reviewed'} #${pr.number}`)
+    // Not sent yet: GitHub shows a draft to its writer alone, which the account that reads may be.
+    if (review['state'] === 'PENDING') continue
+    const verdict = review['state'] === 'CHANGES_REQUESTED' ? 'requested changes' : review['state'] === 'APPROVED' ? 'approved' : 'reviewed'
+    hear(said, called, review, writtenAt(review, 'submittedAt'), `@${login(review)} ${verdict} (${review['url']})`, `@${login(review)} ${verdict === 'requested changes' ? `${verdict} on` : verdict} #${pr.number}`)
     // A review's line comments count one by one, each by its own words: a reply in a line comment's thread is one too.
     for (const comment of nodes(review['comments'])) {
       const where = `${comment['path']}${typeof comment['line'] === 'number' ? ` line ${comment['line']}` : ''}`
       const thread = text((comment['replyTo'] as Node | null | undefined)?.['url']) ?? text(comment['url'])
-      hear(said, called, comment, writtenAt(comment, 'createdAt'), `@${login(comment)} on ${where} (${comment['url']})`, `@${login(comment)} on #${pr.number}, ${where}`, thread)
+      // Said as its review is sent, not as it was drafted: "@agent fix these", the review's own text, came after them.
+      hear(said, called, comment, latest(writtenAt(comment, 'createdAt'), text(review['submittedAt'])), `@${login(comment)} on ${where} (${comment['url']})`, `@${login(comment)} on #${pr.number}, ${where}`, thread)
     }
   }
   const last = nodes(pr['commits'])[0]?.['commit'] as Node | undefined
@@ -887,7 +898,7 @@ function redChecks(contexts: readonly Node[], number: number): Came[] {
     if (id !== undefined && of === undefined) suites.set(id, (of = { ended: suite?.['status'] === 'COMPLETED', red: [] }))
     const at = text(run ? check['completedAt'] : check['createdAt'])
     const url = text(run ? check['detailsUrl'] : check['targetUrl'])
-    if (at && RED.has(String(run ? check['conclusion'] : check['state']))) (of?.red ?? alone).push({ name: String(run ? check['name'] : check['context']), at, ...(url !== undefined ? { url } : {}) })
+    if (at && RED.has(String(run ? check['conclusion'] : check['state'])) && !(check['conclusion'] === 'CANCELLED' && replaced(suite, contexts))) (of?.red ?? alone).push({ name: String(run ? check['name'] : check['context']), at, ...(url !== undefined ? { url } : {}) })
   }
   const groups = [...alone.map(red => [red]), ...[...suites.values()].flatMap(suite => (suite.ended && suite.red.length > 0 ? [suite.red] : []))]
   return groups.map(red => {
@@ -897,6 +908,16 @@ function redChecks(contexts: readonly Node[], number: number): Came[] {
     const line = redChecksLine(red)
     const short = `The check${red.length === 1 ? '' : 's'} ${names} failed on #${number}.`
     return { at, line, short, ...(url !== undefined ? { url } : {}) }
+  })
+}
+
+/** Whether a newer run of the workflow of `suite` is among the checks `contexts` of the same commit: GitHub cancelled the older one for it (`cancel-in-progress`), and says both. */
+function replaced(suite: Node | null | undefined, contexts: readonly Node[]): boolean {
+  const runOf = (of: Node | null | undefined) => of?.['workflowRun'] as { runNumber: number; workflow: { id: string } } | null | undefined
+  const run = runOf(suite)
+  return run != null && contexts.some(check => {
+    const other = runOf(check['checkSuite'] as Node | null | undefined)
+    return other?.workflow.id === run.workflow.id && other.runNumber > run.runNumber
   })
 }
 
@@ -1341,8 +1362,8 @@ export function answersFor(threads: Thread[], cards: readonly ReadRun[], host: s
             if (waited !== undefined) return waited === run
             const to = talkingTo(c)
             // One that was due to a run before anyone called there still is: its writer calling an agent since takes it from no run.
-            if (to.length === 0 || (Date.parse(c.at) <= Date.parse(byTime[0]!.at) && inbox?.(keyOf(c)).state === 'due')) return run === hears && !tooOld(c)
-            return to.includes(run) && Date.parse(c.at) > Date.parse(byTime[0]!.at)
+            if (to.length === 0 || (Date.parse(c.at) < Date.parse(byTime[0]!.at) && inbox?.(keyOf(c)).state === 'due')) return run === hears && !tooOld(c)
+            return to.includes(run) && Date.parse(c.at) >= Date.parse(byTime[0]!.at)
           })
       // On its own pull request every word, but those of whoever called another account there, merged or closed too: the discussion goes
       // on after a merge, as with whoever opened a pull request (vikejs/vike#3860). A closed thread has no red check, conflict or push (`closedOf`), a merged one its merge.
@@ -1377,7 +1398,7 @@ export function answersFor(threads: Thread[], cards: readonly ReadRun[], host: s
     }
     const calls = since !== undefined ? cameAfter(thread.calls.filter(call => routeOf(call) === undefined && waitsFor(call) === undefined && open(call)), since) : []
     // What its caller, or a teammate, says next goes with a call whose run is not started yet, not after it.
-    const next = calls.length === 0 ? [] : cameAfter(talk.filter(c => talkingTo(c).includes('new') && waitsFor(c) === undefined && open(c) && !aside(c, accounts.runsAs)), byTime[0]!.at).map(({ named: _named, ...c }) => c)
+    const next = calls.length === 0 ? [] : oldestFirst(talk.filter(c => Date.parse(c.at) >= Date.parse(byTime[0]!.at) && talkingTo(c).includes('new') && waitsFor(c) === undefined && open(c) && !aside(c, accounts.runsAs))).map(({ named: _named, ...c }) => c)
     // On a thread the agent opened, or wrote on, whose run is not found, every word but those written to a person starts one, as
     // a call of that account does: none is dropped for want of its run (#3035, #3037). What was said before it last wrote, it had.
     const { lost } = thread
@@ -1570,7 +1591,7 @@ async function discussionChanged(gh: GhRunner, repo: string, had: KeptDiscussion
 
 /** The gh command line that reads issues and pull requests alone, each with its last hundred comments, of the repository the working directory is in. */
 export function threadsArgs(places: readonly Place[]): string[] {
-  const threads = places.map((place, i) => (place.kind === 'issue' ? `t${i}: issue(number: ${place.number}) { ${issueFields(100)} }` : `t${i}: pullRequest(number: ${place.number}) { ${pullRequestFields(100)} }`))
+  const threads = places.map((place, i) => (place.kind === 'issue' ? `t${i}: issue(number: ${place.number}) { ${issueFields(100)} }` : `t${i}: pullRequest(number: ${place.number}) { ${pullRequestFields(100, REVIEWS_ALONE)} }`))
   return ['api', 'graphql', '-F', 'owner={owner}', '-F', 'name={repo}', '-f', `query=query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { ${threads.join(' ')} } }`]
 }
 
@@ -1667,7 +1688,7 @@ export async function readDiscussion(gh: GhRunner, cwd: string, number: number, 
 function keptOf(discussion: Node): Node {
   const counts = (node: Node): boolean => {
     const body = text(node['body'])
-    return body !== undefined && (body.includes(AGENT_MARK) || body.includes(COMMENT_MARK) || MAINTAINERS.has(String(node['authorAssociation'])))
+    return body !== undefined && (agentSigned(body) || MAINTAINERS.has(String(node['authorAssociation'])))
   }
   const comments = nodes(discussion['comments']).flatMap(comment => {
     const replies = nodes(comment['replies']).filter(counts)

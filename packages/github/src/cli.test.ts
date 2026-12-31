@@ -332,7 +332,7 @@ test('merge: a number, a draft marked ready first, then armed; not-open and merg
   const landed = await run('/r', ['merge', '5'], { gh: gh({ state: 'OPEN', isDraft: true }) })
   assert.equal(landed.code, 0)
   assert.deepEqual(landed.out, { ok: true, number: 5, outcome: 'auto-armed' })
-  assert.deepEqual(calls.map(c => c[1]), ['view', 'view', 'ready', 'merge', 'view'], 'GitHub is asked whether the arming merged it at once')
+  assert.deepEqual(calls.map(c => c[1]), ['view', 'view', 'ready', 'view', 'merge', 'view'], 'GitHub is asked whether the arming merged it at once')
 
   const closed = await run('/r', ['merge', '5'], { gh: gh({ state: 'MERGED' }) })
   assert.equal(closed.code, 1)
@@ -536,6 +536,9 @@ test('create: only for a project with no origin; --check names the repository; t
   assert.equal(created.code, 0)
   assert.deepEqual(created.out, { ok: true, repository: 'suleiman/shop', url: 'https://github.com/suleiman/shop', name: 'GitHub' })
   assert.deepEqual(calls[1], ['repo', 'create', 'suleiman/shop', '--private', '--source', '.', '--remote', 'origin', '--push'], 'private, set as origin, pushed')
+
+  // GitHub makes a dash of what its names cannot hold.
+  assert.deepEqual((await run('/work/my shop', ['create'], { gh, git: noOrigin })).out, { ok: true, repository: 'suleiman/my-shop', url: 'https://github.com/suleiman/my-shop', name: 'GitHub' })
 
   calls.length = 0
   const has = await run('/work/shop', ['create'], { gh, git: async () => 'origin\n' })

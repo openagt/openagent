@@ -75,6 +75,9 @@ export async function mergeBranch(repo: string, branch: string, git: GitRunner =
 
   const from = (await git(['merge-base', into, commit], repo)).trim()
   if (from !== commit) {
+    // A merge the person has going in the folder is theirs: git refuses another, and the abort below would undo it, their resolved files too.
+    const going = await git(['rev-parse', '--verify', '--quiet', 'MERGE_HEAD'], repo).then(() => true, () => false)
+    if (going) return { ok: false, reason: 'merge-failed', branch, into, detail: "a merge is not finished in the project's folder; commit or abort it, then merge" }
     try {
       // `--ff`: a person whose git merges only what is straight ahead (`merge.ff=only`) asked for this one.
       await git(['merge', '--ff', '--no-edit', '-m', `Merge branch '${branch}'`, ref], repo)

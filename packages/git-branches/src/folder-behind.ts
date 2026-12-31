@@ -114,7 +114,8 @@ async function syncFolder(cwd: string, deps: FolderBehindDeps): Promise<Blocked 
   const ref = `refs/remotes/origin/${behind.branch}`
   try {
     const own = (await git(['rev-list', '--count', `${ref}..HEAD`], cwd)).trim() !== '0'
-    const dirty = (await git(['status', '--porcelain', '--untracked-files=no'], cwd)).trim() !== ''
+    // A submodule is no change of the person's: an update moves its commit and leaves its files where they were.
+    const dirty = (await git(['status', '--porcelain', '--untracked-files=no', '--ignore-submodules=all'], cwd)).trim() !== ''
     const reasons = [dirty ? 'uncommitted changes' : undefined, own ? 'commits that are not on origin' : undefined].filter(Boolean)
     if (reasons.length > 0) return { ...behind, reason: `Not pulled automatically: the folder has ${reasons.join(' and ')}.` }
     if (await currentBranch(cwd, git) !== behind.branch) return undefined
@@ -141,7 +142,7 @@ export async function updateFolder(cwd: string, deps: FolderBehindDeps = {}): Pr
     await git(['merge', '--ff-only', '--quiet', `refs/remotes/${main.ref}`], cwd)
     return { ok: true }
   } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : String(err) }
+    return { ok: false, error: gitReason(err) }
   }
 }
 

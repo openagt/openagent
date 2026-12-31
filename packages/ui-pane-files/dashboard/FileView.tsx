@@ -106,6 +106,8 @@ export function FileView({ page, projectId, agentId, path, at, wrap, source, fil
         {value =>
           !value ? (
             <PaneNote>Could not open this file. It may have been deleted or moved.</PaneNote>
+          ) : value.repository ? (
+            <PaneNote>This is a separate Git repository, so its files are not listed here.</PaneNote>
           ) : value.link !== undefined ? (
             <PaneNote>
               A symlink to <span className="font-mono wrap-anywhere text-foreground">{value.link}</span>

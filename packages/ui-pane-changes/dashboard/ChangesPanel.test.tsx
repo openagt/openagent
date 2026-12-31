@@ -477,6 +477,10 @@ describe('ChangesPanel, as Claude Code on the web draws it', () => {
     const base = { path: 'a.bin', status: 'modified', added: 0, removed: 0, truncated: false, binary: false }
     await say({ ...base, patch: '', binary: true }, 'Binary file, nothing to show.')
     await say({ ...base, status: 'untracked', patch: '' }, 'Empty file.')
+    await say({ ...base, status: 'deleted', patch: '' }, 'Empty file.')
+    await say({ ...base, patch: '', executable: true }, 'Made executable. No line changed.')
+    await say({ ...base, patch: '', executable: false }, 'No longer executable. No line changed.')
+    await say({ ...base, status: 'untracked', patch: '', repository: true }, 'This is a separate Git repository, so its files are not listed here.')
     await say({ ...base, patch: '@@ -1 +1 @@\n-a\n+b', truncated: true }, 'The diff is too long to show in full.')
     await say(null, 'No change to show.')
     await say(new Error('daemon restarted'), 'Loading…')

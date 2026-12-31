@@ -2,7 +2,7 @@ import { mkdir } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { gitAccountsOf } from '@openagt/git/plugin'
-import { addressOfRemote, repositoryAddress } from '@openagt/git'
+import { addressOfRemote, nodeGitRunner, repositoryAddress } from '@openagt/git'
 import { anyOwner } from '@openagt/team'
 import { PROJECTS } from '@openagt/plugins'
 import { checkoutsOf, type Checkouts } from '@openagt/sessions/folder'
@@ -92,6 +92,8 @@ export const newProject = act(async (host: RpcComputerHost, { name }: { name: st
   const path = join(homedir(), 'projects', trimmed)
   if (await isFolder(path)) return { ok: false, error: `A folder is already at ${path}: add it with "Folder on this computer".` }
   await mkdir(path, { recursive: true })
+  // A repository of its own, also in a home folder that is one (a person's dotfiles): in that one, it would pass for a project already.
+  await nodeGitRunner()(['init', '-b', 'main'], path)
   return addFolder(host, path)
 })
 

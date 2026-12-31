@@ -50,6 +50,17 @@ test('pending, then green: merged once, squashed', async () => {
   assert.deepEqual(merges, [['pr', 'merge', '9', '--squash']])
 })
 
+test('a run GitHub cancelled for a newer one of the same commit is no failure: the newer one counts', async () => {
+  const at = (name: string, startedAt: string, status: string, conclusion = '') => ({ ...run(name, status, conclusion), workflowName: 'CI', startedAt })
+  const cancelled = at('build', '2026-12-11T10:00:00Z', 'COMPLETED', 'CANCELLED')
+  const { gh, merges } = scripted([
+    { state: 'OPEN', statusCheckRollup: [cancelled, at('build', '2026-12-11T10:01:00Z', 'IN_PROGRESS')] },
+    { state: 'OPEN', statusCheckRollup: [cancelled, at('build', '2026-12-11T10:01:00Z', 'COMPLETED', 'SUCCESS')] },
+  ])
+  assert.deepEqual(await watchAndMerge('/repo', 9, { gh, ...clock() }), { outcome: 'merged' })
+  assert.equal(merges.length, 1)
+})
+
 test('returning to draft stops the watcher, even when checks pass on the same poll', async () => {
   const pending = [run('build', 'IN_PROGRESS')]
   const green = [run('build', 'COMPLETED', 'SUCCESS')]

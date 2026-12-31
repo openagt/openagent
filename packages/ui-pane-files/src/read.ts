@@ -1,4 +1,4 @@
-import { readlink, realpath } from 'node:fs/promises'
+import { lstat, readlink, realpath } from 'node:fs/promises'
 import { basename, dirname, join, resolve, sep } from 'node:path'
 import { cutToPreview, readConfinedFile, safeRepoPath } from '@openagt/ui/checkout-file'
 import { imageDataUrl } from '@openagt/ui/image-file'
@@ -19,6 +19,8 @@ export interface FileContent {
   image?: string
   /** It is a link that leads to no file of the checkout's (a folder, a file elsewhere, nothing): where it points, as git keeps it. */
   link?: string
+  /** It is a folder git has as one path: a submodule, or a repository of its own. */
+  repository?: boolean
 }
 
 /**
@@ -43,7 +45,9 @@ export async function readFileContent(cwd: string, path: string): Promise<FileCo
   const raw = await readConfinedFile(cwd, path)
   if (raw) return fileContent(path, raw)
   const link = await linkAt(cwd, path)
-  return link === undefined ? null : { path, text: '', truncated: false, binary: false, link }
+  if (link !== undefined) return { path, text: '', truncated: false, binary: false, link }
+  const folder = safeRepoPath(path) && (await lstat(join(cwd, path)).then(found => found.isDirectory(), () => false))
+  return folder ? { path, text: '', truncated: false, binary: false, repository: true } : null
 }
 
 /** Where the link at `path` in the checkout points, as it is written; none when there is no link there. What it leads to is never read. */

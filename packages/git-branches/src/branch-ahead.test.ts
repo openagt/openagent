@@ -133,6 +133,27 @@ test('ahead: a branch pushed to another remote of the repository, as an agent pu
   }
 })
 
+test("ahead: in a clone that does not say which branch is origin's default, a branch is counted from origin's main, not from a main of the folder's that is behind it", async () => {
+  const repo = await repoWithOrigin()
+  try {
+    // Others' work, merged on origin; the folder's own main stays where it was.
+    await git(['switch', '-q', '-c', 'theirs'], repo)
+    for (const file of ['1.txt', '2.txt', '3.txt']) await commit(repo, file, 'theirs\n', file)
+    await git(['push', '-q', 'origin', 'theirs:main'], repo)
+    await git(['switch', '-q', 'main'], repo)
+    await git(['remote', 'set-head', 'origin', '--delete'], repo)
+    const { path } = await createCheckout(repo, { agentId: 'a2' })
+    await commit(path, 'a.md', 'a\n', 'one')
+    await git(['remote', 'set-head', 'origin', '--delete'], repo).catch(() => '')
+    const read = async () => (await readBranchesAhead(repo, ['agent-a2'], git))[0]!
+    assert.equal((await read()).ahead, 1)
+    await git(['push', '-q', 'origin', 'agent-a2:main'], repo)
+    assert.equal((await read()).merged, true)
+  } finally {
+    await rm(join(repo, '..'), { recursive: true, force: true, maxRetries: 10 })
+  }
+})
+
 test('ahead: a repository with no remote has nothing pushed; the command line prints a bare array and wants a branch', async () => {
   const repo = await realpath(await mkdtemp(join(tmpdir(), 'branches-ahead-')))
   try {

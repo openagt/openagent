@@ -231,7 +231,8 @@ export async function ghState(root: string, cwd: string, gh: GhRunner): Promise<
   for (const login of accountLogins(root)) {
     const status = await asAccount(gh, join(root, login))(['auth', 'status', '--hostname', HOST], cwd).then(
       said => ({ ok: true, workflow: hasWorkflowScope(said) }),
-      () => ({ ok: false, workflow: true }),
+      // gh says "invalid" of any failure, GitHub out of reach among them: only GitHub's own 401, or gh with no login there, says the login is over.
+      () => whoAmI(asAccount(gh, join(root, login)), cwd).then(() => ({ ok: true, workflow: true }), err => ({ ok: !/\bHTTP 401\b|\bgh auth login\b/.test(errorMessage(err)), workflow: true })),
     )
     accounts.push({ login, ok: status.ok, ...(status.workflow ? {} : { workflow: false as const }) })
   }

@@ -2,7 +2,7 @@ import { errorMessage } from '@openagt/git'
 import { closedIssues } from './closing.js'
 import { nodeGhRunner, type GhRunner } from './gh.js'
 import { forbiddingRuleset, type ForbiddingRuleset } from './may-merge.js'
-import { spawnMergeWatch } from './merge-watch.js'
+import { mergeNow, readPr, spawnMergeWatch } from './merge-watch.js'
 
 /**
  * Landing a pull request (#1820): armed to merge on green where the repository allows GitHub's
@@ -45,12 +45,13 @@ export interface ArmOptions {
 export type WatchStarter = (repo: string, number: number) => Promise<void>
 
 /**
- * GitHub's words for "auto-merge is not allowed in this repository" and for "this request is
- * already green, so there is nothing to wait for". Matched loosely on purpose: a rephrase on
+ * GitHub's words for "auto-merge is not allowed in this repository" and for "this request can be
+ * merged now, so there is nothing to wait for": in "clean status", or in "unstable status", where a
+ * check that is not required still runs or failed. Matched loosely on purpose: a rephrase on
  * GitHub's side lands in `failed`, said out loud, never in a wrong merge.
  */
 const AUTO_MERGE_OFF = /auto[- ]?merge is not allowed/i
-const ALREADY_GREEN = /clean status/i
+const MERGEABLE_NOW = /(?:clean|unstable) status/i
 
 /** The repository of the request at `url`, as `owner/repo`. */
 const projectOf = (url: string): string | undefined => /^https:\/\/github\.com\/([^/]+\/[^/]+)\/pull\//.exec(url)?.[1]
@@ -121,24 +122,46 @@ async function heldBack(repo: string, number: number, gh: GhRunner, byPerson: bo
 
 /** Arm request `number`'s merge, unless something holds it back ({@link mergeRefusal}). */
 export async function armMerge(repo: string, number: number, gh: GhRunner, opts: ArmOptions = {}): Promise<MergeArming> {
-  return (await heldBack(repo, number, gh, opts.byPerson === true)) ?? arm(repo, number, gh, opts.watch ?? spawnMergeWatch)
+  return (await heldBack(repo, number, gh, opts.byPerson === true)) ?? arm(repo, number, gh, opts)
 }
 
-async function arm(repo: string, number: number, gh: GhRunner, watch: WatchStarter): Promise<MergeArming> {
+/**
+ * What is done in place of a merge at once, where GitHub requires no check and so would merge request `number` though one
+ * still runs or failed: a running one is waited for here, and with a failed one only a person merges. None when neither is so,
+ * nor where it requires some: those passed then, and the others are not for the merge to wait on.
+ */
+async function notGreen(repo: string, number: number, gh: GhRunner, { watch = spawnMergeWatch, byPerson }: ArmOptions): Promise<MergeArming | undefined> {
+  // With none required, gh fails, and says so.
+  const required = await gh(['pr', 'checks', String(number), '--required', '--json', 'name'], repo).then(said => (JSON.parse(said) as unknown[]).length > 0).catch(() => false)
+  if (required) return undefined
+  const { checks, failed } = await readPr(repo, number, gh)
+  if (checks === 'failing' && !byPerson) return { outcome: 'failed', error: `its checks failed: ${failed.join(', ')}` }
+  if (checks !== 'pending') return undefined
+  await watch(repo, number)
+  return { outcome: 'watching' }
+}
+
+async function arm(repo: string, number: number, gh: GhRunner, opts: ArmOptions): Promise<MergeArming> {
   try {
-    await gh(['pr', 'merge', String(number), '--squash', '--auto'], repo)
+    // gh's `--auto` merges at once what GitHub says can be merged, its checks still running or not.
+    const unstable = (await viewed(repo, number, 'mergeStateStatus', gh).catch(() => undefined)) === 'UNSTABLE'
+    const instead = unstable ? await notGreen(repo, number, gh, opts) : undefined
+    if (instead !== undefined) return instead
+    await mergeNow(repo, number, gh, '--auto')
     // gh merges a request that is green already at once, `--auto` or not, and says so in no way
     // its exit tells: GitHub is asked. A request it cannot say of counts as armed, as gh's answer said.
-    return (await stateOf(repo, number, gh).catch(() => undefined)) === 'MERGED' ? { outcome: 'merged' } : { outcome: 'auto-armed' }
+    return (await viewed(repo, number, 'state', gh).catch(() => undefined)) === 'MERGED' ? { outcome: 'merged' } : { outcome: 'auto-armed' }
   } catch (err) {
     const refusal = errorMessage(err)
     try {
-      if (ALREADY_GREEN.test(refusal)) {
-        await gh(['pr', 'merge', String(number), '--squash'], repo)
+      if (MERGEABLE_NOW.test(refusal)) {
+        const instead = await notGreen(repo, number, gh, opts)
+        if (instead !== undefined) return instead
+        await mergeNow(repo, number, gh)
         return { outcome: 'merged' }
       }
       if (AUTO_MERGE_OFF.test(refusal)) {
-        await watch(repo, number)
+        await (opts.watch ?? spawnMergeWatch)(repo, number)
         return { outcome: 'watching' }
       }
     } catch (next) {
@@ -148,9 +171,9 @@ async function arm(repo: string, number: number, gh: GhRunner, watch: WatchStart
   }
 }
 
-/** The request's state on GitHub: `OPEN`, `MERGED` or `CLOSED`. */
-async function stateOf(repo: string, number: number, gh: GhRunner): Promise<unknown> {
-  return (JSON.parse(await gh(['pr', 'view', String(number), '--json', 'state'], repo)) as { state?: unknown }).state
+/** What GitHub says of the request: its `state` (`OPEN`, `MERGED` or `CLOSED`), or its `mergeStateStatus`. */
+async function viewed(repo: string, number: number, field: 'state' | 'mergeStateStatus', gh: GhRunner): Promise<unknown> {
+  return (JSON.parse(await gh(['pr', 'view', String(number), '--json', field], repo)) as Record<string, unknown>)[field]
 }
 
 /** What landing a request did: armed as `open --merge` arms, or why not. */
@@ -186,7 +209,7 @@ export async function mergeRequest(repo: string, number: number, opts: MergeOpti
       return { outcome: 'failed', error: errorMessage(err) }
     }
   }
-  return arm(repo, number, gh, opts.watch ?? spawnMergeWatch)
+  return arm(repo, number, gh, opts)
 }
 
 /** What closing a request did: closed, or why not. */

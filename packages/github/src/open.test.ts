@@ -26,7 +26,7 @@ async function repo(): Promise<string> {
 }
 
 /** A gh that records every call: no request open at first, then the one it "created". */
-function fakeGh(over: { merge?: (args: string[]) => Promise<string> } = {}): { gh: GhRunner; calls: string[][] } {
+function fakeGh(over: { merge?: (args: string[]) => Promise<string>; view?: object; required?: string[] } = {}): { gh: GhRunner; calls: string[][] } {
   const calls: string[][] = []
   let opened: { number: number; url: string } | undefined
   const gh: GhRunner = async args => {
@@ -37,7 +37,8 @@ function fakeGh(over: { merge?: (args: string[]) => Promise<string> } = {}): { g
       return `Creating pull request…\n${opened.url}\n`
     }
     if (args[0] === 'pr' && args[1] === 'merge') return over.merge ? over.merge(args) : ''
-    if (args[0] === 'pr' && args[1] === 'view') return JSON.stringify({ state: 'OPEN' })
+    if (args[0] === 'pr' && args[1] === 'checks') return over.required ? JSON.stringify(over.required.map(name => ({ name }))) : Promise.reject(new Error("no required checks reported on the 'agent-fix' branch"))
+    if (args[0] === 'pr' && args[1] === 'view') return JSON.stringify({ state: 'OPEN', isDraft: false, ...over.view })
     throw new Error(`unexpected gh ${args.join(' ')}`)
   }
   return { gh, calls }
@@ -54,7 +55,8 @@ test('open: the request is opened with the given words on the current branch, an
     // Asked first where it goes, for the rulesets there, and whom the issues it closes were opened by: it closes none.
     assert.deepEqual(calls[2], ['pr', 'view', '42', '--json', 'url,baseRefName'])
     assert.deepEqual(calls[3], ['pr', 'view', '42', '--json', 'url,body,closingIssuesReferences'])
-    assert.deepEqual(calls[4], ['pr', 'merge', '42', '--squash', '--auto'])
+    assert.deepEqual(calls[4], ['pr', 'view', '42', '--json', 'mergeStateStatus'])
+    assert.deepEqual(calls[5], ['pr', 'merge', '42', '--squash', '--auto'])
 
     const again = await openRequest(dir, { title: 'ignored', gh })
     assert.deepEqual(again, { ok: true, branch: 'agent-fix', request: { number: 42, url: 'https://github.com/o/r/pull/42' }, existing: true })
@@ -241,6 +243,36 @@ test('where GitHub will not arm auto-merge: an already green request is merged a
   }
 })
 
+test("where GitHub requires no check, and so would merge at once: a check still running is waited for by the watcher, a failed one stops an agent's merge, and a person's goes; where it requires some, only those count", async () => {
+  const ran = (conclusion: string) => [{ __typename: 'CheckRun', name: 'test', status: conclusion ? 'COMPLETED' : 'IN_PROGRESS', conclusion }]
+  const watched: number[] = []
+  const land = async (statusCheckRollup: object[], how: { byPerson?: true; says?: string; required?: string[] } = {}) => {
+    // What GitHub works out of a request just opened it says a moment later: then its refusal says it.
+    const { gh, calls } = fakeGh({ ...(how.required ? { required: how.required } : {}), view: { mergeStateStatus: how.says ? 'UNKNOWN' : 'UNSTABLE', statusCheckRollup }, merge: async args => (how.says && args.includes('--auto') ? Promise.reject(new Error(how.says)) : '') })
+    const outcome = await mergeRequest('/r', 5, { gh, watch: async (_repo, number) => void watched.push(number), ...(how.byPerson ? { byPerson: true } : {}) })
+    return { outcome, merged: calls.filter(call => call[1] === 'merge' && !(how.says && call.includes('--auto'))).length }
+  }
+  const says = 'GraphQL: Pull request Pull request is in unstable status (enablePullRequestAutoMerge)'
+  assert.deepEqual(await land(ran('')), { outcome: { outcome: 'watching' }, merged: 0 })
+  assert.deepEqual(await land(ran(''), { says }), { outcome: { outcome: 'watching' }, merged: 0 })
+  assert.deepEqual(await land(ran(''), { byPerson: true }), { outcome: { outcome: 'watching' }, merged: 0 })
+  assert.deepEqual(watched, [5, 5, 5])
+  assert.deepEqual(await land(ran('FAILURE')), { outcome: { outcome: 'failed', error: 'its checks failed: test' }, merged: 0 })
+  assert.deepEqual(await land(ran('FAILURE'), { says }), { outcome: { outcome: 'failed', error: 'its checks failed: test' }, merged: 0 })
+  assert.equal((await land(ran('FAILURE'), { byPerson: true })).merged, 1)
+  assert.deepEqual(await land(ran('SUCCESS'), { says }), { outcome: { outcome: 'merged' }, merged: 1 })
+  for (const conclusion of ['', 'FAILURE']) assert.equal((await land(ran(conclusion), { required: ['build'] })).merged, 1)
+})
+
+test('a repository that allows no squash gets a merge commit, or a rebase where it allows only that; any other refusal is said', async () => {
+  const allowing = (method: string, refusal: (how: string) => string) => fakeGh({ merge: async args => (args.includes(method) ? '' : Promise.reject(new Error(refusal(args[3]!)))) })
+  const off = (how: string) => ({ '--squash': 'GraphQL: Squash merges are not allowed on this repository. (mergePullRequest)', '--merge': 'GraphQL: Merge commits are not allowed on this repository. (mergePullRequest)', '--rebase': 'GraphQL: Rebase merges are not allowed on this repository. (mergePullRequest)' })[how]!
+  for (const method of ['--merge', '--rebase']) assert.deepEqual(await mergeRequest('/r', 5, { gh: allowing(method, off).gh }), { outcome: 'auto-armed' }, method)
+  const conflicting = allowing('--merge', () => 'Pull request is not mergeable: the merge commit cannot be cleanly created')
+  assert.equal((await mergeRequest('/r', 5, { gh: conflicting.gh })).outcome, 'failed')
+  assert.equal(conflicting.calls.filter(call => call[1] === 'merge').length, 1)
+})
+
 test('merge: a draft is marked ready, then the merge is armed as --merge arms it; a request not open is said; a view that fails is a failure', async () => {
   const calls: string[][] = []
   const gh = (view: unknown): GhRunner => async args => {
@@ -249,10 +281,10 @@ test('merge: a draft is marked ready, then the merge is armed as --merge arms it
     return ''
   }
   assert.deepEqual(await mergeRequest('/r', 5, { gh: gh({ state: 'OPEN', isDraft: true }) }), { outcome: 'auto-armed' })
-  assert.deepEqual(calls, [['pr', 'view', '5', '--json', 'state,isDraft'], ['pr', 'view', '5', '--json', 'url,baseRefName'], ['pr', 'view', '5', '--json', 'url,body,closingIssuesReferences'], ['pr', 'ready', '5'], ['pr', 'merge', '5', '--squash', '--auto'], ['pr', 'view', '5', '--json', 'state']])
+  assert.deepEqual(calls, [['pr', 'view', '5', '--json', 'state,isDraft'], ['pr', 'view', '5', '--json', 'url,baseRefName'], ['pr', 'view', '5', '--json', 'url,body,closingIssuesReferences'], ['pr', 'ready', '5'], ['pr', 'view', '5', '--json', 'mergeStateStatus'], ['pr', 'merge', '5', '--squash', '--auto'], ['pr', 'view', '5', '--json', 'state']])
   calls.length = 0
   assert.deepEqual(await mergeRequest('/r', 5, { gh: gh({ state: 'OPEN', isDraft: false }), byPerson: true }), { outcome: 'auto-armed' })
-  assert.deepEqual(calls.map(c => c[1]), ['view', 'view', 'merge', 'view'], "a person's merge asks nothing of the issues it closes")
+  assert.deepEqual(calls.map(c => c[1]), ['view', 'view', 'view', 'merge', 'view'], "a person's merge asks nothing of the issues it closes")
   assert.deepEqual(await mergeRequest('/r', 5, { gh: gh({ state: 'MERGED' }) }), { outcome: 'not-open', state: 'MERGED' })
   const failing: GhRunner = async () => {
     throw new Error('gh: not logged in')
