@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { renderHook, waitFor } from '@testing-library/react'
-import { languageOf, useHighlighted, useHighlightedIn, type Piece } from './highlight.js'
+import { languageOf, languageOfFence, useHighlighted, useHighlightedIn, type Piece } from './highlight.js'
 
 test('a file’s language is read from its extension, or from its whole name', () => {
   expect(languageOf('src/app.ts')).toBe('typescript')
@@ -8,6 +8,49 @@ test('a file’s language is read from its extension, or from its whole name', (
   expect(languageOf('Dockerfile')).toBe('docker')
   expect(languageOf('notes.txt')).toBeUndefined()
   expect(languageOf('LICENSE')).toBeUndefined()
+  // One of several of a kind, and the files whose whole name says it.
+  expect(languageOf('docker/Dockerfile.dev')).toBe('docker')
+  expect(languageOf('.env')).toBe('dotenv')
+  expect(languageOf('web/.env.local')).toBe('dotenv')
+  expect(languageOf('.env.json')).toBe('dotenv')
+  expect(languageOf('CMakeLists.txt')).toBe('cmake')
+  expect(languageOf('ios/Info.plist')).toBe('xml')
+})
+
+test('a fenced block names its language by any of its names', () => {
+  expect(languageOfFence('C++')).toBe('cpp')
+  expect(languageOfFence('c#')).toBe('csharp')
+  expect(languageOfFence('console')).toBe('shellscript')
+  expect(languageOfFence('elixir')).toBe('elixir')
+  expect(languageOfFence('hcl')).toBe('terraform')
+  expect(languageOfFence('text')).toBeUndefined()
+  expect(languageOfFence('mermaid')).toBeUndefined()
+})
+
+test.each([
+  ['main.dart', 'void main() { return; }', 'return'],
+  ['app.ex', 'defmodule A do', 'defmodule'],
+  ['app.erl', 'case X of', 'case'],
+  ['App.scala', 'object A { val b = 1 }', 'object'],
+  ['build.gradle', 'def a = 1', 'def'],
+  ['Main.hs', 'module Main where', 'module'],
+  ['main.zig', 'const a = 1;', 'const'],
+  ['plot.r', 'if (a) b', 'if'],
+  ['a.jl', 'function f() end', 'function'],
+  ['a.pl', 'if ($a) { }', 'if'],
+  ['default.nix', 'let a = 1; in a', 'let'],
+  ['Token.sol', 'contract A { }', 'contract'],
+  ['View.m', '@implementation A', 'implementation'],
+])('%s is coloured: its grammar loads and knows a keyword of its language', async (path, code, keyword) => {
+  const { result } = renderHook(() => useHighlighted(code, path))
+  await waitFor(() => expect(result.current).not.toBeNull(), { timeout: 5000 })
+  expect(result.current!.flat().find(piece => piece.text.trim() === keyword)?.kind, JSON.stringify(result.current)).toBe('keyword')
+})
+
+test.each([['core.clj', '(defn a [] "b")'], ['main.tf', 'name = "b"'], ['site.nginx', 'listen 80;'], ['CMakeLists.txt', 'project("b")'], ['run.bat', 'echo "b"']])('%s is coloured: its grammar loads', async (path, code) => {
+  const { result } = renderHook(() => useHighlightedIn(code, path === 'site.nginx' ? 'nginx' : languageOf(path)))
+  await waitFor(() => expect(result.current).not.toBeNull(), { timeout: 5000 })
+  expect(new Set(result.current!.flat().map(piece => piece.kind)).size, JSON.stringify(result.current)).toBeGreaterThan(1)
 })
 
 test('a file’s lines come back in pieces, each the kind of word it is', async () => {

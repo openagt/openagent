@@ -34,6 +34,7 @@ test('the profiles: saved with the person, Default first and built in until chan
   await saved({ publish: 'soon', 'agent-driver': { model: 'opus', agents: { codex: { account: 7 }, 'claude-code': 'opus' }, codex: [3] }, 'git-branches': { repos: [{ name: 'api', from: '/work/api', base: 7 }, { name: 'web' }] } })
   assert.deepEqual((await settings.get(PROFILES))[0]?.options, { 'git-branches': { repos: [{ name: 'api', from: '/work/api' }] } })
   assert.equal(profileIdOf(' Social Media! '), 'social-media')
+  assert.equal(profileIdOf('Équipe sécurité'), 'equipe-securite')
   assert.deepEqual([isProfileName('Reviewer'), isProfileName('!!!'), isProfileName('x'.repeat(41))], [true, false, false])
 })
 

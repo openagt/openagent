@@ -106,6 +106,10 @@ export function FileView({ page, projectId, agentId, path, at, wrap, source, fil
         {value =>
           !value ? (
             <PaneNote>This file is not here: it was deleted or moved, or it cannot be read.</PaneNote>
+          ) : value.link !== undefined ? (
+            <PaneNote>
+              A link to <span className="font-mono wrap-anywhere text-foreground">{value.link}</span>
+            </PaneNote>
           ) : rendered && !value.binary && value.text ? (
             <div className="max-w-prose px-5 py-4">
               <FileLinks.Provider value={opens}>

@@ -61,6 +61,8 @@ function read(patch: string): { rows: Row[]; shown: number } {
 // untinted. A file that is new whole is its lines, as a file is read: its header says it is new.
 const TINT = { add: 'border-success bg-success/8', del: 'border-danger bg-danger/8', same: 'border-transparent' } as const
 const SIGN = { add: '+', del: '−', same: ' ' } as const
+/** The same for a screen reader, which reads no colour, and most often no sign either: it says which lines were put in and which taken out. */
+const ROLE = { add: 'insertion', del: 'deletion', same: undefined } as const
 
 /** One row's height in px: a line of code, a gap's row, "Show more lines". */
 const ROW = 16
@@ -164,8 +166,8 @@ function Lines({ diff, wrap, whole, onWhole, className }: DiffProps) {
                 {row.number}
               </span>
               <span className={cn('flex min-w-0 flex-1 border-l-2', TINT[kind])}>
-                <span className="w-4 shrink-0 select-none text-center text-muted-foreground">{SIGN[kind]}</span>
-                <span className={cn('min-w-0 pr-2', wrap ? 'whitespace-pre-wrap break-words' : 'whitespace-pre')}>{colored?.[lineOf[i]!] ? <Pieces pieces={colored[lineOf[i]!]!} /> : row.text || ' '}</span>
+                <span aria-hidden className="w-4 shrink-0 select-none text-center text-muted-foreground">{SIGN[kind]}</span>
+                <span role={ROLE[kind]} className={cn('min-w-0 pr-2', wrap ? 'whitespace-pre-wrap break-words' : 'whitespace-pre')}>{colored?.[lineOf[i]!] ? <Pieces pieces={colored[lineOf[i]!]!} /> : row.text || ' '}</span>
               </span>
             </div>
           )

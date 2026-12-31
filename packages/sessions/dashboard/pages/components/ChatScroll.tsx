@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, type MutableRefObject, type RefObject } from 'react'
+import { glide } from '../lib/glide.js'
 import { useMessageScroller } from './ui/message-scroller.js'
 
 // How the chat scrolls, beside what the scroller does itself: it follows the agent's words until
@@ -273,7 +274,7 @@ export function FollowSent({ sent }: { sent: number }) {
   const { scrollToEnd } = useMessageScroller()
   const was = useRef(sent)
   useLayoutEffect(() => {
-    if (sent > was.current) scrollToEnd({ behavior: 'smooth' })
+    if (sent > was.current) scrollToEnd({ behavior: glide() })
     was.current = sent
   }, [sent, scrollToEnd])
   return null

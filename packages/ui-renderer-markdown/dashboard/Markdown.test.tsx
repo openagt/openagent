@@ -823,3 +823,93 @@ describe('fenced blocks', () => {
     expect(screen.getByText('pnpm test').tagName).toBe('CODE')
   })
 })
+
+describe('a link’s words', () => {
+  const drawn = (text: string, look: 'chat' | 'document' = 'chat') => render(<Markdown text={text} look={look} />).container
+
+  test('are read as any words: code is code, not backticks, and bold is bold', () => {
+    const { container } = render(<Markdown text="See [the `Protect main` ruleset](https://a.b/rules) and [**all**](https://a.b)" />)
+    const [rules, all] = [...container.querySelectorAll('a')]
+    expect(rules!.textContent).toBe('the Protect main ruleset')
+    expect(rules!.querySelector('code')!.textContent).toBe('Protect main')
+    expect(all!.querySelector('strong')!.textContent).toBe('all')
+  })
+
+  test('hold no link of their own: an address or an issue’s number in them is words', () => {
+    const { container } = render(
+      <IssueLinks.Provider value={number => `https://a.b/issues/${number}`}>
+        <Markdown text="[https://a.b/c](https://a.b/c) and [fixes #12](https://a.b/pull/1)" />
+      </IssueLinks.Provider>,
+    )
+    expect([...container.querySelectorAll('a')].map(a => a.textContent)).toEqual(['https://a.b/c', 'fixes #12'])
+  })
+
+  test('may hold brackets; a title after the address is not shown; an email address is a link', () => {
+    const at = (text: string) => [...drawn(text).querySelectorAll('a')].map(a => [a.textContent, a.getAttribute('href')])
+    expect(at('[read(path[, options])](https://a.b/read)')).toEqual([['read(path[, options])', 'https://a.b/read']])
+    cleanup()
+    expect(at('[`a[0]`](https://a.b "First")')).toEqual([['a[0]', 'https://a.b']])
+    cleanup()
+    expect(at('[write to us](mailto:me@a.b)')).toEqual([['write to us', 'mailto:me@a.b']])
+    cleanup()
+    expect(at('[no](javascript:alert(1)) and [no](data:text/html,x)')).toEqual([])
+  })
+
+  test('that are a file’s name have no backticks around it', () => {
+    expect(drawn('[`a.ts`](src/a.ts)').textContent).toBe('a.ts')
+  })
+})
+
+describe('what a README is written with', () => {
+  const page = (text: string) => render(<Markdown text={text} look="document" />).container
+
+  test('a word’s tag sets it: keys, raised and lowered, bold, code; a tag that only places its text is not shown', () => {
+    const c = page('Press <kbd>Ctrl</kbd> + <kbd>K</kbd>, H<sub>2</sub>O, <b>now **all**</b>, <code>a &lt; b</code>, <span align="center">here</span>')
+    expect([...c.querySelectorAll('kbd')].map(k => k.textContent)).toEqual(['Ctrl', 'K'])
+    expect(c.querySelector('sub')!.textContent).toBe('2')
+    expect(c.querySelector('strong')!.textContent).toBe('now all')
+    expect(c.querySelector('code')!.textContent).toBe('a < b')
+    expect(c.textContent).toBe('Press Ctrl + K, H2O, now all, a < b, here')
+  })
+
+  test('in a reply a tag is what the reply is about: it stays as written', () => {
+    const { container } = render(<Markdown text="Wrap it in a <div> or a <span>, and use <kbd>**K**</kbd>; Map<string, T> is a type" />)
+    expect(container.textContent).toBe('Wrap it in a <div> or a <span>, and use <kbd>K</kbd>; Map<string, T> is a type')
+  })
+
+  test('a sign written by its name is the sign, but in what a person typed', () => {
+    expect(page('&copy; A &amp; B &#39;x&#39; &nope;').textContent).toBe("© A & B 'x' &nope;")
+    cleanup()
+    expect(render(<Markdown text={'&copy; and <https://a.b>'} typed />).container.textContent).toBe('&copy; and <https://a.b>')
+  })
+
+  test('an address between angle brackets is the address', () => {
+    const c = page('See <https://a.b/c>.')
+    expect(c.textContent).toBe('See https://a.b/c.')
+    expect(c.querySelector('a')!.getAttribute('href')).toBe('https://a.b/c')
+  })
+
+  test('a link in HTML has its words read, and around an image it is the image', () => {
+    const c = page('<a href="https://a.b"><b>Docs</b></a> <a href="https://a.b">\n<img src="https://a.b/i.png" alt="Badge">\n</a> <a name="top"></a>')
+    expect(c.querySelector('a')!.querySelector('strong')!.textContent).toBe('Docs')
+    expect(c.querySelector('button')!.textContent).toBe('Badge')
+    expect(c.textContent!.trim()).toBe('Docs Badge')
+  })
+
+  test('a part kept folded opens on a click, and what is in it is drawn as the page is', () => {
+    const c = page('<details>\n<summary>More <b>ways</b></summary>\n\n- one\n\n```html\n</details>\n```\n\n<details><summary>Inner</summary>deep</details>\n\n</details>\n\nafter')
+    const [outer, inner] = [...c.querySelectorAll('details')]
+    expect(outer!.open).toBe(false)
+    expect(outer!.querySelector('summary')!.textContent).toBe('More ways')
+    expect(outer!.querySelector('li')!.textContent).toBe('one')
+    expect(outer!.querySelector('pre')!.textContent).toBe('</details>')
+    expect(inner!.textContent).toBe('Innerdeep')
+    expect(outer!.contains(screen.getByText('after'))).toBe(false)
+  })
+
+  test('a heading may be underlined, closed with its own marks, or be HTML over several lines', () => {
+    const c = page('Title\n=====\ntext\n\nPart\n---\n\n## Closed ##\n\n## About C#\n\n<h1 align="center">\n  <img src="https://a.b/i.png" alt="Logo">\n  Name\n</h1>\n\na\n\n---\n\nb')
+    expect([...c.querySelectorAll('h1, h2')].map(h => `${h.tagName} ${h.textContent!.replace(/\s+/g, ' ').trim()}`)).toEqual(['H1 Title', 'H2 Part', 'H2 Closed', 'H2 About C#', 'H1 Logo Name'])
+    expect(c.querySelectorAll('hr')).toHaveLength(1)
+  })
+})

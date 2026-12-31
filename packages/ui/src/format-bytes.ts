@@ -8,7 +8,8 @@ export function formatBytes(bytes: number | undefined, fallback = '–'): string
   if (typeof bytes !== 'number' || !Number.isFinite(bytes) || bytes < 0) return fallback
   let value = bytes
   let unit = 0
-  while (value >= 1024 && unit < UNITS.length - 1) {
+  // By what would be written: a few bytes under a megabyte is `1 MB`, not `1024 KB`.
+  while (Math.round(value) >= 1024 && unit < UNITS.length - 1) {
     value /= 1024
     unit++
   }

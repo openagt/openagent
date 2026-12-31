@@ -604,7 +604,7 @@ export function EventList({
         {cut && onOlder && <OlderLines viewport={viewport} from={from} loading={loadingOlder} onOlder={onOlder} />}
         {/* A layer of its own: "Jump to latest" stays under the message box's bar. */}
         <MessageScroller className="isolate flex-1">
-          <MessageScrollerViewport ref={viewport} preserveScrollOnPrepend={false} aria-label="Agent output" onKeyDown={event => void (SCROLL_KEYS.has(event.key) && scrollKeyed.current?.())} className={cn('scroll-pt-(--chat-top) scroll-pb-(--chat-bottom)', glide && 'scroll-smooth')}>
+          <MessageScrollerViewport ref={viewport} preserveScrollOnPrepend={false} aria-label="Agent output" onKeyDown={event => void (SCROLL_KEYS.has(event.key) && scrollKeyed.current?.())} className={cn('scroll-pt-(--chat-top) scroll-pb-(--chat-bottom)', glide && 'motion-safe:scroll-smooth')}>
             {/* The rows start under the page's top bar, which lies over the log's start (ChatPane, `--chat-top`). */}
             {/* The chat's column: 16 in on a phone, 32 on a desktop, its words 16 in from the message box's edges, as Claude Code on the web's are (his pick, 12-09): the box is the wider of the two. */}
             {/* In a pane the column fills the pane, at any width it is given, and its right padding is

@@ -54,6 +54,27 @@ describe('which key press is which shortcut', () => {
     expect(pressed(press({ key: 'B', ctrlKey: true, shiftKey: true }), 'sidebar')).toBe(false)
   })
 
+  test('a keyboard of another script presses the key its letter is on: Russian, Greek, Hebrew, Thai', () => {
+    expect(pressed(press({ key: 'л', code: 'KeyK', ctrlKey: true }), 'jump')).toBe(true)
+    expect(pressed(press({ key: 'β', code: 'KeyB', metaKey: true }), 'sidebar')).toBe(true)
+    expect(pressed(press({ key: 'נ', code: 'KeyB', ctrlKey: true }), 'sidebar')).toBe(true)
+    // Thai's is a vowel sign, no letter of its own.
+    expect(pressed(press({ key: 'ิ', code: 'KeyB', ctrlKey: true }), 'sidebar')).toBe(true)
+    expect(pressed(press({ key: 'В', code: 'KeyD', ctrlKey: true, shiftKey: true }), 'changesTab')).toBe(true)
+    // Ctrl+Shift+B stays the browser's own there too, and a letter alone is typed.
+    expect(pressed(press({ key: 'И', code: 'KeyB', ctrlKey: true, shiftKey: true }), 'sidebar')).toBe(false)
+    expect(pressed(press({ key: 'л', code: 'KeyK' }), 'jump')).toBe(false)
+  })
+
+  test('a keyboard that types Latin letters is taken at its word, wherever it has them', () => {
+    // Dvorak's K is where QWERTY has V, and its B where QWERTY has N.
+    expect(pressed(press({ key: 'k', code: 'KeyV', ctrlKey: true }), 'jump')).toBe(true)
+    expect(pressed(press({ key: 't', code: 'KeyK', ctrlKey: true }), 'jump')).toBe(false)
+    expect(pressed(press({ key: 'ı', code: 'KeyB', ctrlKey: true }), 'sidebar')).toBe(false)
+    // Ctrl with Alt is how some keyboards type a sign.
+    expect(pressed(press({ key: 'л', code: 'KeyK', ctrlKey: true, altKey: true }), 'jump')).toBe(false)
+  })
+
   test('Enter sends, Shift+Enter is a new line, ⌘Enter sends for later, and each is only itself', () => {
     expect(pressed(press({ key: 'Enter' }), 'send')).toBe(true)
     expect(pressed(press({ key: 'Enter', shiftKey: true }), 'send')).toBe(false)

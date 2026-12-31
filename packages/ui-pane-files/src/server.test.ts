@@ -85,7 +85,7 @@ test('a session’s scratch folder is read beside its copies while it holds a fi
     assert.deepEqual(answer.scratch?.files, ['notes.txt', 'shots/home.png'], 'a link is not followed')
     assert.ok((answer.scratch?.bytes ?? 0) > 0)
     assert.equal(((await read('content', { agentId: id, repo: 'tmp', path: 'notes.txt' })) as { text: string }).text, 'scratch notes')
-    assert.equal(await read('content', { agentId: id, repo: 'tmp', path: 'out.txt' }), null, 'a link out of it reads nothing')
+    assert.deepEqual(await read('content', { agentId: id, repo: 'tmp', path: 'out.txt' }), { path: 'out.txt', text: '', truncated: false, binary: false, link: join(root, 'a.txt') }, 'a link out of it says where it points, and nothing of what is there is read')
     assert.equal(await read('content', { agentId: '..', repo: 'tmp', path: 'notes.txt' }), null)
   } finally {
     await rm(join(sessionsHome(), id), { recursive: true, force: true })

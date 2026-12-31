@@ -54,6 +54,24 @@ const GRAMMARS: Record<string, () => Promise<{ default: LanguageRegistration[] }
   docker: () => import('shiki/langs/docker.mjs'),
   make: () => import('shiki/langs/make.mjs'),
   diff: () => import('shiki/langs/diff.mjs'),
+  dart: () => import('shiki/langs/dart.mjs'),
+  elixir: () => import('shiki/langs/elixir.mjs'),
+  erlang: () => import('shiki/langs/erlang.mjs'),
+  scala: () => import('shiki/langs/scala.mjs'),
+  groovy: () => import('shiki/langs/groovy.mjs'),
+  haskell: () => import('shiki/langs/haskell.mjs'),
+  clojure: () => import('shiki/langs/clojure.mjs'),
+  zig: () => import('shiki/langs/zig.mjs'),
+  r: () => import('shiki/langs/r.mjs'),
+  julia: () => import('shiki/langs/julia.mjs'),
+  perl: () => import('shiki/langs/perl.mjs'),
+  terraform: () => import('shiki/langs/terraform.mjs'),
+  nix: () => import('shiki/langs/nix.mjs'),
+  nginx: () => import('shiki/langs/nginx.mjs'),
+  cmake: () => import('shiki/langs/cmake.mjs'),
+  bat: () => import('shiki/langs/bat.mjs'),
+  solidity: () => import('shiki/langs/solidity.mjs'),
+  'objective-c': () => import('shiki/langs/objective-c.mjs'),
 }
 
 /** A file's language by its extension, or its whole name. */
@@ -69,8 +87,17 @@ const LANGUAGES: Record<string, string> = {
   py: 'python', rb: 'ruby', go: 'go', rs: 'rust', java: 'java', kt: 'kotlin', swift: 'swift',
   c: 'c', h: 'c', cpp: 'cpp', hpp: 'cpp', cc: 'cpp', cs: 'csharp', php: 'php', lua: 'lua',
   sql: 'sql', graphql: 'graphql', gql: 'graphql', prisma: 'prisma', proto: 'proto',
-  dockerfile: 'docker', makefile: 'make', diff: 'diff', patch: 'diff',
+  dockerfile: 'docker', containerfile: 'docker', makefile: 'make', mk: 'make', diff: 'diff', patch: 'diff',
+  pyi: 'python', gemfile: 'ruby', rakefile: 'ruby', gemspec: 'ruby', rake: 'ruby', kts: 'kotlin',
+  cxx: 'cpp', hxx: 'cpp', hh: 'cpp', m: 'objective-c', bashrc: 'shellscript', zshrc: 'shellscript', profile: 'shellscript',
+  webmanifest: 'json', jsonl: 'json', csproj: 'xml', props: 'xml', targets: 'xml', plist: 'xml', xaml: 'xml', xsd: 'xml',
+  dart: 'dart', ex: 'elixir', exs: 'elixir', erl: 'erlang', hrl: 'erlang', scala: 'scala', sc: 'scala', groovy: 'groovy', gradle: 'groovy',
+  hs: 'haskell', clj: 'clojure', cljs: 'clojure', cljc: 'clojure', edn: 'clojure', zig: 'zig', r: 'r', jl: 'julia', pl: 'perl', pm: 'perl',
+  tf: 'terraform', tfvars: 'terraform', hcl: 'terraform', nix: 'nix', cmake: 'cmake', 'cmakelists.txt': 'cmake', bat: 'bat', cmd: 'bat', sol: 'solidity',
 }
+
+/** A language's other names, as a fenced block may give one. */
+const ALSO: Record<string, string> = { shell: 'shellscript', console: 'shellscript', terminal: 'shellscript', golang: 'go', 'c++': 'cpp', 'c#': 'csharp', objc: 'objective-c' }
 
 /** What is coloured at once: past this a file stays plain, rather than holding the page while it is read. */
 const MAX_CHARS = 200_000
@@ -79,14 +106,14 @@ const MAX_CHARS = 200_000
 export function languageOfFence(name: string): string | undefined {
   const lower = name.trim().toLowerCase()
   if (lower === '' || lower === 'text' || lower === 'plain') return undefined
-  if (lower === 'shell' || lower === 'console' || lower === 'terminal') return 'shellscript'
-  return LANGUAGES[lower] ?? (lower in GRAMMARS ? lower : undefined)
+  return ALSO[lower] ?? LANGUAGES[lower] ?? (lower in GRAMMARS ? lower : undefined)
 }
 
 export function languageOf(path: string): string | undefined {
   const name = path.slice(path.lastIndexOf('/') + 1).toLowerCase()
-  const dot = name.lastIndexOf('.')
-  return LANGUAGES[dot === -1 ? name : name.slice(dot + 1)]
+  // One of several kept side by side is what it is one of: `Dockerfile.dev`, `.env.local`.
+  const kind = /^(?:\.(env)|(dockerfile))\./.exec(name)
+  return LANGUAGES[kind?.[1] ?? kind?.[2] ?? name] ?? LANGUAGES[name.slice(name.lastIndexOf('.') + 1)]
 }
 
 let highlighter: Promise<HighlighterCore> | undefined

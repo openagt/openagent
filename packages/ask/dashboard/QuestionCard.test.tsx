@@ -13,7 +13,11 @@ let host: FakeHost
 beforeEach(() => {
   host = fakeHost('@openagt/ask')
 })
-afterEach(() => cleanup())
+afterEach(() => {
+  cleanup()
+  // An answer not sent is kept there, for the next look at the question.
+  localStorage.clear()
+})
 
 /** The server part answers the call so: what the agent was told, or why nothing was. */
 const answers = (answered: { ok: true; said: string } | { ok: false; error: string }) => host.call.mockResolvedValue({ ok: true, output: answered })
@@ -130,6 +134,47 @@ describe('QuestionCard', () => {
     fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true })
     expect(option(/SQLite/).getAttribute('aria-checked')).toBe('false')
     expect(host.call).not.toHaveBeenCalled()
+  })
+
+  test('what is picked and typed is still there after a look at another session or a reload, until it is sent', async () => {
+    const first = render(panel({ question: call }))
+    fireEvent.click(option(/SQLite/))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Tests' }))
+    fireEvent.click(screen.getAllByRole('radio', { name: 'Other' })[1]!)
+    fireEvent.change(screen.getByLabelText('Your own answer'), { target: { value: 'Members, then everyone' } })
+    first.unmount()
+
+    // Another session's question of the same id is its own.
+    const other = render(panel({ question: call, agentId: 'r2' }))
+    expect(option(/SQLite/).getAttribute('aria-checked')).toBe('false')
+    other.unmount()
+
+    answers({ ok: true, said: 'You paused to ask 3 questions.' })
+    const again = render(panel({ question: call }))
+    expect(option(/SQLite/).getAttribute('aria-checked')).toBe('true')
+    expect(screen.getByRole('checkbox', { name: 'Tests' }).getAttribute('aria-checked')).toBe('true')
+    expect((screen.getByLabelText('Your own answer') as HTMLTextAreaElement).value).toBe('Members, then everyone')
+    fireEvent.click(button('Submit'))
+    await waitFor(() => expect(host.call).toHaveBeenCalledWith(...sent({ picked: 'lite', next: [{ words: 'Members, then everyone' }, { picked: ['tests'] }] })))
+    await waitFor(() => expect(screen.queryByRole('region')).toBeNull())
+    again.unmount()
+    render(panel({ question: call }))
+    expect(option(/SQLite/).getAttribute('aria-checked'), 'sent, nothing of it is kept').toBe('false')
+  })
+
+  test('an answer refused is still kept, and one given another way is let go', async () => {
+    answers({ ok: false, error: 'The session is not there.' })
+    const first = render(panel())
+    fireEvent.click(option(/SQLite/))
+    fireEvent.click(button('Submit'))
+    await screen.findByText('The session is not there.')
+    first.unmount()
+    const again = render(panel())
+    expect(option(/SQLite/).getAttribute('aria-checked')).toBe('true')
+    again.unmount()
+    render(panel({ answered: 'message' })).unmount()
+    render(panel())
+    expect(option(/Postgres/).getAttribute('aria-checked')).toBe('true')
   })
 
   test('a number held down picks once', () => {

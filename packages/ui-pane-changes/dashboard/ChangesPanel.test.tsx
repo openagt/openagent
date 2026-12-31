@@ -550,6 +550,20 @@ describe('rowsOf', async () => {
     ])
   })})
 
+describe('a diff heard rather than seen', async () => {
+  const { DiffView } = await import('./DiffView.js')
+  const show = (status: 'modified' | 'added', patch: string) => render(<DiffView diff={{ path: 'a.txt', status, patch, added: 1, removed: 1, binary: false, truncated: false }} wrap whole />)
+  test('a changed line is an insertion or a deletion, which its colour alone said', () => {
+    show('modified', '@@ -1,2 +1,2 @@\n same\n-old\n+new')
+    expect(screen.getAllByRole('deletion').map(line => line.textContent)).toEqual(['old'])
+    expect(screen.getAllByRole('insertion').map(line => line.textContent)).toEqual(['new'])
+  })
+  test('a new file is its lines', () => {
+    show('added', '+one\n+two')
+    expect(screen.queryAllByRole('insertion')).toEqual([])
+  })
+})
+
 describe('ChangesPanel, diffs kept up to date', () => {
   test('the agent doing something reads the diffs again, though their counts did not change', async () => {
     const { rerender } = render(<ChangesPanel projectId="p1" agentId="run-1" context={context} activity={1} />)

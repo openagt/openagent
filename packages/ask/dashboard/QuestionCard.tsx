@@ -1,11 +1,11 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 import { Check } from 'lucide-react'
-import { cn, InlineMarkdown, isMobileScreen, Markdown, MOD_KEY, overlayOpen, pressed, Radio, RadioGroup, typedInto, useAction, useModuleHost, useOpenAgentDown, type UiQuestion, type UiQuestionProps } from '@openagt/ui/module'
+import { cn, InlineMarkdown, isMobileScreen, Markdown, MOD_KEY, overlayOpen, pressed, Radio, RadioGroup, typedInto, useAction, useKeptDraft, useModuleHost, useOpenAgentDown, type UiQuestion, type UiQuestionProps } from '@openagt/ui/module'
 import { picksIn } from '../src/said.js'
 import { sendAnswer, type Answer, type Answers } from './calls.js'
 
-/** The pick that is no option: the person's own words, typed in the "Other" row. */
-const OTHER: unique symbol = Symbol('other')
+/** The pick that is no option: the person's own words, typed in the "Other" row. A number, which no option's id is, and which a kept draft keeps. */
+const OTHER = 0
 
 /** One question of the card: the one it was given, or one asked with it. */
 type Asked = Omit<UiQuestion, 'id' | 'next'>
@@ -17,7 +17,7 @@ type RowValue = string | typeof OTHER
 interface Draft {
   picked: RowValue | undefined
   /** Ticked where several may be picked. */
-  checked: ReadonlySet<string>
+  checked: readonly string[]
   /** The words of the "Other" row. */
   other: string
   /** "Other" ticked beside options where several may be picked: its words go with them. */
@@ -31,7 +31,7 @@ interface Draft {
  */
 const draftOf = (question: Asked): Draft => ({
   picked: question.multi ? undefined : question.recommended,
-  checked: new Set(question.multi ? question.options.filter(o => o.default).map(o => o.id) : []),
+  checked: question.multi ? question.options.filter(o => o.default).map(o => o.id) : [],
   other: '',
   otherOn: false,
 })
@@ -40,23 +40,24 @@ const draftOf = (question: Asked): Draft => ({
 function draftSaid(question: Asked, said: string | undefined): Draft {
   const { picked, words } = said === undefined ? { picked: [] } : picksIn({ ...question, options: [...question.options] }, said)
   const own = words !== undefined
-  return { picked: question.multi ? undefined : own ? OTHER : picked[0], checked: new Set(picked), other: words ?? '', otherOn: own }
+  return { picked: question.multi ? undefined : own ? OTHER : picked[0], checked: picked, other: words ?? '', otherOn: own }
 }
 
 /** Whether a question's row is picked, as the card shows it. */
 function isOn(question: Asked, draft: Draft, value: RowValue): boolean {
   if (!question.multi) return draft.picked === value
-  return value === OTHER ? draft.otherOn : draft.checked.has(value)
+  return value === OTHER ? draft.otherOn : draft.checked.includes(value)
 }
 
 /** The draft once a row is pressed: picked, or where several may be picked, ticked or not. */
 function pickIn(question: Asked, draft: Draft, value: RowValue): Draft {
   if (!question.multi) return { ...draft, picked: value }
   if (value === OTHER) return { ...draft, otherOn: !draft.otherOn }
-  const checked = new Set(draft.checked)
-  checked.has(value) ? checked.delete(value) : checked.add(value)
-  return { ...draft, checked }
+  return { ...draft, checked: draft.checked.includes(value) ? draft.checked.filter(id => id !== value) : [...draft.checked, value] }
 }
+
+/** What the answer being given to a session's question is kept under in this browser. */
+const draftKey = (agentId: string, question: string): string => `question:${agentId}:${question}`
 
 /** What a question's draft answers it, where it is answered. */
 function answerOf(question: Asked, draft: Draft): Answer {
@@ -66,7 +67,7 @@ function answerOf(question: Asked, draft: Draft): Answer {
 }
 
 /** Whether a question is answered: something is picked or ticked in it. */
-const isAnswered = (question: Asked, draft: Draft): boolean => (question.multi ? draft.checked.size > 0 || draft.otherOn : draft.picked !== undefined)
+const isAnswered = (question: Asked, draft: Draft): boolean => (question.multi ? draft.checked.length > 0 || draft.otherOn : draft.picked !== undefined)
 
 /** Whether a question's "Other" is picked with nothing typed in it yet. */
 const lacksWords = (question: Asked, draft: Draft): boolean => isOn(question, draft, OTHER) && draft.other.trim() === ''
@@ -223,14 +224,17 @@ const CARD = 'flex w-full max-w-140 flex-col overflow-clip rounded-lg font-sans 
 
 /** A question's card, or once it is answered, the same card to read only. */
 export function QuestionCard({ answered, ...props }: UiQuestionProps) {
-  return answered === undefined ? <OpenCard {...props} /> : <AnsweredCard question={props.question} answered={answered} />
+  return answered === undefined ? <OpenCard {...props} /> : <AnsweredCard agentId={props.agentId} question={props.question} answered={answered} />
 }
 
 // The card once its questions are answered: as it was, in the grey of controls that are off (#3223),
 // what was picked still marked and nothing to press but the links. A message sent instead takes
 // nothing that was picked in the card, so nothing is marked then: the message under it is the answer.
-function AnsweredCard({ question: choice, answered }: { question: UiQuestion; answered: NonNullable<UiQuestionProps['answered']> }) {
+function AnsweredCard({ agentId, question: choice, answered }: { agentId: string; question: UiQuestion; answered: NonNullable<UiQuestionProps['answered']> }) {
   const asked: Asked[] = [choice, ...(choice.next ?? [])]
+  // Answered by a message, or on another device: what this browser kept of an answer goes.
+  const [, , forget] = useKeptDraft(draftKey(agentId, choice.id), {})
+  useEffect(forget, [forget])
   return (
     <section role="group" aria-label={choice.title} className={CARD}>
       {asked.map((question, i) => (
@@ -262,7 +266,9 @@ function OpenCard({ projectId, agentId, question: choice, active = false, focuse
   const [sent, setSent] = useState(false)
   const asked: Asked[] = [choice, ...(choice.next ?? [])]
   const several = asked.length > 1
-  const [drafts, setDrafts] = useState<Draft[]>(() => asked.map(draftOf))
+  // Kept in this browser until it is sent, as the message box keeps its words: a look at another session, or a page
+  // that loads itself anew after an update, loses nothing picked or typed.
+  const [{ drafts }, setKept, forget] = useKeptDraft(draftKey(agentId, choice.id), { drafts: asked.map(draftOf) })
   // The question the number keys pick in: the one the person was in last, the first until then.
   const [at, setAt] = useState(0)
   const card = useRef<HTMLElement>(null)
@@ -271,7 +277,7 @@ function OpenCard({ projectId, agentId, question: choice, active = false, focuse
   const change = (i: number, draft: Draft) => {
     if (busy) return
     setAt(i)
-    setDrafts(all => all.map((each, j) => (j === i ? draft : each)))
+    setKept(kept => ({ drafts: kept.drafts.map((each, j) => (j === i ? draft : each)) }))
   }
 
   // Taken, the card goes and the chat is told what the agent was sent, to show it at once. The
@@ -281,6 +287,7 @@ function OpenCard({ projectId, agentId, question: choice, active = false, focuse
     void run(fn, 'Could not send your answer — try again.').then(outcome => {
       if (!outcome.ok) return
       setSent(true)
+      forget()
       const said = (outcome.value as { said?: unknown } | undefined)?.said
       if (typeof said === 'string') onSaid?.(said)
       if (handOn) focusNext?.()

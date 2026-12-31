@@ -23,6 +23,7 @@ import {
   useHighlightedIn,
   type UiMarkdownProps,
 } from '@openagt/ui/module'
+import { pageText } from './page-text.js'
 import { asCsv, asHtml, tableImage, tableRows } from './table-copy.js'
 // OpenAgent's own marks of the coding agents, which a pull request's first line opens with: drawn
 // from these files, built into the module, never fetched from where the line points.
@@ -59,11 +60,13 @@ import codexLightMark from '@openagt/github/assets/codex-light.svg'
 // of OpenAgent's own marks from the module's own file, one elsewhere on the web as a chip that
 // loads it on a click, and in what a person typed (`typed`), as they wrote it.
 export function Markdown({ text, look = 'chat', fade = false, images, typed = false }: UiMarkdownProps) {
-  const shown = useMemo(() => ({ images, typed, asWritten: typed || look === 'inline' }), [images, typed, look])
+  const page = look === 'page'
+  const document = look === 'document' || page
+  const shown = useMemo(() => ({ images, typed, asWritten: typed || look === 'inline', page: document }), [images, typed, look, document])
   // One line said by a tool (a check's problem, a hook's refusal): what it puts in backticks is code, and an address is a link.
   if (look === 'inline') return <Shown.Provider value={shown}>{inline(text)}</Shown.Provider>
-  const page = look === 'page'
-  const blocks = renderBlocks(text.replace(/\r\n/g, '\n').split('\n'), { compact: look === 'compact', document: look === 'document' || page, wrap: page, chat: look === 'chat' })
+  const source = text.replace(/\r\n/g, '\n')
+  const blocks = renderBlocks((document ? pageText(source) : source).split('\n'), { compact: look === 'compact', document, wrap: page, chat: look === 'chat' })
   return (
     <Shown.Provider value={shown}>
       <div data-markdown data-streaming={fade ? '' : undefined} onDoubleClick={selectCode} className={LOOK_CLASS[look]}>
@@ -76,9 +79,10 @@ export function Markdown({ text, look = 'chat', fade = false, images, typed = fa
 /**
  * How the text's images are drawn: those kept on this computer, by their address as written, and
  * whether a person typed the text. `asWritten`: its backslashes are its own (typed by a person, or a
- * tool's line), where in Markdown one before a sign says the sign is no mark.
+ * tool's line), where in Markdown one before a sign says the sign is no mark. `page`: the text is a file's,
+ * whose HTML is there to set it; in a reply a tag is most often what the reply is about.
  */
-const Shown = createContext<{ images?: Readonly<Record<string, string>> | undefined; typed: boolean; asWritten: boolean }>({ typed: false, asWritten: false })
+const Shown = createContext<{ images?: Readonly<Record<string, string>> | undefined; typed: boolean; asWritten: boolean; page: boolean }>({ typed: false, asWritten: false, page: false })
 
 /** A double click on a name in code selects the whole of it, where the browser's own stops at a `/`, a `.` or a `-`. */
 function selectCode(event: MouseEvent<HTMLElement>) {
@@ -270,7 +274,7 @@ function isRule(line: string): boolean {
  * them; undefined for any other line, one that closes its backticks itself (code in a sentence) too.
  */
 function fenceOf(line: string): { marks: string; language: string } | undefined {
-  const fence = /^\s*(`{3,}(?!.*`)|~{3,})\s*([\w+-]*)/.exec(line)
+  const fence = /^\s*(`{3,}(?!.*`)|~{3,})\s*([\w+#-]*)/.exec(line)
   return fence ? { marks: fence[1]!, language: fence[2]!.toLowerCase() } : undefined
 }
 
@@ -604,6 +608,43 @@ function TableCopy() {
   )
 }
 
+/** The most lines a heading in HTML goes over: a README's title with its picture and its links. */
+const HEADING_LINES = 20
+
+/** A heading in HTML that starts at line `at` (`<h1 align="center">…</h1>`): its level, its text, and the line it ends on. In a page it may go over several lines. */
+function htmlHeading(lines: string[], at: number, page: boolean): { level: number; text: string; end: number } | undefined {
+  const open = /^\s*<h([1-6])\b[^>]*>/i.exec(lines[at]!)
+  if (!open) return undefined
+  const close = new RegExp(`</h${open[1]}>\\s*$`, 'i')
+  const last = Math.min(lines.length, at + (page ? HEADING_LINES : 1))
+  for (let end = at; end < last; end++) {
+    if (close.test(lines[end]!)) return { level: Number(open[1]), text: lines.slice(at, end + 1).join(' ').slice(open[0].length).replace(close, '').trim(), end }
+  }
+  return undefined
+}
+
+/** A part of a page kept folded (`<details>`) that starts at line `at`: its one line (`<summary>`), its text, and the line it ends on. None where it is never closed. */
+function detailsAt(lines: string[], at: number): { summary: string; inner: string[]; open: boolean; end: number } | undefined {
+  const start = /^\s*<details\b([^>]*)>/i.exec(lines[at]!)
+  if (!start) return undefined
+  let deep = 0
+  let marks: string | undefined
+  for (let end = at; end < lines.length; end++) {
+    const line = lines[end]!
+    if (marks !== undefined) {
+      if (closesFence(line, marks)) marks = undefined
+      continue
+    }
+    marks = fenceOf(line)?.marks
+    deep += (line.match(/<details\b/gi)?.length ?? 0) - (line.match(/<\/details>/gi)?.length ?? 0)
+    if (deep > 0) continue
+    const text = lines.slice(at, end + 1).join('\n').slice(start[0].length).replace(/<\/details>\s*$/i, '')
+    const summary = /^\s*<summary\b[^>]*>([^]*?)<\/summary>/i.exec(text)
+    return { summary: summary?.[1]!.replace(/\s+/g, ' ').trim() || 'Details', inner: text.slice(summary?.[0].length ?? 0).split('\n'), open: /\bopen\b/i.test(start[1]!), end }
+  }
+  return undefined
+}
+
 /** A heading as a link to it names it (`#deploy` for "Deploy"), as GitHub names one. */
 function slug(text: string): string {
   return text
@@ -682,9 +723,22 @@ function renderBlocks(lines: string[], look: Look, depth = 0): ReactNode[] {
 
     // HTML a README lays itself out with: a tag alone on its line that only places what follows
     // (`<p align="center">`, `</div>`, `<br clear="left" />`) is no text; a heading in HTML is a heading.
+    const folded = document && depth < MAX_DEPTH ? detailsAt(lines, i) : undefined
+    if (folded) {
+      blocks.push(
+        <details key={key++} dir={dirAt(depth)} open={folded.open}>
+          <summary className="cursor-pointer">{inline(folded.summary)}</summary>
+          <div className="space-y-3 pt-3 ps-4">{renderBlocks(folded.inner, look, depth + 1)}</div>
+        </details>,
+      )
+      i = folded.end
+      continue
+    }
     if (isLayoutTag(line)) continue
-    const htmlHeading = /^\s*<h([1-6])\b[^>]*>(.*?)<\/h\1>\s*$/i.exec(line)
-    const heading = htmlHeading ? ([line, '#'.repeat(Number(htmlHeading[1])), htmlHeading[2]!] as const) : /^(#{1,6})\s+(.*)$/.exec(line)
+    const asHtml = htmlHeading(lines, i, document)
+    if (asHtml) i = asHtml.end
+    // A `#` that closes the line too is a mark of the heading's, not of its text.
+    const heading = asHtml ? ([line, '#'.repeat(asHtml.level), asHtml.text] as const) : /^(#{1,6})\s+(.*?)(?:\s+#+\s*)?$/.exec(line)
     if (heading) {
       const level = heading[1]!.length
       if (document) {
@@ -748,7 +802,14 @@ function renderBlocks(lines: string[], look: Look, depth = 0): ReactNode[] {
     if (!line.trim()) continue
     // In a page, the lines up to a blank one or the start of another block are one paragraph.
     let paragraph = line.trim()
-    while (document && i + 1 < lines.length && lines[i + 1]!.trim() && !startsBlock(lines[i + 1]!)) paragraph = `${paragraph}${lineBreak(lines[i]!)}${lines[++i]!.trim()}`
+    while (document && i + 1 < lines.length && lines[i + 1]!.trim() && !startsBlock(lines[i + 1]!) && !/^ {0,3}=+\s*$/.test(lines[i + 1]!)) paragraph = `${paragraph}${lineBreak(lines[i]!)}${lines[++i]!.trim()}`
+    // A line of `=` or `-` right under them makes them a heading, of the first level or the second.
+    const under = document ? /^ {0,3}(=+|-{2,})\s*$/.exec(lines[i + 1] ?? '') : null
+    if (under) {
+      i++
+      blocks.push(<Heading key={key++} level={under[1]!.startsWith('=') ? 1 : 2} text={paragraph.replaceAll('\n', ' ')} page={wrap} />)
+      continue
+    }
     blocks.push(<p key={key++} dir={dirAt(depth)}>{inlineLines(paragraph)}</p>)
   }
   flushTable()
@@ -764,7 +825,7 @@ function renderBlocks(lines: string[], look: Look, depth = 0): ReactNode[] {
 // (`snake_case`). Links render only for http(s) targets. A link to a file path (no scheme:
 // `/repo/a.md`, `src/a.ts`) is the file's name as inline code with the path on hover: the browser
 // cannot open a file, and the raw `[a.md](/repo/a.md)` read as noise. Anything else stays plain text.
-const LINK_CLASS = 'text-primary underline underline-offset-2 break-all'
+const LINK_CLASS = 'text-primary underline underline-offset-2 wrap-anywhere'
 // A name in the text (a file, a branch, a command) is on a faint fill, so it stands out from the
 // sentence around it, as Claude Code on the web sets one.
 const CODE_CLASS = 'rounded-xs border border-transparent bg-foreground/10 box-decoration-clone px-[0.35em] py-[0.1em] code-inline'
@@ -846,11 +907,13 @@ function HeadingLink({ label, to }: { label: string; to: string }) {
       onClick={event => {
         event.preventDefault()
         const heading = [...(event.currentTarget.closest('[data-markdown]')?.querySelectorAll<HTMLElement>('[data-heading]') ?? [])].find(found => found.dataset.heading === to.toLowerCase())
-        heading?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+        // At once for a person whose system asks for less motion: the browser glides through a `smooth` scroll all the same.
+        const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+        heading?.scrollIntoView({ block: 'start', behavior: still ? 'auto' : 'smooth' })
       }}
       className={LINK_CLASS}
     >
-      {label}
+      {inline(label, true)}
     </a>
   )
 }
@@ -1016,9 +1079,72 @@ function Wrapper({ token }: { token: string }) {
 function link(href: string, label: string, key: number): ReactNode {
   return (
     <a key={key} href={href} target="_blank" rel="noreferrer" className={LINK_CLASS}>
-      {label}
+      {inline(label, true)}
     </a>
   )
+}
+
+/** A link's words without the marks of code around a name in them: what is drawn as a file's name is code already. */
+const unticked = (label: string): string => label.replace(/(?<!`)(`+)(?!`)([^]+?)(?<!`)\1(?!`)/g, '$2')
+
+/** A link in HTML (`<a href="…">words</a>`), its words read as any; around an image, the image, which leads there. One with no address is its words. */
+function htmlLink(token: string, key: number): ReactNode {
+  const href = attribute(token.slice(0, token.indexOf('>') + 1), 'href')
+  const label = token.replace(/^<a\s[^>]*>|<\/a>$/gi, '').trim()
+  const image = /<img\b[^>]*>/i.exec(label)?.[0]
+  if (image !== undefined) return <Picture key={key} token={token} alt={attribute(image, 'alt') ?? ''} src={attribute(image, 'src') ?? ''} href={href} width={attribute(image, 'width')} height={attribute(image, 'height')} />
+  if (href === undefined || label === '') return <Fragment key={key}>{inline(label, true)}</Fragment>
+  if (/^(?:https?:\/\/|mailto:)/.test(href)) return link(href, label, key)
+  if (href.startsWith('#')) return <HeadingLink key={key} label={label} to={href.slice(1)} />
+  return <FileLink key={key} label={unticked(label)} path={href} />
+}
+
+/** An address between `<` and `>`, which only say where it ends; in a text that is as it was written, they are its own. */
+function Address({ address }: { address: string }) {
+  const shown = <a href={address} target="_blank" rel="noreferrer" className={LINK_CLASS}>{address}</a>
+  return useContext(Shown).asWritten ? <>&lt;{shown}&gt;</> : shown
+}
+
+/** What each entity seen so far stands for. */
+const ENTITIES = new Map<string, string>()
+
+/** A sign written as HTML names it (`&copy;`, `&#39;`), as the sign; one that names none is itself. */
+function decoded(entity: string): string {
+  let sign = ENTITIES.get(entity)
+  // The browser's own list of them, read in a document apart from the page.
+  if (sign === undefined) ENTITIES.set(entity, (sign = new DOMParser().parseFromString(entity, 'text/html').documentElement.textContent ?? entity))
+  return sign
+}
+
+function Entity({ token }: { token: string }) {
+  return useContext(Shown).asWritten ? token : decoded(token)
+}
+
+/** The tags that set a word, each with how it is drawn. */
+const WORD_TAGS: Record<string, (words: ReactNode) => ReactNode> = {
+  b: words => <strong>{words}</strong>,
+  strong: words => <strong>{words}</strong>,
+  i: words => <em>{words}</em>,
+  em: words => <em>{words}</em>,
+  del: words => <del>{words}</del>,
+  s: words => <del>{words}</del>,
+  sub: words => <sub>{words}</sub>,
+  sup: words => <sup>{words}</sup>,
+  code: words => <code data-inline-code dir="ltr" className={CODE_CLASS}>{words}</code>,
+  kbd: words => <kbd className="rounded-sm border border-border px-1 font-mono text-[0.85em]">{words}</kbd>,
+}
+
+/** Words between two tags (`<kbd>Ctrl</kbd>`): in a page, as the tag sets them; elsewhere the tags are the text's own. */
+function Tagged({ token }: { token: string }) {
+  const { page } = useContext(Shown)
+  const [, open, tag, words, close] = /^(<(\w+)[^>]*>)([^]*)(<\/\w+>)$/.exec(token)! as unknown as [string, string, string, string, string]
+  if (page) return WORD_TAGS[tag]!(inline(words))
+  return <>{open}{inline(words)}{close}</>
+}
+
+/** A tag that only places what is in it (`<p align="center">`, `<span>`), in the middle of a page's text: nothing. Elsewhere it is the text's own. */
+function Placing({ token }: { token: string }) {
+  return useContext(Shown).page ? null : <>{token}</>
 }
 
 /** A sign with a backslash before it (`\\*`): the sign, no mark of the text's; both, where the backslash is the text's own. */
@@ -1037,11 +1163,16 @@ const SPANS = [
   /\\[!-/:-@[-`{-~]/,
   // Between as many backticks as opened it, so code may hold fewer or more: ``a ` b``.
   /(?<!`)(?<ticks>`+)(?!`)[^]+?(?<!`)\k<ticks>(?!`)/,
-  /\[!\[[^\]]*\]\([^\s)]+\)\]\([^\s)]+\)/,
-  /!\[[^\]]*\]\([^\s)]+\)/,
-  /<img\b[^>]*>|<\/?picture\b[^>]*>|<source\b[^>]*>|<a\s[^>]*>[^<]*<\/a>|<br\s*\/?>/,
+  /\[!\[[^\]]*\]\([^\s)]+(?: +"[^"]*")?\)\]\([^\s)]+(?: +"[^"]*")?\)/,
+  /!\[[^\]]*\]\([^\s)]+(?: +"[^"]*")?\)/,
+  /<img\b[^>]*>|<\/?picture\b[^>]*>|<source\b[^>]*>|<a\s[^>]*>(?:(?!<\/?a\b)[^])*<\/a>|<br\s*\/?>/,
+  /<https?:\/\/[^\s<>]+>/,
+  /<(?<tag>b|strong|i|em|del|s|sub|sup|code|kbd)(?:\s[^<>]*)?>(?:(?!<\k<tag>\b)[^])*?<\/\k<tag>>/,
+  /<\/?(?:p|div|center|span|font|small|a)(?:\s[^<>]*)?\/?>/,
+  /&(?:[a-zA-Z][a-zA-Z\d]{1,31}|#\d{1,7}|#[xX][\da-fA-F]{1,6});/,
   // To an address, the parentheses it opens its own; or to a file, with the place in it or without.
-  /\[[^\]]+\]\((?:https?:\/\/(?:[^\s()]|\([^\s()]*\))+|[^\s):]+|(?=[^\s):]*[./])[^\s):]+:\d+(?:[:-]\d+)?)\)/,
+  // Its words may hold brackets of their own, in code or out of it: [`a[0]`](…), [read(path[, options])](…). A title after the address goes unsaid.
+  /\[(?:`[^`]+`|\[[^[\]]*\]|[^[\]])*\]\((?:mailto:[^\s()]+|https?:\/\/(?:[^\s()]|\([^\s()]*\))+|[^\s):]+|(?=[^\s):]*[./])[^\s):]+:\d+(?:[:-]\d+)?)(?: +"[^"]*")?\)/,
   /~~(?!\s)[^~]+(?<!\s)~~/,
   // A star inside is the text's, or opens or closes italics: **both *this* and `a_*`**.
   /\*\*(?!\s)(?:[^*]|\*(?!\*)|\*(?=\*\*(?!\*)))+?(?<!\s)\*\*(?!\*)/,
@@ -1053,7 +1184,8 @@ const SPANS = [
   .map(span => span.source)
   .join('|')
 
-function inline(text: string): ReactNode {
+/** A line's marks drawn. `inLink`: it is a link's words, where an address or a number leads nowhere of its own. */
+function inline(text: string, inLink = false): ReactNode {
   const parts: ReactNode[] = []
   const re = new RegExp(SPANS, 'g')
   let last = 0
@@ -1063,26 +1195,32 @@ function inline(text: string): ReactNode {
     if (m.index > last) parts.push(<Fragment key={key++}>{text.slice(last, m.index)}</Fragment>)
     const token = m[0]
     if (token.startsWith('\\')) parts.push(<Escaped key={key++} token={token} />)
-    else if (token.startsWith('`')) parts.push(<InlineCode key={key++} text={codeIn(token)} />)
+    else if (token.startsWith('&')) parts.push(<Entity key={key++} token={token} />)
+    else if (token.startsWith('`')) parts.push(inLink ? <code key={key++} data-inline-code dir="ltr" className={CODE_CLASS}>{codeIn(token)}</code> : <InlineCode key={key++} text={codeIn(token)} />)
     else if (token.startsWith('[![') || token.startsWith('![')) {
       // An image, alone or as a link's whole label: `![npm](…badge.svg)`, `[![npm](…)](…/package)`.
-      const image = /!\[([^\]]*)\]\(([^\s)]+)\)(?:\]\(([^\s)]+)\))?/.exec(token)!
+      const image = /!\[([^\]]*)\]\(([^\s)]+)(?: +"[^"]*")?\)(?:\]\(([^\s)]+)[^)]*\))?/.exec(token)!
       parts.push(<Picture key={key++} token={token} alt={image[1]!} src={image[2]!} href={image[3]} />)
     } else if (/^<img\b/i.test(token)) parts.push(<Picture key={key++} token={token} alt={attribute(token, 'alt') ?? ''} src={attribute(token, 'src') ?? ''} width={attribute(token, 'width')} height={attribute(token, 'height')} />)
     else if (/^<\/?(?:picture|source)\b/i.test(token)) parts.push(<Wrapper key={key++} token={token} />)
-    else if (/^<a\s/i.test(token)) {
-      const href = attribute(token, 'href')
-      const label = token.replace(/^<a\s[^>]*>|<\/a>$/gi, '')
-      parts.push(href && /^https?:\/\//.test(href) ? link(href, label, key++) : href ? <FileLink key={key++} label={label} path={href} /> : <Fragment key={key++}>{label}</Fragment>)
-    } else if (/^<br/i.test(token)) parts.push(<br key={key++} />)
+    else if (/^<a\s[^]*<\/a>$/i.test(token)) parts.push(htmlLink(token, key++))
+    else if (/^<br/i.test(token)) parts.push(<br key={key++} />)
+    else if (/^<https?:/.test(token)) parts.push(<Address key={key++} address={token.slice(1, -1)} />)
+    else if (/^<\/?(?:p|div|center|span|font|small|a)\b/i.test(token)) parts.push(<Placing key={key++} token={token} />)
+    else if (token.startsWith('<')) parts.push(<Tagged key={key++} token={token} />)
     else if (token.startsWith('[')) {
-      const [, label, to] = /^\[([^\]]+)\]\((.+)\)$/.exec(token)! as unknown as [string, string, string]
-      if (/^https?:\/\//.test(to)) parts.push(link(to, label, key++))
+      const [, label, to] = /^\[((?:`[^`]+`|\[[^[\]]*\]|[^[\]])*)\]\((\S+?)(?: +"[^"]*")?\)$/.exec(token)! as unknown as [string, string, string]
+      // One with no words leads somewhere a person could not press: a page's anchor.
+      if (label.trim() === '') parts.push(<Fragment key={key++} />)
+      else if (inLink) parts.push(<Fragment key={key++}>{inline(label, true)}</Fragment>)
+      else if (/^(?:https?:\/\/|mailto:)/.test(to)) parts.push(link(to, label, key++))
       else if (to.startsWith('#')) parts.push(<HeadingLink key={key++} label={label} to={to.slice(1)} />)
-      else parts.push(<FileLink key={key++} label={label} path={to} />)
-    } else if (token.startsWith('~~')) parts.push(<del key={key++}>{inline(token.slice(2, -2))}</del>)
-    else if (token.startsWith('**')) parts.push(<strong key={key++}>{inline(token.slice(2, -2))}</strong>)
-    else if (token.startsWith('*') || token.startsWith('_')) parts.push(<em key={key++}>{inline(token.slice(1, -1))}</em>)
+      else parts.push(<FileLink key={key++} label={unticked(label)} path={to} />)
+    } else if (token.startsWith('~~')) parts.push(<del key={key++}>{inline(token.slice(2, -2), inLink)}</del>)
+    else if (token.startsWith('**')) parts.push(<strong key={key++}>{inline(token.slice(2, -2), inLink)}</strong>)
+    else if (token.startsWith('*') || token.startsWith('_')) parts.push(<em key={key++}>{inline(token.slice(1, -1), inLink)}</em>)
+    // In a link's words, its own address or an issue's number is words.
+    else if (inLink) parts.push(<Fragment key={key++}>{token}</Fragment>)
     else if (token.startsWith('#')) parts.push(<IssueRef key={key++} number={token.slice(1)} />)
     else {
       // A bare address, as GitHub links it: the punctuation that ends the sentence, and a `)` it did not open, are the words after it.

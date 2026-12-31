@@ -34,6 +34,22 @@ export function splitTyped(typed: string): { folder: string; name: string } {
   return { folder: typed.slice(0, cut + 1), name: typed.slice(cut + 1) }
 }
 
+/**
+ * What Tab makes of the start of a name, as a shell's does: the whole name of the one folder that starts so (`whole`),
+ * or as much as all of those that do have in common. None when that adds nothing.
+ */
+export function completed(name: string, folders: readonly string[]): { name: string; whole: boolean } | undefined {
+  const starting = name === '' ? [] : folders.filter(one => one.toLowerCase().startsWith(name.toLowerCase()))
+  const [first, ...others] = starting
+  if (first === undefined) return undefined
+  if (others.length === 0) return { name: first, whole: true }
+  const letters = [...first]
+  let shared = 0
+  while (shared < letters.length && others.every(one => [...one][shared]?.toLowerCase() === letters[shared]!.toLowerCase())) shared++
+  const common = letters.slice(0, shared).join('')
+  return common.length > name.length ? { name: common, whole: false } : undefined
+}
+
 /** A folder's path as the field holds it: the home folder written `~`, a separator at its end, so its folders are listed. */
 function typedFor(path: string, listing: Pick<Listing, 'home' | 'separator'>): string {
   const { home, separator } = listing
@@ -117,7 +133,17 @@ export function FolderBrowser({
     else go(entry.path)
   }
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement> & { preventBaseUIHandler?: () => void }) => {
-    if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
+    if (event.nativeEvent.isComposing) return
+    if (event.key === 'Tab' && !event.shiftKey && listing && current) {
+      const more = completed(name, listing.folders.map(one => one.name))
+      // Nothing to complete: Tab goes on to the press, as anywhere.
+      if (!more) return
+      event.preventDefault()
+      event.preventBaseUIHandler?.()
+      onTyped(`${folder}${more.name}${more.whole ? listing.separator : ''}`)
+      return
+    }
+    if (event.key !== 'Enter') return
     if (!(event.metaKey || event.ctrlKey) && highlighted.current !== undefined) return
     event.preventDefault()
     event.preventBaseUIHandler?.()
@@ -183,6 +209,9 @@ export function FolderBrowser({
       <div className="flex gap-4 border-t border-hairline px-4 py-2 text-xs text-muted-foreground max-md:hidden">
         <span>
           <Kbd>↑</Kbd> <Kbd>↓</Kbd> move
+        </span>
+        <span>
+          <Kbd>Tab</Kbd> complete
         </span>
         <span>
           <Kbd>Enter</Kbd> open

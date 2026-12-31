@@ -59,11 +59,24 @@ export function typedInto(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && (target.isContentEditable || target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')
 }
 
+/**
+ * What a key held with ⌘ or Ctrl types, for a shortcut. A keyboard of another script (Cyrillic, Greek, Hebrew,
+ * Arabic, Thai) types none of a shortcut's letters: its key is then the letter a Latin keyboard has there, which is
+ * also printed on it. A keyboard that types Latin letters is taken at its word, wherever it has them (AZERTY, Dvorak).
+ */
+function keyOf(event: KeyPress): string {
+  // Which key of the keyboard it is, whatever it types: `KeyK`.
+  const letter = 'code' in event ? /^Key([A-Z])$/.exec(String(event.code))?.[1] : undefined
+  if (letter === undefined || event.altKey || !/^[\p{L}\p{M}]$/u.test(event.key) || /^\p{Script=Latin}$/u.test(event.key)) return event.key
+  return event.shiftKey ? letter : letter.toLowerCase()
+}
+
 /** Whether this key press is the shortcut `id`. A key pressed to compose a character is never one. */
 export function pressed(event: KeyPress, id: ShortcutId): boolean {
   const shortcut: Shortcut = SHORTCUTS[id]
   if ('nativeEvent' in event ? event.nativeEvent.isComposing : event.isComposing) return false
-  const letter = shortcut.mod && shortcut.shift ? event.key.toLowerCase() : event.key
+  const typed = shortcut.mod ? keyOf(event) : event.key
+  const letter = shortcut.mod && shortcut.shift ? typed.toLowerCase() : typed
   const key = shortcut.keys.some(k => (k === '1-9' ? /^[1-9]$/.test(event.key) : k === letter))
   if (!key || (shortcut.outsideFields && typedInto(event.target))) return false
   if (shortcut.mod) return (event.metaKey || event.ctrlKey) && (!shortcut.shift || event.shiftKey)

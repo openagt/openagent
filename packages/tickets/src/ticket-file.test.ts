@@ -69,5 +69,6 @@ test('topics are typed with commas, brackets optional, each once, lowercased', (
 test('a new ticket is named by its day and its title, and never takes a name already there', () => {
   assert.equal(newTicketFile('Add a footer: with the year!', '2026-11-13', new Set()), '2026-11-13_add-a-footer-with-the-year.md')
   assert.equal(newTicketFile('Dark mode', '2026-11-13', new Set(['2026-11-13_dark-mode.md', '2026-11-13_dark-mode-2.md'])), '2026-11-13_dark-mode-3.md')
+  assert.equal(newTicketFile('Résumé: déjà vu', '2026-11-13', new Set()), '2026-11-13_resume-deja-vu.md')
   assert.equal(newTicketFile('!!!', '2026-11-13', new Set()), '2026-11-13_ticket.md')
 })
