@@ -1,6 +1,7 @@
-import { afterEach, expect, test } from 'vitest'
-import { cleanup, render, screen } from '@testing-library/react'
-import { SuggestionList, type SuggestionItem } from './SuggestionList.js'
+import { createRef } from 'react'
+import { afterEach, expect, test, vi } from 'vitest'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { SuggestionList, type SuggestionItem, type SuggestionListRef } from './SuggestionList.js'
 
 afterEach(cleanup)
 
@@ -38,4 +39,31 @@ test('a row that is no file is cut at its label’s end, with its hint whole', (
 test('a command says what it does on a hover, as before', () => {
   list([{ id: 'command:plan', label: '/plan', group: 'Commands', title: 'Write a plan' }])
   expect(screen.getByRole('option').getAttribute('title')).toBe('Write a plan')
+})
+
+test('the list scrolls to the row the arrow keys are on, and a pointer resting on it picks nothing', () => {
+  const scrolled: string[] = []
+  const scroll = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (this: Element) {
+    scrolled.push(this.textContent ?? '')
+  })
+  try {
+    const keys = createRef<SuggestionListRef>()
+    render(<SuggestionList ref={keys} items={Array.from({ length: 20 }, (_, i) => ({ id: `${i}`, label: `/command-${i}`, group: 'Commands' }))} command={() => {}} />)
+    const press = (key: string) => act(() => void keys.current!.onKeyDown(new KeyboardEvent('keydown', { key })))
+    const picked = () => screen.getByRole('option', { selected: true }).textContent
+    expect(scrolled).toEqual([])
+    press('ArrowDown')
+    press('ArrowUp')
+    press('ArrowUp')
+    expect(scrolled, 'the first row comes with the name of its group').toEqual(['/command-1', 'Commands/command-0', '/command-19'])
+    expect(picked()).toBe('/command-19')
+    // Scrolled under a pointer that did not move, a row is entered, not pointed at.
+    fireEvent.mouseEnter(screen.getAllByRole('option')[12]!)
+    expect(picked()).toBe('/command-19')
+    fireEvent.mouseMove(screen.getAllByRole('option')[12]!)
+    expect(picked()).toBe('/command-12')
+    expect(scrolled).toHaveLength(3)
+  } finally {
+    scroll.mockRestore()
+  }
 })
