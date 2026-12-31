@@ -121,3 +121,41 @@ test('a card at ⅓ is a third wide, also alone in its row; Responsive fills wha
     assert.deepEqual(await pick('Responsive'), { share: 100, beside: false })
   })
 })
+
+test("a narrow card's name is whole until the pointer is on the card, whose heading's buttons then take their room (#3397)", needsChrome, async () => {
+  await flow('overview-heading-room', async page => {
+    await page.setViewportSize({ width: 1500, height: 900 })
+    // The demo has no Team mode, so no members.
+    const team = [{ login: 'rom', name: 'Rom', you: true, sessions: 292, cost: 59 }, { login: 'suleiman', name: 'Suleiman', sessions: 502, cost: 41 }]
+    await page.route(`**/_rpc/${encodeURIComponent('@openagt/logs')}/members`, route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ ret: { ok: true, output: team } }) }))
+    await page.goto(demo().url)
+    const members = card(page, '@openagt/logs/members')
+    await members.getByText('Suleiman').waitFor()
+    await page.getByRole('button', { name: 'Add cards' }).waitFor()
+    await members.hover()
+    await members.locator('[data-customize]').click()
+    await page.getByRole('group', { name: 'Width of Members' }).getByRole('button', { name: '¼', exact: true }).click()
+    await members.getByRole('button', { name: 'Done' }).click()
+    /** How much of the name is cut, and where the link to the team's settings stands from the card's left and whether it shows. */
+    const heading = () =>
+      page.evaluate<{ cut: number; link: number; shows: string }>(`(() => {
+        const card = document.querySelector('[data-card="@openagt/logs/members"]')
+        const name = card.querySelector('h2 > span')
+        const link = card.querySelector('h2 ~ * a')
+        return { cut: name.scrollWidth - name.clientWidth, link: Math.round(link.getBoundingClientRect().left - card.getBoundingClientRect().left), shows: getComputedStyle(link.parentElement).opacity }
+      })()`)
+    /** The heading once its buttons have faded in or out. */
+    const once = async (shows: '0' | '1') => {
+      for (let tries = 0; tries < 50 && (await heading()).shows !== shows; tries++) await page.waitForTimeout(50)
+      return heading()
+    }
+    await page.mouse.move(0, 0)
+    // Done leaves the keyboard on Customize, which is no part of the heading.
+    const rest = await once('0')
+    assert.deepEqual({ cut: rest.cut, shows: rest.shows }, { cut: 0, shows: '0' })
+    await members.hover()
+    const under = await once('1')
+    assert.ok(under.cut > 0, 'the buttons take their room')
+    assert.deepEqual({ link: under.link, shows: under.shows }, { link: rest.link, shows: '1' })
+  }, { callsEach: true })
+})
