@@ -14,6 +14,9 @@ export const TEXT_LIMIT = 10_000
 /** How many elements a read lists. */
 export const ELEMENT_LIMIT = 300
 
+/** How much of what a field holds, and of a link's address, a read prints: a page's editor or a `data:` link holds a whole file. */
+const VALUE_LIMIT = 500
+
 const REF = 'data-browser-ref'
 
 /** Runs in the page: number the elements, and return the text and the list. */
@@ -26,6 +29,7 @@ const READ_SCRIPT = `(() => {
     return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none'
   }
   const clean = s => (s || '').replace(/\\s+/g, ' ').trim().slice(0, 80)
+  const cut = s => s.length > ${VALUE_LIMIT} ? s.slice(0, ${VALUE_LIMIT}) + '…' : s
   const selector = 'a[href],button,input:not([type=hidden]),textarea,select,summary,[role=button],[role=link],[role=checkbox],[role=tab],[role=menuitem],[contenteditable=""],[contenteditable=true]'
   const items = []
   let n = 0
@@ -40,11 +44,11 @@ const READ_SCRIPT = `(() => {
     const kind = el.getAttribute('role') || (tag === 'a' ? 'link' : tag === 'input' ? (type === 'text' ? 'input' : 'input[' + type + ']') : tag)
     const label = clean(el.getAttribute('aria-label') || (el.labels && el.labels[0] && el.labels[0].innerText) || (tag === 'input' || tag === 'textarea' || tag === 'select' ? '' : el.innerText) || el.getAttribute('placeholder') || el.getAttribute('title') || el.getAttribute('alt') || el.getAttribute('name'))
     let extra = ''
-    if (tag === 'a') extra = ' -> ' + el.getAttribute('href')
+    if (tag === 'a') extra = ' -> ' + cut(el.getAttribute('href'))
     else if (type === 'checkbox' || type === 'radio') extra = el.checked ? ' (checked)' : ' (not checked)'
     // A person types theirs in the live view: that there is one, never what it is.
     else if (type === 'password') extra = el.value ? ' (filled in)' : ' value=""'
-    else if (tag === 'input' || tag === 'textarea' || tag === 'select') extra = ' value=' + JSON.stringify(el.value)
+    else if (tag === 'input' || tag === 'textarea' || tag === 'select') extra = ' value=' + JSON.stringify(cut(el.value))
     if (el.disabled) extra += ' (disabled)'
     items.push('[' + n + '] ' + kind + ' ' + JSON.stringify(label) + extra)
   }
@@ -79,15 +83,16 @@ class Unserializable {
 
 /**
  * Wait until the page has loaded after an action: a short pause for a navigation to begin, then
- * until `document.readyState` is `complete` (a page mid-navigation throws, which is retried), then
+ * until `document.readyState` is `complete` (a page mid-navigation throws, which is retried, and a
+ * new tab is an empty `about:blank` until its address answers, complete as that is), then
  * a beat for a script-rendered page to draw. Gives up quietly after `timeoutMs`: a slow page is
  * still read as it stands.
  */
 export async function settle(page: CdpSession, timeoutMs = 10_000): Promise<void> {
   await new Promise(resolve => setTimeout(resolve, 250))
   const deadline = Date.now() + timeoutMs
-  while (Date.now() < deadline) {
-    const state = await evaluate<string>(page, 'document.readyState').catch(() => 'loading')
+  while (Date.now() < deadline && page.open) {
+    const state = await evaluate<string>(page, `location.href === 'about:blank' && !document.body?.hasChildNodes() ? 'loading' : document.readyState`).catch(() => 'loading')
     if (state === 'complete') break
     await new Promise(resolve => setTimeout(resolve, 100))
   }

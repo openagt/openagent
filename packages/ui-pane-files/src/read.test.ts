@@ -18,6 +18,12 @@ test('readFileContent returns the file, without its trailing newline as a blank 
   assert.deepEqual(content, { path: 'a.ts', text: 'const a = 1\nconst b = 2', truncated: false, binary: false })
 })
 
+test('readFileContent leaves out the mark some Windows programs start a file with: a page’s first heading is one', async () => {
+  const dir = await scratch()
+  await writeFile(join(dir, 'README.md'), '\uFEFF# Shop\n')
+  assert.equal((await readFileContent(dir, 'README.md'))?.text, '# Shop')
+})
+
 test('readFileContent cuts a long file and says so', async () => {
   const dir = await scratch()
   await writeFile(join(dir, 'big.ts'), Array.from({ length: MAX_PREVIEW_LINES + 50 }, (_, i) => `line ${i}`).join('\n'))

@@ -81,6 +81,9 @@ test('pasted: its text names it; refused without a name, without a description, 
     assert.match(await refused('  '), /Paste the text of a SKILL.md/)
     assert.deepEqual((await settings.get(INSTALLED_SKILLS)).map(skill => skill.name), ['style'])
     assert.deepEqual(await readdir(folder), ['style'])
+    // A description with a colon in it is no YAML, and the coding agents take it.
+    const colon = await installSkill({ text: '---\nname: cut\ndescription: Cuts a release. Triggers include: ship it\n---\n', on: false }, deps)
+    assert.equal(colon.ok && colon.skill.description, 'Cuts a release. Triggers include: ship it')
   } finally {
     await done()
   }
