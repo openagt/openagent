@@ -1,14 +1,14 @@
 import { isValidElement, useRef, useState, type DragEvent, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
-import { Check, ChevronLeft, ChevronRight, GripVertical, SlidersHorizontal, X } from 'lucide-react'
-import { widthsFor, type CardWidth, type OverviewLayouts } from '../../src/client.js'
+import { Check, ChevronLeft, ChevronRight, GripVertical, MoveHorizontal, SlidersHorizontal, X } from 'lucide-react'
+import { ownPick, widthsFor, type CardWidth, type OverviewLayouts, type WidthPick } from '../../src/client.js'
 import { usePageDrag } from '../lib/page-drag.js'
 import { updatePreferences } from '../lib/preferences.js'
 import { cn } from '../lib/utils.js'
 import type { OverviewCard } from './ModuleCards.js'
 import { FadeWhileStale } from './FadeWhileStale.js'
 import { OverviewFoot } from './OverviewFoot.js'
-import { CARD_FLEX, OverviewRows, type Placed } from './OverviewRows.js'
+import { cardFlex, OverviewRows, type Placed } from './OverviewRows.js'
 import { Button } from './ui/button.js'
 import type { SaveOutcome } from './ui/saved.js'
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js'
@@ -67,7 +67,7 @@ function DropBar({ side }: { side: 'before' | 'after' }) {
 }
 
 /**
- * The Overview's cards in rows, each at its width, in their order, a row's cards filling it. The
+ * The Overview's cards in rows, each at its width, in their order, a row's responsive cards filling it. The
  * cards of one row are as tall as its tallest, their content at the top: three bottoms at three
  * heights read as unfinished.
  *
@@ -127,7 +127,7 @@ export function OverviewCards({
     updatePreferences({
       overviewLayouts: {
         ...layouts,
-        [layoutKey]: next.map(({ card, width, hidden }) => ({ id: card.id, ...(hidden ? { hidden: true as const } : {}), ...(width !== card.width ? { width } : {}) })),
+        [layoutKey]: next.map(({ card, width, hidden }) => ({ id: card.id, ...(hidden ? { hidden: true as const } : {}), ...(width !== ownPick(card) ? { width } : {}) })),
       },
     })
   }
@@ -195,7 +195,7 @@ export function OverviewCards({
       // The card being moved stays where it was, faded, until it is dropped where the bar shows.
       // A card that draws nothing now (every tip opened) takes no room, but while it is arranged.
       // One that holds nothing (`EmptyNote`) stays its one line beside a taller card.
-      className={cn('group/overview-card relative flex min-w-0 flex-col has-[[data-empty]:only-child]:self-start', CARD_FLEX[width], onCustomize && (arranging ? DONE_ROOM : cn(HEADING_ROOM, HEADING_WAITS)), !arranging && 'has-[>div:empty]:hidden', arranging && 'cursor-grab rounded-lg outline-1 outline-offset-8 outline-hairline outline-dashed', dragging === card.id && 'opacity-40')}
+      className={cn('group/overview-card relative flex min-w-0 flex-col has-[[data-empty]:only-child]:self-start', cardFlex({ card, width }), onCustomize && (arranging ? DONE_ROOM : cn(HEADING_ROOM, HEADING_WAITS)), !arranging && 'has-[>div:empty]:hidden', arranging && 'cursor-grab rounded-lg outline-1 outline-offset-8 outline-hairline outline-dashed', dragging === card.id && 'opacity-40')}
       {...(arranging && {
         draggable: true,
         onDragStart: (event: DragEvent) => {
@@ -281,7 +281,7 @@ function CustomizePress({ above, arranging, onPress }: { above: boolean; arrangi
 }
 
 /** The bar above a card while the page is arranged, so it covers none of the card: its handle, its widths, and ✕. */
-function CardBar({ label, widths, width, first, last, onStep, onWidth, onHide, className }: { label: string; widths: CardWidth[]; width: CardWidth; first: boolean; last: boolean; onStep: (by: -1 | 1) => void; onWidth: (width: CardWidth) => void; onHide: () => void; className?: string }) {
+function CardBar({ label, widths, width, first, last, onStep, onWidth, onHide, className }: { label: string; widths: WidthPick[]; width: WidthPick; first: boolean; last: boolean; onStep: (by: -1 | 1) => void; onWidth: (width: WidthPick) => void; onHide: () => void; className?: string }) {
   return (
     // On the card's frame, over its top edge and above the card: it covers none of the card, however narrow the card or
     // long its title, and the card keeps its place. Its ground hides the frame's line under it, nothing else.
@@ -311,17 +311,29 @@ function CardBar({ label, widths, width, first, last, onStep, onWidth, onHide, c
       {widths.length > 1 && (
         // Not in a narrow column, where every part is full width.
         <div role="group" aria-label={`Width of ${label}`} className="flex items-center text-xs @max-2xl:hidden">
-          {widths.map(option => (
-            <button
-              key={option}
-              type="button"
-              aria-pressed={option === width}
-              onClick={() => onWidth(option)}
-              className={cn('focus-ring h-5 min-w-5 rounded-md px-1.5 tabular-nums transition-colors', option === width ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-accent hover:text-foreground')}
-            >
-              {WIDTH_WORDS[option]}
-            </button>
-          ))}
+          {widths.map(option => {
+            const press = {
+              type: 'button' as const,
+              'aria-pressed': option === width,
+              onClick: () => onWidth(option),
+              className: cn('focus-ring h-5 min-w-5 rounded-md px-1.5 tabular-nums transition-colors', option === width ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-accent hover:text-foreground'),
+            }
+            if (option !== 'responsive')
+              return (
+                <button key={option} {...press}>
+                  {WIDTH_WORDS[option]}
+                </button>
+              )
+            // An icon, close to its neighbors: its word would lay the bar of a card a quarter wide over the card beside it.
+            return (
+              <Tooltip key={option}>
+                <TooltipTrigger render={<button {...press} className={cn(press.className, 'px-0.5')} aria-label="Responsive" />}>
+                  <MoveHorizontal className="size-4" aria-hidden />
+                </TooltipTrigger>
+                <TooltipContent>Responsive: fills the free space in its row</TooltipContent>
+              </Tooltip>
+            )
+          })}
         </div>
       )}
       <BarButton label={`Take ${label} off the page`} onClick={onHide}>
