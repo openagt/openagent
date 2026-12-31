@@ -154,6 +154,24 @@ test('a card at ⅓ is a third wide, also alone in its row; Responsive fills wha
   })
 })
 
+test('the bar above a card a quarter wide stays off the card beside it', needsChrome, async () => {
+  await flow('overview-quarter-bar', async page => {
+    await page.setViewportSize({ width: 1500, height: 900 })
+    await page.goto(`${demo().url}/${demo().project.id}`)
+    await page.getByRole('button', { name: 'Add cards' }).waitFor()
+    await card(page, TIPS).hover()
+    await card(page, TIPS).locator('[data-customize]').click()
+    const quarter = page.getByRole('group', { name: 'Width of Discover' }).getByRole('button', { name: '¼' })
+    await quarter.click()
+    await quarter.and(page.locator('[aria-pressed="true"]')).waitFor()
+    const [waiting, tips] = await boxes(page, WAITING, TIPS)
+    assert.equal(waiting!.y, tips!.y, 'the two stand in one row')
+    const bar = await page.getByRole('toolbar', { name: 'Discover' }).boundingBox()
+    // Past the dashed frame too, 8 px around the card beside it.
+    assert.ok(bar && bar.x > waiting!.x + waiting!.width + 8, `the bar starts at ${bar?.x}, the card beside it ends at ${waiting!.x + waiting!.width}`)
+  })
+})
+
 test("a narrow card's name is whole until the pointer is on the card, whose heading's buttons then take their room (#3397)", needsChrome, async () => {
   await flow('overview-heading-room', async page => {
     await page.setViewportSize({ width: 1500, height: 900 })

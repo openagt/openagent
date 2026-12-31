@@ -360,7 +360,7 @@ describe('the Overview', () => {
     const saved = () => (prefs.updatePreferences.mock.lastCall![0] as { overviewLayouts: Record<string, { id: string; hidden?: true }[]> }).overviewLayouts['*']!
     fireEvent.keyDown(screen.getByRole('button', { name: 'Move Prompt box: arrow keys' }), { key: 'ArrowDown' })
     expect(saved().map(place => place.id).slice(0, 2)).toEqual(['waiting-on-human', 'start'])
-    fireEvent.click(screen.getByRole('button', { name: 'Take Prompt box off the page' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Take Prompt box off the Overview' }))
     expect(saved()[0]).toEqual({ id: 'start', hidden: true })
     cleanup()
     // Off the page it is not drawn; + puts it back first, where it stood.
@@ -385,7 +385,7 @@ describe('the Overview', () => {
     expect(place()).toEqual(['start', 'notices', '@x/working'])
   })
 
-  test('Customize arranges the page on its cards: a width, ✕ to take one off, Add cards to put one back, the arrow keys to move; each change is this page\'s layout at once', async () => {
+  test('Customize arranges the page on its cards: a width, a bin to take one off, Add cards to put one back, the arrow keys to move; each change is this page\'s layout at once', async () => {
     prefs.value = { onboardingDismissed: true, overviewLayouts: { '*': [{ id: '@x/usage' }], p1: [{ id: '@x/usage' }, { id: '@x/notes/recent', hidden: true }] } }
     show('p1')
     fireEvent.click((await screen.findAllByRole('button', { name: 'Customize' }))[0]!)
@@ -406,8 +406,8 @@ describe('the Overview', () => {
     // Responsive is how it is on its own: nothing to keep.
     fireEvent.click(widths.getByRole('button', { name: 'Responsive' }))
     expect(written()['p1']!.find(place => place.id === '@x/tickets/hot')).toEqual({ id: '@x/tickets/hot' })
-    // ✕ takes a card off the page.
-    fireEvent.click(screen.getByRole('button', { name: 'Take Waiting on human off the page' }))
+    // The bin takes a card off the page.
+    fireEvent.click(screen.getByRole('button', { name: 'Take Waiting on human off the Overview' }))
     expect(written()['p1']!.find(place => place.id === 'waiting-on-human')).toEqual({ id: 'waiting-on-human', hidden: true })
     // Add cards brings one back, where it stood.
     const presses = await offered()
@@ -577,7 +577,7 @@ describe('the Overview', () => {
       show()
       fireEvent.click((await screen.findAllByRole('button', { name: 'Customize' }))[0]!)
       fireEvent.keyDown(screen.getByRole('button', { name: 'Move Usage: arrow keys' }), { key: 'ArrowRight' })
-      fireEvent.click(screen.getByRole('button', { name: 'Take Notes off the page' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Take Notes off the Overview' }))
       expect(slide).not.toHaveBeenCalled()
       standCards()
       const transfer = { dataTransfer: { effectAllowed: '', setData: () => {} } }

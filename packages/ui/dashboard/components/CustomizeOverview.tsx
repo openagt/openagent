@@ -1,6 +1,6 @@
 import { isValidElement, useRef, useState, type DragEvent, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
-import { Check, ChevronLeft, ChevronRight, GripVertical, MoveHorizontal, SlidersHorizontal, X } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, GripVertical, MoveHorizontal, SlidersHorizontal, Trash2 } from 'lucide-react'
 import { ownPick, widthsFor, type CardWidth, type OverviewLayouts, type WidthPick } from '../../src/client.js'
 import { usePageDrag } from '../lib/page-drag.js'
 import { updatePreferences } from '../lib/preferences.js'
@@ -79,7 +79,7 @@ function DropBar({ side }: { side: 'before' | 'after' }) {
  * While the person arranges them (`arranging`), on the cards themselves (his pick over a list in a
  * panel): each card on the page is drawn as it stands, at its width, with a small bar on its top
  * edge — a handle it is dragged by (or moved with the arrow keys; on a touch screen, by the buttons
- * either side), the widths it fits, and ✕, which takes it off the page. While a card is dragged, the
+ * either side), the widths it fits, and a bin, which takes it off the page. While a card is dragged, the
  * cards stand still and a bar in a gap shows where it lands: wherever the pointer is, over the
  * sidebar too, beside the card nearest to it. The cards'
  * own buttons do nothing meanwhile, and the cards are the same ones throughout: none is read again
@@ -285,43 +285,49 @@ function CustomizePress({ above, arranging, onPress }: { above: boolean; arrangi
   )
 }
 
-/** The bar above a card while the page is arranged, so it covers none of the card: its handle, its widths, and ✕. */
+/** A section of a card's bar: its presses on a ground of their own, apart from the next section's (Rom's pick, #3394). */
+const BAR_SECTION = 'flex items-center rounded-md bg-foreground/5'
+
+/** The bar above a card while the page is arranged, so it covers none of the card: its handle, its widths, and the bin. */
 function CardBar({ label, widths, width, first, last, onStep, onWidth, onHide, className }: { label: string; widths: WidthPick[]; width: WidthPick; first: boolean; last: boolean; onStep: (by: -1 | 1) => void; onWidth: (width: WidthPick) => void; onHide: () => void; className?: string }) {
   return (
     // On the card's frame, over its top edge and above the card: it covers none of the card, however narrow the card or
     // long its title, and the card keeps its place. Its ground hides the frame's line under it, nothing else.
-    <div role="toolbar" aria-label={label} className={cn('absolute right-0 bottom-full z-10 flex h-5 items-center gap-1 bg-background px-1 pointer-coarse:gap-6', className)}>
-      <button
-        type="button"
-        aria-label={`Move ${label}: arrow keys`}
-        onKeyDown={event => {
-          const by = event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : 0
-          if (by === 0) return
-          event.preventDefault()
-          onStep(by)
-        }}
-        className="focus-ring not-pointer-coarse:flex size-5 cursor-grab items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground pointer-coarse:hidden"
-      >
-        <GripVertical className="h-4 w-4" aria-hidden />
-      </button>
-      {/* A touch screen drags nothing: there a card moves by a press. */}
-      <span className="not-pointer-coarse:hidden pointer-coarse:flex pointer-coarse:gap-6">
-        <BarButton label={`Move ${label} earlier`} disabled={first} onClick={() => onStep(-1)}>
-          <ChevronLeft className="h-4 w-4" aria-hidden />
-        </BarButton>
-        <BarButton label={`Move ${label} later`} disabled={last} onClick={() => onStep(1)}>
-          <ChevronRight className="h-4 w-4" aria-hidden />
-        </BarButton>
-      </span>
+    <div role="toolbar" aria-label={label} className={cn('absolute right-0 bottom-full z-10 flex h-5 items-center gap-2 bg-background px-1 pointer-coarse:gap-6', className)}>
+      <div className={BAR_SECTION}>
+        {/* A cursor of its own: the card has the grab hand all over, so with that one too nothing would change on the handle. */}
+        <button
+          type="button"
+          aria-label={`Move ${label}: arrow keys`}
+          onKeyDown={event => {
+            const by = event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : 0
+            if (by === 0) return
+            event.preventDefault()
+            onStep(by)
+          }}
+          className="focus-ring not-pointer-coarse:flex size-5 cursor-move items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground pointer-coarse:hidden"
+        >
+          <GripVertical className="h-4 w-4" aria-hidden />
+        </button>
+        {/* A touch screen drags nothing: there a card moves by a press. */}
+        <span className="not-pointer-coarse:hidden pointer-coarse:flex pointer-coarse:gap-6">
+          <BarButton label={`Move ${label} earlier`} disabled={first} onClick={() => onStep(-1)}>
+            <ChevronLeft className="h-4 w-4" aria-hidden />
+          </BarButton>
+          <BarButton label={`Move ${label} later`} disabled={last} onClick={() => onStep(1)}>
+            <ChevronRight className="h-4 w-4" aria-hidden />
+          </BarButton>
+        </span>
+      </div>
       {widths.length > 1 && (
         // Not in a narrow column, where every part is full width.
-        <div role="group" aria-label={`Width of ${label}`} className="flex items-center text-xs @max-2xl:hidden">
+        <div role="group" aria-label={`Width of ${label}`} className={cn(BAR_SECTION, 'text-xs @max-2xl:hidden')}>
           {widths.map(option => {
             const press = {
               type: 'button' as const,
               'aria-pressed': option === width,
               onClick: () => onWidth(option),
-              className: cn('focus-ring h-5 min-w-5 rounded-md px-1.5 tabular-nums transition-colors', option === width ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-accent hover:text-foreground'),
+              className: cn('focus-ring h-5 min-w-5 rounded-md px-1 tabular-nums transition-colors', option === width ? 'bg-card text-foreground shadow-sm ring-1 ring-hairline' : 'text-muted-foreground hover:bg-accent hover:text-foreground'),
             }
             if (option !== 'responsive')
               return (
@@ -341,18 +347,27 @@ function CardBar({ label, widths, width, first, last, onStep, onWidth, onHide, c
           })}
         </div>
       )}
-      <BarButton label={`Take ${label} off the page`} onClick={onHide}>
-        <X className="size-4" aria-hidden />
-      </BarButton>
+      <div className={BAR_SECTION}>
+        {/* No ✕: right above Done, it read as closing the bar. */}
+        <BarButton label={`Take ${label} off the Overview`} hint="Take off the Overview. Add cards puts it back." onClick={onHide}>
+          <Trash2 className="size-3.5" aria-hidden />
+        </BarButton>
+      </div>
     </div>
   )
 }
 
-function BarButton({ label, disabled = false, onClick, children }: { label: string; disabled?: boolean; onClick: () => void; children: ReactNode }) {
+/** A press of the bar, named `label`; its tooltip says `hint`, or else its name. */
+function BarButton({ label, hint = label, disabled = false, onClick, children }: { label: string; hint?: string; disabled?: boolean; onClick: () => void; children: ReactNode }) {
   return (
-    // Drawn as small as the bar is tall; under a finger it takes 44 px all round, beyond what it draws.
-    <button type="button" aria-label={label} title={label} disabled={disabled} onClick={onClick} className="focus-ring relative flex size-5 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-50 pointer-coarse:after:absolute pointer-coarse:after:-inset-3">
-      {children}
-    </button>
+    <Tooltip>
+      {/* Drawn as small as the bar is tall; under a finger it takes 44 px all round, beyond what it draws. */}
+      <TooltipTrigger
+        render={<button type="button" aria-label={label} disabled={disabled} onClick={onClick} className="focus-ring relative flex size-5 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-50 pointer-coarse:after:absolute pointer-coarse:after:-inset-3" />}
+      >
+        {children}
+      </TooltipTrigger>
+      <TooltipContent>{hint}</TooltipContent>
+    </Tooltip>
   )
 }
