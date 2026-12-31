@@ -101,6 +101,17 @@ function retriesNotice(retry: Record<string, unknown>): string {
   return `${status !== '' ? `Claude's API answered${status}${why}` : `Claude's API gave no answer${why}`}: Claude Code asks it again by itself${most}`
 }
 
+/**
+ * A message one of the person's own hooks (`UserPromptSubmit`) stopped: Claude never reads it, and the turn ends at
+ * once, a success with nothing said. Why, in the hook's words; none for any other line of the CLI's own.
+ */
+function droppedNotice(line: Record<string, unknown>): string | undefined {
+  const outcome = line['prompt_submit_outcome']
+  if (typeof outcome !== 'object' || outcome === null || (outcome as Record<string, unknown>)['kind'] !== 'blocked_by_hook') return undefined
+  const reason = (outcome as Record<string, unknown>)['reason']
+  return `A hook of Claude Code's settings stopped this message, so Claude did not read it${typeof reason === 'string' && reason.trim() !== '' ? `: ${oneLine(reason)}` : ''}`
+}
+
 /** The ids of the requests for what the CLI loaded, and for its MCP servers. */
 const LOADED_REQUEST = 'loaded'
 const SERVERS_REQUEST = 'servers'
@@ -542,6 +553,10 @@ export class StreamJsonParser {
     // is over when its task is or when it goes on in the background.
     if (type === 'system' && (obj['subtype'] === 'status' || obj['subtype'] === 'compact_boundary')) return this.compaction(obj)
     if (type === 'system' && obj['subtype'] === 'api_retry') return obj['attempt'] === RETRIES_SAID_AT ? [{ type: 'notice', message: retriesNotice(obj) }] : []
+    if (type === 'system' && obj['subtype'] === 'informational') {
+      const message = droppedNotice(obj)
+      return message === undefined ? announced : [...announced, { type: 'notice', message }]
+    }
     if (type === 'system' && typeof obj['task_id'] === 'string') this.foregroundTask(obj['subtype'], obj['task_id'], obj)
     // The call a task runs, which may go in the background now or later (Send now).
     if (type === 'system' && obj['subtype'] === 'task_started' && typeof obj['task_id'] === 'string' && typeof obj['tool_use_id'] === 'string') {
