@@ -92,6 +92,27 @@ test("a checkout whose only work is a new file is not clean, and its name is rea
   }
 })
 
+test("a clone has an `origin`, and a branch says where it is pushed, whatever the person's git is set to", async () => {
+  const home = await mkdtemp(join(tmpdir(), 'git-settings-'))
+  try {
+    await writeFile(join(home, 'settings'), '[user]\n\tname = t\n\temail = t@example.com\n[clone]\n\tdefaultRemoteName = upstream\n[push]\n\tdefault = nothing\n')
+    const env = { GIT_CONFIG_GLOBAL: join(home, 'settings') }
+    const plain = (cwd: string, ...args: string[]) => String(execFileSync('git', args, { cwd, env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'ignore'] }))
+    const git = nodeGitRunner(env)
+    plain(home, 'init', '-q', '--bare', '-b', 'main', 'shop.git')
+    await git(['clone', '--quiet', '--', join(home, 'shop.git'), join(home, 'shop')], home)
+    const shop = join(home, 'shop')
+    assert.equal(await git(['remote'], shop), 'origin\n')
+    plain(shop, 'commit', '-q', '--allow-empty', '-m', 'first')
+    plain(shop, 'push', '-q', '-u', 'origin', 'HEAD:main')
+    const where = ['for-each-ref', '--format=%(push)', 'refs/heads/main']
+    assert.equal(plain(shop, ...where), '\n', 'a plain git does not say: the test sees the difference')
+    assert.equal(await git(where, shop), 'refs/remotes/origin/main\n')
+  } finally {
+    await rm(home, { recursive: true, force: true })
+  }
+})
+
 test('the git budgets stay split rather than collapsing to one number (#997)', () => {
   // Pinned on purpose: widening reads to "fix" a slow op would let a hung read hold the daemon.
   assert.equal(GIT_READ_TIMEOUT_MS, 10_000)
