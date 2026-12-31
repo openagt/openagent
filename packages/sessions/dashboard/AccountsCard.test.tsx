@@ -751,16 +751,16 @@ describe("the Overview's Usage card (#3361)", () => {
     return { flag: card.querySelector('[data-flag]')?.getAttribute('data-flag'), needle: card.querySelector('[data-needle]')?.getAttribute('data-needle') }
   }
 
-  test('all accounts, and each agent over its own, have a bar of what is left, a flag at what is needed, and a speedometer with what to do about it', async () => {
+  test('all accounts, and each agent over its own, have a bar of what is left, a flag at what would be left on pace, and a speedometer with what to do about it', async () => {
     renderUsage({ claude: [on('Rom', 'Ultra'), on('Dani', 'Max')], codex: [on('Rom C', 'plus'), on('Dani C', 'plus')] }, { claude: [week('Rom', 35, 3.5), week('Dani', 60, 3.5)], codex: [week('Rom C', 90, 2), week('Dani C', 70, 2)] })
     expect(await screen.findByText('Usage')).toBeTruthy()
     await waitFor(() => expect(together('All accounts')).toBe('43% left · Slow down a little'))
     expect(together('Claude')).toBe('40% left · Slow down a little')
     expect(together('Codex')).toBe('80% left · Use more')
-    // Half too fast, a third of the way from what lasts to "a lot": more is needed than there is. The two always agree.
-    expect(drawn('Claude')).toEqual({ flag: '60', needle: '67' })
-    // 8 a day of 200, where the week after the reset lasts at 40.
-    expect(drawn('Codex')).toEqual({ flag: '16', needle: '10' })
+    // Half of the week is still to go (#3410). Half too fast, a third of the way from what lasts to "a lot".
+    expect(drawn('Claude')).toEqual({ flag: '50', needle: '67' })
+    // 2 days of 7 to go.
+    expect(drawn('Codex')).toEqual({ flag: '29', needle: '10' })
     // All in one card (#3367), each agent's beside its accounts, whose rows need no mark of the agent.
     const claude = screen.getByRole('region', { name: 'Claude Code' })
     expect(within(claude).getByRole('meter', { name: 'Claude' })).toBeTruthy()

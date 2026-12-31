@@ -5,8 +5,8 @@ import { timeUntil } from './accounts.js'
 
 // What several accounts are used for together, on the Usage card (#3361): all of them, and each
 // coding agent's, in one card with the accounts (#3367). A bar says how much is left, with a flag at how
-// much is needed, and a speedometer how fast it goes, with what to do about it: an amount alone does not
-// say it. One colour says the advice in all of them (#3378): green for more, blue on pace, orange and red for less.
+// much would be on pace (#3410), and a speedometer how fast it goes, with what to do about it: an amount alone
+// does not say it. One colour says the advice in all of them (#3378): green for more, blue on pace, orange and red for less.
 // The speedometer's other parts are pale, so that this one colour is all there is to see (#3385).
 
 const SAID: Record<Advice, string> = {
@@ -65,7 +65,7 @@ function Speedometer({ advice, within, className }: Pick<Pace, 'advice' | 'withi
   )
 }
 
-/** Planted in the bar where it would end on pace, at how much is needed; its cloth flies inward at the bar's end. */
+/** Planted in the bar where it would end on pace; its cloth flies inward at the bar's end. */
 function Flag({ at, className }: { at: number; className: string }) {
   return (
     <svg data-flag={Math.round(at)} viewBox="0 0 14 22" style={{ left: `${at}%` }} className={cn('absolute -bottom-0.5 -ml-px origin-[7%_50%] overflow-visible text-info-calm', at > 90 && '-scale-x-100', className)} aria-hidden>
@@ -106,10 +106,9 @@ export function UsedTogether({
     </p>
   )
   if (accounts.length === 0) return title
-  const { advice, speed, within } = paceFor(accounts, now)
+  const { advice, leftOnPace, within } = paceFor(accounts, now)
   const until = outUntil(accounts, now)
-  const left = leftOf(accounts)
-  const shown = Math.round(left)
+  const shown = Math.round(leftOf(accounts))
   const none = quotaTone(0)
   return (
     // What it is drawn on, for the gap around the flag: an agent's is on the gray `AccountsCard.tsx` gives it.
@@ -131,8 +130,7 @@ export function UsedTogether({
         {shown > 0 && (
           <>
             <div className="h-full rounded-full bg-current" style={{ width: `${shown}%` }} />
-            {/* Where the bar would end if there were just enough for this pace: one that ends before it runs out. */}
-            <Flag at={Math.min(left * speed, 100)} className={large ? 'h-6' : 'h-4.5'} />
+            <Flag at={leftOnPace} className={large ? 'h-6' : 'h-4.5'} />
           </>
         )}
       </div>
