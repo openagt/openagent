@@ -68,6 +68,48 @@ test('a box drawn long after its page opened, its code still loading, leaves the
   expect(document.activeElement).toBe(add)
 })
 
+test.each([['an empty box', undefined], ['a box with a kept draft', 'a kept draft']])('%s leaves the keyboard to a control that takes it in the frame before the caret moves', async (_box, initialText) => {
+  const frames: FrameRequestCallback[] = []
+  vi.stubGlobal('requestAnimationFrame', (frame: FrameRequestCallback) => frames.push(frame))
+  try {
+    render(
+      <>
+        <button type="button">Add a project</button>
+        <PromptEditor onChange={vi.fn()} onSubmit={vi.fn()} projects={[]} autoFocus {...(initialText ? { initialText } : {})} />
+      </>,
+    )
+    // The box is there and about to take the caret, at the next frame.
+    await waitFor(() => expect(document.querySelector('[role="textbox"]')).toBeTruthy())
+    await waitFor(() => expect(frames.length).toBeGreaterThan(0))
+    const add = document.querySelector('button')!
+    add.focus()
+    act(() => frames.splice(0).forEach(frame => frame(0)))
+    expect(document.activeElement).toBe(add)
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+
+test('the box opens with the caret at its end, and a caret moved before the box has the keyboard stays', async () => {
+  const frames: FrameRequestCallback[] = []
+  vi.stubGlobal('requestAnimationFrame', (frame: FrameRequestCallback) => frames.push(frame))
+  try {
+    render(<PromptEditor onChange={vi.fn()} onSubmit={vi.fn()} projects={[]} autoFocus initialText="a kept draft" />)
+    const box = await waitFor(() => {
+      const el = document.querySelector<HTMLElement & { editor: Editor }>('[role="textbox"]')
+      if (el?.textContent !== 'a kept draft') throw new Error('not seeded yet')
+      return el
+    })
+    expect(box.editor.state.selection.from).toBe('a kept draft'.length + 1)
+    act(() => void box.editor.commands.setTextSelection(3))
+    act(() => frames.splice(0).forEach(frame => frame(0)))
+    expect(document.activeElement).toBe(box)
+    expect(box.editor.state.selection.from).toBe(3)
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+
 test('a text the box opens with takes the caret, unless it is told not to', async () => {
   const editor = (initialFocus: boolean) => <PromptEditor key={String(initialFocus)} onChange={vi.fn()} onSubmit={vi.fn()} projects={[]} initialText="a kept draft" initialFocus={initialFocus} />
   const { rerender } = render(editor(false))

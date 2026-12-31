@@ -105,6 +105,18 @@ function onEdgeLine(view: EditorView, edge: 'up' | 'down'): boolean {
   }
 }
 
+/**
+ * Give a box that just opened the caret, at its end, unless the keyboard was taken meanwhile. Asked again in the very frame
+ * the caret moves in: the editor's own `focus` moves it a frame after it is told to, and a dialog opened in between lost it.
+ */
+function takeKeysUntaken(editor: Editor): void {
+  if (!keysUntaken()) return
+  editor.chain().setTextSelection(editor.state.doc.content.size).scrollIntoView().run()
+  requestAnimationFrame(() => {
+    if (!editor.isDestroyed && keysUntaken()) editor.view.focus()
+  })
+}
+
 /** Insert a token chip at the suggestion range, followed by a space. */
 function insertToken(editor: Editor, range: Range, spec: TokenSpec): void {
   editor
@@ -280,7 +292,7 @@ export const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(fu
       liveEditor.current = created
       // Its editor, and the code of its page, come after the page: a control that took the keyboard
       // meanwhile keeps it, such as the question a session's page opens on, which the keys answer.
-      if (autoFocus && keysUntaken()) created.commands.focus('end')
+      if (autoFocus) takeKeysUntaken(created)
     },
     // All but the ones of bold and italics, which `Stars` has, and none on what is pasted: it is read whole (`asWritten`).
     enableInputRules: ['blockquote', 'bulletList', 'code', 'codeBlock', 'heading', 'horizontalRule', 'lists', 'orderedList', 'stars', 'strike'],
@@ -481,7 +493,8 @@ export const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(fu
     seeded.current = true
     // The draft beneath is no step of its own, so the undo of the load ends on it, not on an empty box.
     if (replacedText) editor.chain().setMeta('addToHistory', false).setContent(asWritten(editor, replacedText).toJSON()).run()
-    loadTemplateInto(editor, initialText, initialFocus && keysUntaken() && 'end')
+    loadTemplateInto(editor, initialText, false)
+    if (initialFocus) takeKeysUntaken(editor)
   }, [editor, initialText])
 
   // The placeholder says new words where the box is given them (a session's box says another once it waits on an answer).
