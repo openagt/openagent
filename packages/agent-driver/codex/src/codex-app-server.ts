@@ -519,8 +519,10 @@ export class CodexAppServerParser implements AgentCliParser {
         const last = parseCodexUsage(field(params['tokenUsage'], 'last'))
         if (!last) return []
         this.usage = addUsage(this.usage, last)
-        this.context = last.inputTokens + last.cacheReadTokens + last.cacheCreationTokens + last.outputTokens
-        return [{ type: 'context', tokens: this.context }]
+        const tokens = last.inputTokens + last.cacheReadTokens + last.cacheCreationTokens + last.outputTokens || recounted(params['tokenUsage'])
+        if (tokens === 0) return []
+        this.context = tokens
+        return [{ type: 'context', tokens }]
       }
       case 'account/rateLimits/updated': {
         const windows = codexWindows(params['rateLimits'])
@@ -566,14 +568,19 @@ export class CodexAppServerParser implements AgentCliParser {
     return full !== undefined ? [{ type: 'rate-limit', limit: { status: 'rejected', window: full.window, resetsAt: full.resetsAt, windows: this.windows! } }] : []
   }
 
-  /** Codex lost its connection and tries again by itself: said once it did so a few times, or waits for the network, which it does without an end. */
+  /**
+   * Codex lost its connection and tries again by itself: said once it did so a few times, or waits for the network, which it does
+   * without an end. A busy service says when to ask again, minutes later too, and Codex waits for that: said at once.
+   */
   private onRetry(params: Record<string, unknown>): DriverEvent[] {
     const message = String(field(params['error'], 'message'))
     const tries = /(\d+)\s*\/\s*\d+/.exec(message)?.[1]
-    if (params['willRetry'] !== true || this.saidRetry || (tries !== undefined && Number(tries) < RETRIES_SAID_AT)) return []
+    const info = field(params['error'], 'codexErrorInfo')
+    const busy = info === 'serverOverloaded' || field(field(info, 'responseStreamDisconnected'), 'httpStatusCode') === 429
+    if (params['willRetry'] !== true || this.saidRetry || (!busy && tries !== undefined && Number(tries) < RETRIES_SAID_AT)) return []
     this.saidRetry = true
     const why = field(params['error'], 'additionalDetails')
-    return [{ type: 'notice', message: `Codex lost its connection and tries again by itself: ${oneLine(typeof why === 'string' && why.trim() !== '' ? why : message)}` }]
+    return [{ type: 'notice', message: `${busy ? "Codex's service is busy: Codex waits, then tries again by itself" : 'Codex lost its connection and tries again by itself'}: ${oneLine(typeof why === 'string' && why.trim() !== '' ? why : message)}` }]
   }
 
   /** What a sub agent's own thread says: its turns, which are its own, and its steps, which are said as its. */
@@ -738,7 +745,8 @@ export class CodexAppServerParser implements AgentCliParser {
     if (type === 'reasoning') {
       // Codex's summary of its thinking: a one-line headline, sometimes a few.
       const summary = item['summary']
-      const text = Array.isArray(summary) ? summary.filter(s => typeof s === 'string').join('\n').trim() : ''
+      // One with no words under its headline has an empty comment there.
+      const text = Array.isArray(summary) ? summary.filter(s => typeof s === 'string').join('\n').replace(/\s*<!--\s*-->/g, '').trim() : ''
       return completed && text !== '' ? [{ type: 'thought', text, ...by }] : []
     }
     // A sub agent started, over, or messaged: its row says it, said once the item is whole.
@@ -865,6 +873,15 @@ export function codexAsyncQuestion(questions: unknown): Question | undefined {
   const firstRecommended = (question: Question): Question => ({ ...question, recommended: question.recommended ?? question.options[0]!.id })
   const { next, ...first } = asked
   return { ...firstRecommended(first), ...(next !== undefined ? { next: next.map(firstRecommended) } : {}) }
+}
+
+/**
+ * How full the conversation is, by a reading Codex counted itself, with no model call and so no input: once compacted, what is left
+ * of it (`last`); once it no longer fits, the model's whole window (`total`, which then has no input either).
+ */
+function recounted(reading: unknown): number {
+  const count = (part: string, key: string): number => Number(field(field(reading, part), key) ?? 0)
+  return (count('total', 'inputTokens') === 0 && count('total', 'totalTokens')) || count('last', 'totalTokens')
 }
 
 /** Two token readings added up. */
