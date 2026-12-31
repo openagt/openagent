@@ -349,8 +349,9 @@ export class ClaudeCodeSession implements DriverSession {
     // such a turn, so its conversation is not saved: each left a folder in `~/.claude/projects` for good.
     if (this.startOpts.noTools) args.push('--tools', '', '--strict-mcp-config', '--no-session-persistence')
     // Claude Code asks its questions over stdin, which gives the agent its AskUserQuestion tool. The
-    // same switch gives it plan mode's two tools, which no run here has: its plan is its reply.
-    else args.push('--permission-prompt-tool', 'stdio', '--disallowedTools', 'EnterPlanMode', 'ExitPlanMode')
+    // same switch gives it plan mode's two tools, which no run here has: its plan is its reply. Its
+    // tools to wake up later never do: its process ends with its turn. It waits in the background.
+    else args.push('--permission-prompt-tool', 'stdio', '--disallowedTools', 'EnterPlanMode', 'ExitPlanMode', 'ScheduleWakeup', 'CronCreate')
     const mcpConfig = this.startOpts.noTools ? undefined : this.mcpConfigFile()
     if (mcpConfig) args.push('--mcp-config', mcpConfig)
     if (this.config.extraArgs) args.push(...this.config.extraArgs)
@@ -387,6 +388,7 @@ function talking(parser: StreamJsonParser, words: string | Promise<string>, imag
   return {
     push: line => parser.push(line),
     result: () => parser.result(),
+    failure: () => parser['failed'],
     steer: message => parser.steer(message),
     withdraw: id => parser.withdraw(id),
     hurry: () => parser.hurry(),
