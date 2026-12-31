@@ -86,7 +86,7 @@ export function ProfileSettings() {
             </div>
           }
         />
-        {saving.error && <p className="mt-2 text-xs text-danger">{saving.error}</p>}
+        {saving.error && <p role="alert" className="mt-2 text-xs text-danger">{saving.error}</p>}
       </form>
       <div>
         <SettingsRow
@@ -104,7 +104,7 @@ export function ProfileSettings() {
             </div>
           }
         />
-        {removing.error && <p className="mt-2 text-xs text-danger">{removing.error}</p>}
+        {removing.error && <p role="alert" className="mt-2 text-xs text-danger">{removing.error}</p>}
       </div>
       <form
         onSubmit={event => {
@@ -136,7 +136,7 @@ export function ProfileSettings() {
             </div>
           }
         />
-        {syncing.error && <p className="mt-2 text-xs text-danger">{syncing.error}</p>}
+        {syncing.error && <p role="alert" className="mt-2 text-xs text-danger">{syncing.error}</p>}
         {synced && (
           <p role="status" className="mt-2 text-xs text-muted-foreground">
             {synced}

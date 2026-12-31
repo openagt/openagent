@@ -156,7 +156,7 @@ export function AddProjectPanel({
               className="font-mono"
             />
             <p className="mt-2 text-sm text-muted-foreground">It is cloned into the projects folder of this computer, with the logins this computer has.</p>
-            {error && <p className="mt-3 text-sm text-danger"><Linked text={error} /></p>}
+            {error && <p role="alert" className="mt-3 text-sm text-danger"><Linked text={error} /></p>}
             <div className={cn(PRESSES, 'justify-end')}>
               <Button type="button" variant="ghost" onClick={onClose}>
                 Cancel
@@ -172,7 +172,7 @@ export function AddProjectPanel({
             <p className="flex">
               <PathStrip path={folder} />
             </p>
-            {error && <p className="mt-3 text-sm text-danger"><Linked text={error} /></p>}
+            {error && <p role="alert" className="mt-3 text-sm text-danger"><Linked text={error} /></p>}
             <div className={cn(PRESSES, 'justify-end')}>
               <Button type="button" variant="ghost" onClick={onClose}>
                 Cancel

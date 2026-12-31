@@ -90,7 +90,7 @@ export function ConfirmDialog({
             {body}
           </AlertDialog.Description>
           {extra && <div className="mt-3">{extra}</div>}
-          {error && <p className="mt-2 text-xs text-danger"><Linked text={error} /></p>}
+          {error && <p role="alert" className="mt-2 text-xs text-danger"><Linked text={error} /></p>}
           <div className={cn('mt-6 flex justify-end gap-2', DIALOG_PRESSES_CLASS)}>
             <AlertDialog.Close
               render={

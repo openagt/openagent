@@ -241,7 +241,7 @@ function Row({ hot, showProject, reload }: { hot: HotTicket; showProject: boolea
           </span>
         )}
       </span>
-      {failed && <span className="shrink-0 text-xs text-danger">{failed}</span>}
+      {failed && <span role="alert" className="shrink-0 text-xs text-danger">{failed}</span>}
       {actions && <div className="relative flex shrink-0 items-center gap-0.5">{actions}</div>}
     </li>
   )

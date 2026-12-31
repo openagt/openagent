@@ -71,7 +71,7 @@ function ProjectSkills({ project: { id, name } }: { project: UiProject }) {
           ))
         }
       </Slot>
-      {error && <p className="text-xs text-danger"><Linked text={error} /></p>}
+      {error && <p role="alert" className="text-xs text-danger"><Linked text={error} /></p>}
     </SettingsSection>
   )
 }

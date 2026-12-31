@@ -341,7 +341,7 @@ function ProjectIdentityForm({ project: listed }: { project: ProjectSummary }) {
             </div>
           }
         />
-        {naming.error && <p className="mt-2 text-xs text-danger">{naming.error}</p>}
+        {naming.error && <p role="alert" className="mt-2 text-xs text-danger">{naming.error}</p>}
       </form>
       <form
         onSubmit={event => {
@@ -383,7 +383,7 @@ function ProjectIdentityForm({ project: listed }: { project: ProjectSummary }) {
             </div>
           }
         />
-        {describing.error && <p className="mt-2 text-xs text-danger">{describing.error}</p>}
+        {describing.error && <p role="alert" className="mt-2 text-xs text-danger">{describing.error}</p>}
       </form>
       <div>
         <SettingsRow
@@ -430,7 +430,7 @@ function ProjectIdentityForm({ project: listed }: { project: ProjectSummary }) {
             </div>
           }
         />
-        {(marking.error ?? finding.error) && <p className="mt-2 text-xs text-danger">{marking.error ?? finding.error}</p>}
+        {(marking.error ?? finding.error) && <p role="alert" className="mt-2 text-xs text-danger">{marking.error ?? finding.error}</p>}
         {found && !finding.error && <p className="mt-2 text-xs text-faint-foreground">{found.startsWith('github.com/') ? `Its owner’s picture on GitHub (${found.slice('github.com/'.length)}).` : `Found ${found} in the project’s folder.`}</p>}
       </div>
       <Section title="Repos" className="relative">
@@ -471,7 +471,7 @@ function ProjectIdentityForm({ project: listed }: { project: ProjectSummary }) {
             ))}
           </SettingsItems>
         </div>
-        {listing.error && <p className="mt-2 text-xs text-danger">{listing.error}</p>}
+        {listing.error && <p role="alert" className="mt-2 text-xs text-danger">{listing.error}</p>}
       </Section>
       {/* Last and apart, under a hairline: the one press here that takes something away. */}
       <div className="border-t border-hairline pt-6">

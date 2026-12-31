@@ -258,7 +258,7 @@ function Last({ cleanUp: { at, error } }: { cleanUp: CleanUp }) {
       <time dateTime={at} title={formatDateTime(at)}>
         {formatRelative(at)}
       </time>
-      {error !== undefined && <span className="mt-0.5 block wrap-anywhere text-danger">{error}</span>}
+      {error !== undefined && <span role="alert" className="mt-0.5 block wrap-anywhere text-danger">{error}</span>}
     </>
   )
 }
