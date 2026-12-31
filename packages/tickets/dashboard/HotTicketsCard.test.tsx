@@ -138,6 +138,18 @@ describe('HotTicketsCard', () => {
     await waitFor(() => expect(host.call.mock.calls.length).toBeGreaterThan(reads))
   })
 
+  test('a release that is refused says why on a line of its own, under the title and the presses', async () => {
+    render(
+      { p1: { list: [ticket('left.md', { locked: true, lockedBy: 'run-3' })] }, p2: { list: [] } },
+      { p1: [{ id: 'run-3', status: 'stopped', startedAt: '2026-08-01T00:00:00.000Z' }] },
+    )
+    await screen.findByText('left')
+    fireEvent.click(screen.getByRole('button', { name: 'Release' }))
+    const why = await screen.findByRole('alert')
+    expect(why.className.split(' ')).toEqual(expect.arrayContaining(['order-last', 'basis-full']))
+    expect(why.closest('li')!.className).toContain('flex-wrap')
+  })
+
   test('a claimed ticket in review stays in Claimed but is not offered to the queue', async () => {
     render(
       { p1: { list: [ticket('held.md', { locked: true, lockedBy: 'someone', pr: { label: '#12', url: 'u' } }), ticket('urgent.md', { priority: '8' })] }, p2: { list: [] } },

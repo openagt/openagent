@@ -77,6 +77,16 @@ test("a session's part lists what it left running, each with its port, Open and 
   await waitFor(() => expect(stops).toEqual([{ agentId: ENDED, pid: 500, startTicks: 5000 }]))
 })
 
+test('a Stop that is refused says so beside it, not by its colour alone', async () => {
+  const { host, callComputer } = hostWith(RUNS)
+  const answers = callComputer.getMockImplementation()!
+  callComputer.mockImplementation(async (name, input) => (name === 'stopLeftRunning' ? { ok: true, output: { ok: false, error: 'operation not permitted' } } : answers(name, input)))
+  renderWithHost(<LeftPart projectId="shop" agentId={ENDED} working={false} />, host)
+  fireEvent.click(await screen.findByRole('button', { name: 'Stop python3 -m http.server 8765' }))
+  expect((await screen.findByRole('alert')).textContent).toBe('Not stopped')
+  expect(screen.getByRole('button', { name: 'Could not stop python3 -m http.server 8765: operation not permitted' })).toBeTruthy()
+})
+
 test("a process's hover is a card beside its row, not the browser's tooltip: its whole command, then when it started, its folder and its port", async () => {
   const { host } = hostWith(RUNS)
   renderWithHost(<LeftPart projectId="shop" agentId={ENDED} working={false} />, host)

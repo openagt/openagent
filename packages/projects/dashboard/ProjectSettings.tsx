@@ -4,6 +4,7 @@ import {
   Button,
   cn,
   Combobox,
+  FocusHome,
   Input,
   MENU_BODY_CLASS,
   MENU_ITEM_CLASS,
@@ -327,7 +328,9 @@ function ProjectIdentityForm({ project: listed }: { project: ProjectSummary }) {
                 value={label}
                 placeholder={project.name}
                 maxLength={PROJECT_LABEL_MAX}
-                disabled={!mayChange || naming.busy}
+                disabled={!mayChange}
+                // Not disabled while it is saved: that would drop the keyboard, which then goes to the page's first tab.
+                readOnly={naming.busy}
                 onChange={event => {
                   setTyped(event.target.value)
                   naming.reset()
@@ -433,6 +436,8 @@ function ProjectIdentityForm({ project: listed }: { project: ProjectSummary }) {
         {(marking.error ?? finding.error) && <p role="alert" className="mt-2 text-xs text-danger">{marking.error ?? finding.error}</p>}
         {found && !finding.error && <p className="mt-2 text-xs text-faint-foreground">{found.startsWith('github.com/') ? `Its owner’s picture on GitHub (${found.slice('github.com/'.length)}).` : `Found ${found} in the project’s folder.`}</p>}
       </div>
+      {/* A repo taken off or added hands the keyboard to the presses here, not to the page's first tab. */}
+      <FocusHome>
       <Section title="Repos" className="relative">
         <p className="max-w-md text-xs text-faint-foreground">The agent starts in the project&rsquo;s own folder. Every session of the project gets a copy of each repo added here beside it.</p>
         {mayChange && repos.length < PROJECT_REPOS_MAX && (
@@ -473,6 +478,7 @@ function ProjectIdentityForm({ project: listed }: { project: ProjectSummary }) {
         </div>
         {listing.error && <p role="alert" className="mt-2 text-xs text-danger">{listing.error}</p>}
       </Section>
+      </FocusHome>
       {/* Last and apart, under a hairline: the one press here that takes something away. */}
       <div className="border-t border-hairline pt-6">
         <SettingsRow

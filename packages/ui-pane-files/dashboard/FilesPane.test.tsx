@@ -158,6 +158,26 @@ describe('the Files pane’s reads (#815)', () => {
     expect(screen.queryByText('README.md')).toBeNull()
   })
 
+  test('what a search finds shows at once, its folders open, and closed again once it is cleared; of very many files found, the folders alone', async () => {
+    readProject.mockResolvedValue(['src/lib/deep.ts', 'src/app.ts', ...Array.from({ length: 400 }, (_, i) => `many/m${i}.txt`)])
+    render(<FilesPane projectId="p1" context={context()} />)
+    await screen.findByText('src')
+    const search = (value: string) => fireEvent.change(screen.getByLabelText('Filter files'), { target: { value } })
+    expect(screen.queryByText('deep.ts')).toBeNull()
+    search('deep')
+    expect(screen.getByText('deep.ts')).toBeTruthy()
+    search('')
+    expect(screen.queryByText('deep.ts')).toBeNull()
+    search('many')
+    expect(screen.getByText('many')).toBeTruthy()
+    expect(screen.queryByText('m0.txt')).toBeNull()
+  })
+
+  test('Esc in the search is the field’s own: it does not stop the agent', async () => {
+    render(<FilesPane projectId="p1" agentId="run-1" context={context()} />)
+    expect((await screen.findByLabelText('Filter files')).closest('[data-own-escape]')).toBeTruthy()
+  })
+
   test('a folder’s contents are built only while it is open', async () => {
     // A repository's whole tree was ~18,000 page elements, closed folders included: the tab was
     // slow to open and every re-render of the page walked all of it.
@@ -278,6 +298,16 @@ describe('opening files, as Claude Code on the web does', () => {
     expect(tabs()).toEqual([])
     rerender(<FilesPane projectId="p1" agentId="run-1" context={context()} show={{ path: '/elsewhere/README.md', at: 2 }} />)
     expect(tabs()).toEqual([])
+  })
+
+  test('a file asked for from the chat that the agent just made opens once the tree has it', async () => {
+    const at = 2.5
+    const { rerender } = render(<FilesPane projectId="p1" agentId="run-1" context={context()} activity={1} show={{ path: '/w/src/new.ts', at }} />)
+    await screen.findByText('README.md')
+    expect(tabs()).toEqual([])
+    readTree.mockResolvedValue({ source: 'checkout', files: [...files, 'src/new.ts'] })
+    rerender(<FilesPane projectId="p1" agentId="run-1" context={context()} activity={2} show={{ path: '/w/src/new.ts', at }} />)
+    await waitFor(() => expect(tabs().map(([name]) => name)).toEqual(['new.ts']))
   })
 
   test('an ask already taken is not taken again by a pane opened later', async () => {
