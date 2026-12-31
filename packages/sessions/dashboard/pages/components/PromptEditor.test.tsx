@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { createRef } from 'react'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { Editor } from '@tiptap/core'
@@ -138,6 +138,20 @@ describe('Enter sends the prompt (#1510)', () => {
     } finally {
       vi.unstubAllGlobals()
     }
+  })
+
+  test('an Enter the editor hands over by itself, as on an iPad, is the Enter that was pressed: alone it sends, with Shift it starts a new line', async () => {
+    const { box, onSubmit } = await renderEditor()
+    const { view } = (box as HTMLElement & { editor: Editor }).editor
+    // As prosemirror-view makes one (its `keyEvent`): an event that says the key and no more, a new one for each handler.
+    const handedOver = () => act(() => void view.someProp('handleKeyDown', handle => handle(view, Object.assign(new Event('keydown'), { key: 'Enter', code: 'Enter', keyCode: 13 }) as KeyboardEvent)))
+    fireEvent.keyDown(box, { key: 'Shift', shiftKey: true })
+    handedOver()
+    expect(onSubmit).not.toHaveBeenCalled()
+    expect(box.querySelectorAll('br:not(.ProseMirror-trailingBreak)')).toHaveLength(1)
+    fireEvent.keyDown(box, { key: 'a' })
+    handedOver()
+    expect(onSubmit).toHaveBeenCalledTimes(1)
   })
 
   test('Cmd/Ctrl+Enter submits for later, as Claude Code\'s "queue for later"; Enter does not', async () => {
@@ -524,5 +538,116 @@ describe('the placeholder is drawn on the empty line, where the first typed char
     await waitFor(() => expect(said()).toEqual([['box', 'Message the agent…']]))
     rerender('Or answer in your own words…')
     await waitFor(() => expect(said()).toEqual([['box', 'Or answer in your own words…']]))
+  })
+})
+
+describe('a text pasted, loaded or typed reaches the agent as it was', () => {
+  // jsdom lays nothing out, and the editor measures where the caret is to scroll to it after a paste.
+  beforeEach(() => void Object.assign(Range.prototype, { getClientRects: () => [], getBoundingClientRect: () => new DOMRect(0, 0, 0, 0) }))
+  afterEach(() => {
+    delete (Range.prototype as Partial<Range>).getClientRects
+    delete (Range.prototype as Partial<Range>).getBoundingClientRect
+  })
+
+  async function renderBox() {
+    const ref = createRef<PromptEditorHandle>()
+    const onChange = vi.fn()
+    render(<PromptEditor ref={ref} onChange={onChange} onSubmit={vi.fn()} projects={[]} autoFocus />)
+    const box = await waitFor(() => {
+      const el = document.querySelector('[role="textbox"]')
+      if (!el) throw new Error('editor not mounted yet')
+      return el as HTMLElement & { editor: Editor }
+    })
+    // It takes the caret a moment later: typed and pasted before that, the editor would now and then not measure where the caret is.
+    await waitFor(() => expect(document.activeElement).toBe(box))
+    // Typed a character at a time, as the browser hands them over.
+    const type = (text: string) =>
+      act(() => {
+        for (const char of text) {
+          const { view } = box.editor
+          const { from, to } = view.state.selection
+          if (!view.someProp('handleTextInput', handle => handle(view, from, to, char, () => view.state.tr.insertText(char, from, to)))) view.dispatch(view.state.tr.insertText(char, from, to))
+        }
+      })
+    const paste = (text: string, html = '') => void fireEvent.paste(box, { clipboardData: { files: [], types: ['text/plain'], getData: (type: string) => ({ 'text/html': html, 'text/plain': text })[type] ?? '' } })
+    return { box, handle: ref.current!, type, paste, sent: () => onChange.mock.calls.at(-1)![0] as string }
+  }
+
+  const TEXTS = [
+    'see [the docs](https://a.b/c) and https://a.b/c_d_e',
+    '| a | b |\n| --- | --- |\n| 1 | 2 |',
+    'if (a) {\n    b()\n\tc()\n}',
+    '--- a/x.ts\n+++ b/x.ts\n@@ -1 +1 @@\n-old\n+new',
+    'match \\d+\\. in `a\\b`',
+    'select * from a where b * c > 2',
+    '1) one\n2) two\n\n\n* star\n+ plus',
+    '# Title\n\n- one\n- two\n\n> quoted\n\n```js\nrun()\n```',
+    '__init__.py and **bold** and _this_',
+    '<div>\n  <b>x</b> &amp; y\n</div>',
+  ]
+  test.each(TEXTS)('%j, pasted and loaded', async text => {
+    const { box, handle, paste, sent } = await renderBox()
+    paste(text)
+    expect(sent()).toBe(text)
+    act(() => void box.editor.commands.clearContent(true))
+    act(() => void handle.loadTemplate(text))
+    expect(sent()).toBe(text)
+    act(() => void box.editor.commands.setContent('before'))
+    act(() => handle.append(text))
+    expect(sent()).toBe(`before\n\n${text}`)
+  })
+
+  test('markdown the box writes back as it was is still drawn as markdown', async () => {
+    const { box, paste } = await renderBox()
+    paste('- one\n- **two**')
+    expect(box.querySelectorAll('li')).toHaveLength(2)
+    expect(box.querySelector('strong')?.textContent).toBe('two')
+  })
+
+  test('cells of a spreadsheet and lines of a code editor are their text; a page\u2019s words keep their marks', async () => {
+    const { box, paste, sent } = await renderBox()
+    paste('a\tb\n1\t2', '<table><tr><td>a</td><td>b</td></tr><tr><td>1</td><td>2</td></tr></table>')
+    expect(sent()).toBe('a\tb\n1\t2')
+    act(() => void box.editor.commands.clearContent(true))
+    paste('if (a) {\n  b()\n}', '<div style="white-space: pre;"><div>if (a) {</div><div>  b()</div><div>}</div></div>')
+    expect(sent()).toBe('if (a) {\n  b()\n}')
+    act(() => void box.editor.commands.clearContent(true))
+    paste('one two', '<p style="white-space: pre-wrap">one <b>two</b></p>')
+    expect(sent()).toBe('one **two**')
+  })
+
+  test('typed, a name with underscores and a product keep them; stars around words still make them bold and italic', async () => {
+    const { box, type, sent } = await renderBox()
+    type('fix __init__.py, 2 * 3 * 4 and _this_ ')
+    expect(sent().trim()).toBe('fix __init__.py, 2 * 3 * 4 and _this_')
+    expect(box.querySelector('strong, em')).toBeNull()
+    type('**bold** *it*')
+    expect([box.querySelector('strong')?.textContent, box.querySelector('em')?.textContent]).toEqual(['bold', 'it'])
+    expect(sent()).toBe('fix __init__.py, 2 * 3 * 4 and _this_ **bold** *it*')
+  })
+
+  test('three backticks on a line of their own, then Enter, end a code block; Enter anywhere else in it is a new line', async () => {
+    const { box, type, sent } = await renderBox()
+    type('```js ')
+    type('run()')
+    fireEvent.keyDown(box, { key: 'Enter' })
+    type('```')
+    expect(box.querySelector('pre')?.textContent).toBe('run()\n```')
+    fireEvent.keyDown(box, { key: 'Enter' })
+    type('then this')
+    expect(sent()).toBe('```js\nrun()\n```\n\nthen this')
+  })
+
+  test('copied out of the box, a list keeps its marks, and words of one line are the words', async () => {
+    const { box, handle } = await renderBox()
+    act(() => void handle.loadTemplate('1. one\n2. two'))
+    const copied = (from: number, to: number) => {
+      const put: Record<string, string> = {}
+      act(() => void box.editor.commands.setTextSelection({ from, to }))
+      fireEvent.copy(box, { clipboardData: { clearData: () => {}, setData: (type: string, data: string) => void (put[type] = data) } })
+      return put['text/plain']
+    }
+    expect(copied(1, box.editor.state.doc.content.size)).toBe('1. one\n2. two')
+    expect(copied(3, 6)).toBe('one')
   })
 })
