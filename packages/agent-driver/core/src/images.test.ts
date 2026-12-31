@@ -33,16 +33,18 @@ test('an image is kept once under its hash, in a folder of the user’s beside O
     // The same image again is the same name, and no second file.
     assert.deepEqual(await keepImage('image/png', PNG, env), kept)
     assert.deepEqual(await readdir(imagesDir(env)), [kept.name])
+    // A browser says the kind by the file's name: one saved under another kind's is kept as what it is.
+    assert.deepEqual(await keepImage('image/jpeg', PNG, env), kept)
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
 })
 
-test('what is not an image of its kind, or is more than the agents take, is not kept', async () => {
+test('what is no image, or is more than the agents take, is not kept', async () => {
   const { env, dir } = await home()
   try {
     assert.deepEqual(await keepImage('image/svg+xml', Buffer.from('<svg/>'), env), { ok: false, error: 'The agent can read only PNG, JPEG, GIF and WebP' })
-    assert.deepEqual(await keepImage('image/jpeg', PNG, env), { ok: false, error: 'This is not a JPG image' })
+    assert.deepEqual(await keepImage('image/jpeg', Buffer.from('words'), env), { ok: false, error: 'This is not a JPG image' })
     const huge = Buffer.concat([PNG, Buffer.alloc(4 * 1024 * 1024)])
     assert.deepEqual(await keepImage('image/png', huge, env), { ok: false, error: 'The image is over 3.75 MB, the most an agent can read' })
     assert.equal(await stat(imagesDir(env)).then(() => true, () => false), false, 'nothing was written')

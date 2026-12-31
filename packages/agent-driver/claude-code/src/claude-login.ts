@@ -204,7 +204,8 @@ export const mintClaude: Mint = ({ signal, timeoutMs = MINT_TIMEOUT_MS, command 
     const inner = `echo "started as $$"; stty cols ${COLUMNS} rows ${ROWS}; command -v ${command.split(' ')[0]} >/dev/null || { echo "${NOT_INSTALLED}"; exit 1; }; exec ${command}`
     const lent = process.platform === 'darwin' ? 'script -q /dev/null sh -c "$0"' : 'script -q -e -c "$0" /dev/null'
     // On Linux `script` starts its program with the person's own shell, and the line above is written for sh.
-    const child = spawn('sh', ['-c', `cat | { ${lent}; kill 0; }`, inner], { stdio: ['pipe', 'pipe', 'pipe'], detached: true, env: { ...process.env, ...env, SHELL: '/bin/sh' } })
+    // The link is drawn whole, not shortened: `signInUrl` reads it.
+    const child = spawn('sh', ['-c', `cat | { ${lent}; kill 0; }`, inner], { stdio: ['pipe', 'pipe', 'pipe'], detached: true, env: { ...process.env, ...env, SHELL: '/bin/sh', CLAUDE_CODE_FULL_SIGN_IN_LINK: '1' } })
     child.stdin.on('error', () => {})
     let shown = ''
     let lentTo: number | undefined

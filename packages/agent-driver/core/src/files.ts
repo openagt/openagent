@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { createWriteStream } from 'node:fs'
 import { chmod, mkdir, rename, rm, stat } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { dirname, extname, join } from 'node:path'
 import type { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { configFile } from './private-files.js'
@@ -15,6 +15,9 @@ import { FILE_MAX_BYTES, FILE_MAX_SIZE, FILES_PER_MESSAGE } from './file-bounds.
 // The agent is told each one's path after the prompt, and reads it, copies it or unpacks it there.
 
 const NAME = /^[0-9a-f]{64}\/[^/\\\u0000-\u001f\u007f]{1,200}$/
+
+/** The most bytes a kept file's name is: a disk takes 255, and one letter is up to four of them. */
+const NAME_MAX_BYTES = 200
 
 /** The folder the files are kept in, for the user `env` is. */
 export function filesDir(env: NodeJS.ProcessEnv = process.env): string {
@@ -45,12 +48,20 @@ export async function hasFile(name: string, env: NodeJS.ProcessEnv = process.env
 
 /**
  * The name a file the person called `given` is kept under: its last part, with no character a
- * path or a terminal reads as more than a letter, cut to 200; "file" for one that is none of that.
+ * path or a terminal reads as more than a letter, cut to {@link NAME_MAX_BYTES}, its ending kept;
+ * "file" for one that is none of that.
  */
 export function keptName(given: string): string {
   const last = given.split(/[/\\]/).pop() ?? ''
-  const clean = last.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 200)
-  return clean === '' || clean === '.' || clean === '..' ? 'file' : clean
+  const clean = last.replace(/[\u0000-\u001f\u007f]/g, '').trim()
+  if (clean === '' || clean === '.' || clean === '..') return 'file'
+  const ending = Buffer.byteLength(extname(clean)) <= 20 ? extname(clean) : ''
+  let stem = ''
+  for (const letter of clean.slice(0, clean.length - ending.length)) {
+    if (Buffer.byteLength(stem + letter + ending) > NAME_MAX_BYTES) break
+    stem += letter
+  }
+  return stem + ending
 }
 
 /**

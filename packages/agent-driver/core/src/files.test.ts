@@ -62,6 +62,12 @@ test('a file is named by its last part, with nothing a path or a terminal reads;
   assert.equal(keptName('re\u001b[31mport.pdf'), 're[31mport.pdf')
   assert.equal(keptName('..'), 'file')
   assert.equal(keptName('  '), 'file')
+  // A disk takes 255 bytes for a name, and a Japanese letter is three of them: cut to what fits, the ending kept.
+  for (const [long, bytes] of [['報'.repeat(100), 199], ['a'.repeat(225), 200]] as const) {
+    const cut = keptName(`${long}.pdf`)
+    assert.ok(cut.endsWith('.pdf') && long.startsWith(cut.slice(0, -4)), cut)
+    assert.equal(Buffer.byteLength(cut), bytes)
+  }
   assert.ok(isFileName(`${HASH}/report.pdf`))
   for (const name of [`${HASH}/..`, `${HASH}/.`, `${HASH}/a/b`, `${HASH}/`, `${HASH}.png`, 'report.pdf', `${'g'.repeat(64)}/a`, `${HASH}/a\nb`, 42]) assert.equal(isFileName(name), false, String(name))
   assert.throws(() => keptFilePath(`${HASH}/../x`))

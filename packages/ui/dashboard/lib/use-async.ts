@@ -75,6 +75,22 @@ export function storedAnswer(key: string): { value: unknown } | undefined {
   }
 }
 
+/**
+ * Lets go of the stored answers that no longer stand. One is stored for each session and ticket
+ * opened: kept for good, they took in time all the room the browser gives, the unsent drafts' too.
+ */
+function dropOldStored(): void {
+  try {
+    const kept = storage()
+    for (const name of Object.keys(kept ?? {})) {
+      if (name.startsWith(STORED_PREFIX) && !storedAnswer(name.slice(STORED_PREFIX.length))) kept?.removeItem(name)
+    }
+  } catch {
+    // A browser that keeps nothing has nothing to let go of.
+  }
+}
+dropOldStored()
+
 function store(key: string, value: unknown): void {
   try {
     const text = JSON.stringify(value)

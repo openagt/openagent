@@ -126,6 +126,19 @@ test('the pane shows the browser live: the address, the picture, and the mouse g
   expect(world.sent.slice(2)).toEqual([{ type: 'text', text: 'a' }, { type: 'key', key: 'Enter' }, { type: 'scroll', x: 0, y: 0, deltaY: 60 }])
 })
 
+test('a press of the right or the middle button is no click on the page', async () => {
+  const world = dashboard()
+  render(show())
+  await waitFor(() => expect(live.watchScreen).toHaveBeenCalled())
+  await world.says(FRAME, jpeg())
+  const view = await screen.findByRole('img', { name: "The agent's browser" })
+  for (const button of [1, 2]) {
+    fireEvent.pointerDown(view, { pointerId: 1, pointerType: 'mouse', button, clientX: 140, clientY: 150, detail: 1 })
+    fireEvent.pointerUp(view, { pointerId: 1, pointerType: 'mouse', button, clientX: 140, clientY: 150, detail: 1 })
+  }
+  expect(world.sent.filter(input => ['down', 'up'].includes((input as { type: string }).type))).toEqual([])
+})
+
 test('the mouse hovers, drags and leaves, and the pointer takes the shape the page gives it', async () => {
   const world = dashboard()
   render(show())

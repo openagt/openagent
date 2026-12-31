@@ -216,6 +216,17 @@ test('a Codex turn says how full the conversation is after each model call, befo
   assert.ok(events.findIndex(e => e.type === 'context') < events.findIndex(e => e.type === 'text' && e.text === 'Created hello.txt'))
 })
 
+test('a reading Codex counted itself says how full the conversation is by its total: once compacted, and once it no longer fits', async () => {
+  const counted = (total: object, last: object) => {
+    const none = { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0, reasoningOutputTokens: 0, totalTokens: 0 }
+    return note('thread/tokenUsage/updated', { threadId: 'thread-1', turnId: 'turn-1', tokenUsage: { total: { ...none, ...total }, last: { ...none, ...last }, modelContextWindow: 272_000 } })
+  }
+  const events: DriverEvent[] = []
+  const turn = [usage('turn-1', 250_000, 0, 900), counted({ inputTokens: 250_000, outputTokens: 900, totalTokens: 250_900 }, { totalTokens: 21_400 }), counted({ totalTokens: 272_000 }, { totalTokens: 21_100 }), counted({}, {}), completed('completed')]
+  await (await new CodexDriver({ spawn: fakeAppServer({ turn }) }).start({ cwd: '/ws', onEvent: e => events.push(e) })).prompt('go')
+  assert.deepEqual(events.flatMap(e => (e.type === 'context' ? [e.tokens] : [])), [250_900, 21_400, 272_000])
+})
+
 test('a resumed Codex conversation counts only its new turn\'s tokens', async () => {
   // On resume, Codex first repeats the reading of the conversation's last turn.
   const session = await new CodexDriver({ spawn: fakeAppServer({ afterResume: [usage('old-turn', 99999, 0, 999)] }) }).start({ cwd: '/ws', resumeSessionId: 'thread-0' })
@@ -913,6 +924,22 @@ test('Codex trying again by itself is said once it did a few times, or waits for
   assert.deepEqual(await notices([1, 2, 3, 4, 5].map(n => retry(`Reconnecting... ${n}/5`, 'stream disconnected before completion'))), [`${lost}stream disconnected before completion`])
   const waits = retry('Reconnecting... waiting for network')
   assert.deepEqual(await notices([waits, waits, item(true, { type: 'reasoning', id: 'rs_1' }), waits]), Array(2).fill(`${lost}Reconnecting... waiting for network`))
+})
+
+test('Codex waiting for a busy service, minutes maybe, is said at once', async () => {
+  const busy = (codexErrorInfo: unknown) => note('error', { threadId: 'thread-1', turnId: 'turn-1', willRetry: true, error: { message: 'Reconnecting... 1/5', additionalDetails: 'Our servers are overloaded', codexErrorInfo } })
+  for (const info of ['serverOverloaded', { responseStreamDisconnected: { httpStatusCode: 429 } }]) {
+    assert.deepEqual(await notices([busy(info), busy(info)]), ["Codex's service is busy, so Codex is waiting to retry: Our servers are overloaded"])
+  }
+  assert.deepEqual(await notices([busy({ responseStreamDisconnected: { httpStatusCode: null } })]), [])
+})
+
+test("a thought of Codex's has no empty comment at its end, and one that is only that is none", async () => {
+  const events: DriverEvent[] = []
+  const thought = (id: string, summary: string[]) => item(false, { type: 'reasoning', id, summary, content: [] })
+  const turn = [thought('rs_1', ['**Checking tests**\n\n<!-- -->']), thought('rs_2', ['<!-- -->']), completed('completed')]
+  await (await new CodexDriver({ spawn: fakeAppServer({ turn }) }).start({ cwd: '/ws', onEvent: e => events.push(e) })).prompt('go')
+  assert.deepEqual(events.flatMap(e => (e.type === 'thought' ? [e.text] : [])), ['**Checking tests**'])
 })
 
 test("a message one of the person's own hooks stopped is said, with the hook's words; a hook that let it through is not", async () => {

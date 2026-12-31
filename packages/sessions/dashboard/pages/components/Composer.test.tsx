@@ -37,6 +37,7 @@ vi.mock('../../../../ui/dashboard/rpc/projects.js', () => ({ onProjects: () => P
 // what Start would send. The two used to be assertable only together, which hid this exact bug: the
 // composer's own `prompt` state was set alongside the editor call, so a dropped `loadTemplate` still
 // submitted the right text while the user looked at an empty box and had nothing to edit.
+const boxFocused = vi.hoisted(() => vi.fn())
 vi.mock('./PromptEditor.js', async () => {
   const { forwardRef, useEffect, useImperativeHandle, useRef, useState } = await import('react')
   const PromptEditor = forwardRef((props: any, ref: any) => {
@@ -49,7 +50,7 @@ vi.mock('./PromptEditor.js', async () => {
     }
     useImperativeHandle(ref, () => ({
       clear: () => put(''),
-      focus: () => {},
+      focus: boxFocused,
       // Loading a command puts its text in the box, which is what makes it submittable.
       loadTemplate: (text: string) => {
         if (!ready) return false
@@ -754,6 +755,20 @@ describe('images', () => {
     await waitFor(() => expect(sendHeld()).toBe(false))
     fireEvent.click(screen.getByRole('button', { name: 'Send' }))
     expect(onSubmit).toHaveBeenCalledWith('What word is in it?', { later: false, attachments: [kept(1)] })
+  })
+
+  test('an image pasted in the middle of the text leaves the caret there; one dropped from elsewhere brings the keyboard to the box', () => {
+    sendImage.mockResolvedValue({ ok: true, name: kept(1) })
+    renderComposer({ inAgent: true })
+    boxFocused.mockClear()
+    screen.getByLabelText('prompt').focus()
+    paste([image()])
+    expect(tiles()).toHaveLength(1)
+    expect(boxFocused).not.toHaveBeenCalled()
+    screen.getByLabelText('prompt').blur()
+    drop([image('b.png')])
+    expect(tiles()).toHaveLength(2)
+    expect(boxFocused).toHaveBeenCalledOnce()
   })
 
   test('an image goes alone: the send is there with no words, in the place of a working agent\'s Stop, and gone once the image is taken out', async () => {

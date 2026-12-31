@@ -68,9 +68,9 @@ export function StepIcon({ icon: Icon, failed = false }: { icon: LucideIcon; fai
   return <Icon aria-hidden className={cn('mr-1 ml-0.5 size-4 shrink-0', failed ? 'text-danger opacity-30' : 'opacity-70')} />
 }
 
-/** A thought's opening line, for the one row the panel gives it: its first sentence, cut short. */
+/** A thought's opening line, for the one row the panel gives it: its first sentence, without its markdown's marks, cut short. */
 function firstWords(text: string): string {
-  const line = text.trim().split('\n').find(part => part.trim() !== '')?.trim() ?? 'Thought'
+  const line = thoughtLine(text.trim().split('\n')[0]!) || 'Thought'
   return line.length > 90 ? `${line.slice(0, 90).trimEnd()}…` : line
 }
 
