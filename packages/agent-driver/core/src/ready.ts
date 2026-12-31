@@ -70,7 +70,9 @@ export async function checkCliReady(spec: CliSpec, opts: DriverReadyOptions = {}
 
   const version = await probe(bin, ['--version'])
   if (!version.ok) {
-    const problem = `\`${bin}\` not found — ${spec.install}`
+    // One that is there and breaks says why: installed again, it may start.
+    const said = version.output.trim().split('\n')[0]
+    const problem = said ? `\`${bin}\` is on this computer but does not start: ${said}` : `\`${bin}\` not found — ${spec.install}`
     problems.push(problem)
     if (spec.fixes?.install !== undefined) fix = { kind: 'install', command: spec.fixes.install, problem }
   } else if (spec.loggedIn(await probe(bin, spec.authArgs)) === false) {
@@ -91,11 +93,15 @@ export async function checkCliReady(spec: CliSpec, opts: DriverReadyOptions = {}
   return { problems, warnings, ...(fix ? { fix } : {}), ...(ownLoggedOut ? { ownLoggedOut: true as const } : {}) }
 }
 
-/** The real probe: the binary on `PATH`, ten seconds at most. */
+/** The real probe: the binary on `PATH`, ten seconds at most. One still busy then (a slow disk, a computer at its limit) is there, and could not say. */
 export function probeCli(bin: string, args: readonly string[]): Promise<{ ok: boolean; output: string }> {
+  return probeWithin(10_000, bin, args)
+}
+
+export function probeWithin(timeout: number, bin: string, args: readonly string[]): Promise<{ ok: boolean; output: string }> {
   return new Promise(resolve => {
-    execFile(bin, [...args], { timeout: 10_000 }, (err, stdout, stderr) => {
-      resolve({ ok: !err, output: `${String(stdout)}${String(stderr)}` })
+    execFile(bin, [...args], { timeout }, (err, stdout, stderr) => {
+      resolve({ ok: !err || err.killed === true, output: `${String(stdout)}${String(stderr)}` })
     })
   })
 }

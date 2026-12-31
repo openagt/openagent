@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import type { DriverQuota } from '@openagt/agent-driver'
 import type { MintOptions } from './claude-login.js'
-import { claudeAccountsDir } from './claude-accounts.js'
+import { accountEnv, accountFolder, claudeAccountsDir } from './claude-accounts.js'
 import { claudeUsagePath, keepClaudeReading } from './claude-code-quota.js'
 import { claudeLogins, PLAN_ENDED, READING_KEPT_MS } from './logins.js'
 
@@ -71,6 +71,24 @@ test("the person's own login is there from the environment or Claude Code's own 
     assert.equal(logins.ownLoginThere(env), true)
     assert.deepEqual(await logins.whoIs(own, env), { email: 'ada@example.com' })
     assert.deepEqual(await logins.whoIs(own, { ...env, CLAUDE_CONFIG_DIR: join(env['HOME']!, 'elsewhere') }), {}, 'Claude Code keeps it where CLAUDE_CONFIG_DIR says')
+  }))
+
+test("in a session on an added account, the person's own login is still theirs: who it is, and whether it is there", () =>
+  inDir(async (env, dir) => {
+    const logins = claudeLogins()
+    await signedInAs(env, { emailAddress: 'ada@example.com' })
+    const turn = accountEnv(ADDED, env)
+    await writeFile(join(accountFolder(ADDED, env), '.claude.json'), JSON.stringify({ oauthAccount: { emailAddress: 'work@example.com', accountUuid: 'work-uuid' } }))
+    assert.deepEqual(await logins.whoIs(OWN, turn), { email: 'ada@example.com' })
+    assert.equal(logins.ownLoginThere(turn), true)
+    assert.equal(accountEnv(OWN, turn)['CLAUDE_CONFIG_DIR'], undefined, 'and a turn on it runs on it')
+    // Kept somewhere of their choosing, it is read there.
+    const theirs = join(dir, 'their-claude')
+    await mkdir(theirs)
+    await writeFile(join(theirs, '.claude.json'), JSON.stringify({ oauthAccount: { emailAddress: 'ada@elsewhere.example' } }))
+    const there = accountEnv(ADDED, { ...env, CLAUDE_CONFIG_DIR: theirs })
+    assert.deepEqual(await logins.whoIs(OWN, there), { email: 'ada@elsewhere.example' })
+    assert.equal(accountEnv(OWN, there)['CLAUDE_CONFIG_DIR'], theirs)
   }))
 
 test('a login that reached its time limit is no login, though Claude Code still says who it was: an added account is signed out, and so is the person\'s own (#3179)', () =>
@@ -166,6 +184,12 @@ test("the person's own login is read with /usage: a session, a week and a single
       { window: 'five_hour', percentUsed: 2 },
       { window: 'seven_day_opus', percentUsed: 90 },
     ])
+  }))
+
+test("a single model's week goes by the model's name alone, however Claude Code words it", () =>
+  inDir(async env => {
+    const { logins } = counted(() => Promise.resolve({ available: true, windows: [{ label: 'Current week (Sonnet only)', kind: 'week-model', percentUsed: 3 }] }))
+    assert.deepEqual(await logins.usage(OWN, { ...env, CLAUDE_CODE_OAUTH_TOKEN: 'given' }), [{ window: 'seven_day_sonnet', percentUsed: 3 }])
   }))
 
 test('the reading kept on this computer (by whoever read it: the poller, a card, a scheduler) serves a while, so Claude Code is not asked; then it is', () =>

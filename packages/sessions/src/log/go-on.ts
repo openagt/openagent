@@ -78,7 +78,7 @@ export function limitWindowWords(window: string): string {
   return LIMIT_WINDOWS[window] ?? window.replace(/_/g, '-')
 }
 
-const LIMIT_WINDOWS: Record<string, string> = { five_hour: 'five-hour', seven_day: 'weekly', seven_day_opus: 'weekly Opus', seven_day_sonnet: 'weekly Sonnet', weekly: 'weekly' }
+const LIMIT_WINDOWS: Record<string, string> = { five_hour: 'five-hour', seven_day: 'weekly', seven_day_opus: 'weekly Opus', seven_day_sonnet: 'weekly Sonnet', seven_day_overage_included: 'weekly model', weekly: 'weekly' }
 
 /** Which of OpenAgent's prompts after a usage limit or a refused account `prompt` is, with the agent a switch went on with; undefined when it is none. */
 export function limitGoOn(prompt: string): { switched: { agent: string; refused?: true } } | { roomAgain: true } | undefined {
