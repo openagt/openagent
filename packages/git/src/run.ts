@@ -167,7 +167,8 @@ function gitWith(env: Record<string, string> | undefined): GitRunner {
         if (killed && (err as { code?: unknown }).code !== 'ENOBUFS') {
           return rejectPromise(new GitTimeoutError(args, timeoutMs))
         }
-        rejectPromise(err)
+        // Its message has what git said (stderr); what a hook printed is in what it printed.
+        rejectPromise(Object.assign(err, { stdout: String(stdout) }))
       })
     })
   }

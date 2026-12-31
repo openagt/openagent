@@ -241,6 +241,25 @@ test('a timed-out push says so instead of reading like a rejected push (#997)', 
   assert.match(error, /push origin b/)
 })
 
+test("a push the repository's own pre-push hook stopped says so, with the last it printed", async () => {
+  const repo = await repoWithOrigin()
+  try {
+    const { path } = await createCheckout(repo, { agentId: 'h1' })
+    await commitWork(path)
+    const hook = join(repo, '.git', 'hooks', 'pre-push')
+    await writeFile(hook, '#!/bin/sh\necho checking\necho "src/a.ts: 3 problems"\necho "Fix them, then push."\necho "husky - pre-push script failed (code 1)" >&2\nexit 1\n', { mode: 0o755 })
+    const stopped = await pushCheckout(path)
+    assert.equal(!stopped.ok && stopped.reason === 'push-failed' ? stopped.detail : undefined, "The repository's pre-push hook stopped it: src/a.ts: 3 problems · Fix them, then push. · husky - pre-push script failed (code 1)")
+    await writeFile(hook, '#!/bin/sh\nexit 1\n', { mode: 0o755 })
+    const silent = await pushCheckout(path)
+    assert.equal(!silent.ok && silent.reason === 'push-failed' ? silent.detail : undefined, "The repository's pre-push hook stopped it")
+    // An error of git's own is no hook's.
+    assert.equal(pushReason(new Error("Command failed: git push origin x\nerror: src refspec x does not match any\nerror: failed to push some refs to 'o'")), 'error: src refspec x does not match any')
+  } finally {
+    await rm(join(repo, '..'), { recursive: true, force: true })
+  }
+})
+
 test("a refused push says why, from git's rejected line, not its last one; GitHub's workflow refusal in plain words, with what to do", async () => {
   // What git wrote when GitHub refused a branch that changes a workflow (2026-12-02).
   const workflow = [

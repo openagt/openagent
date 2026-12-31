@@ -114,17 +114,29 @@ export async function pushBranch(
   }
 }
 
+/** How many of the last lines a `pre-push` hook printed say why it stopped a push, its errors after the rest: a hook's runner ends with a line of its own (husky's "script failed"). */
+const HOOK_LINES = 3
+
 /**
  * Why a push was refused, from git's output: the reason on its `! [rejected]` or
  * `! [remote rejected]` line ("refusing to allow an OAuth App to create or update workflow …"),
- * else the first `remote:` line with words in it, else {@link gitReason}. Never git's last line,
- * "error: failed to push some refs", which says only that it failed. A refusal a person can act on
+ * else the first `remote:` line with words in it. With neither, and no error of git's own, the
+ * repository's `pre-push` hook stopped it, and the last it printed is why. Else {@link gitReason}.
+ * Never git's last line, "error: failed to push some refs", which says only that it failed. A refusal a person can act on
  * is said in plain words with what to do.
  */
 export function pushReason(err: unknown): string {
-  const lines = errorMessage(err).split('\n').map(line => line.trim()).filter(Boolean)
+  const linesOf = (text: string): string[] => text.split('\n').map(line => line.trim()).filter(Boolean)
+  const lines = linesOf(errorMessage(err))
   const rejected = lines.find(line => /^!\s*\[(?:remote )?rejected\]/.test(line))
   const why = rejected?.match(/\((.+)\)\s*$/)?.[1] ?? rejected ?? lines.find(line => /^remote:\s*\S/i.test(line) && !/^remote:\s*$/i.test(line))?.replace(/^remote:\s*/i, '')
+  const failed = lines.findIndex(line => /^error: failed to push some refs/.test(line))
+  const before = lines.slice(0, Math.max(0, failed)).filter(line => !line.startsWith('Command failed:'))
+  if (why === undefined && failed !== -1 && !before.some(line => /^(fatal|error):/i.test(line))) {
+    const { stdout } = err as { stdout?: unknown }
+    const printed = [...linesOf(typeof stdout === 'string' ? stdout : ''), ...before].slice(-HOOK_LINES)
+    return `The repository's pre-push hook stopped it${printed.length > 0 ? `: ${printed.join(' · ')}` : ''}`
+  }
   if (why === undefined) return gitReason(err)
   const workflow = /workflow `([^`]+)` without `workflow` scope/.exec(why)
   if (workflow) {
