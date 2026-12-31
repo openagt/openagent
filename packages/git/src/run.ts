@@ -134,6 +134,8 @@ export function isGitTimeout(err: unknown): err is GitTimeoutError {
  * index, and writes it back under `index.lock` when it can. The dashboard asks a checkout's status
  * every few seconds, and a `git add` or `git commit` there, the agent's or the person's, then
  * failed on "index.lock: File exists".
+ *
+ * What a call answers does not depend on the person's own git settings ({@link SAME_FOR_ALL}).
  */
 export function nodeGitRunner(env?: Record<string, string>): GitRunner {
   // One runner for every caller with no env of its own: what git answered it is kept for all (`keptGit`).
@@ -146,11 +148,19 @@ let plainGit: GitRunner | undefined
 /** What a git call of OpenAgent's runs with: no lock it can do without, so none is in the way of a git command of the agent's or the person's. */
 const NO_OPTIONAL_LOCKS = { GIT_OPTIONAL_LOCKS: '0' } as const
 
+/**
+ * The settings a person can change in their own git that would change what OpenAgent reads, back at
+ * what it reads by. With `status.showUntrackedFiles=no`, a checkout whose only work is new files read
+ * as clean, and a clean copy is one OpenAgent removes. With `core.quotePath`, on by default, git
+ * writes `café.txt` as `"caf\\303\\251.txt"`, which names no file.
+ */
+const SAME_FOR_ALL = ['-c', 'status.showUntrackedFiles=normal', '-c', 'core.quotePath=false'] as const
+
 function gitWith(env: Record<string, string> | undefined): GitRunner {
   return async (args, cwd) => {
     const timeoutMs = gitTimeoutMs(args)
     return new Promise<string>((resolvePromise, rejectPromise) => {
-      execFile('git', args, { cwd, timeout: timeoutMs, maxBuffer: 16 * 1024 * 1024, env: { ...process.env, ...NO_OPTIONAL_LOCKS, ...env } }, (err, stdout) => {
+      execFile('git', [...SAME_FOR_ALL, ...args], { cwd, timeout: timeoutMs, maxBuffer: 16 * 1024 * 1024, env: { ...process.env, ...NO_OPTIONAL_LOCKS, ...env } }, (err, stdout) => {
         if (!err) return resolvePromise(String(stdout))
         // execFile kills on both timeout and a maxBuffer overrun; only the latter carries ENOBUFS.
         const killed = (err as { killed?: boolean }).killed === true

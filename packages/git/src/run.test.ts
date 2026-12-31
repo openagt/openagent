@@ -77,6 +77,21 @@ test("a status read writes no index: it takes no lock a git add of the agent's o
   }
 })
 
+test("a checkout whose only work is a new file is not clean, and its name is read as it is, whatever the person's git is set to", async () => {
+  const repo = await mkdtemp(join(tmpdir(), 'git-settings-'))
+  try {
+    const git = (...args: string[]) => execFileSync('git', args, { cwd: repo })
+    git('init', '-q')
+    git('config', 'status.showUntrackedFiles', 'no')
+    await writeFile(join(repo, 'café.txt'), 'new\n')
+    assert.equal(String(git('status', '--porcelain')), '', 'the setting hides it from a plain git status: the test sees the difference')
+    assert.equal(await nodeGitRunner()(['status', '--porcelain'], repo), '?? café.txt\n')
+    assert.equal(await nodeGitRunner()(['status', '--porcelain', '--untracked-files=no'], repo), '', 'a call that asks for none gets none')
+  } finally {
+    await rm(repo, { recursive: true, force: true })
+  }
+})
+
 test('the git budgets stay split rather than collapsing to one number (#997)', () => {
   // Pinned on purpose: widening reads to "fix" a slow op would let a hung read hold the daemon.
   assert.equal(GIT_READ_TIMEOUT_MS, 10_000)

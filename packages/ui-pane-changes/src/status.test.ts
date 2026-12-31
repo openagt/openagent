@@ -6,7 +6,7 @@ import { readFileStatuses } from './status.js'
 const fakeGit = (out: string) => async () => out
 
 test('readFileStatuses maps porcelain codes to untracked/added/modified/deleted', async () => {
-  const out = [' M src/a.ts', '?? src/new.ts', ' D src/gone.ts', 'A  src/added.ts', 'AM src/added-then-edited.ts', 'AD src/added-then-gone.ts', 'R  old.ts -> src/renamed.ts'].join('\n')
+  const out = [' M src/a.ts', '?? src/new.ts', ' D src/gone.ts', 'A  src/added.ts', 'AM src/added-then-edited.ts', 'AD src/added-then-gone.ts', 'R  src/renamed.ts', 'old.ts', '?? src/last.ts', ''].join('\0')
   const map = await readFileStatuses('/repo', fakeGit(out))
   assert.deepEqual(map, {
     'src/a.ts': 'modified',
@@ -16,6 +16,7 @@ test('readFileStatuses maps porcelain codes to untracked/added/modified/deleted'
     'src/added-then-edited.ts': 'added',
     'src/added-then-gone.ts': 'deleted',
     'src/renamed.ts': 'modified', // a rename dots the new path
+    'src/last.ts': 'untracked',
   })
 })
 
