@@ -37,6 +37,13 @@ test('each thought is a step of its run where it was thought, among the calls ar
   act(() => void updatePreferences({ showThinking: false }))
 })
 
+test("a thought's row has its words, not its markdown's marks", () => {
+  act(() => void updatePreferences({ showThinking: true }))
+  render(<EventList events={[driver({ type: 'start', prompt: 'go' }), driver({ type: 'thought', text: '**Checking tests**\n\nThey are slow.' }), driver({ type: 'text', text: 'Done.' })]} working stick={false} />)
+  expect(screen.getByRole('button', { name: 'Thought' }).textContent).toBe('Checking tests')
+  act(() => void updatePreferences({ showThinking: false }))
+})
+
 // T3 Code shows a turn the person stopped whole: its last words are no answer.
 test('a turn the person stopped is not folded: the step it was stopped in stays in the chat', () => {
   const turn = [
