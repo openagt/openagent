@@ -16,28 +16,23 @@ import { type AgentCliParser, type CliIo, type Loaded, type LoadedServer, conver
  */
 export type CodexSandbox = 'read-only' | 'workspace-write' | 'danger-full-access'
 
+/** The agent's command as Codex says it: handed to a shell as one word, quoted where it needs to be, in one piece (`'git status'`) or several (`"it's "'$HOME'`). */
+const SHELL_WORD = /^\S*sh -l?c ((?:'[^']*'|"(?:\\[\s\S]|[^"\\])*"|\\[\s\S]|[^\s'"\\])+)$/
+
 /**
  * What a Codex tool item was given, as it was given: the command without the shell wrapper Codex
  * puts around it, the files a change touches, the MCP tool, or the web search.
  */
 function codexArgument(item: Record<string, unknown>): string | undefined {
   const command = item['command']
-  if (typeof command === 'string') return command.replace(/^\S*sh -lc (['"])([\s\S]*)\1$/, '$2')
+  if (typeof command === 'string') return command.replace(SHELL_WORD, (_, script: string) => script.replace(/'([^']*)'|"((?:\\[\s\S]|[^"\\])*)"|\\([\s\S])/g, (_quoted, single?: string, double?: string, escaped?: string) => single ?? double?.replace(/\\([$`"\\])/g, '$1') ?? escaped!))
   const changes = item['changes']
   if (Array.isArray(changes)) {
     const paths = changes.map(c => (typeof c === 'object' && c !== null ? (c as Record<string, unknown>)['path'] : undefined)).filter(p => typeof p === 'string')
     return paths.length > 0 ? paths.join(', ') : undefined
   }
   if (typeof item['server'] === 'string' && typeof item['tool'] === 'string') return `${item['server']}.${item['tool']}`
-  // A call that names a tool and no server: a collab call, which says which operation it is
-  // (`spawnAgent`) and, in `agentsStates`, the agents it concerns. Without this the row read as a
-  // bare label with nothing beside it.
-  if (typeof item['tool'] === 'string' && item['tool'] !== '') {
-    const named = collabAgents(item)
-      .map(agent => agent.name)
-      .filter((name): name is string => name !== undefined)
-    return named.length > 0 ? `${item['tool']} ${named.join(', ')}` : item['tool']
-  }
+  if (typeof item['tool'] === 'string' && item['tool'] !== '') return item['tool']
   if (typeof item['query'] === 'string') return item['query']
   // An image the agent viewed (`imageView`): its file.
   if (typeof item['path'] === 'string') return item['path']
@@ -50,66 +45,6 @@ function codexArgument(item: Record<string, unknown>): string | undefined {
  * `collabAgentToolCall` is the one that arrives; the other is one string compare and costs nothing.
  */
 const COLLAB_ITEMS = new Set(['collabAgentToolCall', 'collab_tool_call'])
-
-/**
- * The collab operations after which the agents a call names are still working: `spawnAgent` starts
- * an agent that goes on after the call is over, and `sendInput` and `resumeAgent` give a live one
- * more to do. The rest end the row — `wait` comes back when the agent has answered and
- * `closeAgent` ends it, and so does an operation we do not know: a row that never resolves is the
- * bug this is here to avoid.
- */
-const COLLAB_LIVE = new Set(['spawnAgent', 'sendInput', 'resumeAgent'])
-
-/** The agents a collab call concerns, one per `agentsStates` entry: what keys the row, the name, the role. */
-function collabAgents(item: Record<string, unknown>): { key?: string; name?: string; role?: string }[] {
-  const states = item['agentsStates']
-  if (!Array.isArray(states)) return []
-  return states
-    .map(raw => {
-      if (typeof raw !== 'object' || raw === null) return undefined
-      const state = raw as Record<string, unknown>
-      const said = (key: string): string | undefined => {
-        const value = state[key]
-        return typeof value === 'string' && value.trim() !== '' ? value : undefined
-      }
-      // The thread is the agent itself and the same across the call's notifications; the nickname
-      // is the fallback when an entry names no thread.
-      const key = said('agentThreadId') ?? said('threadId') ?? said('id') ?? said('agentNickname')
-      const name = said('agentNickname')
-      const role = said('agentRole')
-      if (key === undefined && name === undefined && role === undefined) return undefined
-      return { ...(key !== undefined ? { key } : {}), ...(name !== undefined ? { name } : {}), ...(role !== undefined ? { role } : {}) }
-    })
-    .filter((agent): agent is { key?: string; name?: string; role?: string } => agent !== undefined)
-}
-
-/**
- * The subagents one collab item describes, one event each: the names and roles come from its
- * `agentsStates`, the model and the prompt from the item. A row's id is the item's id and the
- * agent's own thread joined, because one call can concern several agents and the item id alone
- * could not tell them apart, and its `call` is the item's id; an item whose agents cannot be read
- * at all is still one row, for the status and the prompt it does carry.
- */
-function codexSubagents(item: Record<string, unknown>, completed: boolean): Extract<DriverEvent, { type: 'subagent' }>[] {
-  const itemId = typeof item['id'] === 'string' && item['id'] !== '' ? item['id'] : undefined
-  const bad = item['status'] === 'failed' || item['status'] === 'declined'
-  const tool = item['tool']
-  const status: 'working' | 'ended' | 'failed' = bad ? 'failed' : !completed || (typeof tool === 'string' && COLLAB_LIVE.has(tool)) ? 'working' : 'ended'
-  const model = typeof item['model'] === 'string' && item['model'].trim() !== '' ? oneLine(item['model']) : undefined
-  const prompt = typeof item['prompt'] === 'string' && item['prompt'].trim() !== '' ? cutOutput(item['prompt']) : undefined
-  const common = { type: 'subagent' as const, status, ...(model !== undefined ? { model } : {}), ...(prompt !== undefined ? { prompt } : {}) }
-  const agents = collabAgents(item)
-  if (agents.length === 0) return itemId === undefined ? [] : [{ ...common, id: itemId }]
-  return agents.map((agent, index) => {
-    const key = agent.key ?? String(index)
-    return {
-      ...common,
-      ...(itemId === undefined ? { id: key } : { id: `${itemId}:${key}`, call: itemId }),
-      ...(agent.name !== undefined ? { name: oneLine(agent.name) } : {}),
-      ...(agent.role !== undefined ? { role: oneLine(agent.role) } : {}),
-    }
-  })
-}
 
 /**
  * One file of a Codex change: its path, its kind (`add`, `delete`, `update`, as a word or as
@@ -239,6 +174,7 @@ interface SubThread {
   status: 'working' | 'ended' | 'failed' | 'stopped'
   name?: string
   model?: string
+  prompt?: string
   since: string
 }
 
@@ -252,8 +188,23 @@ function agentName(path: unknown): string | undefined {
 /** What Codex says when the account's usage limit stops a turn (codex-cli 0.144.4). */
 const USAGE_LIMIT = /you've hit your usage limit/i
 
+/** How Codex says that the account's login ended for good (revoked, expired, used up elsewhere), and not that one request was refused. */
+const LOGIN_ENDED = /log out and sign in again/i
+
 /** Items that are the conversation itself, not the agent using a tool. */
 const NOT_TOOLS = new Set(['userMessage', 'agentMessage', 'reasoning'])
+
+/** The try of one request that the chat says: the ones before it come within a second or two. */
+const RETRIES_SAID_AT = 3
+
+/** A message one of the person's own hooks stopped: Codex never reads it, and the turn ends at once with nothing said. Why, in the hook's words; none for any other hook. */
+function droppedNotice(run: unknown): string | undefined {
+  const status = field(run, 'status')
+  if (field(run, 'eventName') !== 'userPromptSubmit' || (status !== 'blocked' && status !== 'stopped')) return undefined
+  const entries = field(run, 'entries')
+  const why = (Array.isArray(entries) ? entries : []).filter(entry => ['stop', 'feedback'].includes(String(field(entry, 'kind')))).map(entry => String(field(entry, 'text')))
+  return `A hook of Codex's settings stopped this message, so Codex did not read it${why.length > 0 ? `: ${oneLine(why.join(' '))}` : ''}`
+}
 
 /** A field of a JSON object, when `value` is one. */
 function field(value: unknown, key: string): unknown {
@@ -303,12 +254,16 @@ export class CodexAppServerParser implements AgentCliParser {
   private windows: DriverRateWindow[] | undefined
   /** Whether the account's usage limit is what ended the turn. */
   private stoppedByLimit = false
+  /** What Codex said when the account's login had ended, which no other turn on it can get past. */
+  private loginEnded: string | undefined
   /** The question the agent asked with request_user_input or request_user_input_async, which the turn was stopped on. */
   private asked: Question | undefined
   /** The person asked for the turn to end ({@link stop}): an interrupted end is that stop. */
   private stopping = false
   /** The turn ended interrupted, on the person's Stop. */
   private interrupted = false
+  /** The messages handed over that the agent has not read yet, by their ids. */
+  private readonly steering = new Map<unknown, DriverEvent>()
   /** The agent's sub agents, by their threads. */
   private readonly subThreads = new Map<string, SubThread>()
   /** The commands the agent and its sub agents run now, by their items' ids, each as it wrote it. */
@@ -324,6 +279,8 @@ export class CodexAppServerParser implements AgentCliParser {
   private readonly subTurns = new Set<string>()
   /** The agent's turn completed while sub agents worked: it waits for their reports to wake it. */
   private idle = false
+  /** That Codex tries again by itself was said, and nothing came since. */
+  private saidRetry = false
   /** Ends the agent's wait on its sub agents ({@link SUBAGENT_WAIT_MS}, {@link SUBAGENT_SETTLE_MS}). */
   private waitTimer: ReturnType<typeof setTimeout> | undefined
   private readonly waitMs: number
@@ -346,12 +303,9 @@ export class CodexAppServerParser implements AgentCliParser {
     // Idle on its sub agents, the agent has no turn to add to: the message waits for the session's end.
     if (this.ended || this.stopping || this.idle || this.sessionId === undefined || this.turnId === undefined) return false
     const { words, images, ...said } = message
-    this.request(
-      'turn/steer',
-      { threadId: this.sessionId, expectedTurnId: this.turnId, input: userInput(words, images) },
-      () => [{ type: 'steered', ...said, ...(images !== undefined && images.length > 0 ? { images } : {}) }],
-      () => [],
-    )
+    // Taken is not read: Codex holds it for the agent's next step, and drops it when the turn is interrupted before.
+    this.steering.set(message.id, { type: 'steered', ...said, ...(images !== undefined && images.length > 0 ? { images } : {}) })
+    this.request('turn/steer', { threadId: this.sessionId, expectedTurnId: this.turnId, clientUserMessageId: message.id, input: userInput(words, images) }, () => [], () => [])
     return true
   }
 
@@ -365,7 +319,11 @@ export class CodexAppServerParser implements AgentCliParser {
       this.end()
       return true
     }
-    this.request('turn/interrupt', { threadId: this.sessionId, turnId: this.turnId }, () => [])
+    // Refused (Codex is too busy, its turn did not begin yet): the session ends here all the same, and its turn with it.
+    this.request('turn/interrupt', { threadId: this.sessionId, turnId: this.turnId }, () => [], () => {
+      this.interrupted = true
+      return this.end()
+    })
     return true
   }
 
@@ -391,6 +349,7 @@ export class CodexAppServerParser implements AgentCliParser {
       ...(full.length > 0 ? { resetsAt: Math.max(...full) } : {}),
       ...(this.windows ? { windows: this.windows } : {}),
       ...(this.sessionId !== undefined ? { sessionId: this.sessionId } : {}),
+      ...(this.loginEnded !== undefined ? { refused: this.loginEnded } : {}),
     }
   }
 
@@ -584,14 +543,37 @@ export class CodexAppServerParser implements AgentCliParser {
         const info = field(error, 'codexErrorInfo')
         const message = field(error, 'message')
         if (info === 'usageLimitExceeded' || (info == null && typeof message === 'string' && USAGE_LIMIT.test(message))) this.stoppedByLimit = true
-        return this.end(typeof message === 'string' && message.trim() !== '' ? codexErrorMessage(message.trim()) : `Codex's turn ended ${typeof status === 'string' ? status : 'without finishing'}`)
+        if (info === 'unauthorized' && typeof message === 'string' && LOGIN_ENDED.test(message)) this.loginEnded = message.trim()
+        return [...this.limitHit(), ...this.end(typeof message === 'string' && message.trim() !== '' ? codexErrorMessage(message.trim()) : `Codex's turn ended ${typeof status === 'string' ? status : 'without finishing'}`)]
       }
       case 'item/started':
       case 'item/completed':
         return this.onItem(method === 'item/completed', params['item'])
+      case 'error':
+        return this.onRetry(params)
+      case 'hook/completed': {
+        const message = droppedNotice(params['run'])
+        return message !== undefined ? [{ type: 'notice', message }] : []
+      }
       default:
         return []
     }
+  }
+
+  /** The window whose limit stopped the turn, the one that frees last: what the chat says it stopped at, and until when. */
+  private limitHit(): DriverEvent[] {
+    const full = this.stoppedByLimit ? (this.windows ?? []).filter(w => w.percentUsed >= 100).sort((a, b) => b.resetsAt - a.resetsAt)[0] : undefined
+    return full !== undefined ? [{ type: 'rate-limit', limit: { status: 'rejected', window: full.window, resetsAt: full.resetsAt, windows: this.windows! } }] : []
+  }
+
+  /** Codex lost its connection and tries again by itself: said once it did so a few times, or waits for the network, which it does without an end. */
+  private onRetry(params: Record<string, unknown>): DriverEvent[] {
+    const message = String(field(params['error'], 'message'))
+    const tries = /(\d+)\s*\/\s*\d+/.exec(message)?.[1]
+    if (params['willRetry'] !== true || this.saidRetry || (tries !== undefined && Number(tries) < RETRIES_SAID_AT)) return []
+    this.saidRetry = true
+    const why = field(params['error'], 'additionalDetails')
+    return [{ type: 'notice', message: `Codex lost its connection and tries again by itself: ${oneLine(typeof why === 'string' && why.trim() !== '' ? why : message)}` }]
   }
 
   /** What a sub agent's own thread says: its turns, which are its own, and its steps, which are said as its. */
@@ -625,13 +607,15 @@ export class CodexAppServerParser implements AgentCliParser {
    * A sub agent's row, said again when it changed: its status, and its name and model once known.
    * A thread first heard of by its own messages is a sub agent that works.
    */
-  private subStatus(thread: string, status: SubThread['status'], said: { name?: string | undefined; model?: string | undefined } = {}): DriverEvent[] {
+  private subStatus(thread: string, status: SubThread['status'], said: { name?: string | undefined; model?: string | undefined; prompt?: string | undefined } = {}): DriverEvent[] {
     const was = this.subThreads.get(thread)
     const name = said.name ?? was?.name
     const model = said.model ?? was?.model
-    if (was !== undefined && was.status === status && was.name === name && was.model === model) return []
-    this.subThreads.set(thread, { status, since: was?.since ?? new Date().toISOString(), ...(name !== undefined ? { name } : {}), ...(model !== undefined ? { model } : {}) })
-    return [{ type: 'subagent', id: thread, status, ...(name !== undefined ? { name } : {}), ...(model !== undefined ? { model } : {}) }]
+    const prompt = said.prompt ?? was?.prompt
+    if (was !== undefined && was.status === status && was.name === name && was.model === model && was.prompt === prompt) return []
+    const row = { status, ...(name !== undefined ? { name } : {}), ...(model !== undefined ? { model } : {}), ...(prompt !== undefined ? { prompt } : {}) }
+    this.subThreads.set(thread, { ...row, since: was?.since ?? new Date().toISOString() })
+    return [{ type: 'subagent', id: thread, ...row }]
   }
 
   /**
@@ -663,6 +647,19 @@ export class CodexAppServerParser implements AgentCliParser {
       default:
         return []
     }
+  }
+
+  /**
+   * A collab call of an older multi-agent Codex, over: the agents it started are its sub agents, by the
+   * threads they are, which say the rest themselves. A wait on them, a message to one or its end says nothing more.
+   */
+  private onCollab(item: Record<string, unknown>): DriverEvent[] {
+    const threads = item['receiverThreadIds']
+    if (item['tool'] !== 'spawnAgent' || !Array.isArray(threads)) return []
+    const said = { model: typeof item['model'] === 'string' && item['model'].trim() !== '' ? oneLine(item['model']) : undefined, prompt: typeof item['prompt'] === 'string' && item['prompt'].trim() !== '' ? cutOutput(item['prompt']) : undefined }
+    // None started: a row of the call's own says so.
+    if (item['status'] === 'failed') return [{ type: 'subagent', id: String(item['id']), status: 'failed', ...(said.prompt !== undefined ? { prompt: said.prompt } : {}) }]
+    return threads.flatMap(thread => this.subStatus(String(thread), this.subThreads.get(String(thread))?.status ?? 'working', said))
   }
 
   /** What the agent runs now and has not finished: its commands as it wrote them, and its sub agents at work, each by its name. */
@@ -712,10 +709,17 @@ export class CodexAppServerParser implements AgentCliParser {
     const type = item['type']
     if (typeof type !== 'string') return []
     const by = subagent !== undefined ? { subagent } : {}
+    if (type === 'userMessage') {
+      const read = this.steering.get(item['clientId'])
+      this.steering.delete(item['clientId'])
+      return read !== undefined ? [read] : []
+    }
+    // It works again: a wait on the network after this is another one.
+    this.saidRetry = false
     if (type === 'agentMessage') {
       if (subagent === undefined) this.partial = ''
       const text = item['text']
-      if (!completed || typeof text !== 'string') return []
+      if (!completed || typeof text !== 'string' || text.trim() === '') return []
       // A sub agent's message is its own, never the agent's answer.
       if (subagent !== undefined) return [{ type: 'text', text, subagent }]
       // The agent's call of request_user_input_async, which Codex answers at once and says as a
@@ -744,35 +748,38 @@ export class CodexAppServerParser implements AgentCliParser {
     const id = item['id']
     if (type === 'commandExecution' && typeof id === 'string') {
       if (completed) this.commands.delete(id)
-      else if (typeof item['command'] === 'string') this.commands.set(id, item['command'])
+      else if (typeof item['command'] === 'string') this.commands.set(id, codexArgument(item)!)
     }
     // A search of the web says what it looked for only once it is over: said then, whole.
     if (type === 'webSearch') return completed ? [{ type: 'action', ...webSearchCall(item), ...(typeof id === 'string' ? { id } : {}), ...by }] : []
-    // A collab call is one or more subagents of the agent's own, said beside the call's own row.
-    const collab = COLLAB_ITEMS.has(type) ? codexSubagents(item, completed) : []
-    if (!completed) return [{ type: 'action', label: type, ...callArgument(codexArgument(item)), ...(typeof id === 'string' ? { id } : {}), ...by }, ...collab]
-    if (typeof id !== 'string') return collab
-    // A collab call reports neither changed files nor printed output, so the paths below gave a
-    // finished one no `output` at all and a reader's row stayed live for ever (the rule that a
-    // call which gave nothing back has no `output` stands for every other tool).
-    if (COLLAB_ITEMS.has(type)) {
-      const failed = item['status'] === 'failed' || item['status'] === 'declined'
-      return [{ type: 'output', id, text: '', ...(failed ? { failed: true as const } : {}), ...by }, ...collab]
-    }
+    if (COLLAB_ITEMS.has(type)) return completed ? this.onCollab(item) : []
+    if (!completed) return [{ type: 'action', label: type, ...callArgument(codexArgument(item)), ...(typeof id === 'string' ? { id } : {}), ...by }]
+    if (typeof id !== 'string') return []
     // A change to files that finished reports each file and its patch. A change that did not go
     // through changed none.
+    const refused = item['status'] === 'failed' || item['status'] === 'declined'
     if (Array.isArray(item['changes'])) {
-      const changed = item['status'] === 'failed' || item['status'] === 'declined' ? [] : item['changes'].flatMap(codexFileChange)
+      if (refused) return [{ type: 'output', id, text: '', failed: true, ...by }]
+      const changed = item['changes'].flatMap(codexFileChange)
       return changed.length > 0 ? [{ type: 'output', id, text: '', changed, ...by }] : []
+    }
+    // An MCP tool gives back words and images, or says why it failed.
+    if (type === 'mcpToolCall') {
+      const content = field(item['result'], 'content')
+      const blocks: unknown[] = Array.isArray(content) ? content : []
+      const text = cutOutput([field(item['error'], 'message'), ...blocks.map(block => field(block, 'text'))].filter(said => typeof said === 'string').join('\n'))
+      const seen = blocks.flatMap(block => (field(block, 'type') === 'image' ? [{ mediaType: String(field(block, 'mimeType')), data: String(field(block, 'data')) }] : []))
+      return text !== '' || seen.length > 0 || refused ? [{ type: 'output', id, text, ...(refused ? { failed: true as const } : {}), ...(seen.length > 0 ? { seen } : {}), ...by }] : []
     }
     // An image the agent viewed gave it the file's picture: the log keeps it, for the chat to show.
     if (type === 'imageView' && typeof item['path'] === 'string') return [{ type: 'output', id, text: '', seen: [{ path: item['path'] }], ...by }]
+    // One it made: Codex saves it, and says where.
+    if (type === 'imageGeneration') return [{ type: 'output', id, text: '', ...(refused || field(item, 'failure') ? { failed: true as const } : {}), ...(typeof item['savedPath'] === 'string' ? { seen: [{ path: item['savedPath'] }] } : {}), ...by }]
     // A command that finished reports all it printed, and its exit code. Other tools report neither.
     const printed = item['aggregatedOutput']
     const exitCode = item['exitCode']
-    if (typeof printed !== 'string') return []
-    const text = cutOutput(printed)
-    const failed = typeof exitCode === 'number' && exitCode !== 0
+    const failed = refused || (typeof exitCode === 'number' && exitCode !== 0)
+    const text = typeof printed === 'string' ? cutOutput(printed) : ''
     if (text === '' && !failed) return []
     return [{ type: 'output', id, text, ...(failed ? { failed: true as const } : {}), ...(typeof exitCode === 'number' ? { exitCode } : {}), ...by }]
   }
@@ -877,6 +884,7 @@ function addUsage(a: DriverUsage | undefined, b: DriverUsage): DriverUsage {
  * person reads; any other message is already that sentence.
  */
 function codexErrorMessage(message: string): string {
+  if (/already has an active writer/.test(message)) return 'This conversation is open in another Codex (a terminal, the Codex app, an editor), and Codex lets one at a time write to it. Close it there, then send your message again.'
   try {
     const body = JSON.parse(message) as { error?: { message?: unknown } } | null
     const inner = body?.error?.message
