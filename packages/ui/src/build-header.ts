@@ -4,3 +4,9 @@
  * nothing of Node's.
  */
 export const BUILD_HEADER = 'x-openagent-build'
+
+/**
+ * The header a call that changes something names itself with: the same each time the page sends it, so
+ * OpenAgent does once what is sent again because its answer was lost on the way.
+ */
+export const CALL_HEADER = 'x-openagent-call'
