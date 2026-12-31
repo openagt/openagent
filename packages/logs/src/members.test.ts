@@ -40,16 +40,24 @@ function deps(of: { shop?: RunSummary[]; blog?: RunSummary[]; none?: RunSummary[
   }
 }
 
-test('everyone on the team and nobody else, each with the sessions they started: whoever has one working first, then the most sessions; one with none is listed too', async () => {
+test('everyone on the team and nobody else, each with the sessions they started: whoever has one working first, then the most sessions; one with none is listed too, once they signed in', async () => {
+  const jo = { login: 'jo-dev', added: '2026-11-27T00:00:00Z', person: { login: 'jo-dev', id: 4 } }
+  const team = async () => ({ ...TEAM, members: [...TEAM.members, jo] })
   const listed = await teamMembers([SHOP.id, BLOG.id], SINCE, deps({
     shop: [session('a', '1+suleimansh@users.noreply.github.com', { cost: 1.25 }), session('b', '1+suleimansh@users.noreply.github.com', { cost: 0.5, startedAt: '2026-12-12T00:00:00Z' }), session('c', 'passer-by@z.dev', { cost: 9 })],
     blog: [session('d', ROM.toUpperCase(), { status: 'working' }), session('e', ROM, { status: 'waiting' })],
-  }), 'BRILLOUT')
+  }, { team }), 'BRILLOUT')
   assert.deepEqual(listed, [
     { login: 'brillout', name: 'Rom', you: true, sessions: 2, working: 1, waiting: 1, cost: 0, lastAt: '2026-12-10T00:00:00Z' },
     { login: 'suleimansh', name: 'Suleiman Shahbari', avatar: 'https://avatars.example/1', sessions: 2, working: 0, waiting: 0, cost: 1.75, lastAt: '2026-12-12T00:00:00Z' },
-    { login: 'nitedani', sessions: 0, working: 0, waiting: 0, cost: 0 },
+    { login: 'jo-dev', sessions: 0, working: 0, waiting: 0, cost: 0 },
   ])
+})
+
+test('someone added who never signed in is listed only with a session to show: one they called an agent for on GitHub', async () => {
+  const logins = async (shop: RunSummary[]) => (await teamMembers([SHOP.id], SINCE, deps({ shop })))!.map(({ login }) => login)
+  assert.deepEqual(await logins([]), ['suleimansh', 'brillout'])
+  assert.deepEqual(await logins([session('a', 'nitedani@users.noreply.github.com')]), ['nitedani', 'suleimansh', 'brillout'])
 })
 
 test('no member with Team mode off, and no session is read', async () => {
@@ -76,7 +84,7 @@ test("sessions kept under a member's own email, from before Team mode, are their
     return [{ email: 'S@averotech.com', login: 'Suleimansh' }]
   }
   const listed = await teamMembers([SHOP.id, BLOG.id], SINCE, deps({ shop: [session('a', 's@averotech.com'), session('b', 's@averotech.com'), session('c', ROM)], blog: [session('d', 'who@z.dev')] }, { people }))
-  assert.deepEqual(listed!.map(({ login, sessions }) => [login, sessions]), [['suleimansh', 2], ['brillout', 1], ['nitedani', 0]])
+  assert.deepEqual(listed!.map(({ login, sessions }) => [login, sessions]), [['suleimansh', 2], ['brillout', 1]])
   assert.deepEqual(asked, [[SHOP.dir, ['s@averotech.com']], [BLOG.dir, ['who@z.dev']]])
 })
 

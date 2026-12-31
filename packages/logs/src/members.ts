@@ -34,14 +34,17 @@ export interface MembersDeps extends SessionsDeps {
 
 /**
  * Everyone on the team, its owners and its members, with the sessions they started since `since` (ms)
- * in the projects `projectIds`: whoever has one working first, then the most sessions. None while
- * Team mode is off. A session the scheduler started, nobody asking, is nobody's.
+ * in the projects `projectIds`: whoever has one working first, then the most sessions. Someone added
+ * who never signed in is left out while they have no such session. None while Team mode is off. A
+ * session the scheduler started, nobody asking, is nobody's.
  */
 export async function teamMembers(projectIds: readonly string[], since: number, deps: MembersDeps, asking?: string): Promise<Member[] | null> {
   const team = await deps.team()
   if (!team.on || !team.owner) return null
   // The first owner, then everyone let in, the other owners among them.
   const people = [team.owner, ...team.members].flatMap(({ login }) => teammateOf(team, login) ?? [])
+  // Someone who never signed in may have sessions all the same: the ones they called an agent for on their git host.
+  const neverSignedIn = new Set(team.members.filter(({ person }) => person === undefined).map(({ login }) => login))
   const sessions = (await sessionsOf(projectIds, deps)).filter(({ session }) => session.person !== undefined && session.scheduled === undefined && Date.parse(session.startedAt) >= since)
 
   // A teammate's sessions are kept under GitHub's address for them; the first owner's from before
@@ -70,5 +73,6 @@ export async function teamMembers(projectIds: readonly string[], since: number, 
         ...(lastAt !== undefined ? { lastAt } : {}),
       }
     })
+    .filter(({ login, sessions }) => sessions > 0 || !neverSignedIn.has(login))
     .sort((a, b) => Number(b.working > 0) - Number(a.working > 0) || b.sessions - a.sessions || (b.lastAt ?? '').localeCompare(a.lastAt ?? ''))
 }

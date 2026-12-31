@@ -42,7 +42,7 @@ test('each person on the team, with their sessions, what they cost and how they 
   const suleiman = screen.getByRole('listitem', { name: 'Suleiman Shahbari' })
   expect(within(suleiman).getByText(did('1 session'))).toBeTruthy()
   expect(suleiman.querySelector('img')!.getAttribute('src')).toBe('https://avatars.example/1')
-  // Not signed in yet: by their username, two letters for a picture.
+  // No name and no picture on GitHub: by their username, two letters for a picture.
   const dani = screen.getByRole('listitem', { name: 'nitedani' })
   expect(within(dani).getByText('No sessions')).toBeTruthy()
   expect(within(dani).getByText('NI')).toBeTruthy()
