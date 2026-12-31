@@ -124,6 +124,21 @@ describe('QuestionCard', () => {
     expect(host.call).not.toHaveBeenCalled()
   })
 
+  test('a number pressed while a menu or a dialog is open over the page is that one’s: it picks no answer behind it', () => {
+    render(<>{panel({ active: true })}<div role="menu" data-overlay="menu" data-testid="menu" /></>)
+    fireEvent.keyDown(screen.getByTestId('menu'), { key: '2' })
+    fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true })
+    expect(option(/SQLite/).getAttribute('aria-checked')).toBe('false')
+    expect(host.call).not.toHaveBeenCalled()
+  })
+
+  test('a number held down picks once', () => {
+    render(panel({ question: several, active: true }))
+    fireEvent.keyDown(window, { key: '2' })
+    for (let i = 0; i < 3; i++) fireEvent.keyDown(window, { key: '2', repeat: true })
+    expect(screen.getByRole('checkbox', { name: 'Tests' }).getAttribute('aria-checked')).toBe('true')
+  })
+
   test('a single question has no number', () => {
     render(panel())
     expect(screen.getByRole('heading').textContent).toBe('Which database?')
@@ -358,6 +373,9 @@ describe('QuestionCard', () => {
     fireEvent.click(option(/Other/))
     const other = screen.getByLabelText('Your own answer')
     fireEvent.change(other, { target: { value: 'MySQL' } })
+    // The Enter that takes the word a Japanese or Chinese keyboard proposes is the keyboard's.
+    fireEvent.keyDown(other, { key: 'Enter', isComposing: true })
+    expect(host.call).not.toHaveBeenCalled()
     fireEvent.keyDown(other, { key: 'Enter' })
     await waitFor(() => expect(host.call).toHaveBeenCalledWith(...sent({ words: 'MySQL' })))
   })

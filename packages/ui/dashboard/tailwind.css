@@ -534,6 +534,8 @@ html[data-pinned] body {
 }
 .pe-prose p {
   margin: 0;
+  /* Each paragraph runs the way its first letter does: Arabic and Hebrew from the right. */
+  unicode-bidi: plaintext;
 }
 .pe-prose p + p,
 .pe-prose ul,

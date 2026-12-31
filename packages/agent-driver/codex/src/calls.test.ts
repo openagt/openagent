@@ -23,6 +23,12 @@ test('an item of a kind it does not word is said by its kind, as words', () => {
   assert.deepEqual(said('dynamicToolCall'), { verb: 'Dynamic tool call', doing: 'Dynamic tool call', kind: 'other' })
 })
 
+test('a page a search opened, words it looked for in one, and a compaction are said as what they are', () => {
+  assert.equal(said('openPage', 'https://vitest.dev').verb, 'Fetched')
+  assert.equal(said('findInPage', 'pool').verb, 'Searched a page for')
+  assert.equal(said('contextCompaction').verb, 'Compacted the conversation')
+})
+
 test('an image it viewed is a read of its file', () => {
   assert.deepEqual(said('imageView'), { verb: 'Viewed', doing: 'Viewing', kind: 'read' })
 })

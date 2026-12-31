@@ -5,6 +5,7 @@ import { AppFrame } from './components/AppFrame.js'
 import { App } from './App.js'
 import { TeamSignInPage } from './components/TeamSignIn.js'
 import { missingFile } from './lib/build-watch.js'
+import { workAroundPageTranslation } from './lib/page-translation.js'
 import { preloadModules } from './lib/use-modules.js'
 import { workAroundVimiumEscape } from './lib/vimium-escape.js'
 import { readTeamState, setDrawnSignedIn, TeamContext, useTeamState, type TeamState } from './lib/team.js'
@@ -28,6 +29,8 @@ addEventListener('vite:preloadError', event => {
 })
 // The Esc that Vimium keeps from a popup's field closes the popup all the same (#2804).
 workAroundVimiumEscape()
+// A page the browser translates goes on changing.
+workAroundPageTranslation()
 
 const root = document.getElementById('root')
 if (!root) throw new Error('no #root in index.html')

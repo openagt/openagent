@@ -115,7 +115,8 @@ function codexSubagents(item: Record<string, unknown>, completed: boolean): Extr
  * One file of a Codex change: its path, its kind (`add`, `delete`, `update`, as a word or as
  * `{ type }`) and its `diff`. A changed file's diff is a patch, whose `+` and `-` lines are
  * counted. An added or a deleted file's diff is the file's content when it is no patch: every
- * line of it is added, or removed. A change with no path says nothing.
+ * line of it is added, or removed. A file moved (`update` with a `move_path`) is said by its new path.
+ * A change with no path says nothing.
  */
 function codexFileChange(raw: unknown): FileChange[] {
   if (typeof raw !== 'object' || raw === null) return []
@@ -128,7 +129,24 @@ function codexFileChange(raw: unknown): FileChange[] {
   const hunks = hunkLines(diff)
   if (kind === 'add') return [{ path, added: hunks ? patchSize(hunks).added : lineCount(diff), removed: 0, created: true }]
   if (kind === 'delete') return [{ path, added: 0, removed: hunks ? patchSize(hunks).removed : lineCount(diff) }]
-  return [{ path, ...patchSize(hunks ?? []) }]
+  const moved = field(kindOf, 'move_path')
+  return [{ path: typeof moved === 'string' && moved !== '' ? moved : path, ...patchSize(hunks ?? []) }]
+}
+
+/**
+ * A finished search of the web, as its call is said: what it looked for, or what it did with a page
+ * it found, which Codex reports as a search too (`action`): opened it, or looked for words in it.
+ */
+function webSearchCall(item: Record<string, unknown>): { label: string; detail?: string; whole?: string } {
+  const action = item['action']
+  const said = (value: unknown): string | undefined => (typeof value === 'string' && value.trim() !== '' ? value : undefined)
+  const kind = field(action, 'type')
+  const url = said(field(action, 'url'))
+  if (kind === 'openPage' && url !== undefined) return { label: 'openPage', ...callArgument(url) }
+  const pattern = said(field(action, 'pattern'))
+  if (kind === 'findInPage' && pattern !== undefined) return { label: 'findInPage', ...callArgument(pattern) }
+  const queries = field(action, 'queries')
+  return { label: 'webSearch', ...callArgument(said(item['query']) ?? said(field(action, 'query')) ?? (Array.isArray(queries) ? queries.map(said).find(query => query !== undefined) : undefined)) }
 }
 
 /** The one turn a {@link CodexAppServerParser} asks for. */
@@ -144,6 +162,8 @@ export interface CodexTurnRequest {
   sandbox: CodexSandbox
   /** The framing, given to a fresh conversation as Codex's developer instructions. */
   framing?: string
+  /** Nobody goes back to this conversation: Codex writes no session file of it. */
+  unsaved?: true
   model?: string
   /** The conversation to continue; without it, a fresh one starts. */
   resumeId?: string
@@ -390,7 +410,7 @@ export class CodexAppServerParser implements AgentCliParser {
       // Before the conversation opens, which is when Codex reads its skills.
       if (this.turn.skillsRoot !== undefined) this.request('skills/extraRoots/set', { extraRoots: [this.turn.skillsRoot] }, () => [], () => [])
       if (this.turn.resumeId !== undefined) this.request('thread/resume', { ...thread, threadId: this.turn.resumeId }, onThread)
-      else this.request('thread/start', { ...thread, ...(this.turn.framing ? { developerInstructions: this.turn.framing } : {}) }, onThread)
+      else this.request('thread/start', { ...thread, ...(this.turn.framing ? { developerInstructions: this.turn.framing } : {}), ...(this.turn.unsaved ? { ephemeral: true } : {}) }, onThread)
       return []
     })
   }
@@ -726,6 +746,8 @@ export class CodexAppServerParser implements AgentCliParser {
       if (completed) this.commands.delete(id)
       else if (typeof item['command'] === 'string') this.commands.set(id, item['command'])
     }
+    // A search of the web says what it looked for only once it is over: said then, whole.
+    if (type === 'webSearch') return completed ? [{ type: 'action', ...webSearchCall(item), ...(typeof id === 'string' ? { id } : {}), ...by }] : []
     // A collab call is one or more subagents of the agent's own, said beside the call's own row.
     const collab = COLLAB_ITEMS.has(type) ? codexSubagents(item, completed) : []
     if (!completed) return [{ type: 'action', label: type, ...callArgument(codexArgument(item)), ...(typeof id === 'string' ? { id } : {}), ...by }, ...collab]

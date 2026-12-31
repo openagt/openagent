@@ -82,6 +82,16 @@ export function repoDetail(repo: { path: string; url?: string | undefined }): st
 
 const sameRow = (a: Row, b: Row): boolean => a.value === b.value
 
+/**
+ * How a row answers what is typed: 0 when its name, or its name after its owner's, starts with it, 1
+ * when its name has it, 2 when only its folder or its address does. A folder's path has the name of
+ * the person's home, and of the folder their projects are in: typed, it finds every row.
+ */
+const farOff = (row: Row, query: string): number => {
+  const at = row.label.toLowerCase().indexOf(query)
+  return at < 0 ? 2 : at === 0 || row.label[at - 1] === '/' ? 0 : 1
+}
+
 const matches = (row: Row, query: string): boolean => `${row.label}\n${row.search}`.toLowerCase().includes(query)
 
 /**
@@ -94,7 +104,7 @@ const matches = (row: Row, query: string): boolean => `${row.label}\n${row.searc
  */
 function pickerGroups(none: Row | null, projects: readonly Row[], where: readonly Group[], typed: string): Group[] {
   const query = typed.trim().toLowerCase()
-  const kept = (rows: readonly Row[], most: number) => (query ? rows.filter(row => matches(row, query)) : rows).slice(0, most)
+  const kept = (rows: readonly Row[], most: number) => (query ? rows.filter(row => matches(row, query)).sort((a, b) => farOff(a, query) - farOff(b, query)) : rows).slice(0, most)
   const address = typedRepository(typed)?.address
   const known = address !== undefined && [...projects, ...where.flatMap(group => group.items)].some(row => row.search.toLowerCase().includes(address))
   const add: Row[] = address !== undefined && !known ? [{ value: `address:${address}`, label: `Add ${address}`, detail: 'Cloned to this computer, as a project', pick: { kind: 'address', typed: typed.trim() }, search: '' }] : []

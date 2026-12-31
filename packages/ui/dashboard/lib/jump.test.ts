@@ -133,5 +133,18 @@ describe('jumpGroups', () => {
       ])
       expect(foundParts('vike', 'vkie')).toEqual([{ text: 'vike', found: false }])
     })
+
+    test("an accent and the kind of an apostrophe do not count, typed or in the name, and the name's own letters are marked", () => {
+      const names = (query: string) => jumpGroups([{ label: 'Sessions', limit: 9, rows: ['Café menu', 'Cafe\u0301 terrace', 'Don’t drop the logs', '한글 문서', '하늘'].map(name => ({ key: name, name })) }], query).flatMap(group => group.items.map(row => row.name))
+      expect(names('cafe')).toEqual(['Café menu', 'Cafe\u0301 terrace'])
+      expect(names('CAFÉ')).toEqual(['Café menu', 'Cafe\u0301 terrace'])
+      expect(names("don't")).toEqual(['Don’t drop the logs'])
+      // A letter that only shares its first part with another is another letter.
+      expect(names('한')).toEqual(['한글 문서'])
+      expect(foundParts('Le Café', 'cafe')).toEqual([{ text: 'Le ', found: false }, { text: 'Café', found: true }])
+      expect(foundParts('Cafe\u0301s', 'cafes')).toEqual([{ text: 'Cafés', found: true }])
+      // Capitals whose lower case is longer keep every later letter in its place.
+      expect(foundParts('İİ menu', 'menu')).toEqual([{ text: 'İİ ', found: false }, { text: 'menu', found: true }])
+    })
   })
 })

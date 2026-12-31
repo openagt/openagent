@@ -293,6 +293,7 @@ export class CodexSession implements DriverSession {
       ...(this.startOpts.skillsFolder !== undefined ? { skillsRoot: join(this.startOpts.skillsFolder, '.agents', 'skills') } : {}),
       sandbox: this.config.sandbox ?? 'workspace-write',
       ...(framing ? { framing } : {}),
+      ...(this.startOpts.noTools ? { unsaved: true as const } : {}),
       // The prompt's model: a resumed conversation goes on with another as well as with its own.
       ...(opts.model ? { model: opts.model } : {}),
       ...(resumeId !== undefined ? { resumeId } : {}),

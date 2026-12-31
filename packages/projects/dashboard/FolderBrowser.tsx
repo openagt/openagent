@@ -117,7 +117,7 @@ export function FolderBrowser({
     else go(entry.path)
   }
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement> & { preventBaseUIHandler?: () => void }) => {
-    if (event.key !== 'Enter') return
+    if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
     if (!(event.metaKey || event.ctrlKey) && highlighted.current !== undefined) return
     event.preventDefault()
     event.preventBaseUIHandler?.()

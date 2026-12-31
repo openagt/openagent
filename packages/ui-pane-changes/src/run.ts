@@ -11,7 +11,7 @@ import type { RpcHost } from '@openagt/ui/rpc'
 import { readFileStatuses, type FileGitStatus } from './status.js'
 import { safeRepoPath } from '@openagt/ui/checkout-file'
 import { CONTEXT_LINES } from './context-lines.js'
-import { parseNumstat, readFileChanges, readFileDiff, type FileDiff } from './diff.js'
+import { NUMSTAT, parseNumstat, readFileChanges, readFileDiff, type FileDiff } from './diff.js'
 
 // What a run changed, for the agent page's Changes pane, for as long as git still has it. The run's
 // checkout while it exists; once it is reclaimed, the run's branch, local or on origin; once the
@@ -269,7 +269,7 @@ async function changedPaths(git: GitRunner, { cwd, from, to }: Span): Promise<Re
 /** What a span's commits changed, each path with its line counts from `git diff --numstat`; nothing without a span. */
 async function committedChanges(git: GitRunner, span: Span | undefined): Promise<Record<string, FileMark>> {
   if (!span) return {}
-  const [changes, numstat] = await Promise.all([changedPaths(git, span), git(['-c', 'core.quotePath=false', 'diff', '--numstat', '--no-renames', span.from, span.to], span.cwd).catch(() => '')])
+  const [changes, numstat] = await Promise.all([changedPaths(git, span), git(['diff', ...NUMSTAT, span.from, span.to], span.cwd).catch(() => '')])
   for (const count of parseNumstat(numstat)) {
     const mark = changes[count.path]
     if (mark && !count.binary) changes[count.path] = { ...mark, added: count.added, removed: count.removed }

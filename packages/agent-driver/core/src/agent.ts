@@ -214,6 +214,8 @@ export interface DriverStartOptions {
    * (`--tools ""`), which takes a turn from ~23,000 tokens to ~3,600. Codex has none: its tools
    * ride on its feature flags, which go off one by one, and what is left is its own base
    * instructions — ~11,300 tokens down to ~8,800.
+   *
+   * Neither saves its conversation: nobody goes back to it.
    */
   noTools?: boolean
   /**
@@ -637,6 +639,7 @@ export interface BackgroundTask {
 /**
  * One file a tool call changed, as the call's own CLI reports it: the path as the CLI names it,
  * how many lines the call added and how many it removed, and `created` when the call made the file.
+ * A file it moved is said by its new path.
  */
 export interface FileChange {
   path: string

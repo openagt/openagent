@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 import { Check } from 'lucide-react'
-import { cn, InlineMarkdown, isMobileScreen, Markdown, MOD_KEY, pressed, Radio, RadioGroup, typedInto, useAction, useModuleHost, useOpenAgentDown, type UiQuestion, type UiQuestionProps } from '@openagt/ui/module'
+import { cn, InlineMarkdown, isMobileScreen, Markdown, MOD_KEY, overlayOpen, pressed, Radio, RadioGroup, typedInto, useAction, useModuleHost, useOpenAgentDown, type UiQuestion, type UiQuestionProps } from '@openagt/ui/module'
 import { picksIn } from '../src/said.js'
 import { sendAnswer, type Answer, type Answers } from './calls.js'
 
@@ -180,7 +180,8 @@ function Question({ question, draft, number, busy, locked = false, ownWords, onC
               disabled={busy}
               onChange={e => onChange?.({ ...draft, other: e.target.value })}
               onKeyDown={e => {
-                if (e.key !== 'Enter' || pressed(e, 'answer')) return
+                // An Enter pressed to compose a character takes the word the keyboard proposes, and answers nothing.
+                if (e.key !== 'Enter' || e.nativeEvent.isComposing || pressed(e, 'answer')) return
                 e.preventDefault()
                 onEnter?.()
               }}
@@ -329,13 +330,16 @@ function OpenCard({ projectId, agentId, question: choice, active = false, focuse
       // Keys typed into a text field are that field's, except this card's own "Other" row.
       // So is one a field outside the card took: the message box sends on Ctrl+Enter, and is no field while it sends.
       if (e.defaultPrevented && !card.current?.contains(e.target as Node | null)) return
+      // One pressed while a menu or a dialog is open over the page is that one's: a digit there picked an answer behind it.
+      if (overlayOpen()) return
       if (pressed(e, 'answer')) {
         if (typedInto(e.target) && !card.current?.contains(e.target as Node | null)) return
         e.preventDefault()
         keys.current.submit()
         return
       }
-      if (pressed(e, 'pick') && keys.current.pickKey(Number(e.key))) e.preventDefault()
+      // Held down, it is one press: of several choices it would be ticked and unticked in turn.
+      if (pressed(e, 'pick') && (e.repeat || keys.current.pickKey(Number(e.key)))) e.preventDefault()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)

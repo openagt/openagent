@@ -162,6 +162,22 @@ test("the copies made while a run went on are found by the folder they name; one
   }
 })
 
+test("a copy whose only work is a new file is kept, also for a person whose git hides new files (`status.showUntrackedFiles=no`)", async () => {
+  const at = await repoAhead()
+  try {
+    const home = join(at.dir, 'home')
+    await git(['checkout', '-q', 'main'], at.repo)
+    await addSessionRepos(home, 'run7', [], [at.repo], git)
+    const copy = join(home, 'run7', 'app')
+    await git(['config', 'status.showUntrackedFiles', 'no'], copy)
+    await writeFile(join(copy, 'draft.md'), 'not added to git yet\n')
+    assert.deepEqual(await dropUntouchedCopies(home, 'run7', git), [])
+    assert.equal(await exists(join(copy, 'draft.md')), true)
+  } finally {
+    await rm(at.dir, { recursive: true, force: true })
+  }
+})
+
 test("a repo is named by its top folder as it was given, the way the dashboard lists it; given by two ways to it, it counts once", async () => {
   const at = await repoAhead()
   try {

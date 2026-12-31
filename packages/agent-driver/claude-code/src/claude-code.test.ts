@@ -11,6 +11,34 @@ import { claudeSaved } from './claude-settings.js'
 import { StreamJsonParser } from './claude-code-stream.js'
 import { ConversationGoneError, keepImage, runCliSession, type SpawnLike, type SpawnedProcess, type DriverEvent } from '@openagt/agent-driver'
 
+test('a compaction is a step of the agent, said as it begins; one that failed says why; one whose beginning was not said is said once done', () => {
+  const p = new StreamJsonParser()
+  const say = (fields: object) => p.push(JSON.stringify({ type: 'system', session_id: 's', ...fields }))
+  assert.deepEqual(say({ subtype: 'status', status: 'compacting', uuid: 'c1' }), [{ type: 'action', label: 'Compact', id: 'c1' }])
+  assert.deepEqual(say({ subtype: 'status', status: 'compacting', uuid: 'c2' }), [], 'said again, it is the same one')
+  assert.deepEqual(say({ subtype: 'status', status: null, compact_result: 'success', uuid: 'c3' }), [])
+  assert.deepEqual(say({ subtype: 'compact_boundary', compact_metadata: { trigger: 'auto', pre_tokens: 160_000 }, uuid: 'c4' }), [])
+  assert.deepEqual(say({ subtype: 'compact_boundary', compact_metadata: { trigger: 'auto', pre_tokens: 160_000 }, uuid: 'c5' }), [{ type: 'action', label: 'Compact', id: 'c5' }])
+  say({ subtype: 'status', status: 'compacting', uuid: 'c6' })
+  assert.deepEqual(say({ subtype: 'status', status: null, compact_result: 'failed', compact_error: 'The conversation is too short.', uuid: 'c7' }), [{ type: 'output', id: 'c6', text: 'The conversation is too short.', failed: true }])
+  assert.deepEqual(say({ subtype: 'status', status: null, uuid: 'c8' }), [], 'any other status is none')
+})
+
+test("Claude's API refusing a request again and again is said once, the first quick tries again are not", () => {
+  const p = new StreamJsonParser()
+  const retry = (attempt: number, fields: object = { error_status: 529, error: 'overloaded' }) => p.push(JSON.stringify({ type: 'system', subtype: 'api_retry', attempt, max_retries: 10, retry_delay_ms: 600, session_id: 's', ...fields }))
+  assert.deepEqual([1, 2, 3, 4, 5].flatMap(attempt => retry(attempt)), [{ type: 'notice', message: "Claude's API answered 529 (overloaded): Claude Code asks it again by itself, up to 10 times" }])
+  assert.deepEqual(retry(3, { error_status: null, error: 'unknown' }), [{ type: 'notice', message: "Claude's API gave no answer: Claude Code asks it again by itself, up to 10 times" }])
+})
+
+test('what the agent watches is said by its words for it, the command it watches by whole; a wake-up by its reason, a message by whom it is to', () => {
+  const p = new StreamJsonParser()
+  const call = (name: string, input: object) => p.push(JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', id: name, name, input }] } })).filter(e => e.type === 'action')
+  assert.deepEqual(call('Monitor', { command: 'until [ -s out.txt ]; do sleep 1; done', description: 'the tests’ output', timeout_ms: 1000 }), [{ type: 'action', label: 'Monitor', detail: 'the tests’ output', whole: 'until [ -s out.txt ]; do sleep 1; done', id: 'Monitor' }])
+  assert.deepEqual(call('ScheduleWakeup', { delaySeconds: 480, reason: 'CI takes about 8 minutes', prompt: '<<autonomous-loop-dynamic>>' }), [{ type: 'action', label: 'ScheduleWakeup', detail: 'CI takes about 8 minutes', id: 'ScheduleWakeup' }])
+  assert.deepEqual(call('SendMessage', { to: 'reviewer', message: 'Look again' }), [{ type: 'action', label: 'SendMessage', detail: 'reviewer', id: 'SendMessage' }])
+})
+
 test('StreamJsonParser surfaces assistant text + tool names, keeps the result', () => {
   const p = new StreamJsonParser()
   // The very first line announces the session id (#1322): surfaced immediately, not held for
@@ -710,6 +738,7 @@ test('a session with nothing to do in its folder is started with no tools, no MC
   assert.deepEqual(bare.args.slice(bare.args.indexOf('--tools'), bare.args.indexOf('--tools') + 2), ['--tools', ''])
   assert.ok(bare.args.includes('--strict-mcp-config'))
   assert.ok(!bare.args.includes('--mcp-config'), 'no servers either, so none are written')
+  assert.ok(bare.args.includes('--no-session-persistence'), 'and nobody goes back to it, so it is not saved')
   // Nor the person's instructions: a small model naming a run answered from them ("Ubuntu dev box
   // pnpm") rather than from the words it was given.
   assert.equal(bare.env['CLAUDE_CODE_DISABLE_CLAUDE_MDS'], '1')
@@ -718,6 +747,7 @@ test('a session with nothing to do in its folder is started with no tools, no MC
   const usual = await run()
   assert.ok(!usual.args.includes('--tools'))
   assert.ok(!usual.args.includes('--strict-mcp-config'))
+  assert.ok(!usual.args.includes('--no-session-persistence'))
   assert.ok(usual.args.includes('--mcp-config'))
   assert.equal(usual.env['CLAUDE_CODE_DISABLE_CLAUDE_MDS'], undefined)
 })

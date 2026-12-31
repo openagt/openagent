@@ -8,7 +8,7 @@ import { ACTIVITY, NOTIFICATION_ICON, WAITING, activityKey, useNewItemNotificati
 
 const made = vi.fn()
 /** Each notification made, to click. */
-let shown: { onclick: (() => void) | null }[] = []
+let shown: { onclick: (() => void) | null; closed: boolean }[] = []
 /** What a click opened in this tab. */
 const openAgent = vi.fn()
 
@@ -23,7 +23,10 @@ beforeEach(() => {
       made(title, opts)
       shown.push(this)
     }
-    close(): void {}
+    closed = false
+    close(): void {
+      this.closed = true
+    }
   }
   vi.stubGlobal('Notification', FakeNotification)
 })
@@ -67,6 +70,19 @@ describe('what waits on the person (#627)', () => {
     rerender({ items: read([] as WaitingItem[]) })
     rerender({ items: read([item(1, 'u1'), item(2, 'u2')]) })
     expect(made.mock.calls.map(call => call[0])).toEqual(['2 items waiting on human'])
+  })
+
+  test('a notification closes once all it told of is over, also when it was answered elsewhere; never because a project could not be read', () => {
+    const { rerender } = render(true)
+    rerender({ items: read([] as WaitingItem[]) })
+    rerender({ items: read([awaiting('g1', 'Cache the auth store?'), item(2, 'u2')]) })
+    expect(shown.map(each => each.closed)).toEqual([false])
+    rerender({ items: unread<WaitingItem>() })
+    expect(shown.map(each => each.closed)).toEqual([false])
+    rerender({ items: read([item(2, 'u2')]) })
+    expect(shown.map(each => each.closed)).toEqual([false])
+    rerender({ items: read([] as WaitingItem[]) })
+    expect(shown.map(each => each.closed)).toEqual([true])
   })
 
   test('a notification carries OpenAgent’s mark in color, a PNG the dashboard serves', () => {

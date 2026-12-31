@@ -8,6 +8,7 @@
 // A word typed with a slip of one letter finds a name it nearly spells (`skilhub` skillhub, #2863),
 // under every row the words find as typed: in its group, and a group that only nearly finds goes after
 // every group that finds as typed (`appea` was the run "app asks" over Settings' Appearance, #2878).
+// An accent and the kind of an apostrophe do not count: `cafe` finds Café, and `don't` a name that has `don’t`.
 
 import { projectInitials } from '@openagt/plugins/browser'
 
@@ -42,11 +43,25 @@ export interface JumpGroup<R extends JumpRow> {
   more: number
 }
 
+/**
+ * `text` as it is looked for: in lower case, its Latin and Greek letters without their accents, each
+ * apostrophe the keyboard's. As long as `text` is ({@link composed}), each letter in its own place,
+ * so what is found in it is where it is in the name shown.
+ */
+function folded(text: string): string {
+  const plain = text.replace(/[^\x00-\x7f]/g, letter => (/[‘’ʼ´]/.test(letter) ? "'" : /[\p{Script=Latin}\p{Script=Greek}]/u.test(letter) ? letter.normalize('NFD')[0]! : letter))
+  return plain.toLowerCase()
+}
+
+/** `text` with each accent in its letter: macOS gives a folder's name with the two apart. */
+const composed = (text: string): string => text.normalize('NFC')
+
 /** Where `word` starts in `text`: at its start 3, at a word's 2, inside a word 1, nowhere 0. */
 function found(text: string, word: string): number {
-  const at = text.toLowerCase().indexOf(word)
+  const whole = composed(text)
+  const at = folded(whole).indexOf(word)
   if (at < 0) return 0
-  return at === 0 ? 3 : /[^\p{L}\p{N}]/u.test(text[at - 1]!) ? 2 : 1
+  return at === 0 ? 3 : /[^\p{L}\p{N}]/u.test(whole[at - 1]!) ? 2 : 1
 }
 
 /** How long a word is found with a slip of one letter too: a shorter one would nearly be in most names. */
@@ -68,7 +83,7 @@ function oneEdit(text: string, from: number, to: number, word: string): boolean 
 /** Where `word`, of {@link NEAR_FROM} letters or more, is in `text` but for one edit, the first place of its own length first. */
 function nearly(text: string, word: string): [number, number] | undefined {
   if (word.length < NEAR_FROM) return undefined
-  const lower = text.toLowerCase()
+  const lower = folded(composed(text))
   for (const length of [word.length, word.length - 1, word.length + 1]) {
     for (let at = 0; at + length <= lower.length; at++) if (oneEdit(lower, at, at + length, word)) return [at, at + length]
   }
@@ -103,14 +118,17 @@ function ranked<R extends JumpRow>(rows: readonly R[], words: readonly string[])
     .sort((a, b) => a.near - b.near || b.score - a.score || a.at - b.at)
 }
 
+/** The words of what is typed, as they are looked for ({@link folded}). */
+const wordsOf = (query: string): string[] => folded(composed(query)).split(/\s+/).filter(Boolean)
+
 /**
  * The groups the jump shows for `query`, in the order given, empty ones left out; the row whose
  * short key is typed first, in its group, first; a group whose rows only nearly have the words
  * after every group with a row that has them as typed.
  */
 export function jumpGroups<R extends JumpRow>(candidates: readonly JumpCandidates<R>[], query: string): JumpGroup<R>[] {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
-  const typed = words.join(' ')
+  const words = wordsOf(query)
+  const typed = query.toLowerCase().split(/\s+/).filter(Boolean).join(' ')
   const placed = new Set<string>()
   const groups: JumpGroup<R>[] = []
   const nearOnly = new Set<JumpGroup<R>>()
@@ -169,11 +187,12 @@ export function projectHotkeys(projects: readonly { id: string; name: string; ad
  * A name cut into what the typed words found in it and the rest, in order: each word's first place, else
  * where it nearly is, the places never overlapping.
  */
-export function foundParts(name: string, query: string): { text: string; found: boolean }[] {
-  const lower = name.toLowerCase()
+export function foundParts(shown: string, query: string): { text: string; found: boolean }[] {
+  const name = composed(shown)
+  const lower = folded(name)
   const spans: [number, number][] = []
   const free = ([start, end]: [number, number]) => !spans.some(([from, to]) => start < to && end > from)
-  for (const word of query.toLowerCase().split(/\s+/).filter(Boolean)) {
+  for (const word of wordsOf(query)) {
     let at = lower.indexOf(word)
     while (at >= 0 && !free([at, at + word.length])) at = lower.indexOf(word, at + 1)
     const span: [number, number] | undefined = at >= 0 ? [at, at + word.length] : nearly(name, word)
