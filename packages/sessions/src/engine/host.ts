@@ -362,6 +362,15 @@ export function localHost(deps: LocalHostDeps) {
       if (!(await patchRun(placeOf(run.project), run.id, patch, logs).catch(() => false))) throw new Error('the record was not updated')
     }),
 
+    /**
+     * Name a run as a person calls it, over the name it was given, a working one too: its record keeps the
+     * name, which its process neither hears of nor takes back (`byGivenName`).
+     */
+    rename: thenListedAnew(async (run: RunRef, name: string): Promise<void> => {
+      if (!isRunId(run.id)) throw new Error(`invalid session id: ${run.id}`)
+      if (!(await patchRun(placeOf(run.project), run.id, { name }, logs).catch(() => false))) throw new Error('The name could not be saved. If the session has just started, try again in a moment.')
+    }),
+
     /** The runs in a project, or with no project, newest first: a working run as it stands now. One just started goes by the name asked for it as it started, until its record has one. */
     async list(project?: RunRef['project'], wanted: RunsWanted = {}): Promise<RunSummary[]> {
       return withStartedNames(await listedRuns(placeOf(project), project?.id, wanted, reads))

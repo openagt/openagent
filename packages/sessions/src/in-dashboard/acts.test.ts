@@ -9,7 +9,7 @@ import type { Act, RunRef } from '../engine/host.js'
 import type { RpcHost } from '@openagt/ui/rpc'
 import { rpcHost } from '@openagt/ui/testing'
 import { runSummary } from '../testing.js'
-import { deleteSession, messageSession, sendMessageNow, stopSession, stopSessionTask, withdrawMessage, type SessionMessage } from './acts.js'
+import { deleteSession, messageSession, renameSession, sendMessageNow, stopSession, stopSessionTask, withdrawMessage, type SessionMessage } from './acts.js'
 
 // What a person does to a session on its page: what this computer's sessions are told, and what the page is answered.
 
@@ -25,17 +25,20 @@ function told(known: Partial<RunSummary> = {}) {
   const stopped: [RunRef, { by?: By } | undefined][] = []
   const noted: [RunRef, Act][] = []
   const deleted: RunRef[] = []
+  const renamed: [RunRef, string][] = []
   return {
     lines,
     stopped,
     noted,
     deleted,
+    renamed,
     sessions: {
       list: async () => [runSummary({ id: HERE, ...known })],
       steer: async (run: RunRef, line: InboxLine) => void lines.push([run, line]),
       stop: async (run: RunRef, opts?: { by?: By }) => void stopped.push([run, opts]),
       note: async (run: RunRef, act: Act) => void noted.push([run, act]),
       delete: async (run: RunRef) => void deleted.push(run),
+      rename: async (run: RunRef, name: string) => void renamed.push([run, name]),
     },
   }
 }
@@ -130,6 +133,15 @@ test('a message is taken back or hurried by its id, a task stopped by its own, a
   assert.deepEqual(await sendMessageNow(sessions, rpcHost(), { agentId: HERE, id: '' }), { ok: false, error: 'unknown message' })
   assert.deepEqual(await stopSessionTask(sessions, rpcHost(), { agentId: HERE, task: '' }), { ok: false, error: 'unknown task' })
   assert.equal(lines.length, 4)
+})
+
+test('a session is renamed on one line, cut to a name\'s length; a name of no word is refused (#3444)', async () => {
+  const { sessions, renamed } = told()
+  assert.deepEqual(await renameSession(sessions, rpcHost(), { agentId: HERE, name: '  Settings\n page ' }), { ok: true })
+  assert.deepEqual(await renameSession(sessions, rpcHost(), { agentId: HERE, name: 'a'.repeat(300) }), { ok: true })
+  assert.deepEqual(renamed, [[REF, 'Settings page'], [REF, 'a'.repeat(100)]])
+  for (const name of [' \n ', undefined as never]) assert.deepEqual(await renameSession(sessions, rpcHost(), { agentId: HERE, name }), { ok: false, error: 'A session is named in words.' })
+  assert.equal(renamed.length, 2)
 })
 
 test('a string that is no session\'s id is refused before anything is asked (#749), and what the sessions refuse is said in their words', async () => {

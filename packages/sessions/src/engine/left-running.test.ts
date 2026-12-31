@@ -8,6 +8,7 @@ import { worktreePath } from '../folder/own-folder.js'
 import { logCardFile, logDiaryFile } from '@openagt/agent-driver'
 import type { SeenProcess } from '../leftovers.js'
 import { liveDir } from './live-card.js'
+import { writeRun } from '../record-store.js'
 import { leftRunning, leftTrees, stopLeft, waitingIn } from './left-running.js'
 
 // What each session left running, by session: its processes outside its run's own, one row per
@@ -93,6 +94,10 @@ test("each session's leftovers come with its project, name and end; a working on
     assert.deepEqual(unread, ['2026-12-01T00-00-00-000Z'])
     const one = await leftRunning([{ dir: repo, projectId: 'shop' }], ENDED, { scan: async () => processes, host: HERE })
     assert.deepEqual([one.runs.map(run => run.runId), one.unread], [[ENDED], []])
+    // A working one renamed goes by that name, which its record alone has.
+    await writeRun(repo, { id: WORKING, startedAt: '2026-12-10T17:54:42.492Z', status: 'running', title: 'Retry the PR', renamed: true }, [])
+    const renamed = await leftRunning([{ dir: repo, projectId: 'shop' }], WORKING, { scan: async () => processes, host: HERE })
+    assert.deepEqual(renamed.runs.map(run => run.title), ['Retry the PR'])
   } finally {
     await rm(repo, { recursive: true, force: true })
   }
