@@ -57,7 +57,7 @@ const givenBack: string[] = []
 /** Why each of those was given back, as the box says it. */
 const givenWhy: string[] = []
 vi.mock('./AgentComposer.js', () => ({
-  AgentComposer: ({ live, asked, options, context, onSending, onQueued, editInBox, giveBack, step, overBox, publish }: { publish?: string; step?: { label: ReactNode; card: ReactNode }; overBox?: ReactNode; live: boolean; asked?: boolean; options?: { skills?: { project?: 'all' | 'none' | string[] } }; context?: ReactNode; onSending?: (text: string | null) => void; onQueued?: (message: { id: string; text: string; later: boolean }) => void; editInBox?: { current: ((text: string) => void) | null }; giveBack?: { current: ((text: string, attachments: string[] | undefined, why: string) => void) | null }; row?: ReactNode }) => {
+  AgentComposer: ({ live, asked, options, context, onSending, onQueued, editInBox, giveBack, step, overBox, publish }: { publish?: string; step?: { label: ReactNode; card: ReactNode }; overBox?: ReactNode; live: boolean; asked?: boolean; options?: { skills?: { project?: 'all' | 'none' | string[] } }; context?: ReactNode; onSending?: (text: string | null) => void; onQueued?: (message: { id: string; text: string; later: boolean; stopping?: true }) => void; editInBox?: { current: ((text: string) => void) | null }; giveBack?: { current: ((text: string, attachments: string[] | undefined, why: string) => void) | null }; row?: ReactNode }) => {
     if (editInBox) editInBox.current = text => void edited.push(text)
     if (giveBack)
       giveBack.current = (text, _attachments, why) => {
@@ -70,6 +70,7 @@ vi.mock('./AgentComposer.js', () => ({
         {step?.card}
         {overBox}
         <button type="button" onClick={() => onQueued?.({ id: `m${++queuedIds}`, text: 'and then this', later: false })}>queue-one</button>
+        <button type="button" onClick={() => onQueued?.({ id: `m${++queuedIds}`, text: 'and then this', later: false, stopping: true })}>queue-stopping</button>
         <button type="button" onClick={() => onQueued?.({ id: `m${++queuedIds}`, text: 'after the turn', later: true })}>queue-later</button>
         <button type="button" onClick={() => onSending?.('add a logout button')}>continue-it</button>
         <span data-testid="composer-options">{JSON.stringify(options ?? null)}</span>
@@ -735,6 +736,36 @@ describe('a message sent while the agent works', () => {
       await act(async () => {})
       act(() => void vi.advanceTimersByTime(0))
       expect(queuedBoxes()).toHaveLength(0)
+      expect(givenBack).toEqual(['and then this'])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  test('one sent while the run was stopping waits five seconds before it goes back to the box, and does not when the run goes on with it', async () => {
+    vi.useFakeTimers()
+    try {
+      givenBack.length = 0
+      const before = [start('go'), text]
+      const stopped = [...before, { kind: 'end', ok: false, stopped: true }] as RunEvent[]
+      /** Send one in `agentId` as it stops, and wait `ms` once it has stopped. */
+      const sendAsItStops = async (agentId: string, ms: number) => {
+        const { rerender } = render(view({ agentId, live: true, events: before }))
+        fireEvent.click(screen.getByText('queue-stopping'))
+        rerender(view({ agentId, live: false, card: { status: 'stopped' }, events: stopped }))
+        await act(async () => {})
+        act(() => void vi.advanceTimersByTime(ms))
+        return rerender
+      }
+      const rerender = await sendAsItStops('run-1', 4_000)
+      expect(queuedBoxes()).toHaveLength(1)
+      // It came once the run had ended: the run goes on with it.
+      rerender(view({ live: true, events: [...stopped, start('and then this')] }))
+      await act(async () => {})
+      act(() => void vi.advanceTimersByTime(10_000))
+      expect(givenBack).toEqual([])
+      cleanup()
+      await sendAsItStops('run-2', 5_000)
       expect(givenBack).toEqual(['and then this'])
     } finally {
       vi.useRealTimers()

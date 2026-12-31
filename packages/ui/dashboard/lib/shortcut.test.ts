@@ -54,6 +54,13 @@ describe('which key press is which shortcut', () => {
     expect(pressed(press({ key: 'B', ctrlKey: true, shiftKey: true }), 'sidebar')).toBe(false)
   })
 
+  test('with Caps Lock on, the letter comes as a capital and the shortcut is the same', () => {
+    expect(pressed(press({ key: 'K', code: 'KeyK', ctrlKey: true }), 'jump')).toBe(true)
+    expect(pressed(press({ key: 'B', code: 'KeyB', metaKey: true }), 'sidebar')).toBe(true)
+    // Shift takes it back: Ctrl+Shift+B stays the browser's own.
+    expect(pressed(press({ key: 'b', code: 'KeyB', ctrlKey: true, shiftKey: true }), 'sidebar')).toBe(false)
+  })
+
   test('a keyboard of another script presses the key its letter is on: Russian, Greek, Hebrew, Thai', () => {
     expect(pressed(press({ key: 'л', code: 'KeyK', ctrlKey: true }), 'jump')).toBe(true)
     expect(pressed(press({ key: 'β', code: 'KeyB', metaKey: true }), 'sidebar')).toBe(true)

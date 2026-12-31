@@ -103,6 +103,15 @@ export function dashboardVars(env: NodeJS.ProcessEnv): { [name: string]: string 
   return { PATH: env.PATH ?? '/usr/bin:/bin:/usr/sbin:/sbin', ...(env.XDG_CONFIG_HOME ? { XDG_CONFIG_HOME: env.XDG_CONFIG_HOME } : {}) }
 }
 
+/**
+ * The node this runs on, by a path that stays: Homebrew runs it from a folder of its version
+ * (`<prefix>/Cellar/node/24.9.0/bin/node`), which its next upgrade deletes; `<prefix>/opt/node` leads to the one installed.
+ */
+export function lastingNode(node: string = process.execPath): string {
+  const kept = node.replace(/\/Cellar\/([^/]+)\/[^/]+\//, '/opt/$1/')
+  return existsSync(kept) ? kept : node
+}
+
 /** `url` in the person's browser, opened by `command` and not waited for: where none opens, the address is printed. */
 function openInBrowser(command: string, url: string): void {
   spawn(command, [url], { stdio: 'ignore', detached: true }).on('error', () => {}).unref()
@@ -159,12 +168,12 @@ export async function install(io: InstallIO = defaultIO, env: NodeJS.ProcessEnv 
   try {
     const dashboard = await lastingDashboard(platform.appDir(env), io)
     const { forwarding } = platform
-    await asAdmin(adminInstall({ node: process.execPath, dashboard }, forwarding, await forwarding.inPlace()), io)
+    await asAdmin(adminInstall({ node: lastingNode(), dashboard }, forwarding, await forwarding.inPlace()), io)
     administered = true
     // Before the dashboard starts, which answers the address of a certificate it finds.
     await removeOldCertificate(forwarding, io, env)
 
-    const output = await platform.startDashboard({ node: process.execPath, dashboard, vars: dashboardVars(env) }, env)
+    const output = await platform.startDashboard({ node: lastingNode(), dashboard, vars: dashboardVars(env) }, env)
     if (!(await until(() => answersAt(`http://127.0.0.1:${DASHBOARD_PORT}/`), 30_000))) {
       io.err(`The dashboard does not answer at ${LOCAL_ADDRESS} yet. Its log: ${output}`)
       return 1

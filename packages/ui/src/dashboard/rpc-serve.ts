@@ -172,6 +172,20 @@ function once(key: string, change: () => ReturnType<typeof answer>): ReturnType<
   return making
 }
 
+/** The changes under way whose page has no answer yet. */
+const unanswered = new Set<Promise<void>>()
+
+/** How long OpenAgent, as it stops, waits for them at most. */
+const LAST_ANSWERS_MS = 5_000
+
+/**
+ * Once every change under way is answered, {@link LAST_ANSWERS_MS} at most. Waited for before the connections are cut:
+ * a page whose answer never came asks the next OpenAgent, which knows nothing of the change and would make it again.
+ */
+export async function changesAnswered(): Promise<void> {
+  await Promise.race([Promise.allSettled([...unanswered]), new Promise(resolve => setTimeout(resolve, LAST_ANSWERS_MS).unref())])
+}
+
 /**
  * Answer the calls a page asked together (`rpc-batch.ts`), sent `[[name, args], ...]`: all asked at
  * once, each answered on a line of its own the moment it is ready, with the time it took here,
@@ -273,8 +287,10 @@ export function makeRpcMount(context: DashboardContext): (req: IncomingMessage, 
         return true
       }
       const change = req.headers[CALL_HEADER]
-      const { status, body } = await (typeof change === 'string' ? once(`${name} ${change}`, () => answer(context, name, args)) : answer(context, name, args))
-      await sendJson(req, res, status, body)
+      const answered = typeof change === 'string' ? once(`${name} ${change}`, () => answer(context, name, args)) : answer(context, name, args)
+      const sent = answered.then(({ status, body }) => sendJson(req, res, status, body))
+      if (typeof change === 'string') unanswered.add(sent)
+      await sent.finally(() => unanswered.delete(sent))
     } catch (err) {
       // An RPC that throws is a failed call, not a dead daemon: answer it and stay up. Without
       // this a rejected promise inside the mount became an unhandled rejection. A body left

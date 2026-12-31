@@ -3,10 +3,11 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { appendFile, mkdtemp, readFile, stat, writeFile } from 'node:fs/promises'
+import { appendFile, mkdir, mkdtemp, readdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { resolveChromePath } from '@openagt/util-chrome'
+import { launchChrome } from './chrome.js'
 import { runCli, stateFile } from './cli.js'
 import { AFTER_RUN_MS, shortAddress } from './host.js'
 import type { CdpSession } from './cdp.js'
@@ -35,6 +36,10 @@ const PAGES: Record<string, string> = {
     <script>setTimeout(() => { throw new TypeError('boom') }, 0)</script>
     <button onclick="console.error('clicked wrong')">Break</button>
     <a href="/two">Page two</a>`,
+  '/far': `<!doctype html><title>Far</title><style>html { scroll-behavior: smooth }</style><p id="out">not yet</p>
+    <input type="password" aria-label="Password" value="hunter2"><input type="password" aria-label="Again">
+    <div style="width: 300px; font: 16px/20px monospace"><span style="display: inline-block; width: 240px"></span><a href="/two">Page two</a></div>
+    <div style="height: 4000px"></div><button onclick="document.getElementById('out').textContent = 'pressed'">Far down</button>`,
   '/opener': `<!doctype html><title>Opener</title><p>first tab</p>
     <a href="/two" target="_blank">In a new tab</a>
     <button onclick="console.error('in the first tab')">Log</button>`,
@@ -146,6 +151,46 @@ test('the agent opens a page, reads it, types, picks, clicks and presses; the ch
   } finally {
     await cli('close')
     server.close()
+  }
+})
+
+test('a password is read as filled in, never what it is; a button far down a page that scrolls smoothly and a link broken over two lines are clicked; back stops at the first page', needsChrome, async () => {
+  const { url, server } = await site()
+  const { diary, cli } = await project()
+  try {
+    const { out } = await cli('open', `${url}/far`)
+    assert.match(out, /\[1\] input\[password\] "Password" \(filled in\)$/m)
+    assert.match(out, /\[2\] input\[password\] "Again" value=""$/m)
+    assert.doesNotMatch(out, /hunter2/)
+    assert.match((await cli('click', '4')).out, /^pressed$/m)
+    assert.match((await cli('click', '3')).out, /^Title: Two$/m)
+
+    // The person goes back in the live view: to the first page, and not to the blank one the browser started on.
+    const view = new URL(String((await lines(diary))[0]?.['url']))
+    const back = () => fetch(`${view.origin}/input?t=${view.searchParams.get('t')}`, { method: 'POST', body: JSON.stringify({ type: 'back' }) })
+    await back()
+    assert.ok(await until(async () => /^Title: Far$/m.test((await cli('read')).out)), 'back on the first page')
+    await back()
+    await new Promise(resolve => setTimeout(resolve, 500))
+    assert.match((await cli('read')).out, /^Title: Far$/m)
+  } finally {
+    await cli('close')
+    server.close()
+  }
+})
+
+test('Chrome starts under a long temporary folder too, as a session has under a long user name', needsChrome, async () => {
+  const was = process.env['TMPDIR']
+  const long = join(await mkdtemp(join(tmpdir(), 'skill-browser-test-')), 'x'.repeat(80))
+  await mkdir(long)
+  process.env['TMPDIR'] = long
+  try {
+    const started = await launchChrome(chrome!)
+    await started.close()
+    assert.deepEqual(await readdir(long), [], 'and leaves nothing there')
+  } finally {
+    if (was === undefined) delete process.env['TMPDIR']
+    else process.env['TMPDIR'] = was
   }
 })
 

@@ -3,8 +3,8 @@ import { strict as assert } from 'node:assert'
 import { chmod, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { test } from 'node:test'
-import { loginShellPath, mergePaths, withLoginShellPath } from './shell-path.js'
+import { mock, test } from 'node:test'
+import { loginShellPath, mergePaths, refreshLoginShellPath, withLoginShellPath } from './shell-path.js'
 
 /** A login shell whose rc files print their own lines, and whose PATH is `path`. */
 async function fakeShell(dir: string, body: string): Promise<string> {
@@ -43,6 +43,28 @@ test('a shell that is not there leaves the PATH as it was', { skip: process.plat
   const env: NodeJS.ProcessEnv = { PATH: '/usr/bin:/bin' }
   await withLoginShellPath(env, { shell: '/no/such/shell' })
   assert.equal(env['PATH'], '/usr/bin:/bin')
+})
+
+test('a shell that does not answer once, asked again on a busy computer, leaves the PATH it gave before', { skip: process.platform === 'win32' }, async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'oa-shell-path-'))
+  const { PATH, SHELL } = process.env
+  try {
+    process.env['SHELL'] = await fakeShell(dir, 'PATH=/fnm/bin:/usr/bin:/bin; export PATH; eval "$4"')
+    await refreshLoginShellPath()
+    const found = process.env['PATH']
+    assert.ok(found?.startsWith('/fnm/bin:'))
+    // Asked again, it ends without an answer.
+    process.env['SHELL'] = await fakeShell(dir, 'exit 1')
+    mock.timers.enable({ apis: ['Date'], now: Date.now() + 60_000 })
+    await refreshLoginShellPath()
+    assert.equal(process.env['PATH'], found)
+  } finally {
+    mock.timers.reset()
+    process.env['PATH'] = PATH
+    if (SHELL === undefined) delete process.env['SHELL']
+    else process.env['SHELL'] = SHELL
+    await rm(dir, { recursive: true, force: true })
+  }
 })
 
 test("the terminal's folders come first, and every folder only the service had stays after them", { skip: process.platform === 'win32' }, async () => {

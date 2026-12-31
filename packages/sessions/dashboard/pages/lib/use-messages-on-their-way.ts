@@ -151,6 +151,8 @@ export function useMessagesOnTheirWay(
   const endsNow = useRef(ends)
   endsNow.current = ends
   const settled = ended ? queued.filter(message => fateOf(message, prompts, ends) !== 'waits').length : 0
+  // One sent as the run was stopping may have come once it had ended: it then goes on with it a moment later, and is not handed back.
+  const atOnce = stopped && !queued.some(message => message.stopping)
   useEffect(() => {
     if (settled === 0 || !onScreen) return
     const timer = setTimeout(
@@ -160,10 +162,10 @@ export function useMessagesOnTheirWay(
         if (lost.length > 0) giveBack.current?.(lost.flatMap(message => (message.text !== '' ? [message.text] : [])).join('\n\n'), lost.flatMap(message => message.attachments ?? []), stopped ? 'stopped' : 'failed')
         setQueued(was => was.filter(message => (fates.get(message.id) ?? 'waits') === 'waits'))
       },
-      stopped ? 0 : QUEUED_UNREAD_MS,
+      atOnce ? 0 : QUEUED_UNREAD_MS,
     )
     return () => clearTimeout(timer)
-  }, [settled, stopped, onScreen, fateOf, setQueued])
+  }, [settled, stopped, atOnce, onScreen, fateOf, setQueued])
   // A run whose record ended again since the message was sent, and whose feed shows no prompt of it
   // five seconds on, as for the messages waiting above, never began on it: its words go back to the box.
   // The record can end before this page reads the lines of the leg that began on it. Again, not

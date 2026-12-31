@@ -42,6 +42,8 @@ const READ_SCRIPT = `(() => {
     let extra = ''
     if (tag === 'a') extra = ' -> ' + el.getAttribute('href')
     else if (type === 'checkbox' || type === 'radio') extra = el.checked ? ' (checked)' : ' (not checked)'
+    // A person types theirs in the live view: that there is one, never what it is.
+    else if (type === 'password') extra = el.value ? ' (filled in)' : ' value=""'
     else if (tag === 'input' || tag === 'textarea' || tag === 'select') extra = ' value=' + JSON.stringify(el.value)
     if (el.disabled) extra += ' (disabled)'
     items.push('[' + n + '] ' + kind + ' ' + JSON.stringify(label) + extra)
@@ -127,8 +129,10 @@ async function locate(page: CdpSession, ref: number): Promise<{ x: number; y: nu
     `(() => {
       const el = document.querySelector('[${REF}="${ref}"]')
       if (!el) return null
-      el.scrollIntoView({ block: 'center', inline: 'center' })
-      const r = el.getBoundingClientRect()
+      // At once, also where the page scrolls smoothly: its place is read right after.
+      el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' })
+      // A link broken over two lines has a box on each, and the middle of both together is beside it: the largest is meant.
+      const r = [...el.getClientRects()].sort((a, b) => b.width * b.height - a.width * a.height)[0] || el.getBoundingClientRect()
       return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
     })()`,
   )

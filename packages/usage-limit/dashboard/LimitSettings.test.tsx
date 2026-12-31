@@ -88,6 +88,13 @@ describe('the line, in days from an even pace', () => {
     expect(screen.getByText('1½ days ahead of an even pace')).toBeTruthy()
   })
 
+  test('moved and the page left at once, it is saved all the same', async () => {
+    const call = show(-1)
+    drag(await slider(), 1)
+    cleanup()
+    await waitFor(() => expect(saves(call)).toEqual([points(1)]), { timeout: 200 })
+  })
+
   test('a save that was refused says why, and the line is the saved one again', async () => {
     show(-1, () => ({ ok: false, error: 'a line is a number of percentage points' }))
     const line = await slider()

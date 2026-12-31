@@ -48,11 +48,11 @@ export function copyName(file: string, taken: ReadonlySet<string>): string {
   return name
 }
 
-/** A design with a copy of one board: right after it in the list, right of all the boards of its page on the canvas, under a file name no board has. */
-export function duplicated(design: Design, file: string): { design: Design; copy: Board } {
+/** A design with a copy of one board: right after it in the list, right of all the boards of its page on the canvas, under a file name no board has, nor a deleted one that may come back (`kept`). */
+export function duplicated(design: Design, file: string, kept: readonly string[] = []): { design: Design; copy: Board } {
   const board = boardIn(design, file)
   const all = boundsOf(boardsOn(design, pageOf(design, board).id))
-  const copy: Board = { ...board, file: copyName(file, new Set(design.boards.map(each => each.file))), title: `${board.title} copy`.slice(0, MAX_TITLE), x: all.x + all.w + GAP }
+  const copy: Board = { ...board, file: copyName(file, new Set([...design.boards.map(each => each.file), ...kept])), title: `${board.title} copy`.slice(0, MAX_TITLE), x: all.x + all.w + GAP }
   const at = design.boards.indexOf(board) + 1
   return { design: { ...design, boards: [...design.boards.slice(0, at), copy, ...design.boards.slice(at)] }, copy }
 }
@@ -72,7 +72,8 @@ export interface Deleted {
   at: number
 }
 
-async function deletedIn(data: string, folder: string): Promise<Record<string, Deleted>> {
+/** The deleted boards of design `folder` that may come back, by their files. */
+export async function deletedIn(data: string, folder: string): Promise<Record<string, Deleted>> {
   const json = await readFile(designPath(data, folder, DELETED_FILE), 'utf8').catch(() => undefined)
   if (json === undefined) return {}
   try {
@@ -125,7 +126,7 @@ export async function writeByHand(data: string, folder: string, next: Design): P
 export const renameBoard = async (data: string, folder: string, file: string, title: string): Promise<Design> => writeByHand(data, folder, renamed(await designAt(data, folder), file, title))
 
 export async function duplicateBoard(data: string, folder: string, file: string): Promise<{ design: Design; copy: Board }> {
-  const made = duplicated(await designAt(data, folder), file)
+  const made = duplicated(await designAt(data, folder), file, Object.keys(await deletedIn(data, folder)))
   const html = await readFile(designPath(data, folder, file), 'utf8').catch(() => undefined)
   if (html === undefined) throw new DesignError('The board is not written yet.')
   await writeDesignFile(data, folder, made.copy.file, html)

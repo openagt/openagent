@@ -424,7 +424,7 @@ export function AutomationsPage({ projects }: UiPageProps) {
                     ),
                 )}
                 {row.error === undefined && row.on && !row.running && (
-                  <p className="mt-4 max-w-180 text-sm text-warning">The scheduler stopped running, so no automation starts. To start it, restart OpenAgent.</p>
+                  <p className="mt-4 max-w-180 text-sm text-warning">The scheduler stopped running, so no automation starts. OpenAgent tries to start it again every minute.</p>
                 )}
               </section>
             )

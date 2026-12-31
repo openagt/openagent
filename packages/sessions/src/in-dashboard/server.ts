@@ -265,13 +265,26 @@ export const limitStop = read(async (host: RpcHost, input: { agentId: string }):
   return (await limitStopOf(host.plugins, host.root, input.agentId, host.caller ? { caller: host.caller } : {})) ?? null
 })
 
+/** The runs told here to go on after a limit, by id, with when. */
+const toldToGoOn = new Map<string, number>()
+
+/** How long a run just told is taken to be starting, not working yet: a second press, here or in another tab, tells it nothing more. */
+const GO_ON_STARTING_MS = 30_000
+
 /** Have a run its usage limit stopped go on from where it stopped, once there is room: `goOn`. */
 export const goOn = act(async (host: RpcHost, input: { agentId: string }): Promise<{ ok: true } | { ok: false; error: string }> => {
   if (typeof input?.agentId !== 'string' || !isRunId(input.agentId)) return { ok: false, error: 'No such session.' }
   try {
+    // It went on already, pressed in another tab say.
+    if (!(await limitStopOf(host.plugins, host.root, input.agentId))) return { ok: true }
+    const [run] = await projectSessions(host).runs({ ids: [input.agentId] })
+    const told = toldToGoOn.get(input.agentId)
+    if (told !== undefined && Date.now() - told < GO_ON_STARTING_MS && Date.parse(run?.promptedAt ?? '') < told) return { ok: true }
+    toldToGoOn.set(input.agentId, Date.now())
     await projectSessions(host).say(input.agentId, { kind: 'message', text: ROOM_AGAIN_PROMPT })
     return { ok: true }
   } catch (err) {
+    toldToGoOn.delete(input.agentId)
     return { ok: false, error: err instanceof Error ? err.message : String(err) }
   }
 })

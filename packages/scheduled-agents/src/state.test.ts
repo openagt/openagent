@@ -2,11 +2,11 @@ import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { memorySettings } from '@openagt/plugins/testing'
 import { test } from 'node:test'
-import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { chmod, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { nodeGitRunner } from '@openagt/git'
-import { DEFAULT_STATE, readState, statePath, updateState, writeState, type State, type ListedCommand, agentInForce, modelInForce, withAgent, withPick, isSwitchedOn, switchedOnAt, withoutCommand, publishInForce, capInForce, namesGivenUp, withoutName, withoutListed } from './state.js'
+import { DEFAULT_STATE, readState, statePath, updateState, writeState, type State, type ListedCommand, agentInForce, modelInForce, withAgent, withPick, isSwitchedOn, switchedOnAt, withoutCommand, publishInForce, capInForce, namesGivenUp, withoutName, withoutListed, withStarts } from './state.js'
 import { STATE_DIR } from './names.js'
 
 const git = nodeGitRunner()
@@ -49,6 +49,23 @@ test('the first write hides the directory from git through the exclude file; a r
   }
 })
 
+test('a write that fails leaves the state as it was: what a person picked is not gone with a full disk', { skip: process.getuid?.() === 0 || process.platform === 'win32' }, async () => {
+  const root = await repo()
+  const folder = join(root, STATE_DIR)
+  try {
+    const kept: State = { ...DEFAULT_STATE, on: true, models: { 'a:b': { agent: 'codex', model: 'm' } } }
+    await writeState(root, memorySettings(), kept)
+    const text = await readFile(statePath(root), 'utf8')
+    // Neither the folder nor the file takes a write.
+    await chmod(folder, 0o500)
+    await assert.rejects(writeState(root, memorySettings(), DEFAULT_STATE))
+    assert.equal(await readFile(statePath(root), 'utf8'), text)
+  } finally {
+    await chmod(folder, 0o700)
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
 test('a state file that does not parse reads as the default rather than stopping the tick', async () => {
   const root = await repo()
   try {
@@ -80,6 +97,13 @@ test('every command starts switched off; only a command switched on is kept, so 
   assert.equal(isSwitchedOn({ ...DEFAULT_STATE, switches: { 'work-queue': true as never } }, 'work-queue'), false)
   // Text a date would read loosely is no time either: `1` reads as the year 2001.
   for (const loose of ['1', '2026', 'October 9']) assert.equal(isSwitchedOn({ ...DEFAULT_STATE, switches: { 'work-queue': loose } }, 'work-queue'), false, loose)
+})
+
+test('a tick keeps when it started each command it started, and what it did not start stays as it was; a command that is gone keeps none', () => {
+  const at = '2026-10-09T09:00:00.000Z'
+  const state = withStarts({ ...DEFAULT_STATE, starts: { a: '2026-10-08T09:00:00.000Z', b: '2026-10-08T09:00:00.000Z' } }, { at, decisions: [{ command: 'a', outcome: 'started r', run: 'r' }, { command: 'b', outcome: 'not due' }] })
+  assert.deepEqual(state.starts, { a: at, b: '2026-10-08T09:00:00.000Z' })
+  assert.deepEqual(withoutCommand(state, 'a').starts, { b: '2026-10-08T09:00:00.000Z' })
 })
 
 test('a scheduler ending clears its own pid only: a pid another scheduler wrote meanwhile stays', async () => {

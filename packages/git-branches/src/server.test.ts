@@ -279,6 +279,22 @@ test('Commit asks the run, and the bar says it is committing while the run works
   assert.equal(await committing(host, { agentId: 'run1' }), false, 'a later turn of the run is no commit asked')
 })
 
+test('Commit pressed again before the run began on it, here or in another tab, asks it once; once that turn ended, it asks again', async () => {
+  let run: Partial<RunSummary> = { status: 'done', promptedAt: new Date(Date.now() - 60_000).toISOString() }
+  const said: string[] = []
+  const host = rpcHost({ root: tmpdir(), plugins: pluginsWithSessions({ list: async () => [runSummary(run)], steer: async (_run, line) => void said.push(line.kind === 'message' ? line.text : '') }) })
+  const press = () => commit(host, { agentId: 'run3' })
+  assert.deepEqual(await Promise.all([press(), press()]), [{ ok: true }, { ok: true }])
+  // Another tab asks what the bar says before the run is at work: the ask is not forgotten.
+  assert.equal(await committing(host, { agentId: 'run3' }), false)
+  assert.deepEqual(await press(), { ok: true })
+  assert.equal(said.length, 1)
+  await new Promise(resolve => setTimeout(resolve, 5))
+  run = { status: 'done', promptedAt: new Date().toISOString() }
+  assert.deepEqual(await press(), { ok: true })
+  assert.equal(said.length, 2)
+})
+
 test("where a run works: its checkout, its branch and whether it holds uncommitted changes; with no checkout git can read, the branch its record names, never the project's own", async () => {
   const at = await keptCheckout()
   const found = async () => [runSummary({ status: 'working', checkout: at.worktree, branch: 'agent-recorded' })]

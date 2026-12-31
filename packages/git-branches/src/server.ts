@@ -105,8 +105,17 @@ export const COMMIT_ASK = 'Commit your work.'
 /** The same to a run that works in the project's folder, where the person's own changes are too. */
 export const COMMIT_IN_FOLDER_ASK = 'Commit your work, on the branch the folder is on: the changes you made, and none of mine.'
 
-/** The runs asked to commit, by id, until they are seen not working again: what the bar says while the agent does it. */
-const commitAsked = new Set<string>()
+/** The runs asked to commit, by id, with when, until they are seen not working again: what the bar says while the agent does it. */
+const commitAsked = new Map<string, number>()
+
+/** How long a run just asked is taken to be starting on it, not working yet: the message wakes it a moment later. */
+const COMMIT_STARTING_MS = 30_000
+
+/** Whether the run was asked to commit and has not begun on it: a second press, here or in another tab, asks nothing more. */
+function commitWaits(agentId: string, run: RunSummary | undefined): boolean {
+  const asked = commitAsked.get(agentId)
+  return asked !== undefined && Date.now() - asked < COMMIT_STARTING_MS && Date.parse(run?.promptedAt ?? '') < asked
+}
 
 /**
  * Ask the run to commit what it left uncommitted: the agent commits, not the dashboard. It knows
@@ -115,11 +124,13 @@ const commitAsked = new Set<string>()
 export const commit = act(async (host: RpcHost, { agentId }: { agentId: string }): Promise<Pressed> => {
   if (!isRunId(agentId)) return { ok: false, error: 'Unknown session.' }
   try {
-    const inFolder = worksInFolder((await runOf(host, agentId))?.options)
-    await projectSessions(host).say(agentId, { kind: 'message', text: inFolder ? COMMIT_IN_FOLDER_ASK : COMMIT_ASK })
-    commitAsked.add(agentId)
+    const run = await runOf(host, agentId)
+    if (commitWaits(agentId, run)) return { ok: true }
+    commitAsked.set(agentId, Date.now())
+    await projectSessions(host).say(agentId, { kind: 'message', text: worksInFolder(run?.options) ? COMMIT_IN_FOLDER_ASK : COMMIT_ASK })
     return { ok: true }
   } catch (err) {
+    commitAsked.delete(agentId)
     return { ok: false, error: `Could not ask the agent to commit: ${errorMessage(err)}` }
   }
 })
@@ -130,8 +141,9 @@ export const commit = act(async (host: RpcHost, { agentId }: { agentId: string }
  */
 export const committing = read(async (host: RpcHost, { agentId }: { agentId: string }): Promise<boolean> => {
   if (!isRunId(agentId) || !commitAsked.has(agentId)) return false
-  if ((await runOf(host, agentId))?.status === 'working') return true
-  commitAsked.delete(agentId)
+  const run = await runOf(host, agentId)
+  if (run?.status === 'working') return true
+  if (!commitWaits(agentId, run)) commitAsked.delete(agentId)
   return false
 })
 

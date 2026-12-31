@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { rpcKind } from '@openagt/ui/rpc'
 import { computerRpcHost, rpcHost } from '@openagt/ui/testing'
+import { writeRun } from '../record-store.js'
 import { pluginsWithSessions, runSummary } from '../testing.js'
 import * as server from './server.js'
 
@@ -73,6 +74,27 @@ test('a project whose sessions cannot be read is not said read whole: what start
   const [shop, site] = ['shop', 'site'].map(id => ({ id, name: id, dir: `/${id}` }))
   const host = computerRpcHost({ projects: async () => [shop!, site!], plugins: pluginsWithSessions({ list: async project => (project?.id === 'shop' ? Promise.reject(new Error('disk gone')) : []) }) })
   assert.deepEqual(await server.activity(host, {}), { items: [], whole: ['site'] })
+})
+
+test('Continue after a usage limit, pressed again before the session is at work, here or in another tab, tells it once; once it went on, a press left over tells it nothing', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'go-on-'))
+  try {
+    const id = '2026-12-03T02-38-28-716Z'
+    const card = { id, startedAt: '2026-12-03T02:38:28.716Z', driver: 'claude-code' }
+    const limited = [{ kind: 'start', prompt: 'fix the bugs' }, { kind: 'rate-limit', limit: { status: 'rejected', window: 'five_hour', resetsAt: 1 } }, { kind: 'ended', status: 'failed' }]
+    await writeRun(root, { ...card, status: 'failed' }, limited)
+    const said: unknown[] = []
+    const host = rpcHost({ root, plugins: pluginsWithSessions({ list: async () => [runSummary({ id, status: 'failed', promptedAt: '2026-12-03T02:38:28.716Z' })], steer: async (_run, line) => void said.push(line.kind) }) })
+    const press = () => server.goOn(host, { agentId: id })
+    assert.deepEqual(await Promise.all([press(), press()]), [{ ok: true }, { ok: true }])
+    assert.deepEqual(await press(), { ok: true })
+    assert.deepEqual(said, ['message'])
+    await writeRun(root, { ...card, status: 'done' }, [...limited, { kind: 'start', prompt: 'go on' }, { kind: 'ended', status: 'done' }])
+    assert.deepEqual(await press(), { ok: true })
+    assert.deepEqual(said, ['message'])
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })
 
 test("a session's folder is opened in the editor, and the project's once the session's own is gone", async () => {

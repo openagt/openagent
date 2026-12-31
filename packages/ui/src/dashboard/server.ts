@@ -5,7 +5,7 @@ import type { AddressInfo } from 'node:net'
 import { serveClientBundle } from './static.js'
 import { BUILD_HEADER } from '../build-header.js'
 import { buildOf } from './build-id.js'
-import { makeRpcMount, RPC_PREFIX, isSameOriginRequest, isExpectedHost } from './rpc-serve.js'
+import { makeRpcMount, RPC_PREFIX, isSameOriginRequest, isExpectedHost, changesAnswered } from './rpc-serve.js'
 import type { DashboardContext } from '../dashboard-rpc/context.js'
 import { moduleLiveRoom } from '../dashboard-rpc/module-calls.js'
 import { requestPathname } from '../request-path.js'
@@ -203,10 +203,12 @@ function listen(server: Server, port: number): Promise<number> {
   })
 }
 
-function closeServer(server: Server): Promise<void> {
+async function closeServer(server: Server): Promise<void> {
+  const closed = new Promise<void>(resolvePromise => server.close(() => resolvePromise()))
+  await changesAnswered()
   // Force-close keep-alive + streaming sockets (an open /_rpc/changes body) so close() resolves instead of waiting on them.
   server.closeAllConnections()
-  return new Promise(resolvePromise => server.close(() => resolvePromise()))
+  await closed
 }
 
 /**

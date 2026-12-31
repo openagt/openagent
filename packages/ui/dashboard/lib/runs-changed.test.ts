@@ -8,6 +8,8 @@ class FakeStream {
   onerror: (() => void) | null = null
   onmessage: ((message: { data: string }) => void) | null = null
   closed = false
+  /** 2 once the browser gave up on it, as `EventSource.CLOSED`. */
+  readyState = 0
   constructor(readonly url: string) {
     FakeStream.made.push(this)
   }
@@ -78,6 +80,31 @@ test('a pull request that moved is read again by every read that shows one toget
   expect(stream.closed).toBe(false)
   stopPr()
   expect(stream.closed).toBe(true)
+})
+
+test('a stream the browser gave up on, as a gateway answered while OpenAgent restarted, is opened again, and what changed meanwhile is read', async () => {
+  vi.useFakeTimers()
+  try {
+    const { onRunsChanged } = await import('./runs-changed.js')
+    const shop: number[] = []
+    const stop = onRunsChanged('shop', change => shop.push(change))
+    const stream = FakeStream.made[0]!
+    stream.open()
+    // Dropped, the browser opens it again itself.
+    act(() => stream.onerror?.())
+    vi.advanceTimersByTime(10_000)
+    expect(FakeStream.made).toHaveLength(1)
+    stream.readyState = 2
+    act(() => stream.onerror?.())
+    vi.advanceTimersByTime(10_000)
+    expect(FakeStream.made).toHaveLength(2)
+    FakeStream.made[1]!.open()
+    expect(shop).toEqual([1])
+    stop()
+    expect(FakeStream.made[1]!.closed).toBe(true)
+  } finally {
+    vi.useRealTimers()
+  }
 })
 
 test('a read of the runs polls slowly only while the daemon tells of every change', async () => {

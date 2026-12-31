@@ -1,6 +1,8 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
-import { test } from 'node:test'
+import { syncBuiltinESMExports } from 'node:module'
+import os from 'node:os'
+import { mock, test } from 'node:test'
 import { cpuIn, elsewhere, memoryIn, thisMachine, usedIn } from './machine.js'
 
 test("Linux's /proc/stat: the time every CPU worked together, how many there are, and the tasks with work to do but the one that reads", () => {
@@ -24,6 +26,25 @@ Pages stored in compressor:              500000.
 Pages occupied by compressor:             60000.
 `
   assert.equal(usedIn(vmStat), (400_000 - 10_000 + 100_000 + 60_000) * 16_384)
+})
+
+test('off Linux the load says how many tasks wait for a CPU only while the CPUs are all at work: it counts those that wait for the disk too', async () => {
+  // Eight CPUs, read three times: 15% of the time at work, then 95%.
+  let [busy, idle] = [0, 0]
+  mock.method(os, 'cpus', () => Array.from({ length: 8 }, () => ({ model: '', speed: 0, times: { user: busy, nice: 0, sys: 0, irq: 0, idle } })))
+  mock.method(os, 'loadavg', () => [9.6, 9.6, 9.6])
+  syncBuiltinESMExports()
+  try {
+    const machine = elsewhere('linux')
+    await machine.cpu()
+    ;[busy, idle] = [150, 850]
+    assert.equal((await machine.cpu()).runnable, 8, 'none waits')
+    ;[busy, idle] = [1100, 900]
+    assert.equal((await machine.cpu()).runnable, 9.6)
+  } finally {
+    mock.restoreAll()
+    syncBuiltinESMExports()
+  }
 })
 
 test('this computer has CPUs and memory, read either way', async () => {

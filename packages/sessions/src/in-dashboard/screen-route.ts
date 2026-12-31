@@ -47,8 +47,8 @@ async function screenOf({ plugins, settings }: Pick<AppContext, 'plugins' | 'set
   return project && sessionsOf(plugins).screen({ id: agentId, project: { id: project.id, dir: project.path } })
 }
 
-/** A person's click or a few typed letters, generously. */
-const MAX_INPUT = 16 * 1024
+/** The most an input may be: a text the person pasted, which their browser cuts at 32,768 characters, however many bytes each takes. */
+const MAX_INPUT = 256 * 1024
 /** How long a screen gets to take an input. */
 const INPUT_TIMEOUT_MS = 15_000
 

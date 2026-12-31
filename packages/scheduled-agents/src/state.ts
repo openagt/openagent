@@ -1,10 +1,11 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { AGENT_ID_ENV } from '@openagt/sessions/folder'
 import type { Settings } from '@openagt/plugins'
 import type { SwitchedOnBy } from './scheduled-commands.js'
 import { callerFromEnv } from '@openagt/team'
 import { excludeFromGit, nodeGitRunner, type GitRunner } from '@openagt/git'
+import { writeFileWhole } from '@openagt/local-data'
 import type { Publish } from '@openagt/sessions'
 import { DEFAULT_AGENT, DEFAULT_PUBLISH, STATE_DIR, STATE_FILE, isAgent, isAgents, isTime, type AgentName } from './names.js'
 import { ableAgents, homeAgent, type ScheduledCommand } from './schedule.js'
@@ -144,8 +145,16 @@ export interface AccountPick {
   account: string
 }
 
-/** Where the state keeps what a person set for one command on this machine, each a map by command. */
-const PICKS = ['switches', 'switchedBy', 'publishes', 'paces', 'agents', 'runsOn', 'models', 'efforts', 'accounts'] as const
+/** The state with what the scheduler keeps in it for itself: when a tick last started each command here, ISO, also once that run's session was deleted, which is no reason to start it again. */
+export type KeptState = State & { starts?: Record<string, string> }
+
+/** Where the state keeps what a person set for one command on this machine, and when it last started, each a map by command. */
+const PICKS = ['switches', 'switchedBy', 'publishes', 'paces', 'agents', 'runsOn', 'models', 'efforts', 'accounts', 'starts'] as const
+
+/** The state with when `tick` started each command it started a run of. */
+export function withStarts(state: KeptState, { at, decisions }: Pick<TickRecord, 'at' | 'decisions'>): KeptState {
+  return decisions.reduce((kept, { command, run }) => (run === undefined ? kept : withPick(kept, 'starts', command, at)), state)
+}
 
 /** One of the maps the state keeps a person's picks for a command in. */
 export type PickKey = (typeof PICKS)[number]
@@ -187,14 +196,15 @@ async function readStateFile(repo: string): Promise<State> {
 /**
  * Write the state: its switches and paces to the settings, where they changed from `before` (always,
  * with none given), the rest to the file. The first write also hides the directory from git; that is
- * best-effort, since a repository whose exclude file cannot be written still has a scheduler.
+ * best-effort, since a repository whose exclude file cannot be written still has a scheduler. A project's
+ * folder that is gone, moved or deleted, is not made again for it: the write fails.
  */
 export async function writeState(repo: string, settings: Settings | undefined, state: State, git: GitRunner = nodeGitRunner(), before?: State): Promise<void> {
   const { switches, switchedBy, paces, ...file } = state
   if (!before || !samePicks(before, state)) await savePicks(repo, settings, { ...(switches ? { switches } : {}), ...(switchedBy ? { switchedBy } : {}), ...(paces ? { paces } : {}) })
-  await mkdir(stateDir(repo), { recursive: true })
   await excludeFromGit(repo, `/${STATE_DIR}`, undefined, git).catch(() => {})
-  await writeFile(statePath(repo), JSON.stringify(file, null, 2) + '\n')
+  await stat(repo)
+  await writeFileWhole(statePath(repo), JSON.stringify(file, null, 2) + '\n')
 }
 
 /**
@@ -214,7 +224,7 @@ export function withoutPid(state: State, pid: number): State {
  * and a pick taken back leaves no trace. The state itself is answered when there is nothing to
  * take back, so a caller can tell there is nothing to write.
  */
-export function withPick<K extends PickKey>(state: State, key: K, command: string, pick: NonNullable<State[K]>[string] | undefined): State {
+export function withPick<K extends PickKey>(state: KeptState, key: K, command: string, pick: NonNullable<KeptState[K]>[string] | undefined): KeptState {
   const picks: Record<string, unknown> = state[key] ?? {}
   if (pick === undefined && !Object.hasOwn(picks, command)) return state
   const { [command]: _previous, ...others } = picks
@@ -230,7 +240,7 @@ export function withPick<K extends PickKey>(state: State, key: K, command: strin
  * of agents, its coding agent, its model, its effort and its account. What a command saved anew under a name starts from: a switch left on for a
  * command of that name that is gone would start the new one unasked.
  */
-export function withoutCommand(state: State, command: string): State {
+export function withoutCommand(state: KeptState, command: string): KeptState {
   return PICKS.reduce((rest, key) => withPick(rest, key, command, undefined), state)
 }
 
@@ -261,7 +271,7 @@ export function namesGivenUp(lastTick: TickRecord | undefined, schedule: { comma
 }
 
 /** The state with nothing left under a name: the picks of the command of that name, and of every command that is that name and a word (`triage quick`). */
-export function withoutName(state: State, name: string): State {
+export function withoutName(state: KeptState, name: string): KeptState {
   const named = PICKS.flatMap(key => Object.keys(state[key] ?? {})).filter(command => command.split(' ')[0] === name)
   return named.reduce(withoutCommand, state)
 }

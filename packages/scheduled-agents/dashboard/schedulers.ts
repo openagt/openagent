@@ -66,6 +66,8 @@ export interface SchedulerCommand {
   notOn?: string
   /** The command's last run, when it has one: which run, when it started, and whether it failed. */
   lastRun?: LastRun
+  /** When a tick last started the command, also once that run's session was deleted. */
+  startedAt?: string
   /** What the scheduler's last tick decided for the command, when it decided anything. */
   decision?: TickDecision
   /** The coding agent the command is made for: where its runs are on until a person picks another here. */
@@ -251,6 +253,7 @@ export function schedulerRow(project: UiProject, output: unknown): SchedulerRow 
   const models = record(state['models'])
   const efforts = record(state['efforts'])
   const accounts = record(state['accounts'])
+  const starts = record(state['starts'])
   const decisions: TickDecision[] = []
   for (const item of Array.isArray(tick['decisions']) ? (tick['decisions'] as unknown[]) : []) {
     const d = record(item)
@@ -305,6 +308,7 @@ export function schedulerRow(project: UiProject, output: unknown): SchedulerRow 
       ...(row['untracked'] === true ? { untracked: true as const } : {}),
       ...(typeof row['notOn'] === 'string' ? { notOn: row['notOn'] } : {}),
       ...(lastRunOf(row['lastRun']) ? { lastRun: lastRunOf(row['lastRun'])! } : {}),
+      ...(isTime(starts[command]) ? { startedAt: starts[command] } : {}),
       ...(decision ? { decision } : {}),
     })
   }
@@ -605,8 +609,8 @@ export function nextStart(command: SchedulerCommand, now: Date = new Date()): st
   const skills = command.every === undefined ? undefined : parseInterval(command.every)
   const inForce = paceInForce(command.pace, { ...(skills ? { every: skills } : {}), ...(command.when !== undefined ? { when: command.when } : {}) })
   if (!inForce) return soon
-  const last = command.lastRun === undefined ? undefined : new Date(command.lastRun.at)
-  const from = dueFrom(inForce, last, now)
+  const last = [command.lastRun?.at, command.startedAt].filter(isTime).sort().at(-1)
+  const from = dueFrom(inForce, last === undefined ? undefined : new Date(last), now)
   if (from.getTime() <= now.getTime()) return soon
   const when = inForce.at ? nextWords(from, now) : `in ${waitWords(from.getTime() - now.getTime())}`
   return `Next start ${when}${work ? ', if there is work' : ''}`

@@ -134,6 +134,8 @@ export function FolderBrowser({
   }
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement> & { preventBaseUIHandler?: () => void }) => {
     if (event.nativeEvent.isComposing) return
+    // Held with Shift, they select what is typed, as in any field: Base UI would mark the first row, or the last.
+    if (event.shiftKey && (event.key === 'Home' || event.key === 'End')) return event.preventBaseUIHandler?.()
     if (event.key === 'Tab' && !event.shiftKey && listing && current) {
       const more = completed(name, listing.folders.map(one => one.name))
       // Nothing to complete: Tab goes on to the press, as anywhere.
