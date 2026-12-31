@@ -38,7 +38,8 @@ export async function offerRepository(cwd: string, deps: { gh: GhRunner; git?: G
     return { ok: false, reason: 'not-logged-in', detail: errorMessage(err) }
   }
   if (!login) return { ok: false, reason: 'not-logged-in', detail: 'gh named no account' }
-  return { ok: true, repository: `${login}/${basename(cwd)}` }
+  // As GitHub writes a name: a folder called "my shop" is `my-shop` there.
+  return { ok: true, repository: `${login}/${basename(cwd).replace(/[^\w.-]+/g, '-')}` }
 }
 
 /** Create the private repository, set it as `origin`, and push the branch the project's folder is on. */

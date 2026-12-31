@@ -1,6 +1,10 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
+import { execFileSync } from 'node:child_process'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { listRequests, mergedSince, openRequestOf, parseRequests, requestsArgs, sinceFilter } from './requests.js'
 import type { GhRunner } from './gh.js'
 
@@ -9,7 +13,7 @@ import type { GhRunner } from './gh.js'
 const row = (over: Record<string, unknown> = {}) => ({ number: 7, url: 'https://github.com/o/r/pull/7', state: 'OPEN', title: 'T', isDraft: false, headRefName: 'agent-x', headRefOid: 'abc', createdAt: '2026-09-20T10:00:00Z', author: { login: 'octo', is_bot: false }, mergedAt: null, mergeCommit: null, autoMergeRequest: null, ...over })
 
 test('the query becomes one gh listing: state (all by default), head branch, the limit, the fields', () => {
-  assert.deepEqual(requestsArgs({}), ['pr', 'list', '--state', 'all', '--limit', '50', '--json', 'number,url,state,title,isDraft,headRefName,headRefOid,baseRefName,createdAt,author,mergedAt,mergeCommit,autoMergeRequest,additions,deletions'])
+  assert.deepEqual(requestsArgs({}), ['pr', 'list', '--state', 'all', '--limit', '50', '--json', 'number,url,state,title,isDraft,headRefName,headRefOid,baseRefName,createdAt,author,mergedAt,mergeCommit,autoMergeRequest,additions,deletions,isCrossRepository'])
   assert.deepEqual(requestsArgs({ branch: 'agent-x', state: 'open' }).slice(0, 6), ['pr', 'list', '--state', 'open', '--head', 'agent-x'])
 })
 
@@ -58,6 +62,26 @@ test('a listing gh cannot answer throws, so none and could-not-tell never look a
     return JSON.stringify([row()])
   }
   assert.deepEqual(await openRequestOf('/repo', 'agent-x', one), { number: 7, url: 'https://github.com/o/r/pull/7' })
+})
+
+test("a branch's requests are this clone's: one of a stranger's fork, of a branch with the same name, is none; one from a fork whose commit is here is", async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'github-requests-'))
+  try {
+    const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: dir, encoding: 'utf8' }).trim()
+    git('init', '-q')
+    git('commit', '-q', '--allow-empty', '-m', 'ours')
+    const ours = row({ number: 8, url: 'https://github.com/o/r/pull/8', headRefOid: git('rev-parse', 'HEAD'), isCrossRepository: true })
+    const theirs = row({ number: 9, url: 'https://github.com/o/r/pull/9', headRefOid: 'f'.repeat(40), isCrossRepository: true })
+    const inRepo = row({ headRefOid: 'e'.repeat(40), isCrossRepository: false })
+    const answering = (rows: object[]): GhRunner => async () => JSON.stringify(rows)
+    assert.equal(await openRequestOf(dir, 'agent-x', answering([theirs])), undefined)
+    assert.deepEqual(await openRequestOf(dir, 'agent-x', answering([theirs, ours])), { number: 8, url: ours.url })
+    assert.deepEqual((await listRequests(dir, { branch: 'agent-x' }, answering([theirs, inRepo]))).map(request => request.number), [7])
+    // The project's whole listing has everyone's.
+    assert.deepEqual((await listRequests(dir, { state: 'open' }, answering([theirs, inRepo]))).map(request => request.number), [9, 7])
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
 })
 
 test('the requests merged since a time are searched by when they merged, to the second, however long ago they were opened', async () => {

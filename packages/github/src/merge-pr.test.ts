@@ -109,6 +109,7 @@ test("an earlier request of the session's, by its number, offers its own merge a
       }
       const number = Number(args[2])
       if (args[0] === 'pr' && args[1] === 'view') return JSON.stringify({ state: states[number], isDraft: false })
+      if (args[0] === 'pr' && args[1] === 'merge' && number === 2516) throw new Error('GraphQL: Pull request Auto merge is not allowed for this repository (enablePullRequestAutoMerge)')
       if (args[0] === 'pr' && args[1] === 'merge' && states[number] === 'OPEN') {
         merged.push(String(number))
         states[number] = 'MERGED'
@@ -132,6 +133,21 @@ test("an earlier request of the session's, by its number, offers its own merge a
     assert.deepEqual(await mergePr(host, { agentId: RUN2, pr: 2515 }), { ok: true, said: 'Merged PR #2515.' })
     assert.deepEqual(merged, ['2515'], 'that request alone')
     assert.deepEqual(await mergePr(host, { agentId: RUN2, pr: 99 }), { ok: false, error: 'This session has no pull request to merge.' })
+
+    // Left to the package's own watcher, where the repository has no auto-merge: said while it waits, and once it gave up the merge is offered again.
+    const [path, gate] = [process.env['PATH'], join(root, 'answer')]
+    await writeFile(join(root, 'gh'), `#!/bin/sh\nwhile [ ! -e '${gate}' ]; do sleep 0.05; done\nexit 1\n`, { mode: 0o755 })
+    process.env['PATH'] = `${root}:${path}`
+    try {
+      assert.deepEqual(await mergePr(host, { agentId: RUN2 }), { ok: true, said: 'PR #2516 merges when its checks pass.' })
+    } finally {
+      process.env['PATH'] = path
+    }
+    assert.equal((await pullRequest(host, { agentId: RUN2 })).armed, true)
+    await writeFile(gate, '')
+    let bar = await pullRequest(host, { agentId: RUN2 })
+    for (let tries = 0; bar.armed && tries < 200; tries++, bar = await pullRequest(host, { agentId: RUN2 })) await new Promise(resolve => setTimeout(resolve, 50))
+    assert.deepEqual([bar.armed, bar.merge], [undefined, true])
     const after = await pullRequest(host, { agentId: RUN2, pr: 2515 })
     assert.deepEqual([after.pr?.state, after.merge], ['MERGED', undefined], 'merged here: said so at once, whatever GitHub lists meanwhile, and no merge offered again')
   } finally {

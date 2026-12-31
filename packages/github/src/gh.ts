@@ -1,4 +1,4 @@
-import { execFile, spawn } from 'node:child_process'
+import { execFile, spawn, type ExecFileException } from 'node:child_process'
 
 /**
  * The `gh` CLI, in the one package that runs it (#1820). Every call the package makes to GitHub
@@ -19,11 +19,17 @@ let plainGh: GhRunner | undefined
 /** The most `gh` may answer, in bytes: Node's own limit, 1 MB, failed every read of a repository with long threads (telefunc's, 2.5 MB, #3040). */
 const MAX_ANSWER = 64 * 1024 * 1024
 
+/** What a call of `gh` that failed is told as: gh's own words, or that GitHub did not answer in time, never the command with all it was given. */
+export function ghFailure(err: ExecFileException, stderr: string): string {
+  // Node stops one that says too much as well, and names that by a code.
+  return stderr.trim() || (err.killed && err.code == null ? 'GitHub did not answer within a minute' : err.message)
+}
+
 function ghOnPath(): GhRunner {
   return (args, cwd, env, input) =>
     new Promise<string>((resolve, reject) => {
       const child = execFile('gh', args, { cwd, timeout: 60_000, maxBuffer: MAX_ANSWER, ...(env ? { env: { ...process.env, ...env } } : {}) }, (err, stdout, stderr) => {
-        if (err) reject(new Error(String(stderr).trim() || err.message))
+        if (err) reject(new Error(ghFailure(err, String(stderr))))
         else resolve(String(stdout))
       })
       // A secret goes on standard input, never among the arguments every program here can read.

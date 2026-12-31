@@ -34,6 +34,7 @@ const ghWith =
       return ''
     }
     if (args[0] === 'api' && args.includes('user')) {
+      if (opts.revoked?.includes(folder)) throw new Error('gh: Bad credentials (HTTP 401)')
       const token = env?.['GH_TOKEN'] || ''
       const login = token ? token.slice('tok-'.length) : folder
       const who = opts.whose?.[login] ?? login
@@ -97,6 +98,20 @@ test(
     assert.deepEqual(accountLogins(root), ['octo', 'octo-agent'])
     assert.ok(isAccountDir(root, join(root, 'octo')))
     assert.ok(!isAccountDir(root, root) && !isAccountDir(root, join(root, '..', 'gh')) && !isAccountDir(root, '/home/me/.config/gh'))
+  }),
+)
+
+test(
+  'an account GitHub could not be asked about, offline or over its limit, is not said to have an ended login; one with no login left is',
+  withDir(async root => {
+    account(root, 'octo')
+    const says = (words: string): GhRunner => async args => {
+      if (args[0] === '--version') return 'gh version 2.93.0\n'
+      throw new Error(args[0] === 'auth' ? 'The token in hosts.yml is invalid.' : words)
+    }
+    const taken = (words: string, ok: boolean) => ghState(root, '/r', says(words)).then(state => assert.deepEqual(state, { installed: true, accounts: [{ login: 'octo', ok }] }, words))
+    for (const words of ['error connecting to api.github.com', 'gh: API rate limit exceeded for user ID 42. (HTTP 403)', 'gh: Service Unavailable (HTTP 503)']) await taken(words, true)
+    for (const words of ['gh: Bad credentials (HTTP 401)', 'To get started with GitHub CLI, please run:  gh auth login']) await taken(words, false)
   }),
 )
 

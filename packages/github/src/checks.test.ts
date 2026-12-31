@@ -61,6 +61,14 @@ test('a check run again is said once, as it ran last; a request with no checks h
   assert.deepEqual(parseChecks('nope'), [])
 })
 
+test('jobs of the same name in two workflows are two checks, each said with its workflow; one queued again after it passed is waiting', () => {
+  const checks = (...statusCheckRollup: object[]) => parseChecks([{ url: 'https://github.com/o/r/pull/1', statusCheckRollup }])[0]!.checks.map(check => [check.name, check.state])
+  const of = (workflowName: string, check: object) => ({ ...check, workflowName })
+  assert.deepEqual(checks(of('CI', run('test', 'COMPLETED', 'FAILURE', '2026-12-11T10:00:00Z')), of('Docs', run('test', 'COMPLETED', 'SUCCESS', '2026-12-11T10:05:00Z')), of('CI', run('lint', 'COMPLETED', 'SUCCESS'))), [['CI / test', 'failed'], ['Docs / test', 'passed'], ['lint', 'passed']])
+  for (const again of [run('test', 'QUEUED', '', NEVER), { ...run('test', 'QUEUED', ''), startedAt: undefined }]) assert.deepEqual(checks(of('CI', run('test', 'COMPLETED', 'SUCCESS')), of('CI', again)), [['test', 'waiting']])
+  assert.deepEqual(checks(of('CI', run('test', 'QUEUED', '', NEVER)), of('CI', run('test', 'COMPLETED', 'SUCCESS'))), [['test', 'waiting']])
+})
+
 test("a request's head commit and branch; one GitHub says it cannot merge conflicts with the branch it goes into; one it is still working out does not", () => {
   const read = parseChecks([
     { url: 'https://github.com/o/r/pull/1', headRefName: 'agent-a', headRefOid: 'abc', baseRefName: 'main', mergeable: 'CONFLICTING', statusCheckRollup: [] },
