@@ -22,7 +22,7 @@ export function homeUrlFromRemote(remote: string): string | undefined {
     url.match(/^ssh:\/\/git@github\.com\/(.+?)$/) ||
     url.match(/^https?:\/\/(?:[^@/]+@)?github\.com\/(.+?)$/)
   if (!match || !match[1]) return undefined
-  const slug = match[1].replace(/\.git$/, '').replace(/\/$/, '')
+  const slug = match[1].replace(/\/$/, '').replace(/\.git$/, '')
   // Guard against a junk capture: a GitHub slug is `owner/repo`, both non-empty.
   if (!/^[^/]+\/[^/]+$/.test(slug)) return undefined
   return `https://github.com/${slug}`

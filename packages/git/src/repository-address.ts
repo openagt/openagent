@@ -93,7 +93,8 @@ function outOfCommand(typed: string): string {
 }
 
 export function typedRepository(typed: string): TypedRepository | undefined {
-  const said = outOfCommand(typed.trim()).replace(/\/+$/, '')
+  // GitHub sends `www.github.com` on to `github.com`, the one name the rest of OpenAgent knows it by.
+  const said = outOfCommand(typed.trim()).replace(/\/+$/, '').replace(/^(https:\/\/)?www\.(?=github\.com\/)/i, '$1')
   if (!said || said.length > MAX_TYPED || /[\s\x00-\x1f\x7f]/.test(said)) return undefined
   const scp = /^([a-z0-9_][a-z0-9._-]*)@([^:/@]+):([^:].*)$/i.exec(said)
   const web = scp ? null : /^(?:(https|ssh):\/\/(?:([a-z0-9_][a-z0-9._-]*)@)?)?([^:/@]+)(?::(\d{1,5}))?\/(.+)$/i.exec(said)

@@ -58,6 +58,9 @@ test('the host of a remote: scp-like, ssh and https addresses; none for a folder
 
 test("a repository's address as a person types it gives what git is given, the one address every machine knows it by, and its name; a search word gives none", () => {
   assert.deepEqual(typedRepository('github.com/ada/shop'), { url: 'https://github.com/ada/shop', address: 'github.com/ada/shop', name: 'shop' })
+  for (const www of ['https://www.github.com/ada/shop', 'www.github.com/ada/shop/pull/3', 'git clone https://WWW.GitHub.com/ada/shop'])
+    assert.equal(typedRepository(www)?.address, 'github.com/ada/shop', www)
+  assert.equal(typedRepository('https://www.example.com/ada/shop')?.address, 'www.example.com/ada/shop', 'another host may answer to one name alone')
   assert.deepEqual(typedRepository('git@github.com:ada/Shop.git'), { url: 'git@github.com:ada/Shop.git', address: 'github.com/ada/shop', name: 'Shop' })
   assert.deepEqual(typedRepository('gitlab.example.com/Team/Sub/My.App'), { url: 'https://gitlab.example.com/Team/Sub/My.App', address: 'gitlab.example.com/team/sub/my.app', name: 'My.App' })
   // The command that clones it, as its host's Code button and its README give it.
