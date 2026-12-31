@@ -768,13 +768,14 @@ describe("the Overview's Usage card (#3361)", () => {
     expect(new Set(['All accounts', 'Claude', 'Codex'].map(name => screen.getByRole('meter', { name }).closest('.shadow-sm'))).size).toBe(1)
   })
 
-  test('one colour for the bar, the advice and the part of the speedometer its needle is in: green for more, blue on pace, orange a little too fast, red a lot (#3378)', async () => {
+  test('one colour for the bar, the advice and the part of the speedometer its needle is in, the only part not pale (#3385): green for more, blue on pace, orange a little too fast, red a lot (#3378)', async () => {
     for (const [left, color, from, to] of [[80, 'text-success', 0, 40], [57, 'text-success', 0, 40], [51, 'text-info-calm', 40, 60], [45, 'text-warning', 60, 80], [30, 'text-warning', 60, 80], [10, 'text-danger', 80, 100]] as const) {
       renderUsage({ claude: [on('Rom', 'Ultra')], codex: [] }, { claude: [week('Rom', left, 3.5)], codex: [] })
       const card = (await screen.findByRole('meter', { name: 'Claude' })).parentElement!
       expect(card.className).toContain(color)
       expect(Number(drawn('Claude').needle)).toBeGreaterThan(from)
       expect(Number(drawn('Claude').needle)).toBeLessThan(to)
+      expect([...card.querySelectorAll('[data-needle] > path')].map(part => part.getAttribute('class')!).filter(part => !part.includes('opacity'))).toEqual([color])
       expect(card.querySelector('[data-flag]')!.getAttribute('class')).toContain('text-info-calm')
       cleanup()
       forgetRemembered()
