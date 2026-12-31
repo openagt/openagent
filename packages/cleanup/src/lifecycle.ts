@@ -10,13 +10,16 @@ const DUE_MS = 23.5 * 60 * 60_000
 
 let cleaning: Promise<void> | undefined
 
+/** Aborted once Cleanup is switched off, or OpenAgent stops: a clean-up a person asked for ends then too. */
+let over: AbortSignal | undefined
+
 /** Whether a clean-up is under way. */
 export const isCleaning = (): boolean => cleaning !== undefined
 
 /** Clean up now, one at a time: asked while one is under way, that one. */
 export function cleanNow(host: CleanHost, deps: CleanDeps = {}): Promise<void> {
   return (cleaning ??= import('./clean.js')
-    .then(({ clean }) => clean(host, deps))
+    .then(({ clean }) => clean(host, { ...(over ? { signal: over } : {}), ...deps }))
     .catch((err: unknown) => console.log(`[cleanup] the clean-up failed: ${err instanceof Error ? err.message : String(err)}`))
     .finally(() => (cleaning = undefined)))
 }
@@ -33,6 +36,7 @@ async function look(host: CleanHost, deps: CleanDeps): Promise<void> {
 export function cleanupLifecycle(every: { firstMs: number; lookMs: number } = { firstMs: FIRST_MS, lookMs: LOOK_EVERY_MS }): Pick<AppLifecycle, 'started'> {
   return {
     started(app) {
+      over = app.signal
       const once = (): void => void look(app, { signal: app.signal }).catch((err: unknown) => console.log(`[cleanup] could not look whether a clean-up is due: ${err instanceof Error ? err.message : String(err)}`))
       const first = setTimeout(once, every.firstMs)
       const timer = setInterval(once, every.lookMs)

@@ -9,7 +9,7 @@ import { join } from 'node:path'
 import { startDashboard, type Dashboard, type DashboardOptions } from './server.js'
 import { isExpectedHost, isSameOriginRequest } from './rpc-serve.js'
 import { handDownDistribution, installPackages, pagePackage } from '../test-distribution.js'
-import { testDashboardOptions } from '../dashboard-rpc/test-context.js'
+import { testDashboardContext, testDashboardOptions } from '../dashboard-rpc/test-context.js'
 import type { IncomingMessage } from 'node:http'
 import type { AnsweredRoute } from '../app.js'
 
@@ -169,6 +169,20 @@ test('the files of the computer\'s modules are served with no project added, and
     await dash.close()
     await rm(bundle, { recursive: true, force: true })
   }
+})
+
+test('a change under way as the dashboard closes is answered first, so its page does not ask for it again', async () => {
+  let made = (): void => {}
+  const context = testDashboardContext({ startedIn: () => new Promise(resolve => (made = () => resolve({ ok: false, error: 'made' }))) })
+  const bundle = await fakeBundle()
+  const dash = await dashboard({ context, clientBundleDir: bundle })
+  const answer = fetch(`${dash.url}/_rpc/sendStartedAgain`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-openagent-call': 'page-1' }, body: '["/work/shop"]' }).then(res => res.text(), () => 'cut off')
+  await new Promise(resolve => setTimeout(resolve, 50))
+  const closed = dash.close()
+  setTimeout(made, 50)
+  assert.match(await answer, /made/)
+  await closed
+  await rm(bundle, { recursive: true, force: true })
 })
 
 test('the RPC mount rejects a cross-origin POST (CSRF guard)', async () => {
