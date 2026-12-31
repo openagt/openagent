@@ -62,7 +62,8 @@ export interface TypedRepository {
 }
 
 const HOST = /^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/i
-const SEGMENT = /^[a-z0-9_][a-z0-9._~-]*$/i
+/** A part of a path: `.github` and `.dotfiles` are names too; `.`, `..` and `.git` are none. */
+const SEGMENT = /^(?!\.{1,2}$|\.git$)[a-z0-9_.][a-z0-9._~-]*$/i
 const MAX_TYPED = 512
 /** The hosts where a repository is always `owner/name`: what follows is a page in it. */
 const TWO_PART_HOSTS = new Set(['github.com', 'bitbucket.org', 'codeberg.org'])

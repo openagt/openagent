@@ -1,10 +1,12 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
+import { execFileSync } from 'node:child_process'
 import { mkdtemp, mkdir, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { MAX_PREVIEW_CHARS, MAX_PREVIEW_LINES } from '@openagt/ui/checkout-file'
+import { listFiles } from './list.js'
 import { readFileContent } from './read.js'
 
 const scratch = () => mkdtemp(join(tmpdir(), 'file-read-'))
@@ -75,6 +77,18 @@ test('a link to a folder says where it points, and so does one to nothing; one t
   assert.deepEqual(await readFileContent(dir, 'skills'), { path: 'skills', text: '', truncated: false, binary: false, link: '.agents' })
   assert.equal((await readFileContent(dir, 'broken'))?.link, 'nowhere')
   assert.deepEqual(await readFileContent(dir, 'CLAUDE.md'), { path: 'CLAUDE.md', text: 'Rules', truncated: false, binary: false })
+})
+
+test('a folder git has as one path, a repository of its own, is listed as one and says what it is', async () => {
+  const dir = await scratch()
+  execFileSync('git', ['init', '-q'], { cwd: dir })
+  await mkdir(join(dir, 'cloned'))
+  execFileSync('git', ['init', '-q'], { cwd: join(dir, 'cloned') })
+  await writeFile(join(dir, 'cloned', 'a.txt'), 'a\n')
+  execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '--allow-empty', '-m', 'its own'], { cwd: join(dir, 'cloned') })
+  await writeFile(join(dir, 'b.txt'), 'b\n')
+  assert.deepEqual(await listFiles(dir), ['b.txt', 'cloned'])
+  assert.deepEqual(await readFileContent(dir, 'cloned'), { path: 'cloned', text: '', truncated: false, binary: false, repository: true })
 })
 
 test('readFileContent is null for a file that is not there', async () => {

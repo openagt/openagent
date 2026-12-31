@@ -2,7 +2,7 @@ import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { execFileSync } from 'node:child_process'
-import { appendFile, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { appendFile, chmod, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { readFileChanges, readFileDiff } from './diff.js'
@@ -54,6 +54,48 @@ test('a removed line that looks like a file header is still counted', async () =
 
 test('a file with no diff to show yields null, not an empty card', async () => {
   assert.equal(await readFileDiff('/repo', 'src/a.ts', 'modified', {}, fakeGit('')), null)
+})
+
+test('a change with no line in it says what it is: a file made executable, or no longer, an empty one added or deleted, a repository of its own', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'file-diff-no-line-'))
+  try {
+    const git = (cwd: string, ...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd, stdio: ['ignore', 'pipe', 'ignore'] })
+    git(dir, 'init', '-q')
+    git(dir, 'config', 'core.fileMode', 'true')
+    for (const name of ['run.sh', 'plain.sh']) await writeFile(join(dir, name), 'echo hi\n')
+    await chmod(join(dir, 'plain.sh'), 0o755)
+    await writeFile(join(dir, 'gone'), '')
+    git(dir, 'add', '-A')
+    git(dir, 'commit', '-qm', 'a')
+    await chmod(join(dir, 'run.sh'), 0o755)
+    await chmod(join(dir, 'plain.sh'), 0o644)
+    await rm(join(dir, 'gone'))
+    await writeFile(join(dir, 'empty'), '')
+    git(dir, 'add', '-A')
+    git(dir, 'init', '-q', 'cloned')
+    git(join(dir, 'cloned'), 'commit', '-q', '--allow-empty', '-m', 'its own')
+    const statuses = await readFileStatuses(dir)
+    assert.deepEqual(statuses, { 'run.sh': 'modified', 'plain.sh': 'modified', gone: 'deleted', empty: 'added', cloned: 'untracked' })
+    const none = { patch: '', added: 0, removed: 0, truncated: false, binary: false }
+    const diff = (path: string) => readFileDiff(dir, path, statuses[path]!)
+    assert.deepEqual(await diff('run.sh'), { ...none, path: 'run.sh', status: 'modified', executable: true, lines: 1 })
+    assert.deepEqual(await diff('plain.sh'), { ...none, path: 'plain.sh', status: 'modified', executable: false, lines: 1 })
+    assert.deepEqual(await diff('empty'), { ...none, path: 'empty', status: 'added', lines: 0 })
+    assert.deepEqual(await diff('gone'), { ...none, path: 'gone', status: 'deleted' })
+    assert.deepEqual(await diff('cloned'), { ...none, path: 'cloned', status: 'untracked', repository: true })
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('a change too large for what is read of git shows its start, cut, not that there is none', async () => {
+  const stopped = async () => {
+    throw Object.assign(new Error('stdout maxBuffer length exceeded'), { code: 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER', stdout: ['--- a/dump.sql', '+++ b/dump.sql', '@@ -1 +1,900000 @@', ...Array.from({ length: 6000 }, (_, i) => `+line ${i}`)].join('\n') })
+  }
+  const diff = await readFileDiff('/repo', 'dump.sql', 'modified', {}, stopped)
+  assert.equal(diff?.truncated, true)
+  assert.equal(diff.patch.split('\n').length, MAX_PREVIEW_LINES)
+  assert.match(diff.patch, /^--- a\/dump\.sql\n/)
 })
 
 test('a binary change says so rather than dumping bytes', async () => {
@@ -138,7 +180,7 @@ test('readFileChanges counts every changed file from one numstat, not a diff eac
   ])
 })
 
-test("the person's own git settings change nothing of what is read: their diff tool, their colors, a converter", async () => {
+test("the person's own git settings change nothing of what is read: their diff tool, their colors, a converter, how a submodule is said", async () => {
   const dir = await mkdtemp(join(tmpdir(), 'file-changes-settings-'))
   try {
     const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd: dir })
@@ -150,8 +192,18 @@ test("the person's own git settings change nothing of what is read: their diff t
     await appendFile(join(dir, 'a.txt'), 'three\n')
     const plain = await readFileDiff(dir, 'a.txt', 'modified')
     assert.match(plain?.patch ?? '', /^@@ -1,2 \+1,3 @@\n one\n two\n\+three$/m)
-    for (const [name, value] of [['diff.external', 'echo'], ['color.ui', 'always'], ['color.diff', 'always'], ['diff.shouted.textconv', 'tr a-z A-Z <'], ['status.showUntrackedFiles', 'no']] as const) git('config', name, value)
+    const submodule = join(dir, 'lib')
+    const inside = (...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd: submodule })
+    git('init', '-q', 'lib')
+    inside('commit', '-q', '--allow-empty', '-m', 'one')
+    git('add', 'lib')
+    git('commit', '-qm', 'lib', '--', 'lib')
+    inside('commit', '-q', '--allow-empty', '-m', 'two')
+    const moved = await readFileDiff(dir, 'lib', 'modified')
+    assert.match(moved?.patch ?? '', /^-Subproject commit [0-9a-f]+\n\+Subproject commit [0-9a-f]+$/m)
+    for (const [name, value] of [['diff.external', 'echo'], ['color.ui', 'always'], ['color.diff', 'always'], ['diff.shouted.textconv', 'tr a-z A-Z <'], ['status.showUntrackedFiles', 'no'], ['diff.submodule', 'log']] as const) git('config', name, value)
     assert.deepEqual(await readFileDiff(dir, 'a.txt', 'modified'), plain)
+    assert.deepEqual(await readFileDiff(dir, 'lib', 'modified'), moved)
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

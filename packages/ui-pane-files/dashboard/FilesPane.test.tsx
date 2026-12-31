@@ -418,6 +418,7 @@ describe('opening files, as Claude Code on the web does', () => {
     await say({ path: 'README.md', text: '', truncated: false, binary: true }, 'README.md', 'Binary file, nothing to show.')
     await say({ path: 'README.md', text: '# Long', truncated: true, binary: false }, 'README.md', 'Cut here. The rest is in the worktree.')
     await say(null, 'README.md', 'This file is not here: it was deleted or moved, or it cannot be read.')
+    await say({ path: 'README.md', text: '', truncated: false, binary: false, repository: true }, 'README.md', 'A Git repository of its own: what is in it is not listed here.')
   })
 
   test('an image is its picture; an SVG its picture over its lines', async () => {
