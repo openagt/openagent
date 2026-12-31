@@ -171,7 +171,8 @@ describe('AccountsCard', () => {
     renderWithHost(<AccountsCard />, host)
     await screen.findByRole('button', { name: 'Details of Dani_4' })
     const row = within(rowOf('Dani_4'))
-    expect(row.getByText('Payment failed, or plan ended').className).toContain('text-warning')
+    // No account has a colour (#3385).
+    expect(row.getByText('Payment failed, or plan ended').className).toContain('text-muted-foreground')
     // What was read of it before says nothing now.
     expect(limitsOf('Dani_4')).toEqual([])
     expect(row.getByRole('link', { name: 'Pay for Dani_4 now' }).getAttribute('href')).toBe('https://claude.ai/settings/billing')
@@ -706,10 +707,10 @@ describe('ConnectAgent', () => {
 })
 
 describe('an added account signed out', () => {
-  test('its row says so, in the warning colour, and its Sign in again opens the window named for it, its name in the field: the sign-in is its again', async () => {
+  test('its row says so, in gray (#3385), and its Sign in again opens the window named for it, its name in the field: the sign-in is its again', async () => {
     const calls = renderAdding(() => ({ claude: {} }), () => ({ ok: true, output: {} }), { claude: [{ name: 'This computer', who: 'Ada', own: true }, { name: 'Dani', own: false, signedOut: true }], codex: [] })
     const said = await screen.findByText('Signed out')
-    expect(said.className).toContain('text-warning')
+    expect(said.className).toContain('text-muted-foreground')
     fireEvent.click(screen.getByRole('button', { name: 'Sign in to Dani again' }))
     const window = await screen.findByRole('dialog', { name: 'Sign in to Dani again' })
     expect((within(window).getByRole('textbox') as HTMLInputElement).value).toBe('Dani')
@@ -799,12 +800,13 @@ describe("the Overview's Usage card (#3361)", () => {
     expect(together('All accounts')).toMatch(/^30% left · (?!back in)/)
   })
 
-  test('with nothing left, its bar is pale red, and so is the bar of an account all but used up', async () => {
+  test('with nothing left, its bar is pale red; the bar of an account with nothing left is gray, as the colours are for the accounts together (#3385)', async () => {
     renderUsage({ claude: [on('Rom', 'Ultra'), on('Dani', 'Max')], codex: [] }, { claude: [week('Rom', 0, 3), week('Dani', 0, 4)], codex: [] })
     await waitFor(() => expect(together('Claude')).toBe('0% left · back in 3 days'))
     expect(screen.getByRole('meter', { name: 'Claude' }).className).toContain('bg-danger/20')
     expect(drawn('Claude')).toEqual({ flag: undefined, needle: undefined })
-    expect(rowOf('Rom').querySelector('[data-capacity]')!.className).toContain('bg-danger/20')
+    expect(rowOf('Rom').querySelector('[data-capacity]')!.className).toContain('bg-foreground/10')
+    expect(rowOf('Rom').innerHTML).not.toMatch(/danger|warning/)
   })
 
   test("an account signed out or refused does not count; with none that counts, its agent's name stands alone", async () => {

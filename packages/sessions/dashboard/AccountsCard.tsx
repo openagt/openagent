@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Check, Copy, Info, MoreHorizontal, Plus } from 'lucide-react'
-import { Linked, Button, ButtonLink, HEADING_PRESS_CLASS, isUnreachable, useAskOn, Dialog, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, FocusHome, quotaLeft, quotaTone, Input, Panel, PanelGroup, Skeleton, Slot, Tooltip, TooltipContent, TooltipTrigger, cn, formatAge, formatDateTime, useModuleHost, useOpenAgentDown, usePerson, usePolled, type ModuleHost } from '@openagt/ui/module'
+import { Linked, Button, ButtonLink, HEADING_PRESS_CLASS, isUnreachable, useAskOn, Dialog, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, FocusHome, quotaLeft, Input, Panel, PanelGroup, Skeleton, Slot, Tooltip, TooltipContent, TooltipTrigger, cn, formatAge, formatDateTime, useModuleHost, useOpenAgentDown, usePerson, usePolled, type ModuleHost } from '@openagt/ui/module'
 import { ClaudeLogo, CodexLogo } from './logos.js'
 import { server, useAgentStates } from './reads.js'
 import { InstallAgent } from './setup.js'
@@ -18,6 +18,7 @@ import { UsedTogether } from './UsedTogether.js'
 // agent, with how its own are beside them (`UsedTogether.tsx`); in Settings › Accounts, the accounts alone.
 // A row says what is left of each of the account's limits, in bars as long as its plan's capacity
 // beside the other accounts', or, where no session can take it, why, with the press that mends it.
+// No account has a colour, even one used up or signed out: the colours are for how the accounts are used together (#3385).
 // Pressing it opens the rest: whose it is, when it was read, renaming it, removing it, logging out.
 // Which one a session starts on is picked beside its coding agent: under the message box, and for
 // every session in the Default profile.
@@ -218,7 +219,7 @@ function AccountFacts({ agent, account, reads, now, place, next }: { agent: (typ
   const resetting = windows.filter(window => window.resetsAt !== undefined && window.resetsAt > now)
   return (
     <dl className="space-y-1 text-xs">
-      <Fact name="Signed in as">{account.signedOut ? <span className="text-warning">Signed out</span> : signedIn || <span className="text-muted-foreground">Not said by {agent.name}</span>}</Fact>
+      <Fact name="Signed in as">{account.signedOut ? 'Signed out' : signedIn || <span className="text-muted-foreground">Not said by {agent.name}</span>}</Fact>
       <Fact name="From">{from}</Fact>
       {account.of !== undefined && <Fact name="Whose">{[account.mine ? 'Yours' : account.of, account.shared ? 'shared with the team' : 'not shared'].join(' · ')}</Fact>}
       {resetting.length > 0 && (
@@ -234,13 +235,13 @@ function AccountFacts({ agent, account, reads, now, place, next }: { agent: (typ
       {windows.length > 0 && <Fact name="Read">{reads?.at !== undefined ? <><Ago at={reads.at} />, by its last run</> : 'Now'}</Fact>}
       {isLimited(account, now) && account.refused === undefined && (
         <Fact name="Limit">
-          <span className="text-warning">{`Resets ${moment(account.limitedUntil!, now)}`}</span>
+          {`Resets ${moment(account.limitedUntil!, now)}`}
           {account.limitedAt !== undefined && <span className="text-muted-foreground">, hit <Ago at={account.limitedAt} /></span>}
         </Fact>
       )}
       {isLimited(account, now) && account.refused !== undefined && (
         <Fact name="Refused">
-          <span className="block text-warning"><Linked text={account.refused} /></span>
+          <span className="block"><Linked text={account.refused} /></span>
           <span className="text-muted-foreground">{`Kept out until ${moment(account.limitedUntil!, now)}`}</span>
         </Fact>
       )}
@@ -516,19 +517,17 @@ const limitsNamed = (windows: readonly { window: string }[]): boolean => windows
  */
 function LimitLine({ window: { label, percent, resetsAt }, name, width, now }: { window: AccountWindow; name: string | undefined; width: number; now: number }) {
   const left = quotaLeft(percent)
-  // Gray, as a colour says how fast several accounts are used together; one all but used up is red.
-  const tone = left <= 5 ? quotaTone(left) : { bar: 'bg-foreground/45', barTrack: 'bg-foreground/10', text: '' }
   const resets = resetsAt !== undefined && resetsAt > now ? `resets in ${timeUntil(resetsAt, now)}` : undefined
   return (
     <div role="meter" aria-label={label} aria-valuenow={left} aria-valuemin={0} aria-valuemax={100} aria-valuetext={[`${left}% left`, resets].filter(Boolean).join(', ')} className="flex flex-wrap items-center gap-x-2 text-xs">
       {/* Between the two widths it stands under the account's name, as wide as that. */}
       {name !== undefined && <span className={cn('w-9 shrink-0 text-muted-foreground', name === '' ? '@min-[24rem]/account:@max-[30rem]/account:hidden' : '@min-[24rem]/account:@max-[30rem]/account:w-37')}>{name}</span>}
       <span className="min-w-0 flex-1">
-        <span data-capacity={width} style={{ width: `${width * 100}%` }} className={cn('block h-1.5 min-w-0.5 overflow-hidden rounded-full', tone.barTrack)}>
-          <span className={cn('block h-full rounded-full', tone.bar)} style={{ width: `${left}%` }} />
+        <span data-capacity={width} style={{ width: `${width * 100}%` }} className="block h-1.5 min-w-0.5 overflow-hidden rounded-full bg-foreground/10">
+          <span className="block h-full rounded-full bg-foreground/45" style={{ width: `${left}%` }} />
         </span>
       </span>
-      <span className={cn('w-14 shrink-0 text-right font-medium tabular-nums', tone.text)}>{`${left}% left`}</span>
+      <span className="w-14 shrink-0 text-right font-medium tabular-nums">{`${left}% left`}</span>
       {/* With none to say it keeps its room, so that the bars of all the rows end on one line. */}
       <span className={cn('w-full shrink-0 text-right whitespace-nowrap text-muted-foreground @[22rem]/account:w-24', resets === undefined && '@max-[22rem]/account:hidden')}>{resets}</span>
     </div>
@@ -622,7 +621,7 @@ function AccountRow({
           <div className={cn('min-w-0 space-y-1 @[30rem]/account:col-span-1', named ? '@max-[24rem]/account:col-span-full' : 'col-span-full @[24rem]/account:col-span-1')}>
             {shut ? (
               <div className="flex items-center gap-x-1">
-                <p className="mr-auto text-xs text-warning">{out ? 'Signed out' : billing !== undefined ? 'Payment failed, or plan ended' : upperFirst(keptOutWords({ limitedUntil: account.limitedUntil!, refused: account.refused }, now))}</p>
+                <p className="mr-auto text-xs text-muted-foreground">{out ? 'Signed out' : billing !== undefined ? 'Payment failed, or plan ended' : upperFirst(keptOutWords({ limitedUntil: account.limitedUntil!, refused: account.refused }, now))}</p>
                 {/* Over the press that covers the row. */}
                 <span className="relative flex shrink-0 items-center gap-1">
                   {/* Where it has no room, and once the row is open, it is among the row's presses. */}
@@ -646,7 +645,7 @@ function AccountRow({
               </div>
             ) : (
               <>
-                {unsaidLimit && <p className="text-xs text-warning">{upperFirst(keptOutWords({ limitedUntil: account.limitedUntil! }, now))}</p>}
+                {unsaidLimit && <p className="text-xs text-muted-foreground">{upperFirst(keptOutWords({ limitedUntil: account.limitedUntil! }, now))}</p>}
                 {windows.map(window => (
                   <LimitLine key={window.window} window={window} name={named ? upperFirst(window.label) : names ? '' : undefined} width={plan.capacity / widest} now={now} />
                 ))}
