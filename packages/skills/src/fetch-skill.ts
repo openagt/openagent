@@ -178,9 +178,13 @@ export async function fetchSkillFolder(address: string, stage: string, git: GitR
   return { dir: join(clone, ...path), source: { address: source, commit, ref }, named: path.at(-1) ?? read.name }
 }
 
-/** Why a git call failed, in its own last words. */
+/** What git says when no login it has can read a repository, or there is none: GitHub answers both alike. */
+const NO_LOGIN = /could not read Username|Authentication failed|terminal prompts disabled|Repository not found/i
+
+/** Why a git call failed: that nothing here can read the repository, else in git's own last words. */
 function reasonOf(error: unknown): string {
   const said = (error as { stderr?: unknown }).stderr
   const text = typeof said === 'string' && said.trim() ? said : error instanceof Error ? error.message : String(error)
+  if (NO_LOGIN.test(text)) return "there is no such repository, or no account of OpenAgent's can read it. A private one needs an account, added in Settings › Accounts."
   return text.trim().split('\n').filter(Boolean).at(-1) ?? 'git failed'
 }

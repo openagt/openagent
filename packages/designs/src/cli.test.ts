@@ -252,6 +252,24 @@ test('look draws the boards as they were put, each at its size and in its state,
   }
 })
 
+test('a design with no board left, its page deleted by a person, is still read, so the agent can put it again', async () => {
+  const { root, cleanup } = await repo()
+  try {
+    await run(root, ['put', `${FOLDER}/design.json`], JSON.stringify(DESIGN))
+    const data = await dataDir(await dataScopeAt(root))
+    await writeFile(join(data, 'designs', FOLDER, 'design.json'), JSON.stringify({ ...DESIGN, boards: [] }))
+    await noteByHand(data, FOLDER, 'design.json')
+    const got = await run(root, ['get', FOLDER], '', { TMPDIR: root })
+    assert.equal(got.code, 0, got.stderr)
+    assert.deepEqual(got.json.boards, [])
+    const named = await run(root, ['get', FOLDER, 'a'], '', { TMPDIR: root })
+    assert.equal(named.stderr, `a is none of the boards of ${FOLDER}: it has none yet`)
+    assert.equal((await run(root, ['put', `${FOLDER}/design.json`], JSON.stringify(DESIGN))).code, 0)
+  } finally {
+    await cleanup()
+  }
+})
+
 test('a board changed by hand is not put over from the copy the agent has: get gives it as it is now, and then it is put', async () => {
   const { root, cleanup } = await repo()
   try {
