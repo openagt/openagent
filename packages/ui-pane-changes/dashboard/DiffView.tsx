@@ -137,6 +137,13 @@ export function DiffView({ className, ...props }: DiffProps) {
   )
 }
 
+/** What a change with no line in it is. */
+function withoutLines({ status, repository, executable }: FileDiff): string {
+  if (repository) return 'A Git repository of its own: what is in it is not listed here.'
+  if (executable !== undefined) return `${executable ? 'Made executable' : 'No longer executable'}. No line changed.`
+  return isNewFile(status) || status === 'deleted' ? 'Empty file.' : 'No line changed.'
+}
+
 /** A file's changed lines. */
 function Lines({ diff, wrap, whole, onWhole, className }: DiffProps) {
   const { rows, shown } = read(diff.binary ? '' : diff.patch)
@@ -147,7 +154,7 @@ function Lines({ diff, wrap, whole, onWhole, className }: DiffProps) {
   let at = -1
   const lineOf = rows.map(row => (row.kind === 'gap' ? -1 : ++at))
   if (diff.binary) return <p className="p-2 text-xs text-muted-foreground">Binary file, nothing to show.</p>
-  if (rows.length === 0) return <p className="p-2 text-xs text-muted-foreground">{isNewFile(diff.status) ? 'Empty file.' : 'No line changed.'}</p>
+  if (rows.length === 0) return <p className="p-2 text-xs text-muted-foreground">{withoutLines(diff)}</p>
   const ask = diff.lines !== undefined && diff.lines > MAX_PREVIEW_LINES ? undefined : onWhole
   const width = `calc(${String(rows.reduce((most, row) => (row.kind === 'gap' ? most : Math.max(most, row.number)), 0)).length}ch + 1rem)`
   // Lines are left under the last change while the file has more than the diff shows.

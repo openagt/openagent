@@ -31,6 +31,10 @@ export interface FileDiff {
   truncated: boolean
   /** Nothing textual to show (git reports a binary change, or the file is not UTF-8 text). */
   binary: boolean
+  /** The change made the file one to run (`chmod +x`), or no longer one. */
+  executable?: boolean
+  /** A folder with a repository of its own in it, which git does not look into. */
+  repository?: boolean
   /** How many lines the file has now, so the pane knows whether lines are left under its last change; absent for a deleted file. */
   lines?: number
   /**
@@ -124,9 +128,17 @@ function asAllAdded(text: string): string {
 /**
  * A diff in git's own words, whatever the person's git is set to: not their diff tool's
  * (`diff.external`), not the text a converter made of the file (`textconv`), whose line numbers are
- * not the file's, and with no color codes in it (`color.diff=always`).
+ * not the file's, with no color codes in it (`color.diff=always`), and a submodule as its two
+ * commits, not as their log (`diff.submodule=log`), which has no line of a diff.
  */
-const PLAIN = ['--no-ext-diff', '--no-textconv', '--no-color'] as const
+const PLAIN = ['--no-ext-diff', '--no-textconv', '--no-color', '--submodule=short'] as const
+
+/** What git printed until it was stopped for printing too much: the start of a diff, more than is shown of one. Any other failure is thrown on. */
+function untilStopped(err: unknown): string {
+  const { code, stdout } = err as { code?: unknown; stdout?: unknown }
+  if (code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER' && typeof stdout === 'string') return stdout
+  throw err
+}
 
 /** How a diff is read: between two commits rather than against the checkout, and with how many unchanged lines around each change. */
 export interface DiffOptions {
@@ -158,6 +170,7 @@ export async function readFileDiff(
     // A link is where it points, as git has it: what is there is another file's, or a folder, or outside the checkout.
     const target = await readlink(join(cwd, path)).catch(() => undefined)
     if (target !== undefined) return { path, status, patch: asAllAdded(target), added: 1, removed: 0, truncated: false, binary: false }
+    if (await lstat(join(cwd, path)).then(found => found.isDirectory(), () => false)) return { path, status, patch: '', added: 0, removed: 0, truncated: false, binary: false, repository: true }
     const raw = await readConfinedFile(cwd, path)
     const size = raw && (await linesOnDisk(cwd, path))
     if (!raw || !size) return null
@@ -173,22 +186,24 @@ export async function readFileDiff(
 
   // The path as written, never a pattern: `[id].tsx` is a page's name in Next.js, and to git also every `i.tsx` and `d.tsx`.
   const only = ['--', `:(literal)${path}`]
+  const read = (...between: string[]) => git(['diff', ...PLAIN, `--unified=${context}`, ...between, ...only], cwd).catch(untilStopped)
   // `HEAD` is missing in a repo with no commits yet; the working-tree diff is the honest answer
   // there rather than an error.
   const raw = range
-    ? await git(['diff', ...PLAIN, `--unified=${context}`, range.from, range.to, ...only], cwd).catch(() => '')
-    : await git(['diff', ...PLAIN, `--unified=${context}`, 'HEAD', ...only], cwd)
-        .catch(() => git(['diff', ...PLAIN, `--unified=${context}`, ...only], cwd))
+    ? await read(range.from, range.to).catch(() => '')
+    : await read('HEAD')
+        .catch(() => read())
         .catch(() => '')
   if (!raw.trim()) return null
   const images = imageFileType(path) !== undefined ? { images: await imagesOf(cwd, path, status, range) } : {}
   if (/^Binary files /m.test(raw)) return { path, status, patch: '', added: 0, removed: 0, truncated: false, binary: true, ...images }
 
+  // No hunk: an empty file, or one whose mode alone changed.
   const { body: patch, truncated } = cutToPreview(hunksOnly(raw))
-  if (!patch) return null
+  const mode = /^new mode 100(\d+)$/m.exec(raw)?.[1]
   // Of the file as it is now: the range's last commit's copy, or the one on disk.
   const lines = status === 'deleted' ? undefined : range ? await git(['show', `${range.to}:${path}`], cwd).then(linesIn, () => undefined) : (await linesOnDisk(cwd, path))?.lines
-  return { path, status, patch, ...countChanges(patch), truncated, binary: false, ...(lines !== undefined ? { lines } : {}), ...images }
+  return { path, status, patch, ...countChanges(patch), truncated, binary: false, ...(mode !== undefined ? { executable: mode === '755' } : {}), ...(lines !== undefined ? { lines } : {}), ...images }
 }
 
 /**

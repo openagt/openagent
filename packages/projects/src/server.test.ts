@@ -55,6 +55,13 @@ test('New project makes an empty repository in ~/projects/<name> and adds it; a 
     assert.equal((await host.settings.get(PROJECTS))[0]?.path, path)
     assert.equal(execFileSync('git', ['rev-list', '--count', 'HEAD'], { cwd: path, encoding: 'utf8' }).trim(), '1')
     assert.deepEqual(await newProject(host, { name: 'my-app' }), { ok: false, error: `A folder is already at ${path}: add it with "Folder on this computer".` })
+    // A home folder that is a repository, as with dotfiles kept in git: the project is one of its own, not a folder of that one.
+    execFileSync('git', ['init', '-q'], { cwd: home })
+    execFileSync('git', ['commit', '-q', '--allow-empty', '-m', 'dotfiles'], { cwd: home })
+    const blog = join(home, 'projects', 'blog')
+    assert.deepEqual(await newProject(host, { name: 'blog' }), { ok: true, path: blog })
+    assert.equal(execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: blog, encoding: 'utf8' }).trim(), blog)
+    assert.equal(execFileSync('git', ['log', '-1', '--format=%s'], { cwd: home, encoding: 'utf8' }).trim(), 'dotfiles')
   } finally {
     if (before === undefined) delete process.env.HOME
     else process.env.HOME = before

@@ -26,7 +26,8 @@ export function nameRepos(folders: readonly string[], have: readonly SessionRepo
   const known = (): SessionRepo[] => [...have, ...repos]
   for (const from of folders) {
     if (known().some(repo => repo.from === from)) continue
-    const name = folderName(from)
+    // No copy's name starts with a dot ({@link isCopyName}): `.dotfiles` is copied as `dotfiles`.
+    const name = folderName(from).replace(/^\.+/, '') || 'repo'
     const used = (shown: string): boolean => shown === SCRATCH_DIR || taken.includes(shown) || known().some(repo => repo.name === shown)
     let shown = name
     for (let n = 2; used(shown); n++) shown = `${name}-${n}`

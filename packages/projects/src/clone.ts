@@ -152,7 +152,7 @@ async function cloneTo(target: CloneTarget, opts: CloneOptions): Promise<Cloned>
   if (ssh) return ssh
   const projects = join(opts.home ?? homedir(), 'projects')
   await mkdir(projects, { recursive: true })
-  // A name no repository has: one starts with a letter, a digit or an underscore.
+  // Beside the folders of the projects, and not taken for one: its name is hidden, and its own each time.
   const making = await mkdtemp(join(projects, `.${basename(paths[0]!)}.cloning-`))
   const dropped = async (answer: Cloned): Promise<Cloned> => {
     await rm(making, { recursive: true, force: true })

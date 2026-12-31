@@ -62,6 +62,9 @@ test("a repository's address as a person types it gives what git is given, the o
     assert.equal(typedRepository(www)?.address, 'github.com/ada/shop', www)
   assert.equal(typedRepository('https://www.example.com/ada/shop')?.address, 'www.example.com/ada/shop', 'another host may answer to one name alone')
   assert.deepEqual(typedRepository('git@github.com:ada/Shop.git'), { url: 'git@github.com:ada/Shop.git', address: 'github.com/ada/shop', name: 'Shop' })
+  assert.deepEqual(typedRepository('github.com/ada/.github'), { url: 'https://github.com/ada/.github', address: 'github.com/ada/.github', name: '.github' })
+  assert.equal(typedRepository('git@github.com:ada/.dotfiles.git')?.name, '.dotfiles')
+  for (const typed of ['github.com/ada/.git', 'github.com/ada/..', 'github.com/ada/..git', 'github.com/./shop']) assert.equal(typedRepository(typed), undefined, typed)
   assert.deepEqual(typedRepository('gitlab.example.com/Team/Sub/My.App'), { url: 'https://gitlab.example.com/Team/Sub/My.App', address: 'gitlab.example.com/team/sub/my.app', name: 'My.App' })
   // The command that clones it, as its host's Code button and its README give it.
   for (const typed of ['git clone https://github.com/ada/shop.git', '$ git clone "https://github.com/ada/shop.git"', 'git clone  https://github.com/ada/shop.git/']) assert.deepEqual(typedRepository(typed), { url: 'https://github.com/ada/shop.git', address: 'github.com/ada/shop', name: 'shop' }, typed)

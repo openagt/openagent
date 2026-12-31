@@ -106,6 +106,8 @@ export function FileView({ page, projectId, agentId, path, at, wrap, source, fil
         {value =>
           !value ? (
             <PaneNote>This file is not here: it was deleted or moved, or it cannot be read.</PaneNote>
+          ) : value.repository ? (
+            <PaneNote>A Git repository of its own: what is in it is not listed here.</PaneNote>
           ) : value.link !== undefined ? (
             <PaneNote>
               A link to <span className="font-mono wrap-anywhere text-foreground">{value.link}</span>
