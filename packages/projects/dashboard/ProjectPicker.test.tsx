@@ -41,7 +41,7 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
-const NO_PROJECT = { label: 'No project', tip: 'The session works in a folder of its own' }
+const NO_PROJECT = { label: 'No project' }
 
 /** The repos a module offers (`project.repos`), mounted as the dashboard mounts a computer's module's. */
 type Where = { id: string; label: string; loadingWords?: string; repos: () => Promise<{ repos: UiWhereRepo[]; loading?: boolean; unreached?: string; hint?: string }> }
@@ -111,15 +111,15 @@ describe('ProjectList, the left column of the box\'s menu', () => {
     expect(repoDetail({ path: '/home/me/notes' })).toBe('/home/me/notes')
   })
 
-  test("the agent's pick: its row says it whole, with its mark, the projects it picks from and that it asks", async () => {
-    const none = { label: 'Any projects', tip: 'The agent picks the project your task needs', row: { label: 'Any projects', detail: agentPicksDetail(['alpha']) }, agent: true }
+  test("the agent's pick: its row says it whole, with its mark, the projects it picks from, that it may pick none, and that it asks", async () => {
+    const none = { label: 'Any projects', row: { label: 'Any projects', detail: agentPicksDetail(['alpha']) }, agent: true }
     renderPicker({ none })
     const row = await screen.findByRole('option', { name: /^Any projects/ })
-    expect(row.textContent).toContain('From alpha, by your task. It asks you when it can\u2019t tell.')
+    expect(row.textContent).toContain('From alpha, or none, by your task. It asks you when it can\u2019t tell.')
     expect(row.querySelector('.lucide-sparkles')).not.toBeNull()
-    expect(agentPicksDetail(['shop', 'blog'])).toBe('From shop and blog, by your task. It asks you when it can\u2019t tell.')
-    expect(agentPicksDetail(['a', 'b', 'c', 'd', 'e'])).toBe('From a, b, c and 2 more, by your task. It asks you when it can\u2019t tell.')
-    expect(agentPicksDetail([])).toBe('From the projects you add, by your task. It asks you when it can\u2019t tell.')
+    expect(agentPicksDetail(['shop', 'blog'])).toBe('From shop and blog, or none, by your task. It asks you when it can\u2019t tell.')
+    expect(agentPicksDetail(['a', 'b', 'c', 'd', 'e'])).toBe('From a, b, c and 2 more, or none, by your task. It asks you when it can\u2019t tell.')
+    expect(agentPicksDetail([])).toBe('From the projects you add, or none, by your task. It asks you when it can\u2019t tell.')
   })
 
   test("a project's row leads with its mark: its logo, else its two letters on its colour; it says its given name, and its repository's address where nothing else is said", async () => {

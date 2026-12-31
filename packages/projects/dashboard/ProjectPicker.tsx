@@ -237,7 +237,6 @@ export async function reposHere(host: ModuleHost): Promise<{ repos: UiWhereRepo[
 /** What no project means where the list is: its words, and `agent` where the agent picks the project (Rom's words "Any projects", 11-28). */
 interface NoneRow {
   label: string
-  tip: string
   /** Its row in the list, where it says more than the button: its words and a line under them. */
   row?: { label: string; detail: string }
   agent?: boolean
@@ -540,7 +539,7 @@ export function AddProjectDialog({
   const [making, setMaking] = useState<{ busy: boolean; error?: string }>({ busy: false })
   // The folder browser's field: kept here, so an add that failed returns to the folder it was on.
   const [browsed, setBrowsed] = useState(HOME_PATH)
-  const none: NoneRow = { label: 'Add a project', tip: 'Add a project' }
+  const none: NoneRow = { label: 'Add a project' }
   const choices = useProjectChoices({ open: true, typed, none, picked: null, onPick: id => id !== null && onAdded(id), reposOnly: true })
   const inputRef = useRef<HTMLInputElement>(null)
   useEffect(() => inputRef.current?.focus(), [view])
@@ -787,18 +786,19 @@ export function ProjectControl({ in: box, projectId, pickProject }: UiComposerCo
   const projects = useProjects()
   const label = useProjectLabel()
   if (box !== 'launcher' || !pickProject) return null
-  // The first pick, "Any projects" (Rom, 11-28): the agent picks the project the task needs, from the person's, and asks when it cannot tell (Rom 11-22; his words C, 11-25).
-  const none: NoneRow = { label: 'Any projects', tip: 'Any of your projects: the agent picks the one your task needs, and asks you when it can’t tell', row: { label: 'Any projects', detail: agentPicksDetail(projects.map(project => project.label ?? label(project.id, project.name))) }, agent: true }
+  // The first pick, "Any projects" (Rom, 11-28): the agent picks the project the task needs, from the person's, or none (#3400), and asks when it cannot tell (Rom 11-22; his words C, 11-25).
+  const none: NoneRow = { label: 'Any projects', row: { label: 'Any projects', detail: agentPicksDetail(projects.map(project => project.label ?? label(project.id, project.name))) }, agent: true }
   return <ProjectList none={none} picked={projectId ?? null} onPick={id => pickProject(id ?? undefined)} />
 }
 
 /**
  * What the agent's pick says under its name (his pick C, 11-25): the projects it picks from, by
- * name, the first few and how many more, and that it asks when it cannot tell.
+ * name, the first few and how many more, that it picks none where the task needs none (#3400), and
+ * that it asks when it cannot tell.
  */
 export function agentPicksDetail(names: readonly string[]): string {
-  if (names.length === 0) return 'From the projects you add, by your task. It asks you when it can’t tell.'
+  if (names.length === 0) return 'From the projects you add, or none, by your task. It asks you when it can’t tell.'
   const shown = names.length > 3 ? [...names.slice(0, 3), `${names.length - 3} more`] : [...names]
   const said = shown.length === 1 ? shown[0]! : `${shown.slice(0, -1).join(', ')} and ${shown.at(-1)!}`
-  return `From ${said}, by your task. It asks you when it can’t tell.`
+  return `From ${said}, or none, by your task. It asks you when it can’t tell.`
 }
