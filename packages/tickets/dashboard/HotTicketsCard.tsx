@@ -120,7 +120,7 @@ function HotList({ hot, errors, state, showProject, reload }: { hot: HotTicket[]
           <p role="alert" className="min-w-0 text-sm text-danger">
             Could not read the tickets of {project.name}: {error}
           </p>
-          <Button variant="ghost" size="sm" onClick={() => void reload()}>
+          <Button variant="secondary" size="sm" onClick={() => void reload()}>
             Try again
           </Button>
         </div>
@@ -200,11 +200,11 @@ function Row({ hot, showProject, reload }: { hot: HotTicket; showProject: boolea
   const actions = lane === 'stale' ? (
     <>
       {holder && (
-        <ButtonLink variant="ghost" size="sm" href={host.agentHref(project.id, holder.id)} onGo={() => host.openAgent(project.id, holder.id)} title="Open the run that claimed it, to go on with its work">
+        <ButtonLink variant="secondary" size="sm" href={host.agentHref(project.id, holder.id)} onGo={() => host.openAgent(project.id, holder.id)} title="Open the run that claimed it, to go on with its work">
           Continue
         </ButtonLink>
       )}
-      <Button variant="ghost" size="sm" disabled={releasing || down} onClick={() => void release()} title="Lift the claim: any agent may take the ticket again">
+      <Button variant="secondary" size="sm" disabled={releasing || down} onClick={() => void release()} title="Lift the claim: any agent may take the ticket again">
         {releasing ? 'Releasing…' : 'Release'}
       </Button>
     </>
@@ -242,7 +242,7 @@ function Row({ hot, showProject, reload }: { hot: HotTicket; showProject: boolea
         )}
       </span>
       {failed && <span role="alert" className="shrink-0 text-xs text-danger">{failed}</span>}
-      {actions && <div className="relative flex shrink-0 items-center gap-0.5">{actions}</div>}
+      {actions && <div className="relative flex shrink-0 items-center gap-2">{actions}</div>}
     </li>
   )
 }

@@ -170,7 +170,7 @@ export function Thread({
               className="resize-none text-sm"
             />
             <div className="flex justify-end gap-2">
-              <Button variant="ghost" size="sm" onClick={() => setEditing(null)}>
+              <Button variant="secondary" size="sm" onClick={() => setEditing(null)}>
                 Cancel
               </Button>
               <Button size="sm" disabled={changing.busy || !editing.trim()} onClick={() => void save()}>

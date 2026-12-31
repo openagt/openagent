@@ -181,7 +181,7 @@ function ProfileSection({ profile, defaults, onSave, onRemove, onRemoved, headin
       }
       {...(!isDefault && {
         action: (
-          <Button size="sm" variant="ghost" className="-mr-2 hover:text-danger" aria-label={`Remove ${profile.name}`} onClick={() => setRemoving(true)}>
+          <Button size="sm" variant="secondary" className="hover:text-danger" aria-label={`Remove ${profile.name}`} onClick={() => setRemoving(true)}>
             Remove
           </Button>
         ),
@@ -272,7 +272,7 @@ function NameRow({ name, field, onSave, onCancel }: { name: string; field?: Ref<
           }}
         />
         {onCancel && (
-          <Button type="button" variant="ghost" className="max-md:h-11" disabled={saving.busy} onClick={onCancel}>
+          <Button type="button" variant="secondary" className="max-md:h-11" disabled={saving.busy} onClick={onCancel}>
             Cancel
           </Button>
         )}

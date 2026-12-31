@@ -130,12 +130,11 @@ export function LineFields({ project, said, agent, onChange }: { project: UiProj
   }
   if (!shown)
     return (
-      // Pulled out by its own padding, so its glyph stands on the form's edge.
       <Button
-        variant="ghost"
+        variant="secondary"
         aria-expanded={false}
         onClick={() => ((unfolded.current = true), setShown(true))}
-        className={cn('-ml-3 text-muted-foreground', PHONE_FIELD)}
+        className={PHONE_FIELD}
       >
         <Plus className="size-4" aria-hidden />
         Start it only when there is work

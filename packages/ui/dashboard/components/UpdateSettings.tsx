@@ -241,7 +241,7 @@ function FollowBranch({ branch, updating, onFollowed }: { branch: string; updati
           <Button
             type="button"
             size="sm"
-            variant="ghost"
+            variant="secondary"
             disabled={busy}
             onClick={() => {
               setPicking(false)

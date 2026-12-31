@@ -5,6 +5,7 @@ import { MoreHorizontal, Play, Plus } from 'lucide-react'
 import { AutomationForm } from './AutomationForm.js'
 import { CodeWords, Command } from './CodeWords.js'
 import { EditPanel } from './EditPanel.js'
+import { PHONE_FIELD } from './fields.js'
 import { openedAutomation, type OpenedAutomation } from './automation-form.js'
 import { TICK_MS } from '../src/browser.js'
 import { atOnce, atOnceWords, switchedOnWords, cannotRun, checkFailed, decided, heldBy, notAsked, startedNow, type Answered, isOwn, pace, publishes, saysAtOnce, readSchedulers, runScheduler, schedulersKey, rowTitle, schedulerStatus, schedulerStopped, server, unlistedWords, type AgentModels, type SchedulerCommand, type SchedulerRow } from './schedulers.js'
@@ -315,7 +316,7 @@ export function AutomationsPage({ projects }: UiPageProps) {
                                     {/* Centred on the name and its line. On a phone the presses are the "⋯"'s, pulled out by its padding to the inset. */}
                                     <div className="-my-1 flex shrink-0 items-center gap-1 self-center">
                                       {phone ? null : (
-                                        <div className="flex items-center gap-1">
+                                        <div className="flex items-center gap-2">
                                           <Button variant="secondary" size="sm" disabled={saving || down || unstartable} onClick={() => void startNow(id, row.project, scheduled.command)} aria-label={`Run ${title} now`}>
                                             <Play className="size-3.5" aria-hidden />
                                             {starting.includes(id) ? 'Starting…' : 'Run now'}
@@ -325,7 +326,7 @@ export function AutomationsPage({ projects }: UiPageProps) {
                                               if (button) editButtons.current.set(id, button)
                                               else editButtons.current.delete(id)
                                             }}
-                                            variant="ghost"
+                                            variant="secondary"
                                             size="sm"
                                             disabled={saving || held}
                                             onClick={() => void open(id, row.project, scheduled)}
@@ -450,9 +451,6 @@ function StatusShape() {
   )
 }
 
-/** A press in a line of facts: its words' size, and on a phone a finger's 44 around them. */
-const LINE_PRESS = 'focus-ring relative rounded-sm font-medium hover:underline after:absolute after:-inset-y-3 after:-inset-x-1 md:after:-inset-y-1.5'
-
 /**
  * A project's scheduler in one line: whether it runs, and the model rows on Claude Code start on where
  * nothing else names one; then, in the warning colour, a look that is late; while it is
@@ -477,12 +475,12 @@ function StatusLine({ row, onStart, className }: { row: SchedulerRow; onStart: (
   }
   // What starts it: a row of its own under the facts, in the page's words' size, so the way out of "off" reads as one.
   const presses = off && [
-    <button type="button" disabled={starting} onClick={start} className={cn(LINE_PRESS, 'text-primary disabled:opacity-60')}>
+    <Button variant="secondary" size="sm" className={PHONE_FIELD} disabled={starting} onClick={start}>
       Start it
-    </button>,
-    <button type="button" aria-expanded={commands} onClick={() => setCommands(shown => !shown)} className={cn(LINE_PRESS, 'text-muted-foreground hover:text-foreground')}>
+    </Button>,
+    <Button variant="secondary" size="sm" className={PHONE_FIELD} aria-expanded={commands} onClick={() => setCommands(shown => !shown)}>
       In a terminal
-    </button>,
+    </Button>,
   ]
   return (
     <div className={className}>
@@ -505,7 +503,7 @@ function StatusLine({ row, onStart, className }: { row: SchedulerRow; onStart: (
           ),
         ]}
       />
-      {presses && <div className="mt-2 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm max-md:mt-3">{presses.map((press, at) => <span key={at}>{press}</span>)}</div>}
+      {presses && <div className="mt-2 flex flex-wrap items-center gap-2 max-md:mt-3">{presses.map((press, at) => <span key={at}>{press}</span>)}</div>}
       {off && failed !== undefined && <p className="mt-2 max-w-180 text-sm text-warning">{`It did not start: ${failed}`}</p>}
       {off && commands && (
         <div className="mt-3 max-w-180 space-y-2 text-sm text-muted-foreground">
