@@ -1,4 +1,6 @@
-import { cutToPreview, readConfinedFile } from '@openagt/ui/checkout-file'
+import { readlink, realpath } from 'node:fs/promises'
+import { basename, dirname, join, resolve, sep } from 'node:path'
+import { cutToPreview, readConfinedFile, safeRepoPath } from '@openagt/ui/checkout-file'
 import { imageDataUrl } from '@openagt/ui/image-file'
 
 // One file of a checkout, as the Files pane shows it (#828).
@@ -15,6 +17,8 @@ export interface FileContent {
   binary: boolean
   /** An image file, as a `data:` address the pane draws it from; an SVG has its text as well. Absent for one too large to send. */
   image?: string
+  /** It is a link that leads to no file of the checkout's (a folder, a file elsewhere, nothing): where it points, as git keeps it. */
+  link?: string
 }
 
 /**
@@ -37,5 +41,20 @@ export function fileContent(path: string, raw: Buffer): FileContent {
  */
 export async function readFileContent(cwd: string, path: string): Promise<FileContent | null> {
   const raw = await readConfinedFile(cwd, path)
-  return raw ? fileContent(path, raw) : null
+  if (raw) return fileContent(path, raw)
+  const link = await linkAt(cwd, path)
+  return link === undefined ? null : { path, text: '', truncated: false, binary: false, link }
+}
+
+/** Where the link at `path` in the checkout points, as it is written; none when there is no link there. What it leads to is never read. */
+async function linkAt(cwd: string, path: string): Promise<string | undefined> {
+  if (!safeRepoPath(path)) return undefined
+  try {
+    const root = await realpath(cwd)
+    const folder = await realpath(dirname(resolve(root, path)))
+    if (folder !== root && !folder.startsWith(root + sep)) return undefined
+    return await readlink(join(folder, basename(path)))
+  } catch {
+    return undefined
+  }
 }
