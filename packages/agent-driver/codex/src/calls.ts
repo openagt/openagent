@@ -16,6 +16,7 @@ export const CODEX_CALLS: AgentCalls = {
     openPage: { verb: 'Fetched', doing: 'Fetching', kind: 'other' },
     findInPage: { verb: 'Searched a page for', doing: 'Searching a page for', kind: 'web', detail: 'query' },
     imageView: { verb: 'Viewed', doing: 'Viewing', kind: 'read', detail: 'path' },
+    imageGeneration: { verb: 'Made a picture', doing: 'Making a picture', kind: 'other' },
     // One agent's message to another: a sub agent's report to the agent (`root`), or the agent's to a sub agent.
     message: { verb: 'Messaged', doing: 'Messaging', kind: 'other' },
     contextCompaction: { verb: 'Compacted the conversation', doing: 'Compacting the conversation', kind: 'other' },

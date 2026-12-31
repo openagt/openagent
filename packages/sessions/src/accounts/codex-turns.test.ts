@@ -80,8 +80,11 @@ function fakeServer(reply: Reply, seen: Seen[] = []): SpawnLike {
   }
 }
 
+/** What Codex says once a login was used up elsewhere (codex-cli 0.179.0). */
+const SIGNED_OUT = 'Your access token could not be refreshed because your refresh token was already used. Please log out and sign in again.'
+
 /** One turn of a fake Codex app server, by the account (Codex home) it runs on. */
-function turns(byHome: (home: string, turn: number) => 'limit' | 'done', seen: Seen[], frees = NOW + 2 * HOUR): SpawnLike {
+function turns(byHome: (home: string, turn: number) => 'limit' | 'signed-out' | 'done', seen: Seen[], frees = NOW + 2 * HOUR): SpawnLike {
   let turn = 0
   return fakeServer((method, params, send, home) => {
     if (method === 'thread/start' || method === 'thread/resume') return send({ id: params['id'], result: { thread: { id: method === 'thread/resume' ? params['threadId'] : 'thread-1' }, model: 'gpt-5.5', reasoningEffort: 'medium' } })
@@ -91,6 +94,8 @@ function turns(byHome: (home: string, turn: number) => 'limit' | 'done', seen: S
     if (outcome === 'limit') {
       send({ method: 'account/rateLimits/updated', params: { rateLimits: { primary: { usedPercent: 100, windowDurationMins: 300, resetsAt: frees / 1000 }, secondary: { usedPercent: 61, windowDurationMins: 10080, resetsAt: (NOW + 48 * HOUR) / 1000 } } } })
       send({ method: 'turn/completed', params: { turn: { id: 'turn-1', status: 'failed', error: { message: "You've hit your usage limit. Try again at Oct 22nd, 2026 2:00 PM.", codexErrorInfo: 'usageLimitExceeded', additionalDetails: null } } } })
+    } else if (outcome === 'signed-out') {
+      send({ method: 'turn/completed', params: { turn: { id: 'turn-1', status: 'failed', error: { message: SIGNED_OUT, codexErrorInfo: 'unauthorized', additionalDetails: null } } } })
     } else {
       send({ method: 'account/rateLimits/updated', params: { rateLimits: { primary: { usedPercent: 20, windowDurationMins: 300, resetsAt: (NOW + HOUR) / 1000 }, secondary: null } } })
       send({ method: 'item/completed', params: { item: { type: 'agentMessage', id: 'm', text: 'finished' } } })
@@ -126,6 +131,8 @@ test('a turn the account\'s limit stops goes on in the same conversation on the 
     assert.deepEqual(seen[1]!.messages.find(m => m.method === 'thread/resume')?.params?.['threadId'], 'thread-1')
     assert.equal(said(seen[1]!), switchedAccountPrompt('Codex'))
     assert.deepEqual(events.filter(e => e.type === 'notice'), [{ type: 'notice', message: "↻ Switched to Dani's Codex: Rom's hit its limit, free again in 2 h." }])
+    // Which limit it was, for the chat to say.
+    assert.deepEqual(events.flatMap(e => (e.type === 'rate-limit' ? [[e.limit.status, e.limit.window, e.limit.resetsAt]] : [])), [['rejected', 'five_hour', NOW + 2 * HOUR]])
     const after = readAccounts(path)
     assert.equal(after.find(a => a.name === 'Rom')?.limitedUntil, NOW + 2 * HOUR)
     assert.deepEqual(after.find(a => a.name === 'Rom')?.windows?.map(w => [w.window, w.percentUsed]), [['five_hour', 100], ['seven_day', 61]])
@@ -147,6 +154,20 @@ test('a Codex run with skills off goes on an added account from a home with only
     await session.prompt('go')
     assert.equal(seen[0]!.env['CODEX_HOME'], join(folder, 'plain'))
     assert.equal(await readlink(join(folder, 'plain', 'sessions')), join(env.XDG_STATE_HOME, 'agent-driver', 'codex-home', 'sessions'))
+  }))
+
+test('a turn on a Codex account whose login ended goes on with the next account, and the one signed out says why it is kept out', () =>
+  inDir(async dir => {
+    const env = { HOME: join(dir, 'home'), XDG_CONFIG_HOME: join(dir, 'config'), XDG_STATE_HOME: join(dir, 'state') }
+    const path = accountsPath('codex', env)
+    addAccount('Dani', 'codex-dani', path)
+    renameAccount(OWN_NAME, 'Rom', path)
+    await mkdir(join(codexAccountsDir(env), 'codex-dani'), { recursive: true })
+    const seen: Seen[] = []
+    const session = await new CodexDriver({ spawn: turns(home => (home === '' ? 'signed-out' : 'done'), seen), env, accounts: accountRotation(codexLogins(), { ownLoginThere: () => true, now: () => NOW }) }).start({ cwd: dir })
+    assert.equal((await session.prompt('fix the bug')).text, 'finished')
+    assert.equal(seen.length, 2)
+    assert.equal(readAccounts(path).find(a => a.name === 'Rom')?.refused, SIGNED_OUT)
   }))
 
 test('with every Codex account at its limit the turn ends, saying which frees first; another failure is no limit to switch over', () =>
