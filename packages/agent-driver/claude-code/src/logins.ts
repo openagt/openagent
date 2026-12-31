@@ -171,16 +171,24 @@ export function claudeLogins(deps: ClaudeLoginsDeps = {}): AgentLogins {
         ...(said.onRefused ? { onRefused: said.onRefused } : {}),
         ...(said.signal ? { signal: said.signal } : {}),
       })
-      const gone = async (error: string) => {
+      const drop = async () => {
         await logOutIn(folderEnv(folder, env)).catch(() => {})
         rmSync(folder, { recursive: true, force: true })
-        return { ok: false as const, error }
       }
-      if (!signed.ok) return gone(signed.error)
+      if (!signed.ok) {
+        await drop()
+        return { ok: false, error: signed.error }
+      }
       // The browser may have been signed in to an account on the list already, the person's own among them: that one is not added twice.
+      // The person's own once its login ended is none: Claude Code still says who it was, but no run can use it, and no list shows it (#3445).
+      const idOf = (account: AgentAccount): string | undefined =>
+        account.login === undefined ? (ownLoginThere(env) ? claudeAccountHere(env) : undefined) : isFolderAccount(account) ? folderAccountId(accountFolder(account, env)) : undefined
       const id = folderAccountId(folder)
-      const known = [claudeAccountHere(env), ...accounts.filter(isFolderAccount).map(account => folderAccountId(accountFolder(account, env)))]
-      if (id !== undefined && known.includes(id)) return gone('That account is already on the list. To add another one, copy the link into a private window and sign in there.')
+      const listed = id !== undefined ? accounts.find(account => idOf(account) === id) : undefined
+      if (listed) {
+        await drop()
+        return { ok: false, listed }
+      }
       return { ok: true, login }
     },
     isSignInCode,

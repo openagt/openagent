@@ -3,7 +3,9 @@ import { leftOf, scanProcesses, stopProcesses, type Listening, type SeenProcess,
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { logDiaryFile, type BackgroundTask } from '@openagt/agent-driver'
+import { byGivenName } from '../given-name.js'
 import { parseDiary, type AnyDiaryLine, type CardStatus } from '../record.js'
+import { findRun } from '../record-store.js'
 import { liveDir } from './live-card.js'
 import { cardOf, checkoutOf, processOf } from './host.js'
 
@@ -179,7 +181,8 @@ async function findRunIn(places: readonly RunPlace[], id: string, here: string):
     const card = await cardOf(place.dir, id).catch(() => undefined)
     if (!card) continue
     const { pid, host } = processOf(card)
-    const title = card.title ?? (card.intent || undefined)
+    const named = byGivenName(card, await findRun(place.dir, id).catch(() => undefined))
+    const title = named.title ?? (named.intent || undefined)
     return {
       place,
       // A process of another computer's is none of this one's.

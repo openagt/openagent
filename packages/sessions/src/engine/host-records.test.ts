@@ -146,6 +146,34 @@ test("a run's record takes the pull request a press opened, and the work a press
   }
 })
 
+test('a session renamed while it works goes by that name at once, and still does once its process has written its own name over it (#3444)', async () => {
+  const repo = await testRepo()
+  const id = 'run-named'
+  const run = { id, project: projectAt(repo) }
+  const listed = async () => (await here.list(run.project, { ids: [id] }))[0]?.title
+  /** The card its process keeps, never told of a rename. */
+  const own = (status: RunCard['status']): RunCard => ({ id, startedAt: '2026-01-01T00:00:00.000Z', status, title: 'Turning off a setting', caller: { pid: process.pid, host: 'this-box' } })
+  try {
+    await writeRun(repo, own('running'), [])
+    const dir = liveDir(worktreePath(repo, id))
+    await mkdir(dir, { recursive: true })
+    await writeFile(join(dir, logCardFile(id)), JSON.stringify(own('running')))
+    assert.equal(await listed(), 'Turning off a setting')
+    await here.rename(run, 'Dark mode')
+    assert.equal(await listed(), 'Dark mode', 'over its live card')
+    // Its leg ends: its process writes its card over the record.
+    await writeRun(repo, own('done'), [])
+    await writeFile(join(dir, logCardFile(id)), JSON.stringify(own('done')))
+    assert.deepEqual([await listed(), (await findRun(repo, id))?.status], ['Dark mode', 'done'])
+    await here.rename(run, 'Dark mode, second try')
+    assert.equal(await listed(), 'Dark mode, second try', 'renamed again')
+    await assert.rejects(() => here.rename({ id: 'run-none', project: run.project }, 'x'), /could not be saved/)
+    await assert.rejects(() => here.rename({ id: '../x', project: run.project }, 'x'), /invalid session id/)
+  } finally {
+    await removeRepo(repo)
+  }
+})
+
 test('a Start and a message naming an image this computer does not keep are refused before anything is spawned or said', async () => {
   const repo = await testRepo()
   const spawned: string[] = []

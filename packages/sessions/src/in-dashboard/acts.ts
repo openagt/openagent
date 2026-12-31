@@ -5,13 +5,14 @@ import { worksInFolder } from '../folder/branches-options.js'
 import { startedElsewhere, type LocalSessions, type RunRef } from '../engine/host.js'
 import { byField } from '../by.js'
 import type { RunOptions } from '../run-options.js'
+import { asRunName } from '../run-name.js'
 import type { RpcHost } from '@openagt/ui/rpc'
 import { isPublishPick, pickedAct, takesBranch, type PublishPick } from './publish-levels.js'
 import { refOf } from './ref-of.js'
 import { isRunOptions } from './start.js'
 
 // What a person does to a session on its page: Stop it, say something to it, take that back or hurry
-// it, stop one task of it, delete it. Each goes to this computer's sessions (`engine/host.ts`), and
+// it, stop one task of it, rename it, delete it. Each goes to this computer's sessions (`engine/host.ts`), and
 // answers in words where it could not be done. Their answer to its question is ask's (its server part).
 
 /** What a press came to: done, or why not, in words the page shows. */
@@ -140,6 +141,13 @@ export function sendMessageNow(sessions: Pick<LocalSessions, 'steer'>, host: Act
  */
 export function stopSessionTask(sessions: Pick<LocalSessions, 'steer'>, host: ActHost, { agentId, task }: { agentId: string; task: string }): Promise<Done> {
   return sayLine(sessions, host, agentId, { kind: 'stop-task', task }, task, 'unknown task')
+}
+
+/** Rename a session (#3444): every list and page calls it by this name from then on, one that works too. */
+export function renameSession(sessions: Pick<LocalSessions, 'rename'>, host: ActHost, { agentId, name }: { agentId: string; name: string }): Promise<Done> {
+  const given = typeof name === 'string' ? asRunName(name) : ''
+  if (given === '') return Promise.resolve({ ok: false, error: 'Enter a name for the session.' })
+  return done(host, agentId, session => sessions.rename(session, given))
 }
 
 /**

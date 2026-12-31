@@ -1,7 +1,7 @@
-import { callerFromEnv } from '@openagt/team'
+import { callerFromEnv, ownedFor, whoseIs } from '@openagt/team'
 import { addAccount, nameRefused, OWN_NAME, readAccounts, removeAccount, replaceLogin } from './accounts.js'
 import type { LoginWiring } from './wiring.js'
-import type { AgentAccount, AgentLogins, SignInSaid } from '@openagt/agent-driver'
+import type { AgentAccount, AgentLogins, LoginWho, SignInSaid } from '@openagt/agent-driver'
 
 // Adding an account and taking one off: a name first, then the person signs in to the account being
 // added. How is the agent's own (`RunAgent.accounts`): Claude Code makes a login that lasts a year;
@@ -38,13 +38,31 @@ export async function nameTaken(logins: AgentLogins, name: string, wiring: Login
   return nameRefused(name, shown !== undefined ? [...accounts, { name: shown }] : accounts)
 }
 
+/**
+ * Why a sign-in was not kept: the person signed in to `listed`, an account the list has. Says which
+ * one, as the browser may have been signed in to it unseen, and `again`, the account signed in to
+ * again, may be that very account under another name (#3445).
+ */
+async function listedAlready(logins: AgentLogins, listed: AgentAccount, again: AgentAccount | undefined, wiring: LoginWiring): Promise<string> {
+  const who = await logins.whoIs(listed, wiring.env).catch((): LoginWho => ({}))
+  const signedInTo = `The ${logins.service} account you signed in to${who.email !== undefined ? ` (${who.email})` : ''} is already`
+  // A teammate's that is not shared: the person's list does not show it.
+  const caller = callerFromEnv(wiring.env)
+  if (caller && !ownedFor(caller, listed)) return `${signedInTo} on this computer, among ${whoseIs(caller, listed)} accounts.`
+  const own = listed.name !== OWN_NAME ? listed.name : who.name
+  const on = `${signedInTo} on the list, as ${listed.login !== undefined ? listed.name : `this computer's own login${own !== undefined ? `, ${own}` : ''}`}.`
+  if (again) return `${on} If ${again.name} is another account, try again and sign in to ${again.name} in a private window. If it is the same account, remove ${again.name}.`
+  if (listed.login !== undefined && logins.addedLoginThere?.(listed, wiring.env) === false) return `${on} It is signed out: sign in to ${listed.name} again instead of adding it.`
+  return `${on} To add another account, try again and sign in to it in a private window.`
+}
+
 /** Sign the account in, and keep it under `name`. Why not, when it did not go through. */
 export async function signIn(logins: AgentLogins, name: string, wiring: LoginWiring, said: SignInSaid = {}): Promise<string | undefined> {
   const path = wiring.path(logins.list)
   // An added account signed out keeps its place and its name: the sign-in is its again, and what it kept of the old login goes.
   const again = signedOutAdded(logins, name, wiring)
   const signed = await logins.signIn(readAccounts(path).filter(a => a !== again && a.name !== again?.name), said, wiring.env)
-  if (!signed.ok) return signed.error
+  if (!signed.ok) return 'listed' in signed ? listedAlready(logins, signed.listed, again, wiring) : signed.error
   if (again) {
     replaceLogin(again.name, signed.login, path)
     await logins.forget(again, wiring.env)

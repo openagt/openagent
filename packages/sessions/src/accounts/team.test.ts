@@ -9,6 +9,7 @@ import { callerEnv, type TeamCaller } from '@openagt/team'
 import { accountsFor, accountsPath, addAccount, markLimited, notePlace, readAccounts, shareAccount, shownAccounts } from './accounts.js'
 import { accountRotation } from './rotation.js'
 import { runCli } from './cli.js'
+import { signIn } from './login.js'
 import { testLogins } from './test-logins.js'
 import { listing } from './reads.js'
 import { loginWiring } from './wiring.js'
@@ -111,6 +112,15 @@ test('the command, run for a person, lists theirs and changes only theirs', () =
       (JSON.parse((await run(['list'], DANI)).out[0]!) as { claude: { name: string }[] }).claude.map(a => a.name),
       ['This computer', 'Dani 2', 'Suleiman'],
     )
+  }))
+
+test("signing in to a teammate's account, not shared, says whose it is: the person's own list does not show it (#3445)", () =>
+  inDir(async env => {
+    seed(accountsPath('claude', env))
+    const claude = testLogins('claude', { signIn: accounts => Promise.resolve({ ok: false, listed: accounts.find(account => account.name === 'Dani 2')! }) })
+    const as = (caller: TeamCaller) => signIn(claude, 'Work', loginWiring(fakePlugins(), { ...env, ...callerEnv(caller) }))
+    assert.equal(await as(SULEIMAN), "The Claude account you signed in to is already on this computer, among @nitedani's accounts.")
+    assert.match((await as(DANI)) ?? '', /is already on the list, as Dani 2\./)
   }))
 
 test("the account each teammate's sessions start on is theirs alone: said on their list, where it is one of it, and in its place there, as a session can be started on none picked (#3418)", () =>

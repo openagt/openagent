@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { FolderOpen, Code, Check, ExternalLink, Link, Pin, PinOff, RotateCw, Square, Trash2, Copy } from 'lucide-react'
+import { FolderOpen, Code, Check, ExternalLink, Link, Pencil, Pin, PinOff, RotateCw, Square, Trash2, Copy } from 'lucide-react'
 import {
   cn,
   ConfirmDialog,
@@ -19,6 +19,7 @@ import {
 import { PreferredEditorItems, SESSIONS_ID, useMenuActions } from '@openagt/ui/module/sessions'
 import type { SessionInfo } from '../../src/in-dashboard/log/facts.js'
 import { usePin } from './pinned-runs.js'
+import { RenameSession } from './RenameSession.js'
 import { describeSessionLink } from './session-link.js'
 import { projectSessions } from './server.js'
 import { useSessionMenuFacts } from './session-menu-facts.js'
@@ -30,7 +31,7 @@ export interface SessionMenuOf {
   agentId: string
   /** The run works: its menu offers Stop, and no delete. */
   live: boolean
-  /** The session's name, as the question before a delete says it. */
+  /** The session's name, as its rename starts from it and the question before a delete says it. */
   name: string
   /** Its agent session: its id, and its link when it has one. */
   session: SessionInfo | null
@@ -48,14 +49,14 @@ export interface SessionMenuOf {
 
 /**
  * A session's menu, the same wherever it opens: its name in its page's top bar (AgentActionsMenu),
- * its row in the sidebar (SessionRowMenu). Its pin, the link to its page, its folder, its editor, its
+ * its row in the sidebar (SessionRowMenu). Its pin, its rename, the link to its page, its folder, its editor, its
  * session link, the command that resumes it, the modules' items (git-branches' Remove worktree, the git
  * host's Open on the host), and Stop, Delete. `overlay` is drawn beside the menu, not in it: the
  * dialogs its items open stay once the menu is shut.
  *
  * The handoff's Push / Open PR are not here: they move the work forward, and sit in the bar above
- * the message box. The editor keeps its preferred-editor submenu; Delete opens its confirm dialog
- * (a menu item cannot also be the dialog's trigger, so the dialog is controlled).
+ * the message box. The editor keeps its preferred-editor submenu; Rename and Delete open their dialogs
+ * (a menu item cannot also be the dialog's trigger, so each dialog is controlled).
  */
 export function useSessionMenu({ projectId, agentId, live, name, session, resumeCommand, ownFolder, inFolder = false, onDeleted, onRetry }: SessionMenuOf, open: boolean): { items: ReactNode; overlay: ReactNode } {
   const sessionLink = describeSessionLink(session)
@@ -92,6 +93,8 @@ export function useSessionMenu({ projectId, agentId, live, name, session, resume
 
   // The session the question is of: with another one shown (the browser's Back pressed over it), a yes would delete that one.
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
+  // The session being renamed, for the same reason.
+  const [renaming, setRenaming] = useState<string | null>(null)
 
   const openApp = (target: 'files' | 'editor') => run(() => projectSessions.open(projectId, { agentId, target }), 'Could not open the folder.')
 
@@ -103,6 +106,9 @@ export function useSessionMenu({ projectId, agentId, live, name, session, resume
     <>
       <DropdownMenuItem disabled={!pin.toggle} onClick={pin.toggle}>
         {pin.pinned ? <PinOff className="h-3.5 w-3.5 shrink-0" /> : <Pin className="h-3.5 w-3.5 shrink-0" />} {pin.pinned ? 'Unpin' : 'Pin'}
+      </DropdownMenuItem>
+      <DropdownMenuItem onClick={() => setRenaming(agentId)}>
+        <Pencil className="h-3.5 w-3.5 shrink-0" /> Rename…
       </DropdownMenuItem>
       {/* The address of its page. Stays open on click so the confirmation is visible. */}
       <DropdownMenuItem closeOnClick={false} onClick={() => copy('link', new URL(host.agentHref(projectId, agentId), window.location.origin).href)}>
@@ -189,6 +195,7 @@ export function useSessionMenu({ projectId, agentId, live, name, session, resume
   const overlay = (
     <>
       {offered.overlay}
+      {renaming === agentId && <RenameSession projectId={projectId} agentId={agentId} name={name} onDone={() => setRenaming(null)} />}
       {onDeleted && (
         <ConfirmDialog
           open={confirmDelete === agentId}
@@ -249,7 +256,7 @@ export function SessionRowMenu({
   /** How many times a row's menu was opened: what it says is read anew at each. */
   opened: number
   onOpenChange: (open: boolean) => void
-  /** What takes the keyboard once the menu shuts: the row's ⋯, wherever the row is by then. */
+  /** What takes the keyboard once the menu shuts, but for an item that opened a dialog: the row's ⋯, wherever the row is by then. */
   returnTo: () => HTMLElement | null
 }) {
   const read = useSessionMenuFacts(of.projectId, of.agentId, of.live, opened)
@@ -269,7 +276,7 @@ export function SessionRowMenu({
   return (
     <>
       <DropdownMenu open={open} onOpenChange={onOpenChange}>
-        <DropdownMenuContent aria-label={`${of.name}, session actions`} align={at.align} {...(at.align === 'end' ? { collisionAvoidance: BY_THE_DOTS } : {})} sideOffset={4} anchor={{ getBoundingClientRect: () => at.box }} finalFocus={returnTo} className="min-w-[14rem]">
+        <DropdownMenuContent aria-label={`${of.name}, session actions`} align={at.align} {...(at.align === 'end' ? { collisionAvoidance: BY_THE_DOTS } : {})} sideOffset={4} anchor={{ getBoundingClientRect: () => at.box }} finalFocus={() => (inDialog() ? false : returnTo())} className="min-w-[14rem]">
           {waiting ? <ItemShapes /> : menu.items}
         </DropdownMenuContent>
       </DropdownMenu>
@@ -277,6 +284,9 @@ export function SessionRowMenu({
     </>
   )
 }
+
+/** Whether a dialog has the keyboard: an item of the menu opened it, and the menu, gone a moment later, leaves it there. */
+const inDialog = (): boolean => document.activeElement?.closest('[data-overlay="dialog"], [data-overlay="question"]') != null
 
 /** A menu's items while they are read, in their own height: about as many as a session's menu has, so it opens on the side it stays on. */
 function ItemShapes() {

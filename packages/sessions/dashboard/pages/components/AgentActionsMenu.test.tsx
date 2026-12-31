@@ -8,12 +8,13 @@ import { SESSIONS_ID } from '../../../../ui/src/project-address.js'
 const openSession = vi.fn(async () => ({ ok: true as const }))
 const stopSession = vi.fn(async (): Promise<{ ok: true } | { ok: false; error: string }> => ({ ok: true }))
 const removeSession = vi.fn(async () => ({ ok: true as const }))
+const renameSession = vi.fn(async (_projectId: string, _input: { agentId: string; name: string }): Promise<{ ok: true } | { ok: false; error: string }> => ({ ok: true }))
 const openSettings = vi.hoisted(() => vi.fn())
 vi.mock('../../../../ui/dashboard/lib/host-services.js', async importOriginal => {
   const actual = await importOriginal<typeof import('../../../../ui/dashboard/lib/host-services.js')>()
   return { ...actual, INERT_HOST_SERVICES: { ...actual.INERT_HOST_SERVICES, openSettings } }
 })
-vi.mock('../../parts/server.js', () => ({ projectSessions: { open: openSession, stop: stopSession, remove: removeSession } }))
+vi.mock('../../parts/server.js', () => ({ projectSessions: { open: openSession, stop: stopSession, remove: removeSession, rename: renameSession } }))
 // The editor picker (#727) lives in the menu's editor submenu; stub the preference store and the
 // detected-editors read so the tests drive a fixed set.
 const updatePreferences = vi.hoisted(() => vi.fn())
@@ -41,6 +42,7 @@ const openMenu = () => fireEvent.click(screen.getByRole('button', { name: /sessi
 beforeEach(() => {
   openSession.mockClear()
   removeSession.mockClear()
+  renameSession.mockClear()
   updatePreferences.mockClear()
   prefs = {}
   detectedEditors = []
@@ -58,7 +60,7 @@ describe('AgentActionsMenu (#toolbar-menu)', () => {
     openMenu()
     // No retained worktree here, so the folder item names the project root it will actually open.
     await waitFor(() => expect(screen.getByText('Open on GitHub')).toBeTruthy())
-    expect(screen.getAllByRole('menuitem').map(item => item.textContent!.trim())).toEqual(['Pin', 'Copy link', 'Open project folder', 'Open in editor', 'Open on GitHub', 'Delete session…'])
+    expect(screen.getAllByRole('menuitem').map(item => item.textContent!.trim())).toEqual(['Pin', 'Rename…', 'Copy link', 'Open project folder', 'Open in editor', 'Open on GitHub', 'Delete session…'])
   })
 
   test('Pin pins the session, and Unpin takes its pin off', async () => {
@@ -73,6 +75,24 @@ describe('AgentActionsMenu (#toolbar-menu)', () => {
     openMenu()
     fireEvent.click(await screen.findByText('Unpin'))
     expect(pinRun).toHaveBeenLastCalledWith('run-1', false)
+  })
+
+  test('Rename… opens on the name the session has, and saves the one typed; a refusal is said there (#3444)', async () => {
+    render(<AgentActionsMenu projectId="p1" agentId="run-1" events={[]} label="Turning off a setting" />)
+    openMenu()
+    fireEvent.click(await screen.findByText('Rename…'))
+    const field = await screen.findByRole<HTMLInputElement>('textbox', { name: 'Name' })
+    const press = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Rename' })
+    expect([field.value, press().disabled]).toEqual(['Turning off a setting', true])
+    fireEvent.change(field, { target: { value: '  ' } })
+    expect(press().disabled).toBe(true)
+    fireEvent.change(field, { target: { value: ' Dark mode ' } })
+    renameSession.mockResolvedValueOnce({ ok: false, error: 'Could not save the name.' })
+    fireEvent.click(press())
+    expect((await screen.findByRole('alert')).textContent).toBe('Could not save the name.')
+    fireEvent.click(press())
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(renameSession.mock.calls).toEqual([['p1', { agentId: 'run-1', name: 'Dark mode' }], ['p1', { agentId: 'run-1', name: 'Dark mode' }]])
   })
 
   test("Copy link copies the whole address of the session's page, and says so", async () => {

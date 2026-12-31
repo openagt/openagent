@@ -3,6 +3,7 @@ import { basename, dirname, join, resolve } from 'node:path'
 import { nodeDataFiles, dataDir, writeData, type DataFiles, type DataWrite, sessionsHome, sessionsHomeOf, dataScopeAt } from '@openagt/local-data'
 import { nodeGitRunner, addressOfRemote, repositoryAddress, type GitRunner } from '@openagt/git'
 import { noreplyEmail, teamCallerOf, type TeamCaller } from '@openagt/team'
+import { byGivenName } from './given-name.js'
 import { COPIES_DIR, RUNS_DIR, formatDiary, formatRunCard, parseDiary, parseRunCard, personDir, runCardFile, runDiaryFile, isRunId, type ListedRun, type AnyDiaryLine, type RunCard, type RunPatch } from './record.js'
 import { findEntry, readCard, readCards, type RecordsReader } from './records.js'
 
@@ -156,7 +157,7 @@ function startedForOf(card: RunCard): TeamCaller | undefined {
  * Record a run: its card and its diary, under the directory of the person who
  * started it, the one the repository commits as by the person's own settings (an account the run
  * works as is not that person; where those settings name nobody, whoever git commits as there) — or where the run already sits, when it does, so a run recorded again
- * (its ending, written by a later process) stays in one place. Never throws.
+ * (its ending, written by a later process) stays in one place, and under the name a person gave it. Never throws.
  */
 export async function writeRun(root: string, card: RunCard, diary: readonly AnyDiaryLine[], deps: RecordDeps = {}): Promise<DataWrite> {
   const r = resolveRecordDeps(deps)
@@ -166,17 +167,19 @@ export async function writeRun(root: string, card: RunCard, diary: readonly AnyD
   const person = personDir(startedFor ? noreplyEmail(startedFor) : (await ownEmail(root)) || (await r.git(['config', 'user.email'], root).catch(() => '')))
   kept.delete(root)
   let keptUnder = person
+  let named = card
   const written = await r.funnel(root, async data => {
     const existing = await locate(data, card.id, r)
+    named = byGivenName(card, existing && parseRunCard(await r.read(existing.card).catch(() => '')))
     const files = existing ?? {
       card: join(runsDir(data), person, runCardFile(card.id)),
       diary: join(runsDir(data), person, runDiaryFile(card.id)),
     }
     keptUnder = basename(dirname(files.card))
-    await r.write(files.card, formatRunCard(card))
+    await r.write(files.card, formatRunCard(named))
     await r.write(files.diary, formatDiary(diary))
   })
-  if (written.ok) await copyOut(root, card, async () => diary, keptUnder, r)
+  if (written.ok) await copyOut(root, named, async () => diary, keptUnder, r)
   return written
 }
 
@@ -243,7 +246,8 @@ async function copyEntry(data: string, id: string, r: RecordFiles): Promise<stri
 }
 
 /**
- * Patch a late fact onto a run's card — the branch its work landed on, the pull request.
+ * Patch onto a run's card what its own process does not write: a late fact, such as the branch its work
+ * landed on or the pull request, or the name a person gave the run.
  * True when the card now carries it; false when there is no such run.
  */
 export async function patchRun(root: string, id: string, patch: RunPatch, deps: RecordDeps = {}): Promise<boolean> {
@@ -254,7 +258,8 @@ export async function patchRun(root: string, id: string, patch: RunPatch, deps: 
     const files = await locate(data, id, r)
     const card = files ? parseRunCard(await r.read(files.card).catch(() => '')) : undefined
     if (!files || !card) return
-    const { landed, copyPrs, setAside, ...facts } = patch
+    const { landed, copyPrs, setAside, name, ...late } = patch
+    const facts = { ...late, ...(name !== undefined ? { title: name, renamed: true as const } : {}) }
     const { branch: _gone, ...branchless } = card
     const withFacts = landed ? { ...branchless, ...facts, caller: { baseCommit: landed.from, ...card.caller, landed: landed.commit } } : { ...card, ...facts }
     const kept = { ...(copyPrs ? { copyPrs } : {}), ...(setAside ? { setAside } : {}) }

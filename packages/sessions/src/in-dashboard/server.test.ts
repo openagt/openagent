@@ -42,6 +42,7 @@ test('the server part reads with reads and changes with acts', () => {
     files: 'read',
     limitStop: 'read',
     goOn: 'act',
+    rename: 'act',
     leftRunning: 'read',
     stopLeftRunning: 'act',
     lowDisk: 'read',
