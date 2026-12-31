@@ -72,6 +72,19 @@ test("put writes a design into the project's data, not the repository: design.js
   }
 })
 
+test('put with nothing on its input is refused, and the board there is stays: the file it was to read was not there', async () => {
+  const { root, cleanup } = await repo()
+  try {
+    await run(root, ['put', `${FOLDER}/design.json`], JSON.stringify(DESIGN))
+    await run(root, ['put', `${FOLDER}/a.html`], '<h1>A</h1>')
+    const put = await run(root, ['put', `${FOLDER}/a.html`], '')
+    assert.deepEqual([put.code, put.json.reason], [1, 'no-text'])
+    assert.equal(await readFile(join(await dataDir(await dataScopeAt(root)), 'designs', FOLDER, 'a.html'), 'utf8'), '<h1>A</h1>')
+  } finally {
+    await cleanup()
+  }
+})
+
 test("a session's puts are noted, each with its file and when, wherever its command line had them: its chat draws the design's card by them; a put refused, or by no session, is not", async () => {
   const { root, cleanup } = await repo()
   try {

@@ -56,6 +56,19 @@ test('the page\'s own command lines: a task that opens with a dash is added and 
   }
 })
 
+test('an entry of several lines is kept whole, on one: a line of its own would be in no entry', async () => {
+  const { agents, file, cleanup } = await rig(1)
+  const task = 'Fix the login:\n  - the cookie\r\n\n  - the redirect\n'
+  try {
+    assert.deepEqual((await run(agents[0]!, ['add', task])).json, { ok: true, entry: 'Fix the login: - the cookie - the redirect' })
+    assert.equal(await file(), '- Fix the login: - the cookie - the redirect\n')
+    assert.equal((await run(agents[0]!, ['done', task])).code, 0, 'the same words take it off')
+    assert.deepEqual((await run(agents[0]!, [])).json, [])
+  } finally {
+    await cleanup()
+  }
+})
+
 test('the bare command reads the queue from any checkout; add places an entry by priority; done deletes the line', async () => {
   const { root, agents, file, cleanup } = await rig(2, '## Priority 5\n\n- [Do B](tickets/2026-08-29_b.md)\n')
   const [a, b] = agents

@@ -86,6 +86,37 @@ test('an address asked for while another repository of the same name is still cl
   assert.deepEqual(asked, ['https://github.com/brillout/skills', 'https://github.com/openagt/skills'])
 })
 
+test('an answer nobody waited for is not given to who adds the same address later: it is tried anew', async t => {
+  const home = await realpath(await mkdtemp(join(tmpdir(), 'projects-home-')))
+  const before = process.env.HOME
+  process.env.HOME = home
+  try {
+    // Another project's folder is where the repository would go, so nothing is cloned: that is the answer.
+    await mkdir(join(home, 'projects', 'shop'), { recursive: true })
+    await writeFile(join(home, 'projects', 'shop', 'notes.md'), 'mine')
+    let asks = 0
+    let known = (): void => {}
+    const host = computerRpcHost({ plugins: fakePlugins<GitPlugin>({ git: { accounts: { git: () => (asks++, new Promise(resolve => (known = () => resolve(undefined)))) } } }) })
+    const add = () => addFromAddress(host, { address: 'github.com/acme/shop', waitMs: 1 })
+    assert.deepEqual(await add(), { waiting: true })
+    // The page is closed: the answer comes, and nobody takes it for ten seconds.
+    const rest = setTimeout
+    t.mock.timers.enable({ apis: ['setTimeout'] })
+    known()
+    for (let n = 0; n < 50; n++) {
+      await new Promise(resolve => rest(resolve, 10))
+      t.mock.timers.tick(10_000)
+    }
+    t.mock.timers.reset()
+    assert.deepEqual(await add(), { waiting: true })
+    assert.equal(asks, 2)
+  } finally {
+    if (before === undefined) delete process.env.HOME
+    else process.env.HOME = before
+    await rm(home, { recursive: true, force: true })
+  }
+})
+
 test('Settings › Repos reads the folders searched; an add or a removal that names no folder, or one not there, is refused before the list is changed', async () => {
   const host = computerRpcHost()
   await host.settings.set(REPO_FOLDERS, ['/work/clients', '/work/oss'])

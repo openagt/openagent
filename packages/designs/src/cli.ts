@@ -98,6 +98,8 @@ const COMMANDS: Record<string, Command<[Ctx, GitRunner]>> = {
     if (!named) throw new Refused({ ok: false, reason: 'invalid-path', path: positionals[0] }, `${positionals[0]} is no design file: <yyyy-mm-dd>_<slug>/${DESIGN_FILE}, or a board's <name>.html beside it`)
     const content = await ctx.io.stdin()
     const path = `${named.folder}/${named.file}`
+    // Nothing came in: a file that was not found, or no input at all. Written, it would empty the board there is.
+    if (content.trim() === '') throw new Refused({ ok: false, reason: 'no-text', path }, `${path} is read from stdin, and nothing came: it is left as it is`)
     const session = ctx.env[AGENT_ID_ENV]?.trim() || undefined
     // A session's put is noted with its file: its chat draws the design's card by it.
     const put = async (data: string, text: string): Promise<void> => {

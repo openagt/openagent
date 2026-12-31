@@ -68,6 +68,13 @@ test('from the canvas: a board renamed, copied, deleted and put back is written 
     assert.deepEqual(await board(host, { folder, file: 'a.html' }), { html: '<h1>A</h1>' })
     assert.deepEqual(await restoreBoard(host, { folder, file: 'a.html' }), { ok: false, error: 'No such deleted board.' })
     assert.deepEqual(await deleteBoard(host, { folder, file: '../x.html' }), { ok: false, error: 'No such board.' })
+    // A copy made after one was deleted takes another name: put back, each is the board it was.
+    assert.ok((await deleteBoard(host, { folder, file: 'a-copy.html' })).ok)
+    const other = await duplicateBoard(host, { folder, file: 'a.html' })
+    assert.ok(other.ok && other.copy === 'a-copy-2.html')
+    assert.ok((await deleteBoard(host, { folder, file: 'a-copy-2.html' })).ok)
+    assert.ok((await restoreBoard(host, { folder, file: 'a-copy.html' })).ok)
+    assert.deepEqual(await titles(), ['a.html: A · Short', 'a-copy.html: A · Short copy', 'b.html: B · Side'])
 
     // The agent's copy of the list of boards is no longer the design's: it is not put over it.
     assert.deepEqual(await boardsByHand(data, folder), ['design.json'])

@@ -80,6 +80,8 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
     if (!isPutFile(file))
       throw new Refused({ ok: false, reason: 'invalid-path', file }, `${file} is not a file under ${TICKETS_DIR}/ this command writes: a ticket, its .plan.md, or ${META_FILE}`)
     const content = await io.stdin()
+    // Nothing came in: a file that was not found, or no input at all. Written, it would empty the ticket there is.
+    if (content.trim() === '') throw new Refused({ ok: false, reason: 'no-text', file }, `${file} is read from stdin, and nothing came: it is left as it is`)
     await commandWrite(io.cwd, async dir => {
       await nodeDataFiles().write(join(dir, TICKETS_DIR, file), content)
     }, git)
