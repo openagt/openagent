@@ -744,10 +744,10 @@ describe("the Overview's Usage card (#3361)", () => {
     const card = screen.queryByRole('meter', { name })?.parentElement
     return card ? `${screen.getByRole('meter', { name }).getAttribute('aria-valuetext')} · ${card.lastElementChild!.textContent}` : undefined
   }
-  /** Where its flag stands on its bar, and how fast its speedometer goes. */
+  /** Where its flag stands on its bar, and its needle on its speedometer: up to 40 is green, 60 blue, 80 orange, 100 red. */
   const drawn = (name: string) => {
     const card = screen.getByRole('meter', { name }).parentElement!
-    return { flag: card.querySelector('[data-flag]')?.getAttribute('data-flag'), speed: card.querySelector('[data-speed]')?.getAttribute('data-speed') }
+    return { flag: card.querySelector('[data-flag]')?.getAttribute('data-flag'), needle: card.querySelector('[data-needle]')?.getAttribute('data-needle') }
   }
 
   test('all accounts, and each agent over its own, have a bar of what is left, a flag at what is needed, and a speedometer with what to do about it', async () => {
@@ -756,10 +756,10 @@ describe("the Overview's Usage card (#3361)", () => {
     await waitFor(() => expect(together('All accounts')).toBe('43% left · Slow down a little'))
     expect(together('Claude')).toBe('40% left · Slow down a little')
     expect(together('Codex')).toBe('80% left · Use more')
-    // Too fast: more is needed than there is. The two always agree.
-    expect(drawn('Claude')).toEqual({ flag: '60', speed: '1.50' })
+    // Half too fast, a third of the way from what lasts to "a lot": more is needed than there is. The two always agree.
+    expect(drawn('Claude')).toEqual({ flag: '60', needle: '67' })
     // 8 a day of 200, where the week after the reset lasts at 40.
-    expect(drawn('Codex')).toEqual({ flag: '16', speed: '0.20' })
+    expect(drawn('Codex')).toEqual({ flag: '16', needle: '10' })
     // All in one card (#3367), each agent's beside its accounts, whose rows need no mark of the agent.
     const claude = screen.getByRole('region', { name: 'Claude Code' })
     expect(within(claude).getByRole('meter', { name: 'Claude' })).toBeTruthy()
@@ -768,18 +768,18 @@ describe("the Overview's Usage card (#3361)", () => {
     expect(new Set(['All accounts', 'Claude', 'Codex'].map(name => screen.getByRole('meter', { name }).closest('.shadow-sm'))).size).toBe(1)
   })
 
-  test('one colour for the bar, the speedometer and the advice: green up to the pace that lasts, orange past it, red at a lot', async () => {
-    const colorAt = async (left: number) => {
+  test('one colour for the bar, the advice and the part of the speedometer its needle is in: green for more, blue on pace, orange a little too fast, red a lot (#3378)', async () => {
+    for (const [left, color, from, to] of [[80, 'text-success', 0, 40], [57, 'text-success', 0, 40], [51, 'text-info-calm', 40, 60], [45, 'text-warning', 60, 80], [30, 'text-warning', 60, 80], [10, 'text-danger', 80, 100]] as const) {
       renderUsage({ claude: [on('Rom', 'Ultra')], codex: [] }, { claude: [week('Rom', left, 3.5)], codex: [] })
-      const color = (await screen.findByRole('meter', { name: 'Claude' })).closest<HTMLElement>('[style*="color"]')!.getAttribute('style')
+      const card = (await screen.findByRole('meter', { name: 'Claude' })).parentElement!
+      expect(card.className).toContain(color)
+      expect(Number(drawn('Claude').needle)).toBeGreaterThan(from)
+      expect(Number(drawn('Claude').needle)).toBeLessThan(to)
+      expect(card.querySelector('[data-flag]')!.getAttribute('class')).toContain('text-info-calm')
       cleanup()
       forgetRemembered()
       localStorage.clear()
-      return color
     }
-    expect(await colorAt(80)).toContain('var(--success)')
-    expect(await colorAt(45)).toMatch(/var\(--danger\) 5%, var\(--warning\)/)
-    expect(await colorAt(10)).toMatch(/var\(--danger\) 100%/)
   })
 
   test('accounts of one agent have no line for all of them', async () => {
@@ -793,7 +793,7 @@ describe("the Overview's Usage card (#3361)", () => {
     const now = Date.now()
     renderUsage({ claude: [on('Rom', 'Ultra', { limitedUntil: now + 3 * HOUR }), on('Dani', 'Ultra')], codex: [on('Rom C', 'pro')] }, { claude: [week('Rom', 40, 2), week('Dani', 0, 4)], codex: [week('Rom C', 51, 3.5)] })
     await waitFor(() => expect(together('Claude')).toBe('20% left · back in 3 h'))
-    expect(drawn('Claude').speed).toBeUndefined()
+    expect(drawn('Claude').needle).toBeUndefined()
     expect(together('Codex')).toBe('51% left · On pace')
     expect(together('All accounts')).toMatch(/^30% left · (?!back in)/)
   })
@@ -802,7 +802,7 @@ describe("the Overview's Usage card (#3361)", () => {
     renderUsage({ claude: [on('Rom', 'Ultra'), on('Dani', 'Max')], codex: [] }, { claude: [week('Rom', 0, 3), week('Dani', 0, 4)], codex: [] })
     await waitFor(() => expect(together('Claude')).toBe('0% left · back in 3 days'))
     expect(screen.getByRole('meter', { name: 'Claude' }).className).toContain('bg-danger/20')
-    expect(drawn('Claude')).toEqual({ flag: undefined, speed: undefined })
+    expect(drawn('Claude')).toEqual({ flag: undefined, needle: undefined })
     expect(rowOf('Rom').querySelector('[data-capacity]')!.className).toContain('bg-danger/20')
   })
 

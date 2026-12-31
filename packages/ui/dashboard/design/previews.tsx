@@ -87,6 +87,7 @@ const TOKENS = [
   ['--warning', 'Stopped, dirty'],
   ['--danger', 'Failed, destructive'],
   ['--info', 'Unpushed, neutral note'],
+  ['--info-calm', 'A whole bar in blue: on pace'],
 ] as const
 
 function ColorTokens() {
