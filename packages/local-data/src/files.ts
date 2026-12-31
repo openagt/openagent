@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { watch, type FSWatcher } from 'node:fs'
-import { mkdir, readdir, readFile, rename, rm, rmdir, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, realpath, rename, rm, rmdir, writeFile } from 'node:fs/promises'
 import { basename, dirname, join, sep } from 'node:path'
 import { checkPath, isUnder, type Changes, type ScopeFiles } from './store.js'
 
@@ -73,7 +73,8 @@ export async function writeIn(folder: string, changes: Changes): Promise<void> {
       await removeEmpty(folder, dirname(file))
       continue
     }
-    await writeFileWhole(file, text)
+    // One kept elsewhere and linked to from here (dotfiles) is written where it is: the link stays.
+    await writeFileWhole(await realpath(file).catch(() => file), text)
   }
 }
 

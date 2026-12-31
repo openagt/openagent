@@ -50,6 +50,7 @@ export interface Settings {
  * The settings kept in `store`. A file that is missing or not a JSON object reads as no setting
  * set, so a hand-edited file never stops a module. A setting is saved into the file as the store
  * has it at that moment, so two saves of one scope at once, from this process or another, both stay.
+ * Nothing is saved over a file that is not JSON: every setting a comma too many hides would be lost.
  */
 export function settingsIn(store: Store): Settings {
   return {
@@ -63,7 +64,9 @@ export function settingsIn(store: Store): Settings {
       await store.save(
         scopeOf(setting, project),
         async files => {
-          const saved = { ...parseSettings(await files.read(SETTINGS_FILE)), [keyOf(setting)]: value }
+          const text = await files.read(SETTINGS_FILE)
+          if (text?.trim()) refuseTorn(text, setting.scope)
+          const saved = { ...parseSettings(text), [keyOf(setting)]: value }
           const sorted = Object.fromEntries(Object.entries(saved).sort(([a], [b]) => a.localeCompare(b)))
           return { [SETTINGS_FILE]: `${JSON.stringify(sorted, null, 2)}\n` }
         },
@@ -109,6 +112,15 @@ function parseSettings(text: string | undefined): Record<string, unknown> {
     return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {}
   } catch {
     return {}
+  }
+}
+
+/** Throws for a settings file that is not JSON, saying where it is wrong. */
+function refuseTorn(text: string, scope: SettingScope): void {
+  try {
+    JSON.parse(text)
+  } catch (err) {
+    throw new Error(`Not saved: the ${scope}'s ${SETTINGS_FILE} was edited and is not valid JSON, and saving would lose what it holds. Correct it, then try again (${err instanceof Error ? err.message : String(err)}).`)
   }
 }
 

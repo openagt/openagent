@@ -134,12 +134,14 @@ export interface RegistryFs {
    * but a filesystem that cannot express that (Windows, a FAT volume) must not fail the write.
    */
   chmod(path: string, mode: number): Promise<void>
+  /** Where a link leads. Rejects when the file is absent. */
+  realpath(path: string): Promise<string>
 }
 
 /** A {@link RegistryFs} backed by `node:fs/promises`. See {@link nodeFs}. */
 function nodeRegistryFs(): RegistryFs {
-  const { read, write, mkdir, rename, chmod } = nodeFs()
-  return { read, write, mkdir, rename, chmod }
+  const { read, write, mkdir, rename, chmod, realpath } = nodeFs()
+  return { read, write, mkdir, rename, chmod, realpath }
 }
 
 /** The boolean keys of {@link Preferences}, computed so the table below cannot drift from the type. */
@@ -243,7 +245,9 @@ export async function readRegistry(
  * where the real path is readable. Best-effort: a filesystem with no permission bits still writes.
  */
 async function writeRegistry(registry: Registry, env: NodeJS.ProcessEnv, fs: RegistryFs): Promise<void> {
-  const file = registryPath(env)
+  const at = registryPath(env)
+  // One kept elsewhere and linked to from here (dotfiles) is written where it is: the link stays.
+  const file = await fs.realpath(at).catch(() => at)
   const json = JSON.stringify({ preferences: registry.preferences }, null, 2)
   await fs.mkdir(dirname(file))
   const temp = `${file}.${process.pid}.tmp`

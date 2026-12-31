@@ -1,6 +1,6 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
-import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, readlink, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -75,6 +75,22 @@ test('a save writes each file whole and removes with null, taking the folders it
     assert.deepEqual(await store.list(projectScope(NOTES), ''), [], 'a project never saved to has no files')
     await assert.rejects(store.save(scope, { '../notes/queue.md': 'x' }), /is no path in a store/)
     await assert.rejects(store.read(scope, '/etc/passwd'), /is no path in a store/)
+  } finally {
+    await cleanup()
+  }
+})
+
+test('a file kept elsewhere and linked to from its folder, as dotfiles are, is written where it is: the link stays', { skip: process.platform === 'win32' }, async () => {
+  const { folders, cleanup } = await setup()
+  try {
+    const kept = join(folders.personal, '..', 'dotfiles.json')
+    const place = join(folders.computer, 'data', 'settings.json')
+    await writeFile(kept, '{}\n')
+    await mkdir(join(folders.computer, 'data'), { recursive: true })
+    await symlink(kept, place)
+    await localStore({ folders }).save(COMPUTER, { 'settings.json': '{"a": 1}\n' })
+    assert.equal(await readlink(place), kept)
+    assert.equal(await readFile(kept, 'utf8'), '{"a": 1}\n')
   } finally {
     await cleanup()
   }

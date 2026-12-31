@@ -62,7 +62,8 @@ export function refreshLoginShellPath(): Promise<void> {
   const start = (servicePath ??= process.env['PATH'] ?? '')
   const env = { ...process.env, PATH: start }
   refreshing = withLoginShellPath(env).then(() => {
-    process.env['PATH'] = env.PATH
+    // A shell that did not answer in time, on a busy computer, says nothing: what it said last stays.
+    if (env.PATH !== start) process.env['PATH'] = env.PATH
   })
   return refreshing
 }
