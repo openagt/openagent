@@ -6,7 +6,7 @@ import { dirname } from 'node:path'
 import { activePage, connectCdp, listPages, type CdpSession, type PageTarget } from './cdp.js'
 import { launchChrome, type Chrome } from './chrome.js'
 import { consoleLog, errorsNote, heardOnce, listenToConsole, printConsole, went, type Said } from './console.js'
-import { click, cursorAt, navigate, PageError, press, readPage, runScript, screenshot, selectionIn, typeInto } from './page.js'
+import { click, cursorAt, navigate, PageError, press, readPage, runScript, screenshot, selectionIn, settle, typeInto } from './page.js'
 import { inputCalls, stepHistory, type ScreenInput } from './screen.js'
 import { CURSORS, MAX_SELECTION, MAX_TITLE, MAX_URL } from './stream.js'
 import { screenWatchers } from './watchers.js'
@@ -322,6 +322,15 @@ export async function runHost(opts: HostOptions): Promise<void> {
       if (state.includes(token)) await rm(opts.stateFile, { force: true })
     })())
 
+  /** The page the agent is on after what it did on `before`: a new tab a link opened has only begun to load, and is waited for. */
+  const landed = async (before: CdpSession): Promise<CdpSession> => {
+    const now = await current()
+    if (now === before) return now
+    await settle(now)
+    // A sign-in's window closes itself once it is done: the page that opened it is the one again.
+    return current()
+  }
+
   const command = async (cmd: HostCommand): Promise<HostAnswer> => {
     // The console is what the browser kept: it is read whatever became of the page.
     if (cmd.name === 'console') {
@@ -352,13 +361,13 @@ export async function runHost(opts: HostOptions): Promise<void> {
         return { ok: true, output: await readPage(p) }
       case 'click':
         watchers.acted({ ...(await click(p, ref())), act: 'click' })
-        return { ok: true, output: await readPage(await current()) }
+        return { ok: true, output: await readPage(await landed(p)) }
       case 'type':
         watchers.acted({ ...(await typeInto(p, ref(), second)), act: 'type' })
-        return { ok: true, output: await readPage(await current()) }
+        return { ok: true, output: await readPage(await landed(p)) }
       case 'press':
         await press(p, first)
-        return { ok: true, output: await readPage(await current()) }
+        return { ok: true, output: await readPage(await landed(p)) }
       case 'screenshot':
         return { ok: true, output: '', png: (await screenshot(p)).toString('base64') }
       case 'eval':

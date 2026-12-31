@@ -459,6 +459,8 @@ function Hand({ canvas, send, children }: { canvas: RefObject<HTMLCanvasElement 
       finger.current = { id: e.pointerId, y: e.clientY, scrolled: false }
       return
     }
+    // The left button alone is passed on: the page would take any other as a click.
+    if (e.button > 0) return
     // The picture takes the keys from here on — the browser focuses it itself where it was
     // pressed, which a `focus()` of ours would turn into the ring a keyboard leaves — and keeps
     // the button's moves even off its edge.
