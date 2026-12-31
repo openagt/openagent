@@ -9,7 +9,7 @@ import { accountFolder, codexAccountsDir } from './codex-accounts.js'
 import { codexLogins } from './logins.js'
 
 // Codex's accounts (`RunAgent.accounts`): its own login and who it is, a new one signed in in a
-// folder of its own, one already on the list refused, how full each login is, and its logout.
+// folder of its own, one already on the list not kept twice, how full each login is, and its logout.
 // Never the real `codex`: it would log this computer's person out.
 
 const NOW = 1_800_000_000_000
@@ -54,7 +54,7 @@ test('a new account signs in in a folder of its own: the page to copy where this
     assert.equal(logins.isSignInCode('any-code-at-all'), false, 'no code is ever brought back to Codex')
   }))
 
-test('an account on the list already is refused, leaving no folder, in words for where the person signs in', () =>
+test('an account on the list already is not kept twice: which one is said, and no folder is left', () =>
   inDir(async env => {
     const dir = codexAccountsDir(env)
     const dani = { name: 'Dani', login: 'codex-dani' }
@@ -65,12 +65,8 @@ test('an account on the list already is refused, leaving no folder, in words for
       },
       who: home => Promise.resolve(home === accountFolder(dani, env) ? { key: 'same/ws' } : { key: 'own/ws' }),
     })
-    const here = await logins.signIn([OWN, dani], { onUrl: () => {} }, env)
-    assert.equal(here.ok, false)
-    assert.match(!here.ok ? here.error : '', /on the list already.*copy the link into a private window/)
+    assert.deepEqual(await logins.signIn([OWN, dani], { onUrl: () => {} }, env), { ok: false, listed: dani })
     await assert.rejects(stat(join(dir, 'codex-new')))
-    const elsewhere = await logins.signIn([OWN, dani], { onCode: () => {} }, env)
-    assert.match(!elsewhere.ok ? elsewhere.error : '', /on the list already.*open the page in a private window/)
     assert.deepEqual(await logins.signIn([OWN], { onUrl: () => {} }, env), { ok: true, login: 'codex-new' }, 'only the list it is added to')
   }))
 

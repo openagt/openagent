@@ -1130,8 +1130,8 @@ export interface LoginWho {
   plan?: string
 }
 
-/** What a sign-in came to: the login an added account keeps, or why there is none. */
-export type SignedIn = { ok: true; login: string } | { ok: false; error: string }
+/** What a sign-in came to: the login an added account keeps, the account given to it that the person signed in to once more (`listed`), or why there is none. */
+export type SignedIn = { ok: true; login: string } | { ok: false; listed: AgentAccount } | { ok: false; error: string }
 
 /** A coding agent's accounts on this computer, as only the agent knows them. */
 export interface AgentLogins {
@@ -1149,7 +1149,7 @@ export interface AgentLogins {
   whoIs(account: AgentAccount, env: NodeJS.ProcessEnv): Promise<LoginWho>
   /** Log the person's own login out, with the agent's own logout: their terminal is logged out with it. */
   logOut(env: NodeJS.ProcessEnv): Promise<void>
-  /** Sign a new account in, the person told where as `said` lets: its login, or why not. One of `accounts` already is refused, where the agent can tell who an account is. */
+  /** Sign a new account in, the person told where as `said` lets: its login, or why not. One of `accounts` is not kept a second time: which one is answered (`listed`), where the agent can tell who an account is. The person's own is one only while its login is there ({@link ownLoginThere}). */
   signIn(accounts: readonly AgentAccount[], said: SignInSaid, env: NodeJS.ProcessEnv): Promise<SignedIn>
   /** Whether `code` is the kind of code its sign-in page gives to bring back ({@link SignInSaid.onLink}). */
   isSignInCode(code: string): boolean
