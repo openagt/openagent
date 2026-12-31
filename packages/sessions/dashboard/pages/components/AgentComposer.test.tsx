@@ -237,6 +237,19 @@ describe('AgentComposer slot control (#1455)', () => {
     expect(screen.getByRole('button', { name: 'Stop agent' }).getAttribute('aria-disabled')).toBeNull()
   })
 
+  test('a message sent while a Stop is on its way says so to the page, which waits before it takes it for one the run never read', async () => {
+    sendMessage.mockResolvedValue({ ok: true })
+    sendStop.mockResolvedValue({ ok: true })
+    const onQueued = vi.fn()
+    renderComposer({ agentId: 'run-stopping', onQueued })
+    fireEvent.click(screen.getByRole('button', { name: 'submit' }))
+    await waitFor(() => expect(onQueued).toHaveBeenCalledTimes(1))
+    fireEvent.keyDown(window, { key: 'Escape' })
+    fireEvent.click(screen.getByRole('button', { name: 'submit' }))
+    await waitFor(() => expect(onQueued).toHaveBeenCalledTimes(2))
+    expect(onQueued.mock.calls.map(([message]) => message.stopping)).toEqual([undefined, true])
+  })
+
   test('the Stopping… latch releases when the stop lands, so a continued run gets a working Stop again', async () => {
     // A message continues the SAME agent (#762) — same id — so a latch keyed to the agent id alone
     // re-engaged on the resumed session and froze its Stop as a disabled spinner.

@@ -36,6 +36,8 @@ export interface QueuedMessage {
   later: boolean
   /** The images and files it goes with, by the names the dashboard kept them under (`attachments.ts`). */
   attachments?: string[] | undefined
+  /** Sent while a Stop was on its way: the run may have ended just before it, and then goes on with it. */
+  stopping?: true
 }
 
 // One composer for a session, live or finished (#1026). Nothing stands above the box but a message
@@ -190,6 +192,7 @@ export function AgentComposer({
   /** Say `text` to the run with `attachments`, its images and files, `later` for after its turn. Resolves whether it went through; a refusal's words are shown. `unreached` is called each time it did not reach OpenAgent, and goes again. */
   const say = async (text: string, later: boolean, attachments: string[], unreached: () => void): Promise<boolean> => {
     const wasLive = live
+    const wasStopping = stopping
     // An ended run's continuation takes seconds to write its first line; the message shows now.
     if (!wasLive) {
       if (attachments.length > 0) onSending?.(text, attachments)
@@ -212,7 +215,7 @@ export function AgentComposer({
     // What the controls changed went with it: the record says it from here on, the model and the effort once the session took them.
     if (went !== undefined) keepSentPick(projectId, agentId, wasLive ? id : undefined, went, options)
     setNext(null)
-    if (wasLive) onQueued?.({ id, text, later, ...(attachments.length > 0 ? { attachments } : {}) })
+    if (wasLive) onQueued?.({ id, text, later, ...(wasStopping ? { stopping: true as const } : {}), ...(attachments.length > 0 ? { attachments } : {}) })
     // An ended run goes live again under the same id: tell the shell, which keeps its feed (#762).
     else onContinued?.(text)
     return true
