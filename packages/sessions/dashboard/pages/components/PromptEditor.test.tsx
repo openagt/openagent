@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { createRef } from 'react'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { Editor } from '@tiptap/core'
@@ -542,6 +542,13 @@ describe('the placeholder is drawn on the empty line, where the first typed char
 })
 
 describe('a text pasted, loaded or typed reaches the agent as it was', () => {
+  // jsdom lays nothing out, and the editor measures where the caret is to scroll to it after a paste.
+  beforeEach(() => void Object.assign(Range.prototype, { getClientRects: () => [], getBoundingClientRect: () => new DOMRect(0, 0, 0, 0) }))
+  afterEach(() => {
+    delete (Range.prototype as Partial<Range>).getClientRects
+    delete (Range.prototype as Partial<Range>).getBoundingClientRect
+  })
+
   async function renderBox() {
     const ref = createRef<PromptEditorHandle>()
     const onChange = vi.fn()
@@ -551,6 +558,8 @@ describe('a text pasted, loaded or typed reaches the agent as it was', () => {
       if (!el) throw new Error('editor not mounted yet')
       return el as HTMLElement & { editor: Editor }
     })
+    // It takes the caret a moment later: typed and pasted before that, the editor would now and then not measure where the caret is.
+    await waitFor(() => expect(document.activeElement).toBe(box))
     // Typed a character at a time, as the browser hands them over.
     const type = (text: string) =>
       act(() => {
