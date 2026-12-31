@@ -73,7 +73,7 @@ test('pasted: its text names it; refused without a name, without a description, 
       const said = await installSkill({ text, on: true }, deps)
       return said.ok ? 'installed' : said.error
     }
-    assert.match(await refused('---\ndescription: No name.\n---\n'), /names no skill/)
+    for (const text of ['---\ndescription: No name.\n---\n', '# Style\n']) assert.equal(await refused(text), 'The SKILL.md names no skill: start it with its front matter, a name and a description between two lines of ---.')
     assert.match(await refused('---\nname: Bad Name\ndescription: x\n---\n'), /names no skill/)
     assert.match(await refused('---\nname: quiet\n---\n'), /quiet has no description/)
     assert.match(await refused('---\nname: tickets\ndescription: Mine.\n---\n'), /tickets is the name of one of OpenAgent's own skills/)
@@ -100,6 +100,10 @@ test('an address that names no skill is refused, in words that say why', async (
     // Served from nowhere: what a repository that is not there, or not to be read, answers.
     const nowhere = await installSkill({ address: 'https://github.com/me/missing/tree/main/style', on: true }, { ...deps, git: servedAs(dirname(deps.folder!), 'missing') })
     assert.match(nowhere.ok ? 'installed' : nowhere.error, /https:\/\/github.com\/me\/missing could not be read/)
+    // GitHub answers a private repository as one that is not there: git then asks for a login, which nobody can type.
+    const asksLogin: InstallDeps['git'] = async (args, cwd) => (args[0] === 'ls-remote' ? Promise.reject(Object.assign(new Error('Command failed'), { stderr: "fatal: could not read Username for 'https://github.com': terminal prompts disabled\n" })) : deps.git(args, cwd))
+    const hidden = await installSkill({ address: 'https://github.com/me/private/tree/main/style', on: true }, { ...deps, git: asksLogin })
+    assert.equal(hidden.ok ? 'installed' : hidden.error, "https://github.com/me/private could not be read: there is no such repository, or no account of OpenAgent's can read it. A private one needs an account, added in Settings › Accounts.")
   } finally {
     await done()
   }

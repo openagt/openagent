@@ -131,6 +131,9 @@ export function parseCommandArgs<O extends Options>(args: string[], options: O, 
     if (err instanceof UsageError) throw err
     // Node's own sentence for it says how to pass the option as text, in its parser's terms.
     const unknown = (err as NodeJS.ErrnoException).code === 'ERR_PARSE_ARGS_UNKNOWN_OPTION' ? parseArgs({ args, options, allowPositionals: true, strict: false, tokens: true }).tokens.find(token => token.kind === 'option' && !Object.hasOwn(options, token.name)) : undefined
+    // Words with a space are no option anyone meant: a text that opens with a dash.
+    const text = unknown && /\s/.test(args[unknown.index]!.split('=')[0]!) ? args[unknown.index] : undefined
+    if (text !== undefined) throw new UsageError(`a text that starts with a dash goes last, after "--": ${text}`)
     throw new UsageError(unknown?.kind === 'option' ? `unknown option: ${unknown.rawName}` : errorMessage(err))
   }
 }

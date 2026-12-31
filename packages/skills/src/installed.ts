@@ -214,6 +214,7 @@ async function readStaged(from: FetchedFolder, reserved: readonly string[]): Pro
   const front = frontMatter(text)
   // The folder's name where the text names none: the name a coding agent lists the skill by. Pasted, it has no folder of its own.
   const name = front['name'] ?? from.named
+  if (name === undefined) return { ok: false, error: 'The SKILL.md names no skill: start it with its front matter, a name and a description between two lines of ---.' }
   if (!isSkillName(name)) return { ok: false, error: `The SKILL.md names no skill: its name, ${JSON.stringify(name)}, is not lowercase letters, digits and dashes.` }
   const description = typeof front['description'] === 'string' ? front['description'].trim() : ''
   if (!description) return { ok: false, error: `${name} has no description in its SKILL.md: a coding agent reads it to know when to use the skill.` }

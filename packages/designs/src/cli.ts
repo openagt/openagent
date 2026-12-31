@@ -270,7 +270,8 @@ async function boardsAsked(data: string, folder: string, named: string | undefin
   const design = await designIn(data, folder).catch(() => undefined)
   if (!design) throw new Refused({ ok: false, reason: 'no-design', folder }, `${folder} is no design of this project, or its design.json is wrong: designs show ${folder}`)
   const boards = named === undefined ? design.boards : design.boards.filter(board => [board.file, board.file.replace(/\.html$/, '')].includes(named))
-  if (boards.length === 0) throw new Refused({ ok: false, reason: 'no-board', board: named }, `${named} is none of the boards of ${folder}: ${design.boards.map(board => board.file).join(', ')}`)
+  // Asked for all of them, a design may have none yet: a person started it, or deleted the page they were on.
+  if (named !== undefined && boards.length === 0) throw new Refused({ ok: false, reason: 'no-board', board: named }, `${named} is none of the boards of ${folder}: ${design.boards.map(board => board.file).join(', ') || 'it has none yet'}`)
   return { design, boards }
 }
 

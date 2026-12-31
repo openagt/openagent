@@ -49,6 +49,7 @@ async function site(): Promise<{ url: string; server: Server }> {
   const server = createServer((req, res) => {
     // Chrome asks every site for its icon: this one has none to miss, so a console holds only what a test's page said.
     if (req.url === '/favicon.ico') return void res.writeHead(204).end()
+    if (req.url === '/notes.zip') return void res.writeHead(200, { 'content-type': 'application/zip', 'content-disposition': 'attachment' }).end('PK')
     const page = PAGES[req.url ?? '']
     res.writeHead(page ? 200 : 404, { 'content-type': 'text/html' }).end(page ?? 'not found')
   })
@@ -228,6 +229,9 @@ test('a dialog never blocks the page: it is accepted and named; wrong input is r
   const { url, server } = await site()
   const { cli } = await project()
   try {
+    const file = await cli('open', `${url}/notes.zip`)
+    assert.equal(file.code, 1)
+    assert.match(file.err, /\/notes\.zip opened no page: it may be a file to download, or answer with nothing \(net::ERR_ABORTED\)/)
     await cli('open', `${url}/dialog`)
     const asked = await cli('click', '1')
     assert.equal(asked.code, 0, asked.err)
