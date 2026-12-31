@@ -51,7 +51,7 @@ test('nothing is saved over a file a person left torn, as the settings it holds 
   const { store, settings } = fresh()
   const torn = '{\n  "projects.editor": "zed",,\n}\n'
   await store.save(COMPUTER, { [SETTINGS_FILE]: torn })
-  await assert.rejects(settings.set(editor, 'vim'), /^Error: Not saved: the computer's settings\.json was edited and is not valid JSON/)
+  await assert.rejects(settings.set(editor, 'vim'), /^Error: Not saved: \/.+\/settings\.json was edited and is not valid JSON, and saving would lose what it holds\. Correct it, then try again \(.*position/)
   assert.equal(store.files(COMPUTER)[SETTINGS_FILE], torn)
 })
 

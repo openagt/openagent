@@ -78,6 +78,18 @@ test('a look at npm says the latest release and how many are past what runs, its
   }
 })
 
+test('an npm out of reach is said so, not as "fetch failed"', async t => {
+  t.mock.method(globalThis, 'fetch', async () => Promise.reject(new TypeError('fetch failed')))
+  const { root, home, env } = await install()
+  try {
+    const at = new Date('2026-12-11T20:23:00Z')
+    const offline = updater({ source: releaseSource({ home, env, running: { name: NAME, version: '0.69.5', dir: home } }), now: () => at })
+    assert.deepEqual(await offline.check(), { step: 'failed', error: 'Could not look at npm’s releases: npm did not answer. Is this computer online?', at: at.toISOString() })
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
 test('an update installs the release beside the install, never over it, points at it, and starts again into it; the launcher then runs it', async () => {
   const { root, home, env } = await install()
   try {

@@ -93,7 +93,7 @@ export function FolderBrowser({
   const { folder, name } = splitTyped(typed)
   // Each answer says which folder it lists: the one before stays in place while the next is read.
   const loaded = useLoaded<{ folder: string; answer: Browsed } | null>(
-    () => browseFolder(host, folder).then(answer => ({ folder, answer }), () => ({ folder, answer: { ok: false as const, error: 'Could not reach the daemon.' } })),
+    () => browseFolder(host, folder).then(answer => ({ folder, answer }), (err: unknown) => ({ folder, answer: { ok: false as const, error: err instanceof Error ? err.message : 'The folder could not be read.' } })),
     null,
     [folder],
     'previous',

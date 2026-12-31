@@ -31,6 +31,11 @@ export interface GitHubSignIn {
 
 type Fetch = typeof fetch
 
+/** A request GitHub did not answer, in words: `fetch` says no more than "fetch failed". */
+function unanswered(): never {
+  throw new Error('GitHub did not answer. Is this computer online? Try again.')
+}
+
 /** The device flow against GitHub, through `fetchImpl` (a test's own). */
 export function githubSignIn(fetchImpl: Fetch = fetch, clientId = GITHUB_CLIENT_ID): GitHubSignIn {
   const post = async (url: string, form: Record<string, string>): Promise<Record<string, unknown>> => {
@@ -39,7 +44,7 @@ export function githubSignIn(fetchImpl: Fetch = fetch, clientId = GITHUB_CLIENT_
       headers: { accept: 'application/json', 'content-type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams(form).toString(),
       signal: AbortSignal.timeout(15_000),
-    })
+    }).catch(unanswered)
     const body = (await res.json().catch(() => ({}))) as Record<string, unknown>
     if (!res.ok && typeof body.error !== 'string') throw new Error(`GitHub answered ${res.status}`)
     return body
@@ -80,7 +85,7 @@ async function whoIs(fetchImpl: Fetch, token: string): Promise<TeamPerson> {
   const res = await fetchImpl('https://api.github.com/user', {
     headers: { accept: 'application/vnd.github+json', authorization: `Bearer ${token}`, 'user-agent': 'OpenAgent' },
     signal: AbortSignal.timeout(15_000),
-  })
+  }).catch(unanswered)
   if (!res.ok) throw new Error(`GitHub did not say who you are (${res.status})`)
   const user = (await res.json()) as Record<string, unknown>
   if (typeof user.login !== 'string' || typeof user.id !== 'number') throw new Error('GitHub did not say who you are')

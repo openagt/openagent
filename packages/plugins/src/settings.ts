@@ -1,4 +1,4 @@
-import { COMPUTER, PERSON, projectScope, type Scope, type Store } from '@openagt/local-data'
+import { COMPUTER, dataDir, PERSON, projectScope, type Scope, type Store } from '@openagt/local-data'
 import type { ProjectRef } from './project-ref.js'
 import { callerNow, type TeamCaller } from '@openagt/team'
 
@@ -61,16 +61,22 @@ export function settingsIn(store: Store): Settings {
       return value === undefined ? setting.default : value
     },
     async set<T>(setting: Setting<T>, value: T, project?: ProjectRef): Promise<void> {
+      const scope = scopeOf(setting, project)
+      let torn: string | undefined
       await store.save(
-        scopeOf(setting, project),
+        scope,
         async files => {
           const text = await files.read(SETTINGS_FILE)
-          if (text?.trim()) refuseTorn(text, setting.scope)
+          torn = text?.trim() ? whyTorn(text) : undefined
+          if (torn !== undefined) throw new Error(torn)
           const saved = { ...parseSettings(text), [keyOf(setting)]: value }
           const sorted = Object.fromEntries(Object.entries(saved).sort(([a], [b]) => a.localeCompare(b)))
           return { [SETTINGS_FILE]: `${JSON.stringify(sorted, null, 2)}\n` }
         },
-      )
+      ).catch(async (err: unknown) => {
+        if (torn === undefined) throw err
+        throw new Error(`Not saved: ${await dataDir(scope)}/${SETTINGS_FILE} was edited and is not valid JSON, and saving would lose what it holds. Correct it, then try again (${torn}).`)
+      })
     },
   }
 }
@@ -115,12 +121,13 @@ function parseSettings(text: string | undefined): Record<string, unknown> {
   }
 }
 
-/** Throws for a settings file that is not JSON, saying where it is wrong. */
-function refuseTorn(text: string, scope: SettingScope): void {
+/** What is wrong with a settings file that is not JSON, and where in it; none for one that is. */
+function whyTorn(text: string): string | undefined {
   try {
     JSON.parse(text)
+    return undefined
   } catch (err) {
-    throw new Error(`Not saved: the ${scope}'s ${SETTINGS_FILE} was edited and is not valid JSON, and saving would lose what it holds. Correct it, then try again (${err instanceof Error ? err.message : String(err)}).`)
+    return err instanceof Error ? err.message : String(err)
   }
 }
 

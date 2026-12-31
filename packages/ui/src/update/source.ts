@@ -98,9 +98,12 @@ const COMMAND_MS = 20 * 60_000
 export const execLogged: Exec = (command, args, cwd, log) =>
   new Promise((resolve, reject) => {
     const fd = openSync(log, 'a')
-    const child = spawn(command, args, { cwd, stdio: ['ignore', fd, fd], timeout: COMMAND_MS, env: process.env })
+    const child = spawn(command, args, { cwd, stdio: ['ignore', fd, fd], env: process.env })
+    // Not `spawn`'s own `timeout`: for a command that is not there, Node 22 keeps its timer, and this process with it.
+    const late = setTimeout(() => child.kill(), COMMAND_MS).unref()
     closeSync(fd)
     const said = `\`${[command, ...args].join(' ')}\``
-    child.once('error', err => reject(new Error(`${said} could not run: ${err.message}`)))
+    child.once('error', (err: NodeJS.ErrnoException) => reject(new Error(err.code === 'ENOENT' ? `\`${command}\` is not on this computer. Install it, then update again.` : `${said} could not run: ${err.message}`)))
+    child.once('exit', () => clearTimeout(late))
     child.once('exit', (code, signal) => (code === 0 ? resolve() : reject(new Error(`${said} ${signal ? `was ended by ${signal}` : `exited with code ${code}`}`))))
   })
