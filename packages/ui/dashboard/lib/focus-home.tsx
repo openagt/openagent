@@ -13,6 +13,12 @@ const homes = new Map<HTMLElement, RefObject<HTMLElement | null> | undefined>()
 /** Where the keyboard last was on the page, and the homes around it, nearest first. */
 let last: { at: Element; around: HTMLElement[] } | undefined
 
+/** What a home put the keyboard on last. */
+let landed: HTMLElement | undefined
+
+/** Whether `element` has the keyboard because a home gave it, not because the person went there. */
+export const landedOn = (element: Element): boolean => element === landed
+
 const CONTROLS = 'a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"]), [contenteditable="true"]'
 
 function usable(element: HTMLElement | null | undefined): element is HTMLElement {
@@ -42,6 +48,7 @@ function land(): void {
   // None usable yet (its presses wait too): the next change of the page tries again, while a home is there.
   const to = usable(landing) ? landing : home && [...home.querySelectorAll<HTMLElement>(CONTROLS)].find(usable)
   if (to || !home) last = undefined
+  if (to) landed = to
   to?.focus()
 }
 

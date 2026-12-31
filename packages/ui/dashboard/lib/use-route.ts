@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { parseRoute, formatRoute, keepPageQuery, type Route } from './route.js'
 import type { ProjectAddresses } from '../../src/project-address.js'
 import { isOutdated, reloadPage } from './build-watch.js'
+import { landedOn } from './focus-home.js'
 import { placeWhileDrawn } from './place-while-drawn.js'
 
 // The route as state (#784): read the current one, go to another. Back/Forward are free, and a
@@ -56,13 +57,14 @@ let keysOpenedFrom: Element | null = null
 const keepKeysOpenedFrom = (): void => void (keysOpenedFrom = document.activeElement)
 
 /**
- * Whether nobody took the keyboard since the page shown was opened: nothing has it, or what the page was opened from.
+ * Whether nobody took the keyboard since the page shown was opened: nothing has it, or what the page was opened from, or
+ * a control that was given it as the one that had it went with the page before.
  * What takes the keyboard as its page opens asks this first: it may come long after the page, its code still loading,
  * and the keyboard is then where the person put it meanwhile.
  */
 export function keysUntaken(): boolean {
   const now = document.activeElement
-  return now === null || now === document.body || now === keysOpenedFrom
+  return now === null || now === document.body || now === keysOpenedFrom || landedOn(now)
 }
 
 /** Back or Forward: the route is read again, and the page goes back to where it was scrolled on that entry. */
