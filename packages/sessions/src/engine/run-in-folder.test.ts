@@ -68,7 +68,7 @@ test("a run in the project's folder edits it where the person left it, commits n
     assert.deepEqual([driver.starts[0]?.cwd, driver.starts[0]?.skillsFolder], [repo, own])
     assert.equal(await exists(join(own, '.claude', 'skills', 'logs', 'SKILL.md')), true, 'its skills are in its own folder')
     assert.deepEqual(found, ['# t, being rewritten\n', 'KEY=1\n'], "it works on the person's files as they are")
-    const state = async () => [await git(['status', '--porcelain'], repo), await git(['branch', '--show-current'], repo), await git(['rev-parse', 'HEAD'], repo), await git(['branch', '--format=%(refname:short)'], repo)]
+    const state = async () => [await git(['status', '--porcelain'], repo), await git(['branch', '--show-current'], repo), await git(['rev-parse', 'HEAD'], repo), await git(['branch', '--no-column', '--format=%(refname:short)'], repo)]
     assert.deepEqual(await state(), [' M README.md\n?? fixed.txt\n', 'my/work\n', head, 'main\nmy/work\n'])
 
     const card = await findRun(repo, outcome.id)

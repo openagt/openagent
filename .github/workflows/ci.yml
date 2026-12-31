@@ -33,6 +33,9 @@ jobs:
           # Every other package, named by what it is not: a new package's tests run here.
           - name: other packages tests
             run: pnpm -r --workspace-concurrency=1 --no-bail --filter '!@openagt/ui' --filter '!@openagt/dashboard' --filter '!@openagt/agent-driver' --filter '!@openagt/scheduled-agents' run test
+          # Git as a person may have set it up: what OpenAgent reads of git's answers must not depend on it.
+          - name: git settings tests
+            run: pnpm test:git-settings
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

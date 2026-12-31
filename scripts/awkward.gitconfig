@@ -1,0 +1,77 @@
+# Git settings a person may have, each one unusual: what OpenAgent does with git must hold under all of them at once.
+# `pnpm test:git-settings` runs the packages' node tests with this file as the person's own git settings, on every pull
+# request (.github/workflows/ci.yml). A setting that breaks OpenAgent is overruled in `packages/git/src/run.ts` (`SAME_FOR_ALL`).
+#
+# Not here, as the tests' own git commands stop working under them: `clone.defaultRemoteName` and `merge.ff = only`.
+# `packages/projects/src/clone.test.ts` tests the first.
+[user]
+	name = t
+	email = t@example.com
+
+# What git prints
+[log]
+	showSignature = true
+	date = relative
+	decorate = full
+	follow = true
+[format]
+	pretty = fuller
+[diff]
+	noprefix = true
+	mnemonicPrefix = true
+	relative = true
+	renames = copies
+	ignoreSubmodules = all
+	orderFile = /dev/null
+	wsErrorHighlight = all
+[column]
+	ui = always
+[color]
+	ui = always
+[core]
+	quotepath = true
+	commentChar = ";"
+	abbrev = 40
+[status]
+	branch = true
+	short = true
+	relativePaths = true
+	showStash = true
+	renames = copies
+	submoduleSummary = true
+[branch]
+	sort = -committerdate
+[tag]
+	sort = -version:refname
+[grep]
+	lineNumber = true
+[blame]
+	date = relative
+
+# What git does
+[branch]
+	autoSetupMerge = always
+	autoSetupRebase = always
+[checkout]
+	guess = false
+[commit]
+	verbose = true
+	template = /dev/null
+	cleanup = scissors
+[merge]
+	conflictStyle = zdiff3
+[rerere]
+	enabled = true
+[rebase]
+	autoStash = true
+[apply]
+	whitespace = fix
+[fetch]
+	prune = true
+	pruneTags = true
+[pull]
+	rebase = true
+[push]
+	default = nothing
+	followTags = true
+	autoSetupRemote = true
