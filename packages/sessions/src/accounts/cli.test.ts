@@ -373,6 +373,26 @@ test('add-cancel stops the sign-in under way and forgets it, keeping nothing', (
     assert.deepEqual(readAccounts(accountsPath('claude', env)).map(a => a.name), ['This computer'])
   }))
 
+test('a cancelled sign-in that ends once another began leaves that one its files', () =>
+  inDir(async env => {
+    const stop = new AbortController()
+    const ends: (() => void)[] = []
+    const claude = testLogins('claude', { signIn: () => new Promise(resolve => ends.push(() => resolve({ ok: false, error: 'It ended.' }))) })
+    const wiring: LoginWiring = { ...loginWiring(fakePlugins(), env), logins: () => Promise.resolve([claude]), isRunning: () => true }
+    const first = runAdding(claude, 'Dani', wiring, stop.signal)
+    stop.abort()
+    // Another process's, as each sign-in is one.
+    const second = runAdding(claude, 'Rom', { ...wiring, ownPid: () => 4242 })
+    while (ends.length < 2) await new Promise(resolve => setImmediate(resolve))
+    ends[0]!()
+    await first
+    const under = await adding(env, 'claude', wiring)
+    ends[1]!()
+    await second
+    assert.deepEqual(under, { adding: { name: 'Rom' } })
+    assert.deepEqual(await adding(env, 'claude', wiring), { failed: 'It ended.' })
+  }))
+
 test('--help is the usage on stdout, exit 0', () =>
   inDir(async env => {
     for (const help of ['--help', '-h']) assert.deepEqual(await run([help], env), { code: 0, out: [USAGE], err: [] })

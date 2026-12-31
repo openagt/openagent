@@ -1,7 +1,7 @@
 import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { switchedAccountPrompt, switchedNotice } from './go-on.js'
+import { limitWindowWords, switchedAccountPrompt, switchedNotice } from './go-on.js'
 import type { RunEvent } from './run-event.js'
 import { callDetail, olderFrom, reachingBack, windowBefore, windowOf, withoutLongTexts } from './log-window.js'
 
@@ -156,4 +156,8 @@ test('two windows of one log that meet are one, and two that do not are not join
 test('what a call printed is read by its id', () => {
   assert.deepEqual(callDetail(LOG, 't3c7'), { output: 'what t3c7 printed' })
   assert.deepEqual(callDetail(LOG, 'no-such-call'), {})
+})
+
+test("a limit's window in a sentence is never one of its agent's own names for it", () => {
+  assert.deepEqual(['five_hour', 'seven_day', 'seven_day_opus', 'seven_day_overage_included', 'thirty_day'].map(limitWindowWords), ['five-hour', 'weekly', 'weekly Opus', 'weekly model', 'thirty-day'])
 })
