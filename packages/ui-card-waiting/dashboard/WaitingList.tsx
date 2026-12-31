@@ -103,15 +103,23 @@ export function WaitingList({ items }: { items: readonly WaitingItem[] }) {
               {/* The rest of the row, in a line of its own beside the words; in a narrow list its parts are the row's own, each placed where it goes. */}
               <span className="flex min-w-0 items-center gap-3 @max-md:contents">
                 {/* The name and what it is about give up width, each cut short with an ellipsis: in a
-                    narrow column the row still fits, and nothing scrolls sideways. In a narrow list each
-                    has a line of its own under what is needed, where, and since when. A request to
-                    merge has its mark after the name, as a sidebar row has it. */}
-                <span className="flex min-w-0 shrink items-center gap-1 @md:max-w-[50%] @max-md:order-1 @max-md:basis-full">
-                  <span title={item.title} className="min-w-0 truncate text-foreground">{item.title}</span>
-                  {item.mark === 'pull-request' && <PR_OPEN.Icon className={cn('size-3 shrink-0', PR_OPEN.tone)} aria-hidden />}
+                    narrow column the row still fits, and nothing scrolls sideways. In a narrow list they
+                    stand under what is needed, where, and since when: a count beside the name, a line of
+                    its own only for a question, so a row is no taller than what it says (#3404). */}
+                <span
+                  className={cn(
+                    '@md:contents @max-md:order-1 @max-md:flex @max-md:min-w-0 @max-md:basis-full',
+                    item.mark === 'question' ? '@max-md:flex-col @max-md:gap-y-0.5' : '@max-md:items-center @max-md:gap-x-2',
+                  )}
+                >
+                  {/* A request to merge has its mark after the name, as a sidebar row has it. */}
+                  <span className="flex min-w-0 shrink items-center gap-1 @md:max-w-[50%]">
+                    <span title={item.title} className="min-w-0 truncate text-foreground">{item.title}</span>
+                    {item.mark === 'pull-request' && <PR_OPEN.Icon className={cn('size-3 shrink-0', PR_OPEN.tone)} aria-hidden />}
+                  </span>
+                  {/* A count is never cut; a question keeps room for its first words. */}
+                  <span className={cn('truncate text-muted-foreground @md:grow', item.mark === 'question' ? '@max-md:min-w-0 @md:min-w-24' : 'min-w-0 shrink-0')}>{item.detail}</span>
                 </span>
-                {/* A count is never cut; a question keeps room for its first words. */}
-                <span className={cn('truncate text-muted-foreground @md:grow @max-md:order-2 @max-md:basis-full', item.mark === 'question' ? '@max-md:min-w-0 @md:min-w-24' : 'min-w-0 shrink-0')}>{item.detail}</span>
                 {projects && <span className="shrink-0 text-xs text-muted-foreground">{label(item.projectId, item.projectName)}</span>}
                 <span className="min-w-14 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{since}</span>
                 <ArrowRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />

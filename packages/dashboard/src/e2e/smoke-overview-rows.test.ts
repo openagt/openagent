@@ -57,6 +57,38 @@ test('"Waiting on human" says which session waits, also beside another card in a
   })
 })
 
+test('in a narrow "Waiting on human", a count stands beside the name and only a question has a line of its own (#3404)', needsChrome, async () => {
+  await flow('overview-waiting-rows', async page => {
+    const waits = (run: string, words: string, title: string, detail: string, mark: string) =>
+      ({ kind: 'waiting', module: 'github', scope: 'run', run, id: run, words, title, detail, mark, projectId: demo().project.id, projectName: demo().project.name, since: new Date().toISOString() })
+    const items = [
+      waits('r1', 'Needs merge', 'Fix the total', '#622', 'pull-request'),
+      waits('r2', 'Needs merge', 'Keep the error of a dropped message in the file of errors, and say which message it was', '#620', 'pull-request'),
+      waits('r3', 'Needs answer', 'Add gift cards', 'Shall I build gift cards as planned? The plan: our own codes, kept with the orders.', 'question'),
+    ]
+    await page.route('**/_rpc/onWaiting', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ ret: { items, whole: [demo().project.id] } }) }))
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(`${demo().url}/${demo().project.id}`)
+    await card(page, WAITING).getByText('#622').waitFor()
+    await page.waitForLoadState('networkidle')
+    const row = (name: string) => card(page, WAITING).getByRole('link').filter({ hasText: name })
+    const box = async (name: string, text: string) => {
+      const found = await row(name).getByText(text).boundingBox()
+      assert.ok(found, text)
+      return found
+    }
+    for (const [name, count] of [['Fix the total', '#622'], ['Keep the error', '#620']] as const) {
+      const [title, number, whole] = await Promise.all([box(name, name), box(name, count), row(name).boundingBox()])
+      assert.equal(number.y, title.y, `${count} stands on its name's line`)
+      assert.ok(number.x >= title.x + title.width && number.x + number.width <= whole!.x + whole!.width, `${count} is whole, after the name`)
+    }
+    const [title, question] = await Promise.all([box('Add gift cards', 'Add gift cards'), box('Add gift cards', 'Shall I build')])
+    assert.ok(question.y >= title.y + title.height, 'the question stands under the name')
+    const [merge, answer] = await Promise.all([row('Fix the total').boundingBox(), row('Add gift cards').boundingBox()])
+    assert.ok(merge!.height < answer!.height, 'a request to merge is a line shorter than a question')
+  }, { callsEach: true })
+})
+
 test('what one reads on the Overview stays where it is as a card above it grows and shrinks', needsChrome, async () => {
   await flow('overview-steady', async page => {
     // Low enough for the cards to scroll.
