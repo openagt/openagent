@@ -2,7 +2,7 @@ import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { join } from 'node:path'
-import { mkdir, mkdtemp, rm, writeFile, stat, realpath, symlink } from 'node:fs/promises'
+import { mkdir, mkdtemp, rename, rm, writeFile, stat, realpath, symlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { nodeGitRunner, type GitRunner, publishedBase, isWorktreeRoot, worktreeBranch, currentBranch } from '@openagt/git'
 import { BRANCHES_DIR, agentBranchName, worktreePath, worktreeDirEntries } from '@openagt/sessions/folder'
@@ -208,6 +208,28 @@ test('a new agent branch starts from origin’s latest, fetched: a commit pushed
   }
 })
 
+for (const pruned of [false, true]) {
+  test(`a new agent branch starts from origin’s default branch also once it has another name there${pruned ? ', in a clone that dropped the old one' : ''}`, async () => {
+    const git = nodeGitRunner()
+    const { repo, base } = await repoOnUnpushedFeature(git)
+    try {
+      await git(['remote', 'set-head', 'origin', 'main'], repo)
+      const other = join(base, 'other')
+      await git(['clone', '-q', '-b', 'main', join(base, 'origin.git'), other], base)
+      await git(['branch', '-m', 'main', 'trunk'], join(base, 'origin.git'))
+      await git(['symbolic-ref', 'HEAD', 'refs/heads/trunk'], join(base, 'origin.git'))
+      await git(['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'on trunk'], other)
+      await git(['push', '-q', 'origin', 'HEAD:trunk'], other)
+      const latest = (await git(['rev-parse', 'HEAD'], other)).trim()
+      if (pruned) await git(['fetch', '-q', '--prune', 'origin'], repo)
+      const { path } = await addWorktree(repo, { agentId: 'run1', branch: 'agent-run1' }, git)
+      assert.equal((await git(['rev-parse', 'HEAD'], path)).trim(), latest)
+    } finally {
+      await rm(base, { recursive: true, force: true })
+    }
+  })
+}
+
 test('a fetch that hangs holds a new agent branch back 5 seconds at most, then it starts from the copy the clone has', async () => {
   const real = nodeGitRunner()
   const { repo, base, main } = await repoOnUnpushedFeature(real)
@@ -235,6 +257,24 @@ test('a follow-up whose branch is gone gets it back from origin’s default bran
     assert.equal(await currentBranch(path, git), 'agent-run1')
     assert.equal((await git(['rev-parse', 'HEAD'], path)).trim(), main, 'on origin/main, without the unpushed commit')
     assert.equal(await git(['config', '--get', 'branch.agent-run1.remote'], repo).catch(() => ''), '', 'no upstream')
+  } finally {
+    await rm(base, { recursive: true, force: true })
+  }
+})
+
+test('a continued agent whose checkout was deleted by hand gets another, on its branch; one that was only moved stays registered', async () => {
+  const git = nodeGitRunner()
+  const { repo, base } = await repoOnUnpushedFeature(git)
+  try {
+    const { path } = await addWorktree(repo, { agentId: 'run1', branch: 'agent-run1' }, git)
+    await git(['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'its work'], path)
+    const tip = (await git(['rev-parse', 'HEAD'], path)).trim()
+    const moved = await addWorktree(repo, { agentId: 'run2', branch: 'agent-run2' }, git)
+    await rename(moved.path, join(base, 'moved'))
+    await rm(path, { recursive: true })
+    assert.deepEqual(await attachWorktree(repo, { agentId: 'run1', branch: 'agent-run1' }, git), { path, branch: 'agent-run1' })
+    assert.equal((await git(['rev-parse', 'HEAD'], path)).trim(), tip)
+    assert.ok((await listWorktrees(repo, git)).some(tree => tree.path === moved.path))
   } finally {
     await rm(base, { recursive: true, force: true })
   }

@@ -37,7 +37,8 @@ export async function mergeLatest(path: string, base?: string, git: GitRunner = 
   )
   if (holds) return { ok: true, base: name, merged: false }
   try {
-    await git(['merge', '--no-edit', '-m', `Merge origin/${name}`, ref], path)
+    // `--ff`: for a person whose git merges only what is straight ahead (`merge.ff=only`), as in `mergeBranch`.
+    await git(['merge', '--ff', '--no-edit', '-m', `Merge origin/${name}`, ref], path)
     return { ok: true, base: name, merged: true }
   } catch (err) {
     const files = (await git(['diff', '--name-only', '--diff-filter=U'], path).catch(() => '')).split('\n').filter(Boolean)

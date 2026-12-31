@@ -97,6 +97,31 @@ test("a branch is merged also for a person whose git merges only what is straigh
   }
 })
 
+test("a merge the person has going in the project's folder is left as it is, the files they resolved too: nothing else is merged until it is finished", async () => {
+  const repo = await localRepo()
+  try {
+    const { path, branch } = await createCheckout(repo, { agentId: 'run5' }, git)
+    await commit(path, 'theirs.txt', 'theirs\n', 'theirs')
+    await git(['branch', 'mine'], repo)
+    await commit(repo, 'index.html', '<h1>One</h1>\n', 'one')
+    await git(['switch', '-q', 'mine'], repo)
+    await commit(repo, 'index.html', '<h1>Two</h1>\n', 'two')
+    await git(['switch', '-q', 'main'], repo)
+    await assert.rejects(git(['merge', '-q', 'mine'], repo))
+    await writeFile(join(repo, 'index.html'), '<h1>One and two</h1>\n')
+    await git(['add', 'index.html'], repo)
+    const refused = await mergeBranch(repo, branch, git)
+    assert.deepEqual(refused, { ok: false, reason: 'merge-failed', branch, into: 'main', detail: "a merge is not finished in the project's folder; commit or abort it, then merge" })
+    assert.equal(await readFile(join(repo, 'index.html'), 'utf8'), '<h1>One and two</h1>\n')
+    assert.ok(await has(repo, 'MERGE_HEAD'))
+    // Finished, the session's branch is merged.
+    await git(['commit', '-q', '--no-edit'], repo)
+    assert.equal((await mergeBranch(repo, branch, git)).ok, true)
+  } finally {
+    await rm(repo, { recursive: true, force: true })
+  }
+})
+
 test('a conflict changes nothing and names the files; uncommitted work in the checkout, another branch in the folder and no such branch are each refused', async () => {
   const repo = await localRepo()
   try {

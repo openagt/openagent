@@ -1,5 +1,5 @@
-import { join } from 'node:path'
-import { stat } from 'node:fs/promises'
+import { basename, dirname, join } from 'node:path'
+import { rename, stat } from 'node:fs/promises'
 import { START_FROM } from './start-from.js'
 import type { Settings } from '@openagt/plugins'
 import { currentBranch, errorMessage, isBranchName, nodeGitRunner, publishedBase, type GitRunner } from '@openagt/git'
@@ -134,11 +134,14 @@ export function projectsToAdd(
 /**
  * A continued run's checkout: the one it kept, or a new one attached to its branch; a branch that
  * went with the checkout, for holding nothing, starts again from `base`, or origin's default branch.
+ * A folder in its place that is no checkout (what a server left running wrote after the removal, or a
+ * removal cut short) is moved aside: git run in it acts on the project's folder, on the person's branch.
  */
 async function keptCheckout(dir: string, id: string, branch: string | undefined, base: string | undefined, git: GitRunner): Promise<AddedWorktree> {
   const on = branch ?? agentBranchName(id)
   const path = worktreePath(dir, id)
-  if (await stat(path).then(s => s.isDirectory(), () => false)) return { path, branch: on }
+  if (await stat(join(path, '.git')).then(() => true, () => false)) return { path, branch: on }
+  if (await stat(path).then(() => true, () => false)) await rename(path, join(dirname(path), `.left-${basename(path)}-${Date.now()}`))
   return attachCheckout(dir, { agentId: id, branch: on, ...(base !== undefined ? { base } : {}) }, git)
 }
 
