@@ -1037,6 +1037,10 @@ export interface AgentAccount {
   windows?: DriverRateWindow[]
   /** When those were said, epoch milliseconds. */
   windowsAt?: number
+  /** When its week resets, its month for a plan with no week, epoch milliseconds, as its agent last said: runs take the account that resets first. */
+  resetsAt?: number
+  /** Its plan, by its service's own word ("free", "pro"), as its agent last said. */
+  plan?: string
   /** On a machine shared by a team, who added it, by GitHub username; none: from before, every owner's. */
   owner?: string
   /** Shared with the team by its owner: everyone's runs may use it. */

@@ -5,13 +5,15 @@ import { ClaudeLogo, CodexLogo } from './logos.js'
 import { server, useAgentStates } from './reads.js'
 import { InstallAgent } from './setup.js'
 import { useReadingAgain } from './reading-again.js'
-import { accountWindows, keptOutWords, timeUntil, type AccountWindow } from './accounts.js'
+import { accountWindows, keptOutWords, pickedFirst, timeUntil, type AccountWindow } from './accounts.js'
 import type { CountedAccount } from './advice.js'
 import { paceWords } from './pace.js'
 import { planOf } from './plans.js'
 import { UsedTogether } from './UsedTogether.js'
+import { useAtWork } from './use-at-work.js'
 
-// The accounts each coding agent's runs try, in order: how much is left of each, adding one: the
+// The accounts each coding agent's runs try, in order, the one that resets first first (#3418): which ones
+// sessions are running on now, how much is left of each, adding one: the
 // command's own sign-in, which goes on by itself while the card follows it, in a dialog the "Add" at
 // the card's title opens (his pick over a sign-in unfolding inside the card). On the Overview it is
 // the Usage card (#3361), one card (#3367): how all the accounts are used together at its top, then a part for each
@@ -33,6 +35,8 @@ const ADDING_EVERY_MS = 2_000
 const AGENTS = [
   {
     id: 'claude',
+    /** What a session's record names it by. */
+    driver: 'claude-code',
     name: 'Claude Code',
     /** What the account is, by its service: an account at claude.ai. */
     account: 'Claude',
@@ -49,6 +53,7 @@ const AGENTS = [
   },
   {
     id: 'codex',
+    driver: 'codex',
     name: 'Codex',
     account: 'Codex',
     Logo: CodexLogo,
@@ -94,6 +99,8 @@ interface Account {
   of?: string
   mine?: boolean
   shared?: true
+  /** The person's Default profile starts sessions on it. */
+  picked?: true
 }
 
 /** How full an account is, as `account-rotation usage` prints it. */
@@ -207,7 +214,7 @@ function Fact({ name, children }: { name: string; children: ReactNode }) {
  * What is known of an account beside what its row says, under the row as it opens (#2529): who its
  * login is at the agent's service, where it comes from, whose it is on a team, the moment each of its
  * limits resets and how its week is going (#3356), when that was read, a limit and when it was hit,
- * and its place in the order runs try them.
+ * and its place in the order runs try them, saying which one the next session starts on, and which one the Default profile puts first.
  */
 function AccountFacts({ agent, account, reads, now, place, next }: { agent: (typeof AGENTS)[number]; account: Account; reads: Usage | undefined; now: number; place: { at: number; of: number }; next: boolean }) {
   const who = account.signedInAs
@@ -245,7 +252,7 @@ function AccountFacts({ agent, account, reads, now, place, next }: { agent: (typ
           <span className="text-muted-foreground">{`Kept out until ${moment(account.limitedUntil!, now)}`}</span>
         </Fact>
       )}
-      {place.of > 1 && <Fact name="Order">{`${ordinal(place.at)} of ${place.of}${next ? ' · next in line' : ''}`}</Fact>}
+      {place.of > 1 && <Fact name="Order">{[`${ordinal(place.at)} of ${place.of}`, ...(next ? ['next in line'] : []), ...(account.picked ? ['picked in the Default agent profile'] : [])].join(' · ')}</Fact>}
     </dl>
   )
 }
@@ -454,11 +461,12 @@ const CELL = 'relative min-w-0 px-4 py-3 text-sm before:absolute before:-top-px 
 /** An open row, and the press that waits for a yes in it: taking an account off is a sign-in to undo. */
 type Opened = { asking?: 'remove' | 'logout' }
 
-function AgentAccounts({ agent, accounts, usage, reading, apart, widest, names, onPress, onSignInAgain, onCheckAgain, busy, missing }: { agent: (typeof AGENTS)[number]; accounts: Account[]; usage: Usage[]; reading: boolean; /** It has a part of the card to itself, its accounts beside how they are used together: on the Overview. */ apart: boolean; /** The capacity whose bars take a row's whole width: the largest of the card's accounts. */ widest: number; /** A row of the card has its limits' names: every bar starts after them. */ names: boolean; onPress: (args: string[]) => void; /** Sign in to an added account signed out, under its name, from the press. */ onSignInAgain: (name: string, from: HTMLElement) => void; /** Ask the agents again, now, whether each account kept out still is. */ onCheckAgain: () => void; busy: boolean; /** What stands in the agent's place while it has no account. */ missing: ReactNode }) {
+function AgentAccounts({ agent, accounts, usage, inUse, reading, apart, widest, names, onPress, onSignInAgain, onCheckAgain, busy, missing }: { agent: (typeof AGENTS)[number]; accounts: Account[]; usage: Usage[]; /** The accounts sessions are running on now, by name. */ inUse: ReadonlySet<string>; reading: boolean; /** It has a part of the card to itself, its accounts beside how they are used together: on the Overview. */ apart: boolean; /** The capacity whose bars take a row's whole width: the largest of the card's accounts. */ widest: number; /** A row of the card has its limits' names: every bar starts after them. */ names: boolean; onPress: (args: string[]) => void; /** Sign in to an added account signed out, under its name, from the press. */ onSignInAgain: (name: string, from: HTMLElement) => void; /** Ask the agents again, now, whether each account kept out still is. */ onCheckAgain: () => void; busy: boolean; /** What stands in the agent's place while it has no account. */ missing: ReactNode }) {
   // One row is open at a time.
   const [open, setOpen] = useState<{ name: string } & Opened>()
   const now = Date.now()
-  const free = freeOnes(accounts, now)
+  // The one the next session starts on, of two or more.
+  const next = accounts.length > 1 ? freeOnes(accounts, now)[0] : undefined
   const press = (args: string[]): void => {
     setOpen(undefined)
     onPress(args)
@@ -488,8 +496,8 @@ function AgentAccounts({ agent, accounts, usage, reading, apart, widest, names, 
               names={names}
               marked={!apart}
               now={now}
-              inUse={accounts.length > 1 && free[0] === account}
-              next={accounts.length > 1 && free[1] === account}
+              inUse={inUse.has(account.name)}
+              next={next === account}
               place={{ at: index, of: accounts.length }}
               open={open?.name === account.name ? open : undefined}
               onOpen={opened => setOpen(opened && { ...opened, name: account.name })}
@@ -566,11 +574,11 @@ function AccountRow({
   /** It stands among other agents' accounts: with its agent's mark, and hairlines around it. */
   marked: boolean
   now: number
-  /** Runs are on it now, of two accounts or more. */
+  /** A session is running on it now. */
   inUse: boolean
-  /** Runs go to it next, of two accounts or more. */
+  /** The next session starts on it, of two accounts or more. */
   next: boolean
-  /** Its place in the order runs try them, of how many: the first is first already. */
+  /** Its place in the order runs try them, of how many. */
   place: { at: number; of: number }
   /** Undefined while the row is closed. */
   open: Opened | undefined
@@ -963,11 +971,13 @@ export function AccountsCard({ overview = false }: { /** On the Overview: how th
 
   // Rotation does something only for an agent with two accounts or more.
   // The person's own login, logged out, is not one to list; an added one signed out is, with its way back in.
-  const shown = (agent: AgentId): Account[] => (list?.ok ? (list.accounts[agent] ?? []).filter(account => !(account.signedOut && account.own)) : [])
+  const shown = (agent: AgentId): Account[] => (list?.ok ? pickedFirst(list.accounts[agent] ?? []).filter(account => !(account.signedOut && account.own)) : [])
   const rotates = AGENTS.some(agent => shown(agent.id).length > 1)
   // An account is added with its agent's program: one not installed is offered no Add.
   const installed = (agent: AgentId): boolean => !(list?.ok && list.accounts.notInstalled?.includes(agent))
   const addable = AGENTS.filter(agent => installed(agent.id))
+  const { active } = useAtWork()
+  const runningOn = (driver: string): Set<string> => new Set(active.flatMap(session => (session.driver === driver && session.codingAccount !== undefined ? [session.codingAccount] : [])))
   const used = (agent: AgentId): Usage[] => (usage?.ok ? (usage.accounts[agent] ?? []) : [])
   const counted = (agent: (typeof AGENTS)[number]): CountedAccount[] => countedAccounts(agent.id, shown(agent.id), used(agent.id), Date.now())
   const counting = AGENTS.filter(agent => counted(agent).length > 0)
@@ -980,6 +990,7 @@ export function AccountsCard({ overview = false }: { /** On the Overview: how th
       agent={agent}
       accounts={shown(agent.id)}
       usage={used(agent.id)}
+      inUse={runningOn(agent.driver)}
       reading={usage === undefined}
       apart={overview && !none}
       widest={widest}
@@ -1000,10 +1011,10 @@ export function AccountsCard({ overview = false }: { /** On the Overview: how th
           {/* What this card's package does with them, said only where it does something: an agent with two accounts or more. */}
           {rotates && (
             <Tooltip>
-              <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label="What happens at an account's limit" className="text-muted-foreground" />}>
+              <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Which account a session uses" className="text-muted-foreground" />}>
                 <Info className="size-4" aria-hidden />
               </TooltipTrigger>
-              <TooltipContent className="max-w-xs">When an account hits its limit, the next free one of the same agent takes the run over where it stopped.</TooltipContent>
+              <TooltipContent className="max-w-xs">A new session starts on the account that resets first, unless you picked one. When an account hits its limit, the next free one of the same agent takes the session over where it stopped.</TooltipContent>
             </Tooltip>
           )}
           {/* An account, at the heading: whose agent it is for, then its sign-in in a dialog. */}

@@ -6,8 +6,9 @@ import { useReadingAgain } from './reading-again.js'
 
 // A list's accounts as the menu under the message box and other packages' pages (`parts/accounts.ts`) show them: in the order
 // runs try them, each by its name, how full it is and whether a limit keeps it out. Read off the
-// server part's `list` and `usage`, what the accounts card reads too: the one the Default profile
-// starts on first. A session's own pick, and a profile's, is put first here ({@link startingOn}).
+// server part's `list` and `usage`, what the accounts card reads too: the one that resets first
+// first, before it the one the Default profile starts on ({@link pickedFirst}), or, in a menu that picks one, the
+// session's own pick, or its profile's ({@link startingOn}).
 
 /** One of an account's usage windows, by how long it lasts. */
 export interface AccountWindow {
@@ -41,8 +42,8 @@ export interface AccountRow {
   limitedUntil?: number
   /** Its agent refused it, rather than a limit keeping it out until then: what the agent said. */
   refused?: string
-  /** `in-use`: the first one a run takes now; `next`: the one after it; `limited`: a limit keeps it out. */
-  state?: 'in-use' | 'next' | 'limited'
+  /** `next`: the one the next session starts on; `limited`: a limit keeps it out. */
+  state?: 'next' | 'limited'
 }
 
 export interface AccountsView {
@@ -62,6 +63,13 @@ interface Listed {
   mine?: boolean
   limitedUntil?: number
   refused?: string
+  /** The person's Default profile starts sessions on it. */
+  picked?: true
+}
+
+/** A list with the account the Default profile starts sessions on first, as they try them. */
+export function pickedFirst<T extends { picked?: true }>(listed: readonly T[]): T[] {
+  return [...listed.filter(account => account.picked), ...listed.filter(account => !account.picked)]
 }
 
 /** How full an account is, as `usage` says it. */
@@ -99,15 +107,14 @@ export function accountRows(listed: readonly Listed[], used: readonly Used[], no
   }))
 }
 
-/** The rows as runs try them in that order: which one a run takes now, and which after it. */
+/** The rows as runs try them in that order: which one the next session starts on, and which a limit keeps out. */
 function inOrder(accounts: readonly AccountRow[]): AccountRow[] {
   const rows = accounts.map(({ state: _was, ...row }): AccountRow => row)
   // The first free one is the one a run takes; with one account there is no order to say.
   if (rows.length > 1) {
     const free = rows.filter(row => row.limitedUntil === undefined && (!row.loggedOut || rows.every(other => other.own)))
     for (const row of rows) if (row.limitedUntil !== undefined) row.state = 'limited'
-    if (free[0]) free[0].state = 'in-use'
-    if (free[1]) free[1].state = 'next'
+    if (free[0]) free[0].state = 'next'
   }
   return rows
 }
@@ -144,7 +151,9 @@ export function useAllAccounts(
     if (listed.value === undefined || (!launcher && used.value === undefined)) return undefined
     const now = Date.now()
     const lists = Object.keys(listed.value).filter(list => list !== 'notInstalled')
-    return Object.fromEntries(lists.map(list => [list, { accounts: accountRows((listed.value![list] ?? []) as Listed[], (used.value?.[list] ?? []) as Used[], now), now }]))
+    // The launcher's picks, and a profile's, go over the Default profile's there ({@link startingOn}), `Automatic` too: its account is not first by itself.
+    const inTurn = (list: string): Listed[] => (launcher ? ((listed.value![list] ?? []) as Listed[]) : pickedFirst((listed.value![list] ?? []) as Listed[]))
+    return Object.fromEntries(lists.map(list => [list, { accounts: accountRows(inTurn(list), (used.value?.[list] ?? []) as Used[], now), now }]))
   }, [listed.value, used.value, launcher])
   return {
     views,
@@ -189,12 +198,12 @@ export function accountUse(account: AccountRow): AccountUse {
 
 /**
  * The account a run takes first: the first with room, as the rotation skips one a limit
- * keeps out (#2762), the accounts card's "in use"; the first of all when every one is at its limit,
+ * keeps out (#2762), the accounts card's "next in line"; the first of all when every one is at its limit,
  * or there is one.
  */
 export function takenAccount(view: AccountsView): AccountRow | undefined {
   const accounts = runAccounts(view)
-  return accounts.find(account => account.state === 'in-use') ?? accounts[0]
+  return accounts.find(account => account.state === 'next') ?? accounts[0]
 }
 
 /** The account a run takes first, as the launcher's line says it: its name, and how much of it is left. */

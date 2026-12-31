@@ -57,13 +57,26 @@ test("each list's accounts in the order runs try them, as their agent reads them
     ])
   }))
 
+test("an agent's reading says the order runs take the accounts in, so it is the one the resets on the page say (#3418)", () =>
+  inDir(async env => {
+    const path = accountsPath('codex', env)
+    for (const name of ['Dani', 'Free']) addAccount(name, name, path)
+    const resets: Record<string, number> = { 'This computer': 5, Dani: 2, Free: 1 }
+    const codex = testLogins('codex', {
+      usage: account => Promise.resolve([{ window: 'seven_day', percentUsed: 12, resetsAt: NOW + resets[account.name]! * HOUR }]),
+      whoIs: account => Promise.resolve({ plan: account.name === 'Free' ? 'free' : 'pro' }),
+    })
+    await usage(env, codex)
+    assert.deepEqual((await usage(env, codex))['codex']!.map(one => one.name), ['Dani', 'This computer', 'Free'])
+  }))
+
 test("an account its agent cannot read now says what its last run saw, as of then, a window gone past its reset empty again; its login is never said", () =>
   inDir(async env => {
     const path = accountsPath('claude', env)
     addAccount('Work', 'sk-ant-oat01-secret', path)
     noteWindows('Work', [{ window: 'five_hour', percentUsed: 80, resetsAt: NOW - HOUR }, { window: 'seven_day', percentUsed: 40, resetsAt: NOW + HOUR }], NOW - 2 * HOUR, path)
     const said = await usage(env, testLogins('claude'))
-    assert.deepEqual(said['claude']![1], { name: 'Work', windows: [{ window: 'five_hour', percentUsed: 0, resetsAt: NOW - HOUR }, { window: 'seven_day', percentUsed: 40, resetsAt: NOW + HOUR }], at: NOW - 2 * HOUR })
+    assert.deepEqual(said['claude']!.find(one => one.name === 'Work'), { name: 'Work', windows: [{ window: 'five_hour', percentUsed: 0, resetsAt: NOW - HOUR }, { window: 'seven_day', percentUsed: 40, resetsAt: NOW + HOUR }], at: NOW - 2 * HOUR })
     assert.doesNotMatch(JSON.stringify(said), /secret/)
   }))
 

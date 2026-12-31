@@ -38,6 +38,9 @@ export function contextPickOf(value: unknown): ContextPick | undefined {
   return typeof tokens === 'number' && Number.isSafeInteger(tokens) && tokens >= LEAST_CONTEXT_CAP ? tokens : undefined
 }
 
+/** The pick of no account, over one the session's profile has: its run starts on the first with room, as where none is picked. No account goes by it, as one needs a name. */
+export const AUTOMATIC_ACCOUNT = ''
+
 /** agent-driver's slice: the coding agent, its model and effort, its context cap, and the accounts its turns take. */
 export interface AgentDriverOptions {
   /** The coding agent, by its id (`claude-code`, `codex`). */
@@ -46,9 +49,9 @@ export interface AgentDriverOptions {
   effort?: string
   /** How much conversation the session holds before its agent compacts it: tokens, or the model's full window; sessions' own default when absent. */
   context?: ContextPick
-  /** The account of the coding agent's the run starts on, by its name, the next one with room taking over at its limit; the first with room when absent, or when this computer has none by that name. */
+  /** The account of the coding agent's the run starts on, by its name, the next one with room taking over at its limit; the first with room, the one that resets first, when absent, {@link AUTOMATIC_ACCOUNT}, or none this computer has. */
   account?: string
-  /** The Claude accounts the run's turns take, in order, as the Accounts page names them; every one of the computer's when none of them is on it. */
+  /** The Claude accounts the run's turns take, as the Accounts page names them; every one of the computer's when none of them is on it. */
   claude?: string[]
   /** The Codex accounts, the same way. */
   codex?: string[]

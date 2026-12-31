@@ -13,6 +13,7 @@ import { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_
 import { sessionFolder } from '../folder/session-folders.js'
 import { sessionsHome } from '@openagt/local-data'
 import { PROFILES } from '../profiles-setting.js'
+import { AUTOMATIC_ACCOUNT } from '../run-options.js'
 import type { Plugins, ProjectRef } from '@openagt/plugins'
 import type { RunSummary } from '../run-summary.js'
 import { NAME_RUNS } from '../name-runs.js'
@@ -167,6 +168,8 @@ test('a run whose options name no coding agent is on its profile\'s, Default\'s 
     await here.start({ project, prompt: 'x', options: { 'agent-driver': { driver: 'claude-code' } }, title: false })
     await here.start({ project, prompt: 'x', options: { profiles: { profile: 'opus' } }, title: false })
     await here.start({ project, prompt: 'x', options: { 'agent-driver': { driver: 'codex', account: 'Home', context: 500_000 } }, title: false })
+    // `Automatic`: no account, over the one the profile has.
+    await here.start({ project, prompt: 'x', options: { 'agent-driver': { driver: 'codex', account: AUTOMATIC_ACCOUNT } }, title: false })
     assert.deepEqual(
       runs.map(run => [run.driver, run.model, run.effort, run.context, run.env?.[ACCOUNT_ENV]]),
       [
@@ -174,6 +177,7 @@ test('a run whose options name no coding agent is on its profile\'s, Default\'s 
         ['claude-code', 'sonnet', undefined, 'full', undefined],
         ['claude-code', 'opus', undefined, 'full', undefined],
         ['codex', 'gpt-5', 'high', 500_000, 'Home'],
+        ['codex', 'gpt-5', 'high', 'full', ''],
       ],
     )
     // No profile says which agent: it is the computer's first, on what the profile has that one start on.

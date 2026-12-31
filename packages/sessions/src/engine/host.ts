@@ -21,7 +21,7 @@ import { folderPart, folderPartFor } from './folder-part.js'
 import { PROFILES } from '../profiles-setting.js'
 import { isProfileId, type Profile } from '../profiles.js'
 import type { RunFacts, RunQuestion, RunSummary, RunsWanted } from '../run-summary.js'
-import type { RunOptions } from '../run-options.js'
+import { AUTOMATIC_ACCOUNT, type RunOptions } from '../run-options.js'
 import { sessionsHomeOf, sessionsHome } from '@openagt/local-data'
 import { NAME_RUNS } from '../name-runs.js'
 import { agentOver } from '../picks-over.js'
@@ -576,7 +576,7 @@ function refuse(project: ProjectRef | undefined, options: RunOptions): void {
   if (branches.branch !== undefined && branches.base !== undefined) throw new Error('A run given a branch to work on starts from no other.')
   if (options.github?.account !== undefined && !/^\S+$/.test(options.github.account)) throw new Error('An account is named by its login.')
   const account = options['agent-driver']?.account
-  if (account !== undefined && (typeof account !== 'string' || !/^[^\0-\x1f]+$/.test(account))) throw new Error("A coding agent's account is named by its name.")
+  if (account !== undefined && account !== AUTOMATIC_ACCOUNT && (typeof account !== 'string' || !/^[^\0-\x1f]+$/.test(account))) throw new Error("A coding agent's account is named by its name.")
   const profile = options.profiles?.profile
   if (profile !== undefined && !isProfileId(profile)) throw new Error('An agent profile is named by its id.')
   const kept = options.skills?.project
