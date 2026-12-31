@@ -101,11 +101,15 @@ export function AgentActionBar({
           resumeCommand={resumeCommand}
         />
         {/* The run's state after its name on a desktop; a phone's bar keeps its width for the name, and
-            the first screenful shows the state (the failed end, the commits and their press, the question): a screen reader still hears it here. */}
+            the first screenful shows the state (the failed end, the commits and their press, the question): a screen reader still hears it here,
+            and is told as it changes, so a person who waits on the agent hears it end or ask. */}
         {stands !== undefined && (
-          <StatePill state={runCell(stands.state)} className="max-md:sr-only">
-            {since !== undefined ? <WaitedWords since={since} /> : capitalized(stands.word)}
-          </StatePill>
+          <span role="status" aria-label="State" className="flex shrink-0 max-md:sr-only">
+            <StatePill state={runCell(stands.state)}>
+              {/* How long it has waited there counts on: never told. */}
+              {since !== undefined ? <span aria-live="off"><WaitedWords since={since} /></span> : capitalized(stands.word)}
+            </StatePill>
+          </span>
         )}
         {/* The spacer grows but never shrinks (#1030), so a tight row takes its width from the name. */}
         <div className="grow shrink-0" />
