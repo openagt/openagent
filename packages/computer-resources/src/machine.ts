@@ -64,14 +64,22 @@ export function usedIn(vmStat: string): number {
 
 const printed = (command: string): Promise<string> => new Promise((resolve, reject) => execFile(command, { timeout: 5_000 }, (err, stdout) => (err ? reject(err) : resolve(stdout))))
 
-/** Every other system, through Node: the load stands for the runnable tasks. macOS' free memory leaves out what it could free at once, so there `vm_stat` is asked. */
+/** The CPUs are all at work from this share of their time on. */
+const ALL_BUSY = 0.9
+
+/** Every other system, through Node: the load stands for the runnable tasks, but only while the CPUs are all at work, as it also counts tasks that wait for the disk, and those of the last minute. macOS' free memory leaves out what it could free at once, so there `vm_stat` is asked. */
 export function elsewhere(platform: NodeJS.Platform = process.platform): Machine {
+  let before = { busy: 0, total: 0 }
   return {
     async cpu() {
       const all = cpus()
       const total = all.reduce((sum, { times }) => sum + times.user + times.nice + times.sys + times.idle + times.irq, 0)
       const idle = all.reduce((sum, { times }) => sum + times.idle, 0)
-      return { cpus: all.length, busy: total - idle, total, runnable: loadavg()[0] ?? 0 }
+      const busy = total - idle
+      const waiting = busy - before.busy >= ALL_BUSY * (total - before.total)
+      before = { busy, total }
+      const load = loadavg()[0] ?? 0
+      return { cpus: all.length, busy, total, runnable: waiting ? load : Math.min(load, all.length) }
     },
     async memory() {
       return { total: totalmem(), used: platform === 'darwin' ? usedIn(await printed('vm_stat')) : totalmem() - freemem() }

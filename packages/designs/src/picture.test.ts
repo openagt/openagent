@@ -1,8 +1,11 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
+import { mkdir, mkdtemp } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { test } from 'node:test'
 import { resolveChromePath } from '@openagt/util-chrome'
-import { HOST_RULES, shootSmall, smallSize } from './picture.js'
+import { HOST_RULES, shootBoard, shootSmall, smallSize } from './picture.js'
 import { THUMB_SIDES, thumbSide } from './thumb-sides.js'
 
 test("a board's picture fetches nothing but its web fonts: every name is not found but Google Fonts'", () => {
@@ -38,4 +41,17 @@ test("drawn by a real Chrome: a tall board's small picture is the whole board, i
   // The smallest step: a picture 40 pixels high, the last band its bottom four.
   const tiny = await shootSmall(page, { w: 1280, h: 6400 }, 40)
   assert.deepEqual(pngSize(tiny), [8, 40])
+})
+
+test('a board is drawn under a long temporary folder too, as a session has under a long user name', { skip: resolveChromePath(process.env) === undefined ? 'no Chrome on this computer' : false }, async () => {
+  const was = process.env['TMPDIR']
+  const long = join(await mkdtemp(join(tmpdir(), 'designs-test-')), 'x'.repeat(80))
+  await mkdir(long)
+  process.env['TMPDIR'] = long
+  try {
+    assert.deepEqual(pngSize(await shootBoard('<!doctype html><p>Hello', { w: 400, h: 300 })), [400, 300])
+  } finally {
+    if (was === undefined) delete process.env['TMPDIR']
+    else process.env['TMPDIR'] = was
+  }
 })

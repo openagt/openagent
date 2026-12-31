@@ -87,9 +87,9 @@ export function inputCalls(input: ScreenInput): CdpCall[] {
   }
 }
 
-/** Go one step back or forward in the page's history; nothing when there is no such step. */
+/** Go one step back or forward in the page's history; nothing when there is no such step, or it is the blank page the browser started on. */
 export async function stepHistory(page: CdpSession, by: -1 | 1): Promise<void> {
-  const { currentIndex, entries } = await page.send<{ currentIndex: number; entries: { id: number }[] }>('Page.getNavigationHistory')
+  const { currentIndex, entries } = await page.send<{ currentIndex: number; entries: { id: number; url: string }[] }>('Page.getNavigationHistory')
   const entry = entries[currentIndex + by]
-  if (entry) await page.send('Page.navigateToHistoryEntry', { entryId: entry.id })
+  if (entry && entry.url !== 'about:blank') await page.send('Page.navigateToHistoryEntry', { entryId: entry.id })
 }
