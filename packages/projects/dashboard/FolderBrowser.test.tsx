@@ -71,6 +71,12 @@ describe('FolderBrowser (#2818)', () => {
     expect(field().value).toBe('~/oss/vike/')
   })
 
+  test('Shift with Home or End selects the path, as in any field', async () => {
+    shown()
+    await screen.findByRole('option', { name: 'oss' })
+    for (const key of ['Home', 'End']) expect(fireEvent.keyDown(field(), { key, shiftKey: true })).toBe(true)
+  })
+
   test('it opens at the home folder: the folder above first, then its folders, the hidden ones left out, a repo said so', async () => {
     shown()
     expect(field().value).toBe('~/')

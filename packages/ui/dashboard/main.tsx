@@ -6,6 +6,7 @@ import { App } from './App.js'
 import { TeamSignInPage } from './components/TeamSignIn.js'
 import { missingFile } from './lib/build-watch.js'
 import { workAroundPageTranslation } from './lib/page-translation.js'
+import { workAroundPlainHttpClipboard } from './lib/plain-http-clipboard.js'
 import { preloadModules } from './lib/use-modules.js'
 import { workAroundVimiumEscape } from './lib/vimium-escape.js'
 import { readTeamState, setDrawnSignedIn, TeamContext, useTeamState, type TeamState } from './lib/team.js'
@@ -31,6 +32,8 @@ addEventListener('vite:preloadError', event => {
 workAroundVimiumEscape()
 // A page the browser translates goes on changing.
 workAroundPageTranslation()
+// Over plain http the browser has no clipboard for the page: its presses that copy work all the same.
+workAroundPlainHttpClipboard()
 
 const root = document.getElementById('root')
 if (!root) throw new Error('no #root in index.html')
