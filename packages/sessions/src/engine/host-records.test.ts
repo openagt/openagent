@@ -167,7 +167,7 @@ test('a session renamed while it works goes by that name at once, and still does
     assert.deepEqual([await listed(), (await findRun(repo, id))?.status], ['Dark mode', 'done'])
     await here.rename(run, 'Dark mode, second try')
     assert.equal(await listed(), 'Dark mode, second try', 'renamed again')
-    await assert.rejects(() => here.rename({ id: 'run-none', project: run.project }, 'x'), /could not be saved/)
+    await assert.rejects(() => here.rename({ id: 'run-none', project: run.project }, 'x'), /Could not save the name/)
     await assert.rejects(() => here.rename({ id: '../x', project: run.project }, 'x'), /invalid session id/)
   } finally {
     await removeRepo(repo)
