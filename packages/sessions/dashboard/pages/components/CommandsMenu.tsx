@@ -85,6 +85,7 @@ function grouped(entries: readonly MenuEntry[]): [string, MenuEntry[]][] {
 
 export function CommandsMenu({
   entries,
+  known = true,
   busy,
   onLoad,
   onNew,
@@ -94,6 +95,8 @@ export function CommandsMenu({
 }: {
   /** What the box offers: the commands, and each group of the others, are a part of the menu each. */
   entries: readonly MenuEntry[]
+  /** The entries are all read. */
+  known?: boolean
   busy: boolean
   /** Load an entry's text into the editor, verbatim. */
   onLoad: (text: string, label: string) => void
@@ -151,7 +154,7 @@ export function CommandsMenu({
           <DropdownMenuGroup key={group}>
             {group !== COMMANDS && <DropdownMenuSeparator />}
             <DropdownMenuLabel>{group}</DropdownMenuLabel>
-            {listed.length === 0 && <div className="px-2 py-1.5 text-xs text-muted-foreground">This project has no commands.</div>}
+            {listed.length === 0 && <div className="px-2 py-1.5 text-xs text-muted-foreground">{known ? 'This project has no commands.' : 'The commands have not loaded yet.'}</div>}
             {listed.map(entry => {
               const key = `${entry.from} ${entry.id}`
               return entry.removable ? <RemovableRow key={key} entry={entry} busy={busy} onLoad={onLoad} onDelete={onDelete} /> : <EntryRow key={key} entry={entry} busy={busy} onLoad={onLoad} />

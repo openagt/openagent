@@ -6,6 +6,7 @@ import type { UiComposerControlProps } from '@openagt/sessions/parts'
 import { loadingLines } from '@openagt/sessions/parts/testing'
 import type { RunOptions } from '@openagt/sessions'
 import type { StartFrom } from '../src/start-from.js'
+import { Unreachable } from '../../ui/dashboard/lib/rpc.js'
 import { StartControl } from './StartControl.js'
 
 // The branch a run starts from, in the row under the message box (`composer.control` at
@@ -120,6 +121,23 @@ describe("the launcher's start", () => {
     await openMenu(trigger())
     await screen.findByRole('option', { name: 'feature/x' })
     expect(checked()).toEqual([false, false, false, false, true])
+  })
+
+  test('a page opened while OpenAgent cannot be reached has its menu once it can', async () => {
+    call.mockRejectedValueOnce(new Unreachable())
+    renderWithHost(<StartControl in="launcher" projectId="p1" options={{}} onChange={() => {}} busy={false} say={() => {}} />, host)
+    expect(await screen.findByRole('combobox', { name: 'The agent starts from' }, { timeout: 5_000 })).toBeTruthy()
+  })
+
+  test('a pick that is not saved says why; the chip keeps the one before', async () => {
+    await renderMenu()
+    await openMenu(trigger())
+    picks.mockImplementation(() => {
+      throw new Error('The settings could not be written.')
+    })
+    fireEvent.click(screen.getByRole('option', { name: /^My local branch/ }))
+    expect((await screen.findByRole('alert')).textContent).toBe('The settings could not be written.')
+    expect(trigger().textContent).toBe('main')
   })
 
   test('a folder on the main branch itself still has its local branch as the second row', async () => {

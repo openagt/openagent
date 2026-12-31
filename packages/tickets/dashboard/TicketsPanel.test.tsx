@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { cleanup, createEvent, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, createEvent, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { useState, type ReactElement } from 'react'
 import { useAction, useModuleHost } from '@openagt/ui/module'
 import { openMenu, phoneScreen } from '../../ui/dashboard/test-utils.js'
@@ -205,11 +205,14 @@ describe('the tickets list', () => {
     const onOpen = vi.fn()
     render(<Rows tickets={[ticket({ locked: true, lockedBy: 'agent-1' })]} onOpen={onOpen} onClaimed={onClaimed} />)
     fireEvent.click(await screen.findByRole('button', { name: 'Claimed by agent-1' }))
+    // A long name is cut, never drawn over the ticket's age.
+    expect(screen.getByRole('button', { name: 'Claimed by agent-1' }).className.split(' ')).toContain('min-w-0')
     expect(onClaimed).toHaveBeenCalled()
     expect(onOpen).not.toHaveBeenCalled()
     cleanup()
     render(<Rows tickets={[ticket({ locked: true, lockedBy: 'r1', lockedByAgent: { id: 'r1', name: 'login-page' }, holderStatus: 'running' })]} onClaimed={onClaimed} />)
     fireEvent.click(await screen.findByRole('link', { name: 'Claimed by login-page: working' }))
+    expect(screen.getByRole('link', { name: 'Claimed by login-page: working' }).className.split(' ')).toContain('min-w-0')
     expect(host.openAgent).toHaveBeenCalledWith('p1', 'r1')
     expect(onClaimed).toHaveBeenCalledTimes(1)
   })
@@ -398,6 +401,14 @@ describe("a project's own presses", () => {
     meta = {}
     render(<ProjectTicketsPresses projectId="p1" />)
     expect(await screen.findByText('Never updated')).toBeTruthy()
+  })
+
+  test('until that is read, and where it cannot be, it is not said that it never did', async () => {
+    host = fakeHost({})
+    renderWithHost(<ProjectTicketsPresses projectId="p1" />, host)
+    await waitFor(() => expect(host.call).toHaveBeenCalledWith('p1', 'meta', {}))
+    await act(async () => {})
+    expect(screen.queryByText('Never updated')).toBeNull()
   })
 
   test('New ticket is a link to the page a ticket is written on', async () => {

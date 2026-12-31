@@ -39,7 +39,8 @@ describe('the Automations card of the Overview', () => {
     const { host } = hostAnswering(projectId => ({ ok: true, output: projectId === 'p1' ? RAN : { ok: true, on: false, keepAlive: true, running: false, model: 'opus' } }))
     show(host)
     const row = within(await screen.findByRole('listitem', { name: 'gemstack' }))
-    expect(row.getByText('/post-merge-cleanup')).toBeTruthy()
+    // A name too long for the row is cut, and whole on hover: it never pushes "Run now" out of the card.
+    expect([row.getByText('/post-merge-cleanup').title, row.getByText('/post-merge-cleanup').className.includes('truncate')]).toEqual(['/post-merge-cleanup', true])
     expect(row.getByText('Next start in 23h')).toBeTruthy()
     // The row that is off is counted, not listed.
     expect(row.queryByText(/work-queue/)).toBeNull()

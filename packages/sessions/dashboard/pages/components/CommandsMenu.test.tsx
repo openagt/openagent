@@ -43,6 +43,12 @@ describe('CommandsMenu', () => {
     expect(screen.getByText('This project has no commands.')).toBeTruthy()
   })
 
+  test('commands that are not read yet, or could not be, are not said to be none', () => {
+    mount({ entries: [mine], known: false })
+    expect(screen.getByText('The commands have not loaded yet.')).toBeTruthy()
+    expect(screen.queryByText('This project has no commands.')).toBeNull()
+  })
+
   test('a saved prompt loads verbatim, each listed under whose it is (#626, #1025)', () => {
     const { onLoad } = mount()
     expect(screen.getAllByRole('group').map(group => group.textContent)).toEqual(['Commands/work-queue/ux', 'Your saved promptsMy sweep', 'Project saved promptsTeam sweep'])

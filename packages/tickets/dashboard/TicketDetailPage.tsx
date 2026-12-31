@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Markdown, Slot, useModuleHost, type ModuleHost } from '@openagt/ui/module'
 import { claimState, ticketBody } from '../src/module.js'
 import { readTicketFile } from '../src/ticket-file.js'
@@ -6,6 +6,7 @@ import { TicketPageShell, TicketPageNote, TicketPageShape } from './TicketPageSh
 import { TicketFacts, TicketHeader, ticketSlug } from './TicketHeader.js'
 import { TicketEditor } from './TicketEditor.js'
 import { useTicket } from './lib/use-ticket.js'
+import type { WorkspaceTicketDetail } from './lib/types.js'
 
 /** The ticket whose page opens on its edit form: Edit ticket was chosen on its plan's tab. */
 let editOnOpen: string | null = null
@@ -37,6 +38,10 @@ export function TicketDetailPage({
     editOnOpen = null
     return true
   })
+  // The ticket as last read: a read that fails, or the ticket deleted meanwhile, leaves the form open on it, with what is typed.
+  const lastRead = useRef<{ ticket: WorkspaceTicketDetail; holderStatus?: string | undefined } | undefined>(undefined)
+  if (ticket && read && 'ticket' in read) lastRead.current = { ticket, holderStatus: read.holderStatus }
+  const edited = editing ? lastRead.current : undefined
 
   return (
     <TicketPageShell
@@ -46,27 +51,27 @@ export function TicketDetailPage({
     >
       <Slot of={{ state, value: read }} shape={<TicketPageShape />}>
         {read =>
-          read && 'error' in read ? (
+          edited ? (
+            <>
+              <h1 className="mb-6 text-2xl font-semibold tracking-tight max-md:text-xl">Edit ticket</h1>
+              <TicketEditor
+                projectId={projectId}
+                file={edited.ticket.file}
+                initial={readTicketFile(edited.ticket.content)}
+                issueLabel={edited.ticket.issue?.label}
+                workedBy={edited.ticket.locked && claimState(edited.holderStatus) === 'working' ? (edited.ticket.lockedByAgent?.name ?? edited.ticket.lockedBy) : undefined}
+                // The form stays until the ticket is read as saved: closed sooner, it shows the last read.
+                onSaved={() => void reload().then(() => setEditing(false))}
+                onCancel={() => setEditing(false)}
+              />
+            </>
+          ) : read && 'error' in read ? (
             <TicketPageNote>
               <span role="alert">Could not read the ticket: {read.error}</span>
             </TicketPageNote>
           ) : !ticket || !read ? (
             // Deleted by hand, or a stale/hand-typed link: a closed ticket still reads, as closed.
             <TicketPageNote>This ticket does not exist.</TicketPageNote>
-          ) : editing ? (
-            <>
-              <h1 className="mb-6 text-2xl font-semibold tracking-tight max-md:text-xl">Edit ticket</h1>
-              <TicketEditor
-                projectId={projectId}
-                file={ticket.file}
-                initial={readTicketFile(ticket.content)}
-                issueLabel={ticket.issue?.label}
-                workedBy={ticket.locked && claimState(read.holderStatus) === 'working' ? (ticket.lockedByAgent?.name ?? ticket.lockedBy) : undefined}
-                // The form stays until the ticket is read as saved: closed sooner, it shows the last read.
-                onSaved={() => void reload().then(() => setEditing(false))}
-                onCancel={() => setEditing(false)}
-              />
-            </>
           ) : (
             <>
               <TicketHeader

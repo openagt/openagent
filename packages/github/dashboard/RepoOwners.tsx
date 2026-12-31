@@ -1,17 +1,23 @@
 import { useState } from 'react'
 import { X } from 'lucide-react'
-import { Linked, Button, Input, NO_PROJECT, Section, SettingsItem, SettingsItems, SettingsRowShapes, SettingsSection, Slot, useAction, useLoaded, useModuleHost } from '@openagt/ui/module'
+import { Linked, Button, Input, NO_PROJECT, Section, SettingsItem, SettingsItems, SettingsRowShapes, SettingsSection, Slot, isUnreachable, useAction, useLoaded, useModuleHost } from '@openagt/ui/module'
 import { server } from './calls.js'
 
 // Settings › GitHub: the users and organizations on GitHub whose repositories the project picker
 // lists beside the ones on this computer and OpenAgent's accounts' own (`project.repos`). They are
 // kept in the person's own folder.
 
+/** A refused read's answer: none. */
+function unlessUnreached(err: unknown): null {
+  if (isUnreachable(err)) throw err
+  return null
+}
+
 export function RepoOwnersSettings() {
   const host = useModuleHost()
   const [read, setRead] = useState(0)
-  // `undefined` is not read yet; a read that fails is `null`. A read again after a change keeps the list in place.
-  const owners = useLoaded<string[] | null | undefined>(() => server(host).owners(NO_PROJECT, {}).catch(() => null), undefined, [read], 'previous')
+  // `undefined` is not read yet; a read that is refused is `null`, one that did not reach OpenAgent is made again until it does. A read again after a change keeps the list in place.
+  const owners = useLoaded<string[] | null | undefined>(() => server(host).owners(NO_PROJECT, {}).catch(unlessUnreached), undefined, [read], 'previous')
   return (
     <Slot of={{ value: owners, state: owners === undefined ? 'unknown' : 'fresh' }} shape={<SettingsRowShapes />}>
       {owners =>

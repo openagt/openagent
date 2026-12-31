@@ -12,7 +12,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   MenuTick,
+  RowShapes,
   SidebarCorner,
+  Waiting,
   buttonVariants,
   cn,
   runsAgain,
@@ -62,7 +64,7 @@ const READ_EVERY_MS = 3_000
  */
 export function DesignPage({ projectId, folder, comment }: { projectId: string; folder: string; /** The comment a link opens the design on. */ comment?: string | undefined }) {
   const host = useModuleHost()
-  const { value: read, state, reload } = usePolled<DesignRead | null | undefined>(
+  const { value: read, state, failing, reload } = usePolled<DesignRead | null | undefined>(
     () => designsClient(host).design(projectId, { folder }),
     undefined,
     READ_EVERY_MS,
@@ -201,7 +203,12 @@ export function DesignPage({ projectId, folder, comment }: { projectId: string; 
         <p className="p-8 text-sm text-muted-foreground">Could not find this design in this project.</p>
       </Frame>
     )
-  if (read === undefined) return <Frame bar={<Crumb onBack={back} title={folder} />}>{null}</Frame>
+  if (read === undefined)
+    return (
+      <Frame bar={<Crumb onBack={back} title={folder} />}>
+        <div className="flex-1 p-8 text-sm">{failing ? <p role="alert" className="text-danger">Could not read this design. Trying again…</p> : <Waiting shape={<RowShapes rows={2} />} />}</div>
+      </Frame>
+    )
   const designHref = new URL(host.pageHref('designs', designPath(folder), projectId), window.location.href).href
 
   return (

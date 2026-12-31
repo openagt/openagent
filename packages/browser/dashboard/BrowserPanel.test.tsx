@@ -219,6 +219,12 @@ test('on a Mac, a character typed with Option goes into the page; elsewhere a ke
   }
 })
 
+test('Esc in the address is the field’s own: it does not stop the agent', () => {
+  dashboard()
+  render(show())
+  expect(screen.getByLabelText('Address').closest('[data-own-escape]')).toBeTruthy()
+})
+
 test("the agent's own pointer is drawn where it last acted, and goes with the page", async () => {
   const world = dashboard()
   render(show())

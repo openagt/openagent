@@ -217,7 +217,7 @@ function Row({ hot, showProject, reload }: { hot: HotTicket; showProject: boolea
   const fact = lane === 'waiting' ? ticket.waiting : lane === 'high-priority' && ticket.priority ? `Priority ${ticket.priority}` : undefined
   const mark = <Icon className="h-3.5 w-3.5" aria-hidden />
   return (
-    <li className="relative flex items-center gap-3 bg-card px-4 py-3 text-sm transition-colors hover:bg-accent has-[[data-cover]:focus-visible]:ring-2 has-[[data-cover]:focus-visible]:ring-focus has-[[data-cover]:focus-visible]:ring-inset">
+    <li className="relative flex flex-wrap items-center gap-3 bg-card px-4 py-3 text-sm transition-colors hover:bg-accent has-[[data-cover]:focus-visible]:ring-2 has-[[data-cover]:focus-visible]:ring-focus has-[[data-cover]:focus-visible]:ring-inset">
       {lane === 'working' && holder ? (
         // Over the title's cover: the mark opens the run, not the ticket.
         <a href={host.agentHref(project.id, holder.id)} onClick={inPlace(() => host.openAgent(project.id, holder.id))} title={says} aria-label={says} className={cn('relative z-10 flex size-4 shrink-0 items-center justify-center', tone)}>
@@ -241,7 +241,8 @@ function Row({ hot, showProject, reload }: { hot: HotTicket; showProject: boolea
           </span>
         )}
       </span>
-      {failed && <span role="alert" className="shrink-0 text-xs text-danger">{failed}</span>}
+      {/* On a line of its own, under the title: beside it, it took the title's room and pushed the presses out of the card. */}
+      {failed && <span role="alert" className="order-last basis-full pl-7 text-xs text-danger wrap-anywhere">{failed}</span>}
       {actions && <div className="relative flex shrink-0 items-center gap-2">{actions}</div>}
     </li>
   )

@@ -29,9 +29,10 @@ export function QueuedBar({ messages, busy = false, refused }: { messages: reado
   return (
     <section aria-label="Queued messages" className="mb-2 rounded-lg border border-border bg-card py-1 pr-1 pl-3 text-sm shadow-xs">
       <div className="flex h-6 items-center text-xs text-muted-foreground">{count}</div>
-      <ul className="flex flex-col">
+      {/* Many of them scroll: the message box under them stays in the window. */}
+      <ul className="flex max-h-[35dvh] flex-col overflow-y-auto">
         {messages.map(message => (
-          <li key={message.id} aria-label={message.text} className="flex h-8 min-w-0 items-center gap-0.5">
+          <li key={message.id} aria-label={message.text} className="flex h-8 min-w-0 shrink-0 items-center gap-0.5">
             <span title={message.text} className="min-w-0 flex-1 truncate pr-1 text-foreground">
               {message.text.replace(/\s+/g, ' ').trim()}
             </span>

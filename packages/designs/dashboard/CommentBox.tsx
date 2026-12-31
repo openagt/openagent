@@ -54,6 +54,12 @@ export function useGrowing(text: string) {
   return field
 }
 
+/** What a box holds, kept in `unsent` under `key` until it is sent: closed by Escape or a click beside it, it opens again on what was typed. */
+export function useUnsent(unsent: Map<string, string> | undefined, key: string): [string, (text: string) => void] {
+  const [text, setText] = useState(() => unsent?.get(key) ?? '')
+  return [text, next => (unsent?.set(key, next), setText(next))]
+}
+
 export function CommentBox({
   me,
   pin,

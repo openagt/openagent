@@ -3,7 +3,7 @@ import { ArrowUp, ChevronRight, Loader2, MousePointerClick, X } from 'lucide-rea
 import { Button, Textarea, Tooltip, TooltipContent, TooltipTrigger, cn, useAction } from '@openagt/ui/module'
 import type { AnswerPresses } from './AnswerActions.js'
 import { AskLine } from './AsksCard.js'
-import { sendsOnEnter, useGrowing, type Reach } from './CommentBox.js'
+import { sendsOnEnter, useGrowing, useUnsent, type Reach } from './CommentBox.js'
 import type { DesignAsk } from './lib/asks.js'
 import type { AskWork } from './lib/reach.js'
 
@@ -28,6 +28,7 @@ export function AskBar({
   onOpen,
   onAgain,
   onClose,
+  unsent,
 }: {
   /** What the ask is about, in words: an element (`h1 · Your orders`), a whole board, what was drawn. None: the whole design. */
   about: string | undefined
@@ -50,8 +51,10 @@ export function AskBar({
   /** Ask an earlier request again, in its thread: one the agent ended without answering. */
   onAgain: ((id: string, text: string) => void) | undefined
   onClose: () => void
+  /** What was typed and not sent ({@link useUnsent}). */
+  unsent?: Map<string, string> | undefined
 }) {
-  const [text, setText] = useState('')
+  const [text, setText] = useUnsent(unsent, 'ask')
   const [earlier, setEarlier] = useState(false)
   const { busy, error, run } = useAction()
   const field = useGrowing(text)
@@ -61,7 +64,7 @@ export function AskBar({
   }, [pointing, about, field])
   const send = () => {
     if (!text.trim() || busy) return
-    void run(() => onSend(text.trim()), 'Could not ask the agent')
+    void run(() => onSend(text.trim()).then(sent => (sent.ok && setText(''), sent)), 'Could not ask the agent')
   }
   return (
     <section

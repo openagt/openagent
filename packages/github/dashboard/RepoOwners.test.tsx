@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import type { ModuleCallResult } from '@openagt/ui/module'
 import { fakeHost, renderWithHost } from '@openagt/ui/module/testing'
+import { Unreachable } from '../../ui/dashboard/lib/rpc.js'
 import { RepoOwnersSettings } from './RepoOwners.js'
 
 // Settings › GitHub's users and organizations, its module's calls as a test answers them.
@@ -39,6 +40,12 @@ describe('GitHub users and organizations', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Remove vikejs' }))
     await waitFor(() => expect(call).toHaveBeenCalledWith(expect.any(String), 'removeRepoOwner', { owner: 'vikejs' }))
     await waitFor(() => expect(screen.queryByText('vikejs')).toBeNull())
+  })
+
+  test('opened while OpenAgent cannot be reached, the list comes once it can', async () => {
+    call.mockRejectedValueOnce(new Unreachable())
+    renderWithHost(<RepoOwnersSettings />, host)
+    expect(await screen.findByText('vikejs', {}, { timeout: 5_000 })).toBeTruthy()
   })
 
   test('a name that is no user or organization: its reason is said', async () => {

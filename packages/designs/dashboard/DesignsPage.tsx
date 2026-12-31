@@ -97,7 +97,8 @@ export function DesignsPage({ projects }: { projects: UiProject[] }) {
       <Slot of={{ state, value: read }} shape={<RowShapes rows={3} />}>
         {() =>
           read.designs.length === 0 ? (
-            <Empty title="No design yet.">Ask an agent for a mock or a design, and it appears here.</Empty>
+            // Not read is not none: what could not be read is said above.
+            read.errors.length === 0 && <Empty title="No design yet.">Ask an agent for a mock or a design, and it appears here.</Empty>
           ) : shown.length === 0 ? (
             <Empty title="No design matches." action={<Button variant="outline" size="sm" onClick={() => (setStatus(null), setSearch(''))}>Show all</Button>} />
           ) : (

@@ -136,6 +136,9 @@ export function QueuePage({ projects }: UiPageProps) {
   // so the line and the field that adds an entry stand from the first frame.
   const onlyProject = projects.length === 1 ? projects[0] : undefined
   const only = onlyProject && reads[0]
+  // Read once, the queue keeps its field where a later read fails: what is typed in it stays.
+  const fieldOf = useRef<string>(undefined)
+  if (only?.entries) fieldOf.current = only.project.id
   // A phone's bar names the page and hides a description: there the line stands first in the page, and
   // the count and the start stand under the field, over the entries they start (ProjectQueue).
   const phone = useIsMobile()
@@ -159,7 +162,7 @@ export function QueuePage({ projects }: UiPageProps) {
       )}
       {onlyProject ? (
         <div data-queue="" className="space-y-8">
-          {only?.error === undefined && <AddEntry project={onlyProject} reload={reload} />}
+          {(only?.error === undefined || fieldOf.current === onlyProject.id) && <AddEntry project={onlyProject} reload={reload} />}
           {/* Its entries while they are read: a priority's heading over a card of one entry, its name over its facts.
               How many there are is not known until the read; one is the fewest a queue that shows any holds. */}
           <Slot
@@ -250,17 +253,20 @@ function ProjectQueue({ read, names, starts, reload, batch, field = true }: { re
     const bins = queue.current.querySelectorAll<HTMLElement>('[data-remove-entry]')
     ;(bins[removed.place - 1] ?? bins[bins.length - 1] ?? queue.current.closest('[data-queue]')?.querySelector<HTMLElement>('input[name="task"]'))?.focus()
   }, [removed])
-  if (error !== undefined)
-    return (
-      <p role="alert" className="text-sm text-danger">
-        Could not read the queue of {project.name}: {error}
-      </p>
-    )
-  const runs = sections(entries!, working)
+  // Read once, its field stays where a later read fails, with what is typed in it.
+  const wasRead = useRef(false)
+  if (entries) wasRead.current = true
+  const unread = error !== undefined && (
+    <p role="alert" className="text-sm text-danger">
+      Could not read the queue of {project.name}: {error}
+    </p>
+  )
+  if (unread && !(field && wasRead.current)) return unread
+  const runs = sections(entries ?? [], working)
   return (
     <div ref={queue} data-queue={field ? '' : undefined} className="space-y-8">
       {field && <AddEntry project={project} reload={reload} />}
-      {runs.length === 0 ? (
+      {unread || (runs.length === 0 ? (
         <p className="text-sm text-muted-foreground">Nothing queued.</p>
       ) : (
         <div>
@@ -275,7 +281,7 @@ function ProjectQueue({ read, names, starts, reload, batch, field = true }: { re
             ))}
           </div>
         </div>
-      )}
+      ))}
     </div>
   )
 }

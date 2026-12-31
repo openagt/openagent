@@ -202,6 +202,23 @@ describe('the Overview', () => {
     expect(card.className.split(' ')).toContain('[&_section>div:first-child:has(>h2)]:pr-17')
   })
 
+  test('a card taken off gives the keyboard to the bin of the card that took its place, the last one to that of the one before', async () => {
+    const view = show('p1')
+    prefs.updatePreferences.mockImplementation(async change => {
+      prefs.value = { ...prefs.value, ...change }
+      view.rerender(overview('p1'))
+      return { ok: true }
+    })
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Customize' }))[0]!)
+    const cards = () => screen.getAllByRole('toolbar').map(bar => bar.getAttribute('aria-label'))
+    for (const at of [1, -1]) {
+      const before = cards()
+      fireEvent.click(screen.getByRole('button', { name: `Remove ${before.at(at)} from the Overview` }))
+      expect(cards()).toHaveLength(before.length - 1)
+      expect(document.activeElement?.getAttribute('aria-label')).toBe(`Remove ${at === 1 ? before[2] : before.at(-2)} from the Overview`)
+    }
+  })
+
   test('Done on any card ends arranging', async () => {
     show()
     await screen.findByText('Waiting on human')

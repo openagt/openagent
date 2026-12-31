@@ -1,11 +1,12 @@
 import type { ModuleAgent } from '@openagt/sessions/parts'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { openMenu } from '../../ui/dashboard/test-utils.js'
 import type { ReactElement } from 'react'
 import { forgetRemembered } from '@openagt/ui/module'
 import { fakeHost, renderWithHost, type FakeHost } from './test-host.js'
 import { TicketDetailPage } from './TicketDetailPage.js'
+import { TicketsModulePage } from './TicketsModulePage.js'
 import { planTicketPrompt, workOnTicketPrompt } from '../src/module.js'
 
 // "Add to queue"'s two calls, spies: what is put on the queue, and what is on it already (nothing, unless a test says).
@@ -279,6 +280,42 @@ describe('TicketDetailPage (#1144)', () => {
     await openMenu(await screen.findByRole('button', { name: 'More' }))
     fireEvent.click(await screen.findByText('Edit ticket'))
     expect(screen.queryByText(/may not see this change/)).toBeNull()
+  })
+
+  /** Open the edit form of the ticket shown, and type `words` in it. */
+  const edit = async (words: string) => {
+    await openMenu(await screen.findByRole('button', { name: 'More' }))
+    fireEvent.click(await screen.findByText('Edit ticket'))
+    fireEvent.change(await screen.findByLabelText('Text'), { target: { value: words } })
+  }
+
+  test('an edit form open on one ticket is not carried to another, whose text it would write over', async () => {
+    const [a, b] = ['2026-08-01_a.md', '2026-08-02_b.md'] as const
+    const of = (file: string) => ({ ticket: { ...ticket(), file, title: `Ticket ${file}` } })
+    const several = fakeHost({ p1: { [`show ${a}`]: of(a), [`show ${b}`]: of(b) } })
+    const page = (file: string) => <TicketsModulePage projects={[{ id: 'p1', name: 'alpha' }]} projectId="p1" path={[file]} />
+    const view = renderWithHost(page(b), several)
+    await screen.findByRole('heading', { name: `Ticket ${b}` })
+    view.rerender(page(a))
+    await screen.findByRole('heading', { name: `Ticket ${a}` })
+    await edit('Words for a')
+    // Read a moment ago, the other one shows at once.
+    view.rerender(page(b))
+    expect(await screen.findByRole('heading', { name: `Ticket ${b}` })).toBeTruthy()
+    expect(screen.queryByLabelText('Text')).toBeNull()
+  })
+
+  test('a read that fails while a ticket is edited, or that no longer finds it, leaves the form and what is typed', async () => {
+    onTicket.mockResolvedValue(ticket())
+    render(<TicketDetailPage projectId="p1" slug="2026-07-20_do-the-thing.md" />)
+    await edit('Words not saved yet')
+    for (const answer of [{ ok: false as const, error: 'git timed out' }, { ok: true as const, output: null }]) {
+      host.call.mockClear().mockResolvedValue(answer)
+      document.dispatchEvent(new Event('visibilitychange'))
+      await waitFor(() => expect(host.call).toHaveBeenCalledWith('p1', 'show', { file: '2026-07-20_do-the-thing.md' }))
+      await act(async () => {})
+      expect((screen.getByLabelText('Text') as HTMLTextAreaElement).value).toBe('Words not saved yet')
+    }
   })
 
   test('a failed release surfaces and keeps the claim visible (#1420)', async () => {

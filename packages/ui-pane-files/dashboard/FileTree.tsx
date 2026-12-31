@@ -46,10 +46,10 @@ const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompar
  * much lies under it, so the pane opens as fast on a large repository as on a small one, and a
  * re-render of the page does not walk every file of the repository.
  */
-function Folder({ name, note, title, children }: { name: string; note?: string | undefined; title?: string | undefined; children: () => ReactNode }) {
-  const [open, setOpen] = useState(false)
+function Folder({ name, note, title, opened, children }: { name: string; note?: string | undefined; title?: string | undefined; /** It is open when first drawn. */ opened: boolean; children: () => ReactNode }) {
+  const [open, setOpen] = useState(opened)
   return (
-    <details className="group" onToggle={e => setOpen(e.currentTarget.open)}>
+    <details className="group" open={open} onToggle={e => setOpen(e.currentTarget.open)}>
       <summary className={cn(treeRow, 'cursor-pointer list-none')} title={title}>
         <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground group-open:rotate-90" />
         <span className="truncate">{name}</span>
@@ -118,6 +118,9 @@ function FileRow({ path, shown, attached, onOpen, onAttach }: {
   )
 }
 
+/** How many files a search may find for their folders to open by themselves: more rows than these are slow to draw at each letter typed. */
+const OPEN_AT_MOST = 300
+
 export function FileTree({ files, first, last, caption, shown, context, filter, onOpen }: {
   files: string[]
   /** The top folder drawn before the others, which follow by name: the project's, over its copies. */
@@ -141,13 +144,15 @@ export function FileTree({ files, first, last, caption, shown, context, filter, 
     return q ? files.filter(f => f.toLowerCase().includes(q)) : files
   }, [files, query])
   const tree = useMemo(() => buildTree(visible), [visible])
+  // What a search found is seen at once, its folders open; of very many, only the folders, as with no search.
+  const found = query.trim() !== '' && visible.length <= OPEN_AT_MOST
   /** Where a folder is drawn among its own: the top's first one before, its last one after, the rest by name. */
   const place = (node: TreeNode, dir: TreeNode): number => (node !== tree ? 0 : dir.name === first ? -1 : dir.name === last?.name ? 1 : 0)
 
   const renderNode = (node: TreeNode) => (
     <>
       {[...node.dirs.values()].sort((a, b) => place(node, a) - place(node, b) || byName(a, b)).map(dir => (
-        <Folder key={dir.path} name={dir.name} {...(node === tree && dir.name === last?.name ? { note: last.note, title: last.title } : {})}>
+        <Folder key={`${found} ${dir.path}`} opened={found} name={dir.name} {...(node === tree && dir.name === last?.name ? { note: last.note, title: last.title } : {})}>
           {() => renderNode(dir)}
         </Folder>
       ))}
@@ -163,7 +168,7 @@ export function FileTree({ files, first, last, caption, shown, context, filter, 
     <div className="flex min-h-0 flex-auto flex-col px-2 pb-2">
       <div className="relative my-2">
         <Search aria-hidden className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input ref={filter} type="search" value={query} onChange={e => setQuery(e.target.value)} name="filter-files" placeholder="Filter files…" aria-label="Filter files" className="h-8 pl-8 text-sm" />
+        <Input ref={filter} type="search" value={query} onChange={e => setQuery(e.target.value)} name="filter-files" data-own-escape placeholder="Filter files…" aria-label="Filter files" className="h-8 pl-8 text-sm" />
       </div>
       {caption && (
         <p className="flex px-2 pb-1 text-xs text-muted-foreground" title={caption}>

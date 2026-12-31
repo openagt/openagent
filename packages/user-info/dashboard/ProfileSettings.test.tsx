@@ -58,6 +58,22 @@ describe('Settings › Profile', () => {
     expect(screen.queryByRole('status')).toBeNull()
   })
 
+  test('what is typed in one field stays when another is saved, or the picture is removed', async () => {
+    shell.person = shell.shown = { name: 'Suleiman S', avatar: 'https://avatars.githubusercontent.com/u/1', own: true }
+    render()
+    const [name, github] = [await screen.findByLabelText('Name'), screen.getByLabelText('Sync from GitHub')] as HTMLInputElement[]
+    fireEvent.change(name!, { target: { value: 'Suleiman' } })
+    fireEvent.change(github!, { target: { value: 'suleimansh' } })
+    shell.person = { name: 'Suleiman S', own: true }
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull())
+    expect([name!.value, github!.value]).toEqual(['Suleiman', 'suleimansh'])
+    shell.person = { name: 'Suleiman', own: true }
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect((await screen.findByRole('status')).textContent).toBe('Saved')
+    expect([name!.value, github!.value]).toEqual(['Suleiman', 'suleimansh'])
+  })
+
   test('Sync from GitHub copies a profile once; the picture it gave can be removed', async () => {
     render()
     fireEvent.change(await screen.findByLabelText('Sync from GitHub'), { target: { value: 'suleimansh' } })

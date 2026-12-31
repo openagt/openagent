@@ -516,6 +516,22 @@ describe('QueuePage', () => {
     expect(screen.getByRole('button', { name: 'Plan: Login page' })).toBeTruthy()
   })
 
+  test('a later read that fails leaves the field, and what is typed in it, of one project and of several', async () => {
+    for (const projects of [[alpha], [alpha, { id: 'p2', name: 'beta' }]]) {
+      host = fakeHost({ p1: [], p2: [] })
+      renderWithHost(<QueuePage projects={projects} projectId={null} path={[]} />, host)
+      const field = () => screen.getAllByRole('textbox', { name: 'A task to add to the queue' })[0] as HTMLInputElement
+      await waitFor(() => expect(screen.getAllByText('Nothing queued.')).toHaveLength(projects.length))
+      fireEvent.change(field(), { target: { value: 'Fix the login' } })
+      host.call.mockResolvedValue({ ok: false, error: 'git timed out' })
+      document.dispatchEvent(new Event('visibilitychange'))
+      expect((await screen.findAllByRole('alert'))[0]!.textContent).toBe('Could not read the queue of alpha: git timed out')
+      expect(field().value).toBe('Fix the login')
+      cleanup()
+      forgetRemembered()
+    }
+  })
+
   test('a project whose queue cannot be read is named with the reason, and has no field to add to', async () => {
     host = fakeHost({})
     renderWithHost(<QueuePage projects={[alpha]} projectId={null} path={[]} />, host)

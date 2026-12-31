@@ -346,6 +346,8 @@ export function DesignCanvas({
   // The toolbar's Ask the agent opened its bar; and the bar's pointer button: the next element picked on a board is what the ask is about.
   const [askOpen, setAskOpen] = useState(false)
   const [pointing, setPointing] = useState(false)
+  // What was typed in the ask bar, and in each comment's thread, and not sent.
+  const [unsent] = useState(() => new Map<string, string>())
   const closeAsk = () => {
     setAskOpen(false)
     setPointing(false)
@@ -1971,6 +1973,7 @@ export function DesignCanvas({
           onClose={() => onFocus?.(undefined)}
           presses={presses?.(focusedComment.id)}
           working={work?.name}
+          unsent={unsent}
         />
       )}
       {(landed.length > 0 || hint !== null || work || askOpen) && (
@@ -2006,6 +2009,7 @@ export function DesignCanvas({
               onOpen={id => onFocus?.(id)}
               onAgain={onReply && ((id, text) => void onReply(id, text))}
               onClose={closeAsk}
+              unsent={unsent}
             />
           )}
         </div>

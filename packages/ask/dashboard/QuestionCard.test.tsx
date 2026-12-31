@@ -290,6 +290,25 @@ describe('QuestionCard', () => {
     expect((screen.getByRole('button', { name: 'Submit' }) as HTMLButtonElement).disabled).toBe(false)
   })
 
+  test('refused, the keyboard is back in the field the answer was typed in', async () => {
+    let answer = (_: unknown) => {}
+    host.call.mockImplementation(() => new Promise(resolve => (answer = resolve as typeof answer)))
+    render(panel({ active: true }))
+    fireEvent.click(option(/Other/))
+    const field = screen.getByLabelText('Your own answer') as HTMLInputElement
+    fireEvent.change(field, { target: { value: 'DuckDB' } })
+    field.focus()
+    fireEvent.keyDown(field, { key: 'Enter' })
+    await screen.findByRole('status')
+    // A browser takes the keyboard off a field that is turned off; jsdom leaves it there.
+    const elsewhere = document.body.appendChild(document.createElement('button'))
+    elsewhere.focus()
+    elsewhere.remove()
+    expect(document.activeElement).toBe(document.body)
+    await act(async () => answer({ ok: true, output: { ok: false, error: 'The session is not there.' } }))
+    expect([document.activeElement, field.value]).toEqual([field, 'DuckDB'])
+  })
+
   test('while OpenAgent is not answering, no answer is sent, by Submit or the keys, and the pick stays', async () => {
     render(<OpenAgentDown>{panel({ active: true })}</OpenAgentDown>)
     fireEvent.click(option(/SQLite/))

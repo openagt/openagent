@@ -41,6 +41,18 @@ describe('a design open', () => {
     expect(await screen.findByText('Picked A')).toBeTruthy()
   })
 
+  test('until it is read the page says it is being read, and that it could not be, never a blank page', async () => {
+    const host = designsHost(() => null)
+    host.call.mockReturnValueOnce(new Promise(() => {}))
+    renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, host)
+    expect(document.querySelector('[aria-busy="true"]')).toBeTruthy()
+    cleanup()
+    forgetRemembered()
+    host.call.mockResolvedValue({ ok: false, error: 'git timed out' })
+    renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, host)
+    expect((await screen.findByRole('alert')).textContent).toBe('Could not read this design. Trying again…')
+  })
+
   test("its bar never says the session's id: nothing of the session until its name is read, and one that is gone said so, with no link", async () => {
     const design = listed('2026-12-11_cart', { title: 'Cart page options', session: '2026-12-12T20-05-09-358Z' })
     // The session's name comes after the design does.

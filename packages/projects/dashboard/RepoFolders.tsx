@@ -1,9 +1,15 @@
 import { useRef, useState } from 'react'
 import { FolderPlus, X } from 'lucide-react'
-import { Linked, Button, Section, SettingsItem, SettingsItems, SettingsRowShapes, SettingsSection, Slot, useAction, useLoaded, useModuleHost } from '@openagt/ui/module'
+import { Linked, Button, Section, SettingsItem, SettingsItems, SettingsRowShapes, SettingsSection, Slot, isUnreachable, useAction, useLoaded, useModuleHost } from '@openagt/ui/module'
 import { PathStrip } from './PathStrip.js'
 import { readRepoFolders, removeFolderToSearch } from './calls.js'
 import { SearchFolderDialog } from './FolderBrowser.js'
+
+/** A refused read's answer: none. */
+function unlessUnreached(err: unknown): null {
+  if (isUnreachable(err)) throw err
+  return null
+}
 
 /**
  * Settings › Repos: where the project picker finds repos on this computer besides the projects
@@ -13,8 +19,8 @@ import { SearchFolderDialog } from './FolderBrowser.js'
 export function RepoFolders() {
   const host = useModuleHost()
   const [read, setRead] = useState(0)
-  // `undefined` is not read yet; a read that fails is `null`. A read again after a change keeps the list in place.
-  const folders = useLoaded<string[] | null | undefined>(() => readRepoFolders(host).then(answer => answer.folders, () => null), undefined, [read], 'previous')
+  // `undefined` is not read yet; a read that is refused is `null`, one that did not reach OpenAgent is made again until it does. A read again after a change keeps the list in place.
+  const folders = useLoaded<string[] | null | undefined>(() => readRepoFolders(host).then(answer => answer.folders, unlessUnreached), undefined, [read], 'previous')
   return (
     <Slot of={{ value: folders, state: folders === undefined ? 'unknown' : 'fresh' }} shape={<SettingsRowShapes />}>
       {folders =>

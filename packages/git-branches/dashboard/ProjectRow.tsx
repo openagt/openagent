@@ -61,7 +61,8 @@ export function ProjectRow(run: UiChatPartProps) {
   last.current = { agentId, shows, branch }
   // The next step is asked again as what the branch holds or the run's request moves, or conflicts: one that conflicts offers its merge greyed.
   const again = useMemo(() => ({}), [handoff, pr?.url, pr?.state, pr?.conflictsWith, saving])
-  if (!shows || branch === undefined) return null
+  // Not read yet, or refused: nothing is known, which the panel does not say as "No changes yet."
+  if (!shows || branch === undefined) return !working && !known ? <span hidden data-work-unread /> : null
   return (
     <WorkRow
       project

@@ -141,14 +141,14 @@ function OnRow({ project, command, stopped, lookedAt, runHref, onOpenRun, reload
     setSaid(startedNow(answer))
   }
   return (
-    // One line, whatever the card's width: the name whole, when it starts next cut short (and said
-    // whole on hover), never a second line that leaves the rows at uneven gaps.
+    // One line, whatever the card's width: when it starts next is cut short first, then the name (each said
+    // whole on hover), so "Run now" stays in the card, never a second line that leaves the rows at uneven gaps.
     <li className="-mx-4 flex items-center gap-3 bg-card px-4 text-sm transition-colors hover:bg-accent md:h-10 max-md:h-11">
       <span aria-hidden className={cn('size-1.5 shrink-0 rounded-full', stopped || held ? 'bg-muted-foreground/50' : 'bg-success')} />
-      <span className="shrink-0 font-mono text-xs font-medium">{rowTitle(command)}</span>
+      <span title={rowTitle(command)} className="min-w-0 truncate font-mono text-xs font-medium">{rowTitle(command)}</span>
       {/* While the scheduler is stopped a row has no next start: the line above says why. */}
       {!stopped && (
-        <span title={startsNext(command)} className={cn('min-w-0 truncate text-xs', held ? 'text-warning' : 'text-muted-foreground')}>
+        <span title={startsNext(command)} className={cn('min-w-0 shrink-[1000] truncate text-xs', held ? 'text-warning' : 'text-muted-foreground')}>
           <CodeWords text={startsNext(command)} />
         </span>
       )}

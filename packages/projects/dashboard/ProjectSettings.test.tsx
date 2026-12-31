@@ -105,6 +105,24 @@ test('Add repo lists the repos here and on GitHub by their addresses, leaves out
   await waitFor(() => expect(changeIdentity).toHaveBeenLastCalledWith('shop-1', { repos: ['github.com/vikejs/vike', 'github.com/me/agent', 'github.com/brillout/telefunc'] }))
 })
 
+test('by keyboard: Enter in the name keeps the keyboard there, and a repo taken off leaves it in the repos', async () => {
+  shown()
+  const name = (await screen.findByLabelText('Name')) as HTMLInputElement
+  let answer = (_: { ok: boolean }) => {}
+  changeIdentity.mockImplementationOnce(() => new Promise(resolve => (answer = resolve)))
+  name.focus()
+  fireEvent.change(name, { target: { value: 'The shop' } })
+  fireEvent.submit(name.closest('form')!)
+  await waitFor(() => expect(changeIdentity).toHaveBeenCalled())
+  expect([name.disabled, name.readOnly]).toEqual([false, true])
+  answer({ ok: true })
+  await waitFor(() => expect(name.readOnly).toBe(false))
+  screen.getByRole('button', { name: 'Remove github.com/vikejs/vike' }).focus()
+  fireEvent.click(screen.getByRole('button', { name: 'Remove github.com/vikejs/vike' }))
+  await waitFor(() => expect(screen.queryByText('vikejs/vike')).toBeNull())
+  await waitFor(() => expect(document.activeElement?.textContent).toBe('Add repo'))
+})
+
 test("the name is saved trimmed, an empty one gives back its repository's, and the colour is one of the swatches", async () => {
   shown({ ...SHOP, label: 'Shop' })
   const name = await screen.findByLabelText('Name')
