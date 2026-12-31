@@ -85,7 +85,7 @@ export function noMergerWords({ none, repo }: NoMerger, number: number): { note:
   return { note, why: `None of OpenAgent’s GitHub accounts can merge PR #${number}: ${each}. ${elsewhere}` }
 }
 
-/** GitHub's refusal of a merge for want of access: what is said in {@link noMergerWords}' words instead. */
+/** GitHub's refusal of a merge for want of access: what is said in {@link noMergerWords}' words instead. gh ends any refusal of a merge with `(mergePullRequest)`, which says nothing of why. */
 export function isAccessRefusal(error: string): boolean {
-  return /correct permissions|MergePullRequest|must have (?:write|push|admin) access|not authorized|Resource not accessible/i.test(error)
+  return /correct permissions|must have (?:write|push|admin) access|not authorized|Resource not accessible/i.test(error)
 }

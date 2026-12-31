@@ -172,6 +172,10 @@ test("a push failure shows git's reason, not the command echoed back", () => {
   const err = new Error("Command failed: git push origin b\nfatal: 'origin' does not appear to be a git repository\n")
   assert.equal(gitReason(err), "fatal: 'origin' does not appear to be a git repository")
   assert.equal(gitReason(new Error('something odd')), 'something odd')
+  assert.equal(gitReason(new Error('Command failed: git push origin b\n')), 'Command failed: git push origin b', 'when git printed nothing')
+  // A hook stopped it, and says why in words of its own, last.
+  const hook = "Command failed: git merge x\n⧗ input: Merge main\n✖ type may not be empty [type-empty]\n✖ found 1 problem, 0 warnings\nhusky - commit-msg script failed (code 1)\nNot committing merge; use 'git commit' to complete the merge.\n"
+  assert.equal(gitReason(new Error(hook)), '✖ type may not be empty [type-empty] · ✖ found 1 problem, 0 warnings · husky - commit-msg script failed (code 1)')
 })
 
 test('a refusal that names files under it is said with them, the first five', () => {

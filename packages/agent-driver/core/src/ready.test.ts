@@ -47,6 +47,9 @@ test('a CLI that is there and does not start says why, and is not said to be mis
   const ready = await checkCliReady(fixing, { ...notRoot, probe: probeFor({ version: { ok: false, output: "node: bad option '--x'\n    at main\n" } }) })
   assert.deepEqual(ready.problems, ["`agent` is installed but does not start: node: bad option '--x'"])
   assert.equal(ready.fix?.kind, 'install', 'installed again, it may start')
+  // A program that runs on Node: where it threw comes first, and what went wrong lines later.
+  const threw = await checkCliReady(spec, { ...notRoot, probe: probeFor({ version: { ok: false, output: 'file:///usr/lib/agent.js:3\n    throw new Error("x")\n    ^\n\nError: Missing optional dependency agent-linux-x64. Reinstall it.\n    at main\n' } }) })
+  assert.deepEqual(threw.problems, ['`agent` is installed but does not start: Error: Missing optional dependency agent-linux-x64. Reinstall it.'])
 })
 
 test('a CLI still busy when the probe gives up is there: a slow computer is no missing CLI', async () => {

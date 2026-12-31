@@ -214,7 +214,8 @@ async function readStaged(from: FetchedFolder, reserved: readonly string[]): Pro
   const front = frontMatter(text)
   // The folder's name where the text names none: the name a coding agent lists the skill by. Pasted, it has no folder of its own.
   const name = front['name'] ?? from.named
-  if (!isSkillName(name)) return { ok: false, error: name === undefined ? 'The SKILL.md needs a name in its front matter.' : `The name in the SKILL.md, ${JSON.stringify(name)}, can only have lowercase letters, digits and dashes.` }
+  if (name === undefined) return { ok: false, error: 'The SKILL.md needs a name. Start the file with its name and description, between two lines of ---.' }
+  if (!isSkillName(name)) return { ok: false, error: `The name in the SKILL.md, ${JSON.stringify(name)}, can only have lowercase letters, digits and dashes.` }
   const description = typeof front['description'] === 'string' ? front['description'].trim() : ''
   if (!description) return { ok: false, error: `${name} has no description in its SKILL.md: a coding agent reads it to know when to use the skill.` }
   if (reserved.includes(name)) return { ok: false, error: `OpenAgent already has a skill named ${name}. Give yours another name.` }

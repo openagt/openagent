@@ -243,6 +243,20 @@ test('a timed-out push says so instead of reading like a rejected push (#997)', 
   assert.match(error, /push origin b/)
 })
 
+test("a push the host's rules declined says which rule, in the host's own words", async () => {
+  const repo = await repoWithOrigin()
+  try {
+    const { path } = await createCheckout(repo, { agentId: 'd1' })
+    await commitWork(path)
+    const hook = join(repo, '..', 'origin.git', 'hooks', 'pre-receive')
+    await writeFile(hook, '#!/bin/sh\necho "error: GH001: Large files detected." >&2\necho >&2\necho "  ————————" >&2\necho "error: File big.bin is 150.00 MB; this exceeds the limit of 100.00 MB" >&2\nexit 1\n', { mode: 0o755 })
+    const declined = await pushCheckout(path)
+    assert.equal(!declined.ok && declined.reason === 'push-failed' ? declined.detail : undefined, 'pre-receive hook declined: GH001: Large files detected. · File big.bin is 150.00 MB; this exceeds the limit of 100.00 MB')
+  } finally {
+    await rm(join(repo, '..'), { recursive: true, force: true, maxRetries: 10 })
+  }
+})
+
 test("a push the repository's own pre-push hook stopped says so, with the last it printed", async () => {
   const repo = await repoWithOrigin()
   try {
@@ -279,8 +293,8 @@ test("a refused push says why, from git's rejected line, not its last one; GitHu
   assert.doesNotMatch(said, /failed to push some refs/)
   assert.match(said, /^GitHub refused it: the branch changes the workflow file \.github\/workflows\/ci\.yml/)
   assert.match(said, /Settings › Accounts shows how to add it/)
-  // Any other rejection: its reason, as git gives it.
-  assert.equal(pushReason(new Error(' ! [rejected]        main -> main (fetch first)\nerror: failed to push some refs to \'x\'')), 'fetch first')
+  // Someone else pushed to the branch: what to do is said.
+  assert.equal(pushReason(new Error(' ! [rejected]        main -> main (fetch first)\nerror: failed to push some refs to \'x\'')), "origin's branch has commits this one lacks: fetch and merge them, then push again (fetch first)")
   // A host that says why on its own lines.
   assert.equal(pushReason(new Error('remote: \nremote: error: GH006: Protected branch update failed for refs/heads/main.\nerror: failed to push some refs to \'x\'')), 'error: GH006: Protected branch update failed for refs/heads/main.')
   assert.equal(pushReason(new Error('fatal: could not read Username')), 'fatal: could not read Username')

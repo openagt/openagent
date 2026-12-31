@@ -166,3 +166,13 @@ test('an install needs no bash: on a computer with only sh, its command runs the
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('an install stopped for taking too long says so, not how far it got', async t => {
+  const rest = setTimeout
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const installing = assert.rejects(setupWiring.install('echo "Setting up Claude Code…"; exec sleep 60'), { message: 'The install took too long and was stopped.' })
+  // Its line has come by now.
+  await new Promise(resolve => rest(resolve, 300))
+  t.mock.timers.tick(10 * 60_000)
+  await installing
+})

@@ -554,6 +554,24 @@ test('create: only for a project with no origin; --check names the repository; t
   assert.equal(taken.err, 'the repository could not be created: Name already exists on this account')
 })
 
+test('create: a repository gh made and set as origin, and then could not push to, is not said to be no repository', async () => {
+  const home = await mkdtemp(join(tmpdir(), 'github-create-'))
+  const shop = join(home, 'shop')
+  try {
+    execFileSync('git', ['init', '-q', shop])
+    const gh: GhRunner = async args => {
+      if (args[0] === 'api') return 'suleiman\n'
+      execFileSync('git', ['remote', 'add', 'origin', 'https://github.com/suleiman/shop.git'], { cwd: shop })
+      throw new Error('File data.bin is 150.00 MB')
+    }
+    const unpushed = await run(shop, ['create'], { gh })
+    assert.deepEqual(unpushed.out, { ok: false, reason: 'not-pushed', repository: 'suleiman/shop', detail: 'File data.bin is 150.00 MB' })
+    assert.equal(unpushed.err, "the repository suleiman/shop was created and is the project's origin, but the project could not be pushed to it: File data.bin is 150.00 MB")
+  } finally {
+    await rm(home, { recursive: true, force: true })
+  }
+})
+
 test("profile: a GitHub user's public profile, read with no login at all; no such user, or no login word, is a refusal", async () => {
   const asked: { url: string; headers: Record<string, string> }[] = []
   const answer = (status: number, body: unknown) => async (url: string, init: { headers: Record<string, string> }) => (asked.push({ url, headers: init.headers }), { ok: status < 300, status, json: async () => body })

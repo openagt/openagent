@@ -32,6 +32,8 @@ test('a call GitHub does not answer in time says so, not the command with the wh
   const failing = (script: string, options: object) => new Promise<[ExecFileException, string]>(resolve => execFile('sh', ['-c', script, 'the whole body'], options, (err, _stdout, stderr) => resolve([err!, String(stderr)])))
   assert.equal(ghFailure(...(await failing('exec sleep 20', { timeout: 100 }))), 'GitHub did not answer within a minute')
   assert.equal(ghFailure(...(await failing('echo "gh: Not Found (HTTP 404)" >&2; exit 1', {}))), 'gh: Not Found (HTTP 404)')
+  // The login is one of OpenAgent's: `gh auth login` in a terminal would sign in the person's own gh.
+  assert.equal(ghFailure(...(await failing('printf "HTTP 401: Bad credentials\\nTry authenticating with:  gh auth login\\n" >&2; exit 1', {}))), "HTTP 401: Bad credentials\nGitHub no longer accepts this account's login: add it again in OpenAgent's Settings › Accounts")
   assert.match(ghFailure(...(await failing('echo too much; sleep 20', { maxBuffer: 3 }))), /maxBuffer/)
 })
 

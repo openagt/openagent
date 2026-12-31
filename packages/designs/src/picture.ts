@@ -46,6 +46,7 @@ async function chromeDraws(html: string, as: { png: Pick<Board, 'w' | 'h'> } | {
       ...('png' in as ? [`--window-size=${Math.round(as.png.w)},${Math.round(as.png.h)}`, `--screenshot=${out}`] : [`--print-to-pdf=${out}`, '--no-pdf-header-footer']),
       pathToFileURL(page).href,
     ]
+    const started = Date.now()
     const failed = await new Promise<(Error & { killed?: boolean }) | null>(resolve => {
       // Answered once Chrome's own processes are gone too: one left would write in the folder again after it is removed.
       let written = false
@@ -61,11 +62,14 @@ async function chromeDraws(html: string, as: { png: Pick<Board, 'w' | 'h'> } | {
         setTimeout(() => resolve(null), GONE_MS).unref()
       })
     })
-    if (failed === null) return await readFile(out)
     // One that wrote the file whole and then failed to close drew it all the same; one stopped for taking too long did not.
-    const drawn = failed.killed ? undefined : await readFile(out).catch(() => undefined)
-    if (drawn === undefined || drawn.length === 0) throw failed
-    return drawn
+    const drawn = failed?.killed ? undefined : await readFile(out).catch(() => undefined)
+    if (drawn !== undefined && drawn.length > 0) return drawn
+    // Chrome told to stop may close as if all went well: how long it took says it was stopped.
+    if (Date.now() - started >= SHOOT_MS) throw new Error(`Chrome took longer than ${SHOOT_MS / 1000} seconds: a script in a board may never end`)
+    // What Chrome said last, after the line that holds the whole command.
+    const said = failed?.message.trim().split('\n').slice(1).at(-1)
+    throw new Error(said ? `Chrome failed: ${said}` : 'Chrome closed without an error message')
   } finally {
     await rm(dir, { recursive: true, force: true, maxRetries: 3 })
   }

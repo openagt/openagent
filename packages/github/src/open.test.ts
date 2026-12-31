@@ -217,6 +217,12 @@ test('a draft is a draft unless the merge is armed; a detached working directory
       throw new Error('GraphQL: No commits between main and agent-fix')
     }
     assert.deepEqual(await openRequest(dir, { branch: 'agent-fix', title: 'x', gh: refusing }), { ok: false, reason: 'open-failed', branch: 'agent-fix', detail: 'GraphQL: No commits between main and agent-fix' })
+    // A branch never pushed: GitHub says four things of it, and none is what to do.
+    const unpushed: GhRunner = async args => {
+      if (args[1] === 'list') return '[]'
+      throw new Error("pull request create failed: GraphQL: Head sha can't be blank, Base sha can't be blank, No commits between main and agent-fix, Head ref must be a branch (createPullRequest)")
+    }
+    assert.deepEqual(await openRequest(dir, { branch: 'agent-fix', title: 'x', gh: unpushed }), { ok: false, reason: 'open-failed', branch: 'agent-fix', detail: 'GitHub does not have the branch: commit your work, push it with `branches push`, then open it again' })
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

@@ -142,5 +142,8 @@ export function pushReason(err: unknown): string {
   if (workflow) {
     return `GitHub refused it: the branch changes the workflow file ${workflow[1]}, and the login of OpenAgent's GitHub account lacks the \`workflow\` scope. Settings › Accounts shows how to add it. You can also take the change to ${workflow[1]} out of the branch. (${why})`
   }
-  return why
+  if (/^(?:non-fast-forward|fetch first)$/.test(why)) return `origin's branch has commits this one lacks: fetch and merge them, then push again (${why})`
+  // The host's rules declined it, and its own lines say which, and for what: a file too large, a secret and where it is.
+  const rules = /\bdeclined\b/.test(why) ? lines.filter(line => /^remote:/i.test(line)).map(line => line.replace(/^remote:\s*(?:error:\s*)?/i, '').replace(/—+/g, '').trim()).filter(line => /\p{L}/u.test(line)) : []
+  return rules.length > 0 ? `${why}: ${rules.join(' · ')}` : why
 }

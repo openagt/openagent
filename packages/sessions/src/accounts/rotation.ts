@@ -25,7 +25,7 @@ export interface AccountsOption {
   ownLoginThere?: (env: NodeJS.ProcessEnv) => boolean
 }
 
-/** Every account the session may use is at its limit: the turn cannot go on. */
+/** Every account the session may use is at its limit, or refused by its agent: the turn cannot go on. */
 export class UsageLimitError extends Error {
   override readonly name = 'UsageLimitError'
 }
@@ -45,11 +45,16 @@ export interface TurnOnAccounts extends RotatedTurn {
   stillLimited?: (account: AgentAccount) => Promise<boolean>
 }
 
-/** Why no account can take the turn: each is at its limit, and the first to free says when. */
-function allLimited(accounts: AgentAccount[], agent: string, now: number): string {
-  const first = accounts.filter(a => a.limitedUntil !== undefined).sort((a, b) => a.limitedUntil! - b.limitedUntil!)[0]
-  const count = accounts.length === 1 ? `The ${agent} account is` : `All ${accounts.length} ${agent} accounts are`
-  return `${count} at their limit${first?.limitedUntil !== undefined ? `: ${first.name}'s is free again in ${freesIn(first.limitedUntil, now)}` : ''}.`
+/** Why no account can take the turn: each is at its limit, and the first to free says when; or its agent refused it, which no wait ends. */
+function noneFree(accounts: AgentAccount[], agent: string, now: number): string {
+  const refused = accounts.filter(a => a.refused !== undefined)
+  const first = accounts.filter(a => a.limitedUntil !== undefined && a.refused === undefined).sort((a, b) => a.limitedUntil! - b.limitedUntil!)[0]
+  if (refused.length > 0) {
+    const limited = first?.limitedUntil !== undefined ? `, and ${first.name}'s is at its limit, free again in ${freesIn(first.limitedUntil, now)}` : ''
+    return `No ${agent} account can be used now: ${agent} refused ${refused.map(a => `${a.name}'s`).join(' and ')}${limited}. Settings › Accounts says why.`
+  }
+  const count = accounts.length === 1 ? `The ${agent} account is at its` : `All ${accounts.length} ${agent} accounts are at their`
+  return `${count} limit${first?.limitedUntil !== undefined ? `: ${first.name}'s is free again in ${freesIn(first.limitedUntil, now)}` : ''}.`
 }
 
 /**
@@ -106,7 +111,7 @@ export async function turnOnAccounts(on: TurnOnAccounts): Promise<DriverTurn> {
   for (;;) {
     // The one the session is on, else the one it prefers, else the list's order.
     const account = await firstFree(preferredFirst(preferredFirst(usable(readAccounts(on.path)), on.option.prefer), on.current.account), stillOut, now())
-    if (account === undefined) throw new UsageLimitError(allLimited(usable(readAccounts(on.path)), on.agent, now()))
+    if (account === undefined) throw new UsageLimitError(noneFree(usable(readAccounts(on.path)), on.agent, now()))
     // The account picked, passed over: why, before the turn goes on on another.
     if (picked !== undefined && account.name !== picked && hit.size === 0) on.emit({ type: 'notice', message: pickPassedOver(picked, account.name, on.agent, first) })
     on.current.account = account.name
@@ -119,7 +124,7 @@ export async function turnOnAccounts(on: TurnOnAccounts): Promise<DriverTurn> {
     hit.add(account.name)
     const next = await firstFree(usable(markLimited(account.name, refused ? undefined : result.resetsAt, now(), on.path, result.refused)), stillOut, now())
     const after = usable(readAccounts(on.path))
-    if (next === undefined) throw new UsageLimitError(allLimited(after, on.agent, now()))
+    if (next === undefined) throw new UsageLimitError(noneFree(after, on.agent, now()))
     const frees = after.find(a => a.name === account.name)?.limitedUntil
     on.emit({ type: 'notice', message: switchedNotice({ from: account.name, to: next.name, agent: on.agent, ...(frees !== undefined ? { freesIn: freesIn(frees, now()) } : {}), ...(refused ? { refused: true as const } : {}) }) })
     on.current.account = next.name

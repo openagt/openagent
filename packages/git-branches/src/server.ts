@@ -11,7 +11,7 @@ import { checkoutDir, reclaimAgent, reclaimRefusalLine } from './agent-checkout.
 import { isAgentBranch, changedInFolder, worksInFolder } from '@openagt/sessions/folder'
 import { isAbsolute, join } from 'node:path'
 import { bringBranch } from './bring.js'
-import { checkoutRoot, errorMessage, nodeGitRunner, originDefaultBranch, type GitRunner, currentBranch, isWorktreeRoot, isBranchName } from '@openagt/git'
+import { checkoutRoot, errorMessage, gitReason, nodeGitRunner, originDefaultBranch, type GitRunner, currentBranch, isWorktreeRoot, isBranchName } from '@openagt/git'
 import { projectSessions, isRunId, type RunSummary } from '@openagt/sessions'
 import { act, read, type RpcHost } from '@openagt/ui/rpc'
 import { readGitStatus } from './git-status.js'
@@ -158,7 +158,7 @@ export const push = act(async (host: RpcHost, { agentId, repo }: { agentId: stri
   const at = await workAt(host.root, agentId, ended.run, repo)
   if (at?.branch === undefined) return { ok: false, error: 'This session has no branch to push.' }
   const git = await originGit(at.cwd, gitAccountsOf(host.plugins).git)
-  if (!git) return { ok: false, error: 'OpenAgent has no account to push this branch with: add one in Settings › Accounts.' }
+  if (!git) return { ok: false, error: 'OpenAgent could not use any account to push this branch. Add one in Settings › Accounts or, if there is one, check your connection and try again.' }
   const act = repo !== undefined ? `${repo}'s branch pushed` : 'Branch pushed'
   const byHost = await gitAccountsOf(host.plugins).push(at.cwd, at.branch)
   if (byHost !== undefined) return noted(host, agentId, act, byHost.ok ? { ok: true, said: byHost.fork !== undefined ? `Pushed to ${byHost.fork}.` : 'Pushed.' } : { ok: false, error: `Could not push the branch: ${byHost.error}` })
@@ -232,7 +232,7 @@ export const discard = act(async (host: RpcHost, { agentId, repo }: { agentId: s
     await git(['clean', '--quiet', '-fd'], checkout)
     return noted(host, agentId, repo !== undefined ? `${repo}'s uncommitted changes discarded` : 'Uncommitted changes discarded', { ok: true, said: 'Discarded the uncommitted changes.' })
   } catch (err) {
-    return { ok: false, error: `Could not discard the changes: ${errorMessage(err)}` }
+    return { ok: false, error: `Could not discard the changes: ${gitReason(err)}` }
   }
 })
 

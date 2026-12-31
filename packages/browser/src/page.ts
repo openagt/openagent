@@ -118,6 +118,8 @@ export function absoluteUrl(address: string): string {
 
 export async function navigate(page: CdpSession, address: string): Promise<void> {
   const res = await page.send<{ errorText?: string }>('Page.navigate', { url: absoluteUrl(address) })
+  // Chrome gives up the page it was asked for where the answer is no page: a file to download, or nothing at all.
+  if (res.errorText === 'net::ERR_ABORTED') throw new PageError(`${address} opened no page: it may be a file to download, or answer with nothing (${res.errorText})`)
   if (res.errorText) throw new PageError(`${address} did not open: ${res.errorText}`)
   await settle(page)
 }

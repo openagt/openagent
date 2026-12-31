@@ -1,5 +1,6 @@
 import { killTree, registerChild, unregisterChild } from './child-registry.js'
 import { randomUUID } from 'node:crypto'
+import { existsSync } from 'node:fs'
 import { cutOutput, promptSent, startEvent, type PromptExtras } from './session-support.js'
 import { appendInbox, attachmentsOf, putBack, takeInbox } from './inbox.js'
 import { FOR_RESTART, type DriverEvent, type DriverTurn, type InboxLine, type PromptLine, type Sender } from './agent.js'
@@ -162,6 +163,12 @@ function endedBySignal(signal: NodeJS.Signals): string {
   return `Its process was ended from outside (${signal})${signal === 'SIGKILL' ? ': the computer may have run out of memory' : ''}.`
 }
 
+/** Why the agent's process could not start, in words: Node says `spawn claude ENOENT` alike where the program is missing and where the folder is. */
+function notStarted(err: Error, { bin, cwd }: { bin: string; cwd: string }): Error {
+  if ((err as NodeJS.ErrnoException).code !== 'ENOENT') return err
+  return new Error(existsSync(cwd) ? `\`${bin}\` not found. Install it, or put it back on your PATH, then send your message again.` : `The folder this session works in is gone: ${cwd}`)
+}
+
 /**
  * A turn that failed: the coding agent's process exited with an error, or exited cleanly after its
  * output said the turn failed (code 0). The message says it all, `<driver> exited (<code>): <reason>`,
@@ -299,7 +306,7 @@ export function runCliSession(opts: RunCliSessionOptions): Promise<DriverTurn> {
 
     child.on('error', err => {
       cleanup()
-      finish(() => rejectPromise(err))
+      finish(() => rejectPromise(notStarted(err, opts)))
     })
 
     if (child.stdout) {

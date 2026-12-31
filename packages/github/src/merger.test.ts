@@ -14,6 +14,7 @@ import type { GithubAccounts } from './cli.js'
 import { clearCache } from './cache.js'
 import { accountsWiring, cliWiring } from './host-accounts.js'
 import type { ChecksSource } from './pulls.js'
+import { isAccessRefusal } from './merger.js'
 import { fixPr, mergePr, pullRequest } from './server.js'
 
 // Merge PR on a machine whose GitHub accounts may only read the project (an agent account working
@@ -118,6 +119,11 @@ test('no account here may merge: the bar sends the person to GitHub and says why
   assert.equal(read.mergeAs, undefined)
   assert.deepEqual(await mergePr(host(), { agentId: RUN }), { ok: false, error: read.mergeOnGithub?.why })
   assert.deepEqual(merged, [])
+})
+
+test("GitHub's refusal of a merge is said to be about access only when it is: gh names the call it made after any of them", () => {
+  assert.equal(isAccessRefusal('GraphQL: octo does not have the correct permissions to execute `MergePullRequest` (mergePullRequest)'), true)
+  for (const why of ['Base branch was modified. Review and try the merge again.', 'At least 1 approving review is required by reviewers with write access.']) assert.equal(isAccessRefusal(`GraphQL: ${why} (mergePullRequest)`), false, why)
 })
 
 test('the one account here may only read: it is named', async () => {
