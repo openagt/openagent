@@ -27,7 +27,9 @@ import {
   TooltipContent,
   TooltipTrigger,
   cn,
+  isUnreachable,
   tellNextRunPicked,
+  useAction,
   useLoaded,
   useModuleHost,
   usePickerSearch,
@@ -72,6 +74,17 @@ function LauncherStart(props: UiComposerControlProps) {
   return props.projectId !== undefined && !inFolder ? <StartFromMenu projectId={props.projectId} busy={props.busy} /> : null
 }
 
+/** What a refused read answers; one that did not reach OpenAgent is made again until it does. */
+const unlessUnreached =
+  <T,>(refused: T) =>
+  (err: unknown): T => {
+    if (isUnreachable(err)) throw err
+    return refused
+  }
+
+/** Why a pick was not saved, under the row whose button still says the one before it. */
+const notSaved = (error: string | null) => (error === null ? {} : { note: <span role="alert" className="text-danger">{error}</span> })
+
 /** The value a project's start pick has in its menu: `main`, `local`, or `published:<branch>`. */
 function pickValue(pick: StartFrom | undefined): string {
   return pick === undefined ? 'main' : pick.kind === 'local' ? 'local' : `${pick.kind}:${pick.branch}`
@@ -86,13 +99,15 @@ function BranchesMenu({ projectId, inFolder, own, repos, onRepos, busy }: { proj
   const host = useModuleHost()
   const [open, setOpen] = useState(false)
   const [asked, setAsked] = useState(0)
+  const saving = useAction()
   const projectName = own ? folderName(own.path) : undefined
-  const places = useLoaded<StartPlaces | null>(projectId !== undefined && !inFolder ? () => server(host).startPlaces(projectId, {}).catch(() => null) : null, null, [projectId, inFolder, asked], { remember: `git-branches:start-places:${projectId ?? ''}` })
+  const places = useLoaded<StartPlaces | null>(projectId !== undefined && !inFolder ? () => server(host).startPlaces(projectId, {}) : null, null, [projectId, inFolder, asked], { remember: `git-branches:start-places:${projectId ?? ''}` })
   const others = useLoaded<{ branches?: string[] } | null>(open && projectId !== undefined && places ? () => server(host).startBranches(projectId, {}).catch(() => ({})) : null, null, [open, projectId, places !== null])
   const pickProject = async (value: string) => {
     if (projectId === undefined) return
     const next: StartFrom | undefined = value === 'main' ? undefined : value === 'local' ? { kind: 'local' } : { kind: 'published', branch: value.slice('published:'.length) }
-    await server(host).pickStart(projectId, next ? { pick: next } : {})
+    const { ok } = await saving.run(() => server(host).pickStart(projectId, next ? { pick: next } : {}), 'Could not save the pick.')
+    if (!ok) return
     tellNextRunPicked()
     setAsked(n => n + 1)
   }
@@ -101,7 +116,7 @@ function BranchesMenu({ projectId, inFolder, own, repos, onRepos, busy }: { proj
   }
   const said = 'Where each repo starts from'
   return (
-    <SetupRow icon={<GitBranch aria-hidden />} label="Branches">
+    <SetupRow icon={<GitBranch aria-hidden />} label="Branches" {...notSaved(saving.error)}>
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <Tooltip>
         <TooltipTrigger render={<DropdownMenuTrigger disabled={busy} aria-label="Branches each repo starts from" className={MENU_TRIGGER_OPEN_CLASS} render={<BranchButton label={`${repos.length + (places ? 1 : 0)} repos`} />} />} />
@@ -181,7 +196,7 @@ function CopyBranches({ projectId, repo, open, onPick }: { projectId: string; re
 function StartedFrom({ projectId, agentId }: { projectId: string; agentId?: string | undefined }) {
   const host = useModuleHost()
   // Read once: where a run started never changes; the branch it works on is the hover's.
-  const read = useLoaded<{ from?: string; on?: string } | null>(agentId !== undefined ? () => server(host).startedFrom(projectId, { agentId }).catch(() => ({})) : null, null, [projectId, agentId], {
+  const read = useLoaded<{ from?: string; on?: string } | null>(agentId !== undefined ? () => server(host).startedFrom(projectId, { agentId }).catch(unlessUnreached({})) : null, null, [projectId, agentId], {
     remember: `git-branches:started-from:${projectId}:${agentId ?? ''}`,
   })
   if (read === null && agentId !== undefined) return <SetupLoading icon={<GitBranch aria-hidden />} label="Started from" />
@@ -227,18 +242,20 @@ function StartFromMenu({ projectId, busy }: { projectId: string; busy: boolean }
   const host = useModuleHost()
   // Read again once a pick is saved: the button reads what was saved.
   const [asked, setAsked] = useState(0)
-  const places = useLoaded<StartPlaces | null | undefined>(() => server(host).startPlaces(projectId, {}).catch(() => null), undefined, [projectId, asked], { remember: `git-branches:start-places:${projectId}` })
+  const saving = useAction()
+  const places = useLoaded<StartPlaces | null | undefined>(() => server(host).startPlaces(projectId, {}).catch(unlessUnreached(null)), undefined, [projectId, asked], { remember: `git-branches:start-places:${projectId}` })
   if (places === undefined) return <SetupLoading icon={<GitBranch aria-hidden />} label="Starts from" />
   if (places === null) return null
   const pick = async (next: StartFrom | undefined) => {
-    await server(host).pickStart(projectId, next ? { pick: next } : {})
+    const { ok } = await saving.run(() => server(host).pickStart(projectId, next ? { pick: next } : {}), 'Could not save the pick.')
+    if (!ok) return
     tellNextRunPicked()
     setAsked(n => n + 1)
   }
-  return <Menu projectId={projectId} places={places} busy={busy} onPick={next => void pick(next)} />
+  return <Menu projectId={projectId} places={places} busy={busy} error={saving.error} onPick={next => void pick(next)} />
 }
 
-function Menu({ projectId, places, busy, onPick }: { projectId: string; places: StartPlaces; busy: boolean; onPick: (pick: StartFrom | undefined) => void }) {
+function Menu({ projectId, places, busy, error, onPick }: { projectId: string; places: StartPlaces; busy: boolean; /** Why the last pick was not saved. */ error: string | null; onPick: (pick: StartFrom | undefined) => void }) {
   const host = useModuleHost()
   const { main, local, pick } = places
   const position = usePopupPosition()
@@ -261,7 +278,7 @@ function Menu({ projectId, places, busy, onPick }: { projectId: string; places: 
   )
   const picked = pick === undefined ? rows[0]! : pick.kind === 'local' ? rows[1]! : (rows.find(row => row.value === pickValue(pick)) ?? { value: pickValue(pick), label: startFromLabel(pick, main, local), pick })
   return (
-    <SetupRow icon={<GitBranch aria-hidden />} label="Starts from">
+    <SetupRow icon={<GitBranch aria-hidden />} label="Starts from" {...notSaved(error)}>
     <Combobox.Root<Row>
       items={rows}
       limit={ROWS_DRAWN}

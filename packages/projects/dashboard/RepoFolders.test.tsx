@@ -1,6 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { fakeHost, renderWithHost } from '@openagt/ui/module/testing'
+import { Unreachable } from '../../ui/dashboard/lib/rpc.js'
 import { browseTree } from './folder-tree.testing.js'
 import { RepoFolders } from './RepoFolders.js'
 
@@ -47,6 +48,12 @@ test('a folder added to search in can be taken off', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Remove /work/clients' }))
   await waitFor(() => expect(host.callComputer).toHaveBeenCalledWith('removeFolderToSearch', { folder: '/work/clients' }))
   await waitFor(() => expect(screen.queryByTitle('/work/clients')).toBeNull())
+})
+
+test('opened while OpenAgent cannot be reached, the list comes once it can', async () => {
+  const callComputer = vi.fn(async () => ({ ok: true as const, output: { folders: ['/work/clients'] } })).mockRejectedValueOnce(new Unreachable())
+  renderWithHost(<RepoFolders />, fakeHost('@openagt/projects', { callComputer }))
+  expect(await screen.findByTitle('/work/clients', {}, { timeout: 5_000 })).toBeTruthy()
 })
 
 test('a list that cannot be read says so', async () => {

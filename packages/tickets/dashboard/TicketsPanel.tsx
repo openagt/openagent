@@ -30,9 +30,6 @@ import { Priority, QUIET_PRESS, StageWord, claimSaid } from './TicketMarks.js'
 import { TicketBoard } from './TicketBoard.js'
 import { ticketAge, ticketDay } from './lib/ticket-date.js'
 
-/** Captured once: `useLoaded` treats a fresh `{}` literal as a new value on every render. */
-const NO_META: TicketsMeta = {}
-
 /** The stages whose word carries a mark: inside their own group the row keeps both, the mark never without its word. */
 const MARKED: readonly TicketStageId[] = ['claimed', 'waiting']
 
@@ -107,12 +104,12 @@ function TicketRow({ listed, showStage, busy, starting, isSelected, onToggleSele
       aria-label={claimLabel}
       title={`Claimed by ${holder}: open its run`}
       onClick={inPlace(() => host.openAgent(projectId, run.id))}
-      className={cn(QUIET_PRESS, '-mx-1 px-1')}
+      className={cn(QUIET_PRESS, '-mx-1 min-w-0 px-1')}
     >
       {stage}
     </a>
   ) : ticket.locked && onClaimed ? (
-    <button type="button" aria-label={claimLabel} title={`Claimed${holder ? ` by ${holder}` : ''}: show the claimed tickets`} onClick={onClaimed} className={cn(QUIET_PRESS, '-mx-1 px-1')}>
+    <button type="button" aria-label={claimLabel} title={`Claimed${holder ? ` by ${holder}` : ''}: show the claimed tickets`} onClick={onClaimed} className={cn(QUIET_PRESS, '-mx-1 min-w-0 px-1')}>
       {stage}
     </button>
   ) : (
@@ -232,11 +229,11 @@ export function TicketsPanel({
   return layout === 'board' ? <TicketBoard rows={rows} {...props} /> : <TicketRows rows={rows} {...props} />
 }
 
-/** When `tickets/` last caught up with the issue tracker, from the server part's `meta`, nothing known when it cannot be read; nothing is read for no project. */
-export function useTicketsMeta(projectId: string | null): TicketsMeta {
+/** When `tickets/` last caught up with the issue tracker, from the server part's `meta`; none until it is read, nor when it cannot be; nothing is read for no project. */
+export function useTicketsMeta(projectId: string | null): TicketsMeta | undefined {
   const host = useModuleHost()
   const server = rpcClient<typeof import('../src/server.js')>(host)
-  return useLoaded<TicketsMeta>(projectId ? () => server.meta(projectId, {}).catch((): TicketsMeta => ({})) : null, NO_META, [projectId])
+  return useLoaded<TicketsMeta | undefined>(projectId ? () => server.meta(projectId, {}) : null, undefined, [projectId])
 }
 
 /**
@@ -262,15 +259,17 @@ export function ProjectTicketsPresses({ projectId, primary = true }: { projectId
         </span>
       )}
       {/* On a phone the stamp gives way, so the update and New ticket keep one line. */}
-      <span title={meta.lastImportedAt ? `Updated from the tracker ${formatDateTime(meta.lastImportedAt)}` : 'No import from the tracker on record'} className="text-sm text-faint-foreground max-md:hidden">
-        {meta.lastImportedAt ? `Updated ${formatRelative(meta.lastImportedAt)}` : 'Never updated'}
-      </span>
+      {meta && (
+        <span title={meta.lastImportedAt ? `Updated from the tracker ${formatDateTime(meta.lastImportedAt)}` : 'No import from the tracker on record'} className="text-sm text-faint-foreground max-md:hidden">
+          {meta.lastImportedAt ? `Updated ${formatRelative(meta.lastImportedAt)}` : 'Never updated'}
+        </span>
+      )}
       <UpdateTicketsButton
         variant="secondary"
         busy={busy || starting}
         onStart={() => void update()}
         onConfigure={() => host.configureRun(projectId, UPDATE_TICKETS_PROMPT)}
-        lastImportedAt={meta.lastImportedAt}
+        lastImportedAt={meta?.lastImportedAt}
       />
       <ButtonLink variant={primary ? 'default' : 'secondary'} href={host.pageHref('tickets', [NEW_TICKET], projectId)} onGo={() => host.openPage('tickets', [NEW_TICKET], projectId)}>
         <Plus className="size-4" aria-hidden /> New ticket

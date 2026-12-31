@@ -195,6 +195,16 @@ describe('once the agent has ended', () => {
     }
   })
 
+  test('while what an ended run changed is still read, the panel is told so, and no longer once it is', async () => {
+    let answer = (_: Handoff | null) => {}
+    handoff = new Promise(resolve => (answer = resolve))
+    draw()
+    const unread = () => document.querySelector('[data-work-unread]') !== null
+    expect([unread(), row()]).toEqual([true, null])
+    await act(async () => answer({ ...PUSHED, ...NOTHING }))
+    await waitFor(() => expect([unread(), row()]).toEqual([false, null]))
+  })
+
   test('as the agent ends, the row stays while its branch is read, then says what the branch holds', async () => {
     worktree = { branch: 'agent-x', checkout: { path: '/w', dirty: true } }
     let answer: (read: Handoff) => void = () => {}

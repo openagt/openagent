@@ -161,8 +161,9 @@ export function ActivityPanel({
       <ChatParts at="activity" run={run} />
       <Part name="Changes">
         <ChangesRows run={run} />
-        {/* No row says anything: the session has no work to hand off. */}
-        <p className="hidden text-xs text-muted-foreground [section:not(:has([data-work-row]))>&]:block">No changes yet.</p>
+        {/* No row says anything, and none is still to be read: the session has no work to hand off. */}
+        <p className="hidden text-xs text-muted-foreground [section:not(:has([data-work-row],[data-work-unread]))>&]:block">No changes yet.</p>
+        <p className="hidden text-xs text-muted-foreground [section:has([data-work-unread]):not(:has([data-work-row]))>&]:block">Reading what it changed…</p>
       </Part>
     </div>
   )

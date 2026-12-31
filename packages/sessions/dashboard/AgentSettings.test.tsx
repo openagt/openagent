@@ -14,8 +14,8 @@ afterEach(() => {
 })
 
 /** Settings' section on a server part that keeps what is switched. */
-function open({ refused }: { refused?: string } = {}) {
-  let naming = true
+function open({ refused, on = true }: { refused?: string; on?: boolean } = {}) {
+  let naming = on
   const callComputer = vi.fn(async (name: string, input: object): Promise<ModuleCallResult> => {
     if (name === 'setNaming' && refused !== undefined) return { ok: false, error: refused }
     if (name === 'setNaming') naming = (input as { on: boolean }).on
@@ -30,7 +30,7 @@ describe('Settings › Coding agent', () => {
   test('"Name each run" is a switch, on until turned off; switching it, or a click on its name, saves it at once', async () => {
     const { saves } = open()
     const row = () => screen.getByRole('switch', { name: 'Name each run' })
-    await waitFor(() => expect(checked(row())).toBe(true))
+    expect(checked(await screen.findByRole('switch'))).toBe(true)
     // The coding agent and the model are the Default profile's to set, in one place: no row for them here.
     expect(screen.queryAllByRole('combobox')).toEqual([])
     fireEvent.click(row())
@@ -44,10 +44,16 @@ describe('Settings › Coding agent', () => {
     ])
   })
 
+  test('turned off, it is never shown on: there is no switch until its setting is read', async () => {
+    open({ on: false })
+    expect(screen.queryByRole('switch')).toBeNull()
+    expect(checked(await screen.findByRole('switch', { name: 'Name each run' }))).toBe(false)
+  })
+
   test('a switch that could not be saved says why, and stays as it was', async () => {
     open({ refused: 'The settings could not be written.' })
     const row = () => screen.getByRole('switch', { name: 'Name each run' })
-    fireEvent.click(row())
+    fireEvent.click(await screen.findByRole('switch'))
     expect((await screen.findByRole('alert')).textContent).toBe('The settings could not be written.')
     expect([checked(row()), screen.queryByRole('status')]).toEqual([true, null])
   })

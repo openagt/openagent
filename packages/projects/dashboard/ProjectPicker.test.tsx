@@ -554,6 +554,14 @@ describe('SidebarProject', () => {
     fireEvent.change(dialog().getByRole('combobox', { name: 'Search repos' }), { target: { value: 'zzz' } })
     expect(await dialog().findByText('GitHub did not answer.')).toBeTruthy()
   })
+
+  test('a search while this computer is still looked through says that it is looking, not that no repo has that name', async () => {
+    readRepos.mockResolvedValue(reposRead([], { loading: true }))
+    renderAdd()
+    fireEvent.change(dialog().getByRole('combobox', { name: 'Search repos' }), { target: { value: 'blog' } })
+    expect(await dialog().findByText('Looking for repos on this computer…')).toBeTruthy()
+    expect(dialog().queryByText(/No repo by that name/)).toBeNull()
+  })
 })
 
 test("what one press brings up (a folder behind main) is said quietly, with the plain dot; what is wrong stays red", async () => {
