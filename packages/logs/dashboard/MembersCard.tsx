@@ -6,11 +6,12 @@ import { askAnywhere } from './sessions.js'
 import { TIMESPANS, useTimespan } from './timespan.js'
 
 // The Overview's Members card, on a computer shared by a team (Team mode) alone: who uses how much
-// (#3380). The people in Settings › Team, and nobody else (#3180), each with their share of what the
-// sessions of all of them cost, in the project shown, or everywhere: those they started in the
-// timespan picked beside the title. A bar under the name is as long as the share: the longest is
-// first and as wide as there is room, and none has a track, which read as progress towards something.
-// When a member started their last session is under the pointer. With Team mode off, no card.
+// (#3380). The people in Settings › Team, and nobody else (#3180), but for whoever never signed in and
+// has no session to show (#3379), each with their share of what the sessions of all of them cost, in
+// the project shown, or everywhere: those they started in the timespan picked beside the title. A bar
+// under the name is as long as the share: the longest is first and as wide as there is room, and none
+// has a track, which read as progress towards something. When a member started their last session is
+// under the pointer. With Team mode off, no card.
 
 /** What the pointer over a member's row says: who they are on their git host, and when they last started a session. */
 function saidOf({ login, sessions, cost, lastAt }: Member): string {

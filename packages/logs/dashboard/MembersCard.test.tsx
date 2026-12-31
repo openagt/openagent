@@ -46,7 +46,7 @@ test('each person on the team, with their share of what the sessions of all cost
   expect(suleiman.querySelector('img')!.getAttribute('src')).toBe('https://avatars.example/1')
   // Next to nothing is not said as nothing.
   expect(screen.getByRole('listitem', { name: 'jo-dev' }).textContent).toContain('<1% usage1 session')
-  // Not signed in yet: by their username, two letters for a picture; no session, no bar.
+  // No name and no picture on GitHub: by their username, two letters for a picture; no session, no bar.
   const dani = screen.getByRole('listitem', { name: 'nitedani' })
   expect(within(dani).getByText('No sessions')).toBeTruthy()
   expect(within(dani).getByText('NI')).toBeTruthy()
