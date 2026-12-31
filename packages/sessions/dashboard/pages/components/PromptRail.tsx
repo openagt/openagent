@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { ChevronDown, ChevronUp } from 'lucide-react'
 import { cn, formatAge, MENU_SURFACE_CLASS, Tooltip, TooltipContent, TooltipTrigger } from '@openagt/ui/module'
 import { formatClock } from '@openagt/ui/module/sessions'
+import { glide } from '../lib/glide.js'
 import { JUMP_OFFSET, RAIL_MIN_ITEMS, currentItem, dashTop, dashesHeight, itemAt, plainText, plainWords, scrolledTo, turnInView, type RailItem } from '../lib/prompt-rail.js'
 import { SentBy } from './ChatMessages.js'
 import { useMessageScroller } from './ui/message-scroller.js'
@@ -130,9 +131,8 @@ export function PromptRail({ items, viewport, byHand, readBack }: {
    * while the chat glides as its agent works (`scroll-smooth`, which an `auto` scroll follows).
    */
   const scrollTo = (item: RailItem, atOnce = false): void => {
-    const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
     // The row lands under the page's top bar, a little below the chat's own top room (its column's top padding, 16px).
-    scrollToMessage(item.id, { align: 'start', behavior: atOnce ? 'instant' : still ? 'auto' : 'smooth', scrollMargin: JUMP_OFFSET - 16 })
+    scrollToMessage(item.id, { align: 'start', behavior: atOnce ? 'instant' : glide(), scrollMargin: JUMP_OFFSET - 16 })
   }
   // The jump to a message whose row was not read: once it is, to it; read back again when a batch came short of it
   // (another was being read at the click). A message gone from the list is gone from the jump.

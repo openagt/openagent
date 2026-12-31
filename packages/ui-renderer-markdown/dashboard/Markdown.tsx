@@ -270,7 +270,7 @@ function isRule(line: string): boolean {
  * them; undefined for any other line, one that closes its backticks itself (code in a sentence) too.
  */
 function fenceOf(line: string): { marks: string; language: string } | undefined {
-  const fence = /^\s*(`{3,}(?!.*`)|~{3,})\s*([\w+-]*)/.exec(line)
+  const fence = /^\s*(`{3,}(?!.*`)|~{3,})\s*([\w+#-]*)/.exec(line)
   return fence ? { marks: fence[1]!, language: fence[2]!.toLowerCase() } : undefined
 }
 
@@ -846,7 +846,9 @@ function HeadingLink({ label, to }: { label: string; to: string }) {
       onClick={event => {
         event.preventDefault()
         const heading = [...(event.currentTarget.closest('[data-markdown]')?.querySelectorAll<HTMLElement>('[data-heading]') ?? [])].find(found => found.dataset.heading === to.toLowerCase())
-        heading?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+        // At once for a person whose system asks for less motion: the browser glides through a `smooth` scroll all the same.
+        const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+        heading?.scrollIntoView({ block: 'start', behavior: still ? 'auto' : 'smooth' })
       }}
       className={LINK_CLASS}
     >
