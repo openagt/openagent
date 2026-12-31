@@ -157,12 +157,13 @@ test("the person's own git settings change nothing of what is read: their diff t
   }
 })
 
-test('a name git would quote is read as it is: its status, its counts and its diff', async () => {
+test('a name git would quote, or take for a pattern, is read as it is: its status, its counts and its diff', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'file-changes-names-'))
   try {
     const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd: dir })
     git('init', '-q')
-    const names = ['café.txt', 'say "hi".txt', 'from -> to.txt']
+    // The last two: a name git would take for a pattern, and a file that pattern finds.
+    const names = ['café.txt', 'say "hi".txt', 'from -> to.txt', '[id].txt', 'i.txt']
     for (const name of names) await writeFile(join(dir, name), 'one\n')
     git('add', '-A')
     git('commit', '-qm', 'a')

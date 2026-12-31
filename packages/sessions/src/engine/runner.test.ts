@@ -50,6 +50,14 @@ test('run --detach spawns the run with its id, to write its own marker, and answ
   }
 })
 
+test('runs started within one millisecond are each a run of their own', async () => {
+  const at = new Date('2026-09-18T20:00:00.000Z')
+  const spawned: Array<{ id?: string; prompt: string }> = []
+  const start = (prompt: string) => detachRun('/repo', { prompt, now: () => at }, { spawn: async (_repo, run) => void spawned.push(run) })
+  await Promise.all(['one', 'two', 'three'].map(start))
+  assert.deepEqual(spawned.map(run => [run.id, run.prompt]), [['2026-09-18T20-00-00-000Z', 'one'], ['2026-09-18T20-00-00-001Z', 'two'], ['2026-09-18T20-00-00-002Z', 'three']])
+})
+
 test('run --detach --resume spawns the resume of a recorded run and answers its id at once; an unknown run is refused', async () => {
   const repo = await testRepo()
   try {

@@ -10,6 +10,7 @@ test('the home URL from the common remote forms: scp, ssh, https, with a credent
   assert.equal(homeUrlFromRemote('ssh://git@github.com/openagt/openagent.git'), expected)
   assert.equal(homeUrlFromRemote('https://github.com/openagt/openagent.git'), expected)
   assert.equal(homeUrlFromRemote('https://github.com/openagt/openagent'), expected)
+  assert.equal(homeUrlFromRemote('https://github.com/openagt/openagent.git/'), expected)
   assert.equal(homeUrlFromRemote('https://user@github.com/openagt/openagent.git\n'), expected)
 })
 

@@ -83,10 +83,17 @@ export function scratchFileAt(name: string, files: readonly string[], agentId: s
   return files.includes(file) ? file : undefined
 }
 
-/** One opened file's tab: a click shows it, a double click keeps a preview, the cross closes it. */
+/** One opened file's tab: a click shows it, a double click keeps a preview, the cross or a middle click closes it. */
 function Tab({ tab, shown, onShow, onKeep, onClose }: { tab: OpenTab; shown: boolean; onShow: () => void; onKeep: () => void; onClose: () => void }) {
   return (
-    <div role="tab" aria-selected={shown} className={cn('flex h-7 shrink-0 items-center rounded-md text-sm text-muted-foreground hover:bg-accent', shown && 'bg-accent text-foreground')}>
+    <div
+      role="tab"
+      aria-selected={shown}
+      // The middle button, held, scrolls the page in some browsers.
+      onMouseDown={event => event.button === 1 && event.preventDefault()}
+      onAuxClick={event => event.button === 1 && onClose()}
+      className={cn('flex h-7 shrink-0 items-center rounded-md text-sm text-muted-foreground hover:bg-accent', shown && 'bg-accent text-foreground')}
+    >
       <button type="button" title={tab.path} onClick={onShow} onDoubleClick={onKeep} className="flex h-full items-center gap-2 rounded-md pl-2 focus-ring-inset">
         <FileIcon path={tab.path} />
         {/* A preview's name is slanted; its last letter leans past the box `truncate` clips at, so a

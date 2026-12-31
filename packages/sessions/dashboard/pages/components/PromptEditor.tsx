@@ -1,5 +1,5 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react'
-import { pressed, ScrollArea, useProjectLabel, type ProjectSummary } from '@openagt/ui/module'
+import { isMobileScreen, pressed, ScrollArea, useProjectLabel, type ProjectSummary } from '@openagt/ui/module'
 import { keysUntaken } from '@openagt/ui/module/sessions'
 import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
@@ -374,6 +374,8 @@ export const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(fu
           if (view.dom.getAttribute('aria-expanded') === 'true') return false
           if (view.state.selection.$from.parent.type.name === 'codeBlock') return false
           event.preventDefault()
+          // A phone's keyboard has no Shift+Enter: its Enter starts the new line, and the button beside the text sends.
+          if (isMobileScreen() && matchMedia('(pointer: coarse)').matches) return liveEditor.current?.commands.keyboardShortcut('Shift-Enter') ?? false
           onSubmitRef.current()
           return true
         }

@@ -122,6 +122,24 @@ describe('Enter sends the prompt (#1510)', () => {
     expect(onSubmit).toHaveBeenCalledTimes(1)
   })
 
+  test('on a phone, whose keyboard has no Shift+Enter, Enter starts a new line; a touch screen as wide as a tablet still sends', async () => {
+    const screenIs = (...has: string[]) => vi.stubGlobal('matchMedia', (query: string) => ({ matches: has.includes(query), media: query, addEventListener: () => {}, removeEventListener: () => {} }))
+    try {
+      screenIs('(pointer: coarse)', '(width < 48rem)')
+      const { box, onSubmit } = await renderEditor()
+      fireEvent.keyDown(box, { key: 'Enter' })
+      expect(onSubmit).not.toHaveBeenCalled()
+      expect(box.querySelectorAll('br:not(.ProseMirror-trailingBreak)')).toHaveLength(1)
+      screenIs('(pointer: coarse)')
+      fireEvent.keyDown(box, { key: 'Enter' })
+      screenIs('(width < 48rem)')
+      fireEvent.keyDown(box, { key: 'Enter' })
+      expect(onSubmit).toHaveBeenCalledTimes(2)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   test('Cmd/Ctrl+Enter submits for later, as Claude Code\'s "queue for later"; Enter does not', async () => {
     const { box, onSubmit } = await renderEditor()
     fireEvent.keyDown(box, { key: 'Enter', metaKey: true })

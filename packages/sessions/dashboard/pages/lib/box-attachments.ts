@@ -130,6 +130,8 @@ function keepFailed(what: 'image' | 'file', err: unknown): { error: string } {
 /** Keep `file` as it is: answers the name it was kept under, or why it was not. One past the bound is refused before it goes. */
 async function keepBoxFile(file: File): Promise<{ name: string } | { error: string }> {
   if (file.size > files.maxBytes) return { error: `The file is larger than ${formatBytes(files.maxBytes)}` }
+  // A dropped folder comes as a file too, one nothing can read: sent, it would fail as if OpenAgent were not there.
+  if (!(await file.slice(0, 1).arrayBuffer().catch(() => undefined))) return { error: 'This is a folder, or a file that cannot be read' }
   if (file.size === 0) return { error: 'The file is empty' }
   try {
     const kept = await files.keep({ name: file.name, data: file })

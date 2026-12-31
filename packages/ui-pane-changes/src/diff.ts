@@ -171,12 +171,14 @@ export async function readFileDiff(
     return { path, status, patch, added: size.lines, removed: 0, truncated, binary: false, ...images }
   }
 
+  // The path as written, never a pattern: `[id].tsx` is a page's name in Next.js, and to git also every `i.tsx` and `d.tsx`.
+  const only = ['--', `:(literal)${path}`]
   // `HEAD` is missing in a repo with no commits yet; the working-tree diff is the honest answer
   // there rather than an error.
   const raw = range
-    ? await git(['diff', ...PLAIN, `--unified=${context}`, range.from, range.to, '--', path], cwd).catch(() => '')
-    : await git(['diff', ...PLAIN, `--unified=${context}`, 'HEAD', '--', path], cwd)
-        .catch(() => git(['diff', ...PLAIN, `--unified=${context}`, '--', path], cwd))
+    ? await git(['diff', ...PLAIN, `--unified=${context}`, range.from, range.to, ...only], cwd).catch(() => '')
+    : await git(['diff', ...PLAIN, `--unified=${context}`, 'HEAD', ...only], cwd)
+        .catch(() => git(['diff', ...PLAIN, `--unified=${context}`, ...only], cwd))
         .catch(() => '')
   if (!raw.trim()) return null
   const images = imageFileType(path) !== undefined ? { images: await imagesOf(cwd, path, status, range) } : {}

@@ -219,6 +219,19 @@ describe('opening files, as Claude Code on the web does', () => {
     await waitFor(() => expect(screen.getByText('Open files appear here')).toBeTruthy())
   })
 
+  test('a middle click on a tab closes it, as in a browser; another button does not', async () => {
+    render(<FilesPane projectId="p1" context={context()} />)
+    fireEvent.doubleClick(await screen.findByTitle('README.md'))
+    await waitFor(() => expect(tabs()).toEqual([['README.md', 'true', 'kept']]))
+    const middle = (type: string, button: number) => fireEvent(within(screen.getByRole('tab')).getByTitle('README.md'), new MouseEvent(type, { bubbles: true, cancelable: true, button }))
+    middle('auxclick', 2)
+    expect(tabs()).toHaveLength(1)
+    // Answers false once its default, the page's own scrolling, is prevented.
+    expect(middle('mousedown', 1)).toBe(false)
+    middle('auxclick', 1)
+    await waitFor(() => expect(screen.getByText('Open files appear here')).toBeTruthy())
+  })
+
   test('the button in the header hides the tree, and the file fills the pane', async () => {
     render(<FilesPane projectId="p1" context={context()} />)
     fireEvent.click(await screen.findByTitle('README.md'))

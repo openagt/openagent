@@ -278,6 +278,16 @@ function belowDashboard(pid: number): void {
   }
 }
 
+/** When the last run this process started was started, by its id. */
+let lastStart = 0
+
+/** The id of a run started now. An id is a time to the millisecond: of two started within the same one, the second takes the next. */
+function newRunId(now: Date): string {
+  const at = now.getTime()
+  lastStart = at <= lastStart && lastStart - at < 1000 ? lastStart + 1 : at
+  return runIdFrom(new Date(lastStart).toISOString())
+}
+
 /**
  * A person's run, answered at once: the run's process spawned detached, the id returned. How this
  * computer's host starts a run (`host.ts`): the page needs the id back now, not when the agent
@@ -289,7 +299,7 @@ export async function detachRun(
   deps: { spawn?: typeof spawnRun } = {},
 ): Promise<{ id: string }> {
   const { now = () => new Date(), ...request } = opts
-  const id = runIdFrom(now().toISOString())
+  const id = newRunId(now())
   await (deps.spawn ?? spawnRun)(repo, { ...request, id, mark: true })
   return { id }
 }

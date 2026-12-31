@@ -895,6 +895,16 @@ describe('files', () => {
     expect(onSubmit).toHaveBeenCalledWith('Look', { later: false, attachments: [keptFile('scan.heic')] })
   })
 
+  test('a dropped folder says it is one, and is not sent', async () => {
+    renderComposer({ inAgent: true })
+    // What a browser hands over for a folder: a file by its name, which fails to read.
+    const folder = new File([], 'shop')
+    const unread = { arrayBuffer: () => Promise.reject(new DOMException('gone', 'NotFoundError')) }
+    drop([Object.defineProperties(folder, { size: { value: 4096 }, slice: { value: () => unread } })])
+    expect(await screen.findByRole('group', { name: 'shop: This is a folder, or a file that cannot be read' })).toBeTruthy()
+    expect(sendFile).not.toHaveBeenCalled()
+  })
+
   describe('anywhere on the page', () => {
     const pdf = () => new File(['%PDF'], 'spec.pdf', { type: 'application/pdf' })
     const dragged = (files: File[] = []) => ({ dataTransfer: { files, types: ['Files'], dropEffect: 'none' } })
