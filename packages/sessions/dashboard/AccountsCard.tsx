@@ -275,8 +275,8 @@ const isLimited = (account: Account, now: number): boolean => account.limitedUnt
 /** Whether no session can take it until the person does something: it is signed out, or its agent refuses it. */
 const isShut = (account: Account, now: number): boolean => isSignedOut(account) || (isLimited(account, now) && account.refused !== undefined)
 
-/** The accounts a limit does not keep out, in the order runs try them. */
-const freeOnes = (accounts: Account[], now: number): Account[] => accounts.filter(each => !isLimited(each, now))
+/** The accounts a run can take now, signed in and kept out by no limit, in the order runs try them. */
+const freeOnes = (accounts: Account[], now: number): Account[] => accounts.filter(each => !isSignedOut(each) && !isLimited(each, now))
 
 /** What a code Claude did not take is told as: its page still has the right one. */
 const REFUSED_WORDS = "Claude didn't take that code. Copy it whole from its page, and paste it again."
