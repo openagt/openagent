@@ -125,6 +125,16 @@ type Group = {
 }
 
 /**
+ * How a row answers what is typed: 0 when its name, or its name after its owner's, starts with it, 1
+ * when its name has it, 2 when only its folder or its address does. A folder's path has the name of
+ * the person's home, and of the folder their projects are in: typed, it finds every row.
+ */
+const farOff = (row: Row, query: string): number => {
+  const at = row.label.toLowerCase().indexOf(query)
+  return at < 0 ? 2 : at === 0 || row.label[at - 1] === '/' ? 0 : 1
+}
+
+/**
  * The groups the menu lists for a search, as Claude Code on the web lists its repos: the picked
  * ones on top, then the projects of this computer and the repos that are no project, none of them
  * picked. With nothing typed, only the first {@link REPOS_SHOWN} repos; a search finds any of
@@ -133,7 +143,10 @@ type Group = {
 export function repoGroups(projects: readonly Row[], repos: readonly Row[], picked: readonly SessionRepo[], typed: string, away: readonly Group[] = []): Group[] {
   const query = typed.trim().toLowerCase()
   const isPicked = (row: Row) => picked.some(repo => repo.from === row.path)
-  const matching = (rows: readonly Row[], most: number) => rows.filter(row => !isPicked(row) && (!query || `${row.label}\n${row.search}`.toLowerCase().includes(query))).slice(0, most)
+  const matching = (rows: readonly Row[], most: number) => {
+    const left = rows.filter(row => !isPicked(row) && (!query || `${row.label}\n${row.search}`.toLowerCase().includes(query)))
+    return (query ? left.sort((a, b) => farOff(a, query) - farOff(b, query)) : left).slice(0, most)
+  }
   return [
     { value: 'picked', label: '', items: picked.map<Row>(repo => ({ value: `picked:${repo.from}`, label: repo.name, detail: repo.from, path: repo.from, search: repo.from })) },
     { value: 'projects', label: 'Projects', items: matching(projects, SEARCH_SHOWN) },

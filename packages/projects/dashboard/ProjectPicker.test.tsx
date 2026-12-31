@@ -268,6 +268,15 @@ describe('ProjectList, the left column of the box\'s menu', () => {
     expect(onPick).toHaveBeenLastCalledWith('alpha-1')
   })
 
+  test('a search lists what is called so first: every folder has the name of the home it is in', async () => {
+    readRepos.mockResolvedValue(reposRead(['notes', 'some-home', 'home-page'].map(name => ({ path: `/home/me/${name}`, name }))))
+    renderPicker({ projects: [] })
+    await openMenu(trigger())
+    await screen.findByRole('option', { name: /notes/ })
+    fireEvent.change(search(), { target: { value: 'home' } })
+    expect(options()).toEqual(['home-page/home/me/home-page', 'some-home/home/me/some-home', 'notes/home/me/notes'])
+  })
+
   test('with nothing typed only the first repos are listed, and the search reaches the rest', async () => {
     const many = Array.from({ length: REPOS_SHOWN + 5 }, (_, i) => ({ path: `/home/me/r${i}`, name: `r${i}` }))
     readRepos.mockResolvedValue(reposRead(many))
