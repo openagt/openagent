@@ -10,6 +10,8 @@ export const LOOK_AGAIN_MS = 60_000
 export interface SchedulersDeps {
   /** Start the scheduler of the project at `repo`: `start`, which leaves one that runs as it is. */
   start: (repo: string, settings: Settings) => Promise<unknown>
+  /** Whether the scheduler of the project at `repo` ended on its own, killed or crashed. */
+  died: (repo: string, settings: Settings) => Promise<boolean>
   /** Whether some automation is on in the project at `repo`. */
   isOn: (repo: string, settings: Settings) => Promise<boolean>
   /** Stop it: `stop`, or `stop --unless-keep-alive`. */
@@ -31,7 +33,7 @@ export interface SchedulersDeps {
  * minute of the last one being switched off there. As OpenAgent stops, and as a project is removed,
  * it stops unless a person set it to keep running (`stop --unless-keep-alive`); a project removed
  * with its files loses what the scheduler left in it then (`cleanup`). A start that fails is told,
- * and tried again at the next look. A project with no scheduler has its sessions swept at each look
+ * and tried again at the next look, as is one whose process was killed or crashed. A project with no scheduler has its sessions swept at each look
  * all the same: one whose process died would say it works for ever, and take no message.
  */
 export function schedulersLifecycle(deps: Partial<SchedulersDeps> = {}): AppLifecycle {
@@ -39,6 +41,7 @@ export function schedulersLifecycle(deps: Partial<SchedulersDeps> = {}): AppLife
   const scheduler = () => import('./index.js')
   const start = deps.start ?? (async (repo, settings) => (await scheduler()).startScheduler(repo, settings))
   const stop = deps.stop ?? (async (repo, settings, opts) => (await scheduler()).stopScheduler(repo, settings, opts))
+  const died = deps.died ?? (async (repo, settings) => (await import('./scheduler.js')).hasDied(repo, settings))
   const isOn = deps.isOn ?? (async (repo, settings) => (await scheduler()).isAutomationOn(repo, settings))
   const log = deps.log ?? (line => console.log(line))
   const sweep = deps.sweep ?? (async (repo, { plugins }) => {
@@ -88,7 +91,10 @@ export function schedulersLifecycle(deps: Partial<SchedulersDeps> = {}): AppLife
         const projects = await app.projects()
         for (const project of projects) await follow(project, app)
         const on = await whereOn(app)
-        for (const repo of on) await startIn(repo, app)
+        for (const repo of on) {
+          if (started.has(repo) && (await died(repo, app.settings))) started.delete(repo)
+          await startIn(repo, app)
+        }
         // Its last automation was switched off: nothing is left to start there, kept alive or not.
         for (const repo of [...started]) if (!on.has(repo)) await stopIn(repo, app)
         sweeping ??= sweepEach(projects.filter(({ dir }) => !on.has(dir)), app).finally(() => (sweeping = undefined))

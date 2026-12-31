@@ -20,6 +20,8 @@ export class SeenTracker<T> {
   constructor(
     private readonly keyOf: (item: T) => string,
     private readonly scopeOf: (item: T) => string,
+    /** What an item ends, by its key: a run that starts again ends its `finished`, and its next end is new. */
+    private readonly endsOf?: (item: T) => string,
   ) {}
 
   /**
@@ -33,7 +35,10 @@ export class SeenTracker<T> {
    */
   observe(items: readonly T[], whole: Iterable<string>): T[] {
     const fresh = items.filter(item => this.warmedUp.has(this.scopeOf(item)) && !this.seen.has(this.keyOf(item)))
-    for (const item of items) this.seen.add(this.keyOf(item))
+    for (const item of items) {
+      this.seen.add(this.keyOf(item))
+      if (this.endsOf) this.seen.delete(this.endsOf(item))
+    }
     for (const project of whole) this.warmedUp.add(project)
     return fresh
   }

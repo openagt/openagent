@@ -32,6 +32,7 @@ function scheduling(on: string[], deps: Partial<SchedulersDeps> = {}) {
     start: async repo => void calls.push(`start ${repo}`),
     stop: async (repo, _settings, opts) => void calls.push(`stop ${repo}${opts.unlessKeepAlive ? ' unless kept alive' : ''}`),
     isOn: async repo => app.on.includes(repo),
+    died: async () => false,
     follow: async () => [],
     sweep: async () => {},
     log: line => void logged.push(line),
@@ -73,6 +74,18 @@ test('the scheduler runs in each project an automation is on in for as long as O
   app.on = ['/d']
   await sleep(60)
   assert.equal(calls.length, 6)
+})
+
+test('a scheduler whose process was killed is started again within a look, and one that runs is left alone', async () => {
+  const dead = new Set<string>()
+  const { app, context, lifecycle, calls } = scheduling(['/a', '/b'], { died: async repo => dead.delete(repo) })
+  await lifecycle.started!(context)
+  assert.deepEqual(calls, ['start /a', 'start /b'])
+  dead.add('/b')
+  await eventually(() => calls.length > 2)
+  await sleep(60)
+  app.stop.abort()
+  assert.deepEqual(calls.slice(2), ['start /b'])
 })
 
 test('a project added has its scheduler started where an automation is on, once; a removed one stops it unless kept alive; only a scheduler this OpenAgent started is stopped', async () => {

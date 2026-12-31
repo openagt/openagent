@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process'
-import { closeSync, mkdirSync, openSync } from 'node:fs'
+import { closeSync, existsSync, mkdirSync, openSync } from 'node:fs'
 import { hostname } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -9,10 +9,10 @@ import { callerEnv, guestOf, ownersOf, readTeam, teammateOf, teamPath, withRoleN
 import { originUrl, remoteHostOf, nodeGitRunner, type GitRunner } from '@openagt/git'
 import { sessionsHome } from '@openagt/local-data'
 import { settingsAs, type PackagePlugins, type Settings } from '@openagt/plugins'
-import { AGENTS, CHECK_TIMEOUT_MS, GLANCE_MS, NOW_CHECK_TIMEOUT_MS, SCHEDULER_LOG, TICK_MS, type AgentName } from './names.js'
+import { AGENTS, CHECK_TIMEOUT_MS, GLANCE_MS, NOW_CHECK_TIMEOUT_MS, SCHEDULER_LOG, TICK_MS, isTime, type AgentName } from './names.js'
 import { inFlight, lastRuns, lastStart, type LastRun } from './records.js'
 import { readSchedule, type Schedule, type ScheduledCommand, type Unlisted } from './schedule.js'
-import { isSwitchedOn, listed, namesGivenUp, readState, stateDir, updateState, withoutListed, withoutName, withoutPid, type ListedCommand, type State, type TickRecord } from './state.js'
+import { isSwitchedOn, listed, namesGivenUp, readState, stateDir, updateState, withoutListed, withoutName, withoutPid, withStarts, type KeptState, type ListedCommand, type State, type TickRecord } from './state.js'
 import { atStartOf, startRef } from './start-point.js'
 import { automationRoom } from './automation-room.js'
 import type { Handed } from './handed.js'
@@ -111,7 +111,7 @@ async function startsOnOf(repo: string, plugins: PackagePlugins, agent: AgentNam
 }
 
 /** A tick's hands on the real project: its records, its checks, which may run `checkMs` each, the coding agent, and a run of `agent-runner` per start. */
-function projectDeps(repo: string, state: State, schedule: Schedule, checkMs: number, wiring: Wiring): TickDeps {
+function projectDeps(repo: string, state: KeptState, schedule: Schedule, checkMs: number, wiring: Wiring): TickDeps {
   const { plugins, settings } = wiring
   const git = wiring.git ?? nodeGitRunner()
   const log = wiring.log ?? (() => {})
@@ -126,7 +126,7 @@ function projectDeps(repo: string, state: State, schedule: Schedule, checkMs: nu
     atStart: atStartOf(repo, fetchingAsRunsAccount(repo, plugins, git)),
     check: (shell, lastRun, switchedOn) => checkAsRuns(plugins, schedule)(repo, shell, checkMs, lastRun, switchedOn),
     stillOn: async command => isSwitchedOn(await readState(repo, settings), command),
-    lastStart: command => lastStart(repo, command, schedule, host),
+    lastStart: async command => [await lastStart(repo, command, schedule, host), state.starts?.[command]].filter(isTime).sort().at(-1),
     inFlight: command => inFlight(repo, command, schedule, host),
     findRun: async id => findRun(await runHome(repo, id), id).catch(() => undefined),
     busy: async id => (await lockHolder(await runHome(repo, id), id, isPidAlive)) !== undefined,
@@ -181,7 +181,7 @@ export async function tickProject(repo: string, wiring: Wiring): Promise<TickRec
     // An automation kept on this machine that went so is given up here: off the record, the next tick would not know it had been listed.
     const there = new Set((await readSchedule(repo, plugins)).commands.map(c => c.name))
     const gone = decided.schedule.filter(c => !there.has(c.command))
-    const written = await updateState(repo, settings, s => gone.reduce<State>((state, c) => withoutListed(c.onThisMachine ? withoutName(state, c.command) : state, c.command), { ...s, lastTick: decided }), wiring.git)
+    const written = await updateState(repo, settings, s => gone.reduce<State>((state, c) => withoutListed(c.onThisMachine ? withoutName(state, c.command) : state, c.command), { ...withStarts(s, decided), lastTick: decided }), wiring.git)
     // What is answered and logged is the record as written.
     record = written.lastTick ?? decided
   }
@@ -208,6 +208,12 @@ async function glanceProject(repo: string, due: (command: ScheduledCommand) => b
   if (!schedule.commands.some(command => command.checkEvery)) return
   const decided = await glance(projectDeps(repo, state, schedule, CHECK_TIMEOUT_MS, wiring), due)
   for (const decision of decided) if (decision.run !== undefined) wiring.log?.(`[scheduler] between ticks: ${decision.command}: ${decision.outcome}`)
+}
+
+/** Whether the project's scheduler is on and its process ended on its own, killed or crashed: a stop takes its pid off the state. */
+export async function hasDied(repo: string, settings: Settings | undefined): Promise<boolean> {
+  const state = await readState(repo, settings)
+  return state.on && state.pid !== undefined && !isPidAlive(state.pid)
 }
 
 /** The state on, and whether another process of the scheduler ticks already. */
@@ -262,6 +268,8 @@ async function loop(repo: string, handed: Handed, everyMs: number, log: (line: s
     inflight = inflight
       .then(() => {
         queued = false
+        // The project's folder is gone, moved or deleted: nothing is left to tick for, and with its state gone no `stop` finds this process.
+        if (!existsSync(repo)) return void process.kill(process.pid, 'SIGTERM')
         return stopped ? undefined : tickProject(repo, { ...handed, log, stopped: () => stopped })
       })
       .catch(err => log(`[scheduler] tick failed: ${err instanceof Error ? err.message : String(err)}`))
