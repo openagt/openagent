@@ -53,7 +53,7 @@ export function TicketDetailPage({
           ) : !ticket || !read ? (
             // Deleted by hand, or a stale/hand-typed link: a closed ticket still reads, as closed.
             <TicketPageNote>This ticket does not exist.</TicketPageNote>
-          ) : editing && !ticket.closed ? (
+          ) : editing ? (
             <>
               <h1 className="mb-6 text-2xl font-semibold tracking-tight max-md:text-xl">Edit ticket</h1>
               <TicketEditor

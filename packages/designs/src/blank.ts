@@ -1,5 +1,6 @@
 import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
+import { deletedIn } from './boards.js'
 import { noteByHand } from './byhand.js'
 import { BOARD_GAP, boardsOn, boundsOf, DESIGN_FILE, DESIGNS_DIR, DesignError, designJson, pagesIn, type Board, type Design } from './design.js'
 import { FIRST_BOARDS, type FirstBoard } from './sizes.js'
@@ -35,7 +36,8 @@ export async function addBlankBoard(data: string, folder: string, kind: FirstBoa
   const page = on === undefined ? undefined : pagesIn(design).find(each => each.id === on)
   if (on !== undefined && !page) throw new DesignError('No such page.')
   const size = FIRST_BOARDS[kind]
-  const taken = new Set(design.boards.map(each => each.file))
+  // A deleted board may come back, under its own name.
+  const taken = new Set([...design.boards.map(each => each.file), ...Object.keys(await deletedIn(data, folder))])
   let file = `${kind}.html`
   for (let n = 2; taken.has(file); n++) file = `${kind}-${n}.html`
   // Right of the boards of its page.

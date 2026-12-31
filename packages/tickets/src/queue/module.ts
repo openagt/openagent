@@ -86,8 +86,8 @@ export interface EntryLabel {
   url?: string
 }
 
-/** `[text](target)` at the very start of an entry: where a caller that queues a link writes it. */
-const LEADING_LINK = /^\s*\[([^\]]+)\]\(([^)\s]+)\)/
+/** `[text](target)` at the very start of an entry: where a caller that queues a link writes it. Its text may hold brackets (`[Bug] Crash`). */
+const LEADING_LINK = /^\s*\[((?:[^[\]]|\[[^[\]]*\])+)\]\(([^)\s]+)\)/
 
 /**
  * What one entry should read as. Only a link at the START of the entry is its title: that is

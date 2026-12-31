@@ -1,11 +1,15 @@
 import { afterEach, describe, expect, test } from 'vitest'
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { openMenu } from '../../ui/dashboard/test-utils.js'
+import type { ModuleCallResult } from '@openagt/ui/module'
 import { fakeHost, renderWithHost } from './test-host.js'
 import { NewTicketPage } from './NewTicketPage.js'
 import { TicketDetailPage } from './TicketDetailPage.js'
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  localStorage.clear()
+})
 
 const now = new Date()
 const TODAY = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
@@ -33,6 +37,28 @@ describe('a ticket written by hand', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(host.backToPage).toHaveBeenCalledWith('tickets')
     expect(host.openPage).not.toHaveBeenCalled()
+  })
+
+  test('a new ticket half written is there again after its page was left or loaded anew, until it is created or put away with Cancel', async () => {
+    const host = fakeHost({ p1: { list: [] } })
+    host.act.mockImplementation(async () => ({ ok: true, output: { ok: true } }))
+    const again = () => {
+      cleanup()
+      renderWithHost(<NewTicketPage projectId="p1" />, host)
+      return ['Title', 'Topics', 'Text'].map(label => (screen.getByLabelText(label) as HTMLInputElement).value)
+    }
+    again()
+    type('Title', 'Dark mode')
+    type('Topics', 'ui, ux')
+    type('Text', 'A toggle in the header.')
+    expect(again()).toEqual(['Dark mode', 'ui, ux', 'A toggle in the header.'])
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(again()).toEqual(['', '', ''])
+    type('Title', 'Light mode')
+    expect(again()).toEqual(['Light mode', '', ''])
+    fireEvent.click(screen.getByRole('button', { name: 'Create ticket' }))
+    await waitFor(() => expect(host.adjustPage).toHaveBeenCalled())
+    expect(again()).toEqual(['', '', ''])
   })
 
   test('no title, or a priority outside 0–10, is not saved: Create ticket says why where it is, and takes the keyboard there', async () => {
@@ -173,5 +199,54 @@ describe('a ticket written by hand', () => {
     )
     // Saved, the page shows the ticket again.
     expect(await screen.findByRole('tab', { name: 'Ticket' })).toBeTruthy()
+  })
+
+  /** A ticket's form open on `Priority: 3`, `# Rate limit`, "Too many calls."; `shows` what its file says from then on. */
+  async function openForm() {
+    const slug = '2026-07-20_rate-limit.md'
+    const ticket = { file: slug, title: 'Rate limit', summary: '', date: '2026-07-20', planned: false, priority: '3', content: 'Priority: 3\n\n# Rate limit\n\nToo many calls.\n' }
+    const host = fakeHost({ p1: { [`show ${slug}`]: { ticket } } })
+    host.act.mockImplementation(async () => ({ ok: true, output: { ok: true } }))
+    renderWithHost(<TicketDetailPage projectId="p1" slug={slug} />, host)
+    await openMenu(await screen.findByRole('button', { name: 'More' }))
+    fireEvent.click(await screen.findByText('Edit ticket'))
+    const shows = (change: Partial<typeof ticket & { closed: { on: string } }>) => host.call.mockImplementation(async () => ({ ok: true, output: { ticket: { ...ticket, ...change } } }))
+    /** The page reads the ticket again, as it does by itself every few seconds. */
+    const readAgain = async () => {
+      const reads = host.call.mock.calls.length
+      act(() => void document.dispatchEvent(new Event('visibilitychange')))
+      await waitFor(() => expect(host.call.mock.calls.length).toBeGreaterThan(reads))
+      await act(() => new Promise(resolve => setTimeout(resolve, 20)))
+    }
+    return { host, slug, shows, readAgain }
+  }
+
+  test('while OpenAgent does not answer, the form stays, with what is typed', async () => {
+    const { host, readAgain } = await openForm()
+    type('Text', 'Ten lines typed so far.')
+    host.call.mockImplementation(async (): Promise<ModuleCallResult> => {
+      throw Object.assign(new Error('Can’t reach OpenAgent'), { name: 'Unreachable' })
+    })
+    await readAgain()
+    expect((screen.getByLabelText('Text') as HTMLTextAreaElement).value).toBe('Ten lines typed so far.')
+  })
+
+  test('a save changes what was changed in the form alone: what an agent wrote in the ticket meanwhile stays', async () => {
+    const { host, slug, shows } = await openForm()
+    type('Priority', '8')
+    shows({ content: 'Priority: 3\nTopics: [api]\nPR: [#7](https://example.com/pull/7)\n\n# Rate limit\n\nToo many calls: 40 a second.\n' })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(host.act).toHaveBeenCalledWith('p1', ['put', slug], 'tickets', 'Priority: 8\nTopics: [api]\nPR: [#7](https://example.com/pull/7)\n\n# Rate limit\n\nToo many calls: 40 a second.\n'))
+  })
+
+  test('a ticket closed while its form is open is not opened again by a save: the form says so, and keeps what is typed', async () => {
+    const { host, shows, readAgain } = await openForm()
+    type('Text', 'Ten lines typed so far.')
+    shows({ closed: { on: '2026-07-21' } })
+    await readAgain()
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('Not saved: the ticket was closed or deleted meanwhile.')).toBeTruthy()
+    expect(host.act).not.toHaveBeenCalled()
+    expect((screen.getByLabelText('Text') as HTMLTextAreaElement).value).toBe('Ten lines typed so far.')
   })
 })

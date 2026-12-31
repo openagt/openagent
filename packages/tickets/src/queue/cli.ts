@@ -45,7 +45,7 @@ const list: Command<[CliIo, GitRunner]> = async (args, io, git) => {
 const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
   async add(args, io, git) {
     const { positionals, values } = parseCommandArgs(args, { priority: { type: 'string' } }, 1)
-    const entry = positionals[0]!.trim()
+    const entry = entryArg(positionals[0]!)
     if (!entry) throw new UsageError('the entry is empty')
     const priority = values.priority === undefined ? undefined : priorityArg(values.priority)
     await commandWrite(io.cwd, async dir => {
@@ -57,7 +57,7 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
 
   async done(args, io, git) {
     const { positionals } = parseCommandArgs(args, {}, 1)
-    const entry = positionals[0]!.trim()
+    const entry = entryArg(positionals[0]!)
     const found = await commandWrite(io.cwd, async dir => {
       const md = await queueIn(dir)
       if (!parseQueueEntries(md).includes(entry)) return false
@@ -68,6 +68,9 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
     return { ok: true, entry }
   },
 }
+
+/** An entry as the queue keeps it, on one line: the words after a line's end would be in the file and in no entry. */
+const entryArg = (text: string): string => text.trim().replace(/\s*\n\s*/g, ' ')
 
 /** The queue file in the project's data; an absent one reads as an empty queue. */
 async function queueIn(dir: string): Promise<string> {

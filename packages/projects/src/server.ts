@@ -27,7 +27,10 @@ export const WAIT_MS = 15_000
 /** What a call that waits on a clone answers before it is done: ask again. */
 export type Waiting = { waiting: true }
 
-/** The answers on their way, by what they answer: a second ask joins the first. Kept until a call took the answer. */
+/** How long an answer nobody took is kept: a page asks again at once, a closed one never. */
+const KEPT_MS = 10_000
+
+/** The answers on their way, by what they answer: a second ask joins the first. Kept until a call took the answer, {@link KEPT_MS} at most. */
 const onTheirWay = new Map<string, Promise<unknown>>()
 
 /**
@@ -37,7 +40,13 @@ const onTheirWay = new Map<string, Promise<unknown>>()
  */
 async function answerOf<T>(key: string, start: () => Promise<T>, waitMs: number): Promise<T | Waiting> {
   let work = onTheirWay.get(key) as Promise<T> | undefined
-  if (!work) onTheirWay.set(key, (work = start()))
+  if (!work) {
+    const started = (work = start())
+    onTheirWay.set(key, started)
+    const forget = (): void => void (onTheirWay.get(key) === started && onTheirWay.delete(key))
+    // A later ask starts anew, and is not given what a page closed meanwhile never took, nor a failure again.
+    started.then(() => setTimeout(forget, KEPT_MS).unref(), forget)
+  }
   let timer: NodeJS.Timeout | undefined
   const waited = new Promise<Waiting>(resolve => (timer = setTimeout(() => resolve({ waiting: true }), waitMs)))
   const answer = await Promise.race([work.then(value => ({ value })), waited]).finally(() => clearTimeout(timer))
