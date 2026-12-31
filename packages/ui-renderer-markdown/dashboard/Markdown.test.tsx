@@ -176,6 +176,28 @@ describe('Markdown links (#948)', () => {
     expect(opened).toEqual(['src/app.ts'])
   })
 
+  test('an address between angle brackets, as one with a space in it is written, is the address without them', () => {
+    const opened: string[] = []
+    const { container } = render(
+      <FileLinks.Provider value={path => () => opened.push(path)}>
+        <Markdown
+          text={'See [the notes](<docs/my notes.md>), [line 12](<my app.ts:12> "There"), [the site](<https://a.test/x (1)>) and ![the chart](<my chart.png>).'}
+          images={{ 'my chart.png': '/_images/ccc.png' }}
+        />
+      </FileLinks.Provider>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'the notes' }))
+    fireEvent.click(screen.getByRole('button', { name: 'line 12' }))
+    expect(opened).toEqual(['docs/my notes.md', 'my app.ts'])
+    expect(screen.getByRole('link', { name: 'the site' }).getAttribute('href')).toBe('https://a.test/x (1)')
+    const picture = container.querySelector('img[data-kept-image]')!
+    expect([picture.getAttribute('src'), picture.getAttribute('alt')]).toEqual(['/_images/ccc.png', 'the chart'])
+    expect(container.textContent).toBe('See the notes, line 12, the site and .')
+    cleanup()
+    render(<Markdown text={'[click](<javascript:alert(1)>)'} />)
+    expect(screen.queryByRole('link')).toBeNull()
+  })
+
   test('a javascript: target stays plain text', () => {
     render(<Markdown text={'[click](javascript:alert(1))'} />)
     expect(screen.queryByRole('link')).toBeNull()

@@ -7,6 +7,7 @@ import { RPC_HANDLERS, callRpc } from '../dashboard-rpc/index.js'
 import { followChanges } from '../dashboard-rpc/changes.js'
 import { callModule } from '../dashboard-rpc/module-calls.js'
 import { errorMessage } from '../error-message.js'
+import { CALL_HEADER } from '../build-header.js'
 import { BATCH_MOST, RPC_BATCH, batchLine } from '../rpc-batch.js'
 import { sendBody, takesGzip } from './compress.js'
 import { constants as zlib, createGzip } from 'node:zlib'
@@ -155,6 +156,22 @@ async function answer(ctx: DashboardContext, name: string, args: unknown[]): Pro
   }
 }
 
+/** How long a change's answer is kept for the page that asks again: past the time a page does so (`CHANGE_BACK_MS`). */
+const ANSWER_KEPT_MS = 2 * 60_000
+
+/** The answers of the changes made of late, on their way ones too, by the call and the name its page gave it ({@link CALL_HEADER}). */
+const changed = new Map<string, ReturnType<typeof answer>>()
+
+/** What `change` answers, made once under `key`: asked again, because its answer never reached the page, it is not made again. */
+function once(key: string, change: () => ReturnType<typeof answer>): ReturnType<typeof answer> {
+  const made = changed.get(key)
+  if (made) return made
+  const making = change()
+  changed.set(key, making)
+  void making.then(() => setTimeout(() => changed.delete(key), ANSWER_KEPT_MS).unref())
+  return making
+}
+
 /**
  * Answer the calls a page asked together (`rpc-batch.ts`), sent `[[name, args], ...]`: all asked at
  * once, each answered on a line of its own the moment it is ready, with the time it took here,
@@ -255,7 +272,8 @@ export function makeRpcMount(context: DashboardContext): (req: IncomingMessage, 
         await sendJson(req, res, 400, { error: 'the request body must be a JSON array of arguments' })
         return true
       }
-      const { status, body } = await answer(context, name, args)
+      const change = req.headers[CALL_HEADER]
+      const { status, body } = await (typeof change === 'string' ? once(`${name} ${change}`, () => answer(context, name, args)) : answer(context, name, args))
       await sendJson(req, res, status, body)
     } catch (err) {
       // An RPC that throws is a failed call, not a dead daemon: answer it and stay up. Without

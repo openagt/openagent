@@ -680,6 +680,11 @@ test('comment --attach: each picture is sent to GitHub, then shown where the tex
       assert.match(bodyOf(asked.at(-1)!)!, /Here\.\n\n!\[menu\]\(https:\/\/github\.com\/user-attachments\/assets\/menu\.png-id\)/)
     }
 
+    // A folder may have a `#` in its name: the alt text comes after the picture's extension.
+    await mkdir(join(dir, 'c#'))
+    await writeFile(join(dir, 'c#', 'shot.png'), 'x')
+    assert.equal((await run(dir, ['comment', '7', '--body', 'Here.', '--attach', `${join(dir, 'c#', 'shot.png')}#Nr. #1`], { gh, env: {} })).code, 0)
+    assert.match(bodyOf(asked.at(-1)!)!, /Here\.\n\n!\[Nr\. #1\]\(https:\/\/github\.com\/user-attachments\/assets\/shot\.png-id\)/)
     // The text names the file alone, --attach where it is (#3329). By path first, when two have the name.
     await mkdir(join(dir, 'before'))
     await writeFile(join(dir, 'before', 'menu.png'), 'x')

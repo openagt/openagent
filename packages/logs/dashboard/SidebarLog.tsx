@@ -214,7 +214,7 @@ export function SidebarLog() {
               <Fragment key={group.label ?? ''}>
                 {group.label !== undefined && (
                   <SidebarMenuItem role="presentation" className="flex h-6 items-center gap-2 px-2 text-xs text-faint-foreground not-first:mt-1.5 after:h-px after:flex-1 after:bg-border">
-                    <span className="min-w-0 truncate">{group.label}</span>
+                    <span title={group.label} className="min-w-0 truncate">{group.label}</span>
                   </SidebarMenuItem>
                 )}
                 {group.rows.map(row => (

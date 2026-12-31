@@ -152,9 +152,11 @@ const NO_OPTIONAL_LOCKS = { GIT_OPTIONAL_LOCKS: '0' } as const
  * The settings a person can change in their own git that would change what OpenAgent reads, back at
  * what it reads by. With `status.showUntrackedFiles=no`, a checkout whose only work is new files read
  * as clean, and a clean copy is one OpenAgent removes. With `core.quotePath`, on by default, git
- * writes `café.txt` as `"caf\\303\\251.txt"`, which names no file.
+ * writes `café.txt` as `"caf\\303\\251.txt"`, which names no file. With `push.default=nothing`, git
+ * does not say where a branch is pushed to, and one pushed to a fork read as never pushed. With
+ * `clone.defaultRemoteName`, a clone has no `origin`, the name OpenAgent asks for.
  */
-const SAME_FOR_ALL = ['-c', 'status.showUntrackedFiles=normal', '-c', 'core.quotePath=false'] as const
+const SAME_FOR_ALL = ['-c', 'status.showUntrackedFiles=normal', '-c', 'core.quotePath=false', '-c', 'push.default=simple', '-c', 'clone.defaultRemoteName=origin'] as const
 
 function gitWith(env: Record<string, string> | undefined): GitRunner {
   return async (args, cwd) => {

@@ -60,7 +60,7 @@ export async function cleanupRuns(repo: string, deps: CleanupDeps = {}): Promise
     for (const name of await names(runs)) {
       const path = `${runsPath}/${name}`
       if (tracked.has(path)) kept.push({ path, reason: 'git tracks it' })
-      else if ((name.endsWith('.lock') || name.endsWith('.stderr')) && (await kindOf(join(runs, name))) === 'file') await rm(join(runs, name), { force: true })
+      else if ((name.endsWith('.lock') || name.endsWith('.stderr') || name.endsWith('.line')) && (await kindOf(join(runs, name))) === 'file') await rm(join(runs, name), { force: true })
       else kept.push({ path, reason: NOT_OURS })
     }
     // rmdir, never a recursive remove: whatever is left in it keeps it.

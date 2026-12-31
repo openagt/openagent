@@ -94,7 +94,7 @@ export function SignInSteps({
           <Loader2 className="size-3.5 animate-spin" aria-hidden />
           {retrying ? 'GitHub’s answer didn’t come through. Trying again…' : 'Waiting for GitHub. This goes on by itself once you approve.'}
         </p>
-        <Button variant="ghost" size="sm" onClick={() => (cancel(), onCancel?.())}>
+        <Button variant="secondary" size="sm" onClick={() => (cancel(), onCancel?.())}>
           Cancel
         </Button>
       </div>

@@ -118,7 +118,7 @@ function Adding({ onClose }: { onClose: (added?: string) => void }) {
       <div className="space-y-3">
         <Install accounts={p} error={installError} onError={setInstallError} onChanged={reload} />
         <div className={cn('flex justify-end', DIALOG_PRESSES_CLASS)}>
-          <Button variant="ghost" onClick={() => onClose()}>
+          <Button variant="secondary" onClick={() => onClose()}>
             Cancel
           </Button>
         </div>
@@ -167,7 +167,7 @@ function Adding({ onClose }: { onClose: (added?: string) => void }) {
       )}
       {/* The presses at the right, the primary last, as every dialog has them. */}
       <div className={cn('flex items-center justify-end gap-2', DIALOG_PRESSES_CLASS)}>
-        <Button variant="ghost" onClick={() => onClose()}>
+        <Button variant="secondary" onClick={() => onClose()}>
           Cancel
         </Button>
         {(ended || error !== undefined) && (

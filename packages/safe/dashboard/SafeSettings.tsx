@@ -166,10 +166,10 @@ function VmRow({ vm, reload }: { vm: VmRead | null; reload: () => Promise<void> 
               <Button size="sm" variant="secondary" disabled={doing !== undefined} onClick={() => void press(() => (on ? server(host).stop({}) : server(host).start({})))}>
                 {on ? 'Stop' : 'Start'}
               </Button>
-              <Button size="sm" variant="ghost" disabled={doing !== undefined} onClick={() => setDialog('resize')}>
+              <Button size="sm" variant="secondary" disabled={doing !== undefined} onClick={() => setDialog('resize')}>
                 Resize
               </Button>
-              <Button size="sm" variant="ghost" className="text-danger" disabled={doing !== undefined} onClick={() => setDialog('delete')}>
+              <Button size="sm" variant="secondary" className="text-danger" disabled={doing !== undefined} onClick={() => setDialog('delete')}>
                 Delete
               </Button>
             </div>
@@ -230,7 +230,7 @@ function Warnings({ read, looking, look, reload }: { read: WarningsRead | null; 
       bare
       title="Warnings"
       action={
-        <Button size="sm" variant="ghost" loading={looking} onClick={() => void look()}>
+        <Button size="sm" variant="secondary" loading={looking} onClick={() => void look()}>
           {!looking && <RefreshCw className="size-3.5" aria-hidden />}
           Check again
         </Button>

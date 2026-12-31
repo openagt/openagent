@@ -100,7 +100,7 @@ test('a card at ⅓ is a third wide, also alone in its row; Responsive fills wha
     await page.getByRole('button', { name: 'Add cards' }).waitFor()
     await card(page, COMPUTER).hover()
     await card(page, COMPUTER).locator('[data-customize]').click()
-    const widths = page.getByRole('group', { name: 'Width of This computer' })
+    const widths = page.getByRole('group', { name: 'Width of Computer' })
     /** Pick a width: how wide the card then stands in its column, and whether the next card is beside it. */
     const pick = async (name: string) => {
       await widths.getByRole('button', { name, exact: true }).click()
@@ -115,7 +115,7 @@ test('a card at ⅓ is a third wide, also alone in its row; Responsive fills wha
     assert.deepEqual(await pick('½'), { share: 48, beside: false })
     assert.deepEqual(await pick('Responsive'), { share: 31, beside: true })
     // Above a full-width card it is alone in its row.
-    for (const _ of [1, 2]) await page.getByRole('button', { name: 'Move This computer: arrow keys' }).press('ArrowUp')
+    for (const _ of [1, 2]) await page.getByRole('button', { name: 'Move Computer: arrow keys' }).press('ArrowUp')
     await page.waitForFunction(`[...document.querySelectorAll('[data-card]')].findIndex(card => card.dataset.card === '${COMPUTER}') === 3`)
     assert.deepEqual(await pick('⅓'), { share: 31, beside: false })
     assert.deepEqual(await pick('Responsive'), { share: 100, beside: false })

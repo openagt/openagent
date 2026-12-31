@@ -600,7 +600,7 @@ export function AddProjectDialog({
                   <Input id="new-project-name" ref={inputRef} value={name} onChange={event => setName(event.target.value)} placeholder="my-app" spellCheck={false} autoCapitalize="none" autoCorrect="off" disabled={making.busy} />
                   {making.error && <p role="alert" className="text-sm text-danger"><Linked text={making.error} /></p>}
                   <div className="flex justify-end gap-2">
-                    <Button type="button" variant="ghost" onClick={back}>
+                    <Button type="button" variant="secondary" onClick={back}>
                       Back
                     </Button>
                     <Button type="submit" disabled={making.busy || !name.trim()}>

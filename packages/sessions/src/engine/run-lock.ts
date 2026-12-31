@@ -37,6 +37,11 @@ export function runStderrPath(repo: string, id: string): string {
   return join(repo, RUNNER_DIR, RUNS_DIR, `${id}.stderr`)
 }
 
+/** Where a command line too long for the run's process to be started with is, until the process reads it (`handedLine`). */
+export function runLinePath(repo: string, id: string): string {
+  return join(repo, RUNNER_DIR, RUNS_DIR, `${id}.line`)
+}
+
 async function readHolder(repo: string, id: string): Promise<number | undefined> {
   const raw = await readFile(runLockPath(repo, id), 'utf8').catch(() => undefined)
   const pid = Number(raw?.trim())

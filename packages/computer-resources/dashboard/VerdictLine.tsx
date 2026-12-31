@@ -1,5 +1,4 @@
 import { CircleCheck, Info, TriangleAlert } from 'lucide-react'
-import type { ReactNode } from 'react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@openagt/ui/module'
 import type { Verdict } from './calls.js'
 
@@ -28,8 +27,8 @@ function More({ children }: { children: string }) {
   )
 }
 
-/** Whether this computer is powerful enough for its agents, in one line (Rom's words, #3340), with what it is judged by; at its end, `action`. */
-export function VerdictLine({ verdict, action }: { verdict: Verdict; action?: ReactNode }) {
+/** Whether this computer is powerful enough for its agents, in one line (Rom's words, #3340), with what it is judged by. */
+export function VerdictLine({ verdict }: { verdict: Verdict }) {
   const Icon = verdict.enough === undefined ? Info : verdict.enough ? CircleCheck : TriangleAlert
   const tone = verdict.enough === undefined ? 'text-faint-foreground' : verdict.enough ? 'text-success' : 'text-warning'
   return (
@@ -53,7 +52,6 @@ export function VerdictLine({ verdict, action }: { verdict: Verdict; action?: Re
           </>
         )}
       </div>
-      {action !== undefined && <div className="-my-1 flex shrink-0 items-center">{action}</div>}
     </div>
   )
 }
