@@ -36,7 +36,7 @@ export function SchedulerCard({ projects }: UiCardProps) {
     <a
       href={host.pageHref('automations')}
       onClick={inPlace(open)}
-      className="focus-ring rounded-sm text-primary hover:underline"
+      className="focus-ring rounded-sm text-primary underline underline-offset-2"
     >
       {words}
     </a>
