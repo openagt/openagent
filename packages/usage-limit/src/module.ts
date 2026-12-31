@@ -9,6 +9,6 @@ import { usageLimit } from './limit.js'
  */
 export default defineModule<ScheduledAgentsPlugin>({
   name: 'usage-limit',
-  plugin: { scope: 'computer', label: 'Usage limit', about: 'Beta. Automations stop early on each account’s week, so usage is left for the sessions you start. You set how early.' },
+  plugin: { scope: 'computer', label: 'Usage limit', about: 'Beta. Keeps part of each account’s weekly usage for the sessions you start, by limiting automations.' },
   'scheduled-agents': { automationLimit: usageLimit },
 })

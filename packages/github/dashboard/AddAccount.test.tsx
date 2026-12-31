@@ -60,7 +60,7 @@ describe('the dialog that adds a GitHub account', () => {
     accounts = read({ loggingIn: CODE })
     expect(await within(dialog).findByText('ABCD-1234')).toBeTruthy()
     expect(within(dialog).getByRole('button', { name: 'Copy the code' })).toBeTruthy()
-    expect(within(dialog).getByText('Sign in there as the account OpenAgent should use. Your own logins stay as they are.')).toBeTruthy()
+    expect(within(dialog).getByText('Sign in there with the account your agents should use. Your own GitHub login on this computer stays as it is.')).toBeTruthy()
     expect(onClose).not.toHaveBeenCalled()
     // The person signed in at GitHub: gh now lists one account more.
     accounts = read({ accounts: [{ login: 'octo', runs: true, ok: true, avatar: '' }, { login: 'octo-agent', runs: false, ok: true, avatar: '' }] })
@@ -75,7 +75,7 @@ describe('the dialog that adds a GitHub account', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Add a GitHub account' })
     const link = await within(dialog).findByRole('link', { name: 'github.com/login/device' })
     await waitFor(() => expect(document.activeElement).toBe(link))
-    expect(within(dialog).getAllByRole('status').map(line => line.textContent)).toEqual(['Open github.com/login/device and enter this code:ABCD-1234', 'Waiting for you at GitHub…'])
+    expect(within(dialog).getAllByRole('status').map(line => line.textContent)).toEqual(['Open github.com/login/device and enter this code:ABCD-1234', 'Waiting for you to sign in on GitHub…'])
   })
 
   test('a login GitHub no longer took, added again, is the account it added', async () => {
@@ -126,7 +126,7 @@ describe('the dialog that adds a GitHub account', () => {
     accounts = read({ installed: false, accounts: [] })
     draw(<AddAccountDialog open onClose={vi.fn()} />)
     const dialog = await screen.findByRole('dialog')
-    expect(await within(dialog).findByText('gh, the tool for GitHub, is not installed.')).toBeTruthy()
+    expect(await within(dialog).findByText("gh, GitHub's command-line tool, is not installed.")).toBeTruthy()
     expect(within(dialog).getByText('brew install gh')).toBeTruthy()
     accounts = read({ accounts: [] })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Install gh' }))
@@ -152,7 +152,7 @@ describe('the press for no account', () => {
   test('gh with no install for this computer is said, with no press', () => {
     const { install: _none, ...rest } = read({ installed: false, accounts: [] })
     draw(<AccountFix accounts={rest} onChanged={vi.fn(async () => {})} />)
-    expect(screen.getByText('Install gh by hand: GitHub makes none for this computer.')).toBeTruthy()
+    expect(screen.getByText('Install gh yourself: OpenAgent cannot install it on this computer.')).toBeTruthy()
     expect(screen.queryByRole('button')).toBeNull()
   })
 })

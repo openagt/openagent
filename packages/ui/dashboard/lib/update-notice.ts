@@ -179,7 +179,7 @@ export function outWords({ from, branch, state }: Pick<OpenAgentUpdate, 'from' |
     case 'available':
       return from === 'checkout' ? `${state.behind === 1 ? '1 update' : `${state.behind} updates`} of OpenAgent on ${branch ?? 'main'}` : `OpenAgent ${state.to} is out`
     case 'built':
-      return `OpenAgent ${shortId(state.to)} runs from its next start`
+      return `OpenAgent ${shortId(state.to)} is ready: restart OpenAgent to use it`
     case 'failed':
       return state.to !== undefined ? `The ${from === 'checkout' ? 'build' : 'install'} of OpenAgent ${shortId(state.to)} failed` : undefined
     default:

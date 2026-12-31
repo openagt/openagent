@@ -1,6 +1,6 @@
 {
   "name": "@openagt/plugins",
-  "description": "OpenAgent's plugins: what a module is (a plugin is one that a person switches on or off), the loader that says which are on, how a package defines a setting and reads it, and the list of projects on this computer. What a module gives a package is that package's to say, in its own ./plugin entry.",
+  "description": "OpenAgent's plugin system: defines plugins and their settings, and tells which ones are on in each project.",
   "license": "MIT",
   "repository": {
     "type": "git",

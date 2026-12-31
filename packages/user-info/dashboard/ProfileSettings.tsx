@@ -25,9 +25,9 @@ export function ProfileSettings() {
   // On a machine shared by a team: who signed in, as GitHub says, refreshed at each sign-in. Nothing to type here.
   if (person.team)
     return (
-      <SettingsSection description="Your name and picture on this shared computer: your GitHub account’s, as of your sign-in.">
+      <SettingsSection description="Your name and picture come from your GitHub account, and update each time you sign in.">
         <SettingsRow label="Name" description={person.login ? `Signed in with GitHub as @${person.login}.` : 'From your GitHub sign-in.'} control={<span className="text-sm">{person.name}</span>} />
-        <SettingsRow label="Picture" description="From GitHub. It changes there, and here at your next sign-in." control={<Avatar person={person} size="h-8 w-8 text-xs" />} />
+        <SettingsRow label="Picture" description="Change it on GitHub." control={<Avatar person={person} size="h-8 w-8 text-xs" />} />
       </SettingsSection>
     )
   const name = typedName ?? person.name
@@ -65,7 +65,7 @@ export function ProfileSettings() {
           label="Name"
           labelFor="profile-name"
           saved={savedName.saved}
-          description={person.own ? 'At the foot of the sidebar, and what the servers you join call you.' : 'Your git name for now. Save it, or type another, to keep one of your own.'}
+          description={person.own ? 'Shown in the sidebar and on your sessions.' : 'Your git name, until you save one here.'}
           control={
             <div className="flex items-center gap-2">
               <Input
@@ -92,7 +92,7 @@ export function ProfileSettings() {
         <SettingsRow
           label="Picture"
           saved={savedPicture.saved}
-          description={person.avatar ? (person.login ? `From @${person.login} on GitHub.` : 'Yours.') : 'None: your initials.'}
+          description={person.avatar ? (person.login ? `From @${person.login} on GitHub.` : 'Yours.') : 'No picture: your initials are shown.'}
           control={
             <div className="flex items-center gap-2">
               <Avatar person={person} size="h-8 w-8 text-xs" />
@@ -115,12 +115,12 @@ export function ProfileSettings() {
         <SettingsRow
           label="Sync from GitHub"
           labelFor="profile-github"
-          description="Copies a GitHub profile’s name and picture, once. Read with no login; GitHub is not asked again after."
+          description="Copies your GitHub name and picture once. Sync again after you change them on GitHub."
           control={
             <div className="flex items-center gap-2">
               <Input
                 id="profile-github"
-                placeholder="your GitHub login"
+                placeholder="your GitHub username"
                 value={github}
                 disabled={syncing.busy}
                 onChange={event => {

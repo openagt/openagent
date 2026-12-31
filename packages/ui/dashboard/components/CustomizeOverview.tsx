@@ -243,7 +243,7 @@ export function OverviewCards({
     <div className="space-y-10">
       <OverviewRows rows={rows}>
         {drawnTo < 0 ? cards : cards.slice(0, drawnTo + 1)}
-        {cardsRead && shown.length === 0 && <p className="basis-full text-sm text-muted-foreground">Every card is off the Overview.</p>}
+        {cardsRead && shown.length === 0 && <p className="basis-full text-sm text-muted-foreground">You removed every card from the Overview.</p>}
       </OverviewRows>
       {cardsRead && drawnTo < 0 && <OverviewFoot off={off} rows={rows} onAdd={id => write(changed(id, { hidden: false }))} onReset={reset} />}
     </div>
@@ -298,7 +298,7 @@ function CardBar({ label, widths, width, first, last, onStep, onWidth, onHide, c
         {/* A cursor of its own: the card has the grab hand all over, so with that one too nothing would change on the handle. */}
         <button
           type="button"
-          aria-label={`Move ${label}: arrow keys`}
+          aria-label={`Move ${label} with the arrow keys`}
           onKeyDown={event => {
             const by = event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : 0
             if (by === 0) return
@@ -349,7 +349,7 @@ function CardBar({ label, widths, width, first, last, onStep, onWidth, onHide, c
       )}
       <div className={BAR_SECTION}>
         {/* No ✕: right above Done, it read as closing the bar. */}
-        <BarButton label={`Take ${label} off the Overview`} hint="Take off the Overview. Add cards puts it back." onClick={onHide}>
+        <BarButton label={`Remove ${label} from the Overview`} hint="Remove from the Overview. “Add cards” brings it back." onClick={onHide}>
           <Trash2 className="size-3.5" aria-hidden />
         </BarButton>
       </div>

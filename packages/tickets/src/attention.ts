@@ -31,7 +31,7 @@ export function ticketsAttention(hasTickets: HasTickets = hasTicketsHere): (args
         id: populateId(first.id),
         words: 'Populate the tickets',
         title: first.name,
-        detail: 'tickets/ holds the bigger things to work on, in the repo. The agent researches and plans them, and they are the input the queue is filled from.',
+        detail: 'Tickets are the bigger tasks. Agents plan them, and the queue is filled from them.',
         fix: { label: 'Update tickets', action: POPULATE_ACTION },
       },
     ]

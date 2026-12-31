@@ -10,7 +10,7 @@ import { openedAutomation, type OpenedAutomation } from './automation-form.js'
 import { TICK_MS } from '../src/browser.js'
 import { atOnce, atOnceWords, switchedOnWords, cannotRun, checkFailed, decided, heldBy, notAsked, startedNow, type Answered, isOwn, pace, publishes, saysAtOnce, readSchedulers, runScheduler, schedulersKey, rowTitle, schedulerStatus, schedulerStopped, server, unlistedWords, type AgentModels, type SchedulerCommand, type SchedulerRow } from './schedulers.js'
 
-// The Automations page: what starts by itself while nobody is at the keyboard. One part per
+// The Automations page: the agents that start by themselves. One part per
 // project the page is given (every project that has this package, or the one picked in the
 // dashboard), under its name and its scheduler's status. A project's rows come in three groups: the
 // automations a person made with "New automation", the commands the project's skills schedule, as
@@ -164,7 +164,7 @@ export function AutomationsPage({ projects }: UiPageProps) {
     if (asked.current !== mine || dirtyNow.current) return
     const opened = answer.ok ? openedAutomation(answer.output) : undefined
     setCreating(undefined)
-    setPanel({ id, ...(opened ? { opened } : { refused: answer.ok ? 'its file holds something this panel cannot show' : answer.error }) })
+    setPanel({ id, ...(opened ? { opened } : { refused: answer.ok ? 'its file holds something this dialog cannot show' : answer.error }) })
   }
 
   /**
@@ -196,7 +196,7 @@ export function AutomationsPage({ projects }: UiPageProps) {
   return (
     <Page
       title="Automations"
-      description="What starts by itself while nobody is at the keyboard."
+      description="Agents that start by themselves, on a schedule or when there is work."
       actions={single ? single.error === undefined && newButton(single.project, true) : projects.length === 1 && newButton(projects[0]!, true, false)}
       // One project's status under the page's line, its height held from the first paint.
       bar={projects.length === 1 ? single ? <StatusLine row={single} onStart={() => startIn(single.project)} /> : <StatusShape /> : undefined}
@@ -215,7 +215,7 @@ export function AutomationsPage({ projects }: UiPageProps) {
             const groups: [title: string, commands: SchedulerCommand[]][] = [
               ['Your automations', row.commands.filter(isOwn)],
               ["From the project's skills", row.commands.filter(c => !isOwn(c) && c.plugin === undefined)],
-              ['From its plugins', row.commands.filter(c => !isOwn(c) && c.plugin !== undefined)],
+              ['From plugins', row.commands.filter(c => !isOwn(c) && c.plugin !== undefined)],
             ]
             return (
               // A project's part, named by the project: under its heading beside its own "New automation" when
@@ -231,7 +231,6 @@ export function AutomationsPage({ projects }: UiPageProps) {
                 {creating === row.project.id && (
                   <AutomationForm
                     project={row.project}
-                    schedulerRuns={schedulerStopped(row) === undefined}
                     run={args => run(row.project, args)}
                     onDirty={setDirty}
                     onClose={() => {
@@ -242,7 +241,7 @@ export function AutomationsPage({ projects }: UiPageProps) {
                   />
                 )}
                 {removed?.project === row.project.id && (
-                  <div role="status" aria-label="Removed" className="mb-4 flex items-start justify-between gap-3 rounded-lg border border-hairline p-3 text-sm">
+                  <div role="status" aria-label="Deleted" className="mb-4 flex items-start justify-between gap-3 rounded-lg border border-hairline p-3 text-sm">
                     <p>{removed.text}</p>
                     <Button
                       variant="secondary"
@@ -264,7 +263,7 @@ export function AutomationsPage({ projects }: UiPageProps) {
                 ))}
                 {row.error === undefined && row.commands.length === 0 && row.unreadable.length === 0 && creating !== row.project.id && (
                   <p className="text-sm text-muted-foreground">
-                    No automations yet: make one with New automation, or pick a skill that schedules one in <SkillsLink />.
+                    No automations yet. Create one with New automation, or switch on a plugin that has some, such as Tickets.
                   </p>
                 )}
                 {groups.map(
@@ -397,7 +396,7 @@ export function AutomationsPage({ projects }: UiPageProps) {
                                     )}
                                     {says?.started !== undefined && (
                                       <p role="status" className="mt-1 text-xs text-success">
-                                        {says.resumed ? 'Resumed a run.' : 'Started a run.'}{' '}
+                                        {says.resumed ? 'Resumed a session.' : 'Started a session.'}{' '}
                                         {says.started !== '' && (
                                           <a href={host.agentHref(row.project.id, says.started)} onClick={inPlace(() => host.openAgent(row.project.id, says.started!))} className="focus-ring rounded-sm text-primary hover:underline">
                                             Open it
@@ -425,10 +424,7 @@ export function AutomationsPage({ projects }: UiPageProps) {
                     ),
                 )}
                 {row.error === undefined && row.on && !row.running && (
-                  <div className="mt-4 max-w-180 text-sm text-warning">
-                    <p>The scheduler is on but its process is not running, so nothing here starts by itself. To start it, run in the project:</p>
-                    <Command text={START} />
-                  </div>
+                  <p className="mt-4 max-w-180 text-sm text-warning">The scheduler stopped running, so no automation starts. To start it, restart OpenAgent.</p>
                 )}
               </section>
             )
@@ -496,9 +492,9 @@ function StatusLine({ row, onStart, className }: { row: SchedulerRow; onStart: (
           row.lastTick && row.running && Date.now() - Date.parse(row.lastTick.at) > LATE && (
             <Tooltip>
               <TooltipTrigger render={<span className="text-warning" />}>
-                Last looked <span className="tabular-nums">{formatAge(row.lastTick.at)}</span>
+                Last active <span className="tabular-nums">{formatAge(row.lastTick.at)}</span>
               </TooltipTrigger>
-              <TooltipContent>The scheduler last looked {formatDateTime(row.lastTick.at)}</TooltipContent>
+              <TooltipContent>The scheduler was last active {formatDateTime(row.lastTick.at)}</TooltipContent>
             </Tooltip>
           ),
         ]}
@@ -543,16 +539,6 @@ function PhoneRowShapes() {
         </li>
       ))}
     </Panel>
-  )
-}
-
-/** Settings › Skills, where skills are installed. */
-function SkillsLink() {
-  const host = useModuleHost()
-  return (
-    <a href={host.settingsHref('skills')} onClick={inPlace(() => host.openSettings('skills'))} className="focus-ring rounded-sm text-primary hover:underline">
-      Settings › Skills
-    </a>
   )
 }
 
@@ -614,7 +600,7 @@ function Stands({ host, project, scheduled, stopped }: { host: ModuleHost; proje
         ) : (
           <Tooltip>
             <TooltipTrigger render={<a href={host.agentHref(project.id, last.id)} onClick={inPlace(() => host.openAgent(project.id, last.id))} className={cn('focus-ring relative rounded-sm underline-offset-2 hover:underline after:absolute after:-inset-y-1.5 after:inset-x-0', last.failed ? 'text-danger' : last.running ? 'text-info' : 'hover:text-foreground')} />}>
-              {last.failed ? 'Last run failed' : last.running ? 'Running, started' : 'Last ran'} <span className="tabular-nums">{formatAge(last.at)}</span>
+              {last.failed ? 'Last session failed' : last.running ? 'Running, started' : 'Last ran'} <span className="tabular-nums">{formatAge(last.at)}</span>
             </TooltipTrigger>
             <TooltipContent>{formatDateTime(last.at)}</TooltipContent>
           </Tooltip>
@@ -627,7 +613,7 @@ function Stands({ host, project, scheduled, stopped }: { host: ModuleHost; proje
         scheduled.withPlugin !== undefined && <PartOf host={host} project={project} plugin={scheduled.withPlugin} />,
         scheduled.withPlugin === undefined && switcher !== undefined && <SwitchedOn host={host} project={project} at={scheduled.switchedOn!.at} agent={scheduled.switchedOn!.by?.agent} words={switcher} />,
         pace(scheduled),
-        saysAtOnce(scheduled) && atOnceWords(atOnce(scheduled), scheduled.each),
+        saysAtOnce(scheduled) && atOnceWords(atOnce(scheduled)),
       ]}
     />
   )

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { ReactElement, ReactNode } from 'react'
 import { act, cleanup, fireEvent, render as renderAlone, screen, waitFor } from '@testing-library/react'
+import { SESSIONS_ID } from '../../../../ui/src/project-address.js'
 
 // The session's menu holds the folder / editor / Stop / Delete actions, so it pulls
 // their RPC + editor reads; stub them.
@@ -100,7 +101,7 @@ describe('AgentActionsMenu (#toolbar-menu)', () => {
     expect(screen.queryByText("Open session's folder")).toBeNull()
     // The editor opens the same project root, and says so.
     fireEvent.click(screen.getByText('Open in editor'))
-    expect((await screen.findByRole('menuitem', { name: 'Open the project' })).title).toBe('This session no longer has its own checkout')
+    expect((await screen.findByRole('menuitem', { name: 'Open the project' })).title).toBe('This session has no folder of its own')
     cleanup()
 
     // A retained worktree still exists, so the session wording is honest again.
@@ -108,7 +109,7 @@ describe('AgentActionsMenu (#toolbar-menu)', () => {
     openMenu()
     expect(await screen.findByText("Open session's folder")).toBeTruthy()
     fireEvent.click(screen.getByText('Open in editor'))
-    expect(await screen.findByRole('menuitem', { name: "Open this session's checkout" })).toBeTruthy()
+    expect(await screen.findByRole('menuitem', { name: "Open this session's folder" })).toBeTruthy()
   })
 
   test('copies the command that reopens the session in a terminal (#1195)', async () => {
@@ -164,18 +165,26 @@ describe('AgentActionsMenu (#toolbar-menu)', () => {
     expect(removeSession).not.toHaveBeenCalled()
   })
 
-  test("Delete names what stays: a session on its branch keeps it in git; one in the project's folder, which has no branch, leaves its changes there", async () => {
+  test("Delete names what stays and what is lost: a session on a branch keeps its commits; one in the project's folder leaves its changes there; one with no project loses what it did not push", async () => {
     const { unmount } = render(<AgentActionsMenu projectId="p1" agentId="run-1" events={[]} onDeleted={vi.fn()} />)
     openMenu()
     fireEvent.click(await screen.findByText('Delete session…'))
-    expect((await screen.findByText(/Its branch and any pull request stay in git/)).textContent).not.toMatch(/project’s folder/)
+    expect((await screen.findByText(/and its uncommitted changes forever\. Its commits and pull requests stay\./)).textContent).not.toMatch(/project’s folder/)
     unmount()
 
-    render(<AgentActionsMenu projectId="p1" agentId="run-1" events={[]} inFolder onDeleted={vi.fn()} />)
+    const inFolder = render(<AgentActionsMenu projectId="p1" agentId="run-1" events={[]} inFolder onDeleted={vi.fn()} />)
     openMenu()
     fireEvent.click(await screen.findByText('Delete session…'))
-    await screen.findByText(/What it changed in the project’s folder stays there/)
-    expect(screen.queryByText(/branch/)).toBeNull()
+    await screen.findByText(/Its changes in the project’s folder stay\./)
+    expect(screen.queryByText(/commits/)).toBeNull()
+    inFolder.unmount()
+
+    // With no project, its repos are copies in its own folder: what was not pushed goes with it.
+    render(<AgentActionsMenu projectId={SESSIONS_ID} agentId="run-1" events={[]} onDeleted={vi.fn()} />)
+    openMenu()
+    fireEvent.click(await screen.findByText('Delete session…'))
+    await screen.findByText(/and its folder forever: work that was not pushed is lost\./)
+    expect(screen.queryByText(/commits/)).toBeNull()
   })
 
   test('while the delete is on its way, the focus stays on its button in the dialog', async () => {
@@ -238,12 +247,12 @@ describe('the live-session action: Stop', () => {
   })
 
   test('a Stop that reached nothing says why, and holds nothing', async () => {
-    stopSession.mockResolvedValueOnce({ ok: false, error: 'This run is on another-box.' })
+    stopSession.mockResolvedValueOnce({ ok: false, error: 'This session is on another-box.' })
     render(<AgentActionsMenu projectId="p1" agentId="run-menu-refused" events={[]} live onDeleted={vi.fn()} />)
     openMenu()
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Stop agent' }))
     openMenu()
-    expect(await screen.findByText('This run is on another-box.')).toBeTruthy()
+    expect(await screen.findByText('This session is on another-box.')).toBeTruthy()
     expect(screen.getByRole('menuitem', { name: 'Stop agent' }).getAttribute('aria-disabled')).toBeNull()
   })
 

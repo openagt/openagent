@@ -1,6 +1,6 @@
 {
   "name": "@openagt/ui",
-  "description": "OpenAgent's shell: the dashboard's pages and its server, and the openagent command that serves them, with the modules of the distribution that runs it (@openagt/dashboard). It knows no session itself: their pages, their lists, and what those read of a session and do to it, are @openagt/sessions's.",
+  "description": "OpenAgent's dashboard: its server, its main pages and settings, and the openagent command that starts it.",
   "keywords": [
     "ai",
     "agent",

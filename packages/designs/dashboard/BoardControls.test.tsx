@@ -79,11 +79,11 @@ describe("a board's own controls, on the canvas", () => {
     expect(screen.queryByRole('toolbar', { name: /what to do$/ })).toBeNull()
 
     click(ON_TITLE)
-    expect(await screen.findByRole('toolbar', { name: 'h1 · Fixed by Friday: what to do' })).toBeTruthy()
+    expect(await screen.findByRole('toolbar', { name: 'Actions for h1 · Fixed by Friday' })).toBeTruthy()
     // What is picked stays picked while a control is pressed: a tweak tried on it.
     click(ON_CONTROL)
     await settled()
-    expect(screen.getByRole('toolbar', { name: 'h1 · Fixed by Friday: what to do' })).toBeTruthy()
+    expect(screen.getByRole('toolbar', { name: 'Actions for h1 · Fixed by Friday' })).toBeTruthy()
   })
 
   test('the pointer on a control is a hand, and outlines nothing; on anything else, its outline', async () => {
@@ -102,7 +102,7 @@ describe("a board's own controls, on the canvas", () => {
     click(ON_CONTROL)
     await waitFor(() => expect(ats().at(-1)).toMatchObject({ press: true }))
     fireEvent.doubleClick(cover, ON_CONTROL)
-    expect(await screen.findByRole('toolbar', { name: 'button · Forest: what to do' })).toBeTruthy()
+    expect(await screen.findByRole('toolbar', { name: 'Actions for button · Forest' })).toBeTruthy()
     expect(ats().at(-1)).toMatchObject({ edit: true })
     expect(ats().at(-1)).not.toHaveProperty('press')
     await waitFor(() => expect(asked.at(-1)).toMatchObject({ designs: 'words', path: [0, 1] }))

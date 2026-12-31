@@ -105,12 +105,12 @@ describe('Settings dropdowns (#1172)', () => {
   })
 
   test('an editor list the daemon could not fill still leaves a usable Editor row', async () => {
-    // Its options are the one list on the page assembled at run time. Auto-detect is a real
+    // Its options are the one list on the page assembled at run time. Default is a real
     // choice rather than a placeholder, so the row stays operable with nothing detected.
     open('appearance')
-    expect(await choices(select('Editor'))).toEqual(['Auto-detect'])
+    expect(await choices(select('Editor'))).toEqual(['Default'])
     // It is the pick, though its value is no text.
-    expect(showing(select('Editor'))).toBe('Auto-detect')
+    expect(showing(select('Editor'))).toBe('Default')
   })
 
 })
@@ -305,7 +305,7 @@ describe('the Settings list', () => {
     expect(marks(row('Updates: 9f2e1a4 (main), 1 update out'))).toEqual(['1', false, false])
     rerender(list({ ...none, updating: true }))
     expect(marks(row('Updates: Updating OpenAgent'))).toEqual([undefined, false, true])
-    expect(row('Updates: Updating OpenAgent').querySelector('[title]')?.getAttribute('title')).toBe('Updating OpenAgent: the sessions at work go on meanwhile')
+    expect(row('Updates: Updating OpenAgent').querySelector('[title]')?.getAttribute('title')).toBe('Updating OpenAgent: sessions keep working meanwhile')
     // Updated and not seen yet is the gear's dot alone: the row says what runs, and that it is the newest.
     rerender(list({ ...none, version: 'main', upToDate: true, updated: { from: 'aaaa1111aaaa', to: 'bbbb2222bbbb' } }))
     expect(marks(row('Updates: main, up to date'))).toEqual([undefined, true, false])

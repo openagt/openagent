@@ -534,7 +534,7 @@ describe('AgentComposer, given back what the run never sent', () => {
     fireEvent.click(screen.getByText('submit'))
     await waitFor(() => expect(screen.queryByRole('status')).toBeNull())
     act(() => giveBack.current!('and add a test', undefined, 'failed'))
-    expect(screen.getByRole('status').textContent).toBe('Not sent: the session could not go on with it. Send it again to try once more.')
+    expect(screen.getByRole('status').textContent).toBe('Not sent: the session could not continue. Try sending it again.')
   })
 })
 

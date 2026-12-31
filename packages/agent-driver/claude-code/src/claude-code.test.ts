@@ -27,15 +27,15 @@ test('a compaction is a step of the agent, said as it begins; one that failed sa
 test("Claude's API refusing a request again and again is said once, the first quick tries again are not", () => {
   const p = new StreamJsonParser()
   const retry = (attempt: number, fields: object = { error_status: 529, error: 'overloaded' }) => p.push(JSON.stringify({ type: 'system', subtype: 'api_retry', attempt, max_retries: 10, retry_delay_ms: 600, session_id: 's', ...fields }))
-  assert.deepEqual([1, 2, 3, 4, 5].flatMap(attempt => retry(attempt)), [{ type: 'notice', message: "Claude's API answered 529 (overloaded): Claude Code asks it again by itself, up to 10 times" }])
-  assert.deepEqual(retry(3, { error_status: null, error: 'unknown' }), [{ type: 'notice', message: "Claude's API gave no answer: Claude Code asks it again by itself, up to 10 times" }])
+  assert.deepEqual([1, 2, 3, 4, 5].flatMap(attempt => retry(attempt)), [{ type: 'notice', message: "Claude's API answered 529 (overloaded). Claude Code is retrying, up to 10 times." }])
+  assert.deepEqual(retry(3, { error_status: null, error: 'unknown' }), [{ type: 'notice', message: "Claude's API gave no answer. Claude Code is retrying, up to 10 times." }])
 })
 
 test("a message a hook of the person's stopped says so, with the hook's reason; the CLI's other lines of the kind are none of the chat's", () => {
   // As Claude Code 2.1.356 says it: the turn is then over at once, a success with nothing said.
   const line = (fields: object) => new StreamJsonParser().push(JSON.stringify({ type: 'system', subtype: 'informational', level: 'warning', content: 'UserPromptSubmit operation blocked by hook:\n[./check.sh]: Name a ticket\n\n\nOriginal prompt: hello', ...fields }))
-  assert.deepEqual(line({ prompt_submit_outcome: { kind: 'blocked_by_hook', prompt_kept: false, reason: 'Name a\nticket' } }), [{ type: 'notice', message: "A hook of Claude Code's settings stopped this message, so Claude did not read it: Name a ticket" }])
-  assert.deepEqual(line({ prompt_submit_outcome: { kind: 'blocked_by_hook' } }), [{ type: 'notice', message: "A hook of Claude Code's settings stopped this message, so Claude did not read it" }])
+  assert.deepEqual(line({ prompt_submit_outcome: { kind: 'blocked_by_hook', prompt_kept: false, reason: 'Name a\nticket' } }), [{ type: 'notice', message: "A hook in your Claude Code settings blocked this message, so Claude did not read it: Name a ticket" }])
+  assert.deepEqual(line({ prompt_submit_outcome: { kind: 'blocked_by_hook' } }), [{ type: 'notice', message: "A hook in your Claude Code settings blocked this message, so Claude did not read it" }])
   assert.deepEqual(line({ content: "Claude can't use thinking from another organization" }), [])
 })
 

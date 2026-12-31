@@ -52,5 +52,5 @@ test('a folder added to search in can be taken off', async () => {
 test('a list that cannot be read says so', async () => {
   const host = fakeHost('@openagt/projects', { callComputer: vi.fn(async () => ({ ok: false as const, error: 'down' })) })
   renderWithHost(<RepoFolders />, host)
-  expect((await screen.findByRole('alert')).textContent).toBe('Where the picker looks could not be read.')
+  expect((await screen.findByRole('alert')).textContent).toBe('Could not read which folders are searched.')
 })

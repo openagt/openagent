@@ -144,9 +144,9 @@ describe('the one button under the box', () => {
   })
 
   test("its hover says every line's words with the menu shut; in the warning's colour while a line needs a press; off while busy", async () => {
-    renderMenu({ said: 'Auto off', warn: true })
+    renderMenu({ said: 'When it finishes: off', warn: true })
     await waitFor(() => expect(button().textContent).toContain('Opus 5.5 Low'))
-    expect((await hoverTooltip(button())).textContent).toBe('Coding agent: Claude Code · Model: Opus 5.5 · Effort: Low · Account: Ada · Auto off')
+    expect((await hoverTooltip(button())).textContent).toBe('Coding agent: Claude Code · Model: Opus 5.5 · Effort: Low · Account: Ada · When it finishes: off')
     expect(button().querySelector('.lucide-settings')!.getAttribute('class')).toContain('text-warning')
     cleanup()
     renderMenu({ busy: true })

@@ -74,7 +74,7 @@ test("an \"ok\" to the agent's plan gets 🚀, as the agent acts on it, also wit
 
 test("a new issue someone with write access opened is its opener's call to the reply row: answered as a report, never instructions, and whether to work on it left to the uncertainty skill (#3024)", async () => {
   const skill = await readFile(new URL('../SKILL.md', import.meta.url), 'utf8')
-  assert.match(skill, /^ {2}waits-for: [^\n]*someone with write access opened an issue that no agent and no other maintainer answered yet/m)
+  assert.match(skill, /^ {2}waits-for: [^\n]*a maintainer opens an issue/m)
   assert.match(skill, /or someone with write access opened a new issue, one of OpenAgent's accounts too, which is their call to you;/)
   // An agent's own issue is answered too, but its work waits for a person's word before it merges on its own (#3093).
   assert.match(skill, /One that one of OpenAgent's accounts opened is an agent's report: its work merges on its own only once a person with write access asked for it, in the issue or its discussion; until then its pull request waits for review\./)
@@ -187,7 +187,7 @@ test("the watcher's start spawns the real agent-runner, which reads its line and
   // No distribution is handed down to a test: past its command line, the real process stops there, and says so.
   await assert.rejects(unheardDeps(app).start(CALL), (err: Error) => {
     assert.doesNotMatch(err.message, /--called-by|--row|usage/i)
-    assert.match(err.message, /the run's process ended before it took the run: no distribution was handed down/)
+    assert.match(err.message, /the session's process ended before the session started: no distribution was handed down/)
     return true
   })
 })

@@ -76,7 +76,7 @@ export function ReportBugPress({ open, onClose, opener }: UiRailPressProps) {
       await shown()
       setStep({ picture: await capturePage(area), label: area ? 'Area' : 'Page' })
     } catch (err) {
-      setProblem(`The picture could not be taken: ${reason(err)}`)
+      setProblem(`Could not take the picture: ${reason(err)}`)
     } finally {
       setCapturing(false)
     }
@@ -95,7 +95,7 @@ export function ReportBugPress({ open, onClose, opener }: UiRailPressProps) {
     try {
       setStep({ picture: await captureScreen(), label: 'Screen' })
     } catch (err) {
-      notShared('The screen could not be taken', err)
+      notShared('Could not capture the screen', err)
     }
   }
   /** A video of what the person picks, until it is stopped: attached as it is, with no editor. */
@@ -111,7 +111,7 @@ export function ReportBugPress({ open, onClose, opener }: UiRailPressProps) {
       setDraft(was => ({ ...was, attachments: [...was.attachments, attachment] }))
       setStep('panel')
     } catch (err) {
-      notShared('The video could not be recorded', err)
+      notShared('Could not record the video', err)
     } finally {
       setRecording(null)
     }
@@ -123,7 +123,7 @@ export function ReportBugPress({ open, onClose, opener }: UiRailPressProps) {
       const attachment = attachmentOf('picture', label, await pngOf(flattened(picture, marks)))
       setDraft(was => ({ ...was, attachments: [...was.attachments, attachment] }))
     } catch (err) {
-      setProblem(`The picture could not be attached: ${reason(err)}`)
+      setProblem(`Could not attach the picture: ${reason(err)}`)
     }
   }
 

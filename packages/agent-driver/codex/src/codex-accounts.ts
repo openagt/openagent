@@ -193,7 +193,7 @@ export async function loginCodex(opts: CodexLoginOptions = {}): Promise<CodexLog
         resolve({ success: params['success'] === true, ...(typeof params['error'] === 'string' ? { error: params['error'] } : {}) })
       })
       timer = setTimeout(() => resolve({ success: false, error: `Nobody signed in within ${Math.round((opts.timeoutMs ?? LOGIN_TIMEOUT_MS) / 60_000)} minutes.` }), opts.timeoutMs ?? LOGIN_TIMEOUT_MS)
-      opts.signal?.addEventListener('abort', () => resolve({ success: false, error: 'The login was stopped.' }), { once: true })
+      opts.signal?.addEventListener('abort', () => resolve({ success: false, error: 'The sign-in was cancelled.' }), { once: true })
       void server.gone.then(() => resolve({ success: false, error: 'Codex ended before anyone signed in.' }))
     })
     if (opts.onCode) {

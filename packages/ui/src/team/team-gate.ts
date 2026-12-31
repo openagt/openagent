@@ -128,7 +128,7 @@ export function teamGate(store: TeamStore, github: GitHubSignIn, now: () => numb
   const startSignIn = async (body: Record<string, unknown>): Promise<SignInCode | { error: string }> => {
     const team = await store.read()
     const turnOn = body.turnOn === true && !team.on
-    if (!team.on && !turnOn) return { error: 'Team mode is off: nobody signs in here.' }
+    if (!team.on && !turnOn) return { error: 'Team mode is off, so there is no need to sign in. Reload the page.' }
     for (const [id, p] of pending) if (p.ends <= now()) forget(id)
     const id = randomBytes(16).toString('hex')
     const code = await github.start()
@@ -141,7 +141,7 @@ export function teamGate(store: TeamStore, github: GitHubSignIn, now: () => numb
     const p = pending.get(id)
     if (!p || p.ends <= now()) {
       forget(id)
-      return { state: 'ended', reason: 'The code ran out. Start again.' }
+      return { state: 'ended', reason: 'The code expired. Sign in again.' }
     }
     // Asked again before GitHub allows: told to wait, GitHub not asked.
     if (now() < p.next) return { state: 'pending', interval: p.interval }
@@ -162,7 +162,7 @@ export function teamGate(store: TeamStore, github: GitHubSignIn, now: () => numb
     }
     const person = await github.who(p.token)
     // Answered once: a second wait on the same code finds it gone, as does one cancelled meanwhile.
-    if (!pending.delete(id)) return { state: 'ended', reason: 'The code ran out. Start again.' }
+    if (!pending.delete(id)) return { state: 'ended', reason: 'The code expired. Sign in again.' }
     const key = newKey()
     let refused: { login: string; owners: string[] } | undefined
     const team = await store.change(team => {
@@ -202,7 +202,7 @@ export function teamGate(store: TeamStore, github: GitHubSignIn, now: () => numb
 
   const addMember = async (body: Record<string, unknown>): Promise<{ ok: true } | { error: string }> => {
     const login = typeof body.login === 'string' ? body.login.trim().replace(/^@/, '') : ''
-    if (!LOGIN.test(login)) return { error: `"${login}" is no GitHub username.` }
+    if (!LOGIN.test(login)) return { error: `"${login}" is not a valid GitHub username.` }
     let known = false
     await store.change(team => {
       known = mayEnter(team, login)
@@ -213,7 +213,7 @@ export function teamGate(store: TeamStore, github: GitHubSignIn, now: () => numb
 
   /** Why nobody changes `login`'s row: the first owner's stays as it is while Team mode is on. */
   const firstRefused = (team: Team, login: string): { error: string } | undefined =>
-    team.owner && sameLogin(team.owner.login, login) ? { error: `@${team.owner.login} turned Team mode on, and stays its first owner.` } : undefined
+    team.owner && sameLogin(team.owner.login, login) ? { error: `@${team.owner.login} turned Team mode on, so they always stay an owner.` } : undefined
 
   const removeMember = async (body: Record<string, unknown>): Promise<{ ok: true } | { error: string }> => {
     const login = typeof body.login === 'string' ? body.login : ''
@@ -281,11 +281,11 @@ export function teamGate(store: TeamStore, github: GitHubSignIn, now: () => numb
       if (path === '/sign-out') return send(res, 200, await signOut(req, res))
       const team = await store.read()
       const caller = team.on ? callerOf(team, req) : undefined
-      if (!caller?.owner) return send(res, 403, { error: `Only ${anyOwner(ownersOf(team).map(owner => owner.login))} changes the team.` })
+      if (!caller?.owner) return send(res, 403, { error: `Only ${anyOwner(ownersOf(team).map(owner => owner.login))} can change the team.` })
       if (path === '/members/add') return send(res, 200, await addMember(body))
       if (path === '/members/remove') return send(res, 200, await removeMember(body))
       if (path === '/members/role') return send(res, 200, await setRole(body))
-      if (path === '/off') return caller.first ? send(res, 200, await turnOff()) : send(res, 403, { error: `Only ${anyOwner(caller.owners.slice(0, 1))} turns Team mode off.` })
+      if (path === '/off') return caller.first ? send(res, 200, await turnOff()) : send(res, 403, { error: `Only ${anyOwner(caller.owners.slice(0, 1))} can turn Team mode off.` })
       return send(res, 404, { error: 'not found' })
     } catch (err) {
       const error = err instanceof Error ? err.message : String(err)

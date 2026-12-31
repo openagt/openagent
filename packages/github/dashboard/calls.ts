@@ -31,7 +31,7 @@ export function loginState(read: AccountsRead): LoginState {
 
 /** What is missing for the accounts, in words. */
 export function missingWords(read: AccountsRead): string {
-  return !read.installed ? `${read.tool}, the tool for ${read.name}, is not installed.` : read.accounts.length === 0 ? `OpenAgent has no ${read.name} account yet.` : `${read.name} no longer takes a login: add it again.`
+  return !read.installed ? `${read.tool}, ${read.name}'s command-line tool, is not installed.` : read.accounts.length === 0 ? `OpenAgent has no ${read.name} account yet.` : `${read.name} no longer accepts a login: add the account again.`
 }
 
 /**

@@ -1,6 +1,6 @@
 {
   "name": "@openagt/install",
-  "description": "Install OpenAgent on this computer: the dashboard starts when you log in, at http://localhost:4200, and `openagent` runs it in a terminal. `openagent --uninstall` takes it all off again.",
+  "description": "Install OpenAgent on this computer: its dashboard starts when you log in, at http://localhost:4200.",
   "license": "MIT",
   "repository": {
     "type": "git",

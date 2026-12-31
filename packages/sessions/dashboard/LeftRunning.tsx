@@ -119,7 +119,7 @@ function ProcessDetails({ left }: { left: LeftProcess }) {
         left.startedWith !== undefined && { name: 'Started with', value: left.startedWith, mono: true },
         left.cwd !== undefined && { name: 'Folder', value: left.cwd, mono: true },
         ports.length > 0 && { name: ports.length === 1 ? 'Port' : 'Ports', value: ports.join(', ') },
-        left.ownNetwork && { name: 'Network', value: 'Its own: its ports cannot be opened from here' },
+        left.ownNetwork && { name: 'Network', value: "Its own, so you can't open its ports in your browser" },
       ]}
     />
   )
@@ -191,7 +191,7 @@ export function LeftRunningCard({ projects }: UiCardProps) {
   const count = runs.reduce((sum, run) => sum + run.processes.length + run.waiting.length, 0)
   return (
     <PanelGroup bare title="Left running" count={count}>
-      <PartDescription>What sessions keep running on this computer: nothing stops it when a turn ends</PartDescription>
+      <PartDescription>Commands and servers that sessions left running. Stop the ones you no longer need.</PartDescription>
       <Panel>
         {runs.flatMap(run => {
           const projectId = pageProject(run)

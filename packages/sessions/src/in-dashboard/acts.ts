@@ -94,7 +94,7 @@ export async function messageSession(sessions: Pick<LocalSessions, 'list' | 'not
       const elsewhere = startedElsewhere(known?.computer, hostname())
       if (elsewhere !== undefined) throw new Error(elsewhere)
       // Every level, Commit on, is for a session's own branch: one that works in the project's folder has only the person's.
-      if (takesBranch(publish) && worksInFolder(known?.options)) throw new Error('This session works in the project’s folder: “When it finishes” beyond it takes a session on a branch of its own.')
+      if (takesBranch(publish) && worksInFolder(known?.options)) throw new Error('This session works in the project’s folder, so “When it finishes” can’t be changed. Start a new session to use a branch.')
       // Unwritten, the pick still holds: the line carries it.
       await sessions.note(session, { act: pickedAct(publish), ...by(host) }).catch(() => {})
     }

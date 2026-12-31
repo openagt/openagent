@@ -1,6 +1,6 @@
 {
   "name": "@openagt/agent-driver-claude-code",
-  "description": "Claude Code behind the agent-driver contract, on this machine, with how its tool calls read in the chat; plus the reader of the account's quota.",
+  "description": "Runs Claude Code sessions for OpenAgent, shows its tool calls in the chat, and reads your Claude accounts' usage.",
   "license": "MIT",
   "repository": {
     "type": "git",

@@ -181,7 +181,7 @@ export function claudeLogins(deps: ClaudeLoginsDeps = {}): AgentLogins {
       // The browser may have been signed in to an account on the list already, the person's own among them: that one is not added twice.
       const id = folderAccountId(folder)
       const known = [claudeAccountHere(env), ...accounts.filter(isFolderAccount).map(account => folderAccountId(accountFolder(account, env)))]
-      if (id !== undefined && known.includes(id)) return gone('That account is on the list already. If the browser was signed in to it, copy the link into a private window and sign in to the other account there.')
+      if (id !== undefined && known.includes(id)) return gone('That account is already on the list. To add another one, copy the link into a private window and sign in there.')
       return { ok: true, login }
     },
     isSignInCode,

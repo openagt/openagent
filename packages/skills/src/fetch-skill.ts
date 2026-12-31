@@ -148,17 +148,17 @@ export function followedBy(address: SkillAddress, { refs, head }: Refs, options:
 export async function fetchSkillFolder(address: string, stage: string, git: GitRunner, options: { latest?: boolean } = {}): Promise<FetchedFolder & { source: FetchedSource }> {
   const given = address.trim()
   const read = parseSkillAddress(given)
-  if (!read) throw new Error(`${given || 'That'} is no address of a skill on GitHub: give the address of its SKILL.md (…/blob/<branch>/<folder>/SKILL.md) or of its folder (…/tree/<branch>/<folder>).`)
+  if (!read) throw new Error(`${given || 'That'} is not the address of a skill on GitHub. Give the address of its SKILL.md (…/blob/<branch>/<folder>/SKILL.md) or its folder (…/tree/<branch>/<folder>).`)
   const clone = join(stage, 'clone')
   await mkdir(clone)
   await git(['init', '-q'], clone)
   const followed = followedBy(read, await readRefs(read.repo, clone, git), options)
-  if (!followed) throw new Error(`${read.rest.join('/')} starts with no branch, tag or commit of ${read.repo}.`)
+  if (!followed) throw new Error(`${given} names no branch, tag or commit of ${read.repo}.`)
   const { ref, fetch } = followed
   let { path } = followed
   const source = followed.instead ? [read.repo, read.kind!, ...ref.split('/'), ...path].map((word, index) => (index < 2 ? word : encodeURIComponent(word))).join('/') : given
   if (read.kind === 'blob') {
-    if (path.at(-1) !== 'SKILL.md') throw new Error(`${given} is the address of a file that is no SKILL.md: give the address of a SKILL.md, or of its folder.`)
+    if (path.at(-1) !== 'SKILL.md') throw new Error(`${given} is not a SKILL.md. Give the address of a SKILL.md, or of its folder.`)
     path = path.slice(0, -1)
   }
   await git(['fetch', '-q', '--depth', '1', '--filter=blob:none', read.repo, fetch], clone).catch((error: unknown) => {

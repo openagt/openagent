@@ -25,7 +25,7 @@ function NoBrowser() {
     <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-1 self-stretch p-6 text-center">
       <Globe aria-hidden className="mb-2 size-6 text-muted-foreground" />
       <p className="text-sm">No browser yet</p>
-      <p className="max-w-xs text-xs text-muted-foreground">No browser is open in this session. When the agent opens one, it shows here, live.</p>
+      <p className="max-w-xs text-xs text-muted-foreground">When the agent opens one, you can watch and use it here.</p>
     </div>
   )
 }
@@ -89,7 +89,7 @@ export function BrowserPanel({ projectId, agentId, activity }: UiPaneProps) {
         <Input
           name="page-address"
           aria-label="Address"
-          placeholder="Search or enter URL"
+          placeholder="Enter a URL"
           className="h-7 min-w-0 flex-1 text-sm"
           spellCheck={false}
           autoComplete="off"
@@ -304,7 +304,7 @@ function Console({ lines }: { lines: ConsoleLine[] }) {
             atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 8
           }}
         >
-          {lines.length === 0 && <p className="px-3 py-2 font-sans text-xs text-muted-foreground">The page has said nothing.</p>}
+          {lines.length === 0 && <p className="px-3 py-2 font-sans text-xs text-muted-foreground">Nothing logged yet.</p>}
           {lines.map(said =>
             said.level === 'went' ? (
               <div key={said.n} data-went className="flex gap-2 border-b border-hairline bg-muted px-3 py-0.5 text-muted-foreground">

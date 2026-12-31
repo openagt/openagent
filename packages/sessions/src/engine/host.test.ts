@@ -335,7 +335,7 @@ test('a line said to a working run goes to its inbox; one to a run that ended wa
     // One another computer started has its conversation there: nothing said to it here resumes it.
     const elsewhere = '2026-09-16T14-03-00-000Z'
     await writeMarker(repo, markerCard({ id: elsewhere, startedAt: NOW.toISOString(), prompt: 'fix it', driver: 'claude-code', mark: { host: 'laptop' } }))
-    await assert.rejects(here.steer({ id: elsewhere, project }, { kind: 'message', text: 'go on' }), /This run is on laptop\. Continue it there\./)
+    await assert.rejects(here.steer({ id: elsewhere, project }, { kind: 'message', text: 'go on' }), /This session is on laptop\. Continue it there\./)
     assert.equal(resumes.length, 3)
     assert.deepEqual(await takeInbox(waitingPath(repo, elsewhere)), [])
   } finally {
@@ -414,12 +414,12 @@ test("a Stop signals the process the run's card names, here; a run that ended, o
     // The run's process takes either signal as the next one (`run.ts`): two, of two kinds so that neither is lost to the other, in whatever order they land.
     assert.deepEqual(said.split('\n').filter(Boolean).sort(), ['SIGINT', 'SIGTERM', 'up'], 'asked to end its turn, then ended at once')
 
-    await assert.rejects(here.stop({ id, project }), /Its process had already ended/)
+    await assert.rejects(here.stop({ id, project }), /The session's process had already ended/)
     await liveCard(repo, id, 'done', { pid: child.pid, host: HERE })
-    await assert.rejects(here.stop({ id, project }), /It had already ended/)
+    await assert.rejects(here.stop({ id, project }), /The session had already ended/)
     await liveCard(repo, id, 'running', { pid: 4242, host: 'laptop' })
-    await assert.rejects(here.stop({ id, project }), /This run is on laptop/)
-    await assert.rejects(here.stop({ id: '2026-09-16T15-00-00-000Z', project }), /It has not started yet/)
+    await assert.rejects(here.stop({ id, project }), /This session is on laptop/)
+    await assert.rejects(here.stop({ id: '2026-09-16T15-00-00-000Z', project }), /The session has not started yet/)
   } finally {
     child.kill('SIGKILL')
     await removeRepo(repo)

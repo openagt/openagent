@@ -114,7 +114,7 @@ describe('TicketFilterBar (#1144)', () => {
     fireEvent.click(screen.getByRole('button', { name: /^priority/i }))
     await screen.findByLabelText('High (7–10)')
     expect(document.querySelector('[data-dimmed]')).toBeTruthy()
-    expect(screen.getByText(/range: not one span/i)).toBeTruthy()
+    expect(screen.getByText(/range: several/i)).toBeTruthy()
   })
 
   test('the "/" keycap chip steps aside once the search field is focused', () => {

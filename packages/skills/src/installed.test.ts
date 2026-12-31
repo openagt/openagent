@@ -73,10 +73,10 @@ test('pasted: its text names it; refused without a name, without a description, 
       const said = await installSkill({ text, on: true }, deps)
       return said.ok ? 'installed' : said.error
     }
-    assert.match(await refused('---\ndescription: No name.\n---\n'), /names no skill/)
-    assert.match(await refused('---\nname: Bad Name\ndescription: x\n---\n'), /names no skill/)
+    assert.match(await refused('---\ndescription: No name.\n---\n'), /The SKILL.md needs a name/)
+    assert.match(await refused('---\nname: Bad Name\ndescription: x\n---\n'), /"Bad Name", can only have lowercase letters/)
     assert.match(await refused('---\nname: quiet\n---\n'), /quiet has no description/)
-    assert.match(await refused('---\nname: tickets\ndescription: Mine.\n---\n'), /tickets is the name of one of OpenAgent's own skills/)
+    assert.match(await refused('---\nname: tickets\ndescription: Mine.\n---\n'), /OpenAgent already has a skill named tickets/)
     assert.match(await refused(STYLE), /A skill named style is installed already/)
     assert.match(await refused('  '), /Paste the text of a SKILL.md/)
     assert.deepEqual((await settings.get(INSTALLED_SKILLS)).map(skill => skill.name), ['style'])
@@ -93,10 +93,10 @@ test('an address that names no skill is refused, in words that say why', async (
       const said = await installSkill({ address, on: true }, deps)
       return said.ok ? 'installed' : said.error
     }
-    assert.match(await refused('https://example.com/style'), /is no address of a skill on GitHub/)
-    assert.match(await refused('https://github.com/me/skills/blob/main/style/notes.md'), /a file that is no SKILL.md/)
+    assert.match(await refused('https://example.com/style'), /is not the address of a skill on GitHub/)
+    assert.match(await refused('https://github.com/me/skills/blob/main/style/notes.md'), /is not a SKILL.md/)
     assert.match(await refused('https://github.com/me/skills/tree/main/nothing'), /There is no SKILL.md in nothing on main/)
-    assert.match(await refused('https://github.com/me/skills/tree/gone/style'), /starts with no branch, tag or commit/)
+    assert.match(await refused('https://github.com/me/skills/tree/gone/style'), /names no branch, tag or commit/)
     // Served from nowhere: what a repository that is not there, or not to be read, answers.
     const nowhere = await installSkill({ address: 'https://github.com/me/missing/tree/main/style', on: true }, { ...deps, git: servedAs(dirname(deps.folder!), 'missing') })
     assert.match(nowhere.ok ? 'installed' : nowhere.error, /https:\/\/github.com\/me\/missing could not be read/)

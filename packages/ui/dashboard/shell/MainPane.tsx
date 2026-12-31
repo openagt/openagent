@@ -53,10 +53,10 @@ export function MainPane({ address, shell, settings, waitingState, agentStarted 
         title="No such page"
         detail={
           inAnother
-            ? `The project "${projects.find(p => p.id === scope)?.name ?? scope}" has no package that adds a page at "${pageSegment}".`
+            ? `The project "${projects.find(p => p.id === scope)?.name ?? scope}" has no page at "${pageSegment}".`
             : route.scope === undefined
-              ? `No project has the address "/${pageSegment}", and no installed package adds a page there.`
-              : `No installed package adds a page at "${pageSegment}".`
+              ? `No project and no page has the address "/${pageSegment}".`
+              : `There is no page at "${pageSegment}".`
         }
         actionLabel="Go to the Overview"
         href={hrefOf({ projectId: null, agentId: null })}

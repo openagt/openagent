@@ -9,7 +9,7 @@ afterEach(cleanup)
 function box(more: { ask?: boolean; canAsk?: boolean } = {}) {
   const onSend = vi.fn(async (_text: string, _ask: boolean) => ({ ok: true as const }))
   const onClose = vi.fn()
-  renderWithHost(<CommentBox me={{ name: 'Suleiman Shahbari' }} pin={{ left: 100, top: 100 }} card={{ left: 130, top: 80 }} reach={{ name: 'Cart page design', words: 'It ended: this wakes it' }} ask={more.ask ?? true} canAsk={more.canAsk ?? true} onSend={onSend} onClose={onClose} />, designsHost(() => null))
+  renderWithHost(<CommentBox me={{ name: 'Suleiman Shahbari' }} pin={{ left: 100, top: 100 }} card={{ left: 130, top: 80 }} reach={{ name: 'Cart page design', words: 'This session is not running: sending this resumes it.' }} ask={more.ask ?? true} canAsk={more.canAsk ?? true} onSend={onSend} onClose={onClose} />, designsHost(() => null))
   const words = screen.getByRole('textbox', { name: 'Your comment' }) as HTMLTextAreaElement
   const tick = screen.getByRole('checkbox') as HTMLInputElement
   const chip = () => document.querySelector('[data-agent-chip]')
@@ -50,7 +50,7 @@ describe('the comment box', () => {
     fireEvent.keyDown(words, { key: 'Backspace' })
     expect(chip()).toBeNull()
     expect(tick.checked).toBe(false)
-    expect(screen.getByRole('button', { name: 'Keep the note' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Save the note' })).toBeTruthy()
     expect(screen.getByText('Ask the agent'), 'the tick says what it does, checked or not').toBeTruthy()
 
     fireEvent.click(tick)

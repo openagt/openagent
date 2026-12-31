@@ -44,7 +44,7 @@ test('a missing CLI is a problem naming its install, and its login is not asked'
 
 test('a logged-out CLI is a problem naming the command that fixes it', async () => {
   const ready = await checkCliReady(spec, { ...notRoot, probe: probeFor({ auth: { ok: true, output: 'no' } }) })
-  assert.deepEqual(ready.problems, ['`agent` is not logged in. Run `agent login`, then start again.'])
+  assert.deepEqual(ready.problems, ['`agent` is not signed in. Run `agent login`, then start again.'])
 })
 
 test('a logged-out CLI is ready when an account is added beside it: runs use that login', async () => {
@@ -63,7 +63,7 @@ test('root warns, naming the sudo user, and blocks nothing', async () => {
   assert.deepEqual(ready.problems, [])
   assert.equal(ready.warnings.length, 1)
   // A sentence, as the launcher shows it above the message box.
-  assert.match(ready.warnings[0]!, /^Running as root/)
+  assert.match(ready.warnings[0]!, /^OpenAgent runs as root/)
   assert.match(ready.warnings[0]!, /`alice`/)
 })
 

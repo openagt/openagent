@@ -72,17 +72,17 @@ export function noMergerWords({ none, repo }: NoMerger, number: number): { note:
   const [only, ...more] = none
   if (only !== undefined && more.length === 0) {
     return {
-      note: `@${only.login} can’t merge here`,
-      why: `@${only.login}, the GitHub account OpenAgent works as here, ${reason(only.ruleset)}, so it can’t merge PR #${number}. ${elsewhere}`,
+      note: `@${only.login} can’t merge`,
+      why: `@${only.login}, OpenAgent’s GitHub account, ${reason(only.ruleset)}, so it can’t merge PR #${number}. ${elsewhere}`,
     }
   }
-  const note = 'no account here can merge'
+  const note = 'OpenAgent’s accounts can’t merge'
   if (none.every(account => account.ruleset === undefined)) {
     const named = none.map(account => `@${account.login}`).join(', ')
-    return { note, why: `None of OpenAgent’s GitHub accounts here (${named}) has write access to ${repo}, so none can merge PR #${number}. ${elsewhere}` }
+    return { note, why: `None of OpenAgent’s GitHub accounts (${named}) has write access to ${repo}, so none can merge PR #${number}. ${elsewhere}` }
   }
   const each = none.map(account => `@${account.login} ${reason(account.ruleset)}`).join('; ')
-  return { note, why: `None of OpenAgent’s GitHub accounts here can merge PR #${number}: ${each}. ${elsewhere}` }
+  return { note, why: `None of OpenAgent’s GitHub accounts can merge PR #${number}: ${each}. ${elsewhere}` }
 }
 
 /** GitHub's refusal of a merge for want of access: what is said in {@link noMergerWords}' words instead. */

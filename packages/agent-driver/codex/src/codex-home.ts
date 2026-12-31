@@ -92,7 +92,7 @@ export async function prepareCodexHome(home: string, personal: string): Promise<
       await rm(aside, { force: true })
     }
   } else if (found) {
-    throw new Error(`${link} is neither a file nor a link; remove it to let Codex runs use this home`)
+    throw new Error(`${link} is neither a file nor a link: remove it so that Codex sessions can start`)
   }
   await symlink(target, link).catch(async (err: NodeJS.ErrnoException) => {
     // Another session starting at the same moment made the same link.

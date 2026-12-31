@@ -479,8 +479,8 @@ export async function codexReady(opts: CodexReadyOptions = {}): Promise<DriverRe
   if (opts.personal?.skills === false) {
     const dir = opts.agentsSkills ?? join(homedir(), '.agents', 'skills')
     const skills = await readdir(dir).catch(() => [])
-    if (skills.some(name => !name.startsWith('.'))) ready.warnings.push(`Codex loads your skills in ${dir} even with \`skills\` off: it has no switch for that folder. Move them out to keep them out of runs.`)
-    if (opts.personal.memory) ready.warnings.push('`memory` on does nothing for Codex while `skills` is off: Codex keeps its memories in your own Codex home, which runs then do not use. Turn `skills` on too to bring them back, or `memory` off.')
+    if (skills.some(name => !name.startsWith('.'))) ready.warnings.push(`Codex loads your skills in ${dir} even with \`skills\` off. To keep them out of sessions, move them to another folder.`)
+    if (opts.personal.memory) ready.warnings.push('`memory` has no effect for Codex while `skills` is off. To use your Codex memories, turn `skills` on too.')
   }
   return ready
 }

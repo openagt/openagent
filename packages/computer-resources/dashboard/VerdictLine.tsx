@@ -38,7 +38,7 @@ export function VerdictLine({ verdict }: { verdict: Verdict }) {
         {verdict.enough === undefined ? (
           <p className="text-muted-foreground">
             Still measuring whether the computer is powerful enough
-            <More>Known after an hour of your agents at work</More>
+            <More>This takes an hour with agents at work</More>
           </p>
         ) : verdict.enough ? (
           <p className="font-medium">

@@ -76,6 +76,6 @@ test('a browser that cannot record says so, and the sharing is stopped', async (
   const stream = fakeStream()
   const recording = record(stream, () => {}, Recorder)
   FakeRecorder.last.onerror?.()
-  await expect(recording.done).rejects.toThrow('The browser could not record it.')
+  await expect(recording.done).rejects.toThrow('the browser’s recorder failed')
   expect(stream.track.stop).toHaveBeenCalled()
 })

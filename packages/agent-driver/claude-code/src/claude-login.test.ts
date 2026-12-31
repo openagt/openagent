@@ -105,7 +105,7 @@ else setTimeout(() => {
     assert.deepEqual(await mintClaude({ command: 'no-such-program-here setup-token' }), { ok: false, error: 'Claude Code is not on this computer.' })
 
     const late = await mintClaude({ command: command('wait'), timeoutMs: 600 })
-    assert.deepEqual(late, { ok: false, error: 'No yes came from the browser in 0 minutes.' })
+    assert.deepEqual(late, { ok: false, error: 'Nobody signed in within 0 minutes.' })
     assert.equal(await gone(), true)
 
     assert.equal((await mintClaude({ command: command('deaf'), timeoutMs: 600 })).ok, false)
@@ -113,7 +113,7 @@ else setTimeout(() => {
 
     const stop = new AbortController()
     setTimeout(() => stop.abort(), 300)
-    assert.deepEqual(await mintClaude({ command: command('wait'), signal: stop.signal }), { ok: false, error: 'The login was stopped.' })
+    assert.deepEqual(await mintClaude({ command: command('wait'), signal: stop.signal }), { ok: false, error: 'The sign-in was cancelled.' })
     assert.equal(await gone(), true)
   } finally {
     await rm(dir, { recursive: true, force: true })

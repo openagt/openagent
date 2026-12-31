@@ -61,8 +61,8 @@ export function codexLogins(deps: CodexLoginsDeps = {}): AgentLogins {
       const known = signed.who.key !== undefined ? await Promise.all(accounts.map(account => who(homeOf(account, env)).then(one => one.key))) : []
       if (signed.who.key !== undefined && known.includes(signed.who.key)) {
         await rm(join(dir, signed.login), { recursive: true, force: true })
-        const elsewhere = said.onCode ? 'open the page in a private window, and sign in to the other account there' : 'copy the link into a private window and sign in to the other account there'
-        return { ok: false, error: `That account is on the list already. If the browser was signed in to it, ${elsewhere}.` }
+        const elsewhere = said.onCode ? 'open the page in a private window and sign in there' : 'copy the link into a private window and sign in there'
+        return { ok: false, error: `That account is already on the list. To add another one, ${elsewhere}.` }
       }
       return { ok: true, login: signed.login }
     },

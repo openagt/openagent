@@ -9,8 +9,8 @@ type Read = { command: string } | { error: string }
 
 const ABOUT = (
   <>
-    A command of yours this computer runs when a run needs you: when it ends waiting on a question, and when it opens a pull request. It runs in the project's folder, with <code>$MESSAGE</code>, one
-    line for you, and <code>$RUN_ID</code>, <code>$STATUS</code>, <code>$QUESTION</code> and <code>$PR_URL</code>.
+    Runs your own command when an agent asks you a question or opens a pull request. Your command can use <code>$MESSAGE</code>, one line that says what happened, and <code>$RUN_ID</code>,{' '}
+    <code>$STATUS</code>, <code>$QUESTION</code> and <code>$PR_URL</code>.
   </>
 )
 
@@ -51,7 +51,7 @@ export function CommandSettings() {
     return (
       <SettingsSection description={ABOUT}>
         <p role="alert" className="text-sm text-danger">
-          The command could not be read: {read.error}
+          Could not read the command: {read.error}
         </p>
       </SettingsSection>
     )
@@ -78,7 +78,7 @@ export function CommandSettings() {
           labelFor="notifications-command"
           stacked
           saved={saved}
-          description={savedCommand ? 'Run when a run on this computer needs you.' : 'None yet: nothing runs.'}
+          description="Leave empty to run nothing."
           control={
             <div className="flex items-center gap-2">
               <Input

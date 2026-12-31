@@ -271,7 +271,7 @@ export const Composer = forwardRef<ComposerHandle, {
   const takesFiles = !(busy && !inAgent)
   const addFiles = (added: File[]) => {
     const past = attachments.add(added)
-    setAttachNote(past > 0 ? `${keptImages.perMessage} images and ${keptFiles.perMessage} files go with one message at most: ${past === 1 ? 'one was' : `${past} were`} left out.` : null)
+    setAttachNote(past > 0 ? `A message can have at most ${keptImages.perMessage} images and ${keptFiles.perMessage} files: ${past === 1 ? 'one was' : `${past} were`} left out.` : null)
     editorRef.current?.focus()
   }
   const dragging = usePageFiles(surface, takesFiles ? addFiles : undefined)
@@ -325,7 +325,7 @@ export const Composer = forwardRef<ComposerHandle, {
   // smoothly; `aria-hidden` while empty keeps it out of the a11y tree. Its name and tooltip say what
   // it does ("Start agent" on the launcher).
   // What holds the presses back, said on both in place of what they do.
-  const heldTip = busy ? submitBusyLabel : down ? (inAgent ? 'OpenAgent is not answering: a message sent goes once it is back' : 'OpenAgent is not answering') : attachHold
+  const heldTip = busy ? submitBusyLabel : down ? (inAgent ? 'OpenAgent is not answering. Your message is sent once it is back.' : 'OpenAgent is not answering') : attachHold
   // Beside Queue, the send says what "now" means.
   const submitTip = heldTip ?? `${submitLabel}${queueLabel ? ': the agent reads it at its next step' : ''}  (Enter · Shift+Enter for a new line)`
   const queueTip = heldTip ?? `${queueLabel}: the agent reads it when its turn ends  (${shortcut('Enter')})`
@@ -436,7 +436,7 @@ export const Composer = forwardRef<ComposerHandle, {
                     <FileText className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
                     <span className="truncate">{path.split('/').pop()}</span>
                     {onDetach && (
-                      <button type="button" aria-label={`Take ${path} off`} onClick={() => onDetach(path)} className="focus-ring flex size-4 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground">
+                      <button type="button" aria-label={`Remove ${path}`} onClick={() => onDetach(path)} className="focus-ring flex size-4 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground">
                         <X className="size-3" aria-hidden />
                       </button>
                     )}

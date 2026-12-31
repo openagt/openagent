@@ -1,6 +1,6 @@
 {
   "name": "@openagt/ask",
-  "description": "How a coding agent asks the person to decide: the skill that teaches it one await-choices block, the reading of that block, the question's card in the chat, the answer that resumes the run, and \"Needs answer\".",
+  "description": "Lets coding agents ask you questions in the chat, as a card you answer, instead of guessing.",
   "license": "MIT",
   "repository": {
     "type": "git",

@@ -23,7 +23,7 @@ export async function addFolder(ctx: AddContext, path: string): Promise<AddResul
   // A folder that is not there would reach git as a missing cwd, which says the confusing
   // "spawn git ENOENT" rather than what is wrong.
   const abs = resolve(path)
-  if (!(await isFolder(abs))) return { ok: false, error: `path does not exist or is not a directory: ${abs}` }
+  if (!(await isFolder(abs))) return { ok: false, error: `There is no folder at ${abs}.` }
   // Adding makes a repository of the folder: never of a whole home folder or disk.
   const refused = await notAProject(abs)
   if (refused !== undefined) return { ok: false, error: refused }

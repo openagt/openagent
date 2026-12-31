@@ -4,7 +4,7 @@
 // comment's words under it; a thread's red checks, conflict and merge together, as GitHub's. Under `On GitHub, you were handed these
 // and have not cleared them:`, the words an ended session is woken for, which it was handed before
 // (`- @suleimansh on #2725: <words> (<url>)`), are owed, not news: no card, and a prompt of them alone says how many under
-// it, no more, as the session's Owed on GitHub list names them. An output read as no such thing is shown as text.
+// it, no more, as the session's GitHub comments list names them. An output read as no such thing is shown as text.
 import { GitHubMark } from '@openagt/ui/module'
 import type { UiPrompt, UiPromptCard, UiPromptCardLine, UiPromptCards } from '@openagt/sessions/parts'
 
@@ -148,7 +148,7 @@ export function replyCards({ text: printed, automation }: UiPrompt): UiPromptCar
   if (items.length === 0) return undefined
   const cards = items.filter(item => item.kind !== 'owed').map(card)
   const owed = items.length - cards.length
-  return { cards, ...(cards.length === 0 ? { did: `reminded about ${owed === 1 ? 'a comment' : `${owed} comments`} still owed` } : {}) }
+  return { cards, ...(cards.length === 0 ? { did: `reminded about ${owed === 1 ? 'a comment' : `${owed} comments`} not answered yet` } : {}) }
 }
 
 /** One item's head line under a thread's head. */
@@ -164,7 +164,7 @@ function threadItem(line: string, thread: Place): Thing | undefined {
   const checks = CHECKS.exec(line)
   if (checks) return { kind: 'github', place: thread, lines: [{ mark: 'danger', text: `The checks ${checks[1]!.replace(/"([^"]+)" \(([^)]+)\)/g, (_, name: string, url: string) => check(name, url))} failed.` }] }
   const conflict = CONFLICT.exec(line)
-  if (conflict) return { kind: 'github', place: thread, lines: [{ mark: 'warning', text: `It conflicts with ${conflict[1]}, which moved since.` }] }
+  if (conflict) return { kind: 'github', place: thread, lines: [{ mark: 'warning', text: `It conflicts with ${conflict[1]}, which has new commits.` }] }
   const merged = MERGED.exec(line)
   if (merged) return { kind: 'github', place: thread, lines: [{ text: merged[1] !== undefined ? `@${merged[1]} merged it.` : 'It was merged.' }] }
   return undefined

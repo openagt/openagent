@@ -1,6 +1,6 @@
 {
   "name": "@openagt/ui-card-waiting",
-  "description": "The Overview's card \"Waiting on human\": what waits on the person in every project, as the modules say it.",
+  "description": "The Overview card \"Waiting on human\" of the OpenAgent dashboard: everything that waits on you, in every project.",
   "license": "MIT",
   "repository": {
     "type": "git",

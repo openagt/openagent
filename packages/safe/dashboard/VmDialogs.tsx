@@ -54,8 +54,8 @@ function SetUp({ vm, reload, onClose }: { vm: VmRead; reload: () => Promise<void
           <Check className="size-4 text-success" aria-hidden />
           The VM is on.
         </p>
-        <p>OpenAgent in it is a fresh start: set it up there as you did here. It starts when you log in.</p>
-        <p className="text-muted-foreground">OpenAgent on this computer stays at http://localhost:4200. Its automations still run there, outside the VM: switch them off on the page Automations, and set them up again in the VM.</p>
+        <p>It has its own OpenAgent, which starts empty: add your accounts and projects there. The VM starts whenever you log in to this computer.</p>
+        <p className="text-muted-foreground">OpenAgent on this computer stays at http://localhost:4200. Its automations still start agents outside the VM: switch them off on its Automations page, and set them up again in the VM.</p>
         <div className={cn('flex justify-end gap-2', DIALOG_PRESSES_CLASS)}>
           <Button variant="secondary" onClick={onClose}>
             Close
@@ -84,7 +84,7 @@ function Asks({ vm, reload, onClose, failed }: { vm: VmRead; reload: () => Promi
         {asks?.error ?? (
           <>
             <Loader2 className="size-4 animate-spin" aria-hidden />
-            Reading this computer…
+            Checking this computer…
           </>
         )}
       </p>
@@ -111,14 +111,14 @@ function Asks({ vm, reload, onClose, failed }: { vm: VmRead; reload: () => Promi
         void start()
       }}
     >
-      <p>OpenAgent sets up a Linux VM for all your projects, and installs itself in it. Nothing of this computer is shared with it: you start fresh there, and your agents can't reach your files, your logins or the programs on this computer.</p>
+      <p>OpenAgent creates a Linux VM and installs itself in it. This computer shares nothing with the VM: agents in it can't reach your files, your logins or the programs on this computer, and you add your accounts and projects there again.</p>
       <SizeFields size={picked} onChange={setSize} />
       {advice !== undefined && <p className="text-warning">{advice}</p>}
       {said.password && (
         <div className="space-y-1.5">
-          <Label htmlFor="vm-password">Your password</Label>
+          <Label htmlFor="vm-password">Your password on this computer</Label>
           <Input id="vm-password" type="password" autoComplete="current-password" value={password} onChange={event => setPassword(event.target.value)} />
-          <p className="text-xs text-muted-foreground">{`As the administrator, once, to ${said.password.join(' and to ')}. It is not saved.`}</p>
+          <p className="text-xs text-muted-foreground">{`Needed once, as administrator, to ${said.password.join(' and to ')}. It is not saved.`}</p>
         </div>
       )}
       {error !== undefined && (
@@ -154,7 +154,7 @@ function Steps({ at, children }: { at: Step | undefined; children: React.ReactNo
           </li>
         ))}
       </ol>
-      <p className="text-xs text-muted-foreground">This takes a few minutes. You can close this: it goes on.</p>
+      <p className="text-xs text-muted-foreground">This takes a few minutes. It continues if you close this.</p>
       {children}
     </div>
   )
@@ -195,7 +195,7 @@ export function ResizeVmDialog({ vm, size, reload, onClose }: { vm: VmRead; size
     <Dialog open onOpenChange={next => !next && onClose()} title="Resize the VM">
       <div className="space-y-4 text-sm">
         <SizeFields size={picked} onChange={setPicked} least={{ cpus: 1, memory: 1, disk: size.disk }} />
-        {vm.vm === 'on' && <p className="text-muted-foreground">The VM stops for this, and starts again: your agents pause, and go on after.</p>}
+        {vm.vm === 'on' && <p className="text-muted-foreground">The VM restarts for this: your agents pause, then continue.</p>}
         {advice !== undefined && <p className="text-warning">{advice}</p>}
         {(wrong ?? (pressed?.ok === false ? pressed.error : undefined)) !== undefined && <p role="alert" className="text-danger">{wrong ?? (pressed?.ok === false ? pressed.error : '')}</p>}
         <div className={cn('flex justify-end gap-2', DIALOG_PRESSES_CLASS)}>
@@ -228,21 +228,21 @@ export function DeleteVmDialog({ reload, onClose }: { reload: () => Promise<void
   return (
     <Dialog open onOpenChange={next => !next && onClose()} title="Delete the VM?">
       <div className="space-y-3 text-sm">
-        <p>The VM and everything in it are deleted: its projects, its sessions, its logins. Your agents run on this computer again.</p>
+        <p>The VM is deleted forever, with its projects, sessions and logins. Your agents then run on this computer again, outside any VM.</p>
         {unpushed === undefined ? (
           <p className="flex items-center gap-2 text-muted-foreground">
             <Loader2 className="size-4 animate-spin" aria-hidden />
             Looking for work that isn't pushed…
           </p>
         ) : unpushed.error !== undefined ? (
-          <p className="text-warning">{`Work that isn't pushed could not be listed: ${unpushed.error}`}</p>
+          <p className="text-warning">{`Could not list the work that isn't pushed: ${unpushed.error}`}</p>
         ) : lines === undefined ? (
-          <p className="text-warning">The VM is stopped, so work in it that isn't pushed can't be listed. Start it first to see it.</p>
+          <p className="text-warning">The VM may hold work that isn't pushed. To check, start it first.</p>
         ) : lines.length === 0 ? (
-          <p className="text-muted-foreground">Everything in it is pushed.</p>
+          <p className="text-muted-foreground">All work in its repos is pushed.</p>
         ) : (
           <div role="alert">
-            <p className="font-medium text-danger">Not pushed, and lost with it:</p>
+            <p className="font-medium text-danger">This work isn't pushed, and will be lost:</p>
             <ul className="mt-1 ml-5 list-disc">
               {lines.map(line => (
                 <li key={line}>{line}</li>

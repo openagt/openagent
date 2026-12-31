@@ -26,7 +26,7 @@ export function prPresses(read: PrHandoff): Partial<Record<PressId, UiOffer>> {
   const pr = read.pr
   const opened = pr?.state === 'OPEN' ? openPrPresses(pr) : {}
   if (read.armed && pr) return { 'merge-pr': { noteOnly: true, note: `PR #${pr.number} merges when its checks pass.` }, ...opened }
-  if (read.update) return { 'update-pr': { note: 'not in the PR yet', rank: 20 }, ...opened }
+  if (read.update) return { 'update-pr': { note: 'commits not in the PR yet', rank: 20 }, ...opened }
   // Its fix first, its merge after it under the arrow, with no words beside the fix: who merges is said in the merge's hover.
   const onIt = read.merge && pr && read.fix ? { 'fix-pr': fixPress(read.fix), ...opened } : opened
   // It conflicts: its merge is shown, greyed, and its hover says why.
@@ -83,7 +83,7 @@ function carriesNote(carries: Carries): Pick<UiOffer, 'note' | 'title'> {
   const base = /^[0-9a-f]{40}$/.test(carries.base) ? 'the main branch' : carries.base.replace(/^origin\//, '')
   const files = `${carries.files} file${carries.files === 1 ? '' : 's'}`
   const commits = `${carries.commits} commit${carries.commits === 1 ? '' : 's'}`
-  return { note: `${files} over ${base}`, title: `A pull request against ${base} carries ${commits} · ${files} · +${carries.insertions} −${carries.deletions}, this run's work among them.` }
+  return { note: `${files} differ${carries.files === 1 ? 's' : ''} from ${base}`, title: `Compared with ${base}, this branch has ${commits} · ${files} · +${carries.insertions} −${carries.deletions}: this session's work and that of the branch it started from.` }
 }
 
 /**

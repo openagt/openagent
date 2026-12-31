@@ -68,7 +68,7 @@ export function AddProjectPanel({
   const add = async () => {
     const from = typed.trim()
     if (busy || (folder === undefined && !from)) return
-    const outcome = await run(() => (folder === undefined ? addFromAddress(host, from) : addProject(host, folder)), 'Failed to add the project.')
+    const outcome = await run(() => (folder === undefined ? addFromAddress(host, from) : addProject(host, folder)), 'Could not add the project.')
     if (!outcome.ok) return setAdding(false)
     projectsChanged({ added: true })
     setAdded(outcome.value.path)
@@ -139,7 +139,7 @@ export function AddProjectPanel({
           </>
         ) : folder === undefined ? (
           <form onSubmit={submit}>
-            <p className={TITLE}>Add project from a GitHub address</p>
+            <p className={TITLE}>Add a project from a Git URL</p>
             <label className="mb-2 block text-sm text-muted-foreground" htmlFor="add-project-address">
               The repository&rsquo;s address. Any git host works.
             </label>
@@ -155,7 +155,7 @@ export function AddProjectPanel({
               autoCorrect="off"
               className="font-mono"
             />
-            <p className="mt-2 text-sm text-muted-foreground">It is cloned into the projects folder of this computer, with the logins this computer has.</p>
+            <p className="mt-2 text-sm text-muted-foreground">OpenAgent clones it into ~/projects. If it is private, first add an account that can read it in Settings › Accounts.</p>
             {error && <p role="alert" className="mt-3 text-sm text-danger"><Linked text={error} /></p>}
             <div className={cn(PRESSES, 'justify-end')}>
               <Button type="button" variant="secondary" onClick={onClose}>

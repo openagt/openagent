@@ -16,7 +16,7 @@ const firstTop = (page: Page) => page.evaluate<number>(`document.querySelector('
 
 /** Pick up the card at `at` by its handle. */
 async function pickUp(page: Page, at: number): Promise<void> {
-  const handle = page.locator('[data-card]').nth(at).getByRole('button', { name: /: arrow keys$/ })
+  const handle = page.locator('[data-card]').nth(at).getByRole('button', { name: / with the arrow keys$/ })
   await handle.scrollIntoViewIfNeeded()
   const box = await handle.boundingBox()
   assert.ok(box)
@@ -107,7 +107,7 @@ test('Add cards previews the cards off the page and puts several back in one go;
       const card = page.locator('[data-card]').nth(1)
       await card.hover()
       await card.locator('[data-customize]').click()
-      for (const name of names) await page.getByRole('button', { name: `Take ${name} off the Overview` }).click()
+      for (const name of names) await page.getByRole('button', { name: `Remove ${name} from the Overview` }).click()
       await page.keyboard.press('Escape')
     }
     // The prompt box takes the keyboard wherever it is drawn anew, but not from the dialog, nor from the press under the cards.

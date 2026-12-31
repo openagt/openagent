@@ -11,7 +11,7 @@ export function noProjectYet(listed: number): AttentionItem[] {
       scope: 'computer',
       id: 'no-project',
       words: 'Add your first project',
-      detail: 'A git repo your agents work in, each in its own copy and on its own branch. Your files and your branch stay as they are.',
+      detail: 'A repo your agents work in. By default, each session gets its own copy, so your files stay as they are.',
       fix: { label: 'Add a project', action: ADD_PROJECT },
     },
   ]

@@ -10,7 +10,7 @@ import { PrChecksAt, TitledRows, type WorkRowPr } from './WorkRow.js'
 /** What a part of a run's page that failed is called. */
 const PART_NAMES: Record<UiChatPartAt, string> = {
   work: "session's work",
-  summary: 'run summary',
+  summary: 'session summary',
   labels: 'session labels',
   environment: "session's repos",
   activity: "session's activity",

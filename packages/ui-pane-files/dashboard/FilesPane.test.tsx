@@ -92,7 +92,7 @@ describe('the Files pane’s reads (#815)', () => {
 
   test('no file is marked changed, and a run’s tree says where it was read from', async () => {
     render(<FilesPane projectId="p1" agentId="run-1" context={context()} />)
-    await waitFor(() => expect(screen.getByText('From the session’s checkout')).toBeTruthy())
+    await waitFor(() => expect(screen.getByText('From the session’s folder')).toBeTruthy())
     expect(fileRow('README.md').textContent).toBe('README.md')
   })
 
@@ -125,7 +125,7 @@ describe('the Files pane’s reads (#815)', () => {
   test('a run starting here shows the project’s files, captioned so, until its checkout is there', async () => {
     readTree.mockResolvedValue({ source: 'starting', files })
     render(<FilesPane projectId="p1" agentId="run-1" context={context()} />)
-    await waitFor(() => expect(screen.getByText('Starting from the project’s files')).toBeTruthy())
+    await waitFor(() => expect(screen.getByText('The project’s files, while the session starts')).toBeTruthy())
     expect(screen.getByText('README.md')).toBeTruthy()
     readTree.mockResolvedValue({ source: 'checkout', files: ['made-by-run.ts'] })
     await waitFor(() => expect(screen.getByText('made-by-run.ts')).toBeTruthy(), { timeout: 3_000 })
@@ -154,7 +154,7 @@ describe('the Files pane’s reads (#815)', () => {
   test('a run whose files are gone says so, instead of showing the project’s own', async () => {
     readTree.mockResolvedValue({ source: 'gone' })
     render(<FilesPane projectId="p1" agentId="run-1" context={context()} />)
-    await waitFor(() => expect(screen.getByText(/This session’s files are gone from this computer/)).toBeTruthy())
+    await waitFor(() => expect(screen.getByText(/Could not find this session’s files/)).toBeTruthy())
     expect(screen.queryByText('README.md')).toBeNull()
   })
 
@@ -300,7 +300,7 @@ describe('opening files, as Claude Code on the web does', () => {
     fireEvent.click(await screen.findByText('Attach as context'))
     expect(toggle).toHaveBeenCalledWith('README.md')
     rerender(<FilesPane projectId="p1" context={context(['README.md'], toggle)} />)
-    expect(within(fileRow('README.md')).getByLabelText('In the Context')).toBeTruthy()
+    expect(within(fileRow('README.md')).getByLabelText('Attached as context')).toBeTruthy()
     fireEvent.contextMenu(fileRow('README.md'))
     expect(await screen.findByText('Remove from context')).toBeTruthy()
   })
@@ -416,8 +416,8 @@ describe('opening files, as Claude Code on the web does', () => {
     }
     await say({ path: 'README.md', text: '', truncated: false, binary: false }, 'README.md', 'Empty file.')
     await say({ path: 'README.md', text: '', truncated: false, binary: true }, 'README.md', 'Binary file, nothing to show.')
-    await say({ path: 'README.md', text: '# Long', truncated: true, binary: false }, 'README.md', 'Cut here. The rest is in the worktree.')
-    await say(null, 'README.md', 'This file is not here: it was deleted or moved, or it cannot be read.')
+    await say({ path: 'README.md', text: '# Long', truncated: true, binary: false }, 'README.md', 'The file is too long to show in full.')
+    await say(null, 'README.md', 'Could not open this file. It may have been deleted or moved.')
   })
 
   test('an image is its picture; an SVG its picture over its lines', async () => {
@@ -548,7 +548,7 @@ describe("a run's scratch folder", () => {
     readCopies.mockResolvedValue({ project: 'openagent-sessions', copies: [], scratch: { files: ['a.log'], bytes: 4096 } })
     render(<FilesPane projectId="session" agentId="run-1" copiesOnly context={context()} />)
     await waitFor(() => expect(screen.getByText('Scratch')).toBeTruthy())
-    expect(screen.queryByText('This session has no copy of a repository.')).toBeNull()
+    expect(screen.queryByText('This session has no repo.')).toBeNull()
   })
 
   test('a file of the scratch folder asked for from the chat by its whole path opens', async () => {

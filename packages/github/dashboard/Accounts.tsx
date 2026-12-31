@@ -29,7 +29,7 @@ import { missingWords, server, useAccounts, type AccountsRead, type Pressed } fr
 // never used.
 
 /** What the part says while gh cannot be asked, and the room it waits in. */
-const UNREAD = 'GitHub could not be asked for its accounts.'
+const UNREAD = "Could not read OpenAgent's GitHub accounts."
 
 /** The Accounts page's GitHub accounts, with the press that adds another. */
 export function AccountsSection() {
@@ -100,7 +100,7 @@ function Accounts({ accounts: p, onChanged }: { accounts: AccountsRead; onChange
                 meta={[
                   // On a machine shared by a team, whose it is first, and whether it is shared.
                   account.of !== undefined && <span>{account.mine ? 'yours' : account.of}</span>,
-                  <span className={cn(!account.ok && 'text-warning')}>{!account.ok ? `${p.name} no longer takes this login: add it again` : account.shared ? 'shared with the team' : 'Added to OpenAgent'}</span>,
+                  <span className={cn(!account.ok && 'text-warning')}>{!account.ok ? `${p.name} no longer accepts this login: add the account again` : account.shared ? 'shared with the team' : 'Added to OpenAgent'}</span>,
                 ]}
                 under={
                   <>
@@ -109,8 +109,8 @@ function Accounts({ accounts: p, onChanged }: { accounts: AccountsRead; onChange
                       <span role="group" aria-label={`Remove @${account.login}`} className="mt-1 flex flex-wrap items-center gap-2">
                         <span className="min-w-0 grow basis-60 text-muted-foreground">
                           {p.accounts.length === 1
-                            ? `Sessions work as @${account.login}. Without it they have no ${p.name} account until you add one.`
-                            : `OpenAgent forgets @${account.login}. The login goes on working wherever else it is.`}
+                            ? `Without @${account.login}, sessions have no ${p.name} account until you add another one.`
+                            : `OpenAgent deletes its login for @${account.login} from this computer, but does not revoke it on ${p.name}.`}
                         </span>
                         <Button size="sm" variant="destructive" loading={busy} onClick={() => void act(account.login, 'remove', () => server(host).forget(NO_PROJECT, { login: account.login }))}>
                           {busy ? 'Removing…' : 'Remove'}
@@ -173,7 +173,7 @@ function WorkflowScopeMissing({ login, command }: { login: string; command: stri
   return (
     <span role="note" aria-label={`@${login} lacks the workflow scope`} className="mt-1 block text-muted-foreground">
       <span className="inline-flex flex-wrap items-center gap-x-1.5">
-        <span>No workflow scope: only pushes to .github/workflows need it.</span>
+        <span>Can't push changes to .github/workflows: this login lacks the workflow scope.</span>
         <button type="button" aria-expanded={shown} className="underline-offset-2 hover:text-foreground hover:underline" onClick={() => setShown(!shown)}>
           {shown ? 'Hide command' : 'Show command'}
         </button>
@@ -181,7 +181,7 @@ function WorkflowScopeMissing({ login, command }: { login: string; command: stri
       </span>
       {shown && (
         <span className="mt-1 block">
-          Sign in to @{login} again to add it, or run: <code className="font-mono break-all select-all">{command}</code>
+          To add it, sign in to @{login} again, or run: <code className="font-mono break-all select-all">{command}</code>
         </span>
       )}
     </span>

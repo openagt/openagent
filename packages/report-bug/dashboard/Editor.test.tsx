@@ -31,10 +31,10 @@ const attached = (on: ReturnType<typeof mount>) => {
   return on.onAttach.mock.calls.at(-1)![0]
 }
 
-test("the editor says how the picture was taken and its size, and that the repository is public; it starts on the box, in red", () => {
+test("the editor says how the picture was taken and its size, and that the report is public; it starts on the box, in red", () => {
   mount()
   expect(editor().textContent).toContain('Area400 × 520')
-  expect(editor().textContent).toContain('Hide blacks out what must not be shown: openagt/openagent is public.')
+  expect(editor().textContent).toContain('The report is public: use Hide to black out anything private.')
   expect(tool('Box').getAttribute('aria-pressed')).toBe('true')
   expect(within(screen.getByRole('toolbar', { name: 'Colour' })).getByRole('button', { name: 'Red' }).getAttribute('aria-pressed')).toBe('true')
   expect(editor().hasAttribute(OWN)).toBe(true)

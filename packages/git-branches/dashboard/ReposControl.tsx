@@ -313,7 +313,7 @@ export function ReposMenu({
                         <FolderGit2 className="size-3.5" aria-hidden />
                       </MenuMark>
                       <RowWords label={project} detail={without} tag="project" />
-                      <Lock className="size-3.5 shrink-0 text-muted-foreground" aria-label="Kept with the project" />
+                      <Lock className="size-3.5 shrink-0 text-muted-foreground" aria-label="Always included: the project's repo" />
                       <MenuMark className="w-4 justify-center">
                         <Check className="size-4" aria-hidden />
                       </MenuMark>
@@ -332,7 +332,7 @@ export function ReposMenu({
                               {/* At the right, where every menu's mark stands: a picked one's × (a lock for one the session keeps) and its tick; any other's +. */}
                               {isPicked(row) ? (
                                 <>
-                                  {isKept(row) ? <Lock className="size-3.5 shrink-0 text-muted-foreground" aria-label="Copied already" /> : <X className="size-3.5 shrink-0 text-muted-foreground" aria-label="Take it off" />}
+                                  {isKept(row) ? <Lock className="size-3.5 shrink-0 text-muted-foreground" aria-label="Copied already" /> : <X className="size-3.5 shrink-0 text-muted-foreground" aria-label="Remove" />}
                                   <MenuMark className="w-4 justify-center">
                                     <Check className="size-4" aria-hidden />
                                   </MenuMark>
@@ -351,10 +351,10 @@ export function ReposMenu({
                     )}
                   </Combobox.List>
                   <p className="px-2 pt-1.5 pb-1 text-xs text-muted-foreground">
-                    {project !== undefined ? "The project's repo comes with the project. + copies another repo into the session's folder." : kept ? "Repos already copied stay. + copies one more for your next message." : "+ copies a repo into the session's folder."}
+                    {project !== undefined ? "+ copies another repo into the session's folder." : kept ? "+ copies another repo into the session's folder, with your next message." : "+ copies a repo into the session's folder."}
                   </p>
                   {repos === null || repos.loading ? (
-                    <p role="status" className="px-2 py-1.5 text-xs text-muted-foreground">Looking for repos on this computer…</p>
+                    <p role="status" className="px-2 py-1.5 text-xs text-muted-foreground">Looking for repos…</p>
                   ) : !typed.trim() && repos.repos.length > REPOS_SHOWN ? (
                     <p className="px-2 py-1.5 text-xs text-muted-foreground">Search to see more of the {repos.repos.length} repos.</p>
                   ) : null}

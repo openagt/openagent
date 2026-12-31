@@ -66,7 +66,7 @@ describe('the line, in days from an even pace', () => {
     expect(line.getAttribute('aria-valuetext')).toBe('1 day behind an even pace')
     expect(screen.getByText('1 day behind an even pace')).toBeTruthy()
     expect(call).toHaveBeenCalledWith('line', {})
-    expect(screen.getByText(/^Beta\. Automations stop early on each account/)).toBeTruthy()
+    expect(screen.getByText(/^Beta\. Keeps usage for the sessions you start/)).toBeTruthy()
   })
 
   test('while it is read, the section says so', () => {
@@ -92,7 +92,7 @@ describe('the line, in days from an even pace', () => {
     show(-1, () => ({ ok: false, error: 'a line is a number of percentage points' }))
     const line = await slider()
     drag(line, 2)
-    expect((await screen.findByRole('alert')).textContent).toBe('The limit was not saved: a line is a number of percentage points')
+    expect((await screen.findByRole('alert')).textContent).toBe('Could not save the limit: a line is a number of percentage points')
     expect(line.value).toBe('-1')
   })
 
@@ -104,7 +104,7 @@ describe('the line, in days from an even pace', () => {
     })
     const line = await slider()
     drag(line, 1)
-    expect((await screen.findByRole('alert', undefined, { timeout: 3000 })).textContent).toBe('The limit was not saved: Failed to fetch')
+    expect((await screen.findByRole('alert', undefined, { timeout: 3000 })).textContent).toBe('Could not save the limit: Failed to fetch')
     down = false
     drag(line, 2)
     await waitFor(() => expect(saves(call)).toEqual([points(1), points(2)]), { timeout: 3000 })
@@ -113,7 +113,7 @@ describe('the line, in days from an even pace', () => {
 
   test('one that cannot be read says so, with no slider and no account measured against it', async () => {
     show(0, undefined, () => ({ ok: false, error: 'not a number' }))
-    expect((await screen.findByRole('alert')).textContent).toBe('The limit could not be read.')
+    expect((await screen.findByRole('alert')).textContent).toBe('Could not read the limit.')
     expect(screen.queryByRole('slider')).toBeNull()
     expect(screen.queryByRole('list', { name: 'Accounts' })).toBeNull()
   })
@@ -125,7 +125,7 @@ describe('where each account stands', () => {
       account('Rom', { windows: week(11, 6) }),
       account('Suleiman', { windows: week(4, 3.5) }),
       account('Dani', { windows: week(100, 4) }),
-      account('Dani_4', { windows: week(0, 5), out: 'refused, tried again in 1 h' }),
+      account('Dani_4', { windows: week(0, 5), out: 'refused, next try in 1 h' }),
       account('Sulieman', { windows: [{ window: 'thirty_day', percentUsed: 1, resetsAt: NOW + 20 * DAY }] }),
       account('New', {}),
       account('Old', { windows: week(1, 1), notReadNow: true }),
@@ -135,9 +135,9 @@ describe('where each account stands', () => {
     expect(rows()).toEqual([
       // 11% used and a day behind: once 11% + 1/7 of the week has gone by, 1.77 days into it, to the next quarter of an hour.
       'Rom89% leftWait until Thu 1:30pm',
-      'Suleiman96% leftCan use it until 64% left',
+      'Suleiman96% leftCan use it until 64% is left',
       'Dani0% leftUsed up, resets Sun 7:00pm',
-      'Dani_4Refused, tried again in 1 h',
+      'Dani_4Refused, next try in 1 h',
       'Sulieman99% leftCan use it until the month is used up',
       'NewWait until its usage can be read',
       'Old99% leftWait until its usage can be read',
@@ -150,9 +150,9 @@ describe('where each account stands', () => {
     const line = await slider()
     expect(rows()).toEqual(['Rom89% leftWait until Thu 1:30pm'])
     drag(line, 0)
-    expect(rows()).toEqual(['Rom89% leftCan use it until 86% left'])
+    expect(rows()).toEqual(['Rom89% leftCan use it until 86% is left'])
     drag(line, 3.5)
-    expect(rows()).toEqual(['Rom89% leftCan use it until 36% left'])
+    expect(rows()).toEqual(['Rom89% leftCan use it until 36% is left'])
     expect(saves(call)).toEqual([])
   })
 

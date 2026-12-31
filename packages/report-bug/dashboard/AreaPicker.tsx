@@ -140,11 +140,11 @@ export function AreaPicker({
         <button type="button" className="report-bug-bar-go focus-ring h-8 rounded-md px-3 text-sm font-medium" disabled={!area} onClick={() => area && onTake(area)}>
           Capture
         </button>
-        <button type="button" aria-label="Leave" className="report-bug-bar-leave focus-ring flex size-8 items-center justify-center rounded-md" onClick={onLeave}>
+        <button type="button" aria-label="Cancel" className="report-bug-bar-leave focus-ring flex size-8 items-center justify-center rounded-md" onClick={onLeave}>
           <X className="size-4" aria-hidden />
         </button>
       </div>
-      <p className="report-bug-chip pointer-events-none absolute top-24 left-1/2 -translate-x-1/2 rounded-full px-3 py-1 text-xs whitespace-nowrap">Drag out an area · Enter takes it · Esc leaves</p>
+      <p className="report-bug-chip pointer-events-none absolute top-24 left-1/2 -translate-x-1/2 rounded-full px-3 py-1 text-xs whitespace-nowrap">Drag to select an area · Enter captures it · Esc cancels</p>
     </div>
   )
 }

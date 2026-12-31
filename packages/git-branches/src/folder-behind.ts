@@ -110,20 +110,20 @@ async function syncFolder(cwd: string, deps: FolderBehindDeps): Promise<Blocked 
   const behind = await readFolderBehind(cwd, deps)
   if (!behind) return undefined
   // Its files are not changed under an agent at work in it: the person's own Pull (`updateFolder`) still does.
-  if ((await workingInFolder(cwd)).length > 0) return { ...behind, reason: 'A session is working in the folder.' }
+  if ((await workingInFolder(cwd)).length > 0) return { ...behind, reason: 'Not pulled automatically: a session is working in the folder.' }
   const ref = `refs/remotes/origin/${behind.branch}`
   try {
     const own = (await git(['rev-list', '--count', `${ref}..HEAD`], cwd)).trim() !== '0'
     const dirty = (await git(['status', '--porcelain', '--untracked-files=no'], cwd)).trim() !== ''
-    const reasons = [dirty ? 'uncommitted changes' : undefined, own ? 'commits of its own' : undefined].filter(Boolean)
-    if (reasons.length > 0) return { ...behind, reason: `The folder has ${reasons.join(' and ')}.` }
+    const reasons = [dirty ? 'uncommitted changes' : undefined, own ? 'commits that are not on origin' : undefined].filter(Boolean)
+    if (reasons.length > 0) return { ...behind, reason: `Not pulled automatically: the folder has ${reasons.join(' and ')}.` }
     if (await currentBranch(cwd, git) !== behind.branch) return undefined
     await git(['merge', '--ff-only', '--no-overwrite-ignore', '--quiet', ref], cwd)
     return undefined
   } catch (error) {
     const reason = /untracked working tree files? would be overwritten/i.test(gitReason(error))
-      ? 'The update would overwrite an untracked file.'
-      : 'Git could not update the folder automatically.'
+      ? 'Not pulled automatically: it would overwrite an untracked file.'
+      : 'Git could not pull automatically.'
     return { ...behind, reason }
   }
 }

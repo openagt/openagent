@@ -53,8 +53,8 @@ export function attachmentNames(attachments: readonly BoxAttachment[]): string[]
 
 /** What the box's images and files hold a send for, in words; none when they hold none. */
 export function attachmentsHold(attachments: readonly BoxAttachment[]): string | undefined {
-  if (attachments.some(one => one.error !== undefined)) return attachments.some(one => one.error !== undefined && one.file === undefined) ? 'Remove the image that could not be kept' : 'Remove the file that could not be kept'
-  if (attachments.some(one => one.name === undefined)) return attachments.some(one => one.name === undefined && one.file === undefined) ? 'The images are still being kept' : 'The files are still being kept'
+  if (attachments.some(one => one.error !== undefined)) return attachments.some(one => one.error !== undefined && one.file === undefined) ? 'Remove the image that could not be attached' : 'Remove the file that could not be attached'
+  if (attachments.some(one => one.name === undefined)) return attachments.some(one => one.name === undefined && one.file === undefined) ? 'The images are still uploading' : 'The files are still uploading'
   return undefined
 }
 
@@ -125,8 +125,8 @@ function release(attachment: BoxAttachment): void {
 
 /** Why a keep that threw did not keep, in words: only a call that never reached OpenAgent is OpenAgent's absence; one it refused says why. */
 function keepFailed(what: 'image' | 'file', err: unknown): { error: string } {
-  if (isUnreachable(err) || !(err instanceof Error)) return { error: `The ${what} could not be kept. ${UNREACHABLE_SAID}` }
-  return { error: `The ${what} could not be kept: ${err.message}` }
+  if (isUnreachable(err) || !(err instanceof Error)) return { error: `Could not attach the ${what}. ${UNREACHABLE_SAID}` }
+  return { error: `Could not attach the ${what}: ${err.message}` }
 }
 
 /** Keep `file` as it is: answers the name it was kept under, or why it was not. One past the bound is refused before it goes. */

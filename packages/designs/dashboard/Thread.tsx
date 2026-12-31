@@ -122,7 +122,7 @@ export function Thread({
                     aria-label={comment.resolved ? 'Open again' : 'Resolve'}
                     aria-pressed={comment.resolved !== undefined}
                     disabled={changing.busy}
-                    onClick={() => void changing.run(() => presses.onResolve(comment.resolved === undefined), 'Could not resolve the comment')}
+                    onClick={() => void changing.run(() => presses.onResolve(comment.resolved === undefined), 'Could not change the comment')}
                     className={cn('size-7', comment.resolved && 'text-success')}
                   />
                 }
@@ -166,7 +166,7 @@ export function Thread({
                 sendsOnEnter(event, () => void (editing.trim() && save()))
               }}
               rows={2}
-              aria-label="The comment's words"
+              aria-label="Comment text"
               className="resize-none text-sm"
             />
             <div className="flex justify-end gap-2">
@@ -213,7 +213,7 @@ export function Thread({
           ) : (
             <span data-owed className="flex items-center gap-2 text-xs text-muted-foreground">
               <AgentMark className="opacity-60" />
-              Answer owed
+              Not answered
             </span>
           ))}
       </div>
@@ -254,7 +254,7 @@ export function Thread({
           open={deleting}
           onOpenChange={setDeleting}
           title="Delete this comment?"
-          body={comment.replies.length > 0 ? 'Its thread goes with it. What the agent changed for it stays.' : 'It is gone for everyone on the design.'}
+          body={comment.replies.length > 0 ? 'Its replies are deleted too, forever. What the agent changed stays.' : 'It is deleted forever, for everyone.'}
           confirmLabel="Delete"
           confirmBusyLabel="Deleting…"
           onConfirm={presses.onDelete}

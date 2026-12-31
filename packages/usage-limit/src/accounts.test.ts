@@ -58,7 +58,7 @@ test('an account with no week, only a month, has room until the month is used up
 })
 
 test('with no reading, or a week whose reset nobody knows, nothing starts: there is no telling what is spare', () => {
-  const unread = 'the quota could not be read, so there is no way to tell what is spare'
+  const unread = 'its usage could not be read'
   assert.equal(whyNotOn(undefined, ON_BOUNDARY), unread)
   assert.equal(whyNotOn([{ window: 'seven_day', percentUsed: 10 }], ON_BOUNDARY), unread)
 })

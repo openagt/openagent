@@ -154,8 +154,8 @@ export interface RunCliSessionOptions extends PromptExtras {
  * why, and what the agent was running then, which ended with it.
  */
 export function endedForNextLine(running: readonly string[]): string {
-  const cut = running.length > 0 ? ` What it was running ended with it: ${running.join('; ')}.` : ''
-  return `The turn was ended here: the next message goes on with another model, effort or account, which a turn keeps to its end.${cut}`
+  const cut = running.length > 0 ? ` This was stopped too: ${running.join('; ')}.` : ''
+  return `The turn ended here because the next message uses another model, effort or account, which cannot change during a turn.${cut}`
 }
 
 /**

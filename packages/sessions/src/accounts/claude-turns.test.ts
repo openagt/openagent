@@ -243,8 +243,8 @@ test('a message picks the account the session goes on on, the same conversation 
   await session.prompt('elsewhere', { account: 'Ada', resume: true })
   assert.equal(on(seen[5]!), 'own')
   assert.deepEqual(events.filter(e => e.type === 'notice'), [
-    { type: 'notice', message: "Rom's Claude is still at its limit: the session goes on on Dani's." },
-    { type: 'notice', message: "Ada is not one of the Claude accounts this session can use: the session goes on on Rom's." },
+    { type: 'notice', message: "Rom's Claude account is still at its limit: the session continues on Dani's." },
+    { type: 'notice', message: "Ada is not one of the Claude accounts this session can use: the session continues on Rom's." },
   ])
   assert.deepEqual(events.flatMap(e => (e.type === 'account' ? [e.account] : [])), ['Rom', 'Dani', 'Dani', 'Dani', 'Rom', 'Rom'])
 }))
@@ -258,7 +258,7 @@ test('an account its agent refused, picked, is passed over with its reason (#301
   const session = await new ClaudeCodeDriver({ spawn: turns([{ lines: DONE('one') }], seen), env: home.env, accounts: accountRotation(claudeLogins(), { ownLoginThere: () => true, path, now: () => NOW }) }).start({ cwd: '/ws', onEvent: e => events.push(e) })
   await session.prompt('go', { account: 'Dani' })
   assert.deepEqual(seen.map(on), ['own'])
-  assert.deepEqual(events.filter(e => e.type === 'notice'), [{ type: 'notice', message: "Claude refused Dani's: the session goes on on Rom's." }])
+  assert.deepEqual(events.filter(e => e.type === 'notice'), [{ type: 'notice', message: "Claude refused Dani's account: the session continues on Rom's." }])
 }))
 
 test('a run starts on the account it was told to; with every account at its limit the turn ends, saying which frees first', withFile(async (path, home) => {

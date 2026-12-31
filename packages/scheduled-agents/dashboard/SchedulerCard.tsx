@@ -3,7 +3,7 @@ import { Linked, Button, PageLink, Panel, PanelGroup, PartDescription, Skeleton,
 import { CodeWords } from './CodeWords.js'
 import { cannotRun, checkFailed, heldBy, readSchedulers, runScheduler, schedulersKey, rowTitle, schedulerStatus, schedulerStopped, startedNow, startsNext, unlistedWords, type Answered, type SchedulerCommand, type SchedulerRow } from './schedulers.js'
 
-// The Overview's Automations card: what starts by itself in every project that has this package,
+// The Overview's Automations card: the agents that start by themselves in every project that has this package,
 // read with `scheduler status` every 10 seconds. It is called what its page is called, and
 // its title opens that page. Per project: the rows that are switched on, each with when it starts
 // next, in the words its Edit panel uses ("Next start in 3h, if there is work"); then one line for
@@ -43,7 +43,7 @@ export function SchedulerCard({ projects }: UiCardProps) {
   )
   return (
     <PanelGroup bare title="Automations" action={<PageLink href={host.pageHref('automations')} onOpen={open}>Automations</PageLink>}>
-      <PartDescription>What starts by itself while nobody is at the keyboard</PartDescription>
+      <PartDescription>Agents that start by themselves, on a schedule or when there is work</PartDescription>
       <Slot
         of={{ state, value: rows }}
         // While they are read, a project's row as it stands with nothing switched on: its status over one sentence, each a
@@ -79,19 +79,19 @@ export function SchedulerCard({ projects }: UiCardProps) {
                     {row.keepAlive && <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">keep-alive</span>}
                     {row.lastTick && (
                       <span className="ml-auto shrink-0 text-xs text-muted-foreground">
-                        looked{' '}
+                        last active{' '}
                         <Tooltip>
                           <TooltipTrigger render={<span className="tabular-nums" />}>{formatAge(row.lastTick.at)}</TooltipTrigger>
-                          <TooltipContent>The scheduler last looked {formatDateTime(row.lastTick.at)}</TooltipContent>
+                          <TooltipContent>The scheduler was last active {formatDateTime(row.lastTick.at)}</TooltipContent>
                         </Tooltip>
                       </span>
                     )}
                   </div>
                   {row.error !== undefined && <p className="mt-1 text-xs text-muted-foreground"><Linked text={row.error} /></p>}
                   {/* Why the last look decided nothing; a scheduler that is stopped says that itself, above. */}
-                  {row.lastTick?.note && stopped === undefined && <p className="mt-1 text-xs text-muted-foreground">Its last look: <Linked text={row.lastTick.note} /></p>}
-                  {stopped !== undefined && row.error === undefined && on.length > 0 && <p className="mt-1 text-xs text-warning">Nothing starts by itself. {toPage('How to start it')}</p>}
-                  {row.error === undefined && row.commands.length === 0 && row.unreadable.length === 0 && <p className="mt-1 text-xs text-muted-foreground">Nothing is scheduled here. {toPage('New automation')}</p>}
+                  {row.lastTick?.note && stopped === undefined && <p className="mt-1 text-xs text-muted-foreground">Last check: <Linked text={row.lastTick.note} /></p>}
+                  {stopped !== undefined && row.error === undefined && on.length > 0 && <p className="mt-1 text-xs text-warning">No automation starts. {toPage('How to start the scheduler')}</p>}
+                  {row.error === undefined && row.commands.length === 0 && row.unreadable.length === 0 && <p className="mt-1 text-xs text-muted-foreground">No automations yet. {toPage('New automation')}</p>}
                   {on.length > 0 && (
                     <ul className="mt-2">
                       {on.map(command => (

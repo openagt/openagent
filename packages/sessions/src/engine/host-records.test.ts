@@ -68,7 +68,7 @@ test('a run still working is not deleted, nor a name that is no run id', async (
     const dir = liveDir(worktreePath(repo, id))
     await mkdir(dir, { recursive: true })
     await writeFile(join(dir, logCardFile(id)), JSON.stringify({ id, startedAt: '2026-01-01T00:00:00.000Z', status: 'running', caller: { pid: 4242, host: 'this-box' } }))
-    await assert.rejects(() => here.delete!({ id, project: projectAt(repo) }), /still going; stop it before deleting it/)
+    await assert.rejects(() => here.delete!({ id, project: projectAt(repo) }), /still working\. Stop it before deleting it\./)
     await assert.rejects(() => here.delete!({ id: '../etc/passwd', project: projectAt(repo) }), /invalid session id/)
   } finally {
     await removeRepo(repo)

@@ -184,7 +184,7 @@ test("a failed check: a press asks the run, with the check's log, never while it
 
     // Never while it works.
     status = 'working'
-    assert.deepEqual(await fixPr(host, { agentId: RUN, url }), { ok: false, error: 'The session is working: it fixes one thing at a time.' })
+    assert.deepEqual(await fixPr(host, { agentId: RUN, url }), { ok: false, error: 'This session is still working: ask again once it has finished.' })
     status = 'done'
     assert.equal((await fixPr(host, { agentId: RUN, url: 'https://github.com/o/fix/pull/6' })).ok, false, "another session's request")
     assert.deepEqual(await fixPr(host, { agentId: RUN, url }), { ok: true })

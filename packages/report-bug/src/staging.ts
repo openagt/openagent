@@ -77,7 +77,7 @@ export async function staged(root: string, id: string): Promise<string[]> {
  */
 export async function keepPart(root: string, id: string, part: { type?: unknown; file?: unknown; data: Buffer }): Promise<string> {
   const folder = folderOf(root, id)
-  if (!(await stat(folder).then(found => found.isDirectory(), () => false))) throw new Error('That report is not being sent any more: post it again.')
+  if (!(await stat(folder).then(found => found.isDirectory(), () => false))) throw new Error('The upload was interrupted: post the report again.')
   if (part.data.length === 0 || part.data.length > PART_MAX) throw new Error('A part of a file is at most 3 MB.')
   const files = await staged(root, id)
   let file: string

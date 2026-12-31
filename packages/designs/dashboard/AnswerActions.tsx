@@ -37,7 +37,7 @@ export function AnswerActions({ ask, rethink, presses }: { ask: Asked; /** Wheth
       {undone && (
         <>
           <span>Undone by {first(undone.by.name)}</span>
-          <Quiet label="Redo" disabled={busy} onClick={() => void run(() => presses.onUndo(answer.at, false), 'Could not take the undo back')} />
+          <Quiet label="Redo" disabled={busy} onClick={() => void run(() => presses.onUndo(answer.at, false), 'Could not redo')} />
         </>
       )}
       {undo && <Quiet label="Undo" disabled={busy} onClick={() => void run(() => presses.onUndo(answer.at, true), 'Could not undo')} />}

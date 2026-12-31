@@ -123,19 +123,19 @@ describe('ProjectList, the left column of the box\'s menu', () => {
     expect(screen.getByRole('option', { name: /blog/ }).querySelector('img')!.getAttribute('src')).toBe(blog.logo)
   })
 
-  test("a project's row says what is wrong with it, that it is not activated, or what the modules note of it", async () => {
+  test("a project's row says what is wrong with it, that it is not set up, or what the modules note of it", async () => {
     const stranded: ProjectSummary = { ...ALPHA, errors: [{ id: 'github:unreachable', title: 'The remote is unreachable', message: 'origin could not be reached: Permission denied (publickey)', since: '2026-08-20T10:00:00.000Z' }] }
-    const idle: ProjectSummary = { id: 'beta-2', path: '/home/me/beta', addedAt: '2026-01-01T00:00:00.000Z', name: 'beta', notes: [{ id: 'projects:not-activated', words: 'Not activated' }] }
+    const idle: ProjectSummary = { id: 'beta-2', path: '/home/me/beta', addedAt: '2026-01-01T00:00:00.000Z', name: 'beta', notes: [{ id: 'projects:not-activated', words: 'Not set up: add its folder again' }] }
     const local: ProjectSummary = { id: 'gamma-3', path: '/home/me/gamma', addedAt: '2026-01-01T00:00:00.000Z', name: 'gamma', notes: [{ id: 'projects:not-activated', words: 'Folder not on this disk' }] }
-    const kept: ProjectSummary = { id: 'delta-4', path: '/home/me/delta', addedAt: '2026-01-01T00:00:00.000Z', name: 'delta', notes: [{ id: 'projects:not-activated', words: 'Not activated' }] }
+    const kept: ProjectSummary = { id: 'delta-4', path: '/home/me/delta', addedAt: '2026-01-01T00:00:00.000Z', name: 'delta', notes: [{ id: 'projects:not-activated', words: 'Not set up: add its folder again' }] }
     renderPicker({ projects: [stranded, idle, local, kept] })
     await openMenu(trigger())
     const broken = screen.getByRole('option', { name: /alpha/ })
     expect(within(broken).getByText('The remote is unreachable').className).toContain('text-danger')
     expect(within(broken).getByText('The remote is unreachable').getAttribute('title')).toContain('Permission denied (publickey)')
-    expect(within(screen.getByRole('option', { name: /beta/ })).getByText('Not activated').className).toContain('text-muted-foreground')
+    expect(within(screen.getByRole('option', { name: /beta/ })).getByText('Not set up: add its folder again').className).toContain('text-muted-foreground')
     expect(within(screen.getByRole('option', { name: /gamma/ })).getByText('Folder not on this disk').className).toContain('text-muted-foreground')
-    expect(within(screen.getByRole('option', { name: /delta/ })).getByText('Not activated')).toBeTruthy()
+    expect(within(screen.getByRole('option', { name: /delta/ })).getByText('Not set up: add its folder again')).toBeTruthy()
   })
 
   test("a repository's address typed into the search is offered to add, unless a project or repo has it; picked, it is cloned at once, and is a project", async () => {
@@ -184,7 +184,7 @@ describe('ProjectList, the left column of the box\'s menu', () => {
     renderPicker({ where: [GITHUB([], { unreached: 'GitHub could not be reached: its repos are not listed.' }), broken] })
     await openMenu(trigger())
     expect(await screen.findByText('GitHub could not be reached: its repos are not listed.')).toBeTruthy()
-    expect(screen.getByText('On GitLab could not be read: its repos are not listed.')).toBeTruthy()
+    expect(screen.getByText('Could not load some repos (On GitLab).')).toBeTruthy()
     expect(screen.getByRole('option', { name: /vike/ })).toBeTruthy()
   })
 
@@ -434,7 +434,7 @@ describe('SidebarProject', () => {
 
   test("the rail's + opens a dialog: where a project starts from, and a search over the repos that could be one", async () => {
     renderAdd()
-    expect(dialog().getAllByRole('option').map(said)).toEqual(['GitHub repositoryYour repos, and the accounts shared with you', 'Git URLClone from any address', 'Folder on this computerCode that\u2019s already here', 'New projectAn empty repo from a name'])
+    expect(dialog().getAllByRole('option').map(said)).toEqual(['GitHub repositoryPick one of your GitHub repos', 'Git URLClone from any address', 'Folder on this computerCode that\u2019s already here', 'New projectStart with an empty repo'])
     fireEvent.change(dialog().getByRole('combobox', { name: 'Search repos' }), { target: { value: 'v' } })
     await dialog().findByRole('option', { name: /vike/ })
     expect(dialog().queryByRole('option', { name: /alpha/ })).toBeNull()
@@ -444,7 +444,7 @@ describe('SidebarProject', () => {
     const { onAdded } = renderAdd()
     fireEvent.change(dialog().getByRole('combobox', { name: 'Search repos' }), { target: { value: 'alp' } })
     const row = await dialog().findByRole('option', { name: /alpha/ })
-    expect(said(row)).toContain('Added already')
+    expect(said(row)).toContain('Already added')
     expect(dialog().queryByText(/No repo by that name/)).toBeNull()
     fireEvent.click(row)
     expect(onAdded).toHaveBeenCalledWith(ALPHA.id)
@@ -517,19 +517,19 @@ describe('SidebarProject', () => {
 
   test('for a first project, the dialog says what adding one does where it starts, before anything is picked; the rail\'s does not', async () => {
     renderAdd()
-    expect(dialog().queryByText(/makes no commit on your branch/)).toBeNull()
+    expect(dialog().queryByText(/leaves your files and your branch as they are/)).toBeNull()
     cleanup()
     renderWithHost(<First onDone={() => {}} />, fakeHost('@openagt/projects'), modulesWith())
-    expect(dialog().getByText(/makes no commit on your branch/)).toBeTruthy()
+    expect(dialog().getByText(/leaves your files and your branch as they are/)).toBeTruthy()
     fireEvent.click(dialog().getByRole('option', { name: /^Folder on this computer/ }))
-    expect(dialog().queryByText(/makes no commit on your branch/)).toBeNull()
+    expect(dialog().queryByText(/leaves your files and your branch as they are/)).toBeNull()
   })
 
   test('New project makes one from a name, and shows it', async () => {
     newProject.mockResolvedValue({ ok: true, path: '/home/me/projects/my-app' })
     const { onAdded, rerender } = renderAdd()
     fireEvent.click(dialog().getByRole('option', { name: /^New project/ }))
-    fireEvent.change(dialog().getByLabelText(/Its name/), { target: { value: 'my-app' } })
+    fireEvent.change(dialog().getByLabelText(/^Project name/), { target: { value: 'my-app' } })
     fireEvent.click(dialog().getByRole('button', { name: 'Make the project' }))
     await waitFor(() => expect(newProject).toHaveBeenCalledWith(expect.anything(), 'my-app'))
     rerender([ALPHA, { id: 'my-app-3', path: '/home/me/projects/my-app', addedAt: '2026-01-01T00:00:00.000Z', name: 'my-app' }])

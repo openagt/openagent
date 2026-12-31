@@ -102,7 +102,7 @@ export function carryHtml(from: string, to: string, now: string): string | undef
  */
 export async function carry(data: string, folder: string, fromDir: string, toDir: string, now: Date = new Date()): Promise<Design> {
   const [from, to, present] = await Promise.all([keptBoards(data, folder, fromDir), keptBoards(data, folder, toDir), designIn(data, folder)])
-  if (!from || !to || !present) throw new DesignError('The boards were not kept around this answer: there is nothing to take back.')
+  if (!from || !to || !present) throw new DesignError('This answer cannot be undone or redone: no copy of the boards was kept.')
   const boards = carryList<Board>(from.design.boards, to.design.boards, present.boards, board => board.file)
   const options = carryList<DesignOption>(from.design.options ?? [], to.design.options ?? [], present.options ?? [], option => option.id).filter(option => boards.some(board => board.file === option.board))
   const title = present.title === from.design.title ? to.design.title : present.title
@@ -113,7 +113,7 @@ export async function carry(data: string, folder: string, fromDir: string, toDir
     if (will === undefined || was === will) continue
     const html = await readDesignFile(data, folder, board.file)
     const next = html === undefined || was === undefined ? will : carryHtml(was, will, html)
-    if (next === undefined) throw new DesignError(`${board.title} was changed since in the same places: undo that change first.`)
+    if (next === undefined) throw new DesignError(`The same part of ${board.title} was changed later: undo that change first.`)
     if (next !== html) writes.push([board.file, next])
   }
   const { status: _status, picked: _picked, pr: _pr, options: _options, ...rest } = present

@@ -75,7 +75,7 @@ test('the files a message names are refused, in words, when they are no file’s
     assert.equal(await refusedFiles(undefined, env), undefined)
     assert.equal(await refusedFiles([kept.name], env), undefined)
     assert.equal(await refusedFiles(['/etc/passwd'], env), 'Files are named by the names the dashboard kept them under.')
-    assert.equal(await refusedFiles([`${HASH}/gone.pdf`], env), 'A file is no longer on this computer. Take it out and add it again.')
+    assert.equal(await refusedFiles([`${HASH}/gone.pdf`], env), 'A file is no longer on this computer. Remove it and add it again.')
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

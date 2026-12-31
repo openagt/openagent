@@ -215,7 +215,7 @@ export function timeUntil(until: number, now: number): string {
   return hours === 0 ? `${rest} min` : rest === 0 ? `${hours} h` : `${hours} h ${rest} min`
 }
 
-/** Why a limit, or its agent's refusal, keeps an account out until `until`, and how long still: "limited, resets in 2 h", "refused, tried again in 1 h". */
+/** Why a limit, or its agent's refusal, keeps an account out until `until`, and how long still: "limited, resets in 2 h", "refused, next try in 1 h". */
 export function keptOutWords({ limitedUntil, refused }: { limitedUntil: number; refused?: string | undefined }, now: number): string {
-  return `${refused !== undefined ? 'refused, tried again' : 'limited, resets'} in ${timeUntil(limitedUntil, now)}`
+  return `${refused !== undefined ? 'refused, next try' : 'limited, resets'} in ${timeUntil(limitedUntil, now)}`
 }

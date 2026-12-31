@@ -200,7 +200,7 @@ export function PagesMenu({
           open={deleting.asked}
           onOpenChange={asked => setDeleting({ ...deleting, asked })}
           title={`Delete ${deleting.page.title}?`}
-          body={`Its boards will be deleted too. Undo (${withMod('Z')}) right after brings it back.`}
+          body={`Its boards are deleted too. You can undo this with ${withMod('Z')} until you do anything else.`}
           confirmLabel="Delete"
           confirmBusyLabel="Deleting…"
           onConfirm={() => acts.remove(deleting.page.id)}

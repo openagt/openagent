@@ -53,7 +53,7 @@ function LauncherPrBase({ projectId, options, onChange, busy, say }: UiComposerC
   return (
     <SetupLine icon={<GitPullRequestArrow aria-hidden />} label="Pull request into" value={<span className="truncate">{into}</span>} className="min-w-[14rem]" disabled={busy}>
       <DropdownMenuGroup>
-        <DropdownMenuLabel>The branch its pull request goes into</DropdownMenuLabel>
+        <DropdownMenuLabel>The branch the agent's pull request goes into</DropdownMenuLabel>
         {picks.map(branch => (
           <DropdownMenuItem key={branch} onClick={() => setToMain(branch !== start)}>
             <span className="flex-1 truncate">{branch}</span>
@@ -70,5 +70,5 @@ function SessionPrBase({ options, say }: Pick<UiComposerControlProps, 'options' 
   const into = options.github?.prBase
   useEffect(() => say(into !== undefined ? { words: `PR into ${into}` } : undefined), [say, into])
   if (into === undefined) return null
-  return <SetupSaid icon={<GitPullRequestArrow aria-hidden />} label="Pull request into" value={into} tip={`This run's pull request goes into ${into}`} />
+  return <SetupSaid icon={<GitPullRequestArrow aria-hidden />} label="Pull request into" value={into} tip={`This session's pull request goes into ${into}`} />
 }

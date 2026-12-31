@@ -93,7 +93,7 @@ describe('the page', () => {
     expect((await screen.findAllByRole('listitem')).length).toBe(8)
     expect(tip('Team mode').getByText('Opened')).toBeTruthy()
     expect(tip('Plugins').getByRole('img', { name: 'Not opened yet' })).toBeTruthy()
-    expect(screen.getByText('What OpenAgent can do that is easy to miss. 7 you have not opened yet.')).toBeTruthy()
+    expect(screen.getByText('What OpenAgent can do that is easy to miss. You have not opened 7 of them yet.')).toBeTruthy()
     await waitFor(() => expect(callComputer.mock.calls.filter(([name]) => name === 'visitPage')).toHaveLength(1))
     fireEvent.click(tip('Several repos in one project').getByRole('link', { name: 'Pick repos' }))
     expect(host.openSettings).toHaveBeenCalledWith('project', 'p1')

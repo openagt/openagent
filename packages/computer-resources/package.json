@@ -1,6 +1,6 @@
 {
   "name": "@openagt/computer-resources",
-  "description": "How much of the computer your agents use: its CPU, memory, GPU and disk now, which sessions use the most, and whether the computer was powerful enough over the last 30 days. A card on the dashboard's Overview, and a page of the past months.",
+  "description": "Shows how much CPU, memory and disk your agents use, and whether your computer is powerful enough for them.",
   "license": "MIT",
   "repository": {
     "type": "git",

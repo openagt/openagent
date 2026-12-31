@@ -31,7 +31,7 @@ describe('CommandsMenu', () => {
 
   test('a command whose skill has not reached the branch agents start from says so, and cannot be picked', () => {
     const { onLoad } = mount({ entries: [command('plan', { waiting: 'main' }), command('ux')] })
-    expect(screen.getByText('waiting to reach main')).toBeTruthy()
+    expect(screen.getByText('not on main yet')).toBeTruthy()
     fireEvent.click(screen.getByText('/plan'))
     expect(onLoad).not.toHaveBeenCalled()
     fireEvent.click(screen.getByText('/ux'))

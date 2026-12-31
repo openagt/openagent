@@ -144,7 +144,7 @@ async function folderFor({ address, paths }: CloneTarget): Promise<{ path: strin
 
 async function cloneTo(target: CloneTarget, opts: CloneOptions): Promise<Cloned> {
   const { url, address, paths } = target
-  const noneFree: Cloned = { ok: false, error: `${address} has no folder to go in: ${paths.join(', ')} are there already, and hold something else. Move one away first.` }
+  const noneFree: Cloned = { ok: false, error: `Could not clone ${address}: ${paths.join(', ')} already exist and hold something else. Move or rename one of them.` }
   const before = await folderFor(target)
   if (!before) return noneFree
   if (before.here) return { ok: true, path: before.path, cloned: false }
@@ -181,7 +181,7 @@ function overSsh(url: string, address: string, opts: CloneOptions): { ok: false;
   const host = address.split('/')[0]!
   const rewritten = accountSettings(opts.access).config.some(([key, value]) => key === `url.https://${host}/.insteadOf` && url.startsWith(value))
   if (rewritten) return undefined
-  return { ok: false, error: `OpenAgent reads ${address} over SSH only through one of its own accounts, never with your own key. Paste its https:// address${opts.access ? '' : `, or add an account at ${host} in Settings › Accounts`}.` }
+  return { ok: false, error: `OpenAgent does not use your SSH key to read ${address}. Paste its https:// address${opts.access ? '' : `, or add an account at ${host} in Settings › Accounts`}.` }
 }
 
 /** Run git about a repository the way a clone does: over the web only, as the account given or no login, never a question to a person. */
@@ -202,5 +202,5 @@ function askGit(args: readonly string[], opts: CloneOptions, timeoutMs: number):
 function gitRefusal(said: string, address: string, otherwise: string): string {
   const lines = said.split('\n').map(line => line.trim().replace(/^(fatal|error): /i, '')).filter(line => line && !SAID_EVERY_TIME.test(line))
   const words = lines.slice(-2).join(' ') || otherwise
-  return NO_LOGIN.test(said) ? `This computer has no account of OpenAgent's that can read ${address}, or there is no such repository: a private one needs one, added in Settings › Accounts. git said: ${words}` : words
+  return NO_LOGIN.test(said) ? `Could not read ${address}. Check the address. If the repo is private, add an account that can read it in Settings › Accounts. git said: ${words}` : words
 }

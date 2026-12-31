@@ -4,21 +4,21 @@ description: Put the tickets whose plan says they are ready on the project's age
 disable-model-invocation: true
 schedule:
   - word: quick
-    description: Put the planned quick wins and settled work on the project's agent queue, unattended.
+    description: Queue the planned tickets that are quick wins or have an uncertainty of 1 or less.
     every: 10m
     takes: all
-    waits-for: when a planned ticket is a quick win or settled work and is not waiting, claimed, in review or queued
+    waits-for: when a planned ticket is a quick win or has an uncertainty of 1 or less
     when: |-
       tickets list | jq --argjson q "$(queue)" '[.[] | select(.planned and .pr == null and (.waiting | not) and (.locked | not) and (.outdated | not) and .effort != null and .uncertainty != null and ((.effort <= 2 and .uncertainty <= 2) or .uncertainty <= 1) and (.file as $f | $q | any(contains($f)) | not)) | "tickets/\(.file)"]'
-    finishes: Only updates tickets. It never opens a pull request.
+    finishes: Only adds to the queue. It never opens a pull request.
   - word: consensual
-    description: Put the planned consensual work on the project's agent queue, unattended.
+    description: Queue the planned tickets with an uncertainty of 3 or less that are not quick wins.
     every: 7d
     takes: all
-    waits-for: when a planned ticket is consensual work and is not waiting, claimed, in review or queued
+    waits-for: when a planned ticket has an uncertainty of 3 or less
     when: |-
       tickets list | jq --argjson q "$(queue)" '[.[] | select(.planned and .pr == null and (.waiting | not) and (.locked | not) and (.outdated | not) and .effort != null and .uncertainty != null and .uncertainty <= 3 and .uncertainty > 1 and (.effort > 2 or .uncertainty > 2) and (.file as $f | $q | any(contains($f)) | not)) | "tickets/\(.file)"]'
-    finishes: Only updates tickets. It never opens a pull request.
+    finishes: Only adds to the queue. It never opens a pull request.
 ---
 
 Choose work for the agent queue. Nobody will answer you: never ask, decide yourself. You only queue work, you never do it: the only thing you change is the queue. The word after the command is the mode: `quick` for the quick wins and settled work, `consensual`, or nothing for both.

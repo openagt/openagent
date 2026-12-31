@@ -42,7 +42,7 @@ test('removing a project takes it off the list, tells every module, and deletes 
     await writeFile(join(dir, OPENAGENT_DIR, 'kept.txt'), 'kept\n')
     const commits = execFileSync('git', ['log', '--format=%H'], { cwd: dir, encoding: 'utf8' })
 
-    assert.deepEqual(await removeListed({ settings, lifecycle }, 'nope-123', false), { ok: false, error: 'no project with that id is on the list' })
+    assert.deepEqual(await removeListed({ settings, lifecycle }, 'nope-123', false), { ok: false, error: 'This project was already removed.' })
     assert.equal((await settings.get(PROJECTS)).length, 1)
 
     assert.deepEqual(await removeListed({ settings, lifecycle }, id, false), { ok: true })
@@ -53,7 +53,7 @@ test('removing a project takes it off the list, tells every module, and deletes 
     assert.equal(await readFile(join(dir, OPENAGENT_DIR, 'kept.txt'), 'utf8'), 'kept\n')
     assert.equal(execFileSync('git', ['log', '--format=%H'], { cwd: dir, encoding: 'utf8' }), commits)
 
-    assert.deepEqual(await removeListed({ settings, lifecycle }, id, false), { ok: false, error: 'no project with that id is on the list' }, 'removed twice: the second time there is none')
+    assert.deepEqual(await removeListed({ settings, lifecycle }, id, false), { ok: false, error: 'This project was already removed.' }, 'removed twice: the second time there is none')
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
@@ -89,10 +89,10 @@ test("with its files: the modules' report, then the dashboard's own directory; a
     assert.ok(outcome.cleanup?.removed.includes(OPENAGENT_DIR), "the dashboard's own directory went")
     assert.deepEqual(outcome.cleanup?.kept, [{ path: '.agent-runner/config.yml', reason: 'your settings for agent-runner' }])
 
-    const failed = app({ removed: [], kept: [], failed: ['sessions: a run is still working here (booting): stop it first'] })
+    const failed = app({ removed: [], kept: [], failed: ['sessions: a session is still working in this project (booting): stop it first'] })
     const kept = await removeListed({ settings: failing.settings, lifecycle: failed.lifecycle }, failing.id, true)
     assert.ok(kept.ok)
-    assert.deepEqual(kept.cleanup?.failed, ['sessions: a run is still working here (booting): stop it first'])
+    assert.deepEqual(kept.cleanup?.failed, ['sessions: a session is still working in this project (booting): stop it first'])
     assert.deepEqual(kept.cleanup?.kept.find(entry => entry.path === OPENAGENT_DIR), { path: OPENAGENT_DIR, reason: 'a clean-up before it did not finish' })
     assert.equal(await readFile(join(failing.dir, OPENAGENT_DIR, '.gitignore'), 'utf8').then(() => true, () => false), true, "the dashboard's directory stays")
   } finally {

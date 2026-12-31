@@ -145,7 +145,7 @@ export function agentUpdates(opts: AgentUpdatesOptions): AgentUpdates {
       }
       await agentModels(agent, { fresh: true }).catch(() => undefined)
       const version = await run(bin, ['--version'], 15_000).then(versionIn, () => undefined)
-      return version !== undefined ? { ok: true, version } : { ok: false, error: `${bin} --version said no version after the update` }
+      return version !== undefined ? { ok: true, version } : { ok: false, error: `The update ran, but \`${bin} --version\` gave no version.` }
     },
   }
 }

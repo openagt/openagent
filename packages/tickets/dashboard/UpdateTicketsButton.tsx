@@ -41,14 +41,13 @@ export function UpdateTicketsButton({
       menuAriaLabel="Other ways to update the tickets"
       tooltip={
         lastImportedAt
-          ? 'Bring tickets/ up to date with the issues and comments changed since the last import.'
-          : 'Bring tickets/ up to date with the issue tracker. With no import on record, everything open comes across.'
+          ? 'An agent updates the tickets from the issues changed since the last update.'
+          : 'An agent creates a ticket for each open issue.'
       }
       busy={busy}
       starting={busy}
       onStart={onStart}
       onConfigure={onConfigure}
-      configureDescription="Opens the launcher with the update prompt, so you can set the model and where it runs."
     />
   )
 }

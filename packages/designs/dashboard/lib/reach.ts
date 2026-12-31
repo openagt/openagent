@@ -20,11 +20,11 @@ export function askedSession(design: Pick<Design, 'session'> | undefined, commen
 
 /** What sending an ask does to its session, by how it stands: none known, or gone, starts one. */
 export function reachWords(agent: Pick<ModuleAgent, 'status' | 'title' | 'name' | 'ask'> | undefined | null): Reach {
-  if (!agent) return { name: 'a new session', words: 'The one that made the design is gone: this starts a new one' }
+  if (!agent) return { name: 'a new session', words: 'It starts when you send this.' }
   const name = sessionName(agent)
-  if (agent.status === 'running') return { name, words: 'It is working: it reads this between two steps' }
-  if (agent.status === 'waiting') return { name, words: 'It waits on an answer: this is its next message' }
-  return { name, words: 'It ended: this wakes it' }
+  if (agent.status === 'running') return { name, words: 'This session is working, and reads this at its next step.' }
+  if (agent.status === 'waiting') return { name, words: 'This session is waiting for an answer, and gets this instead.' }
+  return { name, words: 'This session is not running: sending this resumes it.' }
 }
 
 /**
@@ -94,7 +94,7 @@ export function useReach(host: ModuleHost, projectId: string, design: Design | u
   // A page left has nothing on its way.
   useEffect(() => () => void (now.current = { ...now.current, waking: false }), [])
   const stop = useCallback(async (): Promise<{ ok: true } | { ok: false; error: string }> => {
-    const stopNow = async (): Promise<{ ok: true } | { ok: false; error: string }> => (now.current.session === undefined ? { ok: false, error: 'Its session has not started yet.' } : host.stopRun(projectId, now.current.session))
+    const stopNow = async (): Promise<{ ok: true } | { ok: false; error: string }> => (now.current.session === undefined ? { ok: false, error: 'Could not stop the agent: its session has not started yet.' } : host.stopRun(projectId, now.current.session))
     const { asked, waking } = now.current
     let done = await stopNow()
     if (!done.ok && waking) {

@@ -2,7 +2,7 @@ import { useCallback, useRef, useState } from 'react'
 import { TriangleAlert } from 'lucide-react'
 import { ModuleSlot } from '../components/ModulePageView.js'
 import { TopStrip } from '../components/TopStrip.js'
-import { INSTALLED_RESTARTS, type useDaemonHealth } from '../lib/use-daemon-health.js'
+import type { useDaemonHealth } from '../lib/use-daemon-health.js'
 import type { MountedView } from '../lib/use-modules.js'
 
 // The line across the top: the daemon's when it does not answer, else the first of the modules' that shows.
@@ -50,7 +50,7 @@ export function DaemonBanner({ daemon, pinned }: { daemon: ReturnType<typeof use
             OpenAgent has stopped.
             <span className="max-md:sr-only">
               {' '}
-              Start it again with <code className="font-mono">openagent</code> in a terminal; {INSTALLED_RESTARTS}.
+              To start it again, run <code className="font-mono">openagent</code> in a terminal.
             </span>
           </span>
         ) : daemon === 'offline' ? (
@@ -63,13 +63,13 @@ export function DaemonBanner({ daemon, pinned }: { daemon: ReturnType<typeof use
             Can’t reach OpenAgent: check your connection.
             <span className="max-md:sr-only">
               {' '}
-              If that is fine, OpenAgent may have stopped: start it again with <code className="font-mono">openagent</code> on its computer.
+              If your connection is fine, OpenAgent may have stopped: start it again with <code className="font-mono">openagent</code> on its computer.
             </span>
           </span>
         ) : (
           <span className="min-w-0 max-md:truncate">
             OpenAgent is not answering — retrying.
-            <span className="max-md:sr-only"> Nothing can be sent, started, stopped, answered or published until it is back.</span>
+            <span className="max-md:sr-only"> You can’t send, start or stop anything until it is back.</span>
           </span>
         )}
       </div>

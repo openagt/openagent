@@ -26,7 +26,7 @@ const offered = (handoff: Handoff | null, repo?: string) => Object.keys(nextStep
 
 describe('nextSteps', () => {
   test('a branch with a remote is offered its push, until it is pushed; the pull request is the git host module’s', () => {
-    expect(nextSteps(worked).push).toEqual({ title: 'Pushes agent-fix-footer to origin', rank: 60 })
+    expect(nextSteps(worked).push).toEqual({ title: 'Pushes the branch agent-fix-footer', rank: 60 })
     expect(nextSteps({ ...worked, pushed: true })).toEqual({})
     expect(nextSteps(null)).toEqual({})
   })
@@ -37,10 +37,10 @@ describe('nextSteps', () => {
     expect(steps['set-aside']?.rank).toBe(80)
     expect(steps['set-aside']?.confirm).toBeUndefined()
     expect(steps['set-aside']?.danger).toBeUndefined()
-    // Once discarded, its steps are still there to take, and the bar says it waits on nobody.
+    // Once discarded, its steps are still there to take, and the bar says the branch is kept.
     const aside = nextSteps({ ...worked, setAside: true })
     expect(aside.push).toEqual(steps.push)
-    expect(aside['set-aside']).toEqual({ noteOnly: true, note: 'Discarded: it waits on nobody.' })
+    expect(aside['set-aside']).toEqual({ noteOnly: true, note: 'Discarded. The branch is kept.' })
     // Work that went somewhere, or has nowhere to go, has nothing to discard.
     expect(offered({ ...worked, pushed: true })).toEqual([])
     expect(offered({ ...worked, hasRemote: false })).toEqual(['merge'])
@@ -48,27 +48,26 @@ describe('nextSteps', () => {
 
   test('a session in the project’s folder is offered Commit alone, for all that is uncommitted there: no discard, no push', () => {
     const inFolder: Handoff = { ...worked, inFolder: true, branch: 'my/work', commits: [], files: [], empty: true, hasRemote: false }
-    expect(nextSteps({ ...inFolder, pendingFiles: ['a.ts', 'b.ts', 'c.ts'] })).toEqual({ commit: { note: '3 files changed in your folder.', title: 'a.ts\nb.ts\nc.ts', rank: 10 } })
-    expect(nextSteps({ ...inFolder, pendingFiles: ['a.ts'] }).commit?.note).toBe('1 file changed in your folder.')
+    expect(nextSteps({ ...inFolder, pendingFiles: ['a.ts', 'b.ts', 'c.ts'] })).toEqual({ commit: { note: "3 files changed in the project's folder.", title: 'a.ts\nb.ts\nc.ts', rank: 10 } })
+    expect(nextSteps({ ...inFolder, pendingFiles: ['a.ts'] }).commit?.note).toBe("1 file changed in the project's folder.")
     expect(nextSteps({ ...inFolder, pendingFiles: [] })).toEqual({})
   })
 
   test('work left uncommitted comes first: named, its commit asked of the agent, and its discard under the arrow, asked first', () => {
     const steps = nextSteps({ ...worked, commits: [], empty: true, pendingFiles: ['a.ts', 'b.ts', 'c.ts'] })
     expect(Object.keys(steps)).toEqual(['commit', 'discard'])
-    expect(steps.commit).toEqual({ note: 'Nothing committed — a.ts, b.ts and 1 more left uncommitted.', title: 'a.ts\nb.ts\nc.ts', rank: 10 })
+    expect(steps.commit).toEqual({ note: 'a.ts, b.ts and 1 more left uncommitted.', title: 'a.ts\nb.ts\nc.ts', rank: 10 })
     expect(steps.discard?.danger).toBe(true)
     expect(steps.discard?.confirm?.confirmLabel).toBe('Discard')
-    // On a branch with commits, "Nothing committed" would be false.
     expect(nextSteps({ ...worked, pendingFiles: ['a.ts'] }).commit?.note).toBe('a.ts left uncommitted.')
-    expect(nextSteps({ ...worked, pendingFiles: ['a.ts'] }).discard?.confirm?.description).toBe('a.ts goes back to what the branch holds, and new files are deleted. This cannot be undone.')
+    expect(nextSteps({ ...worked, pendingFiles: ['a.ts'] }).discard?.confirm?.description).toBe('a.ts is reset to the last commit, and new files are deleted. This cannot be undone.')
   })
 
   test('what is left to say with nothing to press: landed, merged, a branch gone, commits that cancel out; a run that changed nothing says nothing', () => {
     expect(nextSteps({ ...worked, landed: true })).toEqual({ merge: { noteOnly: true, note: 'Merged into the main branch.' } })
     expect(nextSteps({ ...worked, merged: true })).toEqual({ merge: { noteOnly: true, note: 'Merged into main.' } })
     expect(nextSteps({ ...worked, merged: true, base: 'b'.repeat(40) }).merge?.note).toBe('Merged into the main branch.')
-    expect(nextSteps({ ...worked, exists: false })).toEqual({ push: { noteOnly: true, note: 'Branch gone — nothing to open a PR from.' } })
+    expect(nextSteps({ ...worked, exists: false })).toEqual({ push: { noteOnly: true, note: 'The branch no longer exists: nothing to publish.' } })
     expect(nextSteps({ ...worked, exists: false, unchanged: true })).toEqual({})
     expect(nextSteps({ ...worked, empty: true }).push?.note).toBe('Nothing to publish: the commits cancel out.')
     expect(nextSteps({ ...worked, empty: true, hasRemote: false }).push?.note).toBe('Nothing to merge: the commits cancel out.')
@@ -76,14 +75,14 @@ describe('nextSteps', () => {
   })
 
   test("no remote: the project's branch is merged on this computer; a copy goes back to the folder it was copied from, or stays where it is", () => {
-    expect(nextSteps({ ...worked, base: 'main', hasRemote: false })).toEqual({ merge: { note: 'Not in main yet.', rank: 20 } })
+    expect(nextSteps({ ...worked, base: 'main', hasRemote: false })).toEqual({ merge: { note: 'Not merged into main yet.', rank: 20 } })
     const copy = { ...worked, base: 'main', hasRemote: false, copiedFrom: { path: '/me/app', hasBranch: false } }
     expect(offered(copy, 'app')).toEqual(['merge', 'only-add'])
-    expect(nextSteps(copy, 'app').merge).toEqual({ note: 'Not in main yet.', title: 'Merges agent-fix-footer into main in /me/app', rank: 20 })
+    expect(nextSteps(copy, 'app').merge).toEqual({ note: 'Not merged into main yet.', title: 'Merges agent-fix-footer into main in /me/app', rank: 20 })
     // The folder has the branch now: the merge is the one step left.
     expect(offered({ ...copy, copiedFrom: { path: '/me/app', hasBranch: true } }, 'app')).toEqual(['merge'])
-    expect(nextSteps({ ...copy, copiedFrom: { path: '/me/app', hasBranch: true } }, 'app').merge?.note).toBe('In your folder, not in main yet.')
-    expect(nextSteps({ ...copy, merged: true }, 'app').merge).toEqual({ noteOnly: true, note: 'Merged into your folder.', title: 'Merged into the main branch of /me/app' })
+    expect(nextSteps({ ...copy, copiedFrom: { path: '/me/app', hasBranch: true } }, 'app').merge?.note).toBe('In the original folder, not merged into main yet.')
+    expect(nextSteps({ ...copy, merged: true }, 'app').merge).toEqual({ noteOnly: true, note: 'Merged into the original folder.', title: 'Merged into the main branch of /me/app' })
     const { copiedFrom: _, ...cloned } = copy
     expect(nextSteps(cloned, 'app')).toEqual({ merge: { noteOnly: true, note: 'No remote: the work stays in this copy.' } })
   })

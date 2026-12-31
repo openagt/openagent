@@ -64,7 +64,7 @@ test('what cannot be listed is said in words: a folder not there, a file, a fold
     if (process.getuid?.() !== 0) {
       await mkdir(join(dir, 'closed'))
       await chmod(join(dir, 'closed'), 0o000)
-      assert.deepEqual(await browseFolder(join(dir, 'closed'), dir), { ok: false, error: `${join(dir, 'closed')} cannot be read: it is not open to OpenAgent.` })
+      assert.deepEqual(await browseFolder(join(dir, 'closed'), dir), { ok: false, error: `OpenAgent is not allowed to read ${join(dir, 'closed')}.` })
       await chmod(join(dir, 'closed'), 0o700)
     }
   } finally {

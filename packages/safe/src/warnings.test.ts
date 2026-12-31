@@ -46,9 +46,9 @@ test("the person's own accounts are critical, with how to end each, and so is an
   assert.deepEqual(
     said.map(({ id, critical, words }) => [id, critical === true, words]),
     [
-      ['account:ann', true, "Agents use @ann, and its name doesn't end in `-agent`."],
+      ['account:ann', true, "Agents use @ann, which may be your own account: its name doesn't end in `-agent`."],
       ['gh:ann', true, 'Agents can use @ann: `gh` is signed in on this computer.'],
-      ['ssh:ann', true, 'Agents can use @ann: GitHub takes an SSH key of this computer.'],
+      ['ssh:ann', true, 'Agents can use @ann: GitHub accepts an SSH key on this computer.'],
       ['reach:ann-agent', false, '@ann-agent can read 3 private repos, and write to 2 repos of others.'],
       ['browser:Chrome', false, 'Chrome is signed in to GitHub on this computer.'],
     ],
@@ -94,7 +94,7 @@ test('a look is kept, and "Check again" looks now, SSH too; with a login found, 
 
 test('an account GitHub does not answer for is said, and takes no other warning away', async () => {
   const said = await githubWarnings({ ...nothing, ...with_('ann-agent'), own: async () => [{ place: 'git' }], reach: async () => Promise.reject(new Error('HTTP 401')) })({}, accounts)
-  assert.deepEqual(said.map(warning => warning.words), ['Agents can use your GitHub account: git keeps its login on this computer.', "GitHub didn't say what @ann-agent can access."])
+  assert.deepEqual(said.map(warning => warning.words), ['Agents can use your GitHub account: git keeps its login on this computer.', 'Could not read from GitHub what @ann-agent can access.'])
 })
 
 test('what an account reaches: every private repository, then the public ones of others it may write to, each with its access', async () => {
@@ -112,7 +112,7 @@ test("on a computer whose VM is on, every page says that agents run here aren't 
   assert.deepEqual(outsideVm({}), [])
   const [warning] = outsideVm({ vm: 'on' })
   assert.equal(warning?.critical, true)
-  assert.equal(warning?.bar, "**NOT SAFE**: agents you run here don't run in the VM.")
+  assert.equal(warning?.bar, '**NOT SAFE**: agents you start in this OpenAgent run outside the VM.')
   assert.deepEqual(warning?.fix, { label: 'Open the VM', href: 'http://127.42.0.0:4200' })
   assert.deepEqual(outsideVm({ vm: 'off' }), [], 'a VM stopped is not where agents run')
   assert.deepEqual(outsideVm({ vm: 'inside' }), [], 'in the VM, agents run there')

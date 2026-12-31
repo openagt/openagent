@@ -14,7 +14,7 @@ export function useStartAgent(): {
 } {
   const { busy, error, reset, run } = useAction()
   const start = async (projectId: string, prompt: string, picks: Omit<SessionStart, 'prompt'> = {}) => {
-    const outcome = await run(() => projectSessions.start(projectId, { ...picks, prompt }), 'Failed to start the agent.')
+    const outcome = await run(() => projectSessions.start(projectId, { ...picks, prompt }), 'Could not start the agent.')
     return outcome.ok ? outcome.value : undefined
   }
   return { busy, error, reset, start }

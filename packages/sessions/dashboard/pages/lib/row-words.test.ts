@@ -39,9 +39,9 @@ describe('the chat says a row in its own words', () => {
     expect(rowWords({ kind: 'driver', event: { type: 'start', prompt: updatedPrompt(['pnpm test']) } })).toBeUndefined()
     expect(rowWords({ kind: 'driver', event: { type: 'start', prompt: 'fix the parser' } })).toBeUndefined()
     // OpenAgent's prompts after a usage limit are its notes too: on another account, and on the same one with room again.
-    expect(rowWords({ kind: 'driver', event: { type: 'start', prompt: switchedAccountPrompt('Claude') } })).toEqual({ said: 'A usage limit stopped the agent, and OpenAgent went on with another Claude account.' })
-    expect(rowWords({ kind: 'driver', event: { type: 'start', prompt: switchedAccountPrompt('Claude', true) } })).toEqual({ said: 'Claude refused the account, and OpenAgent went on with another Claude account.' })
-    expect(rowWords({ kind: 'driver', event: { type: 'start', prompt: ROOM_AGAIN_PROMPT } })).toEqual({ said: 'The usage limit has room again, and the agent went on where it stopped.' })
+    expect(rowWords({ kind: 'driver', event: { type: 'start', prompt: switchedAccountPrompt('Claude') } })).toEqual({ said: 'A usage limit stopped the agent, so the session continued on another Claude account.' })
+    expect(rowWords({ kind: 'driver', event: { type: 'start', prompt: switchedAccountPrompt('Claude', true) } })).toEqual({ said: 'Claude refused the account, so the session continued on another Claude account.' })
+    expect(rowWords({ kind: 'driver', event: { type: 'start', prompt: ROOM_AGAIN_PROMPT } })).toEqual({ said: 'The session continued after a usage limit stopped it.' })
     expect([restartedPrompt([]), updatedPrompt([]), switchedAccountPrompt('Codex'), switchedAccountPrompt('Codex', true), ROOM_AGAIN_PROMPT].every(isOpenAgentsPrompt)).toBe(true)
     expect(isOpenAgentsPrompt('A usage limit stopped you. Why?')).toBe(false)
     expect(rowWords({ kind: 'error', headline: 'gh is not logged in', detail: 'run gh auth login' })).toEqual({
@@ -58,8 +58,8 @@ describe('the chat says a row in its own words', () => {
   test("the quota reads in words, and comes back on the reader's own clock", () => {
     const at = Date.UTC(2026, 9, 16, 18, 30)
     const quota = (status: string): RunEvent => ({ kind: 'driver', event: { type: 'rate-limit', limit: { status, window: 'five_hour', resetsAt: at } } }) as RunEvent
-    expect(rowWords(quota('rejected'))).toEqual({ said: 'The five-hour quota is used up', thing: `resets ${formatResetMoment(at)}` })
-    expect(rowWords(quota('allowed_warning'))?.said).toBe('The five-hour quota is running low')
+    expect(rowWords(quota('rejected'))).toEqual({ said: 'The five-hour usage limit was reached', thing: `resets ${formatResetMoment(at)}` })
+    expect(rowWords(quota('allowed_warning'))?.said).toBe('The five-hour usage limit is almost reached')
     // A quota that is fine is no row, as it is no line in the terminal either.
     expect(rowWords(quota('allowed'))).toBeUndefined()
   })

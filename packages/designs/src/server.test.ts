@@ -217,7 +217,7 @@ test('a thread is resolved by anyone, its words changed by who wrote it, and it 
     assert.equal((await design(ana, { folder }))?.comments?.owed, 1)
 
     // Its words: who wrote it, nobody else, not even the owner.
-    assert.deepEqual(await edit(ben, { folder, id: first, text: 'Looser' }), { ok: false, error: 'Only who wrote a comment changes its words.' })
+    assert.deepEqual(await edit(ben, { folder, id: first, text: 'Looser' }), { ok: false, error: 'Only the author of a comment can edit it.' })
     assert.equal((await edit(olga, { folder, id: first, text: 'Looser' })).ok, false)
     const edited = await edit(ana, { folder, id: first, text: '  Much tighter ' })
     assert.ok(edited.ok)
@@ -341,7 +341,7 @@ test("an answer is undone alone: its change is taken out of the boards, a later 
     assert.deepEqual(await boards(), ['a.html', 'b.html'])
     assert.deepEqual([(await design(host, { folder }))?.design?.status, (await design(host, { folder }))?.design?.picked], ['picked', 'b.html'])
     await writeFile(at('a.html'), page('By hand', 'green'))
-    assert.deepEqual(await undo(host, { folder, id: second, reply: 0, undone: false }), { ok: false, error: 'A was changed since in the same places: undo that change first.' })
+    assert.deepEqual(await undo(host, { folder, id: second, reply: 0, undone: false }), { ok: false, error: 'The same part of A was changed later: undo that change first.' })
     assert.equal(await readFile(at('a.html'), 'utf8'), page('By hand', 'green'))
     await writeFile(at('a.html'), page('Pay', 'green'))
 
@@ -429,7 +429,7 @@ test("an edit made in a board by hand is written into the board's file, and the 
 
     // The page saw other words than the file has: its script drew them, or the agent rewrote the board meanwhile.
     const stale = await hand(host, { ...at, element: h1, edit: { kind: 'words', text: 'x' } })
-    assert.ok(!stale.ok && /not in its file as it is drawn/.test(stale.error))
+    assert.ok(!stale.ok && /Cannot edit this part by hand/.test(stale.error))
     const refused = async (input: Parameters<typeof hand>[1], error: RegExp | string) => {
       const done = await hand(host, input)
       assert.ok(!done.ok, JSON.stringify(input))
@@ -439,8 +439,8 @@ test("an edit made in a board by hand is written into the board's file, and the 
     await refused({ ...at, file: 'b.html', element: h1, edit: { kind: 'words', text: 'x' } }, 'not written yet')
     await refused({ ...at, file: '../a.html', element: h1, edit: { kind: 'words', text: 'x' } }, 'No such board')
     await refused({ folder: '../x', file: 'a.html', element: h1, edit: { kind: 'words', text: 'x' } }, 'No such board')
-    await refused({ ...at, element: { path: ['0'], tag: 'h1', said: '' }, edit: { kind: 'words', text: 'x' } }, 'No such edit')
-    await refused({ ...at, element: { path: [0], tag: 'p', said: 'Two' }, edit: { kind: 'script', text: 'x' } }, 'No such edit')
+    await refused({ ...at, element: { path: ['0'], tag: 'h1', said: '' }, edit: { kind: 'words', text: 'x' } }, 'Could not save this edit')
+    await refused({ ...at, element: { path: [0], tag: 'p', said: 'Two' }, edit: { kind: 'script', text: 'x' } }, 'Could not save this edit')
     assert.equal(await readFile(join(folder, 'stray.html'), 'utf8'), page)
   } finally {
     await rm(root, { recursive: true, force: true })

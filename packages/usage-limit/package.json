@@ -1,6 +1,6 @@
 {
   "name": "@openagt/usage-limit",
-  "description": "Beta: where the runs automations start by themselves stop on this computer's coding agent accounts. One line for the computer, so many days behind or ahead of an even pace through each account's week, set in Settings › Usage limit, which says where each account stands. Without it, automations take an account until it is at its limit, as a person's run does.",
+  "description": "Beta: keeps part of each coding agent account's weekly usage for the sessions you start, by limiting automations.",
   "license": "MIT",
   "repository": {
     "type": "git",

@@ -76,7 +76,7 @@ export async function checkCliReady(spec: CliSpec, opts: DriverReadyOptions = {}
   } else if (spec.loggedIn(await probe(bin, spec.authArgs)) === false) {
     if (opts.addedAccount) ownLoggedOut = true
     else {
-      const problem = `\`${bin}\` is not logged in. Run \`${spec.login}\`, then start again.`
+      const problem = `\`${bin}\` is not signed in. Run \`${spec.login}\`, then start again.`
       problems.push(problem)
       if (spec.fixes?.login !== undefined) fix = { kind: 'log-in', command: spec.fixes.login, problem }
     }
@@ -85,7 +85,7 @@ export async function checkCliReady(spec: CliSpec, opts: DriverReadyOptions = {}
   if ((opts.isRoot ?? runningAsRoot)()) {
     const sudoUser = opts.sudoUser !== undefined ? opts.sudoUser : process.env['SUDO_USER']
     warnings.push(
-      `Running as root, so the coding agent looks for credentials under root's home and will not find yours. Run it as ${sudoUser ? `\`${sudoUser}\`` : 'your own user'}, without \`sudo\`.`,
+      `OpenAgent runs as root, so the coding agent looks for your login in root's home folder and will not find it. Run OpenAgent as ${sudoUser ? `\`${sudoUser}\`` : 'your own user'}, without \`sudo\`.`,
     )
   }
   return { problems, warnings, ...(fix ? { fix } : {}), ...(ownLoggedOut ? { ownLoggedOut: true as const } : {}) }

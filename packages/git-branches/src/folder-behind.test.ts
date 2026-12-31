@@ -205,7 +205,7 @@ test("the folder is not brought up by itself while a session works in it; the pe
   try {
     await merge(1)
     await openInFolder(folder, '2026-12-20T10-00-00-000Z', git)
-    assert.equal((await syncProjectFolder(folder, { git, origin: git }))?.reason, 'A session is working in the folder.')
+    assert.equal((await syncProjectFolder(folder, { git, origin: git }))?.reason, 'Not pulled automatically: a session is working in the folder.')
     await assert.rejects(readFile(join(folder, 'merged-1.md'), 'utf8'))
     await leaveFolder(folder, '2026-12-20T10-00-00-000Z')
     assert.equal(await syncProjectFolder(folder, { git, origin: git }), undefined)

@@ -12,6 +12,6 @@ import { reportBugDir } from './staging.js'
  */
 export default defineModule<UiPlugin>({
   name: 'report-bug',
-  plugin: { scope: 'person', label: 'Report a bug', about: 'Reports a bug in OpenAgent as an issue on openagt/openagent, with pictures or a video of the dashboard.' },
+  plugin: { scope: 'person', label: 'Report a bug', about: 'Posts your report as a public issue on openagt/openagent, with pictures or videos of the dashboard.' },
   ui: { uninstall: { remove: () => rm(reportBugDir(), { recursive: true, force: true }) } },
 })

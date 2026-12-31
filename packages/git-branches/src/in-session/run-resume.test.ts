@@ -1001,16 +1001,16 @@ test("a pick the coding agent's models do not allow is not taken, and the log sa
     const notices = async () => ((await readDiary(repo, run.id)) ?? []).flatMap(line => (line.kind === 'notice' ? [String(line['message'])] : []))
     picks.length = 0
     await resumeRun(repo, { id: run.id, text: 'on GPT', model: 'gpt-6-sol', driver, now: () => NOW, ...testRun() })
-    assert.equal((await notices()).at(-1), 'gpt-6-sol is not a model of this coding agent\'s: the session goes on with Opus 5.5.')
+    assert.equal((await notices()).at(-1), 'gpt-6-sol is not a model of this coding agent. The session continues with Opus 5.5.')
     await resumeRun(repo, { id: run.id, text: 'think at max', effort: 'max', driver, now: () => NOW, ...testRun() })
-    assert.equal((await notices()).at(-1), 'Opus 5.5 does not think at max: it goes on at its own level.')
+    assert.equal((await notices()).at(-1), 'Opus 5.5 does not offer the effort max, so it uses its default effort.')
     assert.deepEqual(picks, ['opus high', 'opus -'], 'the model stays, at its own level')
     // A conversation bigger than the model holds.
     const card = (await findRun(repo, run.id))!
     await recordRun(repo, { ...card, contextTokens: 350_000 }, (await readDiary(repo, run.id)) ?? [])
     picks.length = 0
     await resumeRun(repo, { id: run.id, text: 'on Haiku', model: 'haiku', driver, now: () => NOW, ...testRun() })
-    assert.equal((await notices()).at(-1), 'Haiku 5.5 holds 200k, less than this conversation\'s 350k: the session goes on with Opus 5.5. Pick a Context Haiku 5.5 holds first, and once the conversation is compacted to it, pick Haiku 5.5.')
+    assert.equal((await notices()).at(-1), 'Haiku 5.5 holds 200k tokens and this conversation has 350k, so the session continues with Opus 5.5. To switch, first pick a Context of 200k or less. Once the agent has compacted the conversation, pick Haiku 5.5 again.')
     assert.deepEqual(picks, ['opus -'])
     assert.deepEqual(runnerMark((await findRun(repo, run.id))!)?.picked, { model: 'opus' }, 'the pick before it, at its own level, stands')
   } finally {

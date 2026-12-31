@@ -71,5 +71,5 @@ export async function setUpdateAutomatically(_ctx: DashboardContext, on: boolean
 
 function ownerOnly(): void {
   const caller = currentCaller()
-  if (caller !== undefined && !caller.owner) throw new Error(`Only ${anyOwner(caller.owners)} updates OpenAgent on this computer.`)
+  if (caller !== undefined && !caller.owner) throw new Error(`Only ${anyOwner(caller.owners)} can update OpenAgent on this computer.`)
 }

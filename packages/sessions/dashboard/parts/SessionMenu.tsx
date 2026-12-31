@@ -16,7 +16,7 @@ import {
   useOpenAgentDown,
   useSkeleton,
 } from '@openagt/ui/module'
-import { PreferredEditorItems, useMenuActions } from '@openagt/ui/module/sessions'
+import { PreferredEditorItems, SESSIONS_ID, useMenuActions } from '@openagt/ui/module/sessions'
 import type { SessionInfo } from '../../src/in-dashboard/log/facts.js'
 import { usePin } from './pinned-runs.js'
 import { describeSessionLink } from './session-link.js'
@@ -66,7 +66,7 @@ export function useSessionMenu({ projectId, agentId, live, name, session, resume
   // folder and silently opened the project root instead, because the server part's `open` falls back
   // there once the worktree is gone.
   const hasOwnFolder = live || ownFolder
-  const folderGone = hasOwnFolder === false ? 'This session no longer has its own checkout' : undefined
+  const folderGone = hasOwnFolder === false ? 'This session has no folder of its own' : undefined
 
   // Flash a confirmation for a beat, the same feedback the CopyButton gives, since a click that
   // only fills the clipboard has nothing else to show for itself.
@@ -93,7 +93,7 @@ export function useSessionMenu({ projectId, agentId, live, name, session, resume
   // The session the question is of: with another one shown (the browser's Back pressed over it), a yes would delete that one.
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
 
-  const openApp = (target: 'files' | 'editor') => run(() => projectSessions.open(projectId, { agentId, target }), 'Failed to open.')
+  const openApp = (target: 'files' | 'editor') => run(() => projectSessions.open(projectId, { agentId, target }), 'Could not open the folder.')
 
   const deletable = !!onDeleted && !live
   // What the modules offer in the session's menu (`chat.menu`), asked again as it opens.
@@ -129,7 +129,7 @@ export function useSessionMenu({ projectId, agentId, live, name, session, resume
             onClick={() => void openApp('editor')}
             title={folderGone}
           >
-            <Code className="h-3.5 w-3.5 shrink-0" /> {hasOwnFolder === undefined ? 'Open its folder' : hasOwnFolder ? "Open this session's checkout" : 'Open the project'}
+            <Code className="h-3.5 w-3.5 shrink-0" /> {hasOwnFolder === undefined ? 'Open its folder' : hasOwnFolder ? "Open this session's folder" : 'Open the project'}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <PreferredEditorItems busy={busy} />
@@ -161,7 +161,7 @@ export function useSessionMenu({ projectId, agentId, live, name, session, resume
       )}
 
       {onRetry && (
-        <DropdownMenuItem closeOnClick={false} onClick={onRetry} title="Its session link and its resume command">
+        <DropdownMenuItem closeOnClick={false} onClick={onRetry} title="The session link and the resume command">
           <RotateCw className="h-3.5 w-3.5 shrink-0" /> Could not read the rest. Try again
         </DropdownMenuItem>
       )}
@@ -196,14 +196,18 @@ export function useSessionMenu({ projectId, agentId, live, name, session, resume
           title="Delete this session?"
           body={
             <>
-              Deleting <span className="font-medium text-foreground">{name}</span> removes it from the dashboard for good — its
-              history can&rsquo;t be recovered. What it left running on this computer is stopped.{' '}
-              {inFolder ? 'What it changed in the project’s folder stays there.' : 'Its branch and any pull request stay in git.'}
+              This deletes <span className="font-medium text-foreground">{name}</span>
+              {inFolder
+                ? ' forever. Its changes in the project’s folder stay.'
+                : projectId === SESSIONS_ID
+                  ? ' and its folder forever: work that was not pushed is lost.'
+                  : ' and its uncommitted changes forever. Its commits and pull requests stay.'}{' '}
+              Anything it left running on this computer is stopped.
             </>
           }
           confirmLabel="Delete"
           confirmBusyLabel="Deleting…"
-          fallbackError="Could not delete the agent."
+          fallbackError="Could not delete the session."
           onConfirm={() => projectSessions.remove(projectId, { agentId })}
           onSuccess={onDeleted}
         />

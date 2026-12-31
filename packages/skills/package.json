@@ -1,6 +1,6 @@
 {
   "name": "@openagt/skills",
-  "description": "The skills of OpenAgent: the skills a session gets, linked where its coding agent works; the skills installed on the computer, from GitHub or pasted text, in Settings › Skills, which picks the ones each project gets; a project's own skills; and the message box's Skills line and its commands.",
+  "description": "Install skills for your coding agents, and choose which projects and sessions get them.",
   "license": "MIT",
   "repository": {
     "type": "git",

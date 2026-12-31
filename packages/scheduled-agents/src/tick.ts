@@ -94,7 +94,7 @@ export async function tick(deps: TickDeps): Promise<TickRecord> {
   const record: TickRecord = { at, decisions: unreadable, schedule: deps.schedule.commands.map(listed) }
   await deps.sweep()
   if (!deps.state.on) return { ...record, note: 'off' }
-  if (record.decisions.length === 0 && deps.schedule.commands.length === 0) return { ...record, note: 'no skill of this project schedules a command' }
+  if (record.decisions.length === 0 && deps.schedule.commands.length === 0) return { ...record, note: 'no automations in this project' }
 
   const held = noReadings()
   for (const command of deps.schedule.commands) record.decisions.push(...(await decisions(deps, command, held)))
@@ -291,7 +291,7 @@ async function start(deps: TickDeps, command: ScheduledCommand, { now, found }: 
   if (rank < 0) {
     // The marker is no longer a running one: another process of this machine swept it, as a run that never began, before this one started it.
     await deps.withdrawMarker(id)
-    return { outcome: 'not started: its record was closed before the run began' }
+    return { outcome: 'not started: its record was closed before the session began' }
   }
   if (rank + (item?.resumed.length ?? 0) >= cap) {
     await deps.withdrawMarker(id)
@@ -302,7 +302,7 @@ async function start(deps: TickDeps, command: ScheduledCommand, { now, found }: 
   const first = item && after.filter(card => runnerMark(card)?.for === item.start.for && sameAccount(runnerMark(card)?.gitAccount, item.start.gitAccount)).map(card => card.id).sort()[0]
   if (first !== undefined && first !== id) {
     await deps.withdrawMarker(id)
-    return { outcome: `another start got there first: run ${first} is for ${item!.start.for}` }
+    return { outcome: `session ${first} is already working on ${item!.start.for}` }
   }
   try {
     await deps.spawn({ id, prompt, startedAt: now.toISOString(), driver: agent, ...(model !== undefined ? { model } : {}), ...(effort !== undefined ? { effort } : {}), ...publish, ...(attached !== undefined ? { attached } : {}), ...tasks, ...(item?.start.branch !== undefined ? { branch: item.start.branch } : {}), ...(item ? { for: item.start.for } : {}), row: command.name, ...(item?.start.by !== undefined ? { calledBy: item.start.by } : {}), ...(unasked ? { scheduled: command.name } : {}), ...(startedBy !== undefined ? { startedBy } : {}), ...(caller !== undefined ? { caller } : {}), ...(item?.start.gitAccount !== undefined ? { gitAccount: item.start.gitAccount } : {}), ...(may.account !== undefined ? { account: may.account } : account !== undefined ? { account } : {}) })
@@ -354,13 +354,13 @@ async function eachNamed(deps: TickDeps, command: ScheduledCommand, asked: Asked
   /** Why the run cannot be resumed now, or the account it goes on with. */
   async function whyNot(run: string): Promise<string | { account?: string }> {
     const card = await deps.findRun(run)
-    if (!card) return 'no record of it'
+    if (!card) return 'the session was not found'
     const mark = runnerMark(card)
-    if (!mark) return 'agent-runner did not start it'
-    if (mark.host !== deps.host) return `it ran on ${mark.host}, which alone holds its conversation`
-    if (card.status === 'running' || card.status === 'paused' || (await deps.busy(run))) return 'it is still running'
+    if (!mark) return 'OpenAgent did not start the session'
+    if (mark.host !== deps.host) return `the session is on another computer, ${mark.host}`
+    if (card.status === 'running' || card.status === 'paused' || (await deps.busy(run))) return 'the session is still running'
     const agent = card.driver ?? DEFAULT_AGENT
-    if (!isAgent(agent)) return `it is on ${agent}, which agent-runner cannot start`
+    if (!isAgent(agent)) return `the session runs on ${agent}, which OpenAgent cannot start`
     if (!ableAgents(command).includes(agent)) return notACommandOf(command, agent)
     if (running.length >= cap) return capReached(running)
     // The run goes on for the person its record names, in their role now, whoever's words wake it: on their accounts.
@@ -388,9 +388,9 @@ async function mayStart(deps: TickDeps, agent: AgentName, model: string | undefi
   if (byHand) return {}
   const now = deps.now().getTime()
   const all = await accountsOf(deps, held, agent, caller)
-  if (caller !== undefined && all.length === 0 && deps.accounts !== undefined) return { reason: `no ${AGENT_LABELS[agent]} account here is @${caller.login}'s or shared with the team` }
+  if (caller !== undefined && all.length === 0 && deps.accounts !== undefined) return { reason: `no ${AGENT_LABELS[agent]} account on this computer is @${caller.login}'s or shared with the team` }
   const accounts = only === undefined ? all : all.filter(a => a.name === only)
-  if (only !== undefined && accounts.length === 0 && all.length > 0) return { reason: `its account ${only} is not one of ${AGENT_LABELS[agent]}'s on this computer: pick another in its row's Edit` }
+  if (only !== undefined && accounts.length === 0 && all.length > 0) return { reason: `this computer has no ${AGENT_LABELS[agent]} account named ${only}: pick another with Edit` }
   const free = accounts.filter(a => !isLimited(a, now))
   if (accounts.length > 0 && free.length === 0) return { reason: `quota: ${accounts.length === 1 ? `${accounts[0]!.name} is` : `every ${AGENT_LABELS[agent]} account is`} at its limit (${accounts.map(a => `${a.name} ${a.refused !== undefined ? `refused, tried again in` : 'free again in'} ${freesIn(a.limitedUntil!, now)}`).join('; ')})` }
   const room = (await deps.limit?.({ agent, ...(model !== undefined ? { model } : {}), accounts: free, usage: account => usageOf(deps, held, agent, account), now })) ?? {}
@@ -424,7 +424,7 @@ function capReached(running: string[]): string {
 }
 
 function lateOutcome(): string {
-  return `took longer than ${NOW_READY_MS / 1000} seconds to get ready, so nothing was started: ask again`
+  return `getting ready took longer than ${NOW_READY_MS / 1000} seconds: try again`
 }
 
 /** The later of two times, either of which may be missing; nothing when both are. */

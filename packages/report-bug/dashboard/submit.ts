@@ -53,6 +53,6 @@ export async function submit(server: Server, report: Omit<Report, 'post' | 'alts
     outcome = await server.outcome({ post }).catch(() => undefined)
   }
   if (outcome?.state === 'posted' || outcome?.state === 'failed') return outcome
-  if (outcome?.state === 'unknown' && !accepted) return { state: 'failed', error: 'OpenAgent could not be reached: nothing was posted.' }
-  return { state: 'failed', error: `OpenAgent did not say how the post ended: look at the issues of ${REPOSITORY} before you post it again.` }
+  if (outcome?.state === 'unknown' && !accepted) return { state: 'failed', error: 'Could not reach OpenAgent: nothing was posted.' }
+  return { state: 'failed', error: `The report may have been posted all the same: check the issues of ${REPOSITORY} before you post it again.` }
 }

@@ -50,7 +50,7 @@ export function AgentUpdates() {
 function versionWords({ installed, latest, behind }: AgentUpdate, updated: boolean): string {
   if (behind) return `${latest} is out. This computer has ${installed}.`
   if (updated) return `Updated to ${installed}`
-  return latest === undefined ? `${installed}. npm did not say whether a newer one is out.` : installed
+  return latest === undefined ? `${installed}. Could not check npm for a newer version.` : installed
 }
 
 /** One agent: `updatedLine`, set on the one a press here updated last. */
@@ -69,7 +69,7 @@ function AgentRow({ agent, updatedLine, reload, onUpdated }: { agent: AgentUpdat
       onUpdated()
       await reload()
       return outcome
-    }, 'It ended without a word.')
+    }, 'The update failed without an error message.')
   }
   const updated = updatedLine !== undefined
   return (

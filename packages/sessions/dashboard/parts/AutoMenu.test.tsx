@@ -10,7 +10,7 @@ afterEach(cleanup)
 
 /** Every level, as a project with a remote on a git host is offered them: Off, git-branches' two, then the ones that open a pull request. */
 const ALL: AutoLevel[] = [
-  { id: 'nothing', label: 'Off', description: 'Adds nothing to your message. The agent decides, and usually commits.' },
+  { id: 'nothing', label: 'Off', description: 'The agent decides what to do with its changes. It usually commits them.' },
   { id: 'commit', label: 'Commit', description: 'It commits its work on its branch.' },
   { id: 'branch', label: 'Publish branch', description: 'It commits and pushes its branch.' },
   { id: 'pr', label: 'Open PR', description: 'It commits, pushes its branch and opens a pull request.' },
@@ -32,11 +32,11 @@ describe('AutoMenu', () => {
     expect(within(line).getByRole('radiogroup', { name: 'When it finishes' })).toBeTruthy()
     expect(radios().map(radio => radio.textContent)).toEqual(['Off', 'Commit', 'Publish branch', 'Open PR', 'Merge on green'])
     expect(radios().map(radio => radio.getAttribute('aria-checked'))).toEqual(['false', 'false', 'false', 'true', 'false'])
-    expect(radios()[0]!.getAttribute('aria-description')).toBe('Adds nothing to your message. The agent decides, and usually commits.')
+    expect(radios()[0]!.getAttribute('aria-description')).toBe('The agent decides what to do with its changes. It usually commits them.')
   })
 
-  test("the button's hover says the level in the row's words, and \"Auto off\" for Off, which alone would not say what is off", () => {
-    expect(autoSaid('nothing', ALL)).toBe('Auto off')
+  test("the button's hover says the level in the row's words, and \"When it finishes: off\" for Off, which alone would not say what is off", () => {
+    expect(autoSaid('nothing', ALL)).toBe('When it finishes: off')
     expect(autoSaid('merge', ALL)).toBe('Merge on green')
     expect(autoSaid('pr', ALL)).toBe('Open PR')
   })

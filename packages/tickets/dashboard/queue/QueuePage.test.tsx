@@ -186,7 +186,7 @@ describe('QueuePage', () => {
       fireEvent.focus(box)
       fireEvent.change(box, { target: { value: '9' } })
       expect(box.value).toBe('1')
-      expect((await screen.findByRole('tooltip')).textContent).toBe('How many agents to start: one per entry, from the top of the queue, so at most 1.')
+      expect((await screen.findByRole('tooltip')).textContent).toBe('One agent per entry, from the top of the queue. At most 1.')
       expect(screen.getByRole('button', { name: 'Start 1 agent' })).toBeTruthy()
     })
 
@@ -289,7 +289,7 @@ describe('QueuePage', () => {
       await removeEntry(2)
       const dialog = await screen.findByRole('alertdialog')
       expect(dialog.textContent).toContain('Remove this entry from the queue?')
-      expect(within(dialog).getByRole('heading').nextElementSibling?.textContent).toMatch(/^Login page is deleted from the queue of /)
+      expect(within(dialog).getByRole('heading').nextElementSibling?.textContent).toMatch(/^Login page is removed from the queue of /)
       expect(dialog.textContent).not.toContain('tickets/')
       expect(host.act).not.toHaveBeenCalled()
       const reads = () => host.call.mock.calls.filter(([, name]) => name === 'queueEntries').length

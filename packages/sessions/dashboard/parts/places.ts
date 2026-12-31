@@ -279,7 +279,7 @@ export interface UiPromptCards {
   cards: UiPromptCard[]
   /**
    * What the prompt's sender did, for a prompt with no card: the line under it says this after the sender's name, in place
-   * of the command it ran (`reminded about a comment still owed`, read as "Scheduler reminded about a comment still owed").
+   * of the command it ran (`reminded about a comment not answered yet`, read as "Scheduler reminded about a comment not answered yet").
    */
   did?: string
 }

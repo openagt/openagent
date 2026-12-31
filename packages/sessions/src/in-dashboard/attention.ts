@@ -39,7 +39,7 @@ export function updateNote(update: AgentUpdate): AttentionItem {
 
 /** What is in the way of the agent, in words. */
 export function agentWords(state: AgentState): string {
-  return notInstalled(state) ? `${state.label} is not installed.` : loggedOut(state) ? `${state.label} is not logged in.` : (state.problem ?? `${state.label} cannot start.`)
+  return notInstalled(state) ? `${state.label} is not installed.` : loggedOut(state) ? `${state.label} is not signed in.` : (state.problem ?? `${state.label} cannot start.`)
 }
 
 /** The names of the agents, as a sentence lists them: "Claude Code or Codex". */

@@ -96,7 +96,7 @@ export function quotaBoundaryStatus(input: {
 }
 
 /** Why a run does not start on an account whose usage cannot be read. */
-export const QUOTA_UNREAD = 'the quota could not be read, so there is no way to tell what is spare'
+export const QUOTA_UNREAD = 'its usage could not be read'
 
 /** Whether a run may start against the boundary, and the one line that says why not. */
 export type QuotaDecision = { start: true } | { start: false; reason: string }

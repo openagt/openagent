@@ -558,14 +558,14 @@ describe('the jump', () => {
     expect(document.querySelector('[data-details] .font-mono')?.textContent).toBe('feat/cart')
     fireEvent.keyDown(input, { key: 'ArrowDown' })
     expect(details()).toContain('Needs answer')
-    expect(details()).toContain('Asks youRed or blue for the basket button?')
+    expect(details()).toContain('Waiting on humanRed or blue for the basket button?')
     fireEvent.change(input, { target: { value: 'shop' } })
     // The highlight keeps its place, on the second row: shop's Plugins, an entry of Settings.
-    expect(details()).toBe('PluginsProjectSshopInSettingsEnter opens it.')
+    expect(details()).toBe('PluginsProjectSshopInSettingsPress Enter to open it.')
     fireEvent.keyDown(input, { key: 'ArrowUp' })
     expect(details()).toContain('Newest sessions')
     expect(details()).toContain('1 waiting on human')
-    expect(details()).toMatch(/Type\s*s\s*and Enter/)
+    expect(details()).toMatch(/To open it, type\s*s\s*then Enter\./)
   })
 
   test('a module says all its results say, whatever they are: a mark or an icon, a note on the row, and the details (#3186)', async () => {
@@ -591,7 +591,7 @@ describe('the jump', () => {
     expect(details()).toBe('QueuedRefund a seatProjectSshopPriority8SummaryGive the money back')
     fireEvent.keyDown(input, { key: 'ArrowDown' })
     expect(screen.getByRole('option', { name: /Refuse/ }).querySelector('[data-star]')).not.toBeNull()
-    expect(details()).toMatch(/^Closed .+Refuse a seatProjectSshopEnter opens it\.$/)
+    expect(details()).toMatch(/^Closed .+Refuse a seatProjectSshopPress Enter to open it\.$/)
   })
 
   test('the recent results of any module are listed before anything is typed, each with a key of its own, in the middle column, and a project’s details list its newest (#3186)', async () => {

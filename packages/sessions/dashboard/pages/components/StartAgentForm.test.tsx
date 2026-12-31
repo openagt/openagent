@@ -335,7 +335,7 @@ describe('StartAgentForm (#1774)', () => {
     forgetRemembered()
     defaults.current = { default: { publish: 'nothing' } }
     render(<StartAgentForm {...props} />)
-    await waitFor(() => expect(gearSaid()).toBe('Auto off'))
+    await waitFor(() => expect(gearSaid()).toBe('When it finishes: off'))
   })
 
   test('a session with no project: the menu has "When it finishes", which goes with the Start', async () => {
@@ -447,7 +447,7 @@ describe('StartAgentForm (#1774)', () => {
     worksIn.mockResolvedValue({ place: 'folder', others: 1 })
     start.mockResolvedValue({ agentId: 'r1' })
     render(<StartAgentForm {...props} />)
-    expect(await screen.findByText('Another session is working in the project’s folder.')).toBeTruthy()
+    expect(await screen.findByText('Another session is working in the project’s folder. Both may edit the same files.')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Commit on its own branch' }))
     fireEvent.click(screen.getByText('submit-typed'))
     await waitFor(() => expect(start).toHaveBeenCalledWith('p1', 'do the thing', { publish: 'commit' }))

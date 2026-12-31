@@ -84,7 +84,7 @@ export function CommentBox({
   const { busy, error, run } = useAction()
   const send = () => {
     if (!text.trim() || busy) return
-    void run(() => onSend(text.trim(), ask), ask ? 'Could not ask the agent' : 'Could not keep the note')
+    void run(() => onSend(text.trim(), ask), ask ? 'Could not ask the agent' : 'Could not save the note')
   }
   const field = useGrowing(text)
   // The chip stands where the words start: their first line begins after it.
@@ -104,7 +104,7 @@ export function CommentBox({
   const tick = (
     <label className={cn('flex min-w-0 flex-1 items-center gap-1.5 text-xs', canAsk ? 'cursor-pointer' : 'opacity-60')}>
       <input type="checkbox" checked={ask} disabled={!canAsk} onChange={event => setAsk(event.target.checked)} className="size-3.5 shrink-0 accent-primary" />
-      <span className="truncate">{canAsk ? 'Ask the agent' : 'A note for people'}</span>
+      <span className="truncate">{canAsk ? 'Ask the agent' : 'Ask the agent (only on a board)'}</span>
     </label>
   )
   return (
@@ -130,7 +130,7 @@ export function CommentBox({
         {/* The chip stands on the words' first line: as far down as the box's own padding puts them, the same size and line. */}
         <div className="relative mx-3 mt-3">
           {ask && (
-            <button ref={chip} type="button" data-agent-chip aria-label={`${AGENT_CHIP}: take it out, and it is a note for people`} onClick={unask} className={cn(CHIP, 'hover:bg-primary/20')}>
+            <button ref={chip} type="button" data-agent-chip aria-label={`Remove ${AGENT_CHIP}, so that the agent is not asked`} onClick={unask} className={cn(CHIP, 'hover:bg-primary/20')}>
               {AGENT_CHIP}
             </button>
           )}
@@ -150,7 +150,7 @@ export function CommentBox({
             }}
             rows={1}
             aria-label="Your comment"
-            placeholder={ask ? '' : canAsk ? 'Add a comment' : 'A note for the team'}
+            placeholder={ask ? '' : canAsk ? 'Add a comment' : 'Add a note'}
             className="min-h-0 resize-none border-0 bg-transparent px-0 py-1.5 text-sm shadow-none focus-visible:ring-0 dark:bg-transparent"
             style={{ textIndent: indent }}
           />
@@ -160,13 +160,13 @@ export function CommentBox({
             <Tooltip>
               <TooltipTrigger render={tick} />
               <TooltipContent>
-                To {reach.name}: {reach.words}
+                Goes to {reach.name}. {reach.words}
               </TooltipContent>
             </Tooltip>
           ) : (
             tick
           )}
-          <Button size="icon-sm" aria-label={ask ? 'Ask' : 'Keep the note'} className="size-6 shrink-0 rounded-full" disabled={busy || !text.trim()} onClick={send}>
+          <Button size="icon-sm" aria-label={ask ? 'Ask' : 'Save the note'} className="size-6 shrink-0 rounded-full" disabled={busy || !text.trim()} onClick={send}>
             {busy ? <Loader2 aria-hidden className="size-3.5 animate-spin" /> : <ArrowUp aria-hidden className="size-3.5" />}
           </Button>
         </div>

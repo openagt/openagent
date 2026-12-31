@@ -46,8 +46,8 @@ test("update-tickets' check: an issue that changed, a pull request that merged, 
 test("another automation's check that prints a list of texts: what the list is, by its row, then every entry; a list cut short says so", () => {
   const of = (printed: string, row: string) => news(driver({ type: 'start', prompt: `/${row}`, found: `${FOUND}\n${printed}`, by: { openagent: 'scheduler', row } }))?.items
   expect(of('[\n  "tickets/2026-12-20_safe-repo-list-emojis.md"\n]', 'plan-tickets')).toEqual([{ icon: ListTodo, heading: 'Tickets that need a plan', entries: ['tickets/2026-12-20_safe-repo-list-emojis.md'] }])
-  expect(of('["tickets/a.md", "tickets/b.md"]', 'triage quick')).toEqual([{ icon: ListTodo, heading: 'Quick wins and settled work to queue', entries: ['tickets/a.md', 'tickets/b.md'] }])
-  expect(of('["tickets/a.md"]', 'triage consensual')).toEqual([{ icon: ListTodo, heading: 'Consensual work to queue', entries: ['tickets/a.md'] }])
+  expect(of('["tickets/a.md", "tickets/b.md"]', 'triage quick')).toEqual([{ icon: ListTodo, heading: 'Tickets to queue', entries: ['tickets/a.md', 'tickets/b.md'] }])
+  expect(of('["tickets/a.md"]', 'triage consensual')).toEqual([{ icon: ListTodo, heading: 'Tickets to queue', entries: ['tickets/a.md'] }])
   expect(of('[\n  "tickets/a.md",\n  "tickets/b.md",\n(cut: the check printed 9000 characters, these are the first 30; it asked what is new since 2026-12-20T10:00:00Z)', 'plan-tickets')).toEqual([{ icon: ListTodo, heading: 'Tickets that need a plan', entries: ['tickets/a.md', 'tickets/b.md'], note: 'More were listed' }])
   // No list of texts reads as the news it says, else as it was sent.
   expect(of('[{"file":"a.md"}]', 'plan-tickets')).toBeUndefined()

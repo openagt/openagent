@@ -44,8 +44,8 @@ test('whole folders and entire sessions switched on switch what can be rebuilt o
 
 test('a period that is no whole number, or out of its reach, is refused, and the one saved stays', async () => {
   const host = computerRpcHost()
-  for (const months of [0, -1, 1.5, 121, NaN, '3' as unknown as number]) for (const change of [{ wholeMonths: months }, { entireMonths: months }]) assert.deepEqual(await save(host, change), { ok: false, error: 'Say a whole number of months, from 1 to 120.' })
-  for (const rebuildableDays of [0, 1.5, 3651]) assert.deepEqual(await save(host, { rebuildableDays }), { ok: false, error: 'Say a whole number of days, from 1 to 3650.' })
+  for (const months of [0, -1, 1.5, 121, NaN, '3' as unknown as number]) for (const change of [{ wholeMonths: months }, { entireMonths: months }]) assert.deepEqual(await save(host, change), { ok: false, error: 'Enter a whole number of months, from 1 to 120.' })
+  for (const rebuildableDays of [0, 1.5, 3651]) assert.deepEqual(await save(host, { rebuildableDays }), { ok: false, error: 'Enter a whole number of days, from 1 to 3650.' })
   const { rebuildableDays, wholeMonths, entireMonths } = await state(host, {})
   assert.deepEqual([rebuildableDays, wholeMonths, entireMonths], [14, 3, 12])
 })

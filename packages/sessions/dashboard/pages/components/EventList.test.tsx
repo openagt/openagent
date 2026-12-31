@@ -53,13 +53,13 @@ afterEach(() => {
 // The conversation view: the user's prompt is a grey box on the right, the agent's reply renders
 // as Markdown, no row wears a label saying its kind, and a long prompt is cut short behind "Show more".
 describe('EventList conversation rows', () => {
-  test('a quota reading is a row only when the quota is running low or used up', () => {
+  test('a quota reading is a row only when the usage limit is almost reached or reached', () => {
     const quota = (status: string): RunEvent => ({ kind: 'driver', event: { type: 'rate-limit', limit: { status, window: 'five_hour', resetsAt: Date.UTC(2026, 8, 30, 11, 30) } } })
     render(<EventList events={[{ kind: 'driver', event: { type: 'start', prompt: 'hello' } }, quota('allowed'), quota('allowed_warning'), quota('rejected')]} stick={false} />)
     // Two rows, not three: a quota that is fine is no row at all.
-    expect(screen.queryAllByText(/quota/)).toHaveLength(2)
-    expect(screen.getByText(/five-hour quota is running low/)).toBeTruthy()
-    expect(screen.getByText(/five-hour quota is used up/)).toBeTruthy()
+    expect(screen.queryAllByText(/usage limit/)).toHaveLength(2)
+    expect(screen.getByText(/five-hour usage limit is almost reached/)).toBeTruthy()
+    expect(screen.getByText(/five-hour usage limit was reached/)).toBeTruthy()
     // When it comes back is said on the reader's own clock, not in the machine's spelling.
     expect(screen.getAllByText(`resets ${formatResetMoment(Date.UTC(2026, 8, 30, 11, 30))}`)).toHaveLength(2)
     expect(screen.queryByText(/2026-09-30T11:30/)).toBeNull()
@@ -619,14 +619,14 @@ describe('EventList question and answer', () => {
     const { rerender } = render(<EventList events={before} stick={false} />)
     const card = screen.getByRole('status')
     expect(within(card).getByText('Restarting OpenAgent')).toBeTruthy()
-    expect(within(card).getByText('The session is paused and goes on by itself.')).toBeTruthy()
+    expect(within(card).getByText('The session is paused and will continue by itself.')).toBeTruthy()
     expect(card.querySelector('svg.animate-spin')).toBeTruthy()
     expect(card.querySelector('.restart-bar')).toBeTruthy()
     expect(screen.queryByText('Stopped')).toBeNull()
     rerender(<EventList events={[...before, { kind: 'driver', event: { type: 'start', prompt: restartedPrompt(['pnpm test']) }, at: '2026-12-09T15:34:54.000Z' }]} stick={false} />)
     const went = screen.getByTestId('restart-card')
     expect(within(went).getByText('OpenAgent restarted')).toBeTruthy()
-    expect(within(went).getByText('The session paused for 1m 12s and went on by itself.')).toBeTruthy()
+    expect(within(went).getByText('The session was paused for 1m 12s, then continued by itself.')).toBeTruthy()
     expect(went.querySelector('svg.animate-spin')).toBeNull()
     expect(went.querySelector('.restart-bar')).toBeNull()
     expect(screen.queryByRole('status')).toBeNull()
@@ -645,7 +645,7 @@ describe('EventList question and answer', () => {
     render(<EventList events={events} stick={false} />)
     expect(screen.getAllByRole('group', { name: 'Your message' })).toHaveLength(1)
     expect(screen.queryByText(ROOM_AGAIN_PROMPT)).toBeNull()
-    const note = screen.getByText('The usage limit has room again, and the agent went on where it stopped.').closest('[data-message-id]')!
+    const note = screen.getByText('The session continued after a usage limit stopped it.').closest('[data-message-id]')!
     expect(note.hasAttribute('data-prompt')).toBe(false)
   })
 
@@ -662,10 +662,10 @@ describe('EventList question and answer', () => {
       { kind: 'driver', event: { type: 'text', text: 'Going on with the parser.' } },
     ]
     const { container } = render(<EventList events={events} stick={false} />)
-    expect(screen.getByText("Dani's Claude hit its weekly limit, went on with Dani_4's")).toBeTruthy()
+    expect(screen.getByText("Dani's Claude account hit its weekly limit. The session continued on Dani_4's.")).toBeTruthy()
     expect(screen.queryByText(said)).toBeNull()
     expect(screen.queryByText('The agent reported an error')).toBeNull()
-    expect(screen.queryByText(/quota is used up/)).toBeNull()
+    expect(screen.queryByText(/usage limit was reached/)).toBeNull()
     expect(screen.queryByText(/Switched to/)).toBeNull()
     expect(container.querySelector('[class*="bg-danger/10"]')).toBeNull()
     expect(screen.getAllByRole('group', { name: 'Your message' })).toHaveLength(1)
@@ -904,7 +904,7 @@ describe('EventList, the session being set up', () => {
     render(<EventList events={[...before, { kind: 'session-update', sessionId: 'b' }, has('deploy')]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
     expect(lines()).toEqual(['Sent prompt'])
     fireEvent.click(within(row()).getByRole('button'))
-    expect(within(row()).getByRole('region', { name: "Your answer, in OpenAgent's words" })).toBeTruthy()
+    expect(within(row()).getByRole('region', { name: "Your answer, as sent to the agent" })).toBeTruthy()
     expect(listed('Skills', row())).toEqual(['deploy'])
   })
 
@@ -1022,7 +1022,7 @@ describe('EventList, the session being set up', () => {
     expect(screen.getAllByRole('status').map(shownText)).toEqual(['Starting session'])
     expect(screen.getByTestId('live-line').textContent).toContain('Starting session')
     rerender(<EventList events={[prompt]} setup={{ driver: 'codex' }} working stick={false} />)
-    await waitFor(() => expect(screen.getAllByRole('status').map(shownText)).toEqual(['Making the checkout']))
+    await waitFor(() => expect(screen.getAllByRole('status').map(shownText)).toEqual(["Creating the session's folder"]))
     rerender(<EventList events={[prompt]} setup={setup} working stick={false} />)
     await waitFor(() => expect(screen.getAllByRole('status').map(shownText)).toEqual(['Starting Codex']))
     // No row of its own among the chat's: the prompt is all there is.
@@ -1853,7 +1853,7 @@ describe('EventList finished turns', () => {
     // The part the stop cut is shown whole, as one a person stopped is.
     expect(screen.getByText('Looking at it.')).toBeTruthy()
     const text = document.body.textContent ?? ''
-    expect(text.indexOf('The session paused for 8s and went on by itself.')).toBeLessThan(text.indexOf('Continued for 3s'))
+    expect(text.indexOf('The session was paused for 8s, then continued by itself.')).toBeLessThan(text.indexOf('Continued for 3s'))
   })
 
   test("a turn a module says was answered in its own place (`chat.message`'s `answered`) has its last words behind its line too, the module's cards under the line; any other turn has its answer as ever", () => {
@@ -2248,6 +2248,6 @@ describe('the quota readings in the chat', () => {
   test('the chat says "running low" once between the steps of a turn, not after each', () => {
     const step = (label: string): RunEvent => ({ kind: 'driver', event: { type: 'action', label } })
     render(<EventList events={[reading('allowed_warning', 60), step('Read a.ts'), reading('allowed_warning', 61), step('Read b.ts'), reading('allowed_warning', 61)]} stick={false} />)
-    expect(screen.getAllByText(/quota is running low/)).toHaveLength(1)
+    expect(screen.getAllByText(/usage limit is almost reached/)).toHaveLength(1)
   })
 })

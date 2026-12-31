@@ -174,7 +174,7 @@ function Lines({ diff, wrap, whole, onWhole, className }: DiffProps) {
         })}
         {more && ask && <More onClick={ask}>Show more lines</More>}
       </div>
-      {diff.truncated && <p className="px-2 py-1 text-xs italic text-muted-foreground">Cut here. The rest is in the worktree.</p>}
+      {diff.truncated && <p className="px-2 py-1 text-xs italic text-muted-foreground">The diff is too long to show in full.</p>}
     </div>
   )
 }

@@ -85,8 +85,8 @@ function projectSaid(project: ProjectPick | undefined): string {
 export function skillPicksSaid(picks: Picks, choices: Pick<SkillChoices, 'plugins' | 'installed'>): string {
   const installed = installedKept(choices.installed, picks.installed)
   // Said only where skills are installed: a computer with none has nothing to say of them.
-  const installedSaid = installed.length > 0 ? `, the installed ${inWords(installed)}` : choices.installed.length > 0 ? ', no installed skill' : ''
-  return `the skills of every plugin on${picks.without.length > 0 ? ` but ${inWords(labelsOf(picks.without, choices.plugins))}` : ''}${installedSaid}, and ${projectSaid(picks.project)}`
+  const installedSaid = installed.length > 0 ? `, the installed ${installed.length === 1 ? 'skill' : 'skills'} ${inWords(installed)}` : choices.installed.length > 0 ? ', no installed skill' : ''
+  return `the skills of every enabled plugin${picks.without.length > 0 ? ` except ${inWords(labelsOf(picks.without, choices.plugins))}` : ''}${installedSaid}, and ${projectSaid(picks.project)}`
 }
 
 /** The plugins named as a person reads them; one that is not among `plugins` (off there now) by its module's name. */
@@ -234,7 +234,7 @@ function SkillsMenu({ in: where, projectId, options, onChange, busy, choices, pi
   return (
     <SetupLine icon={<GraduationCap aria-hidden />} label="Skills" lead={chips} value={editor ? <span className="truncate">{profileWords(picks, choices.plugins)}</span> : more > 0 ? `+${more} more` : 'More'} disabled={busy} className="min-w-[16rem]">
       <DropdownMenuGroup>
-        <DropdownMenuLabel>{editor ? 'Plugins, this agent profile' : 'Plugins, this session'}</DropdownMenuLabel>
+        <DropdownMenuLabel>{editor ? 'Plugins for this agent profile' : 'Plugins for this session'}</DropdownMenuLabel>
         {choices.plugins.length === 0 ? (
           <DropdownMenuItem disabled>
             <span className="text-muted-foreground">None on</span>

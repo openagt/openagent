@@ -19,7 +19,7 @@ function words(standing: Standing, now: number): string {
   switch (standing.state) {
     case 'open':
       if (standing.stopsAt === undefined) return 'Can use it until the month is used up'
-      return standing.stopsAt < 0.5 ? 'Can use all of it' : `Can use it until ${Math.round(standing.stopsAt)}% left`
+      return standing.stopsAt < 0.5 ? 'Can use all of it' : `Can use it until ${Math.round(standing.stopsAt)}% is left`
     case 'waits':
       // To the next quarter of an hour: a reading in whole percents places it no closer, and it is never said too early.
       return `Wait until ${moment(Math.ceil(standing.until / QUARTER_MS) * QUARTER_MS, now)}`

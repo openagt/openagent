@@ -207,7 +207,7 @@ export function AgentView({
   const ready = working || waitedFor === agentId || archived !== null
   // Whether the feed shows this agent yet. On a first visit it would otherwise pass through what
   // each read still out has to say: "Waiting for the session to start…" while the list of agents
-  // is unread, the live channel's events, "Loading agent…" while the archive is out, and only then
+  // is unread, the live channel's events, "Loading session…" while the archive is out, and only then
   // the archived log. It stays blank instead until the agent is known to run and its replay has
   // something to show, its archive has answered, or the second has passed, so it fills in one step.
   // Once it has shown this agent it keeps showing it: an agent that stops while watched keeps its
@@ -352,7 +352,7 @@ export function AgentView({
             // logins and none of its conversation.
             <div className="@container mx-auto w-full max-w-3xl px-4 pt-2 pb-4">
               <p role="note" className="rounded-lg border border-border bg-muted/40 px-4 py-2.5 text-sm text-muted-foreground">
-                {`This run is on ${elsewhere}. Continue it there.`}
+                {`This session is on ${elsewhere}. Continue it there.`}
               </p>
             </div>
           ) : (
@@ -393,7 +393,7 @@ export function AgentView({
       {/* Nothing to show yet is not the same thing in both states: a live run is waiting for its
           first event, a finished one is still reading its log. */}
       {!feedSettled ? null : live !== true && archived === null && shown.length === 0 ? (
-        <ChatNote>Loading agent…</ChatNote>
+        <ChatNote>Loading session…</ChatNote>
       ) : replaying && shown.length === 0 && shownSending === undefined ? (
         // A working run's log is replayed whole before it shows (`use-live-events.ts`): never its
         // first turn as if it were going on while the rest is on its way.
@@ -433,7 +433,7 @@ export function AgentView({
           {...(sentAt !== undefined ? { sendingAt: sentAt } : {})}
           working={feedLive || shownSending !== undefined}
           queued={waiting}
-          {...(feedLive ? {} : { openAt: 'end' as const, emptyLabel: 'This agent has no events.' })}
+          {...(feedLive ? {} : { openAt: 'end' as const, emptyLabel: "This session's log is empty." })}
           // A message just sent to an ended agent: the chat follows its end from the send on, not
           // only once the agent's own line arrives, by which time the chat had grown past the view.
           {...(going ? {} : { stick: false })}

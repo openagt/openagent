@@ -25,7 +25,7 @@ export function asAdmin(step: AdminStep, io: InstallIO): Promise<void> {
     spawn('sudo', ['/bin/sh', '-c', step.script], { stdio: 'inherit' })
       .on('error', rejectPromise)
       .on('exit', code =>
-        code === 0 ? resolvePromise() : rejectPromise(new Error('sudo did not take the password, or a step it ran failed; it says which above. Run this again to try once more.')),
+        code === 0 ? resolvePromise() : rejectPromise(new Error('sudo refused the password, or a step it ran failed: see above. Run this again to retry.')),
       )
   })
 }

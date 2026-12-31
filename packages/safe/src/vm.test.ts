@@ -37,12 +37,12 @@ test("a VM that reaches a program on its computer's localhost is stopped, and is
   assert.equal(did.at(-1), 'service off', 'it does not go on running')
   assert.ok(!did.includes('service at login'), 'nor start at the next login')
   assert.equal(readSafety().vm, undefined)
-  assert.deepEqual((await vmState(machine)).failed, { what: 'set up', words: 'The VM can reach programs on this computer (at 192.168.5.2), so it would not protect them: it was stopped.' })
+  assert.deepEqual((await vmState(machine)).failed, { what: 'set up', words: 'The VM can reach programs on this computer (at 192.168.5.2), so it would not protect them. OpenAgent stopped the VM.' })
 })
 
 test('a size the computer cannot give is refused before anything is done', async () => {
   const { machine, did } = fakeMachine(dir)
-  await assert.rejects(setUpVm({ size: { ...size, cpus: 9 }, admin: async () => {} }, machine), /has 8 CPUs/)
+  await assert.rejects(setUpVm({ size: { ...size, cpus: 9 }, admin: async () => {} }, machine), /has only 8 CPUs/)
   assert.deepEqual(did, [])
 })
 
@@ -107,7 +107,7 @@ test('one thing at a time: a second press while the first goes is refused, and a
   await setUpVm({ size, admin: async () => {} }, machine)
   const both = await Promise.allSettled([stopVm(machine), stopVm(machine)])
   assert.deepEqual(both.map(one => one.status).sort(), ['fulfilled', 'rejected'], 'either may be first')
-  assert.match(String(both.find(one => one.status === 'rejected')?.reason), /The VM is busy: OpenAgent is at "stop"/)
+  assert.match(String(both.find(one => one.status === 'rejected')?.reason), /The VM is busy \(stop\)/)
   // This very process, as a number an old record has again after a restart.
   await writeFile(machine.places.setUp, JSON.stringify({ doing: 'start', pid: process.pid, since: Date.now() - (uptime() + 60) * 1000 }))
   assert.equal((await vmState(machine)).doing, undefined)

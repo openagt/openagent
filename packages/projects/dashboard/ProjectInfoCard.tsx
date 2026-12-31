@@ -41,10 +41,10 @@ const NOTHING_READ: About = {}
 
 const NO_CHECKOUTS: Record<string, Checkouts> = {}
 
-/** Its sessions' checkouts as a fact: "67 checkouts take 1.7 GB"; nothing for a project with none. */
+/** Its sessions' checkouts as a fact: "67 session folders take 1.7 GB"; nothing for a project with none. */
 export function checkoutsSaid(checkouts: Checkouts | undefined): string | undefined {
   if (checkouts === undefined || checkouts.count === 0) return undefined
-  const count = checkouts.count === 1 ? '1 checkout' : `${checkouts.count} checkouts`
+  const count = checkouts.count === 1 ? '1 session folder' : `${checkouts.count} session folders`
   return checkouts.bytes !== undefined ? `${count} ${checkouts.count === 1 ? 'takes' : 'take'} ${formatBytes(checkouts.bytes)}` : count
 }
 
@@ -132,7 +132,7 @@ function ProjectRow({ project, read, known, mayChange, checkouts }: { project: P
     checkoutsSaid(checkouts) !== undefined && (
       <Tooltip>
         <TooltipTrigger render={<span className="cursor-default" />}>{checkoutsSaid(checkouts)}</TooltipTrigger>
-        <TooltipContent>The disk its sessions' checkouts and their scratch folders take: each checkout stays while it holds work not merged</TooltipContent>
+        <TooltipContent>A session's folder is kept until its work is merged</TooltipContent>
       </Tooltip>
     ),
     project.lastActivityAt && (

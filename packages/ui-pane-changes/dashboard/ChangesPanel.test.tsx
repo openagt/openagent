@@ -64,14 +64,14 @@ describe('ChangesPanel', () => {
   test('a run in the project’s folder lists what is not committed there, says the person’s own changes are among it, and names no branches', async () => {
     readRun.mockResolvedValue({ source: 'folder', changes: { 'src/new.ts': changes['src/new.ts'] } })
     render(<ChangesPanel projectId="p1" agentId="run-1" context={context} />)
-    expect(await screen.findByText('All that is not committed in the project’s folder, your own changes too.')).toBeTruthy()
+    expect(await screen.findByText('Uncommitted changes in the project’s folder, yours included')).toBeTruthy()
     await findRow(/new\.ts/)
     expect(screen.queryByText(/not merged yet/)).toBeNull()
     cleanup()
     forgetRemembered()
     readRun.mockResolvedValue({ source: 'folder', changes: {} })
     render(<ChangesPanel projectId="p1" agentId="run-2" context={context} />)
-    expect(await screen.findByText('Nothing is changed in the project’s folder.')).toBeTruthy()
+    expect(await screen.findByText('No uncommitted changes in the project’s folder.')).toBeTruthy()
   })
 
   test('every file’s diff shows, one under another; the first file is picked; a click on another picks it and scrolls to its diff', async () => {
@@ -125,7 +125,7 @@ describe('ChangesPanel', () => {
     cleanup()
     readRun.mockResolvedValue({ source: 'gone' })
     render(<ChangesPanel projectId="p1" agentId="run-2" context={context} />)
-    await waitFor(() => expect(screen.getByText(/gone from this computer/)).toBeTruthy())
+    await waitFor(() => expect(screen.getByText(/Could not find this session’s changes/)).toBeTruthy())
     cleanup()
     readRun.mockResolvedValue({ source: 'pending' })
     render(<ChangesPanel projectId="p1" agentId="run-3" context={context} />)
@@ -136,13 +136,13 @@ describe('ChangesPanel', () => {
   test('the project’s own page lists what is changed in its folder and not committed, or says nothing is', async () => {
     readProject.mockResolvedValue({ 'README.md': { status: 'modified', committed: false } })
     render(<ChangesPanel projectId="p1" context={context} />)
-    await waitFor(() => expect(screen.getByText('Changed in the project’s folder, not committed.')).toBeTruthy())
+    await waitFor(() => expect(screen.getByText('Uncommitted changes in the project’s folder')).toBeTruthy())
     expect(readRun).not.toHaveBeenCalled()
     await waitFor(() => expect(readDiff).toHaveBeenCalledWith(expect.anything(), 'p1', 'README.md', undefined, undefined, false))
     cleanup()
     readProject.mockResolvedValue({})
     render(<ChangesPanel projectId="p2" context={context} />)
-    await waitFor(() => expect(screen.getByText('Nothing is changed in the project’s folder.')).toBeTruthy())
+    await waitFor(() => expect(screen.getByText('No uncommitted changes in the project’s folder.')).toBeTruthy())
   })
 })
 
@@ -248,7 +248,7 @@ describe('ChangesPanel commits', () => {
     readRun.mockResolvedValue({ source: 'checkout', changes: {}, merged: false })
     render(<ChangesPanel projectId="p1" agentId="run-1" context={context} />)
     await waitFor(() => expect(commitRows()).toHaveLength(3))
-    expect(screen.getByText('No change is left: the commits cancel out.')).toBeTruthy()
+    expect(screen.getByText('No changes left: this session’s commits undo each other.')).toBeTruthy()
     expect(screen.queryByText('This session changed no files.')).toBeNull()
   })
 
@@ -276,13 +276,13 @@ describe('ChangesPanel commits', () => {
     expect(screen.queryByText('This session changed no files.')).toBeNull()
     expect(await screen.findByText('Loading…')).toBeTruthy()
     answer([NEW])
-    await waitFor(() => expect(screen.getByText('No change is left: the commits cancel out.')).toBeTruthy())
+    await waitFor(() => expect(screen.getByText('No changes left: this session’s commits undo each other.')).toBeTruthy())
   })
 
   test('the project’s own page reads and shows no commits', async () => {
     readProject.mockResolvedValue({ 'README.md': { status: 'modified', committed: false } })
     render(<ChangesPanel projectId="p1" context={context} />)
-    await waitFor(() => expect(screen.getByText('Changed in the project’s folder, not committed.')).toBeTruthy())
+    await waitFor(() => expect(screen.getByText('Uncommitted changes in the project’s folder')).toBeTruthy())
     expect(readCommits).not.toHaveBeenCalled()
     expect(screen.queryByRole('region', { name: 'Commits' })).toBeNull()
   })
@@ -477,7 +477,7 @@ describe('ChangesPanel, as Claude Code on the web draws it', () => {
     const base = { path: 'a.bin', status: 'modified', added: 0, removed: 0, truncated: false, binary: false }
     await say({ ...base, patch: '', binary: true }, 'Binary file, nothing to show.')
     await say({ ...base, status: 'untracked', patch: '' }, 'Empty file.')
-    await say({ ...base, patch: '@@ -1 +1 @@\n-a\n+b', truncated: true }, 'Cut here. The rest is in the worktree.')
+    await say({ ...base, patch: '@@ -1 +1 @@\n-a\n+b', truncated: true }, 'The diff is too long to show in full.')
     await say(null, 'No change to show.')
     await say(new Error('daemon restarted'), 'Loading…')
   })

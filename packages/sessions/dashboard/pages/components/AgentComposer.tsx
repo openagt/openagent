@@ -21,7 +21,7 @@ export type NotSent = 'stopped' | 'failed'
 export type GiveBack = (text: string, attachments: string[] | undefined, why: NotSent) => void
 const NOT_SENT: Record<NotSent, string> = {
   stopped: 'Not sent: the session stopped first.',
-  failed: 'Not sent: the session could not go on with it. Send it again to try once more.',
+  failed: 'Not sent: the session could not continue. Try sending it again.',
 }
 
 /** How long after a press a second one is still that press, said twice: an Esc after the one that closed something, a

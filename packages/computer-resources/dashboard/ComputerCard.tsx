@@ -64,7 +64,7 @@ function Graphs({ now: { points, cpus, memory, agentsKnown } }: { now: Now }) {
           limitWords={cpus === 1 ? 'The CPU' : `All ${cpus} CPUs`}
           max={Math.max(cpus * HEADROOM, Math.min(cpus * MOST, wanted * 1.05))}
           say={value => String(Math.round(value * 10) / 10)}
-          label={`CPU over the last hour. Now ${busy}% busy${agentsKnown ? `, ${agentsBusy}% by your agents` : ''}, ${waiting} tasks waiting`}
+          label={`CPU over the last hour. Now ${busy}% busy${agentsKnown ? `, ${agentsBusy}% by your agents` : ''}, ${waiting} ${waiting === 1 ? 'task' : 'tasks'} waiting`}
         />
       </Used>
       <Used name="Memory" all={formatBytes(memory)} used={`${used}% used`} legend={shares(agentsKnown, used, agentsUsed)}>
@@ -178,7 +178,7 @@ export function ComputerCard() {
         </PageLink>
       }
     >
-      <PartDescription>How much of this computer your agents use, and a warning when it is not powerful enough for them</PartDescription>
+      <PartDescription>How much of this computer your agents use</PartDescription>
       {/* No look yet, OpenAgent just started: as while it is read. */}
       <Slot of={{ value, state: value === null ? 'unknown' : state, ...(failing !== undefined ? { failing } : {}) }} shape={<Shape />} className="@container">
         {now =>

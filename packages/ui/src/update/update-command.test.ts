@@ -48,10 +48,10 @@ test('with no dashboard on the port, the update is made ready here, and the next
     const port = await freePort()
     const checkout = said()
     assert.equal(await runUpdateCommand({ port, env, updater: async () => ending('checkout', { step: 'built', to: 'b'.repeat(40) }), ...checkout.io }), 0)
-    assert.match(checkout.out.join('\n'), /No dashboard answers .* updating here[\s\S]*Built bbbbbbb\. The next start of OpenAgent runs it\./)
+    assert.match(checkout.out.join('\n'), /No dashboard is running on port \d+\. Updating OpenAgent…[\s\S]*Built bbbbbbb\. OpenAgent uses it the next time it starts\./)
     const npm = said()
     assert.equal(await runUpdateCommand({ port, env, updater: async () => ending('npm', { step: 'built', to: '1.0.1' }), ...npm.io }), 0)
-    assert.match(npm.out.join('\n'), /Installed 1\.0\.1\. The next start of OpenAgent runs it\./)
+    assert.match(npm.out.join('\n'), /Installed 1\.0\.1\. OpenAgent uses it the next time it starts\./)
     const current = said()
     assert.equal(await runUpdateCommand({ port, env, updater: async () => ending('npm', { step: 'current', at: 'now' }), ...current.io }), 0)
     assert.match(current.out.join('\n'), /Up to date: OpenAgent runs the latest release\./)
@@ -60,11 +60,11 @@ test('with no dashboard on the port, the update is made ready here, and the next
   }
 })
 
-test('an OpenAgent run with no package is told there is nothing to update', async () => {
+test('an OpenAgent run with no package is told it cannot be updated', async () => {
   const { out, err, io } = said()
   assert.equal(await runUpdateCommand({ port: 1, env: {}, ...io }), 1)
   assert.deepEqual(out, [])
-  assert.match(err.join('\n'), /nothing to update/)
+  assert.match(err.join('\n'), /Could not update OpenAgent: its package was not found/)
 })
 
 test('the dashboard that runs does the update: the command says its steps until it is back on the build, or why it failed', async () => {
@@ -80,16 +80,16 @@ test('the dashboard that runs does the update: the command says its steps until 
   // What each look finds: `gone`, no answer, as while it starts again.
   const stories: { answers: (OpenAgentUpdate | 'gone')[]; code: number; out: string[]; err?: RegExp }[] = [
     // The restart seen, then gone a while, then back on the build.
-    { answers: [building, building, { from: 'checkout', running: old, state: { step: 'restarting', to: commit } }, { from: 'checkout', running: old, state: { step: 'restarting', to: commit } }, 'gone', 'gone', back], code: 0, out: ['◆ Installing and building ccccccc…', '◆ Built ccccccc. OpenAgent starts again into it: the sessions working now go on meanwhile.', '◆ OpenAgent is back, on ccccccc.'] },
+    { answers: [building, building, { from: 'checkout', running: old, state: { step: 'restarting', to: commit } }, { from: 'checkout', running: old, state: { step: 'restarting', to: commit } }, 'gone', 'gone', back], code: 0, out: ['◆ Installing and building ccccccc…', '◆ Built ccccccc. OpenAgent is restarting. Sessions keep working meanwhile.', '◆ OpenAgent is back, on ccccccc.'] },
     // Started again between two looks: the new one answers at once.
     { answers: [building, back], code: 0, out: ['◆ Installing and building ccccccc…', '◆ OpenAgent is back, on ccccccc.'] },
     // Gone between two looks, the restart unseen.
     { answers: [building, 'gone', back], code: 0, out: ['◆ Installing and building ccccccc…', '◆ OpenAgent is back, on ccccccc.'] },
     // Back on what it ran.
-    { answers: [building, 'gone', { from: 'checkout', running: old, state: { step: 'idle' } }], code: 1, out: ['◆ Installing and building ccccccc…'], err: /OpenAgent is back on aaaaaaa, not ccccccc/ },
+    { answers: [building, 'gone', { from: 'checkout', running: old, state: { step: 'idle' } }], code: 1, out: ['◆ Installing and building ccccccc…'], err: /still runs aaaaaaa instead of ccccccc/ },
     // Never back.
-    { answers: [building, 'gone'], code: 1, out: ['◆ Installing and building ccccccc…'], err: /did not answer again on port \d+/ },
-    { answers: [building, failed], code: 1, out: ['◆ Installing and building ccccccc…'], err: /exited with code 1\nerror TS1\n  The whole log: \/x\.log\n  OpenAgent goes on as it was\./ },
+    { answers: [building, 'gone'], code: 1, out: ['◆ Installing and building ccccccc…'], err: /did not come back on port \d+/ },
+    { answers: [building, failed], code: 1, out: ['◆ Installing and building ccccccc…'], err: /exited with code 1\nerror TS1\n  The whole log: \/x\.log\n  OpenAgent stays on its current version\./ },
   ]
   for (const story of stories) {
     const calls: string[] = []

@@ -106,7 +106,7 @@ export function StartAgentButton({
   menuAriaLabel,
   tooltip,
   tooltipClassName,
-  configureDescription,
+  configureDescription = 'Opens a new session with the prompt filled in. It starts when you send it.',
   onStart,
   onConfigure,
   moreItems = [],
@@ -132,8 +132,8 @@ export function StartAgentButton({
   /** What the primary half promises on hover: what it does, and what it is about to spend. */
   tooltip: ReactNode
   tooltipClassName?: string | undefined
-  /** The menu entry's second line: what this particular launcher trip is for; for a click that starts several agents, that it sends one. */
-  configureDescription: string
+  /** The menu entry's second line, for a click that starts several agents: that it sends one. */
+  configureDescription?: string | undefined
   onStart: () => void
   /** "Configure first, then run": open the project's launcher with the prompt in it (`ModuleHost.configureRun`). */
   onConfigure: () => void

@@ -5,4 +5,4 @@ import { defineModule } from '@openagt/plugins'
  * block in a text in markdown is drawn as its diagram. All of it is the package's page part
  * (`../dashboard`): this module only makes it a plugin, off until the person's Enabled row is on.
  */
-export default defineModule({ name: 'ui-renderer-mermaid', plugin: { scope: 'person', label: 'Mermaid diagrams', about: 'Draws a mermaid block as its diagram.' } })
+export default defineModule({ name: 'ui-renderer-mermaid', plugin: { scope: 'person', label: 'Mermaid diagrams', about: 'Shows Mermaid code blocks as diagrams.' } })

@@ -63,7 +63,7 @@ test('the agent: what is in the way and the fix its package declared; a press ru
     assert.deepEqual(ran, [INSTALL.command])
     ready = true
     assert.deepEqual(await agentStates(plugins), [{ agent: 'claude-code', label: 'Claude Code', list: 'claude', ready: true }])
-    assert.deepEqual(await installAgent(plugins, 'claude-code'), { ok: false, error: 'Nothing to install: see the line it says.' })
+    assert.deepEqual(await installAgent(plugins, 'claude-code'), { ok: false, error: 'There is nothing to install.' })
     assert.equal((await installAgent(plugins, 'rm -rf')).ok, false)
   })
 })
@@ -74,7 +74,7 @@ test('an agent that is installed and has no account is no press here: its log-in
   const codex = agent('codex', () => ({ problems: ['`codex` is not logged in.'], warnings: [], fix }))
   await withSetup([codex], async command => void ran.push(command), async plugins => {
     assert.deepEqual(await agentState(codex), { agent: 'codex', label: 'Codex', list: 'codex', ready: false, problem: '`codex` is not logged in.', fix })
-    assert.deepEqual(await installAgent(plugins, 'codex'), { ok: false, error: 'Nothing to install: see the line it says.' })
+    assert.deepEqual(await installAgent(plugins, 'codex'), { ok: false, error: 'There is nothing to install.' })
     assert.deepEqual(ran, [])
   })
 })

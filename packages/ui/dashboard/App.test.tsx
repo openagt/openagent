@@ -867,7 +867,7 @@ describe('module cards on the Overview (#1818)', () => {
     }
   })
 
-  test('an OpenAgent that refuses the page says it has stopped and how it starts again, from a terminal or installed', async () => {
+  test('an OpenAgent that refuses the page says it has stopped and how to start it again', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     try {
       answerShell([])
@@ -876,7 +876,7 @@ describe('module cards on the Overview (#1818)', () => {
       answers.set('onProjects', () => { throw new TypeError('Failed to fetch') })
       await act(async () => void (await vi.advanceTimersByTimeAsync(5000 + 1000)))
       const banner = (await screen.findByRole('alert')).textContent
-      expect(banner).toBe('OpenAgent has stopped. Start it again with openagent in a terminal; an installed one restarts with the computer or with its installer\u2019s command.')
+      expect(banner).toBe('OpenAgent has stopped. To start it again, run openagent in a terminal.')
     } finally {
       vi.useRealTimers()
     }
@@ -892,7 +892,7 @@ describe('module cards on the Overview (#1818)', () => {
       expect(await screen.findByRole('heading', { name: 'Overview' })).toBeTruthy()
       answers.set('onProjects', () => { throw new TypeError('Failed to fetch') })
       await act(async () => void (await vi.advanceTimersByTimeAsync(5000 + 1000)))
-      expect((await screen.findByRole('alert')).textContent).toBe('Can’t reach OpenAgent: check your connection. If that is fine, OpenAgent may have stopped: start it again with openagent on its computer.')
+      expect((await screen.findByRole('alert')).textContent).toBe('Can’t reach OpenAgent: check your connection. If your connection is fine, OpenAgent may have stopped: start it again with openagent on its computer.')
       vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
       await act(async () => void (await vi.advanceTimersByTimeAsync(5000)))
       expect(screen.getByRole('alert').textContent).toBe('This device is offline. OpenAgent runs on another computer and may still be working: this page reconnects by itself.')
@@ -914,9 +914,9 @@ describe('module cards on the Overview (#1818)', () => {
       await act(async () => void (await vi.advanceTimersByTimeAsync(5000 + 1000)))
       const banner = await screen.findByRole('alert')
       // The whole of it is said; what a phone's line has no room for is said only.
-      expect(banner.textContent).toBe('OpenAgent has stopped. Start it again with openagent in a terminal; an installed one restarts with the computer or with its installer’s command.')
+      expect(banner.textContent).toBe('OpenAgent has stopped. To start it again, run openagent in a terminal.')
       const said = banner.querySelector('.max-md\\:sr-only')!
-      expect(said.textContent).toBe(' Start it again with openagent in a terminal; an installed one restarts with the computer or with its installer’s command.')
+      expect(said.textContent).toBe(' To start it again, run openagent in a terminal.')
       expect(said.parentElement!.className).toContain('max-md:truncate')
       // The banner keeps to the window's top as the page scrolls, fixed to it as the sidebar is, so the browser's bounce at
       // either end of the page does not carry it; the top bar keeps to the banner's foot.
@@ -1453,7 +1453,7 @@ describe('the project select (#1513)', () => {
     cleanup()
     window.history.replaceState(null, '', '/site/tickets')
     render(<App />)
-    expect(await screen.findByText('The project "site" has no package that adds a page at "tickets".')).toBeTruthy()
+    expect(await screen.findByText('The project "site" has no page at "tickets".')).toBeTruthy()
     expect(screen.queryByText(/tickets of/)).toBeNull()
     cleanup()
     window.history.replaceState(null, '', '/app/tickets')
@@ -1599,7 +1599,7 @@ describe('the project select (#1513)', () => {
     cleanup()
     window.history.replaceState(null, '', '/gone')
     render(<App />)
-    expect(await screen.findByText('No project has the address "/gone", and no installed package adds a page there.')).toBeTruthy()
+    expect(await screen.findByText('No project and no page has the address "/gone".')).toBeTruthy()
   })
 })
 

@@ -62,7 +62,7 @@ test('a press that barely moves picks no area, and Enter then takes nothing', ()
 test('Esc and the X leave; Page takes the whole page instead; a press on the bar starts no area', () => {
   const on = mount()
   fireEvent.keyDown(window, { key: 'Escape' })
-  fireEvent.click(screen.getByRole('button', { name: 'Leave' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
   expect(on.onLeave).toHaveBeenCalledTimes(2)
   fireEvent.click(screen.getByRole('button', { name: 'Page' }))
   expect(on.onPage).toHaveBeenCalledTimes(1)
@@ -79,7 +79,7 @@ test("the bar's Screen and Record take the screen or a video instead; off, sayin
   cleanup()
   mount(false)
   const off = ['Screen', 'Record'].map(name => screen.getByRole<HTMLButtonElement>('button', { name }))
-  expect(off.map(button => [button.disabled, button.title])).toEqual([[true, 'Needs https or localhost'], [true, 'Needs https or localhost']])
+  expect(off.map(button => [button.disabled, button.title])).toEqual([[true, 'Needs https or localhost, and a desktop browser'], [true, 'Needs https or localhost, and a desktop browser']])
   expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Page' }).disabled).toBe(false)
 })
 

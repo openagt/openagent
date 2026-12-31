@@ -59,8 +59,8 @@ function allLimited(accounts: AgentAccount[], agent: string, now: number): strin
  */
 export function pickPassedOver(picked: string, on: string, agent: string, usable: readonly AgentAccount[]): string {
   const account = usable.find(one => one.name === picked)
-  const why = account === undefined ? `${picked} is not one of the ${agent} accounts this session can use` : account.refused !== undefined ? `${agent} refused ${picked}'s` : `${picked}'s ${agent} is still at its limit`
-  return `${why}: the session goes on on ${on}'s.`
+  const why = account === undefined ? `${picked} is not one of the ${agent} accounts this session can use` : account.refused !== undefined ? `${agent} refused ${picked}'s account` : `${picked}'s ${agent} account is still at its limit`
+  return `${why}: the session continues on ${on}'s.`
 }
 
 /**

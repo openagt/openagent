@@ -143,7 +143,7 @@ function LinkPress({ hand, onLink }: { hand: Hand; onLink: (href: string) => voi
             <Link2 aria-hidden className="size-4" />
           </Button>
         </TooltipTrigger>
-        <TooltipContent>Link: pick a link to change its address</TooltipContent>
+        <TooltipContent>Select a link to change its address</TooltipContent>
       </Tooltip>
     )
   const save = () => {
@@ -162,7 +162,7 @@ function LinkPress({ hand, onLink }: { hand: Hand; onLink: (href: string) => voi
         <TooltipTrigger render={<PopoverTrigger aria-label="Link" className={cn(buttonVariants({ variant: 'ghost', size: 'icon-sm' }))} />}>
           <Link2 aria-hidden className="size-4" />
         </TooltipTrigger>
-        <TooltipContent>Link: its address</TooltipContent>
+        <TooltipContent>Change the link’s address</TooltipContent>
       </Tooltip>
       <PopoverContent className="w-64">
         <Input
@@ -229,7 +229,7 @@ export function ElementBar({
   const underlined = /underline/.test(looks['text-decoration-line'] ?? '')
   const { words, box } = shows(hand, panel)
   return (
-    <div data-canvas-tools data-selection-bar role="toolbar" aria-label={`${what}: what to do`} onPointerDown={event => event.stopPropagation()} className={cn(BAR, 'absolute z-10 -translate-x-1/2 -translate-y-full cursor-default')} style={style}>
+    <div data-canvas-tools data-selection-bar role="toolbar" aria-label={`Actions for ${what}`} onPointerDown={event => event.stopPropagation()} className={cn(BAR, 'absolute z-10 -translate-x-1/2 -translate-y-full cursor-default')} style={style}>
       {words && hand && (
         <>
           <ListPress

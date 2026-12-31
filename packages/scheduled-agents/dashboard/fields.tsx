@@ -5,12 +5,12 @@ import { effortLabel } from '@openagt/sessions/parts'
 import { AGENTS, AGENT_LABELS, AGENT_SKILLS_DIR, DEFAULT_AGENT, MAX_AGENTS, MAX_COUNT, PACE_UNITS, takesTimeOfDay, type AgentName, type PaceUnit, type PublishPick } from '../src/browser.js'
 import { triedLine, writtenLine, type TriedLine } from './automation-form.js'
 import { CodeWords } from './CodeWords.js'
-import { EACH_AT_ONCE, PRINTS_SOMETHING, PUBLISH_DETAILS, PUBLISH_LABELS, PUBLISH_PICKS, UNIT_WORDS, modelEfforts, modelLabel, runScheduler, stopped, type AgentModels, type AgentsDraft, type PaceDraft, type SchedulerCommand } from './schedulers.js'
+import { EACH_AT_ONCE, PRINTS_SOMETHING, PUBLISH_DETAILS, PUBLISH_LABELS, PUBLISH_PICKS, UNIT_WORDS, modelEfforts, modelLabel, runScheduler, sentence, stopped, type AgentModels, type AgentsDraft, type PaceDraft, type SchedulerCommand } from './schedulers.js'
 
 // The fields of the Automations page, shared by the Edit panel of a row and the "New automation"
 // form, so a thing is picked the same way wherever it is picked: what the agent is told and the
 // shell line that says there is work, with "Try it"; when a row runs: what it waits for, said in a
-// line, and the one choice a person has, how long it waits after a start; how many agents may work
+// line, and the one choice a person has, how often it runs; how many agents may work
 // on it at once; which coding agent, model, effort and account its runs are on; and what happens when one finishes.
 
 /** A small text beside or under a field: what it means, or that it is optional. */
@@ -73,7 +73,7 @@ export interface Said {
 export function PromptField({ prompt, autoFocus, onChange }: { prompt: string; autoFocus: boolean; onChange: (change: Partial<Said>) => void }) {
   return (
     <>
-      <Label htmlFor="automation-prompt">What the agent is told</Label>
+      <Label htmlFor="automation-prompt">Prompt</Label>
       <Textarea id="automation-prompt" rows={4} autoFocus={autoFocus} value={prompt} onChange={e => onChange({ prompt: e.target.value })} placeholder="Answer each new comment below." />
     </>
   )
@@ -81,7 +81,7 @@ export function PromptField({ prompt, autoFocus, onChange }: { prompt: string; a
 
 /**
  * The optional shell line of an automation a person wrote, after the choices of when it runs, which
- * it can take over: a line that prints what is new, with what it waits for in plain words. "Write the line" asks
+ * it can take over: a line that prints what is new, with what it waits for in plain words. "Write the command" asks
  * `agent` for a line from those words and puts it in the line's box, saving nothing: the person
  * reads it, and "Try it" runs it once in the project and shows what it printed and whether an
  * agent would start; nothing is saved and nothing starts. An answer shown is for the line as it
@@ -102,7 +102,7 @@ export function LineFields({ project, said, agent, onChange }: { project: UiProj
   const [written, setWritten] = useState<'writing' | string | undefined>()
   /** The last try asked for: an answer to an earlier one, come back late, changes nothing. */
   const asked = useRef(0)
-  /** The same for "Write the line": the line typed since, or the words, wins over a late answer. */
+  /** The same for "Write the command": the line typed since, or the words, wins over a late answer. */
   const askedLine = useRef(0)
   const line = said.when.trim()
   const words = said.waitsFor.trim()
@@ -117,14 +117,14 @@ export function LineFields({ project, said, agent, onChange }: { project: UiProj
     setTried('trying')
     const answer = await runScheduler(host, project.id, ['try', `--when=${line}`])
     if (asked.current !== mine) return
-    setTried(answer.ok ? triedLine(answer.output) : { printed: '', verdict: `The line could not be tried: ${answer.error}`, tone: 'failed' })
+    setTried(answer.ok ? triedLine(answer.output) : { printed: '', verdict: `Could not try the command: ${answer.error}`, tone: 'failed' })
   }
   const writeIt = async (): Promise<void> => {
     const mine = ++askedLine.current
     setWritten('writing')
     const answer = await runScheduler(host, project.id, ['write-line', `--words=${words}`, `--agent=${agent}`])
     if (askedLine.current !== mine) return
-    const read = answer.ok ? writtenLine(answer.output) : { said: `The line was not written: ${answer.error}` }
+    const read = answer.ok ? writtenLine(answer.output) : { said: `Could not write the command: ${answer.error}` }
     if ('line' in read) lineChanged(read.line)
     setWritten('said' in read ? read.said : undefined)
   }
@@ -143,7 +143,7 @@ export function LineFields({ project, said, agent, onChange }: { project: UiProj
   return (
     <>
       <Label htmlFor="automation-waits-for" className="pt-2">
-        What the line waits for, in plain words <span className={hint}>optional</span>
+        Condition, in plain words <span className={hint}>optional</span>
       </Label>
       <Input
         id="automation-waits-for"
@@ -160,9 +160,9 @@ export function LineFields({ project, said, agent, onChange }: { project: UiProj
       />
       <div className="flex flex-wrap items-center gap-3">
         <Button variant="secondary" disabled={words === '' || written === 'writing'} onClick={() => void writeIt()} className={PHONE_FIELD}>
-          {written === 'writing' ? 'Writing…' : 'Write the line'}
+          {written === 'writing' ? 'Writing…' : 'Write the command'}
         </Button>
-        <span className={hint}>{AGENT_LABELS[agent]} writes it from these words, for a fraction of a cent.</span>
+        <span className={hint}>{AGENT_LABELS[agent]} turns the condition into the shell command below, for a fraction of a cent.</span>
       </div>
       {written !== undefined && written !== 'writing' && (
         <p role="status" aria-label="What the agent answered" className="text-sm text-danger">
@@ -170,7 +170,7 @@ export function LineFields({ project, said, agent, onChange }: { project: UiProj
         </p>
       )}
       <Label htmlFor="automation-when" className="pt-2">
-        A shell line that prints what is new <span className={hint}>optional</span>
+        Shell command that prints what is new <span className={hint}>without it, the condition is ignored</span>
       </Label>
       <Textarea
         id="automation-when"
@@ -186,19 +186,19 @@ export function LineFields({ project, said, agent, onChange }: { project: UiProj
         className="min-h-12 font-mono text-xs"
       />
       <p className={hint}>
-        While the row is on it runs every minute: an agent starts with what it prints, and nothing, or an empty list, starts none. <span className="font-mono">$LAST_RUN</span> is when the row last started.
+        Runs up to once a minute. If it prints anything but an empty list, an agent starts and gets what it printed. <span className="font-mono">$LAST_RUN</span> is when the automation last started, or was switched on if that is later.
       </p>
       <div className="flex flex-wrap items-center gap-3">
         <Button variant="secondary" disabled={line === '' || tried === 'trying'} onClick={() => void tryIt()} className={PHONE_FIELD}>
           {tried === 'trying' ? 'Trying…' : 'Try it'}
         </Button>
-        <span className={hint}>Runs it once, here: no agent starts.</span>
+        <span className={hint}>Runs the command once. No agent starts.</span>
       </div>
       {tried !== undefined && tried !== 'trying' && (
-        <div role="status" aria-label="What the line answered" className="rounded-md bg-muted px-3 py-2 text-sm">
+        <div role="status" aria-label="What the command printed" className="rounded-md bg-muted px-3 py-2 text-sm">
           <p className={cn(tried.tone === 'start' && 'text-success', tried.tone === 'failed' && 'text-danger')}>{tried.verdict}</p>
           {tried.printed !== '' && <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-words font-mono text-xs"><Linked text={tried.printed} /></pre>}
-          {tried.lastRun !== undefined && <p className="mt-2 text-xs text-muted-foreground">Tried as if the row had last started a day ago: $LAST_RUN was {tried.lastRun}.</p>}
+          {tried.lastRun !== undefined && <p className="mt-2 text-xs text-muted-foreground">Tried as if the automation last started a day ago: $LAST_RUN was {tried.lastRun}.</p>}
         </div>
       )}
     </>
@@ -210,13 +210,13 @@ export function LineFields({ project, said, agent, onChange }: { project: UiProj
  * an automation whose file the panel could not open. Greyed: what it says it does, its shell line
  * when it has one, and where its words are changed.
  */
-export function SaidShown({ description, when, waitsFor, where }: { description?: string | undefined; when?: string | undefined; waitsFor?: string | undefined; where: string }) {
+export function SaidShown({ description, when, where }: { description?: string | undefined; when?: string | undefined; where: string }) {
   return (
     <div className="space-y-2 opacity-70">
-      <p className="rounded-md bg-muted px-3 py-2 text-sm">{description ?? 'It does not say.'}</p>
+      <p className="rounded-md bg-muted px-3 py-2 text-sm">{description ?? 'No description'}</p>
       {when !== undefined && (
         <>
-          <p className="text-sm">Its shell line{waitsFor !== undefined && <span className="text-xs text-muted-foreground"> {waitsFor}</span>}</p>
+          <p className="text-sm">Shell command that checks for work</p>
           <pre className="max-h-32 overflow-auto whitespace-pre-wrap break-words rounded-md bg-muted px-3 py-2 font-mono text-xs">{when}</pre>
         </>
       )}
@@ -229,10 +229,10 @@ export function SaidShown({ description, when, waitsFor, where }: { description?
  * "When it runs": the one place a row's pace is picked, in two parts that are not the same kind
  * of thing. First what the row waits for, which is no choice: a row with a shell line (`work`)
  * starts only when the line finds work, and the scheduler asks it every minute, or as often as its skill says; a row without
- * one runs by time alone. Then the one choice, "Wait after a start": how long the row leaves
- * between two starts. A row that follows something else has that as its first choice (`asSaid`,
+ * one runs by time alone, and nothing is said. Then the one choice, "Run every", or "Run at most every" beside a
+ * shell line: how long the row leaves between two starts. A row that follows something else has that as its first choice (`asSaid`,
  * its label with what it says: "As the skill says", "6 hours"); then a number and a unit, with a
- * time of day beside days, weeks or months; then "No wait" (`noWait`), where the shell line alone
+ * time of day beside days, weeks or months; then "No limit" (`noWait`), where the shell line alone
  * can say when. Beside a shell line a time of day is "not before": the row starts once the line
  * finds work, which may be later that day. Picking the number from another choice starts from
  * `start`. With one choice only there is nothing to pick, and no dot is drawn.
@@ -244,7 +244,6 @@ export function PaceFields({
   asSaid,
   noWait,
   start,
-  counted,
   disabled,
   autoFocus,
   onChange,
@@ -255,11 +254,9 @@ export function PaceFields({
   /** The row has a shell line: what the line waits for, in plain words, when they are said, and how often it is asked when its skill says (`15s`). Absent for a row that runs by time alone. */
   work?: { waitsFor?: string | undefined; checkEvery?: string | undefined } | undefined
   asSaid?: { label: string; says: string } | undefined
-  /** Whether "No wait" is offered: only where a shell line can say when alone. */
+  /** Whether "No limit" is offered: only where a shell line can say when alone. */
   noWait: boolean
   start: { count: number; unit: PaceUnit }
-  /** Where the wait is counted from, in a line. */
-  counted: string
   disabled: boolean
   /** Whether the keyboard lands on the choice in force. */
   autoFocus: boolean
@@ -267,7 +264,7 @@ export function PaceFields({
 }) {
   const typed = draft.kind === 'every' ? draft : { kind: 'every' as const, count: String(start.count), unit: start.unit, at: '' }
   const timed = takesTimeOfDay(typed.unit)
-  // A pick of "No wait" made before its shell line was taken away still shows, so the person sees what to change.
+  // A pick of "No limit" made before its shell line was taken away still shows, so the person sees what to change.
   const offersNoWait = noWait || draft.kind === 'work'
   const choice = asSaid !== undefined || offersNoWait
   const own = draft.kind === 'every'
@@ -286,9 +283,9 @@ export function PaceFields({
   const interval = (
     // A field typed into is the pick: nobody types a wait and means another choice.
     <div className={cn('flex flex-wrap items-center gap-2 text-sm', !own && 'opacity-60')}>
-      <Input type="number" name="every" min={1} max={MAX_COUNT} value={typed.count} disabled={disabled} onChange={e => onChange(wait({ count: e.target.value }))} aria-label="How long" className={cn('w-20', PHONE_FIELD)} />
+      <Input type="number" name="every" min={1} max={MAX_COUNT} value={typed.count} disabled={disabled} onChange={e => onChange(wait({ count: e.target.value }))} aria-label="Interval" className={cn('w-20', PHONE_FIELD)} />
       <Select items={PACE_UNITS.map(unit => ({ value: unit, label: unitWord(unit, typed.count) }))} value={typed.unit} disabled={disabled} onValueChange={unit => onChange(wait({ unit: unit as PaceUnit }))}>
-        <SelectTrigger aria-label="Unit" className={cn('w-28', PHONE_FIELD)}>
+        <SelectTrigger aria-label="Unit of the interval" className={cn('w-28', PHONE_FIELD)}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -321,22 +318,16 @@ export function PaceFields({
   )
   return (
     <div className="space-y-3">
-      <p className="text-sm">
-        {work ? (
-          <>
-            Only when there is work: {stopped(work.waitsFor ?? PRINTS_SOMETHING)} <span className="text-muted-foreground">The scheduler looks every {work.checkEvery !== undefined ? `${parseInt(work.checkEvery, 10)} seconds` : 'minute'}.</span>
-          </>
-        ) : (
-          <>
-            By time alone. <span className="text-muted-foreground">It starts again once the wait is over.</span>
-          </>
-        )}
-      </p>
+      {work && (
+        <p className="text-sm">
+          {stopped(sentence(work.waitsFor ?? PRINTS_SOMETHING))} <span className="text-muted-foreground">Checked at most every {work.checkEvery !== undefined ? `${parseInt(work.checkEvery, 10)} seconds` : 'minute'}.</span>
+        </p>
+      )}
       {/* One group with one name. With choices it is the radio group, named for the row; with the
           number alone, the fields are a group named by the heading over them. */}
       <div {...(choice ? {} : { role: 'group', 'aria-labelledby': heading })} className="space-y-2">
         <p id={heading} className="text-sm font-medium">
-          Wait after a start
+          {work ? 'Run at most every' : 'Run every'}
         </p>
         {choice ? (
           <RadioGroup ref={group} aria-label={name} value={draft.kind} onValueChange={pick} disabled={disabled}>
@@ -348,20 +339,20 @@ export function PaceFields({
               </RadioGroupOption>
             )}
             <div className="flex items-start gap-2">
-              <RadioGroupItem value="every" aria-label="A wait you set" className="mt-2" />
+              <RadioGroupItem value="every" aria-label="An interval you set" className="mt-2" />
               {interval}
             </div>
             {offersNoWait && (
               <RadioGroupOption value="work">
-                No wait
-                <span className={hint}>{noWait ? 'it starts as soon as there is work' : 'needs a shell line: without one nothing says when'}</span>
+                No limit
+                <span className={hint}>{noWait ? 'as soon as there is work' : 'needs a shell command'}</span>
               </RadioGroupOption>
             )}
           </RadioGroup>
         ) : (
           interval
         )}
-        <p className={hint}>{counted}</p>
+        <p className={hint}>Counted from its last start.</p>
       </div>
     </div>
   )
@@ -376,9 +367,9 @@ function unitWord(unit: PaceUnit, count: string): string {
  * "How many at once": how many agents may work on a row at the same time. A row that follows its
  * skill has that as its first choice (`asSaid`), beside a number the person types; a row a person
  * made has the number alone. A new agent still starts only when the row is due. A row with `each`
- * says the number counts across the things it answers, one agent each.
+ * says that each thing it answers gets one agent.
  */
-export function AgentsFields({ name, draft, asSaid, start, where, each = false, disabled, onChange }: { name: string; draft: AgentsDraft; asSaid?: { label: string; says: string } | undefined; start: number; where: string; each?: boolean; disabled: boolean; onChange: (next: AgentsDraft) => void }) {
+export function AgentsFields({ name, draft, asSaid, start, each = false, disabled, onChange }: { name: string; draft: AgentsDraft; asSaid?: { label: string; says: string } | undefined; start: number; each?: boolean; disabled: boolean; onChange: (next: AgentsDraft) => void }) {
   const typed = draft.kind === 'own' ? draft : { kind: 'own' as const, count: String(start) }
   const count = (
     <div className={cn('flex flex-wrap items-center gap-2 text-sm', draft.kind !== 'own' && 'opacity-60')}>
@@ -404,7 +395,6 @@ export function AgentsFields({ name, draft, asSaid, start, where, each = false, 
         count
       )}
       {each && <p className={hint}>{EACH_AT_ONCE}.</p>}
-      <p className={hint}>A new one starts only when the row is due, and only while fewer than this are working {where}.</p>
     </fieldset>
   )
 }
@@ -541,15 +531,15 @@ export function RunsOnFields({
       {/* Why the agent's own models are not offered: it is still being asked, or could not say. A model can still be picked by its id from the command line. */}
       {listed.length === 0 && lists?.modelsNote !== undefined && <p className="text-xs text-muted-foreground"><CodeWords text={lists.modelsNote} /></p>}
       <PickLine id="automation-effort" label="Effort" items={levels} value={effort} disabled={disabled} width="w-72 max-w-full" onChange={next => onChange({ ...picked, effort: next })} />
-      {named === undefined && <p className="text-xs text-muted-foreground">A level is one model's: pick a model to pick how hard it thinks.</p>}
+      {named === undefined && <p className="text-xs text-muted-foreground">To pick an effort, pick a model first.</p>}
       <PickLine id="automation-account" label="Account" items={owned} value={account} disabled={disabled} width="w-72 max-w-full" onChange={next => onChange({ ...picked, account: next })} />
-      {account !== 'skill' && <p className="text-xs text-muted-foreground">Its runs start on {account}, and a usage limit moves a run on to the next account with room.</p>}
+      {account !== 'skill' && <p className="text-xs text-muted-foreground">While {account} is at its usage limit, no new session starts, and a running one moves to the next account with usage left.</p>}
       {unable.map(a => (
         <p key={a} className="text-xs text-muted-foreground">
-          {AGENT_LABELS[a]} cannot run this row: it reads the project's skills from <span className="font-mono">{AGENT_SKILLS_DIR[a]}</span>, and this row's skill is not there.
+          {AGENT_LABELS[a]} cannot run this automation: its skill is not in <span className="font-mono">{AGENT_SKILLS_DIR[a]}</span>.
         </p>
       ))}
-      {agent !== DEFAULT_AGENT && <p className="text-xs text-muted-foreground">How much of {AGENT_LABELS[agent]}'s quota is left cannot be read, so its runs start without that check, and their cost is not recorded.</p>}
+      {agent !== DEFAULT_AGENT && <p className="text-xs text-muted-foreground">{AGENT_LABELS[agent]} does not report what a session costs.</p>}
     </fieldset>
   )
 }

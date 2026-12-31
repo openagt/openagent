@@ -1,6 +1,6 @@
 {
   "name": "@openagt/user-info",
-  "description": "The person’s name and picture in OpenAgent: Settings › Profile, optionally copied once from a GitHub profile.",
+  "description": "Your name and picture in OpenAgent, set by hand or copied from your GitHub profile.",
   "license": "MIT",
   "repository": {
     "type": "git",

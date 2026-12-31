@@ -30,9 +30,9 @@ test("a board's title is changed, a copy of it made beside the others, and it is
   assert.equal(duplicated(twice, 'a.html').copy.file, 'a-copy-2.html')
 
   assert.deepEqual(without(DESIGN, 'a.html'), { design: { ...DESIGN, boards: [B] }, board: A, at: 0 })
-  assert.throws(() => without({ ...DESIGN, boards: [A] }, 'a.html'), /keeps one board/)
-  assert.throws(() => without({ ...DESIGN, status: 'picked', picked: 'a.html' }, 'a.html'), /the one picked/)
-  assert.throws(() => without({ ...DESIGN, options: [{ id: 'one', title: 'One', board: 'a.html', state: 'one' }] }, 'a.html'), /options are shown in this board/)
+  assert.throws(() => without({ ...DESIGN, boards: [A] }, 'a.html'), /at least one board/)
+  assert.throws(() => without({ ...DESIGN, status: 'picked', picked: 'a.html' }, 'a.html'), /is picked/)
+  assert.throws(() => without({ ...DESIGN, options: [{ id: 'one', title: 'One', board: 'a.html', state: 'one' }] }, 'a.html'), /shows the design's options/)
 })
 
 test('from the canvas: a board renamed, copied, deleted and put back is written into the design, its file with it; the agent is told, and reads the design as it is now before it writes it again', async () => {
@@ -66,7 +66,7 @@ test('from the canvas: a board renamed, copied, deleted and put back is written 
     assert.ok((await restoreBoard(host, { folder, file: 'a.html' })).ok)
     assert.deepEqual(await titles(), ['a.html: A · Short', 'a-copy.html: A · Short copy', 'b.html: B · Side'])
     assert.deepEqual(await board(host, { folder, file: 'a.html' }), { html: '<h1>A</h1>' })
-    assert.deepEqual(await restoreBoard(host, { folder, file: 'a.html' }), { ok: false, error: 'No such deleted board.' })
+    assert.deepEqual(await restoreBoard(host, { folder, file: 'a.html' }), { ok: false, error: 'Could not find the deleted board.' })
     assert.deepEqual(await deleteBoard(host, { folder, file: '../x.html' }), { ok: false, error: 'No such board.' })
 
     // The agent's copy of the list of boards is no longer the design's: it is not put over it.

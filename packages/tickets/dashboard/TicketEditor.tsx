@@ -96,10 +96,10 @@ export function TicketEditor({
         else void save()
       }}
     >
-      {workedBy && <p className="text-sm text-muted-foreground">The run “{workedBy}” is working on this ticket and started from it as it was: it may not see this change.</p>}
+      {workedBy && <p className="text-sm text-muted-foreground">Session “{workedBy}” is working on this ticket and may not see your change.</p>}
       {issueLabel && (
         <p id="ticket-issue-note" className="text-sm text-muted-foreground">
-          This ticket follows issue {issueLabel}: when the issue changes, Update tickets writes its title and text again from it. Priority and topics stay as you set them.
+          This ticket follows issue {issueLabel}: when the issue changes, your changes to the title and text may be overwritten.
         </p>
       )}
       <div className="space-y-2">
@@ -142,7 +142,7 @@ export function TicketEditor({
         <Label htmlFor="ticket-waiting">Waiting on</Label>
         <Input id="ticket-waiting" value={waiting} onChange={event => setWaiting(event.target.value)} placeholder="Nothing" className="max-md:h-11" aria-describedby="ticket-waiting-note" />
         <p id="ticket-waiting-note" className="text-xs text-muted-foreground">
-          No agent plans or works the ticket while it waits. Empty it when the wait is over.
+          No agent plans or works on the ticket until you empty this field.
         </p>
       </div>
       <div className="space-y-2">
@@ -162,7 +162,7 @@ export function TicketEditor({
           className="font-mono text-sm"
           placeholder={'## TLDR\n\nWhat is wrong or missing, and what done looks like.\n\n## Why it matters\n\n…'}
         />
-        <p className="text-xs text-muted-foreground">Markdown. Agents read it as the ticket.</p>
+        <p className="text-xs text-muted-foreground">Markdown</p>
       </div>
       {error && (
         <p role="alert" className="text-xs text-danger">

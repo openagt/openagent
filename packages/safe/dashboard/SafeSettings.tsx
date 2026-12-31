@@ -50,11 +50,11 @@ function AutomationsRow() {
   const host = useModuleHost()
   return (
     <p className="mt-2 px-1 text-sm text-muted-foreground">
-      Your automations on this computer still start agents here, outside the VM. We recommend switching them off on the page{' '}
+      Your automations on this computer still start agents outside the VM. We recommend switching them off on the{' '}
       <a href={host.pageHref('automations')} onClick={inPlace(() => host.openPage('automations'))} className="font-medium text-primary hover:underline">
         Automations
-      </a>
-      , and setting them up again in the VM.
+      </a>{' '}
+      page and setting them up again in the VM.
     </p>
   )
 }
@@ -112,7 +112,7 @@ function SafeModeRow({ read, onSwitched }: { read: WarningsRead | null; onSwitch
   return (
     <SwitchRow
       label="Safe Mode"
-      description="Shows a red bar across every page while there is a critical warning: your agents can use an account of yours. Nothing is blocked."
+      description="Shows a red bar on every page while your agents can access your personal accounts. It only warns: nothing is blocked."
       control={<SavedSwitch checked={saving ?? read?.safeMode ?? false} disabled={read === null || saving !== undefined} onSwitch={switchTo} aria-label="Safe Mode" className="mt-0.5" />}
       under={failed !== undefined && <p role="alert" className="mt-2 text-xs text-danger">{failed}</p>}
     />
@@ -123,7 +123,7 @@ function InVmRow() {
   return (
     <li aria-label="VM" className="relative px-4 py-3 before:absolute before:top-0 before:right-4 before:left-4 before:h-px not-first:before:bg-hairline">
       <p className="text-sm font-medium">VM</p>
-      <p className="mt-1 text-sm text-muted-foreground">This OpenAgent runs in a VM: your agents here can't reach the files, the logins or the programs of the computer it runs on.</p>
+      <p className="mt-1 text-sm text-muted-foreground">This OpenAgent runs in a VM: its agents can't reach the files, logins or programs of the computer that runs the VM.</p>
     </li>
   )
 }
@@ -240,7 +240,7 @@ function Warnings({ read, looking, look, reload }: { read: WarningsRead | null; 
       <Panel>
         {items.length === 0 ? (
           <li className="px-4 py-3 text-sm text-muted-foreground">
-            {read === null ? 'Reading…' : read.whole ? 'Nothing was found that your agents should not reach.' : 'A check failed: Check again.'}
+            {read === null ? 'Reading…' : read.whole ? 'Nothing was found that your agents should not reach.' : 'A check failed. Try “Check again”.'}
           </li>
         ) : (
           items.map(item => <WarningRow key={item.id} item={item} reload={reload} />)

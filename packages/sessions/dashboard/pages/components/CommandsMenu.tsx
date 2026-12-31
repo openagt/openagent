@@ -63,7 +63,7 @@ function RemovableRow({
 function EntryRow({ entry, busy, onLoad }: { entry: MenuEntry; busy: boolean; onLoad: (text: string, label: string) => void }) {
   // A skill written into the folder and not yet on the branch agents start from: an agent started now does not have its command.
   const itemProps = { disabled: busy || entry.waiting !== undefined, onClick: () => onLoad(entry.text, entry.label), className: 'items-start' }
-  const label = <OptionLabel label={entry.label} {...(entry.waiting !== undefined ? { description: `waiting to reach ${entry.waiting}` } : {})} />
+  const label = <OptionLabel label={entry.label} {...(entry.waiting !== undefined ? { description: `not on ${entry.waiting} yet` } : {})} />
   if (!entry.description) return <DropdownMenuItem {...itemProps}>{label}</DropdownMenuItem>
   return (
     <Tooltip>

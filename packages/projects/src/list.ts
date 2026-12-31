@@ -134,7 +134,7 @@ export function changeProject(settings: Settings, id: string, change: ProjectIde
         if (address === undefined) return { ok: false, error: `"${String(typed).slice(0, 80)}" is not a repository's address. One looks like github.com/you/project.` }
         if (address !== own && !addresses.includes(address)) addresses.push(address)
       }
-      if (addresses.length > PROJECT_REPOS_MAX) return { ok: false, error: `A project adds at most ${PROJECT_REPOS_MAX} repos beside its own.` }
+      if (addresses.length > PROJECT_REPOS_MAX) return { ok: false, error: `A project can have at most ${PROJECT_REPOS_MAX} added repos.` }
       if (addresses.length === 0) delete next.repos
       else next.repos = addresses
     }

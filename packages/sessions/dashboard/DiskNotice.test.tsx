@@ -21,7 +21,7 @@ afterEach(() => {
 })
 
 test('it says how full the disk is, what is left, and what each project\'s checkouts take there', async () => {
-  expect(lowDiskSaid(LOW)).toBe('The disk holding /home/me/shop is 93% full: 9 GB left. Checkouts: openagent 1.7 GB, ticket-platform 234 MB.')
+  expect(lowDiskSaid(LOW)).toBe('The disk holding /home/me/shop is 93% full: 9 GB left. Session folders: openagent 1.7 GB, ticket-platform 234 MB.')
   expect(lowDiskSaid({ ...LOW, checkouts: [] })).toBe('The disk holding /home/me/shop is 93% full: 9 GB left.')
   shown([LOW])
   expect((await screen.findByRole('status')).textContent).toBe(lowDiskSaid(LOW))

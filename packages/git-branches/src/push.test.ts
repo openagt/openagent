@@ -276,7 +276,7 @@ test("a refused push says why, from git's rejected line, not its last one; GitHu
   const said = pushed.ok === false ? pushed.error : ''
   assert.doesNotMatch(said, /failed to push some refs/)
   assert.match(said, /^GitHub refused it: the branch changes the workflow file \.github\/workflows\/ci\.yml/)
-  assert.match(said, /gh auth refresh -s workflow/)
+  assert.match(said, /Settings › Accounts shows how to add it/)
   // Any other rejection: its reason, as git gives it.
   assert.equal(pushReason(new Error(' ! [rejected]        main -> main (fetch first)\nerror: failed to push some refs to \'x\'')), 'fetch first')
   // A host that says why on its own lines.

@@ -112,7 +112,6 @@ export function QueueCard({ projects }: UiCardProps) {
                                       starting={starts.starting(project.id, entry)}
                                       onStart={() => void starts.startEntry(project.id, entry)}
                                       onConfigure={() => host.configureRun(project.id, workOnEntryPrompt(entry))}
-                                      configureDescription="Opens the launcher with this entry's prompt, so you can set the model and where it runs."
                                       className="text-muted-foreground hover:text-foreground"
                                     />
                                   </span>
@@ -163,7 +162,7 @@ function BatchStart({ read, names, starts }: { read: ProjectRead; names: FileNam
         starting={starts.fanningOut(project.id)}
         onStart={() => void starts.fanOutProject(project.id, free)}
         onConfigure={() => host.configureRun(project.id, workOnEntryPrompt(free[0]!))}
-        configureDescription="Opens the launcher with the top entry's prompt — one agent, not the batch."
+        configureDescription="Opens a new session with the top entry's prompt filled in: one agent only. It starts when you send it."
       />
     </>
   )

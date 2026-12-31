@@ -95,7 +95,7 @@ export function SessionPages({
       <PageMain>
         <NotFound
           title="No such session"
-          detail="No session of this project has this address. It may have been deleted, or the link may be from another computer."
+          detail="It may have been deleted, or the link may be from another computer."
           actionLabel="Back to the project"
           href={newHref}
           onAction={() => onNew(projectId)}

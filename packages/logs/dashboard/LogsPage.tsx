@@ -141,7 +141,7 @@ export function LogsPage() {
     <Page
       title="Logs"
       // While older ones are left to read, what the chips count is said to be of those alone.
-      description={whole || state === 'unknown' ? `Every session ${many ? 'on this computer' : 'of this project'}, the last prompted first.` : `The ${rows.length} sessions last prompted ${many ? 'on this computer' : 'in this project'}, and older ones as you scroll.`}
+      description={whole || state === 'unknown' ? `All sessions ${many ? 'on this computer' : 'of this project'}, most recently prompted first.` : `The ${rows.length} most recently prompted sessions ${many ? 'on this computer' : 'of this project'}. Scroll for older ones.`}
       // While the runs are read, the chips' track holds its place, and the list waits as a day of runs.
       bar={state === 'unknown' ? <Skeleton className="h-8 w-72 rounded-lg max-md:h-11" /> : <FilterChips chips={counts} total={rows.length} picked={status} onPick={pick} />}
     >
@@ -156,7 +156,7 @@ export function LogsPage() {
       >
         {days => (
           <>
-            {rows.length === 0 && state === 'fresh' && <Empty title="No sessions yet.">A session is listed here from the moment its agent starts.</Empty>}
+            {rows.length === 0 && state === 'fresh' && <Empty title="No sessions yet." />}
             {/* A day is a panel of its runs. A row: its mark, its name over how it stands, then on the name's line at
                 its right whose it is, the agent that ran it and its pull request, each in a column that stands in one
                 place down the page (a column no run has a value for is not drawn), and when it was last prompted. A narrow screen

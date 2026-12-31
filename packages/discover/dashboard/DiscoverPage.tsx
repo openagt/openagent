@@ -17,7 +17,7 @@ export function DiscoverPage({ projectId }: UiPageProps) {
   }, [first])
   const left = tips.filter(tip => !opened.includes(tip.id)).length
   return (
-    <Page title="Discover" description={`What OpenAgent can do that is easy to miss.${read.state !== 'unknown' && left > 0 ? ` ${left} you have not opened yet.` : ''}`}>
+    <Page title="Discover" description={`What OpenAgent can do that is easy to miss.${read.state !== 'unknown' && left > 0 ? ` You have not opened ${left} of them yet.` : ''}`}>
       <Slot of={read} shape={<RowShapes rows={4} />}>
         {() => (
           <ul className="grid gap-4 md:grid-cols-2">

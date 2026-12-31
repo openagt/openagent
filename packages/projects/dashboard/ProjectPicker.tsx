@@ -199,12 +199,12 @@ export function useWhere(open: boolean, again: number, known: ReadonlySet<string
     void Promise.all(
       where.map(async ({ option, host }): Promise<WhereRead> => {
         const key = `${option.package}/${option.id}`
-        const loadingWords = option.loadingWords ?? `${option.label}: still being read…`
+        const loadingWords = option.loadingWords ?? 'Looking for repos…'
         try {
           const answer = await option.repos(host)
           return { key, label: option.label, loadingWords, repos: answer.repos, loading: answer.loading === true, ...(answer.unreached !== undefined ? { unreached: answer.unreached } : {}), ...(answer.hint !== undefined ? { hint: answer.hint } : {}) }
         } catch {
-          return { key, label: option.label, loadingWords, repos: [], loading: false, unreached: `${option.label} could not be read: its repos are not listed.` }
+          return { key, label: option.label, loadingWords, repos: [], loading: false, unreached: `Could not load some repos (${option.label}).` }
         }
       }),
     ).then(answers => live && setRead(answers))
@@ -297,7 +297,7 @@ export function useProjectChoices({ open, typed, none, picked, onPick, reposOnly
     [where],
   )
   // "Add a project" lists only what could be one; a search for one added already finds it, said so, and opens it.
-  const addedRows = useMemo<Row[]>(() => projectRows.map(row => ({ ...row, detail: 'Added already' })), [projectRows])
+  const addedRows = useMemo<Row[]>(() => projectRows.map(row => ({ ...row, detail: 'Already added' })), [projectRows])
   const groups = reposOnly ? pickerGroups(null, typed.trim() ? addedRows : [], whereGroups, typed) : pickerGroups(NONE, projectRows, whereGroups, typed)
   const current = picked === null ? NONE : (projectRows.find(row => row.value === `project:${picked}`) ?? { value: `project:${picked}`, label: '', pick: { kind: 'none' }, search: '' })
 
@@ -496,10 +496,10 @@ export function SidebarProject({ onAdded }: UiSidebarProjectProps) {
 type Source = 'github' | 'url' | 'folder' | 'new'
 
 const SOURCES: { source: Source; label: string; detail: string; Icon: typeof Plus }[] = [
-  { source: 'github', label: 'GitHub repository', detail: 'Your repos, and the accounts shared with you', Icon: Github },
+  { source: 'github', label: 'GitHub repository', detail: 'Pick one of your GitHub repos', Icon: Github },
   { source: 'url', label: 'Git URL', detail: 'Clone from any address', Icon: Link2 },
   { source: 'folder', label: 'Folder on this computer', detail: 'Code that\u2019s already here', Icon: FolderOpen },
-  { source: 'new', label: 'New project', detail: 'An empty repo from a name', Icon: Plus },
+  { source: 'new', label: 'New project', detail: 'Start with an empty repo', Icon: Plus },
 ]
 
 /** The group of this computer's own repos (`projects`'s `project.repos`). */
@@ -562,7 +562,7 @@ export function AddProjectDialog({
   const make = async (event: FormEvent) => {
     event.preventDefault()
     setMaking({ busy: true })
-    const made = await newProject(host, name).catch(() => ({ ok: false as const, error: 'Could not reach the daemon.' }))
+    const made = await newProject(host, name).catch(() => ({ ok: false as const, error: 'Could not reach OpenAgent.' }))
     if (!made.ok) return setMaking({ busy: false, error: made.error })
     projectsChanged({ added: true })
     choices.madeProject(made.path)
@@ -595,7 +595,7 @@ export function AddProjectDialog({
               {view === 'new' ? (
                 <form onSubmit={event => void make(event)} className="flex flex-col gap-3 p-4">
                   <label htmlFor="new-project-name" className="text-sm text-muted-foreground">
-                    Its name. OpenAgent makes an empty repository in <span className="font-mono text-xs">~/projects/{name.trim() || 'name'}</span>.
+                    Project name. OpenAgent creates an empty repo in <span className="font-mono text-xs">~/projects/{name.trim() || 'name'}</span>.
                   </label>
                   <Input id="new-project-name" ref={inputRef} value={name} onChange={event => setName(event.target.value)} placeholder="my-app" spellCheck={false} autoCapitalize="none" autoCorrect="off" disabled={making.busy} />
                   {making.error && <p role="alert" className="text-sm text-danger"><Linked text={making.error} /></p>}

@@ -77,7 +77,7 @@ test("--uninstall hands the words typed with it to the distribution's install, a
   assert.equal(await runCli(['--port', '1', '--uninstall', '--help'], { distribution: DISTRIBUTION, io, uninstall }), 7)
   assert.deepEqual(handed, [[], ['--port', '1', '--help']])
   assert.equal(await runCli(['--help'], { distribution: DISTRIBUTION, io, uninstall }), 0)
-  assert.match(out.join('\n'), /--uninstall +Take OpenAgent off this computer/)
+  assert.match(out.join('\n'), /--uninstall +Uninstall OpenAgent from this computer/)
   const without = capture()
   assert.equal(await cli(['--help'], without.io), 0)
   assert.doesNotMatch(without.out.join('\n'), /--uninstall/)
@@ -118,7 +118,7 @@ test("a module's words run with what is typed after them and the help names them
     acme.fail = 'sudo did not take the password'
     assert.equal(await runCli(['--uninstall'], { distribution, io, uninstall }), 1)
     assert.deepEqual(installed, [['--help']], 'OpenAgent stays, so that it can run again')
-    assert.match(err.join('\n'), /acme could not take off its own: sudo did not take the password\n.*run `openagent --uninstall` again/)
+    assert.match(err.join('\n'), /acme could not remove what it put on this computer: sudo did not take the password\n.*run `openagent --uninstall` again/)
     delete acme.fail
     assert.equal(await runCli(['--uninstall'], { distribution, io, uninstall }), 0)
     assert.deepEqual([installed, acme.removed], [[['--help'], []], [1]], 'the module took off its own before the install ran')

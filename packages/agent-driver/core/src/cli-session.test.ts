@@ -520,7 +520,7 @@ test('a message that needs a turn of its own ends the turn under way, as over an
     said.flatMap(e => (e.type === 'notice' ? [e.message] : [])),
     [endedForNextLine(['pnpm test'])],
   )
-  assert.match(endedForNextLine(['pnpm test']), /What it was running ended with it: pnpm test\.$/)
+  assert.match(endedForNextLine(['pnpm test']), /This was stopped too: pnpm test\.$/)
   agent.exit(1)
   const done = await turn
   assert.equal(done.stopped, undefined, 'over, not stopped: the turns after it go on')

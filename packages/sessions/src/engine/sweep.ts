@@ -149,7 +149,7 @@ export async function sweep(repo: string, deps: SweepDeps): Promise<SweepResult>
     // `failed` with the last of the stderr its spawn left, else `stopped`: gone, saying nothing.
     const stderr = (await readFile(runStderrPath(repo, card.id), 'utf8').catch(() => '')).trim()
     const status = stderr ? 'failed' : 'stopped'
-    const detail = stderr ? `its process died before the run started: ${stderr.split('\n').slice(-5).join('\n')}` : 'its process is gone and left no checkout'
+    const detail = stderr ? `the session's process ended unexpectedly before the session started: ${stderr.split('\n').slice(-5).join('\n')}` : "the session's process ended before the session had a folder"
     const at = now().toISOString()
     const ended: RunCard = { ...card, status, endedAt: at }
     const written = await recordRun(repo, ended, [{ kind: 'ended', status, detail, at }], logs)
@@ -197,7 +197,7 @@ function legBegan(card: RunCard): number {
 }
 
 /** The detail of a run whose process died mid-work. */
-const DIED_DETAIL = 'its process died before the run ended'
+const DIED_DETAIL = "the session's process ended unexpectedly"
 
 async function checkoutExists(path: string): Promise<boolean> {
   return stat(path).then(s => s.isDirectory(), () => false)

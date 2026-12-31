@@ -71,12 +71,12 @@ test('opening a project explains why automatic pull was skipped and still offers
     const args = { project: { id: 'p', name: 'project', dir: folder } }
     await writeFile(join(folder, 'README.md'), 'tracked change\n')
     const [dirty] = await attention(args, fakeApp())
-    assert.equal(dirty?.detail, 'The folder has uncommitted changes.')
+    assert.equal(dirty?.detail, 'Not pulled automatically: the folder has uncommitted changes.')
     assert.deepEqual(dirty?.fix, { label: 'Pull', action: 'update-folder' })
     assert.equal(await readFolderBehind(folder).then(behind => behind?.behind), 1)
     await commit(folder, 'README.md', 'committed\n')
     const [diverged] = await attention(args, fakeApp())
-    assert.equal(diverged?.detail, 'The folder has commits of its own.')
+    assert.equal(diverged?.detail, 'Not pulled automatically: the folder has commits that are not on origin.')
     assert.equal(await readFolderBehind(folder).then(behind => behind?.behind), 1)
   } finally {
     await cleanup()
@@ -92,7 +92,7 @@ test('a fast-forward collision leaves the untracked file intact and explains the
     const attention = inDashboard(git).attention!
     const args = { project: { id: 'p', name: 'project', dir: folder } }
     const [blocked] = await attention(args, fakeApp())
-    assert.equal(blocked?.detail, 'The update would overwrite an untracked file.')
+    assert.equal(blocked?.detail, 'Not pulled automatically: it would overwrite an untracked file.')
     assert.deepEqual(blocked?.fix, { label: 'Pull', action: 'update-folder' })
     assert.equal(await readFile(colliding, 'utf8'), 'my file\n')
     assert.equal((await readFolderBehind(folder))?.behind, 1)

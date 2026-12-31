@@ -243,10 +243,10 @@ test("logout says why not: a login from the environment is not the agent's to en
   inDir(async env => {
     const given = await run(['logout', 'claude'], { ...env, CLAUDE_CODE_OAUTH_TOKEN: 'x' }, agents({ envLogins: ['CLAUDE_CODE_OAUTH_TOKEN'], logOut: () => assert.fail('no logout for a login from the environment') }))
     assert.equal(given.code, 1)
-    assert.match(given.err.join('\n'), /CLAUDE_CODE_OAUTH_TOKEN in the environment/)
+    assert.match(given.err.join('\n'), /environment variable CLAUDE_CODE_OAUTH_TOKEN/)
     const broke = await run(['logout', 'codex'], env, agents({}, { logOut: () => Promise.reject(new Error('no codex here')) }))
     assert.equal(broke.code, 1)
-    assert.match(broke.err.join('\n'), /did not go through: no codex here/)
+    assert.match(broke.err.join('\n'), /Could not sign out: no codex here/)
   }))
 
 test('with no browser here, adding says the page to open, and the code brought back on standard input goes to the agent', () =>
@@ -276,11 +276,11 @@ test('with no browser here, adding says the page to open, and the code brought b
     assert.equal((await run(['add', 'claude', 'Dani'], env, { ...claude, ...noBrowser })).code, 0)
     assert.deepEqual(Object.keys(said!).sort(), ['onCode', 'onLink', 'onRefused'], 'no browser here: a page whose code comes back, or a code to type at one')
     assert.deepEqual(during, { noBrowser: true, adding: { name: 'Dani', url: 'https://claude.example/sign-in', paste: true } })
-    assert.match(refusedCode!.err.join('\n'), /not the code the page shows/)
+    assert.match(refusedCode!.err.join('\n'), /not the code from the page/)
     assert.equal(goodCode!.code, 0)
     assert.deepEqual(pasted, ['the-code-here'])
     assert.deepEqual(names(await run(['list'], env), 'claude'), ['This computer', 'Dani'])
-    assert.match((await run(['add-code', 'claude'], env, noBrowser, 'too-late-code')).err.join('\n'), /No login waits/)
+    assert.match((await run(['add-code', 'claude'], env, noBrowser, 'too-late-code')).err.join('\n'), /No sign-in is waiting/)
     await assert.rejects(stat(`${loginWiring(fakePlugins(), env).addingPath('claude')}.code`))
   }))
 

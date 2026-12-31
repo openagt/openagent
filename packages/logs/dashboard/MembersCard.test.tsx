@@ -38,14 +38,14 @@ afterEach(cleanup)
 test('each person on the team, with their share of what the sessions of all cost, and in how many sessions: the longest bar is the most, and no dollars and no states are said', async () => {
   show(says([member('brillout', { name: 'Rom', you: true, sessions: 3, cost: 60, lastAt: NOW }), member('suleimansh', { name: 'Suleiman Shahbari', avatar: 'https://avatars.example/1', sessions: 5, cost: 39.9, lastAt: NOW }), member('jo-dev', { sessions: 1, cost: 0.1, lastAt: NOW }), member('nitedani')]))
   const rom = await screen.findByRole('listitem', { name: 'Rom' })
-  expect(rom.textContent).toBe('RORomyou60% usage3 sessions')
+  expect(rom.textContent).toBe('RORomyou60% of usage3 sessions')
   expect(barOf(rom)).toBe('100%')
   const suleiman = screen.getByRole('listitem', { name: 'Suleiman Shahbari' })
-  expect(suleiman.textContent).toContain('40% usage5 sessions')
+  expect(suleiman.textContent).toContain('40% of usage5 sessions')
   expect(barOf(suleiman)).toBe('66.5%')
   expect(suleiman.querySelector('img')!.getAttribute('src')).toBe('https://avatars.example/1')
   // Next to nothing is not said as nothing.
-  expect(screen.getByRole('listitem', { name: 'jo-dev' }).textContent).toContain('<1% usage1 session')
+  expect(screen.getByRole('listitem', { name: 'jo-dev' }).textContent).toContain('<1% of usage1 session')
   // No name and no picture on GitHub: by their username, two letters for a picture; no session, no bar.
   const dani = screen.getByRole('listitem', { name: 'nitedani' })
   expect(within(dani).getByText('No sessions')).toBeTruthy()
@@ -61,7 +61,7 @@ test('a member whose sessions have no cost said has no bar and no share, and the
   expect(within(screen.getByRole('listitem', { name: 'brillout' })).getByText('100%')).toBeTruthy()
   fireEvent.mouseEnter(suleiman)
   fireEvent.mouseMove(suleiman)
-  expect(await screen.findByText(/their coding agent has not said what the sessions cost$/)).toBeTruthy()
+  expect(await screen.findByText(/cost unknown: their coding agent did not report it$/)).toBeTruthy()
 })
 
 test('the pointer over a member says who they are on their git host, and when they last started a session', async () => {

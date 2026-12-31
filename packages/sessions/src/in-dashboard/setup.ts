@@ -94,10 +94,10 @@ export async function agentStates(plugins: PackagePlugins): Promise<AgentState[]
 export async function installAgent(plugins: PackagePlugins, id: string): Promise<{ ok: true } | { ok: false; error: string }> {
   const agent = (await codingAgents(plugins)).find(one => one.id === id)
   if (!agent) return { ok: false, error: `No coding agent ${id}.` }
-  if (installs.get(id)?.fixing) return { ok: false, error: 'It is being installed: wait for it to end.' }
+  if (installs.get(id)?.fixing) return { ok: false, error: 'It is already being installed.' }
   kept.delete(id)
   const fix = (await readinessOf(agent)).fix
-  if (fix?.kind !== 'install') return { ok: false, error: 'Nothing to install: see the line it says.' }
+  if (fix?.kind !== 'install') return { ok: false, error: 'There is nothing to install.' }
   installs.set(id, { fixing: 'install' })
   void setupWiring.install(fix.command).then(
     () => void installs.delete(id),
@@ -151,7 +151,7 @@ function runInstall(command: string): Promise<void> {
       clearTimeout(timer)
       if (group !== undefined) installGroups.delete(group)
       if (code === 0) resolve()
-      else reject(new Error(said.trim().split('\n').slice(-3).join('\n') || (code === null ? 'It took too long, and was stopped.' : `It ended with ${code}.`)))
+      else reject(new Error(said.trim().split('\n').slice(-3).join('\n') || (code === null ? 'The install took too long and was stopped.' : `The install failed with exit code ${code}.`)))
     })
   })
 }

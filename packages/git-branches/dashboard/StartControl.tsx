@@ -171,7 +171,7 @@ function CopyBranches({ projectId, repo, open, onPick }: { projectId: string; re
             <BranchItem key={branch} value={branch} label={branch} picked={repo.base ?? ''} />
           ))}
         </DropdownMenuRadioGroup>
-        {read === null ? <p className="px-2 py-1.5 text-xs text-muted-foreground">Reading the branches on origin…</p> : read.branches === undefined ? <p className="px-2 py-1.5 text-xs text-muted-foreground">The other branches could not be read from origin.</p> : null}
+        {read === null ? <p className="px-2 py-1.5 text-xs text-muted-foreground">Reading the branches on origin…</p> : read.branches === undefined ? <p className="px-2 py-1.5 text-xs text-muted-foreground">Could not read the other branches from origin.</p> : null}
       </DropdownMenuSubContent>
     </DropdownMenuSub>
   )
@@ -252,8 +252,8 @@ function Menu({ projectId, places, busy, onPick }: { projectId: string; places: 
   const own = read?.local
   const rows = useMemo<Row[]>(
     () => [
-      { value: 'main', label: main, pick: undefined, description: "The project's main branch, fetched fresh." },
-      { value: 'local', label: `My local branch ${local}`, pick: { kind: 'local' }, description: 'Your branch as committed on this computer; uncommitted edits are not carried. If the agent publishes, your commits that are not pushed go up with its branch.' },
+      { value: 'main', label: main, pick: undefined, description: "The project's main branch, updated from origin first." },
+      { value: 'local', label: `My local branch ${local}`, pick: { kind: 'local' }, description: "The branch checked out in the project's folder, without your uncommitted changes. If the agent publishes its branch, your unpushed commits are published too." },
       ...(own ?? []).map((branch): Row => ({ value: `branch:${branch}`, label: `${branch} (local)`, pick: { kind: 'branch', branch } })),
       ...(others ?? []).map((branch): Row => ({ value: `published:${branch}`, label: branch, pick: { kind: 'published', branch } })),
     ],
@@ -305,7 +305,7 @@ function Menu({ projectId, places, busy, onPick }: { projectId: string; places: 
                 {read === null ? (
                   <p role="status" className="px-2 py-1.5 text-xs text-muted-foreground">Reading the branches on origin…</p>
                 ) : others === undefined ? (
-                  <p role="status" className="px-2 py-1.5 text-xs text-muted-foreground">The other branches could not be read from origin.</p>
+                  <p role="status" className="px-2 py-1.5 text-xs text-muted-foreground">Could not read the other branches from origin.</p>
                 ) : others.length + 2 > ROWS_DRAWN ? (
                   <p className="px-2 py-1.5 text-xs text-muted-foreground">Search to see more of the {others.length} branches.</p>
                 ) : null}

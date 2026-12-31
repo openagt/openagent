@@ -33,48 +33,48 @@ export function AppearanceSettings() {
           <Swatches value={accentOf(preferences.accent) ?? ''} onChange={accent => updatePreferences({ accent })} />
           <SettingsSelectRow
             label="Font"
-            description="The font of the page and the chat."
+            description="For all text except code and file previews"
             value={preferences.font ?? 'ibm-plex-sans'}
             options={Object.entries(FONTS).map(([value, label]) => ({ value, label }))}
             onChange={value => updatePreferences({ font: value as Font })}
           />
           <SettingsSelectRow
             label="Code font"
-            description="Code blocks, the files an agent read, the Files pane."
+            description="For code blocks and files"
             value={preferences.codeFont ?? 'jetbrains-mono'}
             options={Object.entries(CODE_FONTS).map(([value, label]) => ({ value, label }))}
             onChange={value => updatePreferences({ codeFont: value as CodeFont })}
           />
           <SettingsSelectRow
             label="File preview font"
-            description="A Markdown file read in the Files pane."
+            description="For Markdown files opened in the Files pane"
             value={preferences.documentFont ?? 'source-serif-4'}
             options={Object.entries(DOCUMENT_FONTS).map(([value, label]) => ({ value, label }))}
             onChange={value => updatePreferences({ documentFont: value as DocumentFont })}
           />
           <SettingsSelectRow
             label="Editor"
-            description="Which editor “Open in editor” launches."
+            description="What “Open in editor” opens. The default is $OPENAGENT_EDITOR, or VS Code."
             value={preferences.editor ?? ''}
-            options={[{ value: '', label: 'Auto-detect' }, ...editors.map(e => ({ value: e.bin, label: e.label }))]}
+            options={[{ value: '', label: 'Default' }, ...editors.map(e => ({ value: e.bin, label: e.label }))]}
             onChange={value => updatePreferences({ editor: value })}
           />
           <ToggleRow
             label="Show what the coding agent thought"
-            description="Inside a run of steps, a row for each thought between them. Off, only the steps the coding agent took show."
+            description="Listed between its steps, when you open them"
             checked={preferences.showThinking ?? true}
             onChange={next => updatePreferences({ showThinking: next })}
           />
           <ToggleRow
             label="Keep finished turns open"
-            description="Every step and every text the coding agent wrote on the way stay in the chat. Off, a finished turn is one line, how long it worked, and its answer; the line opens it."
+            description="When off, a finished turn shows only how long it took and its answer. Click it to see every step."
             checked={preferences.turnsOpen ?? false}
             onChange={next => updatePreferences({ turnsOpen: next })}
           />
           {/* The Overview's checklist hides with its own ✕, and comes back here. */}
           <ToggleRow
             label="Set up OpenAgent on the Overview"
-            description="What a new install can set up, first on the Overview until every step is done."
+            description="Shows the setup steps at the top of the Overview until all are done."
             checked={!(preferences.onboardingDismissed ?? false)}
             onChange={next => updatePreferences({ onboardingDismissed: !next })}
           />
@@ -129,7 +129,7 @@ function Swatches({ value, onChange }: { value: Accent | ''; onChange: (next: Ac
   return (
     <SettingsRow
       label="Primary colour"
-      description="The colour of buttons, links and what is picked."
+      description="For buttons, links and selected items"
       // Seventeen do not fit beside the words: they stand under them, as on a phone.
       stacked
       saved={saved}

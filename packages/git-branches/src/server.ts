@@ -47,7 +47,7 @@ async function runOf(host: RpcHost, agentId: string): Promise<RunSummary | undef
 async function endedRun(host: RpcHost, agentId: unknown): Promise<{ run: RunSummary | undefined } | { refused: Pressed }> {
   if (!isRunId(agentId)) return { refused: { ok: false, error: 'Unknown session.' } }
   const run = await runOf(host, agentId)
-  return run?.status === 'working' ? { refused: { ok: false, error: 'That session is still going; stop it first.' } } : { run }
+  return run?.status === 'working' ? { refused: { ok: false, error: 'This session is still working: stop it first.' } } : { run }
 }
 
 /** What the bar says of a run's work, and of a copy's (`repo`, by its name in the session's folder): what its branch holds. */
@@ -144,9 +144,9 @@ export const push = act(async (host: RpcHost, { agentId, repo }: { agentId: stri
   const ended = await endedRun(host, agentId)
   if ('refused' in ended) return ended.refused
   const at = await workAt(host.root, agentId, ended.run, repo)
-  if (at?.branch === undefined) return { ok: false, error: 'This session recorded no branch to push.' }
+  if (at?.branch === undefined) return { ok: false, error: 'This session has no branch to push.' }
   const git = await originGit(at.cwd, gitAccountsOf(host.plugins).git)
-  if (!git) return { ok: false, error: 'OpenAgent has no account to push this branch as: add one in Settings › Accounts.' }
+  if (!git) return { ok: false, error: 'OpenAgent has no account to push this branch with: add one in Settings › Accounts.' }
   const act = repo !== undefined ? `${repo}'s branch pushed` : 'Branch pushed'
   const byHost = await gitAccountsOf(host.plugins).push(at.cwd, at.branch)
   if (byHost !== undefined) return noted(host, agentId, act, byHost.ok ? { ok: true, said: byHost.fork !== undefined ? `Pushed to ${byHost.fork}.` : 'Pushed.' } : { ok: false, error: `Could not push the branch: ${byHost.error}` })
@@ -164,7 +164,7 @@ export const merge = act(async (host: RpcHost, { agentId }: { agentId: string })
   const ended = await endedRun(host, agentId)
   if ('refused' in ended) return ended.refused
   const branch = ended.run?.branch
-  if (branch === undefined) return { ok: false, error: 'This session recorded no branch to merge.' }
+  if (branch === undefined) return { ok: false, error: 'This session has no branch to merge.' }
   const merged = await mergeBranch(host.root, branch)
   if (!merged.ok) return { ok: false, error: `Could not merge the branch: ${mergeRefusalLine(merged)}` }
   const said = `Merged into ${merged.into}.`
@@ -182,7 +182,7 @@ export const merge = act(async (host: RpcHost, { agentId }: { agentId: string })
     return { ok: true, said }
   } catch (err) {
     // The merge is in whatever the record says; a record that could not be written is said, since the page reads the record.
-    return { ok: false, error: `Merged into ${merged.into}, but ${errorMessage(err)}` }
+    return { ok: false, error: `Merged into ${merged.into}, but could not record it on the session: ${errorMessage(err)}` }
   }
 })
 
@@ -195,9 +195,9 @@ export const bring = act(async (host: RpcHost, { agentId, repo, merge: andMerge 
   const ended = await endedRun(host, agentId)
   if ('refused' in ended) return ended.refused
   const at = await workAt(host.root, agentId, undefined, repo)
-  if (at?.branch === undefined) return { ok: false, error: 'This copy is on no branch to bring.' }
+  if (at?.branch === undefined) return { ok: false, error: "The session's copy of this repo is on no branch." }
   const brought = await bringBranch(at.cwd, at.branch, andMerge ? { merge: true } : {})
-  return noted(host, agentId, andMerge ? `${repo} merged into its folder` : `${repo}'s branch added to its folder`, brought.ok ? { ok: true } : { ok: false, error: `${andMerge ? 'Could not merge the branch' : 'Could not add the branch'}: ${bringRefusalLine(brought)}` })
+  return noted(host, agentId, andMerge ? `${repo} merged into its original folder` : `${repo}'s branch added to its original folder`, brought.ok ? { ok: true } : { ok: false, error: `${andMerge ? 'Could not merge the branch' : 'Could not add the branch'}: ${bringRefusalLine(brought)}` })
 })
 
 /**
@@ -211,10 +211,10 @@ export const discard = act(async (host: RpcHost, { agentId, repo }: { agentId: s
   if ('refused' in ended) return ended.refused
   if (repo === undefined && worksInFolder(ended.run?.options)) return { ok: false, error: "This session works in the project's folder, where your own changes are too: discard them there yourself." }
   const checkout = repo === undefined ? await checkoutDir(host.root, agentId) : (await workAt(host.root, agentId, undefined, repo))?.cwd
-  if (checkout === undefined) return { ok: false, error: 'This session has no checkout left to discard changes in.' }
+  if (checkout === undefined) return { ok: false, error: 'This session no longer has a folder of its own to discard changes in.' }
   const git = nodeGitRunner()
   // In a folder that is no checkout, git would act on the repository around it: the project's folder.
-  if (!(await isWorktreeRoot(checkout, git))) return { ok: false, error: 'This session has no checkout left to discard changes in.' }
+  if (!(await isWorktreeRoot(checkout, git))) return { ok: false, error: 'This session no longer has a folder of its own to discard changes in.' }
   try {
     await git(['reset', '--quiet', '--hard', 'HEAD'], checkout)
     await git(['clean', '--quiet', '-fd'], checkout)
@@ -240,7 +240,7 @@ export const setAside = act(async (host: RpcHost, { agentId, repo }: { agentId: 
   const kept = ended.run?.facts?.['git-branches']?.setAside ?? []
   try {
     if (!kept.includes(tip)) await projectSessions(host).record(agentId, { 'git-branches': { setAside: [...kept, tip] } })
-    return noted(host, agentId, repo !== undefined ? `${repo}'s work set aside` : 'Work set aside', { ok: true, said: 'Discarded: it no longer waits on you. Its branch and commits are kept.' })
+    return noted(host, agentId, repo !== undefined ? `${repo}'s work discarded, its branch kept` : 'Work discarded, its branch kept', { ok: true, said: 'Discarded: removed from Waiting on human. The branch and its commits are kept.' })
   } catch (err) {
     return { ok: false, error: `Could not discard it: ${errorMessage(err)}` }
   }
@@ -366,5 +366,5 @@ export const startedFrom = read(async (host: RpcHost, { agentId }: { agentId: st
 /** Bring the project's folder up to its remote's main branch: a fast-forward, or git's refusal in its words. */
 export const updateProjectFolder = act(async (host: RpcHost, _input: object): Promise<Pressed> => {
   const updated = await updateFolder(host.root)
-  return updated.ok ? { ok: true, said: 'Pulled: the folder is up to date.' } : { ok: false, error: `Could not pull. git said: ${updated.error}` }
+  return updated.ok ? { ok: true, said: 'Pulled: the folder is up to date.' } : { ok: false, error: `Could not pull: ${updated.error}` }
 })

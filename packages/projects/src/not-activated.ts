@@ -12,7 +12,7 @@ import { gitignorePath } from './openagent-gitignore.js'
  */
 export async function notActivated(project: ProjectRef, exists: (path: string) => Promise<boolean> = isFile): Promise<AttentionItem[]> {
   if (await exists(gitignorePath(project.dir)).catch(() => false)) return []
-  return [{ kind: 'note', scope: 'project', id: 'not-activated', words: 'Not activated' }]
+  return [{ kind: 'note', scope: 'project', id: 'not-activated', words: 'Not set up: add its folder again' }]
 }
 
 /** Whether `path` is there and is a file. */

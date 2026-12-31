@@ -67,10 +67,10 @@ test('an account on the list already is refused, leaving no folder, in words for
     })
     const here = await logins.signIn([OWN, dani], { onUrl: () => {} }, env)
     assert.equal(here.ok, false)
-    assert.match(!here.ok ? here.error : '', /on the list already.*copy the link into a private window/)
+    assert.match(!here.ok ? here.error : '', /already on the list.*copy the link into a private window/)
     await assert.rejects(stat(join(dir, 'codex-new')))
     const elsewhere = await logins.signIn([OWN, dani], { onCode: () => {} }, env)
-    assert.match(!elsewhere.ok ? elsewhere.error : '', /on the list already.*open the page in a private window/)
+    assert.match(!elsewhere.ok ? elsewhere.error : '', /already on the list.*open the page in a private window/)
     assert.deepEqual(await logins.signIn([OWN], { onUrl: () => {} }, env), { ok: true, login: 'codex-new' }, 'only the list it is added to')
   }))
 

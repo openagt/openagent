@@ -48,12 +48,12 @@ const EMPTY_FILES: string[] = []
 
 /** Where a run's tree was read from, in the words the caption says it. */
 function sourceCaption(tree: AgentTree): string | undefined {
-  if (tree.source === 'checkout') return 'From the session’s checkout'
+  if (tree.source === 'checkout') return 'From the session’s folder'
   if (tree.source === 'branch') return `From branch ${tree.branch}`
   if (tree.source === 'merge') return `From the merge of #${tree.number}`
-  if (tree.source === 'landed') return 'From its last commit: its work was merged, and its branch is gone'
+  if (tree.source === 'landed') return 'From the session’s last commit'
   if (tree.source === 'unchanged') return 'This session changed no files'
-  if (tree.source === 'starting') return 'Starting from the project’s files'
+  if (tree.source === 'starting') return 'The project’s files, while the session starts'
   return undefined
 }
 
@@ -344,12 +344,12 @@ export function FilesPane({ projectId, agentId, activity, show, context, copiesO
   )
   if (copiesOnly) {
     if (copiesRead === null) return waiting
-    if (files.length === 0) return line('This session has no copy of a repository.')
+    if (files.length === 0) return line('This session has no repo.')
   }
   if (agentId && !copiesOnly && (treeState === 'unknown' || runTree?.source === 'pending')) return waiting
   // No checkout, no branch and no merge commit on this machine: say so rather than show the
   // project's own files, which reads as "these are the run's".
-  if (agentId && !copiesOnly && runTree?.source === 'gone') return line('This session’s files are gone from this computer: its checkout was reclaimed and it left no branch or merged pull request here.')
+  if (agentId && !copiesOnly && runTree?.source === 'gone') return line('Could not find this session’s files: neither its folder nor its branch is on this computer.')
   if (!agentId && projectState === 'unknown') return waiting
   if (files.length === 0) return line('No files here.')
 
@@ -363,7 +363,7 @@ export function FilesPane({ projectId, agentId, activity, show, context, copiesO
             <FileTree
               files={files}
               first={repos?.project}
-              last={repos?.scratch && { name: repos.scratch.name, note: repos.scratch.bytes !== undefined ? formatBytes(repos.scratch.bytes) : undefined, title: 'Files the session’s commands made as scratch (their TMPDIR), beside its checkout' }}
+              last={repos?.scratch && { name: repos.scratch.name, note: repos.scratch.bytes !== undefined ? formatBytes(repos.scratch.bytes) : undefined, title: 'The session’s temporary files (its TMPDIR)' }}
               caption={runTree ? sourceCaption(runTree) : undefined} shown={active} context={shownContext} filter={filter} onOpen={open} />
           </div>
         )}

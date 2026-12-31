@@ -49,7 +49,7 @@ test('the page: the computer, the verdict, and three graphs, each day said under
     fireEvent.pointerMove(graph, { clientX })
     return within(graph).getByRole('tooltip').textContent!
   }
-  expect(at('Time work had to wait for a free CPU, or memory ran short', 99)).toBe('December 3031% of the time')
+  expect(at('How often CPU or memory ran short', 99)).toBe('December 3031% of the time')
   expect(at('How much of the CPU is in use', 99)).toBe('December 3060% your agents12% everything else')
   expect(at('Agents at work at once', 99)).toBe('December 3012 agents')
   // A day before anything was measured has its agents alone.

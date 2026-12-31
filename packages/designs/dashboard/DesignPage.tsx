@@ -198,7 +198,7 @@ export function DesignPage({ projectId, folder, comment }: { projectId: string; 
   if (read === null || (read === undefined && state !== 'unknown'))
     return (
       <Frame bar={<Crumb onBack={back} title={folder} />}>
-        <p className="p-8 text-sm text-muted-foreground">No such design in this project on this OpenAgent.</p>
+        <p className="p-8 text-sm text-muted-foreground">Could not find this design in this project.</p>
       </Frame>
     )
   if (read === undefined) return <Frame bar={<Crumb onBack={back} title={folder} />}>{null}</Frame>
@@ -245,7 +245,7 @@ export function DesignPage({ projectId, folder, comment }: { projectId: string; 
           <div className="ml-auto flex shrink-0 items-center gap-2 max-sm:gap-1">
             {made && <CommentsMenu comments={thread.comments} pins={pins} onPins={setPins} onList={() => setPanel('comments')} onResolveAll={() => void thread.resolveAll()} />}
             {made && asks.length > 0 && (
-              <Button variant="outline" size="sm" aria-label="The agent's answers" aria-pressed={panel === 'asks'} onClick={() => setPanel(panel === 'asks' ? undefined : 'asks')} className={cn('px-2', panel === 'asks' && 'bg-accent')}>
+              <Button variant="outline" size="sm" aria-label="Earlier requests" aria-pressed={panel === 'asks'} onClick={() => setPanel(panel === 'asks' ? undefined : 'asks')} className={cn('px-2', panel === 'asks' && 'bg-accent')}>
                 <History aria-hidden className="size-3.5" />
               </Button>
             )}

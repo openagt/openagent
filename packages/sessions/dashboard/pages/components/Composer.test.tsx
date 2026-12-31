@@ -323,7 +323,7 @@ describe('Composer (#721)', () => {
     expect(onPromptChange).toHaveBeenLastCalledWith('hi')
   })
 
-  /** A module offering the project's commands (`composer.menu`): one ready, one waiting to reach the branch runs start from. */
+  /** A module offering the project's commands (`composer.menu`): one ready, one not yet on the branch runs start from. */
   function commandsModule() {
     const list = vi.fn(async () => [{ id: 'work-queue', label: '/work-queue', text: '/work-queue ', description: 'Work the agent queue' }, { id: 'ship', label: '/ship', text: '/ship ', waiting: 'main' }])
     const entry = { place: 'composer.menu' as const, id: 'commands', list, package: '@acme/skills', module: 'skills', projects: ['p1'] }
@@ -343,7 +343,7 @@ describe('Composer (#721)', () => {
     await waitFor(() => expect(list).toHaveBeenCalledWith(expect.objectContaining({ package: '@acme/skills' }), 'p1'))
     await waitFor(() => expect(editorCommands()).toEqual(['/work-queue']))
     fireEvent.click(screen.getByRole('button', { name: 'Commands' }))
-    expect(await screen.findByText('waiting to reach main')).toBeTruthy()
+    expect(await screen.findByText('not on main yet')).toBeTruthy()
     fireEvent.click(await screen.findByText('/work-queue'))
     expect(editorText()).toBe('/work-queue ')
     expect(onLoaded).toHaveBeenCalledWith('/work-queue', false)
@@ -605,7 +605,7 @@ describe('the box', () => {
     const chips = within(screen.getByRole('list', { name: 'Files' })).getAllByRole('listitem')
     expect(chips.map(chip => [chip.textContent, chip.title])).toEqual([['app.ts', 'src/app.ts']])
     expect(box().contains(chips[0]!)).toBe(true)
-    fireEvent.click(screen.getByRole('button', { name: 'Take src/app.ts off' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove src/app.ts' }))
     expect(onDetach).toHaveBeenCalledWith('src/app.ts')
     await openMenu(commands())
     expect(await screen.findByRole('menuitem', { name: /^File from / })).toBeTruthy()
@@ -778,7 +778,7 @@ describe('images', () => {
     fireEvent.change(screen.getByLabelText('prompt'), { target: { value: 'Look' } })
     paste([image()])
     await waitFor(() => expect(sendImage).toHaveBeenCalledTimes(1))
-    expect(screen.getByRole('status', { name: 'Keeping the image' })).toBeTruthy()
+    expect(screen.getByRole('status', { name: 'Uploading the image' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(true)
     await act(async () => answer({ ok: true, name: kept(2) }))
     expect(screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(false)
@@ -791,12 +791,12 @@ describe('images', () => {
   })
 
   test('a keep OpenAgent refused says why on its tile; one that never reached it says OpenAgent cannot be reached', async () => {
-    sendImage.mockRejectedValueOnce(new Error('the call input is too large')).mockRejectedValueOnce(new Unreachable())
+    sendImage.mockRejectedValueOnce(new Error('this is too large to send')).mockRejectedValueOnce(new Unreachable())
     renderComposer({ inAgent: true })
     drop([image('big.png')])
-    expect(await screen.findByRole('img', { name: 'Image 1: The image could not be kept: the call input is too large' })).toBeTruthy()
+    expect(await screen.findByRole('img', { name: 'Image 1: Could not attach the image: this is too large to send' })).toBeTruthy()
     drop([image('later.png')])
-    expect(await screen.findByRole('img', { name: 'Image 2: The image could not be kept. Can’t reach OpenAgent: it may be restarting. Try again in a moment.' })).toBeTruthy()
+    expect(await screen.findByRole('img', { name: 'Image 2: Could not attach the image. Can’t reach OpenAgent: it may be restarting. Try again in a moment.' })).toBeTruthy()
   })
 
   test('the X on a tile takes it out; a paste of words is the editor\'s', async () => {

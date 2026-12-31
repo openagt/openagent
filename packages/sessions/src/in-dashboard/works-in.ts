@@ -27,8 +27,8 @@ export interface WorkPlace {
 export async function worksInOf(options: RunOptions, publish: PublishPick | undefined, { settings, caller }: Pick<RpcHost, 'settings' | 'caller'>): Promise<WorkPlace | undefined> {
   if (caller !== undefined) return undefined
   const branches = options['git-branches'] ?? {}
-  if (branches.base !== undefined || branches.branch !== undefined) return { place: 'branch', why: 'Starting from a branch you picked takes a branch of its own.' }
-  if (await leavesSkillsOut(options, settings)) return { place: 'branch', why: 'Leaving out some of the project’s skills takes a branch of its own.' }
+  if (branches.base !== undefined || branches.branch !== undefined) return { place: 'branch', why: '“Project’s folder” isn’t available because you picked a branch.' }
+  if (await leavesSkillsOut(options, settings)) return { place: 'branch', why: '“Project’s folder” isn’t available because some of the project’s skills are left out.' }
   return { place: branches.worksIn ?? (takesBranch(publish) ? 'branch' : 'folder') }
 }
 

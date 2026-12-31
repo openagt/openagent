@@ -103,7 +103,7 @@ test('on a machine shared by a team, who pressed Stop, sent a message or changed
 test("a session in the project's folder is set to no level, nor one moved there: every level, Commit on, is for a branch of its own (#2963)", async () => {
   const { sessions, lines, noted } = told({ options: { 'git-branches': { worksIn: 'folder' } } })
   const say = (publish?: unknown) => messageSession(sessions, rpcHost(), { agentId: HERE, text: 'go on', ...(publish !== undefined ? { publish } : {}) } as SessionMessage)
-  const refused = { ok: false, error: 'This session works in the project’s folder: “When it finishes” beyond it takes a session on a branch of its own.' }
+  const refused = { ok: false, error: 'This session works in the project’s folder, so “When it finishes” can’t be changed. Start a new session to use a branch.' }
   assert.deepEqual([await say('pr'), await say('commit')], [refused, refused])
   for (const publish of ['folder', 'push']) assert.deepEqual(await say(publish), { ok: false, error: 'unknown publish level' })
   assert.deepEqual([lines, noted], [[], []])
@@ -113,7 +113,7 @@ test("a session in the project's folder is set to no level, nor one moved there:
 
 test('a pick for a session another computer started is refused before its log says it', async () => {
   const { sessions, lines, noted } = told({ computer: 'another-box' })
-  assert.deepEqual(await messageSession(sessions, rpcHost(), { agentId: HERE, text: 'open it', publish: 'pr' }), { ok: false, error: 'This run is on another-box. Continue it there.' })
+  assert.deepEqual(await messageSession(sessions, rpcHost(), { agentId: HERE, text: 'open it', publish: 'pr' }), { ok: false, error: 'This session is on another-box. Continue it there.' })
   assert.deepEqual([lines, noted], [[], []])
   const here = told({ computer: hostname() })
   assert.deepEqual(await messageSession(here.sessions, rpcHost(), { agentId: HERE, text: 'open it', publish: 'pr' }), { ok: true })
@@ -141,8 +141,8 @@ test('a string that is no session\'s id is refused before anything is asked (#74
     assert.deepEqual(await deleteSession(sessions, rpcHost(), agentId), unknown)
   }
   assert.deepEqual([lines, stopped, deleted], [[], [], []])
-  const going = { delete: async () => Promise.reject(new Error('that session is still going; stop it before deleting it')) }
-  assert.deepEqual(await deleteSession(going, rpcHost(), HERE), { ok: false, error: 'that session is still going; stop it before deleting it' })
+  const going = { delete: async () => Promise.reject(new Error('The session is still working. Stop it before deleting it.')) }
+  assert.deepEqual(await deleteSession(going, rpcHost(), HERE), { ok: false, error: 'The session is still working. Stop it before deleting it.' })
   assert.deepEqual(await deleteSession(sessions, rpcHost(), HERE), { ok: true })
   assert.deepEqual(deleted, [REF])
 })

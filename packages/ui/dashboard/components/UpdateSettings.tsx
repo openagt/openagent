@@ -98,7 +98,7 @@ export function UpdateSettings() {
     if (outdated) reloadPage()
   }, [outdated])
   const look = async (): Promise<void> => {
-    await looking.run(() => checkOpenAgentUpdate(), 'Checking for updates ended without a word.')
+    await looking.run(() => checkOpenAgentUpdate(), 'Could not check for updates.')
     await reload()
   }
   // Look as the page opens, so it says at once whether an update is out.
@@ -107,19 +107,19 @@ export function UpdateSettings() {
   if (update === undefined) return null
   if (update === null)
     return (
-      <SettingsSection description="OpenAgent runs here with no package: it has no updates.">
+      <SettingsSection description="OpenAgent cannot update itself here: its package was not found on this computer.">
         <ModuleUpdates />
       </SettingsSection>
     )
   const owner = !team.on || team.owner === true
   // Why a teammate can neither update nor switch updating automatically, on the card and the switch alike.
-  const ownersOnly = owner ? undefined : `Only ${anyOwner(team.owners.map(one => one.login))} updates OpenAgent on this computer.`
+  const ownersOnly = owner ? undefined : `Only ${anyOwner(team.owners.map(one => one.login))} can update OpenAgent on this computer.`
   const press = async (): Promise<void> => {
-    await run(() => startOpenAgentUpdate(), 'It ended without a word.')
+    await run(() => startOpenAgentUpdate(), 'Could not start the update.')
     await reload()
   }
   const switchAuto = async (on: boolean): Promise<SaveOutcome> => {
-    const outcome = await run(() => setUpdateAutomatically(on), 'It ended without a word.')
+    const outcome = await run(() => setUpdateAutomatically(on), 'Could not save this setting.')
     await reloadAuto()
     return outcome
   }
@@ -136,7 +136,7 @@ export function UpdateSettings() {
       {checkout && owner ? (
         <FollowBranch branch={branch} updating={going(update.state)} onFollowed={reload} />
       ) : (
-        <SettingsRow label="Updates from" description={checkout ? 'A git checkout on this computer' : 'Installed from npm on this computer'} control={<Value>{checkout ? <BranchName branch={branch} /> : 'npm releases'}</Value>} />
+        <SettingsRow label="Updates from" description={checkout ? 'OpenAgent runs from a git checkout on this computer' : 'OpenAgent is installed from npm on this computer'} control={<Value>{checkout ? <BranchName branch={branch} /> : 'npm releases'}</Value>} />
       )}
       {typeof auto === 'boolean' && (
         <ToggleRow
@@ -144,8 +144,8 @@ export function UpdateSettings() {
           description={
             ownersOnly ??
             (checkout
-              ? `Builds each new commit of ${branch} once it lands, then starts again into it.`
-              : 'Installs each new release once it is out, then starts again into it.')
+              ? `Installs each new commit of ${branch}, then restarts OpenAgent. Sessions keep working meanwhile.`
+              : 'Installs each new release, then restarts OpenAgent. Sessions keep working meanwhile.')
           }
           checked={auto}
           disabled={!owner || busy}
@@ -195,7 +195,7 @@ function FollowBranch({ branch, updating, onFollowed }: { branch: string; updati
   const [name, setName] = useState('')
   const { busy, error, reset, run } = useAction()
   const follow = async (picked: string): Promise<void> => {
-    const { ok } = await run(() => followUpdateBranch(picked), 'It ended without a word.')
+    const { ok } = await run(() => followUpdateBranch(picked), 'Could not follow this branch.')
     if (ok) {
       setPicking(false)
       setName('')
@@ -207,7 +207,7 @@ function FollowBranch({ branch, updating, onFollowed }: { branch: string; updati
     <div className="space-y-3">
       <SettingsRow
         label="Updates from"
-        description={main ? 'A git checkout on this computer' : 'A git checkout on this computer. A branch may change what OpenAgent keeps in a way main does not read back.'}
+        description={main ? 'OpenAgent runs from a git checkout on this computer' : 'OpenAgent runs from a git checkout on this computer. This branch may save data in a way that main cannot read.'}
         control={
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <Value>
@@ -305,12 +305,12 @@ function statusOf(update: OpenAgentUpdate, list: UpdateList | null | undefined, 
     case 'building':
       return { ...busy, title: <>Updating to {target(state.to)}</>, line: `${checkout ? 'Building' : 'Installing'}… ${formatElapsed(now - Date.parse(state.since))}` }
     case 'restarting':
-      return { ...busy, title: <>Updating to {target(state.to)}</>, line: 'Starting again: the sessions at work go on meanwhile' }
+      return { ...busy, title: <>Updating to {target(state.to)}</>, line: 'OpenAgent is restarting: sessions keep working meanwhile' }
     case 'built':
-      return { icon: CheckCircle2, tone: 'text-info', title: <>{target(state.to)} is ready</>, line: 'This OpenAgent was not started by its launcher: its next start runs it', press: 'check' }
+      return { icon: CheckCircle2, tone: 'text-info', title: <>{target(state.to)} is ready</>, line: 'Restart OpenAgent to use it', press: 'check' }
     case 'failed':
       return state.to !== undefined
-        ? { icon: CircleAlert, tone: 'text-danger', title: <>The {checkout ? 'build' : 'install'} of {target(state.to)} failed</>, line: <><time aria-live="off" dateTime={state.at} title={formatDateTime(state.at)}>{formatAge(state.at)}</time>. OpenAgent goes on as it was</>, press: 'retry' }
+        ? { icon: CircleAlert, tone: 'text-danger', title: <>The {checkout ? 'build' : 'install'} of {target(state.to)} failed</>, line: <><time aria-live="off" dateTime={state.at} title={formatDateTime(state.at)}>{formatAge(state.at)}</time>. OpenAgent stays on its current version</>, press: 'retry' }
         : { icon: CircleAlert, tone: 'text-danger', title: 'Could not check for updates', line: state.error, press: 'check' }
   }
 }

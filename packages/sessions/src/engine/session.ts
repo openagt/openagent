@@ -566,10 +566,10 @@ function sessionAgent(leg: Leg, session: DriverSession | undefined): { changes(l
     if (to.model === undefined) return undefined
     const model = entry(models, to.model)
     const now = leg.model !== undefined ? (entry(models, leg.model)?.name ?? leg.model) : 'the model it runs'
-    if (model === undefined) return `${to.model} is not a model of this coding agent's: the session goes on with ${now}.`
+    if (model === undefined) return `${to.model} is not a model of this coding agent. The session continues with ${now}.`
     const used = session?.log?.card.contextTokens
     if (used !== undefined && model.contextWindow !== undefined && used > model.contextWindow)
-      return `${model.name} holds ${capWords(model.contextWindow)}, less than this conversation's ${capWords(used)}: the session goes on with ${now}. Pick a Context ${model.name} holds first, and once the conversation is compacted to it, pick ${model.name}.`
+      return `${model.name} holds ${capWords(model.contextWindow)} tokens and this conversation has ${capWords(used)}, so the session continues with ${now}. To switch, first pick a Context of ${capWords(model.contextWindow)} or less. Once the agent has compacted the conversation, pick ${model.name} again.`
     return undefined
   }
   /** The pick as the session takes it, or why it is not taken. */
@@ -580,7 +580,7 @@ function sessionAgent(leg: Leg, session: DriverSession | undefined): { changes(l
     if (refused !== undefined) return { refused }
     const model = to.model !== undefined ? entry(models, to.model) : undefined
     if (model !== undefined && to.effort !== undefined && !(model.efforts ?? []).some(one => one.id === to.effort)) {
-      await say(`${model.name} does not think at ${to.effort}: it goes on at its own level.`)
+      await say(`${model.name} does not offer the effort ${to.effort}, so it uses its default effort.`)
       return modelOf(to.model)
     }
     return to
@@ -687,7 +687,7 @@ function runRepos(leg: Leg, session: DriverSession | undefined, copies: Copies |
 }
 
 /** The line a continued run's record gets where its coding agent starts a fresh conversation. */
-export const AFRESH_NOTICE = "The coding agent no longer has this run's earlier conversation: a fresh one starts here, told to read this run's record first."
+export const AFRESH_NOTICE = "The coding agent no longer has this session's conversation. A new one starts here, and the agent first reads this session's log."
 
 /** What the agent of a run going on in a fresh conversation is handed after its prompt: where its earlier work is. */
 export function earlierWorkLine(id: string, pr: { url: string } | undefined): string {

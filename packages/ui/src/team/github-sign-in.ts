@@ -49,7 +49,7 @@ export function githubSignIn(fetchImpl: Fetch = fetch, clientId = GITHUB_CLIENT_
       const body = await post('https://github.com/login/device/code', { client_id: clientId, scope: '' })
       if (typeof body.error === 'string') throw new Error(typeof body.error_description === 'string' ? body.error_description : body.error)
       const { device_code, user_code, verification_uri, expires_in, interval } = body
-      if (typeof device_code !== 'string' || typeof user_code !== 'string' || typeof verification_uri !== 'string') throw new Error('GitHub gave no code')
+      if (typeof device_code !== 'string' || typeof user_code !== 'string' || typeof verification_uri !== 'string') throw new Error('Could not get a sign-in code from GitHub.')
       return {
         deviceCode: device_code,
         userCode: user_code,
@@ -66,10 +66,10 @@ export function githubSignIn(fetchImpl: Fetch = fetch, clientId = GITHUB_CLIENT_
       })
       if (body.error === 'authorization_pending') return { state: 'pending' }
       if (body.error === 'slow_down') return { state: 'slow-down', interval: typeof body.interval === 'number' ? body.interval : 10 }
-      if (body.error === 'expired_token') return { state: 'ended', reason: 'The code ran out. Start again.' }
-      if (body.error === 'access_denied') return { state: 'ended', reason: 'GitHub was told no.' }
+      if (body.error === 'expired_token') return { state: 'ended', reason: 'The code expired. Sign in again.' }
+      if (body.error === 'access_denied') return { state: 'ended', reason: 'The sign-in was declined on GitHub.' }
       if (typeof body.error === 'string') return { state: 'ended', reason: typeof body.error_description === 'string' ? body.error_description : body.error }
-      if (typeof body.access_token !== 'string') return { state: 'ended', reason: 'GitHub gave no token.' }
+      if (typeof body.access_token !== 'string') return { state: 'ended', reason: 'GitHub did not complete the sign-in. Try again.' }
       return { state: 'done', token: body.access_token }
     },
     who: token => whoIs(fetchImpl, token),
@@ -81,9 +81,9 @@ async function whoIs(fetchImpl: Fetch, token: string): Promise<TeamPerson> {
     headers: { accept: 'application/vnd.github+json', authorization: `Bearer ${token}`, 'user-agent': 'OpenAgent' },
     signal: AbortSignal.timeout(15_000),
   })
-  if (!res.ok) throw new Error(`GitHub did not say who you are (${res.status})`)
+  if (!res.ok) throw new Error(`Could not read your GitHub account (${res.status})`)
   const user = (await res.json()) as Record<string, unknown>
-  if (typeof user.login !== 'string' || typeof user.id !== 'number') throw new Error('GitHub did not say who you are')
+  if (typeof user.login !== 'string' || typeof user.id !== 'number') throw new Error('Could not read your GitHub account')
   return {
     login: user.login,
     id: user.id,

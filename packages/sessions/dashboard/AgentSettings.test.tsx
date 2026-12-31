@@ -27,16 +27,16 @@ function open({ refused }: { refused?: string } = {}) {
 }
 
 describe('Settings › Coding agent', () => {
-  test('"Name each run" is a switch, on until turned off; switching it, or a click on its name, saves it at once', async () => {
+  test('"Name each session" is a switch, on until turned off; switching it, or a click on its name, saves it at once', async () => {
     const { saves } = open()
-    const row = () => screen.getByRole('switch', { name: 'Name each run' })
+    const row = () => screen.getByRole('switch', { name: 'Name each session' })
     await waitFor(() => expect(checked(row())).toBe(true))
     // The coding agent and the model are the Default profile's to set, in one place: no row for them here.
     expect(screen.queryAllByRole('combobox')).toEqual([])
     fireEvent.click(row())
     await waitFor(() => expect(checked(row())).toBe(false))
     expect((await screen.findByRole('status')).textContent).toBe('Saved')
-    fireEvent.click(screen.getByText('Name each run'))
+    fireEvent.click(screen.getByText('Name each session'))
     await waitFor(() => expect(checked(row())).toBe(true))
     expect(saves()).toEqual([
       ['setNaming', { on: false }],
@@ -46,7 +46,7 @@ describe('Settings › Coding agent', () => {
 
   test('a switch that could not be saved says why, and stays as it was', async () => {
     open({ refused: 'The settings could not be written.' })
-    const row = () => screen.getByRole('switch', { name: 'Name each run' })
+    const row = () => screen.getByRole('switch', { name: 'Name each session' })
     fireEvent.click(row())
     expect((await screen.findByRole('alert')).textContent).toBe('The settings could not be written.')
     expect([checked(row()), screen.queryByRole('status')]).toEqual([true, null])

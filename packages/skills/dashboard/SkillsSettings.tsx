@@ -72,7 +72,7 @@ export function SkillsSettings({ projects }: UiSettingsProps) {
       await installed.reload()
     })
   return (
-    <SettingsSection description="What a coding agent reads to know how to do something. A run gets the skills installed here that are on for it, and the ones in its project’s repository. “Every agent” switches a skill for every project; a project can differ, in its own Skills tab.">
+    <SettingsSection description="Skills teach agents how to do something. “Every agent” turns a skill on by default: a project, an agent profile or a session can override it.">
       {/* Over the list, so adding one takes no scrolling past the skills there are (#2957). */}
       <InstallForm again={installed.reload} />
       <Section
@@ -145,7 +145,7 @@ function InstalledList({ skills, projects, again }: { skills: ListedSkill[]; pro
     [skills.length === 0, projects.map(project => project.id).join(' ')],
     { remember: 'skills:own' },
   )
-  if (skills.length === 0) return <p className="text-sm text-muted-foreground">No skill is added yet. Add one from its address on GitHub, or paste its SKILL.md.</p>
+  if (skills.length === 0) return <p className="text-sm text-muted-foreground">No skills yet.</p>
   return (
     <SettingsItems aria-label="Installed skills">
       {skills.map(skill => (
@@ -225,7 +225,7 @@ function InstalledRow({ skill, differs, own, again }: { skill: ListedSkill; diff
           <ConfirmDialog
             trigger={<Button size="sm" variant="secondary">Remove</Button>}
             title={`Remove ${skill.name}?`}
-            body="No run gets it after this, whatever its agent profile or its session says. A run already going keeps it until it ends."
+            body={`Agents can no longer use it, including in sessions that are running now.${source ? '' : ' Its text is deleted forever.'}`}
             confirmLabel="Remove"
             confirmBusyLabel="Removing…"
             onConfirm={async () => {
@@ -337,12 +337,12 @@ function InstallForm({ again }: { again: () => Promise<void> }) {
       </div>
       {how === 'address' ? (
         <>
-          <Input ref={addressField} aria-label="The address of its SKILL.md, or of its folder" value={address} onChange={event => setAddress(event.target.value)} placeholder="https://github.com/you/skills/blob/main/skills/style/SKILL.md" spellCheck={false} autoCapitalize="none" autoCorrect="off" />
+          <Input ref={addressField} aria-label="Address of the skill’s SKILL.md or folder on GitHub" value={address} onChange={event => setAddress(event.target.value)} placeholder="https://github.com/you/skills/blob/main/skills/style/SKILL.md" spellCheck={false} autoCapitalize="none" autoCorrect="off" />
         </>
       ) : (
         <>
           <label htmlFor="install-skill-text" className="block text-sm text-muted-foreground">
-            Its SKILL.md, with a name and a description in its front matter.
+            The skill’s SKILL.md. Its front matter needs a name and a description.
           </label>
           <Textarea ref={textField} id="install-skill-text" value={text} onChange={event => setText(event.target.value)} rows={8} spellCheck={false} placeholder={'---\nname: style\ndescription: How to write for people. Read it before a long message.\n---\n'} className="font-mono text-xs" />
         </>
@@ -357,9 +357,9 @@ function InstallForm({ again }: { again: () => Promise<void> }) {
           <AlertDialog.Backdrop className={BACKDROP_CLASS} />
           {/* Once added, the field is empty and Add disabled, which takes no keyboard: the field has it, for the next skill. */}
           <AlertDialog.Popup data-overlay="question" finalFocus={given ? undefined : how === 'address' ? addressField : textField} className={cn(DIALOG_POPUP_CLASS, 'md:w-[min(28rem,calc(100vw-2rem))]')}>
-            <AlertDialog.Title className="text-base font-semibold">Apply it to every agent by default?</AlertDialog.Title>
+            <AlertDialog.Title className="text-base font-semibold">Turn this skill on for every agent by default?</AlertDialog.Title>
             <AlertDialog.Description className="mt-2 text-sm text-muted-foreground">
-              Yes: every run gets it, unless its project, its agent profile or its session turns it off. No: no run gets it until a project, an agent profile or a session turns it on. The switch on its row changes this later.
+              You can change this later. A project, an agent profile or a session can override it.
             </AlertDialog.Description>
             {installing.error && <p role="alert" className="mt-2 text-xs text-danger"><Linked text={installing.error} /></p>}
             <div className={cn('mt-6 flex flex-wrap justify-end gap-2', DIALOG_PRESSES_CLASS)}>

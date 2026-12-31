@@ -13,11 +13,11 @@ import type { AgentAccount, AgentLogins, SignInSaid } from '@openagt/agent-drive
  */
 export async function logOut(logins: AgentLogins, wiring: LoginWiring): Promise<string | undefined> {
   const given = logins.envLogins.find(name => wiring.env[name])
-  if (given !== undefined) return `This login comes from ${given} in the environment: take it out of there to log out.`
+  if (given !== undefined) return `This login comes from the environment variable ${given}. Remove that variable to sign out.`
   try {
     await logins.logOut(wiring.env)
   } catch (err) {
-    return `The logout did not go through: ${err instanceof Error ? err.message : String(err)}`
+    return `Could not sign out: ${err instanceof Error ? err.message : String(err)}`
   }
   return undefined
 }

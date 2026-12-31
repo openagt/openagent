@@ -87,9 +87,9 @@ export async function hasImage(name: string, env: NodeJS.ProcessEnv = process.en
  */
 export async function keepImage(type: string, bytes: Buffer, env: NodeJS.ProcessEnv = process.env): Promise<{ ok: true; name: string } | { ok: false; error: string }> {
   const kind = AGENT_KINDS.find(one => KINDS[one].type === type)
-  if (kind === undefined) return { ok: false, error: 'The agent reads PNG, JPEG, GIF and WebP images' }
+  if (kind === undefined) return { ok: false, error: 'The agent can read only PNG, JPEG, GIF and WebP images' }
   if (!KINDS[kind].is(bytes)) return { ok: false, error: `This is not a ${kind.toUpperCase()} image` }
-  if (bytes.length > IMAGE_MAX_BYTES) return { ok: false, error: 'The image is larger than the agent takes' }
+  if (bytes.length > IMAGE_MAX_BYTES) return { ok: false, error: `The image is larger than ${IMAGE_MAX_BYTES / 1024 / 1024} MB, the most an agent can read` }
   return { ok: true, name: await keep(kind, bytes, env) }
 }
 
@@ -128,7 +128,7 @@ async function keep(kind: Kind, bytes: Buffer, env: NodeJS.ProcessEnv): Promise<
 export async function refusedImages(images: unknown, env: NodeJS.ProcessEnv = process.env): Promise<string | undefined> {
   if (images === undefined) return undefined
   if (!Array.isArray(images) || images.length > IMAGES_PER_MESSAGE || !images.every(isAgentImage)) return 'Images are named by the names the dashboard kept them under.'
-  if (!(await Promise.all(images.map(name => hasImage(name, env)))).every(Boolean)) return 'An image is no longer on this computer. Take it out and add it again.'
+  if (!(await Promise.all(images.map(name => hasImage(name, env)))).every(Boolean)) return 'An image is no longer on this computer. Remove it and add it again.'
   return undefined
 }
 

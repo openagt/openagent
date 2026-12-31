@@ -89,9 +89,9 @@ export function JumpDetails({ about, recents, waiting, projectOf }: {
             </Fact>
           ))}
         </Facts>
-        {asks && <Said heading="Asks you" asks>{asks}</Said>}
+        {asks && <Said heading="Waiting on human" asks>{asks}</Said>}
         {text && <Said heading={text.heading}>{text.body}</Said>}
-        {!state && <p className="text-xs text-muted-foreground">Enter opens it.</p>}
+        {!state && <p className="text-xs text-muted-foreground">Press Enter to open it.</p>}
       </>
     )
   }
@@ -113,7 +113,7 @@ export function JumpDetails({ about, recents, waiting, projectOf }: {
         ))}
         {about.hotkey !== undefined && (
           <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            Type <KeyCaps keys={[about.hotkey]} /> and Enter to open it from anywhere.
+            To open it, type <KeyCaps keys={[about.hotkey]} /> then Enter.
           </p>
         )}
       </>
@@ -123,7 +123,7 @@ export function JumpDetails({ about, recents, waiting, projectOf }: {
     return (
       <>
         <Heading lead={<about.icon className="size-4 text-muted-foreground" aria-hidden />}>{about.name}</Heading>
-        <p className="text-xs text-muted-foreground">Enter opens it.</p>
+        <p className="text-xs text-muted-foreground">Press Enter to open it.</p>
       </>
     )
   }
@@ -141,10 +141,10 @@ export function JumpDetails({ about, recents, waiting, projectOf }: {
               <span className="truncate">{project.name}</span>
             </Fact>
           </Facts>
-          <p className="text-xs text-muted-foreground">Enter opens the project.</p>
+          <p className="text-xs text-muted-foreground">Press Enter to open the project.</p>
         </>
       ) : (
-        <p className="text-xs text-muted-foreground">{about.folder !== undefined ? 'Not a project yet: Enter adds it as one.' : 'Not on this computer: Enter adds it as a project, cloning it here first.'}</p>
+        <p className="text-xs text-muted-foreground">{about.folder !== undefined ? 'Not a project yet. Press Enter to add it.' : 'Not on this computer. Press Enter to clone it and add it as a project.'}</p>
       )}
     </>
   )

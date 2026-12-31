@@ -47,12 +47,12 @@ function ProjectSkills({ project: { id, name } }: { project: UiProject }) {
     </a>
   )
   return (
-    <SettingsSection description={<>The skills installed on this computer that {label}’s agents get. Each follows {installed} until you switch it here; an agent profile or a session can still turn it on or off.</>}>
+    <SettingsSection description={<>The installed skills {label}’s agents get. Each follows {installed} until you switch it here. An agent profile or a session can override it.</>}>
       <Slot of={read} shape={<SettingsRowShapes />}>
         {shown =>
           shown &&
           (shown.skills.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No skill is installed yet. Add one in {installed}.</p>
+            <p className="text-sm text-muted-foreground">No skills yet. Add one in {installed}.</p>
           ) : (
             <div className="flex flex-col gap-6">
               {shown.skills.map(skill => (

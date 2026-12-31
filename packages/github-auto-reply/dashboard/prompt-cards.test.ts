@@ -42,7 +42,7 @@ test('a new session for a call in a discussion: the reply that called, without h
   expect(news(driver({ type: 'start', prompt: '/reply', attached: found, found, by: scheduler }))).toEqual({
     items: [by('brillout', 'commented', 'discussion #3869', `${url}#discussioncomment-20259474`, '@brillout-agent answer')],
   })
-  expect(replyCards({ automation: 'reply', text: `On GitHub, you were handed these and have not cleared them:\n- @brillout on #3869: @brillout-agent answer (${url}#discussioncomment-20259474)` })).toEqual({ cards: [], did: 'reminded about a comment still owed' })
+  expect(replyCards({ automation: 'reply', text: `On GitHub, you were handed these and have not cleared them:\n- @brillout on #3869: @brillout-agent answer (${url}#discussioncomment-20259474)` })).toEqual({ cards: [], did: 'reminded about a comment not answered yet' })
 })
 
 test("a caller's words that do not call the agent: without what the agent is told of such words", () => {
@@ -63,7 +63,7 @@ test("an ended session woken: red checks and a conflict, GitHub's, one item of a
         { mark: 'danger', text: 'The check [build](https://ci.example/1) failed.' },
         { mark: 'danger', text: 'The check "lint" failed.' },
         { mark: 'danger', text: 'The checks [a](https://ci.example/a) and "b" failed.' },
-        { mark: 'warning', text: 'It conflicts with main, which moved since.' },
+        { mark: 'warning', text: 'It conflicts with main, which has new commits.' },
       ],
     },
   ])
@@ -104,7 +104,7 @@ test('the words an ended session was handed and did not clear, said again: owed,
     '- @rom requested changes on #7: No. (https://github.com/o/r/pull/7#pullrequestreview-5)',
     '- @rom opened #8: @rom-agent do it (https://github.com/o/r/issues/8)',
   ].join('\n')
-  expect(replyCards({ automation: 'reply', text })).toEqual({ cards: [], did: 'reminded about 4 comments still owed' })
+  expect(replyCards({ automation: 'reply', text })).toEqual({ cards: [], did: 'reminded about 4 comments not answered yet' })
 })
 
 test('a reminder after news in one message: the news alone, the owed words no card', () => {

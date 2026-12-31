@@ -12,7 +12,7 @@ import { readLine, saveLine } from './line.js'
 /** How long the line rests before it is saved: a drag is many changes. */
 const SAVE_DELAY_MS = 500
 
-const ABOUT = 'Beta. Automations stop early on each account, so usage is left for the sessions you start. Your own sessions are never stopped.'
+const ABOUT = 'Beta. Keeps usage for the sessions you start: automations start no new sessions on an account that is used faster than the pace below.'
 
 export function LimitSettings() {
   const host = useModuleHost()
@@ -43,7 +43,7 @@ export function LimitSettings() {
         const answer = await saveLine(host, pointsOf(next))
         if (!answer.ok) {
           setMoved(undefined)
-          setError(`The limit was not saved: ${answer.error}`)
+          setError(`Could not save the limit: ${answer.error}`)
         }
         await reload().catch(() => {})
         return answer
@@ -59,7 +59,7 @@ export function LimitSettings() {
       </Slot>
       {line.failing && read === undefined && (
         <p role="alert" className="text-xs text-danger">
-          The limit could not be read.
+          Could not read the limit.
         </p>
       )}
       {error !== undefined && (
@@ -75,7 +75,7 @@ export function LimitSettings() {
               <AccountStandings accounts={accounts.accounts} now={accounts.now} offset={pointsOf(days)} />
             ) : (
               <p className="text-sm text-muted-foreground">
-                No coding agent accounts here yet.{' '}
+                No coding agent account yet.{' '}
                 <a href={host.settingsHref(ACCOUNTS_SETTINGS)} onClick={inPlace(() => host.openSettings(ACCOUNTS_SETTINGS))} className="focus-ring rounded-sm text-foreground underline decoration-foreground/35 underline-offset-3 hover:decoration-foreground">
                   Add one
                 </a>
@@ -102,7 +102,7 @@ function PaceSlider({ days, saved, disabled, onMove }: { days: number; saved: bo
         </label>
         <span className="block text-sm font-medium first-letter:uppercase">{said}</span>
       </div>
-      <p className="mt-0.5 text-xs text-faint-foreground">An even pace uses a seventh of an account’s week each day. The further behind it automations stay, the more is left for you.</p>
+      <p className="mt-0.5 text-xs text-faint-foreground">An even pace spreads an account’s weekly usage evenly over 7 days. The further behind it you set automations, the more usage is left for you.</p>
       {/* A real `<input type="range">`, so it is draggable and keyboard-operable. A native thumb is held within its
           input's box, so the input reaches half a thumb past the track at each end: the thumb's middle is on the marks. */}
       <div className="relative mt-3 flex h-8 items-center max-md:h-11">
