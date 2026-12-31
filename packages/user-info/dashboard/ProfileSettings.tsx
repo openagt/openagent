@@ -33,23 +33,26 @@ export function ProfileSettings() {
   const name = typedName ?? person.name
   const github = typedGithub ?? person.login ?? ''
 
-  const done = async (outcome: { ok: boolean }) => {
+  // `saved` forgets what the press saved; what is typed in another field stays, to be saved by its own press.
+  const done = async (outcome: { ok: boolean }, saved?: () => void) => {
     if (!outcome.ok) return
-    setName(undefined)
-    setGithub(undefined)
+    saved?.()
     await reload()
     personChanged()
   }
   const save = () =>
-    void savedName.confirm(saving.run(() => saveName(host, name), 'Could not save your name.')).then(done)
+    void savedName.confirm(saving.run(() => saveName(host, name), 'Could not save your name.')).then(outcome => done(outcome, () => setName(undefined)))
   const sync = () => {
     setSynced(undefined)
     void syncing.run(() => copyFromGitHub(host, github), 'Could not read that GitHub profile.').then(async outcome => {
-      await done(outcome)
+      await done(outcome, () => {
+        setName(undefined)
+        setGithub(undefined)
+      })
       if (outcome.ok) setSynced(outcome.value.changed ? `Name and picture copied from @${outcome.value.login}.` : `Already up to date with @${outcome.value.login}.`)
     })
   }
-  const remove = () => void savedPicture.confirm(removing.run(() => removePicture(host), 'Could not remove the picture.')).then(done)
+  const remove = () => void savedPicture.confirm(removing.run(() => removePicture(host), 'Could not remove the picture.')).then(outcome => done(outcome))
   const changedName = name.trim() !== '' && (name.trim() !== person.name || !person.own)
   const nothingToSave = saving.busy || !changedName
 
