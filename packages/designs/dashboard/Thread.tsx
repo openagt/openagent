@@ -3,7 +3,7 @@ import { ArrowUp, Check, Ellipsis, Loader2, Sparkles, X } from 'lucide-react'
 import { Button, ConfirmDialog, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Textarea, Tooltip, TooltipContent, TooltipTrigger, buttonVariants, cn, formatRelative, useAction } from '@openagt/ui/module'
 import { asksOf, owed, type Asked, type Reply, type SeenComment } from '../src/thread.js'
 import { AnswerActions, type AnswerPresses } from './AnswerActions.js'
-import { AGENT_CHIP, CHIP, sendsOnEnter, useGrowing, WriterMark } from './CommentBox.js'
+import { AGENT_CHIP, CHIP, sendsOnEnter, useGrowing, useUnsent, WriterMark } from './CommentBox.js'
 import type { Changed, Sent } from './lib/comments.js'
 import { sessionName } from './lib/list.js'
 import { pictureOf, type People } from './lib/people.js'
@@ -53,6 +53,7 @@ export function Thread({
   onClose,
   presses,
   working,
+  unsent,
 }: {
   comment: SeenComment
   people: People
@@ -63,8 +64,10 @@ export function Thread({
   onReply?: ((text: string) => Promise<Sent>) | undefined
   onClose: () => void
   presses?: ThreadPresses | undefined
+  /** What was typed and not sent ({@link useUnsent}). */
+  unsent?: Map<string, string> | undefined
 }) {
-  const [text, setText] = useState('')
+  const [text, setText] = useUnsent(unsent, comment.id)
   const { busy, error, run } = useAction()
   const field = useGrowing(text)
   const send = () => {
