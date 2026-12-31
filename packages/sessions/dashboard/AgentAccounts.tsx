@@ -1,7 +1,7 @@
 import { Plus, UserRound } from 'lucide-react'
 import { QuotaDot, Segmented, inPlace, quotaLeft } from '@openagt/ui/module'
 import { SetupRow, useBoxMenu } from '@openagt/sessions/parts'
-import { AUTOMATIC_ACCOUNT } from '../src/browser.js'
+import { AUTOMATIC_ACCOUNT } from '../src/run-options.js'
 import { accountUse, longest, runAccounts, takenAccount, timeUntil, type AccountRow, type AccountsView } from './accounts.js'
 
 // The accounts of a coding agent, in the Account row of the menu under the message box and of a

@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Bot, ChevronDown, Gauge, Shrink, Sparkles, UserRound, Users } from 'lucide-react'
-import type { AgentDriverOptions, AgentPicks, ContextPick, ProfileAgentOptions, RunOptions } from '../src/run-options.js'
+import { AUTOMATIC_ACCOUNT, type AgentDriverOptions, type AgentPicks, type ContextPick, type ProfileAgentOptions, type RunOptions } from '../src/run-options.js'
 import type { AgentDefaults } from '../src/in-force.js'
-import { DEFAULT_CONTEXT_CAP, capWords, capsUnder, holdsFullWindow, agentOver, profileAgentOver, inForce, AUTOMATIC_ACCOUNT } from '../src/browser.js'
+import { DEFAULT_CONTEXT_CAP, capWords, capsUnder, holdsFullWindow, agentOver, profileAgentOver, inForce } from '../src/browser.js'
 import type { DriverEffort } from '@openagt/agent-driver/browser'
 import {
   MenuTick,
