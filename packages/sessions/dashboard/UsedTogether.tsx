@@ -136,7 +136,7 @@ export function UsedTogether({
           </>
         )}
       </div>
-      <p className={cn('text-right whitespace-nowrap tabular-nums', large ? 'text-xl font-semibold @max-[24rem]:text-base' : 'self-end text-xs/5 font-medium', shown === 0 ? none.text : 'text-foreground')}>{`${shown}% left`}</p>
+      <p className={cn('text-right whitespace-nowrap tabular-nums', large ? 'text-xl font-semibold @max-[24rem]:text-base' : 'self-end text-xs leading-5 font-medium', shown === 0 ? none.text : 'text-foreground')}>{`${shown}% left`}</p>
       <div className={cn('text-center text-xs leading-3.5 font-medium', large ? 'whitespace-nowrap' : 'col-start-3 row-span-2 row-start-1 pl-3 @max-[44rem]:whitespace-nowrap')}>
         {until === undefined ? (
           <>
