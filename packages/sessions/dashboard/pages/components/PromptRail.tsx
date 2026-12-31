@@ -205,7 +205,10 @@ export function PromptRail({ items, viewport, byHand, readBack }: {
         style={{ height: `min(${dashes}px, max(4rem, calc(100% - 5rem)))`, left, width }}
         // A rail with all its dashes in sight leaves the wheel to the chat, whose edge it lies over.
         onWheel={event => {
-          if (!overflows) viewport.current?.scrollBy({ top: event.deltaY })
+          if (overflows) return
+          // Told of the wheel too: the chat that follows the agent's words lets go of its end.
+          viewport.current?.dispatchEvent(new WheelEvent('wheel', { deltaY: event.deltaY, bubbles: true }))
+          viewport.current?.scrollBy({ top: event.deltaY })
         }}
       >
         <span aria-hidden data-testid="prompt-rail-surface" className={cn(MENU_SURFACE_CLASS, 'pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-140 group-data-open/rail:opacity-100 motion-reduce:transition-none')} />
@@ -244,6 +247,7 @@ export function PromptRail({ items, viewport, byHand, readBack }: {
               event.currentTarget.blur()
             }}
             onKeyDown={onKeyDown}
+            data-own-escape={card ? '' : undefined}
           >
             {items.map((item, index) => {
               const from = shown === null ? null : Math.abs(index - shown)

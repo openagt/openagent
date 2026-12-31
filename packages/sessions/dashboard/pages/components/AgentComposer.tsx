@@ -269,7 +269,8 @@ export function AgentComposer({
   }
 
   // Esc stops the agent, as in Claude Code, also typed in the box, unless it closes something open
-  // first: a menu, a dialog, the box's own suggestions. Read before anything on the page takes the
+  // first: a menu, a dialog, the box's own suggestions; or is pressed in what has an Esc of its own
+  // (`data-own-escape`): the agent's browser, a design's canvas, a card the keyboard opened. Read before anything on the page takes the
   // key, while what it closes still reads open. An Esc straight after the one that closed something
   // is the same press to a person, and a key held down is no press: neither stops the agent.
   const closedAt = useRef(-Infinity)
@@ -277,7 +278,8 @@ export function AgentComposer({
     if (!live) return
     const onKey = (event: KeyboardEvent) => {
       if (!pressed(event, 'stop')) return
-      if (overlayOpen() || document.querySelector('.ProseMirror[aria-expanded="true"]')) return void (closedAt.current = Date.now())
+      const theirs = event.target instanceof Element && event.target.closest('[data-own-escape]') !== null
+      if (theirs || overlayOpen() || document.querySelector('.ProseMirror[aria-expanded="true"]')) return void (closedAt.current = Date.now())
       if (event.repeat || Date.now() - closedAt.current < DOUBLE_PRESS_MS || stopping || down) return
       stopSession()
     }
