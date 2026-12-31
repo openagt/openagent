@@ -75,3 +75,47 @@ test("a session is pinned from the ⋯ of its row, stays pinned over a reload, a
     await pinned.waitFor({ state: 'detached' })
   })
 })
+
+test("a session is renamed while it works, from its row and from its page, and keeps that name once it has ended; the row's menu leaves the keyboard to the dialog it opened (#3444)", needsChrome, async () => {
+  await flow('rename', async page => {
+    const prompt = 'hold the shop shelves'
+    await page.getByLabel('Prompt').waitFor()
+    await start(page, prompt)
+    await runIn(prompt, ['running'])
+    const row = (name: string) => page.locator('[data-rail-part="log"]').getByRole('link', { name: new RegExp(`^${name}`) })
+    const bar = (name: string) => page.locator('main').getByRole('button', { name: `${name}, session actions` })
+    const menuGone = () => page.getByRole('menu').waitFor({ state: 'detached' })
+    // The field has the keyboard, its name selected: what is typed takes its place.
+    const rename = async (name: string): Promise<void> => {
+      await item(page, 'Rename…').click()
+      const field = page.getByRole('dialog', { name: 'Rename session' }).getByLabel('Name')
+      await field.waitFor()
+      await menuGone()
+      await page.waitForTimeout(100)
+      await page.keyboard.type(name)
+      assert.equal(await field.inputValue(), name)
+      await page.keyboard.press('Enter')
+      await field.waitFor({ state: 'detached' })
+    }
+    await row(prompt).click({ button: 'right' })
+    await rename('Shelf order')
+    await row('Shelf order').waitFor()
+    await bar('Shelf order').click()
+    await rename('Shelves by price')
+    await row('Shelves by price').waitFor()
+    await bar('Shelves by price').waitFor()
+    // Its process ends it, and writes the name it had over the record.
+    await page.getByRole('button', { name: 'Stop agent' }).click()
+    await runIn(prompt, ['stopped'])
+    await page.reload()
+    await bar('Shelves by price').waitFor()
+    await row('Shelves by price').click({ button: 'right' })
+    await item(page, 'Delete session…').click()
+    await page.getByRole('alertdialog').waitFor()
+    await menuGone()
+    await page.waitForTimeout(100)
+    assert.equal(await page.evaluate<string | undefined>('document.activeElement?.textContent'), 'Cancel', 'the question has the keyboard')
+    await page.keyboard.press('Enter')
+    await page.getByRole('alertdialog').waitFor({ state: 'detached' })
+  })
+})

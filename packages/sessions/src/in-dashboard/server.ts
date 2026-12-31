@@ -26,7 +26,7 @@ import type { RunOptions } from '../run-options.js'
 import type { CallDetail, LogWindow } from '../log/log-window.js'
 import type { AgentDefaults } from '../in-force.js'
 import { ROOM_AGAIN_PROMPT } from '../browser.js'
-import { deleteSession, messageSession, sendMessageNow, stopSession, stopSessionTask, withdrawMessage, type Done, type SessionMessage } from './acts.js'
+import { deleteSession, messageSession, renameSession, sendMessageNow, stopSession, stopSessionTask, withdrawMessage, type Done, type SessionMessage } from './acts.js'
 import { readDocs, type WorkspaceDoc } from './docs.js'
 import type { AgentDoing } from './log/doing.js'
 import { doingNow, logBatch, logEnd, menuFactsOf, printedBy, textKept, workFolder, type SessionMenuFacts } from './log/reads.js'
@@ -203,6 +203,9 @@ export const stop = act((host: RpcHost, input: { agentId: string }): Promise<Don
 
 /** Stop one task of a session, which goes on without it: `stopTask`. */
 export const stopTask = act((host: RpcHost, input: { agentId: string; task: string }): Promise<Done> => stopSessionTask(sessionsOf(host.plugins), host, input))
+
+/** Give a session the name a person calls it by: `rename`. */
+export const rename = act((host: RpcHost, input: { agentId: string; name: string }): Promise<Done> => renameSession(sessionsOf(host.plugins), host, input))
 
 /** Delete a session that is not working, its record and its checkout with it: `remove`. */
 export const remove = act((host: RpcHost, input: { agentId: string }): Promise<Done> => deleteSession(sessionsOf(host.plugins), host, input.agentId))
