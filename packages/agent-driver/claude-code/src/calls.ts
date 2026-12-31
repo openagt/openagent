@@ -34,5 +34,9 @@ export const CLAUDE_CODE_CALLS: AgentCalls = {
     SendMessage: { verb: 'Messaged', doing: 'Messaging', kind: 'other' },
     ListAgents: { verb: 'Listed the agents', doing: 'Listing the agents', kind: 'other' },
   },
-  families: [{ pattern: 'mcp__(.+?)__(.+)', verb: 'Used $1:', doing: 'Using $1:', target: '$2', kind: 'other' }],
+  families: [
+    // A connector of the person's claude.ai account, which Claude Code names `claude.ai Google Drive`.
+    { pattern: 'mcp__claude_ai_(.+?)__(.+)', verb: 'Used $1:', doing: 'Using $1:', target: '$2', kind: 'other' },
+    { pattern: 'mcp__(.+?)__(.+)', verb: 'Used $1:', doing: 'Using $1:', target: '$2', kind: 'other' },
+  ],
 }

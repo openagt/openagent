@@ -24,6 +24,13 @@ test('a compaction is a step of the agent, said as it begins; one that failed sa
   assert.deepEqual(say({ subtype: 'status', status: null, uuid: 'c8' }), [], 'any other status is none')
 })
 
+test("Claude's API refusing a request again and again is said once, the first quick tries again are not", () => {
+  const p = new StreamJsonParser()
+  const retry = (attempt: number, fields: object = { error_status: 529, error: 'overloaded' }) => p.push(JSON.stringify({ type: 'system', subtype: 'api_retry', attempt, max_retries: 10, retry_delay_ms: 600, session_id: 's', ...fields }))
+  assert.deepEqual([1, 2, 3, 4, 5].flatMap(attempt => retry(attempt)), [{ type: 'notice', message: "Claude's API answered 529 (overloaded): Claude Code asks it again by itself, up to 10 times" }])
+  assert.deepEqual(retry(3, { error_status: null, error: 'unknown' }), [{ type: 'notice', message: "Claude's API gave no answer: Claude Code asks it again by itself, up to 10 times" }])
+})
+
 test('what the agent watches is said by its words for it, the command it watches by whole; a wake-up by its reason, a message by whom it is to', () => {
   const p = new StreamJsonParser()
   const call = (name: string, input: object) => p.push(JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', id: name, name, input }] } })).filter(e => e.type === 'action')

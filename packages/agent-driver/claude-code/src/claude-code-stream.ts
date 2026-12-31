@@ -90,6 +90,17 @@ function callGiven(tool: string, input: Record<string, unknown>): { detail?: str
   return { ...callArgument(toolArgument(input)), ...callSummary(input) }
 }
 
+/** The try again of one request to Claude's API that the chat says: the first two come within two seconds, and most often do. */
+const RETRIES_SAID_AT = 3
+
+/** Why nothing comes for a while: Claude's API refuses the agent's request (it is overloaded), and Claude Code asks it again by itself, each time after a longer wait. */
+function retriesNotice(retry: Record<string, unknown>): string {
+  const status = typeof retry['error_status'] === 'number' ? ` ${retry['error_status']}` : ''
+  const why = typeof retry['error'] === 'string' && retry['error'] !== 'unknown' ? ` (${retry['error'].replace(/_/g, ' ')})` : ''
+  const most = typeof retry['max_retries'] === 'number' ? `, up to ${retry['max_retries']} times` : ''
+  return `${status !== '' ? `Claude's API answered${status}${why}` : `Claude's API gave no answer${why}`}: Claude Code asks it again by itself${most}`
+}
+
 /** The ids of the requests for what the CLI loaded, and for its MCP servers. */
 const LOADED_REQUEST = 'loaded'
 const SERVERS_REQUEST = 'servers'
@@ -530,6 +541,7 @@ export class StreamJsonParser {
     // The calls the agent waits on, for Send now, by their task: one begins in the foreground, and
     // is over when its task is or when it goes on in the background.
     if (type === 'system' && (obj['subtype'] === 'status' || obj['subtype'] === 'compact_boundary')) return this.compaction(obj)
+    if (type === 'system' && obj['subtype'] === 'api_retry') return obj['attempt'] === RETRIES_SAID_AT ? [{ type: 'notice', message: retriesNotice(obj) }] : []
     if (type === 'system' && typeof obj['task_id'] === 'string') this.foregroundTask(obj['subtype'], obj['task_id'], obj)
     // The call a task runs, which may go in the background now or later (Send now).
     if (type === 'system' && obj['subtype'] === 'task_started' && typeof obj['task_id'] === 'string' && typeof obj['tool_use_id'] === 'string') {

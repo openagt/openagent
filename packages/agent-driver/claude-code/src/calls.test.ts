@@ -52,4 +52,5 @@ test('the calls that start a subagent have the task as their detail', () => {
 
 test("an MCP server's tool reads as Claude Code on the web says a connector's: the server, then the tool", () => {
   assert.deepEqual(said('mcp__github__get_me'), { verb: 'Used github:', doing: 'Using github:', target: 'Get me', kind: 'other' })
+  assert.deepEqual(said('mcp__claude_ai_Google_Drive__search_files'), { verb: 'Used Google Drive:', doing: 'Using Google Drive:', target: 'Search files', kind: 'other' })
 })

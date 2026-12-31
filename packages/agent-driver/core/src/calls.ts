@@ -31,7 +31,7 @@ export interface CallWords {
 /**
  * How a family of a tool's names reads, such as the tools of an MCP server (`mcp__github__get_me`):
  * `pattern` is a regular expression's source a label matches whole, and `verb`, `doing` and `target`
- * may name its groups (`$1`). `target` is what the call was done to, said as words: its underscores
+ * may name its groups (`$1`), an underscore in one said as a space. `target` is what the call was done to, said as words: its underscores
  * as spaces, its first letter a capital ("Get me"). A call's `detail`, when it has one, is said
  * instead.
  */
@@ -94,7 +94,7 @@ function familyCall(families: readonly CallFamily[], label: string): SaidCall | 
   for (const family of families) {
     const match = new RegExp(`^(?:${family.pattern})$`).exec(label)
     if (!match) continue
-    const fill = (words: string) => words.replace(/\$(\d)/g, (_, n: string) => match[Number(n)] ?? '')
+    const fill = (words: string) => words.replace(/\$(\d)/g, (_, n: string) => (match[Number(n)] ?? '').replace(/_/g, ' '))
     return { verb: fill(family.verb), doing: fill(family.doing), kind: family.kind, ...(family.target !== undefined ? { target: nameWords(fill(family.target)) } : {}) }
   }
   return undefined
