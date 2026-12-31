@@ -478,12 +478,17 @@ test('a Codex app server that exits before its turn ends fails the turn', async 
 test('a Codex turn that fails keeps its session id on the log: a later resume continues the same thread', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'codex-log-'))
   try {
-    const driver = new CodexDriver({ spawn: fakeAppServer({ turn: REAL_TURN.slice(0, 4), exitEarly: 1 }) })
+    let seen: Seen | undefined
+    const driver = new CodexDriver({ spawn: fakeAppServer({ turn: REAL_TURN.slice(0, 4), exitEarly: 1 }, s => (seen = s)) })
     const session = await driver.start({ cwd: dir, log: { dir, card: { id: 'r1' } } })
     await assert.rejects(session.prompt('build it'), /exited \(1\)/)
     await session.log!.settled()
     assert.equal(session.log!.card.caller?.['sessionId'], 'thread-1')
     assert.equal(session.log!.card.model, 'gpt-5.6-terra')
+    // The session's own next message goes on with it too.
+    await assert.rejects(session.prompt('go on', { resume: true }), /exited \(1\)/)
+    await session.log!.settled()
+    assert.equal((requests(seen!)[2]!.params as { threadId?: unknown }).threadId, 'thread-1')
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

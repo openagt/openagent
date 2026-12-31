@@ -6,8 +6,8 @@ import { mkdtemp, readFile, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { FakeDriver } from './fake.js'
-import { appendInbox, steeredMessage, takeInbox } from './inbox.js'
-import type { Question, DriverEvent } from './agent.js'
+import { appendInbox, finishTurn, steeredMessage, takeInbox } from './inbox.js'
+import type { Question, DriverEvent, DriverSession } from './agent.js'
 
 // The transport and the log, through the fake driver: what reaches a running agent, what the
 // driver reports when a turn ends on a question, and the two files the session keeps.
@@ -90,6 +90,24 @@ test('what waits when a turn ends goes in the order it came, one prompt at a tim
     const turn = await session.prompt('go', { inbox })
     assert.deepEqual(session.prompts, ['go', 'B', 'D', 'E'])
     assert.equal(turn.text, 'did E')
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('what waits behind a message whose turn fails waits on, before what comes since: none is lost', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'inbox-'))
+  try {
+    const inbox = join(dir, 'inbox.jsonl')
+    for (const text of ['one', 'two', 'three']) await appendInbox(inbox, { kind: 'message', text })
+    const session = {
+      prompt: async () => {
+        await appendInbox(inbox, { kind: 'message', text: 'four' })
+        throw new Error('API Error: 529')
+      },
+    } as unknown as DriverSession
+    await assert.rejects(finishTurn(session, { text: 'done' }, { inbox }, () => {}), /529/)
+    assert.deepEqual((await takeInbox(inbox)).map(line => line.kind === 'message' && line.text), ['two', 'three', 'four'])
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

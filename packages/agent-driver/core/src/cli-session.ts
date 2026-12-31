@@ -1,7 +1,7 @@
 import { killTree, registerChild, unregisterChild } from './child-registry.js'
 import { randomUUID } from 'node:crypto'
 import { cutOutput, promptSent, startEvent, type PromptExtras } from './session-support.js'
-import { appendInbox, attachmentsOf, takeInbox } from './inbox.js'
+import { appendInbox, attachmentsOf, putBack, takeInbox } from './inbox.js'
 import { FOR_RESTART, type DriverEvent, type DriverTurn, type InboxLine, type PromptLine, type Sender } from './agent.js'
 import type { PartLength } from './told-part.js'
 
@@ -350,7 +350,9 @@ export function runCliSession(opts: RunCliSessionOptions): Promise<DriverTurn> {
         const { signalCode: signal } = child as { signalCode?: NodeJS.Signals | null }
         const detail = failure || cutOutput(Buffer.concat(stderrChunks).toString('utf8').trim()) || (signal ? endedBySignal(signal) : code === 0 ? 'the turn did not finish' : turn.text.trim() || `exit code ${code ?? 'null'}`)
         opts.emit({ type: 'error', message: detail })
-        finish(() => rejectPromise(new AgentExitError(agent, code, detail)))
+        // What it took from the inbox and its agent never read goes with the next turn.
+        const kept = opts.inbox !== undefined ? putBack(opts.inbox, held).catch(() => {}) : Promise.resolve()
+        void kept.then(() => finish(() => rejectPromise(new AgentExitError(agent, code, detail))))
         return
       }
       opts.emit({

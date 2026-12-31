@@ -23,6 +23,10 @@ test('what the agent’s program loaded, said late, leaves the question open (#2
   assert.equal(pendingChoices([ASK, { kind: 'driver', event: { type: 'loaded', given: [{ label: 'Files', items: [{ name: 'AGENTS.md' }] }] } }, { kind: 'end', ok: false, waiting: true }]).length, 1)
 })
 
+test('a message queued behind the question, taken back, leaves the question open', () => {
+  assert.equal(pendingChoices([ASK, { kind: 'end', ok: false, waiting: true }, { kind: 'driver', event: { type: 'unqueued', id: 'q1' } }]).length, 1)
+})
+
 test('a run that ends for good takes its question with it: nobody would read the pick (#1359)', () => {
   assert.deepEqual(pendingChoices([ASK, { kind: 'end', ok: false, stopped: true }]), [])
   assert.deepEqual(pendingChoices([ASK, { kind: 'end', ok: true }]), [])

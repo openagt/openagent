@@ -182,7 +182,12 @@ export class ClaudeCodeSession implements DriverSession {
   }
 
   async prompt(text: string, opts: DriverPromptOptions = {}): Promise<DriverTurn> {
-    const emit = withEffort(makeEmit(this.startOpts.onEvent, 'claude-code'), await this.effortInForce(opts.effort))
+    const told = makeEmit(event => {
+      // Known as the turn starts: one that fails has a conversation to go on with too.
+      if (event.type === 'session') this.lastSessionId = event.sessionId
+      this.startOpts.onEvent?.(event)
+    }, 'claude-code')
+    const emit = withEffort(told, await this.effortInForce(opts.effort))
     const env = this.config.env ?? process.env
     const accounts = this.config.accounts
     const turn = accounts

@@ -1,4 +1,4 @@
-import { appendFile, mkdir, rm, stat } from 'node:fs/promises'
+import { appendFile, mkdir, readFile, rm, stat } from 'node:fs/promises'
 import { worktreePath } from '../folder/own-folder.js'
 import { sessionFolder } from '../folder/session-folders.js'
 import { dropScratch } from '../folder/scratch.js'
@@ -196,14 +196,15 @@ export function localHost(deps: LocalHostDeps) {
 
   /**
    * The run's card once it names the run's process, or says it ended. A run just started has
-   * neither yet: a Stop then waits for it, as long as a run may take to start, rather than being
-   * lost while the run goes on.
+   * neither yet, and one a message was just sent to says its last end still ({@link goesOn}): a Stop
+   * then waits for it, as long as a run may take to start, rather than being lost while the run goes on.
    */
   const cardOnceUp = async (dir: string, id: string): Promise<RunCard | undefined> => {
     const deadline = Date.now() + startingMs
     for (;;) {
       const card = await cardOf(dir, id)
-      if ((card && (card.status !== 'running' || processOf(card).pid !== undefined)) || Date.now() >= deadline) return card
+      const up = card && (card.status === 'running' ? processOf(card).pid !== undefined : !(await goesOn(dir, id, card, isAlive)))
+      if (up || Date.now() >= deadline) return card
       await new Promise(resolve => setTimeout(resolve, 250))
     }
   }
@@ -277,6 +278,8 @@ export function localHost(deps: LocalHostDeps) {
         const elsewhere = startedElsewhere(processOf(await cardOf(dir, run.id)).host, here)
         if (elsewhere !== undefined) throw new Error(elsewhere)
         const said = await intoInbox(dir, run.id, [line], here, isAlive)
+        // One taken back while no process works is queued no more: its log says so, as the run's process would.
+        if (said !== 'taken' && line.kind === 'cancel') await noteLine(dir, run.id, { kind: 'unqueued', id: line.id }, logs)
         // No process of the run works: the line waits, and a resume sends it.
         await waitFor(dir, run.id, said === 'taken' ? [] : said === 'idle' ? [line] : said.left, deps.spawnResume)
       }),
@@ -400,11 +403,30 @@ export function localHost(deps: LocalHostDeps) {
  * its record too, once it ended, when no process of it will. Never throws: the deed is done.
  */
 async function noteOn(dir: string, id: string, act: Act, logs: RecordDeps): Promise<void> {
-  const line = { kind: 'act', ...act, at: new Date().toISOString() }
+  await noteLine(dir, id, { kind: 'act', ...act }, logs)
+}
+
+async function noteLine(dir: string, id: string, said: { kind: string; [field: string]: unknown }, logs: RecordDeps): Promise<void> {
+  const line = { ...said, at: new Date().toISOString() }
   const folder = await ownFolder(dir, id).catch(() => undefined)
   if (folder !== undefined) await appendFile(join(liveDir(folder.path), logDiaryFile(id)), JSON.stringify(line) + '\n').catch(() => {})
   const live = folder !== undefined ? await liveCard(folder.path, id) : undefined
   if (live?.status !== 'running') await appendDiary(dir, id, [line], logs).catch(() => false)
+}
+
+/** Whether an ended run is about to work again, its card not saying so yet: another process than the one that ended it has it, or a line waits for one. */
+async function goesOn(dir: string, id: string, card: RunCard, isAlive: (pid: number) => boolean): Promise<boolean> {
+  const holder = await lockHolder(dir, id, isAlive)
+  if (holder !== undefined && holder !== processOf(card).pid) return true
+  const waiting = await readFile(waitingPath(dir, id), 'utf8').catch(() => '')
+  try {
+    const lines = waiting.split('\n').filter(line => line !== '').map(line => JSON.parse(line) as InboxLine)
+    // One queued for later waits for the question's answer, not for a process.
+    return promptLines(lines).some(line => !(card.status === 'waiting' && line.kind === 'message' && line.later))
+  } catch {
+    // A line half written: it is on its way.
+    return true
+  }
 }
 
 /** Whether the run's live card says it is working, on `here`, under a process that is alive. */
