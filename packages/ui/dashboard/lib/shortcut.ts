@@ -51,8 +51,8 @@ export const SHORTCUTS = {
 
 export type ShortcutId = keyof typeof SHORTCUTS
 
-/** What a key handler is given, the DOM's event or React's. `code`: which key of the keyboard it is, whatever it types (`KeyK`). */
-type KeyPress = Pick<KeyboardEvent, 'key' | 'metaKey' | 'ctrlKey' | 'shiftKey' | 'altKey' | 'target'> & { code?: string } & ({ isComposing: boolean } | { nativeEvent: { isComposing: boolean } })
+/** What a key handler is given, the DOM's event or React's. */
+type KeyPress = Pick<KeyboardEvent, 'key' | 'metaKey' | 'ctrlKey' | 'shiftKey' | 'altKey' | 'target'> & ({ isComposing: boolean } | { nativeEvent: { isComposing: boolean } })
 
 /** Whether the target is a field that takes typed text. */
 export function typedInto(target: EventTarget | null): boolean {
@@ -65,7 +65,8 @@ export function typedInto(target: EventTarget | null): boolean {
  * also printed on it. A keyboard that types Latin letters is taken at its word, wherever it has them (AZERTY, Dvorak).
  */
 function keyOf(event: KeyPress): string {
-  const letter = /^Key([A-Z])$/.exec(event.code ?? '')?.[1]
+  // Which key of the keyboard it is, whatever it types: `KeyK`.
+  const letter = 'code' in event ? /^Key([A-Z])$/.exec(String(event.code))?.[1] : undefined
   if (letter === undefined || event.altKey || !/^[\p{L}\p{M}]$/u.test(event.key) || /^\p{Script=Latin}$/u.test(event.key)) return event.key
   return event.shiftKey ? letter : letter.toLowerCase()
 }
