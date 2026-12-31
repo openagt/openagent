@@ -47,6 +47,14 @@ test('a setting kept per project needs its project', async () => {
   await assert.rejects(settings.set(pace, 3), /scheduled-agents.pace is kept per project/)
 })
 
+test('nothing is saved over a file a person left torn, as the settings it holds would be lost: the save says why', async () => {
+  const { store, settings } = fresh()
+  const torn = '{\n  "projects.editor": "zed",,\n}\n'
+  await store.save(COMPUTER, { [SETTINGS_FILE]: torn })
+  await assert.rejects(settings.set(editor, 'vim'), /^Error: Not saved: the computer's settings\.json was edited and is not valid JSON/)
+  assert.equal(store.files(COMPUTER)[SETTINGS_FILE], torn)
+})
+
 test('a value that is not valid reads as the default, and a broken file as no setting set', async () => {
   const { settings } = fresh()
   const store = memoryStore()

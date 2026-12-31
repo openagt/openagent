@@ -2,7 +2,7 @@ import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { EventEmitter } from 'node:events'
 import { test } from 'node:test'
-import { launch, LAUNCHER_BRANCHES_ENV, LAUNCHER_ENV, RESTART_CODE } from './launcher.js'
+import { launch, LAUNCHER_BRANCHES_ENV, LAUNCHER_ENV, RESTART_CODE, RESTARTED_ENV } from './launcher.js'
 
 // The launcher (#2452): the dashboard runs as its child, from the folder the checkout points at,
 // started again when it ends to be, into whatever the checkout points at then.
@@ -34,6 +34,7 @@ test('the launcher starts the dashboard from the folder the checkout points at, 
   )
   assert.ok(started.every(one => one.env[LAUNCHER_ENV] === '/home/me/openagent'), 'the dashboard knows its launcher, and starts none of its own')
   assert.ok(started.every(one => one.env[LAUNCHER_BRANCHES_ENV] === '1'), 'and that it runs the build of a branch the owner picked (#2855)')
+  assert.deepEqual(started.map(one => one.env[RESTARTED_ENV]), [undefined, '1'], 'and whether somebody just typed `openagent`, or an update started it again')
 })
 
 test('a dashboard that fails to start is not started again: its code is the command’s', async () => {

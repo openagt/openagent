@@ -2,7 +2,10 @@ import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { createServer, type AddressInfo } from 'node:net'
-import { freed, inCheckout } from './install.js'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { freed, inCheckout, lastingNode } from './install.js'
 
 /** A server holding a port of this computer's own, until it is closed. */
 async function holding(): Promise<{ port: number; close: () => void }> {
@@ -23,6 +26,20 @@ test('freed waits for a dashboard that is closing, and gives up on one that stay
     assert.equal(await freed(staying.port, 0), false)
   } finally {
     staying.close()
+  }
+})
+
+test("Homebrew's node is started by the path its upgrades keep, and any other node by its own", async () => {
+  const prefix = await mkdtemp(join(tmpdir(), 'oa-brew-'))
+  try {
+    const versioned = join(prefix, 'Cellar', 'node@22', '22.20.0_1', 'bin', 'node')
+    assert.equal(lastingNode(versioned), versioned, 'nothing there: the path it has')
+    await mkdir(join(prefix, 'opt', 'node@22', 'bin'), { recursive: true })
+    await writeFile(join(prefix, 'opt', 'node@22', 'bin', 'node'), '')
+    assert.equal(lastingNode(versioned), join(prefix, 'opt', 'node@22', 'bin', 'node'))
+    assert.equal(lastingNode(), process.execPath)
+  } finally {
+    await rm(prefix, { recursive: true, force: true })
   }
 })
 

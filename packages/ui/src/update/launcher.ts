@@ -22,6 +22,9 @@ export const LAUNCHER_ENV = 'OPENAGENT_LAUNCHER'
  */
 export const LAUNCHER_BRANCHES_ENV = 'OPENAGENT_LAUNCHER_BRANCHES'
 
+/** Set by the launcher in the environment of a dashboard it starts again: an update started it, nobody typed `openagent` just now. */
+export const RESTARTED_ENV = 'OPENAGENT_RESTARTED'
+
 /** The code the dashboard ends with to be started again (EX_TEMPFAIL). */
 export const RESTART_CODE = 75
 
@@ -47,9 +50,9 @@ export async function launch(opts: LaunchOptions): Promise<number> {
   process.on('SIGINT', waitForIt)
   process.on('SIGTERM', handOn)
   try {
-    for (;;) {
+    for (let again = false; ; again = true) {
       const folder = await opts.folder(opts.home)
-      const started = spawn(process.execPath, [join(folder, script), ...opts.argv], { stdio: 'inherit', env: { ...process.env, [LAUNCHER_ENV]: opts.home, [LAUNCHER_BRANCHES_ENV]: '1' } })
+      const started = spawn(process.execPath, [join(folder, script), ...opts.argv], { stdio: 'inherit', env: { ...process.env, [LAUNCHER_ENV]: opts.home, [LAUNCHER_BRANCHES_ENV]: '1', ...(again ? { [RESTARTED_ENV]: '1' } : {}) } })
       child = started
       const code = await new Promise<number>(resolve => {
         started.once('error', () => resolve(1))

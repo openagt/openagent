@@ -9,10 +9,13 @@ import { heard } from './rpc.js'
 // read again together, so none says "open" of a request another already says is merged. While it tells, those
 // reads poll only as a safety, slowly: a told change is never waited for. One stream for the
 // whole page, open while a read listens and the tab is shown; `EventSource` opens it again by
-// itself when it drops, and every listener reads again then, for what changed meanwhile.
+// itself when it drops (this file, when a gateway answered in OpenAgent's place), and every listener reads again then, for what changed meanwhile.
 
 /** How often a read of the runs polls while the daemon tells it of every change. */
 export const TOLD_EVERY_MS = 15_000
+
+/** How soon a stream the browser gave up on is opened again. */
+const OPEN_AGAIN_MS = 3_000
 
 /** Told a project whose runs changed, or every project (`undefined`) when the stream opened again, and each time a number of its own. */
 type Listener = (projectId: string | undefined, turn: number) => void
@@ -58,7 +61,13 @@ function connect(): void {
     if (opened) tellAll()
     opened = true
   }
-  source.onerror = () => setOpen(false)
+  source.onerror = () => {
+    setOpen(false)
+    // Closed for good (2, `EventSource.CLOSED`): something else answered, such as a gateway's 502 while OpenAgent restarts. Opened again here.
+    if (source.readyState !== 2 || stream !== source) return
+    stream = undefined
+    setTimeout(connect, OPEN_AGAIN_MS)
+  }
   source.onmessage = message => {
     heard()
     try {

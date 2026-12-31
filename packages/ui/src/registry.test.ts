@@ -26,7 +26,7 @@ import {
  */
 function memFs(
   seed: Record<string, string> = {},
-  options: { failWritesTo?: string; slow?: boolean } = {},
+  options: { failWritesTo?: string; slow?: boolean; links?: Record<string, string> } = {},
 ): RegistryFs & { files: Map<string, string>; dirs: string[]; written: string[]; modes: Map<string, number> } {
   const files = new Map<string, string>(Object.entries(seed))
   const dirs: string[] = []
@@ -71,6 +71,9 @@ function memFs(
     async chmod(path, mode) {
       if (!files.has(path)) throw new Error(`ENOENT: ${path}`)
       modes.set(path, mode)
+    },
+    async realpath(path) {
+      return options.links?.[path] ?? path
     },
   }
 }
@@ -287,6 +290,13 @@ test('the registry file is never written in place, only renamed over (#991)', as
   assert.ok(fs.written.every(path => path.startsWith(`${FILE}.`) && path.endsWith('.tmp')))
   assert.deepEqual(await readRegistry(ENV, fs), { preferences: { showThinking: true } })
   assert.equal([...fs.files.keys()].length, 1, 'the temp file is renamed away, not left beside the real one')
+})
+
+test('a registry file kept elsewhere, and linked to from its place, is written there: the link stays', async () => {
+  const kept = '/home/u/dotfiles/openagent.json'
+  const fs = memFs({}, { links: { [FILE]: kept } })
+  await writePreferences({ showThinking: true }, ENV, fs)
+  assert.deepEqual([...fs.files.keys()], [kept])
 })
 
 test('a write that dies partway leaves the previous registry intact (#991)', async () => {
