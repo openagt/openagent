@@ -51,13 +51,17 @@ export const FRESH_START_FETCH_MS = 5_000
  * the project's HEAD: that is whatever the user has checked out, unpushed work included, and a
  * branch started there publishes that work when the agent's branch is pushed. The fetch is waited
  * for {@link FRESH_START_FETCH_MS} at most, and one that fails (offline) or runs longer leaves the
- * copy this clone already has; a fetch still running finishes on its own. A repository with no
+ * copy this clone already has; a fetch still running finishes on its own. One that fails because
+ * origin's default branch has another name now asks origin for it. A repository with no
  * remote has no such branch: undefined, and git starts from HEAD, the only commit there is.
  */
 async function freshStart(repo: string, git: GitRunner): Promise<string | undefined> {
   const start = await originDefaultBranch(repo, git)
   if (!start) return undefined
-  const fetched = git(['fetch', '--quiet', '--no-write-fetch-head', 'origin', start.slice('origin/'.length)], repo).catch(() => {})
+  const fetched = git(['fetch', '--quiet', '--no-write-fetch-head', 'origin', start.slice('origin/'.length)], repo)
+    // Offline this fails as well, and the clone's copy stands.
+    .catch(() => git(['fetch', '--quiet', '--no-write-fetch-head', 'origin'], repo).then(() => git(['remote', 'set-head', 'origin', '--auto'], repo)))
+    .catch(() => {})
   let timer: ReturnType<typeof setTimeout> | undefined
   const capped = new Promise<void>(resolve => {
     timer = setTimeout(resolve, FRESH_START_FETCH_MS)
@@ -65,7 +69,7 @@ async function freshStart(repo: string, git: GitRunner): Promise<string | undefi
   })
   await Promise.race([fetched, capped])
   clearTimeout(timer)
-  return start
+  return originDefaultBranch(repo, git)
 }
 
 /**
@@ -137,6 +141,8 @@ export async function attachWorktree(
   if (!isSafeAgentId(opts.agentId)) throw new Error(`unsafe agent id: ${opts.agentId}`)
   const path = worktreePath(repo, opts.agentId)
   const has = (ref: string) => git(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], repo).then(out => out.trim() !== '', () => false)
+  // A checkout deleted by hand is still registered, and git makes no other in its place: that one alone is forgotten.
+  if (!(await stat(path).then(() => true, () => false))) await git(['worktree', 'remove', '--force', path], repo).catch(() => {})
   if (await has(`refs/heads/${opts.branch}`)) {
     await git(['worktree', 'add', path, opts.branch], repo)
     await leaveOut(path, opts.without, git)

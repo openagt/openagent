@@ -23,7 +23,7 @@ const BUDGETS: { args: string[]; ms: number }[] = [
   { args: ['commit', '-m', 'msg', '--', 'path'], ms: GIT_WRITE_TIMEOUT_MS },
   { args: ['init'], ms: GIT_WRITE_TIMEOUT_MS },
   { args: ['checkout', 'branch', '--', 'TODO.md'], ms: GIT_WRITE_TIMEOUT_MS },
-  { args: ['worktree', 'remove', '--force', '/wt'], ms: GIT_WRITE_TIMEOUT_MS },
+  { args: ['worktree', 'remove', '--force', '/wt'], ms: GIT_SLOW_TIMEOUT_MS },
   { args: ['worktree', 'prune'], ms: GIT_WRITE_TIMEOUT_MS },
   // Reads, which must stay short so a hung one does not hold the daemon for minutes.
   { args: ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], ms: GIT_READ_TIMEOUT_MS },
@@ -172,6 +172,23 @@ test("a push failure shows git's reason, not the command echoed back", () => {
   const err = new Error("Command failed: git push origin b\nfatal: 'origin' does not appear to be a git repository\n")
   assert.equal(gitReason(err), "fatal: 'origin' does not appear to be a git repository")
   assert.equal(gitReason(new Error('something odd')), 'something odd')
+})
+
+test('a refusal that names files under it is said with them, the first five', () => {
+  const refused = (files: string[]) => gitReason(new Error(`Command failed: git merge x\nerror: Your local changes to the following files would be overwritten by merge:\n${files.map(file => `\t${file}\n`).join('')}Please commit your changes or stash them before you merge.\nAborting\n`))
+  assert.equal(refused(['a.txt', 'b c.txt']), 'error: Your local changes to the following files would be overwritten by merge: a.txt, b c.txt')
+  assert.equal(refused(['1', '2', '3', '4', '5', '6', '7']), 'error: Your local changes to the following files would be overwritten by merge: 1, 2, 3, 4, 5 and 2 more')
+})
+
+test("git says its words in English, whatever the computer's language: they are read for why it refused", async () => {
+  const before = process.env['LANGUAGE']
+  process.env['LANGUAGE'] = 'de'
+  try {
+    assert.equal(await nodeGitRunner()(['-c', 'alias.language=!echo "$LANGUAGE"', 'language'], tmpdir()), 'C\n')
+  } finally {
+    if (before === undefined) delete process.env['LANGUAGE']
+    else process.env['LANGUAGE'] = before
+  }
 })
 
 test('a file in a commit is read as its bytes, not as text', async () => {

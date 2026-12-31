@@ -190,8 +190,8 @@ export async function foundCopies(home: string, id: string, have: readonly Sessi
 
 /**
  * A run in a project is over: the copies it never touched go, every one its folder holds, the
- * ones added while it went on too, and its session folder with them once it is empty. A copy is untouched when its tree is clean and no branch of it holds a commit
- * beyond the one it was made at, which the copy itself names. One with work stays, pushed or not:
+ * ones added while it went on too, and its session folder with them once it is empty. A copy is untouched when its tree is clean and neither a branch of it, its
+ * HEAD (on no branch, perhaps) nor its stash holds a commit beyond the one it was made at, which the copy itself names. One with work stays, pushed or not:
  * a resumed run goes on in it, and its branch is where the session's work bar reads it. A copy that
  * went is made again by a resume ({@link openSessionFolder}). A copy that does not say where it
  * started stays. Answers the names that went.
@@ -205,7 +205,7 @@ export async function dropUntouchedCopies(home: string, id: string, git: GitRunn
     const start = await copyStart(copy, git)
     const untouched =
       start !== undefined &&
-      (await Promise.all([git(['status', '--porcelain'], copy), git(['rev-list', '--max-count=1', '--branches', '--not', start], copy)]).then(([dirty, own]) => dirty.trim() === '' && own.trim() === '', () => false))
+      (await Promise.all([git(['status', '--porcelain'], copy), git(['rev-list', '--max-count=1', '--exclude=refs/remotes/*', '--exclude=refs/tags/*', '--all', '--not', start], copy)]).then(([dirty, own]) => dirty.trim() === '' && own.trim() === '', () => false))
     if (!untouched) continue
     await rm(copy, { recursive: true, force: true })
     gone.push(name)

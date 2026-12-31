@@ -127,6 +127,54 @@ test('the update brings the folder up, the files with it, and it is behind no mo
   }
 })
 
+test("the update git refuses for a change of the person's says so in git's words, with the file, and no command", async () => {
+  const { folder, merge, cleanup } = await project()
+  try {
+    await writeFile(join(folder, 'merged-1.md'), 'mine\n')
+    await git(['add', 'merged-1.md'], folder)
+    await merge(1)
+    await readFolderBehind(folder, { origin: git })
+    assert.deepEqual(await updateFolder(folder), { ok: false, error: 'error: Your local changes to the following files would be overwritten by merge: merged-1.md' })
+  } finally {
+    await cleanup()
+  }
+})
+
+test('a folder whose submodule an update moved goes on being updated: that is no change of the person', async () => {
+  const { folder, cleanup } = await project()
+  try {
+    // `lib`, a repository of its own that the project keeps at a commit.
+    const lib = join(folder, 'lib')
+    await git(['init', '--quiet', lib], folder)
+    const inLib = (...args: string[]) => git(['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], lib)
+    await inLib('commit', '--quiet', '--allow-empty', '-m', 'one')
+    await git(['add', 'lib'], folder)
+    await git(['commit', '--quiet', '-m', 'lib'], folder)
+    await git(['push', '--quiet', 'origin', 'HEAD:main'], folder)
+    // The project moves it on, from elsewhere.
+    const elsewhere = await clone((await git(['remote', 'get-url', 'origin'], folder)).trim(), 'folder-behind-elsewhere-')
+    const two = (await inLib('commit-tree', 'HEAD^{tree}', '-p', 'HEAD', '-m', 'two')).trim()
+    await git(['update-index', '--cacheinfo', `160000,${two},lib`], elsewhere)
+    await git(['commit', '--quiet', '-m', 'lib moved'], elsewhere)
+    await git(['push', '--quiet', 'origin', 'HEAD:main'], elsewhere)
+    const update = async () => {
+      await git(['fetch', '--quiet', 'origin'], folder)
+      return syncProjectFolder(folder)
+    }
+    assert.equal(await update(), undefined)
+    assert.equal((await git(['status', '--porcelain'], folder)).trim(), 'M lib', 'its files are where they were')
+    await writeFile(join(elsewhere, 'next.md'), 'next\n')
+    await git(['add', 'next.md'], elsewhere)
+    await git(['commit', '--quiet', '-m', 'next'], elsewhere)
+    await git(['push', '--quiet', 'origin', 'HEAD:main'], elsewhere)
+    assert.equal(await update(), undefined)
+    assert.equal(await readFile(join(folder, 'next.md'), 'utf8'), 'next\n')
+    await rm(join(elsewhere, '..'), RETRIED_RM)
+  } finally {
+    await cleanup()
+  }
+})
+
 test('a folder on another branch is not behind, and is not updated', async () => {
   const { folder, merge, cleanup } = await project()
   try {

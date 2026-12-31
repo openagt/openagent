@@ -83,8 +83,8 @@ export function gitTimeoutMs(args: string[]): number {
   const op = words[0] ?? ''
   if (GIT_SLOW_OPS.has(op)) return GIT_SLOW_TIMEOUT_MS
   if (op === 'worktree') {
-    // Only `add` writes a checkout; `list` is a read, and remove/prune are ordinary mutations.
-    if (words[1] === 'add') return GIT_SLOW_TIMEOUT_MS
+    // `add` writes a checkout and `remove` deletes one, its installed packages too: stopped part way, it leaves a folder git no longer knows. `list` is a read.
+    if (words[1] === 'add' || words[1] === 'remove') return GIT_SLOW_TIMEOUT_MS
     return words[1] === 'list' ? GIT_READ_TIMEOUT_MS : GIT_WRITE_TIMEOUT_MS
   }
   if (op === 'branch') {
@@ -145,8 +145,8 @@ export function nodeGitRunner(env?: Record<string, string>): GitRunner {
 
 let plainGit: GitRunner | undefined
 
-/** What a git call of OpenAgent's runs with: no lock it can do without, so none is in the way of a git command of the agent's or the person's. */
-const NO_OPTIONAL_LOCKS = { GIT_OPTIONAL_LOCKS: '0' } as const
+/** What a git call of OpenAgent's runs with: no lock it can do without, so none is in the way of a git command of the agent's or the person's; and its words in English, the ones read here (`fatal:`), whatever language the computer is in. */
+const GIT_ENV = { GIT_OPTIONAL_LOCKS: '0', LANGUAGE: 'C' } as const
 
 /**
  * The settings a person can change in their own git that would change what OpenAgent reads, back at
@@ -162,7 +162,7 @@ function gitWith(env: Record<string, string> | undefined): GitRunner {
   return async (args, cwd) => {
     const timeoutMs = gitTimeoutMs(args)
     return new Promise<string>((resolvePromise, rejectPromise) => {
-      execFile('git', [...SAME_FOR_ALL, ...args], { cwd, timeout: timeoutMs, maxBuffer: 16 * 1024 * 1024, env: { ...process.env, ...NO_OPTIONAL_LOCKS, ...env } }, (err, stdout) => {
+      execFile('git', [...SAME_FOR_ALL, ...args], { cwd, timeout: timeoutMs, maxBuffer: 16 * 1024 * 1024, env: { ...process.env, ...GIT_ENV, ...env } }, (err, stdout) => {
         if (!err) return resolvePromise(String(stdout))
         // execFile kills on both timeout and a maxBuffer overrun; only the latter carries ENOBUFS.
         const killed = (err as { killed?: boolean }).killed === true
@@ -249,9 +249,16 @@ export function errorMessage(err: unknown): string {
 
 /**
  * The line of a failed git invocation worth showing: git's own `fatal:` / `error:` / `remote:`
- * line when there is one, else the first line, else a placeholder.
+ * line when there is one, else the first line, else a placeholder. One that ends in a colon ("… would
+ * be overwritten by merge:") goes on with the files git names under it, each on an indented line: the first five.
  */
 export function gitReason(err: unknown): string {
-  const lines = errorMessage(err).split('\n').map(line => line.trim()).filter(Boolean)
-  return lines.find(line => /^(fatal|error|remote):/i.test(line)) ?? lines[0] ?? 'git failed'
+  const lines = errorMessage(err).split('\n').filter(line => line.trim())
+  const at = Math.max(0, lines.findIndex(line => /^\s*(fatal|error|remote):/i.test(line)))
+  const reason = lines[at]?.trim() ?? 'git failed'
+  if (!reason.endsWith(':')) return reason
+  const rest = lines.slice(at + 1)
+  const end = rest.findIndex(line => !line.startsWith('\t'))
+  const files = rest.slice(0, end === -1 ? undefined : end).map(line => line.trim())
+  return `${reason} ${files.slice(0, 5).join(', ')}${files.length > 5 ? ` and ${files.length - 5} more` : ''}`.trim()
 }

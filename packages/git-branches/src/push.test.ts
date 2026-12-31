@@ -133,6 +133,8 @@ test("an agent's push merges origin's latest default branch in first, so its pul
   try {
     const { path } = await createCheckout(repo, { agentId: 'm1' })
     await commitWork(path)
+    // Also for a person whose git merges only what is straight ahead.
+    await git(['config', 'merge.ff', 'only'], repo)
     // Main moves while the agent works, in another file.
     const moveMain = async (file: string, text: string) => {
       await writeFile(join(repo, file), text)
