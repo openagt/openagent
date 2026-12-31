@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-libra
 import { forgetRemembered } from '@openagt/ui/module'
 import { openMenu, renderWithHost } from '@openagt/ui/module/testing'
 import { DesignCanvas, type HandWritten } from './DesignCanvas.js'
+import { DELETE_KEY, withMod } from './lib/keys.js'
 import { forgetFontSheets } from './lib/fonts.js'
 import { designsHost } from './test-host.js'
 import type { Comment } from '../src/thread.js'
@@ -1081,7 +1082,7 @@ describe('one board alone, and the keys', () => {
       fireEvent.contextMenu(document.querySelector('[data-board-cover="a.html"]')!)
       return (await screen.findAllByRole('menuitem')).map(item => item.textContent)
     }
-    expect((await menu()).slice(-4)).toEqual(['Copy as HTML', 'RenameF2', 'Duplicate⌘D', 'Delete⌫'])
+    expect((await menu()).slice(-4)).toEqual(['Copy as HTML', 'RenameF2', `Duplicate${withMod('D')}`, `Delete${DELETE_KEY}`])
     fireEvent.click(screen.getByRole('menuitem', { name: 'Copy as HTML' }))
     await waitFor(() => expect(writeText).toHaveBeenCalledWith('<p>a.html</p>'))
     expect(await screen.findByText('Copied as HTML.')).toBeTruthy()
@@ -1118,7 +1119,7 @@ describe('one board alone, and the keys', () => {
     fireEvent.click(screen.getByRole('button', { name: /^A · Side/ }))
     fireEvent.keyDown(window, { key: 'Backspace' })
     await waitFor(() => expect(onBoards.remove).toHaveBeenLastCalledWith('a.html'))
-    expect(await screen.findByText('Deleted A · Side. ⌘Z puts it back.')).toBeTruthy()
+    expect(await screen.findByText(`Deleted A · Side. ${withMod('Z')} puts it back.`)).toBeTruthy()
     fireEvent.keyDown(window, { key: 'z', metaKey: true })
     await waitFor(() => expect(onBoards.restore).toHaveBeenLastCalledWith('a.html'))
     // One the design refuses is said.
