@@ -38,7 +38,7 @@ function Bars({ members }: { members: readonly Member[] }) {
                   <span className="min-w-0 truncate font-medium">{member.name ?? member.login}</span>
                   {member.you && <span className="shrink-0 text-xs text-faint-foreground">you</span>}
                 </p>
-                {member.cost > 0 && <div data-bar aria-hidden className="mt-1.5 h-2.5 min-w-0.5 rounded-r-sm bg-muted-foreground" style={{ width: `${(100 * member.cost) / most}%` }} />}
+                {member.cost > 0 && <div data-bar aria-hidden className="mt-1.5 h-2.5 min-w-0.5 rounded-[2px] bg-muted-foreground" style={{ width: `${(100 * member.cost) / most}%` }} />}
               </div>
             </div>
             <div className="col-span-2 pl-4 text-right text-xs text-faint-foreground tabular-nums">
