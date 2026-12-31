@@ -5,7 +5,7 @@ import { dirname } from 'node:path'
 import { workedIn, type AnyDiaryLine, type RunCard } from '@openagt/sessions'
 import type { InboxLine } from '@openagt/agent-driver'
 import { COMMENT_MARK, type GhRunner } from '@openagt/github'
-import { ADDRESSED_TO_OTHERS, AGENT_MARK, MAYBE_NOT_FOR_YOU, REPLY, discussionLine, eyesArgs, named, nodes, prose, readDiscussion, seenArgs, takenElsewhere, toSomeoneElse, unseenArgs } from './replies.js'
+import { ADDRESSED_TO_OTHERS, MAYBE_NOT_FOR_YOU, REPLY, agentSigned, discussionLine, eyesArgs, named, nodes, prose, readDiscussion, seenArgs, takenElsewhere, toSomeoneElse, unseenArgs } from './replies.js'
 import { Inbox, type KeptInbox } from './inbox.js'
 import { placeOf } from './listed.js'
 import { allHere, openedBy, openerOf, sessionsLinked } from './opener.js'
@@ -82,6 +82,8 @@ interface Word {
   review?: true
   /** A line comment, on a file and a line of a pull request. */
   line?: { path: string; line?: number }
+  /** The review it was sent in, by GitHub's id: a review's text, and each of its line comments. */
+  sent?: number
 }
 
 /** A thread as the watcher acts on it. */
@@ -261,15 +263,16 @@ function subjectOf(notification: Node): Subject | undefined {
 /** The issue or pull request `number` of `repo` as `account` reads it: its text, its comments since `since`, and a pull request's line comments and reviews. */
 async function readIssue(gh: GhRunner, account: string, { repo, number }: Subject, since: string): Promise<Read> {
   const thread = JSON.parse(await gh(['api', `repos/${repo}/issues/${number}`], homedir())) as Node
-  const read = async (path: string): Promise<Node[]> => {
-    const got = JSON.parse(await gh(['api', path], homedir())) as unknown
+  const read = async (path: string, ...every: string[]): Promise<Node[]> => {
+    const got = JSON.parse(await gh(['api', path, ...every], homedir())) as unknown
     return Array.isArray(got) ? (got as Node[]) : []
   }
   const pull = thread['pull_request'] !== undefined
   const [comments, lines, reviews] = await Promise.all([
     read(`repos/${repo}/issues/${number}/comments?per_page=100&since=${since}`),
     pull ? read(`repos/${repo}/pulls/${number}/comments?per_page=100&since=${since}`) : [],
-    pull ? read(`repos/${repo}/pulls/${number}/reviews?per_page=100`) : [],
+    // GitHub lists the oldest first, and has no `since` here: every page, or the 101st review is never read.
+    pull ? read(`repos/${repo}/pulls/${number}/reviews?per_page=100`, '--paginate') : [],
   ])
   const url = text(thread['html_url']) ?? `https://github.com/${repo}/issues/${number}`
   return {
@@ -279,9 +282,9 @@ async function readIssue(gh: GhRunner, account: string, { repo, number }: Subjec
     words: [
       [thread, { opened: true }],
       ...comments.map((node): [Node, Partial<Word>] => [node, {}]),
-      ...lines.map((node): [Node, Partial<Word>] => [node, { line: { path: text(node['path']) ?? '', ...(typeof (node['line'] ?? node['original_line']) === 'number' ? { line: (node['line'] ?? node['original_line']) as number } : {}) } }]),
+      ...lines.map((node): [Node, Partial<Word>] => [node, { line: { path: text(node['path']) ?? '', ...(typeof (node['line'] ?? node['original_line']) === 'number' ? { line: (node['line'] ?? node['original_line']) as number } : {}) }, ...sentIn(node['pull_request_review_id']) }]),
       // A review's line comments are words of their own; a review's text, when it has one.
-      ...reviews.map((node): [Node, Partial<Word>] => [{ ...node, created_at: node['submitted_at'] }, { review: true }]),
+      ...reviews.map((node): [Node, Partial<Word>] => [{ ...node, created_at: node['submitted_at'] }, { review: true, ...sentIn(node['id']) }]),
     ],
     own: async () => [...ownText(account, thread), ...commentsBy(account, [...comments, ...(await read(`repos/${repo}/issues/${number}/comments?per_page=100`))])],
   }
@@ -307,6 +310,9 @@ async function readTalk(gh: GhRunner, account: string, { repo, number }: Subject
     own: async () => [...ownText(account, thread), ...commentsBy(account, comments)],
   }
 }
+
+/** The review of GitHub's id `review` a word was sent in. */
+const sentIn = (review: unknown): Pick<Word, 'sent'> => (typeof review === 'number' ? { sent: review } : {})
 
 /** When `account` opened `thread` itself, at `addresses`. */
 const openedAs = (account: string, thread: Node, addresses: string[]): Pick<Read, 'opened'> => {
@@ -411,7 +417,7 @@ const wordsOf = (read: Read, account: string, people: readonly string[], since: 
     const at = text(node['created_at'])
     const url = text(node['html_url'])
     if (id === undefined || by === undefined || body === undefined || at === undefined || url === undefined) return []
-    if (Date.parse(at) <= Date.parse(since) || sameLogin(by, account) || body.includes(COMMENT_MARK) || body.includes(AGENT_MARK)) return []
+    if (Date.parse(at) <= Date.parse(since) || sameLogin(by, account) || agentSigned(body)) return []
     if (!people.some(person => sameLogin(person, by))) return []
     return [{ id, by, body, at, url, call: named(prose(body), [account]).length > 0, ...kind }]
   })
@@ -504,9 +510,11 @@ async function hear(account: string, gh: GhRunner, on: Heard, words: Word[], bef
     // A call that names the account and is its writer's to make; anything else on a thread no session is on is talk.
     const calls: Word[] = []
     for (const word of words) if (word.call && sameLogin(await deps.calledAs(word.by, account).catch(() => undefined), account)) calls.push(word)
-    const nobodys = words.filter(word => !calls.includes(word)).map((word): [Word, string] => [word, word.call ? `@${account} is not its writer's to call` : (noSession ?? 'no session is on it')])
+    // A review that calls the agent ("fix what I wrote on the lines") calls it for each of its line comments.
+    const its = words.filter(word => calls.includes(word) || (word.sent !== undefined && calls.some(call => call.sent === word.sent)))
+    const nobodys = words.filter(word => !its.includes(word)).map((word): [Word, string] => [word, word.call ? `@${account} is not its writer's to call` : (noSession ?? 'no session is on it')])
     if (calls.length === 0) return { left: [], kept: [], nobodys }
-    return { ...(await startFor(account, gh, on, calls, { prompt: unheardPrompt(on, calls[0]!.by, account), attached: calls.map(word => wordLine(word, on)).join('\n') }, deps, log, eyes)), kept: [], nobodys }
+    return { ...(await startFor(account, gh, on, its, { prompt: unheardPrompt(on, calls[0]!.by, account), attached: its.map(word => wordLine(word, on)).join('\n') }, deps, log, eyes)), kept: [], nobodys }
   }
   const its = words.filter(word => word.call || !toSomeoneElse(word.body, account))
   // Written to a person, they resume no ended session and start none: kept for what does, with their 👀 now, as OpenAgent saw them (#2932).

@@ -65,7 +65,8 @@ async function fixture(world: World, over: Partial<UnheardDeps> = {}) {
     if (path.startsWith('notifications')) return JSON.stringify(world.notifications)
     if (/^repos\/[^/]+\/[^/]+\/issues\/\d+$/.test(path)) return JSON.stringify(world.thread)
     if (/\/pulls\/\d+\/comments\?/.test(path)) return JSON.stringify(world.lines ?? [])
-    if (/\/pulls\/\d+\/reviews\?/.test(path)) return JSON.stringify(world.reviews ?? [])
+    // A page of a hundred, the oldest first; every page when asked.
+    if (/\/pulls\/\d+\/reviews\?/.test(path)) return JSON.stringify((world.reviews ?? []).slice(0, args.includes('--paginate') ? undefined : 100))
     if (/\/comments\?per_page=100$/.test(path)) return JSON.stringify(world.history ?? world.comments)
     if (/\/comments\?/.test(path)) return JSON.stringify(world.comments)
     const query = args.find(arg => arg.startsWith('query='))
@@ -411,6 +412,21 @@ test("#2770: on a pull request a session of a project opened in a repository no 
     )
     assert.deepEqual(f.eyed(), [{ as: 'brillout-agent', ids: ['PRRC_1', 'PRR_1'] }])
     assert.deepEqual((await readOwed(f.owedOf('v1', VIKE_APP))).map(owed => owed.said), ['@brillout on brillout/release-me#59, src/index.ts line 3: Wrong place', '@brillout on brillout/release-me#59: Not here: in vike-app.'])
+  } finally {
+    await f.done()
+  }
+})
+
+test("a review that calls the agent where no session is brings the line comments sent with it; the hundred and first review of a long pull request is read", async () => {
+  const line = (n: number, review: number) => ({ ...words(`PRRC_${n}`, 'brillout', `Line ${n}.`, '2026-12-12T10:00:20Z', `${PR}#discussion_r${n}`), path: 'src/index.ts', line: n, pull_request_review_id: review })
+  const review = (id: number, body: string, submitted_at = '2026-12-12T10:00:35Z') => ({ id, node_id: `PRR_${id}`, user: { login: 'brillout' }, body, submitted_at, html_url: `${PR}#pullrequestreview-${id}`, state: 'COMMENTED' })
+  const before = Array.from({ length: 100 }, (_, i) => review(i + 1, 'Before.', '2026-12-12T09:30:00Z'))
+  const thread = { ...PULL.thread, user: { login: 'nitedani' } }
+  const f = await fixture({ ...PULL, thread, lines: [line(1, 101), line(2, 101), line(3, 102)], reviews: [...before, review(101, '@brillout-agent fix what I wrote on the lines'), review(102, '')] })
+  try {
+    await f.looks()
+    assert.equal(f.started.length, 1)
+    assert.deepEqual(['@brillout-agent fix what', 'Line 1.', 'Line 2.', 'Line 3.'].filter(words => f.started[0]!.attached.includes(words)), ['@brillout-agent fix what', 'Line 1.', 'Line 2.'], 'the line comment of another review calls nobody')
   } finally {
     await f.done()
   }

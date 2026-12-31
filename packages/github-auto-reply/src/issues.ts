@@ -2,11 +2,11 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { listCopiedRuns, listRuns, type RunCard } from '@openagt/sessions'
 import type { AssignedAgents } from '@openagt/github/plugin'
-import { COMMENT_MARK, accountLogins, accountsRoot, adderOf, nodeGhRunner, peopleLogins, type GhRunner } from '@openagt/github'
+import { accountLogins, accountsRoot, adderOf, nodeGhRunner, peopleLogins, type GhRunner } from '@openagt/github'
 import type { Settings } from '@openagt/plugins'
 import { isAgentLogin } from '@openagt/team'
 import { calledHere, runsHere } from './accounts-here.js'
-import { AGENT_MARK, MAINTAINERS, callIn, callable, changedSince, issueEyesArgs, issueOpener, lookedPath, seenArgs, toSomeoneElse, type Owing } from './replies.js'
+import { MAINTAINERS, agentSigned, callIn, callable, changedSince, issueEyesArgs, issueOpener, lookedPath, seenArgs, toSomeoneElse, type Owing } from './replies.js'
 import { owe, owedForPath, updateOwed } from './owed.js'
 
 /**
@@ -169,10 +169,7 @@ const byAgent = (node: Node, agents: readonly string[]): boolean => {
   return login !== undefined && agents.some(one => one.toLowerCase() === login)
 }
 /** A comment an agent wrote: by one of OpenAgent's accounts, or with an agent's mark, as an agent on another machine signs. */
-const agentWrote = (node: Node, agents: readonly string[]): boolean => {
-  const body = text(node['body'])
-  return body.includes(COMMENT_MARK) || body.includes(AGENT_MARK) || byAgent(node, agents)
-}
+const agentWrote = (node: Node, agents: readonly string[]): boolean => agentSigned(text(node['body'])) || byAgent(node, agents)
 
 /** A 👀 on an issue, as the check's cache keeps its own. */
 const eyeOf = (url: string, login: string): string => `${url} ${login.toLowerCase()}`
