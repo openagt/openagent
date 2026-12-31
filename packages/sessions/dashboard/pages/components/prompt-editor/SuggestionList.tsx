@@ -59,12 +59,11 @@ export const SuggestionList = forwardRef<SuggestionListRef, SuggestionListProps>
   useImperativeHandle(ref, () => ({
     onKeyDown: event => {
       if (items.length === 0) return false
-      if (event.key === 'ArrowDown') {
-        setSelected(i => (i + 1) % items.length)
-        return true
-      }
-      if (event.key === 'ArrowUp') {
-        setSelected(i => (i - 1 + items.length) % items.length)
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        const next = (selected + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length
+        setSelected(next)
+        // The list is as tall as eight rows and `/` has many more: it scrolls to the row, its group's name with the first of one.
+        document.getElementById(optionDomId(next))?.parentElement?.scrollIntoView({ block: 'nearest' })
         return true
       }
       if (event.key === 'Enter' || event.key === 'Tab') {
@@ -89,7 +88,7 @@ export const SuggestionList = forwardRef<SuggestionListRef, SuggestionListProps>
   return (
     <div role="listbox" aria-label="Suggestions" className={cn("max-h-72 overflow-y-auto p-1.5 text-sm", MENU_SURFACE_CLASS)}>
       {items.map((item, i) => (
-        <div key={item.id}>
+        <div key={item.id} className="scroll-my-1.5">
           {item.group && (i === 0 || items[i - 1]?.group !== item.group) && (
             <div className="px-2 py-1.5 text-xs font-semibold text-muted-foreground">
               {item.group}
@@ -106,7 +105,8 @@ export const SuggestionList = forwardRef<SuggestionListRef, SuggestionListProps>
               e.preventDefault()
               command(item)
             }}
-            onMouseEnter={() => setSelected(i)}
+            // The pointer picks the row it moves to, never the one the arrow keys scrolled under it as it rests.
+            onMouseMove={() => setSelected(i)}
             className={cn(
               'flex w-full items-center gap-2 rounded px-2 py-1.5 text-left',
               i === selected ? 'bg-accent text-accent-foreground' : 'hover:bg-accent/60',

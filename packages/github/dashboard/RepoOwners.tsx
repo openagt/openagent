@@ -86,7 +86,7 @@ function Owners({ owners, onChanged }: { owners: string[]; onChanged: () => void
           </form>
         </div>
       </Section>
-      {error && <p className="text-xs text-danger"><Linked text={error} /></p>}
+      {error && <p role="alert" className="text-xs text-danger"><Linked text={error} /></p>}
     </SettingsSection>
   )
 }

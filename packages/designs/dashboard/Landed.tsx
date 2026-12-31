@@ -29,7 +29,7 @@ function Line({ ask, presses, onRead, onGone }: { ask: DesignAsk; presses: Answe
       {presses && reply.undone && <Quiet label="Redo" disabled={busy} onClick={() => void run(() => presses.onUndo(answer.at, false), 'Could not take the undo back')} className="shrink-0 font-medium text-background hover:underline" />}
       {presses && !reply.undone && changed && ask.kept !== undefined && <Quiet label="Undo" disabled={busy} onClick={() => void run(() => presses.onUndo(answer.at, true), 'Could not undo')} className="shrink-0 font-medium text-background hover:underline" />}
       {(!changed || !presses) && <Quiet label="Read" onClick={onRead} className="shrink-0 font-medium text-background hover:underline" />}
-      {error && <span className="shrink-0 text-danger">{error}</span>}
+      {error && <span role="alert" className="shrink-0 text-danger">{error}</span>}
       <button type="button" aria-label="Close" onClick={onGone} className="focus-ring flex size-5 shrink-0 items-center justify-center rounded-sm text-background opacity-70 hover:opacity-100">
         <X aria-hidden className="size-3.5" />
       </button>

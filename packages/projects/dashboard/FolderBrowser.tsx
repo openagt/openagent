@@ -183,7 +183,7 @@ export function FolderBrowser({
           {press}
         </Button>
       </div>
-      {problem && <p className={cn('border-b border-hairline px-4 py-2 text-xs', loaded && !loaded.answer.ok ? 'text-danger' : error ? 'text-danger' : 'text-muted-foreground')}>{problem}</p>}
+      {problem && <p role={error ? 'alert' : undefined} className={cn('border-b border-hairline px-4 py-2 text-xs', loaded && !loaded.answer.ok ? 'text-danger' : error ? 'text-danger' : 'text-muted-foreground')}>{problem}</p>}
       <div className="max-h-[min(24rem,calc(100dvh-14rem))] overflow-y-auto overscroll-contain p-1.5">
         {loaded === null ? (
           <p role="status" className="px-2 py-1.5 text-sm text-muted-foreground">

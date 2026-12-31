@@ -90,7 +90,7 @@ export function RemoveProjectDialog({ on: { projectId }, onDone }: { on: { proje
               </p>
             </div>
           )}
-          {error && <p className="mt-3 text-sm text-danger"><Linked text={error} /></p>}
+          {error && <p role="alert" className="mt-3 text-sm text-danger"><Linked text={error} /></p>}
           <div className={cn('mt-6 flex justify-end gap-2', DIALOG_PRESSES_CLASS)}>
             <AlertDialog.Close
               ref={cancel}

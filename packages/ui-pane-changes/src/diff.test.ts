@@ -182,6 +182,22 @@ test('readFileChanges counts an untracked file, which no diff lists', async () =
   assert.deepEqual(changes, [{ path: 'new.ts', status: 'untracked', added: 3, removed: 0, binary: false }])
 })
 
+test('a new file longer than is read of one is counted whole, and one that is no text says so', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'file-changes-'))
+  // 12 MB of lines, no newline after the last: a pane reads 10 MB of a file.
+  await writeFile(join(dir, 'run.log'), 'a line\n'.repeat(1_800_000) + 'the last')
+  await writeFile(join(dir, 'data.db'), Buffer.concat([Buffer.from('a\nb\n'), Buffer.alloc(200_000)]))
+  await writeFile(join(dir, 'empty.txt'), '')
+  await writeFile(join(dir, 'blank.txt'), '\n')
+  const changes = await readFileChanges(dir, { 'run.log': 'untracked', 'data.db': 'untracked', 'empty.txt': 'untracked', 'blank.txt': 'untracked', 'gone.txt': 'untracked' }, async () => '')
+  assert.deepEqual(
+    changes.map(change => [change.path, change.added, change.binary]),
+    [['blank.txt', 1, false], ['data.db', 0, true], ['empty.txt', 0, false], ['gone.txt', 0, false], ['run.log', 1_800_001, false]],
+  )
+  const diff = await readFileDiff(dir, 'run.log', 'untracked', {}, async () => '')
+  assert.deepEqual([diff?.added, diff?.truncated, diff?.binary], [1_800_001, true, false])
+})
+
 test('readFileChanges is sorted by path, so a live session does not reshuffle the list', async () => {
   const git = async () => ['1\t0\tz.ts', '1\t0\ta.ts', '1\t0\tm.ts'].join('\0')
   const changes = await readFileChanges('/repo', { 'z.ts': 'modified', 'a.ts': 'modified', 'm.ts': 'modified' }, git)
@@ -205,16 +221,21 @@ test('readFileChanges on a clean checkout is empty and asks git nothing', async 
   assert.deepEqual(changes, [])
 })
 
-test('an untracked file reached through a symlink out of the repo is refused', async () => {
-  // The untracked branch reads the file itself rather than asking git, so it carries the
-  // containment duty itself and goes through the confined read (#828).
+test('a new link is one line, where it points, as git has it, and what is there is never read', async () => {
   const { mkdir, symlink } = await import('node:fs/promises')
   const dir = await mkdtemp(join(tmpdir(), 'file-diff-link-'))
   const outside = await mkdtemp(join(tmpdir(), 'file-diff-out-'))
   await writeFile(join(outside, 'secret.txt'), 'token')
   await mkdir(join(dir, 'src'))
   await symlink(join(outside, 'secret.txt'), join(dir, 'src', 'link.txt'))
-  assert.equal(await readFileDiff(dir, 'src/link.txt', 'untracked', {}, async () => ''), null)
+  await symlink('src', join(dir, 'folder'))
+  await symlink('nowhere', join(dir, 'gone'))
+  const patchOf = async (path: string) => (await readFileDiff(dir, path, 'untracked', {}, async () => ''))?.patch
+  assert.equal(await patchOf('src/link.txt'), `+${join(outside, 'secret.txt')}`)
+  assert.equal(await patchOf('folder'), '+src')
+  assert.equal(await patchOf('gone'), '+nowhere')
+  const changes = await readFileChanges(dir, { folder: 'untracked', gone: 'untracked', 'src/link.txt': 'untracked' }, async () => '')
+  assert.deepEqual(changes.map(change => [change.path, change.added, change.binary]), [['folder', 1, false], ['gone', 1, false], ['src/link.txt', 1, false]])
 })
 
 test('a blank unchanged line at the end of a change is kept: it is a line', async () => {

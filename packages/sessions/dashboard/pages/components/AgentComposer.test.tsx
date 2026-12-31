@@ -209,6 +209,26 @@ describe('AgentComposer slot control (#1455)', () => {
     expect(sendStop).toHaveBeenCalledTimes(1)
   })
 
+  test('the second click of a double click on Send lands on Stop, and stops nothing; a click later does', async () => {
+    sendMessage.mockResolvedValue({ ok: true })
+    sendStop.mockResolvedValue({ ok: true })
+    const clock = vi.spyOn(Date, 'now')
+    try {
+      clock.mockReturnValue(10_000)
+      renderComposer({ agentId: 'run-double' })
+      fireEvent.click(screen.getByRole('button', { name: 'submit' }))
+      clock.mockReturnValue(10_200)
+      fireEvent.click(screen.getByRole('button', { name: 'Stop agent' }))
+      await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(1))
+      expect(sendStop).not.toHaveBeenCalled()
+      clock.mockReturnValue(10_600)
+      fireEvent.click(screen.getByRole('button', { name: 'Stop agent' }))
+      expect(sendStop).toHaveBeenCalledWith('p1', { agentId: 'run-double' })
+    } finally {
+      clock.mockRestore()
+    }
+  })
+
   test('a Stop that reached nothing says why, and Stop is offered again', async () => {
     sendStop.mockResolvedValue({ ok: false, error: 'It had already ended.' })
     renderComposer({ agentId: 'run-refused' })

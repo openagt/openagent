@@ -1050,7 +1050,7 @@ export function AccountsCard({ overview = false }: { /** On the Overview: how th
           )
         }
       </Slot>
-      {failed !== undefined && <p className="mt-2 text-sm text-danger"><Linked text={failed} /></p>}
+      {failed !== undefined && <p role="alert" className="mt-2 text-sm text-danger"><Linked text={failed} /></p>}
       {/* A sign-in that did not go through while nobody watched it, a page opened since: said here, under the card, as the dialog is closed. */}
       {AGENTS.map(agent => {
         const why = adding?.[agent.id]?.failed

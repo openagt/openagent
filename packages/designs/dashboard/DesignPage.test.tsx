@@ -3,6 +3,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import { forgetRemembered } from '@openagt/ui/module'
 import { openMenu, renderWithHost } from '@openagt/ui/module/testing'
 import { DesignPage } from './DesignPage.js'
+import { withMod } from './lib/keys.js'
 import { WAKING_MS } from './lib/reach.js'
 import { designsHost, listed } from './test-host.js'
 import type { Design } from '../src/design.js'
@@ -309,7 +310,7 @@ describe("a design's pages", () => {
     }
     let dialog = await ask()
     expect(within(dialog).getByRole('heading').textContent).toBe('Delete Checkout flow?')
-    expect(dialog.textContent).toContain('Its boards will be deleted too. Undo (⌘Z) right after brings it back.')
+    expect(dialog.textContent).toContain(`Its boards will be deleted too. Undo (${withMod('Z')}) right after brings it back.`)
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
     expect(host.call).not.toHaveBeenCalledWith('p', 'deletePage', expect.anything())
@@ -317,7 +318,7 @@ describe("a design's pages", () => {
     dialog = await ask()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }))
     await waitFor(() => expect(host.call).toHaveBeenCalledWith('p', 'deletePage', { folder: FOLDER, page: 'flow' }))
-    expect((await screen.findByText('Deleted Checkout flow. ⌘Z puts it back.')).closest('[role="status"]')).toBeTruthy()
+    expect((await screen.findByText(`Deleted Checkout flow. ${withMod('Z')} puts it back.`)).closest('[role="status"]')).toBeTruthy()
     await waitFor(() => expect(boardsShown()).toEqual(['today.html']))
     expect(screen.getByRole('button', { name: 'Page: Home' })).toBeTruthy()
 
@@ -337,7 +338,7 @@ describe("a design's pages", () => {
 
       // Something else done on the canvas since: the delete is the last thing done no more.
       fireEvent.click(within(await ask()).getByRole('button', { name: 'Delete' }))
-      const said = await screen.findByText('Deleted Checkout flow. ⌘Z puts it back.')
+      const said = await screen.findByText(`Deleted Checkout flow. ${withMod('Z')} puts it back.`)
       fireEvent.pointerDown(await screen.findByRole('button', { name: 'Today' }))
       await waitFor(() => expect(said.isConnected).toBe(false))
       fireEvent.keyDown(document.body, { key: 'z', metaKey: true })

@@ -232,7 +232,7 @@ function CallGiven(sent: Call) {
           <Dots />
         </div>
       )}
-      {failed && <div className="text-xs text-danger">Could not load what it printed.</div>}
+      {failed && <div role="alert" className="text-xs text-danger">Could not load what it printed.</div>}
     </GivenDetail>
   )
 }

@@ -51,6 +51,8 @@ export function BrowserPanel({ projectId, agentId, activity }: UiPaneProps) {
   const onKey = (e: KeyboardEvent): void => {
     // Copy and paste are the browser's own events, below; select-all is not, so it is sent as
     // the command it stands for. Every other key with a hold on it belongs to the dashboard.
+    // On a Mac, Option is how many a character is typed: the @ of a German keyboard, the brackets of a French one.
+    const typed = e.key.length === 1 && e.altKey && !e.metaKey && !e.ctrlKey && /Mac|iPhone|iPad/.test(navigator.platform)
     if (e.metaKey || e.ctrlKey) {
       if (e.key === 'a' && !e.altKey) {
         send({ type: 'selectAll' })
@@ -58,7 +60,7 @@ export function BrowserPanel({ projectId, agentId, activity }: UiPaneProps) {
       }
       return
     }
-    if (e.altKey) return
+    if (e.altKey && !typed) return
     if (NAMED_KEYS.has(e.key)) send({ type: 'key', key: e.key })
     else if (e.key.length === 1) send({ type: 'text', text: e.key })
     else return

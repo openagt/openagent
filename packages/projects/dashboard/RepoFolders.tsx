@@ -73,7 +73,7 @@ function Folders({ folders, onChanged }: { folders: string[]; onChanged: () => v
           )}
         </div>
       </Section>
-      {error && <p className="text-xs text-danger"><Linked text={error} /></p>}
+      {error && <p role="alert" className="text-xs text-danger"><Linked text={error} /></p>}
       {adding && <SearchFolderDialog opener={opener} onAdded={onChanged} onClose={() => setAdding(false)} />}
     </SettingsSection>
   )

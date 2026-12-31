@@ -196,6 +196,29 @@ test('what the page has selected is copied out, what is pasted goes in, and sele
   expect(world.sent.filter(input => (input as { type: string }).type === 'selectAll')).toHaveLength(1)
 })
 
+test('on a Mac, a character typed with Option goes into the page; elsewhere a key held with Alt is the browser’s', async () => {
+  const world = dashboard()
+  render(show())
+  await world.says(STATE, state('http://localhost:3000/'))
+  await world.says(PULSE, new Uint8Array(0))
+  await world.says(FRAME, jpeg())
+  const view = await screen.findByRole('img', { name: "The agent's browser" })
+  const platform = vi.spyOn(navigator, 'platform', 'get')
+  try {
+    platform.mockReturnValue('MacIntel')
+    fireEvent.keyDown(view, { key: '@', code: 'KeyL', altKey: true })
+    expect(world.sent).toEqual([{ type: 'text', text: '@' }])
+    // Half a character: the key that comes after it types it.
+    fireEvent.keyDown(view, { key: 'Dead', code: 'KeyE', altKey: true })
+    fireEvent.keyDown(view, { key: 'ArrowLeft', altKey: true })
+    platform.mockReturnValue('Win32')
+    fireEvent.keyDown(view, { key: 'l', code: 'KeyL', altKey: true })
+    expect(world.sent).toHaveLength(1)
+  } finally {
+    platform.mockRestore()
+  }
+})
+
 test("the agent's own pointer is drawn where it last acted, and goes with the page", async () => {
   const world = dashboard()
   render(show())

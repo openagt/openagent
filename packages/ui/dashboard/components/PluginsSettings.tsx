@@ -103,7 +103,7 @@ function PluginGroup<Row extends PluginRow & { everywhere?: boolean }>({ title, 
           const note = children?.(row)
           return <ToggleRow key={row.name} label={row.label} description={row.about} {...(note !== undefined ? { note } : {})} checked={row.on} {...(row.everywhere !== undefined ? { everywhere: row.everywhere } : {})} disabled={busy} onChange={on => pick(row, on)} />
         })}
-        {error && <p className="text-xs text-danger"><Linked text={error} /></p>}
+        {error && <p role="alert" className="text-xs text-danger"><Linked text={error} /></p>}
       </div>
     </section>
   )
