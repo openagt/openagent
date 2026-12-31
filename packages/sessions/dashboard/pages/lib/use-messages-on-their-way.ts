@@ -15,6 +15,7 @@ import { dropSentPick, sentPickRead, useSentPick } from './next-options.js'
 const QUEUED_UNREAD_MS = 5_000
 /** What a Send now the run refused says. */
 const NOT_SENT_NOW = 'Could not send it now.'
+const NOT_TAKEN_BACK = 'Could not take it back: the agent may still read it.'
 
 /** A message sent to a working agent, with how many prompts its log held then: a later prompt of its text is it, read. */
 type Queued = QueuedMessage & { prompts: number }
@@ -179,20 +180,27 @@ export function useMessagesOnTheirWay(
   const onQueued = useCallback((message: QueuedMessage) => setQueued(was => [...was, { ...message, prompts }]), [setQueued, prompts])
   // Cancel and edit puts the message back in the box; the composer says how.
   const editInBox = useRef<((text: string, attachments?: string[]) => void) | null>(null)
-  // Taken back, a message's pick of the model and the effort is not the session's.
-  const withdraw = (id: string) => {
-    dropSentPick(projectId, agentId, id)
-    void projectSessions.withdraw(projectId, { agentId, id })
-  }
-  // Take a message back from the run; edited, it goes back into the box.
-  const takeBack = (message: Queued, edit: boolean) => {
-    setQueued(was => was.filter(other => other.id !== message.id))
-    withdraw(message.id)
-    if (edit) editInBox.current?.(message.text, message.attachments)
-  }
   // The messages sent with Enter are in the chat. Send now has the run read every one it has not yet at
   // once: one press, under the last of them, which says how it went, in that run.
   const now = useAction(agentId)
+  const queuedNow = useAction(`${agentId}:queued`)
+  // Taken back, a message's pick of the model and the effort is not the session's. A run that was not told still
+  // reads the message: it is shown again (`again`), and why is said where its presses are.
+  const withdraw = (id: string, said: typeof now, again: () => void) => {
+    void said.run(() => projectSessions.withdraw(projectId, { agentId, id }), NOT_TAKEN_BACK).then(done => {
+      if (done.ok) dropSentPick(projectId, agentId, id)
+      else again()
+    })
+  }
+  // Take a message back from the run; edited, it goes back into the box.
+  const takeBack = (message: Queued, edit: boolean, again?: () => void) => {
+    setQueued(was => was.filter(other => other.id !== message.id))
+    withdraw(message.id, message.later ? queuedNow : now, () => {
+      setQueued(was => [...was, message])
+      again?.()
+    })
+    if (edit) editInBox.current?.(message.text, message.attachments)
+  }
   const inChat = unread.filter(message => !message.later)
   const last = inChat.at(-1)?.id
   // Its turn over unread, it is the prompt the run goes on with: no step is left to hurry it to.
@@ -208,12 +216,12 @@ export function useMessagesOnTheirWay(
   // it holds, wherever they were queued from (another device, a check of the project's: GitHub's comments), and
   // the ones this page queued with ⌘Enter that the log has not said yet. A send now of one has the run hand it to
   // the agent at its next step; this page's own then waits in the chat as the others do until it is read.
-  const queuedNow = useAction(`${agentId}:queued`)
   const logged = useMemo(() => queuedInLog(shown), [shown])
   // Taken back or sent from this page: gone from the bar at once, not when the log says so a moment later.
   const [handled, setHandled] = useState<ReadonlySet<string>>(() => new Set())
   useEffect(() => setHandled(new Set()), [agentId])
   const handle = (id: string) => setHandled(was => new Set([...was, id]))
+  const unhandle = (id: string) => setHandled(was => new Set([...was].filter(other => other !== id)))
   // A send now of one: this page's own (`own`), once the run took it, waits in the chat as the others do.
   const sendQueuedNow = (id: string, own: boolean, sent?: () => void) => () =>
     void queuedNow.run(() => projectSessions.sendNow(projectId, { agentId, id }), NOT_SENT_NOW).then(done => {
@@ -234,22 +242,23 @@ export function useMessagesOnTheirWay(
     .filter(message => !handled.has(message.id))
     .map(message => {
       const own = queued.find(other => other.id === message.id)
+      const again = () => unhandle(message.id)
       return {
         id: message.id,
         text: messageWords(message.text, message.attachments),
         onSendNow: sendQueuedNow(message.id, own !== undefined, () => handle(message.id)),
         onEdit: () => {
           handle(message.id)
-          if (own) takeBack(own, true)
+          if (own) takeBack(own, true, again)
           else {
-            withdraw(message.id)
+            withdraw(message.id, queuedNow, again)
             editInBox.current?.(message.text, message.attachments)
           }
         },
         onRemove: () => {
           handle(message.id)
-          if (own) takeBack(own, false)
-          else withdraw(message.id)
+          if (own) takeBack(own, false, again)
+          else withdraw(message.id, queuedNow, again)
         },
       }
     })
