@@ -37,7 +37,7 @@ export function answersPrompt(answers: readonly QuestionAnswered[]): string {
 export function answeredQuestion(prompt: string): (QuestionAnswered & { next?: QuestionAnswered[] }) | undefined {
   const chose = /^You paused to ask: "([\s\S]*)"\. The user chose: ([\s\S]*)\. Continue with that decision\.$/.exec(prompt)
   if (chose) return { question: chose[1]!, answer: chose[2]! }
-  const lines = prompt.split('\n')
+  const lines = prompt.split(/\n(?="|Continue with those answers\.$)/)
   const count = /^You paused to ask (\d+) questions\.$/.exec(lines[0] ?? '')
   if (!count || lines.length !== Number(count[1]) + 2 || lines.at(-1) !== 'Continue with those answers.') return undefined
   const answers: QuestionAnswered[] = []
