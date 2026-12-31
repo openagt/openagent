@@ -144,7 +144,7 @@ test('an account Claude Code refuses (its plan, its payment) is passed over as a
   assert.equal(turn.text, 'answered')
   assert.deepEqual(seen.map(on), [DANI, ROM])
   assert.match(seen[1]!.stdin, /Claude refused the account you ran on\. The work goes on now on another Claude account/)
-  assert.deepEqual(events.filter(e => e.type === 'notice'), [{ type: 'notice', message: "↻ Switched to Dani's Claude: Claude refused Dani_4's, tried again in 5 h." }])
+  assert.deepEqual(events.filter(e => e.type === 'notice'), [{ type: 'notice', message: "↻ Switched to Dani's Claude: Claude refused Dani_4's, next try in 5 h." }])
   const dani4 = readAccounts(path).find(a => a.name === 'Dani_4')!
   assert.deepEqual([dani4.limitedUntil, dani4.refused], [NOW + 5 * HOUR, REFUSED])
   // A new session prefers Dani_4 still: its windows have room, yet it is not asked of them, and Dani takes the turn.

@@ -59,14 +59,14 @@ export interface AccountSwitch {
 
 /** The notice a session's record keeps of a {@link AccountSwitch}, the line the terminal prints. */
 export function switchedNotice(change: AccountSwitch): string {
-  if (change.refused) return `↻ Switched to ${change.to}'s ${change.agent}: ${change.agent} refused ${change.from}'s${change.freesIn !== undefined ? `, tried again in ${change.freesIn}` : ''}.`
+  if (change.refused) return `↻ Switched to ${change.to}'s ${change.agent}: ${change.agent} refused ${change.from}'s${change.freesIn !== undefined ? `, next try in ${change.freesIn}` : ''}.`
   return `↻ Switched to ${change.to}'s ${change.agent}: ${change.from}'s hit its limit${change.freesIn !== undefined ? `, free again in ${change.freesIn}` : ''}.`
 }
 
 /** The switch a {@link switchedNotice} says; undefined when `message` is none. */
 export function switchedOf(message: string): AccountSwitch | undefined {
   const limit = /^↻ Switched to (.+)'s (\S+): (.+)'s hit its limit(?:, free again in ([^.]+))?\.$/.exec(message)
-  const refused = limit ? undefined : /^↻ Switched to (.+)'s (\S+): \S+ refused (.+)'s(?:, tried again in ([^.]+))?\.$/.exec(message)
+  const refused = limit ? undefined : /^↻ Switched to (.+)'s (\S+): \S+ refused (.+)'s(?:, next try in ([^.]+))?\.$/.exec(message)
   const said = limit ?? refused
   if (!said) return undefined
   const change: AccountSwitch = { to: said[1]!, agent: said[2]!, from: said[3]!, ...(said[4] !== undefined ? { freesIn: said[4] } : {}), ...(refused ? { refused: true as const } : {}) }
