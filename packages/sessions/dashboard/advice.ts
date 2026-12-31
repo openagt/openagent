@@ -41,6 +41,12 @@ export function leftOf(accounts: readonly CountedAccount[]): number {
   return (100 * sum(accounts, account => account.capacity * (1 - share(account.percentUsed)))) / sum(accounts, account => account.capacity)
 }
 
+/** How long until an account's limit resets, ms; one with no reset said, or a past one, has all of it to go. */
+const toGo = ({ lasts, resetsAt }: CountedAccount, now: number): number => (resetsAt !== undefined && resetsAt > now ? resetsAt - now : lasts)
+
+/** How much of the accounts' quota would be left together, 0-100, had each been used evenly since its last reset. */
+const evenlyLeftOf = (accounts: readonly CountedAccount[], now: number): number => leftOf(accounts.map(account => ({ ...account, percentUsed: 100 * (1 - toGo(account, now) / account.lasts) })))
+
 const sum = <T>(of: readonly T[], value: (one: T) => number): number => of.reduce((total, one) => total + value(one), 0)
 
 /** What an account can still be used for in the 7 days, in weeks of a plan of capacity 1; its times in hours from now. */
@@ -55,10 +61,11 @@ interface Quota {
  * An account's quota over the 7 days. A month counts with its share of them: of what is left of it,
  * where it resets after them, and of the next month, where it resets within them.
  */
-function quotaOf({ capacity, percentUsed, lasts, resetsAt }: CountedAccount, now: number): Quota {
+function quotaOf(account: CountedAccount, now: number): Quota {
+  const { capacity, percentUsed, lasts } = account
   const period = lasts / HOUR_MS
   const left = capacity * (period / WEEK) * (1 - share(percentUsed))
-  const resetsIn = resetsAt !== undefined && resetsAt > now ? (resetsAt - now) / HOUR_MS : period
+  const resetsIn = toGo(account, now) / HOUR_MS
   if (resetsIn > WEEK) return { left: (left * WEEK) / resetsIn, resetsIn: Infinity, after: 0 }
   return { left, resetsIn, after: period > WEEK ? (capacity * (WEEK - resetsIn)) / WEEK : capacity }
 }
@@ -113,8 +120,8 @@ function fastest(most: number, holds: (pace: number) => boolean): number {
 
 export interface Pace {
   advice: Advice
-  /** How many times the fastest pace that lasts it is; over 1 only where the advice is to slow down. */
-  speed: number
+  /** How much would be left now on pace, 0-100: more than there is only where the advice is to slow down, less only where it is not. */
+  leftOnPace: number
   /** How far it is, 0-1, from the slowest pace with this advice to the fastest one; "use more" and "a bit more" count as one. */
   within: number
 }
@@ -132,18 +139,21 @@ export function paceFor(accounts: readonly CountedAccount[], now: number): Pace 
   /** The fastest pace that does not run out within the 7 days. */
   const lasting = fastest(sum(quotas, quota => quota.left + quota.after) / WEEK, tried => forecast(quotas, tried).short <= nothing)
   const times = pace === 0 ? 0 : pace / lasting
+  // The advice looks at the 7 days to come, so what is left can be on the other side of an even use than the advice says, such as with accounts that reset on different days: on pace is then what is left.
+  const [evenlyLeft, left] = [evenlyLeftOf(accounts, now), leftOf(accounts)]
   // Running out is no reason to slow down where what is saved now is lost at a reset before that.
   if (short > nothing && forecast(quotas, pace, 1).short < short - nothing) {
+    const leftOnPace = Math.max(evenlyLeft, left)
     // "A lot" goes on for as much again as "a little" does.
-    if (times > A_LOT) return { advice: 'slow-down-a-lot', speed: times, within: between(times, A_LOT, 2 * A_LOT - 1) }
-    return { advice: 'slow-down-a-little', speed: times, within: between(times, 1, A_LOT) }
+    if (times > A_LOT) return { advice: 'slow-down-a-lot', leftOnPace, within: between(times, A_LOT, 2 * A_LOT - 1) }
+    return { advice: 'slow-down-a-little', leftOnPace, within: between(times, 1, A_LOT) }
   }
-  const speed = Math.min(times, 1)
+  const leftOnPace = Math.min(evenlyLeft, left)
   const few = LOST_FEW * week
   /** The slowest pace that is "on pace". */
   const enough = fastest(lasting, tried => forecast(quotas, tried).lost >= few)
-  if (lost < few) return { advice: 'on-pace', speed, within: between(pace, enough, lasting) }
+  if (lost < few) return { advice: 'on-pace', leftOnPace, within: between(pace, enough, lasting) }
   // As fast as loses nothing, where that lasts.
   const room = fastest(lasting, tried => forecast(quotas, tried).lost > nothing)
-  return { advice: room > ROOM * pace ? 'use-more' : 'use-a-bit-more', speed, within: between(pace, 0, enough) }
+  return { advice: room > ROOM * pace ? 'use-more' : 'use-a-bit-more', leftOnPace, within: between(pace, 0, enough) }
 }
