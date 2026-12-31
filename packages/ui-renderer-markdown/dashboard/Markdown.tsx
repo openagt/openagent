@@ -164,7 +164,7 @@ const SHELLS = new Set(['bash', 'sh', 'zsh', 'shell'])
 function ChatCodeBlock({ lines, language }: { lines: string[]; language: string }) {
   const [wrap, setWrap] = useState(true)
   return (
-    <div data-language={language || 'text'} className="w-full max-w-full rounded-lg border border-transparent bg-foreground/[0.035]">
+    <div dir="ltr" data-language={language || 'text'} className="w-full max-w-full rounded-lg border border-transparent bg-foreground/[0.035]">
       <div className="flex items-center justify-between gap-2 pt-1.5 pr-1.5 pl-3">
         {SHELLS.has(language) ? (
           <Terminal role="img" aria-label={language} className="size-3 chat-label" />
@@ -193,7 +193,7 @@ function CodeBlock({ lines, language, document, wrap = false }: { lines: string[
   // it was fenced as beside the copy button, and its lines kept whole, the box scrolling sideways.
   const box = (
     // A surface a level above the page; its copy press shows under the pointer and the keyboard, always on touch.
-    <div className={cn('group/code relative max-w-full rounded-md border border-hairline bg-card', document ? 'w-full' : 'w-fit min-w-40')}>
+    <div dir="ltr" className={cn('group/code relative max-w-full rounded-md border border-hairline bg-card', document ? 'w-full' : 'w-fit min-w-40')}>
       <div className="absolute top-2 right-2 flex items-center gap-2 transition-opacity focus-within:opacity-100 pointer-fine:opacity-0 pointer-fine:group-hover/code:opacity-100">
         {document && language !== '' && <span className="text-xs text-muted-foreground">{language}</span>}
         <CopyButton text={text} label="Copy the code" />
@@ -358,7 +358,7 @@ function renderList(lines: string[], look: Look, depth: number, key: number): Re
     const nested = under.length > 0 ? renderBlocks(under.map((l, i) => cutIndent(l, cuts[i]!)), look, depth + 1) : null
     items.push(
       task ? (
-        <li key={items.length} className="list-none -ml-4 flex items-start gap-2">
+        <li key={items.length} className="list-none -ms-4 flex items-start gap-2">
           {/* The page's own checkbox, in the theme's primary colour, never the browser's. */}
           <Checkbox checked={task[1]!.toLowerCase() === 'x'} readOnly aria-label={task[1]!.toLowerCase() === 'x' ? 'Done' : 'To do'} className="mt-[3px]" />
           {nested ? (
@@ -384,17 +384,17 @@ function renderList(lines: string[], look: Look, depth: number, key: number): Re
   }
   // In an answer, as T3 Code sets a list: its words 20px in, 4px between two items. In a page, as
   // Claude Code on the web's file preview sets one: 35px in, 3px between two items, and twice the room under it.
-  const set = look.chat ? 'pl-5 space-y-1' : cn(compact ? 'ml-6 space-y-1 [&>li]:pl-1' : 'ml-7 space-y-[3px] [&>li]:pl-[7px]', !compact && depth === 0 && '[&:not(:last-child)]:mb-[21px]')
+  const set = look.chat ? 'ps-5 space-y-1' : cn(compact ? 'ms-6 space-y-1 [&>li]:ps-1' : 'ms-7 space-y-[3px] [&>li]:ps-[7px]', !compact && depth === 0 && '[&:not(:last-child)]:mb-[21px]')
   const closeList = () => {
     closeItem()
     if (items.length === 0) return
     lists.push(
       ordered ? (
-        <ol key={`${key}-${lists.length}`} start={start} className={cn('list-decimal', set)}>
+        <ol key={`${key}-${lists.length}`} dir={dirAt(depth)} start={start} className={cn('list-decimal', set)}>
           {items}
         </ol>
       ) : (
-        <ul key={`${key}-${lists.length}`} className={cn(depth > 0 ? 'list-[circle]' : 'list-disc', set)}>
+        <ul key={`${key}-${lists.length}`} dir={dirAt(depth)} className={cn(depth > 0 ? 'list-[circle]' : 'list-disc', set)}>
           {items}
         </ul>
       ),
@@ -483,7 +483,7 @@ function PageTable({ header, body, align }: { header: string[]; body: string[][]
         <thead>
           <tr>
             {header.map((cell, i) => (
-              <th key={i} className={cn('border-b border-hairline bg-muted px-3 py-2 font-semibold', align[i] ?? 'text-start')}>
+              <th key={i} dir="auto" className={cn('border-b border-hairline bg-muted px-3 py-2 font-semibold', align[i] ?? 'text-start')}>
                 {inline(cell)}
               </th>
             ))}
@@ -493,7 +493,7 @@ function PageTable({ header, body, align }: { header: string[]; body: string[][]
           {body.map((cells, r) => (
             <tr key={r}>
               {header.map((_, c) => (
-                <td key={c} className={cn('px-3 py-2 align-top', align[c], r > 0 && 'border-t border-hairline', c === 0 ? 'whitespace-nowrap' : 'min-w-40')}>
+                <td key={c} dir="auto" className={cn('px-3 py-2 align-top', align[c], r > 0 && 'border-t border-hairline', c === 0 ? 'whitespace-nowrap' : 'min-w-40')}>
                   {inline(cells[c] ?? '')}
                 </td>
               ))}
@@ -520,7 +520,7 @@ function replyTable(header: string[], body: string[][], align: string[], look: L
         <thead>
           <tr>
             {header.map((text, i) => (
-              <th key={i} className={cn(cell, align[i] ?? 'text-start', chat ? 'py-[0.55rem] font-semibold' : 'font-medium')}>
+              <th key={i} dir="auto" className={cn(cell, align[i] ?? 'text-start', chat ? 'py-[0.55rem] font-semibold' : 'font-medium')}>
                 {inline(text)}
               </th>
             ))}
@@ -530,7 +530,7 @@ function replyTable(header: string[], body: string[][], align: string[], look: L
           {body.map((cells, r) => (
             <tr key={r}>
               {header.map((_, c) => (
-                <td key={c} className={cn(cell, align[c], chat && 'max-w-96 py-[0.45rem] break-words')}>
+                <td key={c} dir="auto" className={cn(cell, align[c], chat && 'max-w-96 py-[0.45rem] break-words')}>
                   {inline(cells[c] ?? '')}
                 </td>
               ))}
@@ -621,11 +621,18 @@ function Heading({ level, text, page = false }: { level: number; text: string; p
     ? ['text-base font-semibold', 'text-base font-medium', 'text-sm font-semibold', 'text-sm font-medium', 'text-sm font-medium', 'text-sm font-medium'][level - 1]
     : ['text-2xl font-medium', 'text-xl font-medium', 'text-base font-semibold', 'font-semibold', 'font-semibold', 'font-semibold'][level - 1]
   return (
-    <Tag data-heading={slug(text)} className={cn(size, level > 1 && (page ? 'pt-5 first:pt-0' : 'pt-7 first:pt-0'))}>
+    <Tag dir="auto" data-heading={slug(text)} className={cn(size, level > 1 && (page ? 'pt-5 first:pt-0' : 'pt-7 first:pt-0'))}>
       {inline(text)}
     </Tag>
   )
 }
+
+/**
+ * The way a block's text runs: right to left when its first letter does (Arabic, Hebrew), its bullets
+ * and its quote's line on that side too. Each block of the text decides for itself, and what is inside
+ * one goes its way. Code always runs left to right, and is not what decides.
+ */
+const dirAt = (depth: number): 'auto' | undefined => (depth === 0 ? 'auto' : undefined)
 
 function renderBlocks(lines: string[], look: Look, depth = 0): ReactNode[] {
   const { compact, document, wrap = false, chat = false } = look
@@ -646,7 +653,7 @@ function renderBlocks(lines: string[], look: Look, depth = 0): ReactNode[] {
       const align = tableAlign(rows[1]!)
       blocks.push(document ? <PageTable key={key++} header={header} body={body} align={align} /> : replyTable(header, body, align, look, key++))
     } else {
-      for (const row of rows) blocks.push(<p key={key++}>{inline(row)}</p>)
+      for (const row of rows) blocks.push(<p key={key++} dir={dirAt(depth)}>{inline(row)}</p>)
     }
   }
 
@@ -690,7 +697,7 @@ function renderBlocks(lines: string[], look: Look, depth = 0): ReactNode[] {
         ? ['text-sm', 'text-sm', 'text-xs', 'text-xs', 'text-xs', 'text-xs']
         : ['chat-h1', 'chat-h2', 'chat-h3', 'chat-h4', 'chat-h4', 'chat-h4']
       blocks.push(
-        <p key={key++} data-heading={slug(heading[2]!)} className={cn(sizes[level - 1], 'font-semibold', !compact && 'mb-2 text-foreground [&:not(:first-child)]:mt-5')}>
+        <p key={key++} dir={dirAt(depth)} data-heading={slug(heading[2]!)} className={cn(sizes[level - 1], 'font-semibold', !compact && 'mb-2 text-foreground [&:not(:first-child)]:mt-5')}>
           {inline(heading[2]!)}
         </p>,
       )
@@ -712,10 +719,10 @@ function renderBlocks(lines: string[], look: Look, depth = 0): ReactNode[] {
       if (callout) {
         const { name, icon: Icon, words, edge } = callout
         blocks.push(
-          <div key={key++} role="note" aria-label={name} className={cn('space-y-1.5 border-l-2 pl-4', edge, !compact && 'my-3 ml-2')}>
+          <div key={key++} dir={dirAt(depth)} role="note" aria-label={name} className={cn('space-y-1.5 border-s-2 ps-4', edge, !compact && 'my-3 ms-2')}>
             <p className={cn('flex items-center gap-1.5 font-medium', words)}>
               <Icon aria-hidden className="size-[1.1em] shrink-0" />
-              {name}
+              <span dir="ltr">{name}</span>
             </p>
             {renderBlocks(quoted.slice(1), look, depth + 1)}
           </div>,
@@ -724,7 +731,7 @@ function renderBlocks(lines: string[], look: Look, depth = 0): ReactNode[] {
       }
       blocks.push(
         // In a page the quote keeps the text's colour, as Claude Code on the web's file preview sets one; in a reply it is dimmed.
-        <blockquote key={key++} className={cn('space-y-1.5 border-l-2 border-border pl-4', document ? 'text-foreground' : 'text-muted-foreground', !compact && 'my-3 ml-2')}>
+        <blockquote key={key++} dir={dirAt(depth)} className={cn('space-y-1.5 border-s-2 border-border ps-4', document ? 'text-foreground' : 'text-muted-foreground', !compact && 'my-3 ms-2')}>
           {renderBlocks(quoted, look, depth + 1)}
         </blockquote>,
       )
@@ -742,7 +749,7 @@ function renderBlocks(lines: string[], look: Look, depth = 0): ReactNode[] {
     // In a page, the lines up to a blank one or the start of another block are one paragraph.
     let paragraph = line.trim()
     while (document && i + 1 < lines.length && lines[i + 1]!.trim() && !startsBlock(lines[i + 1]!)) paragraph = `${paragraph}${lineBreak(lines[i]!)}${lines[++i]!.trim()}`
-    blocks.push(<p key={key++}>{inlineLines(paragraph)}</p>)
+    blocks.push(<p key={key++} dir={dirAt(depth)}>{inlineLines(paragraph)}</p>)
   }
   flushTable()
   if (code !== null) blocks.push(<FencedBlock key={key++} lines={code.lines} language={code.language} document={document} wrap={wrap} chat={chat} />)
@@ -783,7 +790,7 @@ function InlineCode({ text }: { text: string }) {
   const opens = useContext(FileLinks)
   const open = text.includes('/') ? opens?.(text) : undefined
   if (open) return <FileButton label={text} path={text} open={open} />
-  return <code data-inline-code className={CODE_CLASS}>{text}</code>
+  return <code data-inline-code dir="ltr" className={CODE_CLASS}>{text}</code>
 }
 
 /** The names with no dot that are files, not folders: `LICENSE`, `Makefile`. */
@@ -815,7 +822,7 @@ function FileLink({ label, path }: { label: string; path: string }) {
   const open = useContext(FileLinks)?.(file)
   if (open) return <FileButton label={label} path={file} open={open} marked />
   return (
-    <code title={path} className={CODE_CLASS}>
+    <code title={path} dir="ltr" className={CODE_CLASS}>
       <PathMark path={file} />
       {label}
     </code>

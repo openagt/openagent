@@ -252,11 +252,11 @@ describe('Markdown lists', () => {
   test('a list in a message is set as T3 Code sets one: 20px in, 4px between two items, and no room of its own under it; in a page it keeps its own', () => {
     render(<Markdown text={'Kept:\n\n- a\n- b\n\nAfter.'} />)
     const list = screen.getByRole('list').className.split(' ')
-    for (const look of ['pl-5', 'space-y-1']) expect(list).toContain(look)
-    for (const look of ['ml-7', '[&:not(:last-child)]:mb-[21px]']) expect(list).not.toContain(look)
+    for (const look of ['ps-5', 'space-y-1']) expect(list).toContain(look)
+    for (const look of ['ms-7', '[&:not(:last-child)]:mb-[21px]']) expect(list).not.toContain(look)
     cleanup()
     render(<Markdown text={'Kept:\n\n- a\n- b\n\nAfter.'} look="page" />)
-    for (const look of ['ml-7', '[&>li]:pl-[7px]', 'space-y-[3px]', '[&:not(:last-child)]:mb-[21px]']) expect(screen.getByRole('list').className.split(' ')).toContain(look)
+    for (const look of ['ms-7', '[&>li]:ps-[7px]', 'space-y-[3px]', '[&:not(:last-child)]:mb-[21px]']) expect(screen.getByRole('list').className.split(' ')).toContain(look)
   })
 
   test('a numbered list keeps the number it starts at', () => {
@@ -738,11 +738,32 @@ describe('Markdown emphasis', () => {
   })
 })
 
+describe('text written right to left', () => {
+  test('each block of the text runs its own way, what is inside one with it; code always runs left to right', () => {
+    const { container } = render(<Markdown text={'مرحبا بالعالم\n\n- أول\n  - داخل\n\n> [!NOTE]\n> ملاحظة\n\n> اقتباس `a/b.ts`\n\n```\nls\n```'} />)
+    const dirs = [...container.querySelectorAll('p, ul, blockquote, [role="note"], code, [role="note"] span')].map(each => [each.tagName, each.getAttribute('dir')])
+    expect(dirs).toEqual([
+      ['P', 'auto'],
+      ['UL', 'auto'],
+      ['UL', null],
+      ['DIV', 'auto'],
+      ['P', null],
+      ['SPAN', 'ltr'],
+      ['P', null],
+      ['BLOCKQUOTE', 'auto'],
+      ['P', null],
+      ['CODE', 'ltr'],
+      ['CODE', null],
+    ])
+    expect(container.querySelector('pre')!.closest('[dir]')!.getAttribute('dir')).toBe('ltr')
+  })
+})
+
 describe('the marks inside a line, as GitHub reads them', () => {
   /** The text as it is drawn, each mark by its element. */
   const drawn = (text: string, props: Partial<Parameters<typeof Markdown>[0]> = {}) => {
     const { container } = render(<Markdown text={text} {...props} />)
-    const html = container.querySelector('p')!.innerHTML.replace(/ (?:class|title|data-inline-code)="[^"]*"/g, '')
+    const html = container.querySelector('p')!.innerHTML.replace(/ (?:class|title|dir|data-inline-code)="[^"]*"/g, '')
     cleanup()
     return html
   }
