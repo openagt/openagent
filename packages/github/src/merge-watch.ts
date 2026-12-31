@@ -1,9 +1,10 @@
 import { spawn } from 'node:child_process'
 import { closeSync, mkdirSync, openSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { BRANCHES_DIR } from '@openagt/sessions/folder'
 import { errorMessage } from '@openagt/git'
+import { checksGoing, parseChecks } from './checks.js'
 import type { GhRunner } from './gh.js'
 
 /**
@@ -49,14 +50,7 @@ interface PrView {
  * A read gh cannot answer is `pending`: acting on an unreadable status must never merge.
  */
 export async function readPr(repo: string, number: number, gh: GhRunner): Promise<PrView> {
-  interface RollupEntry {
-    name?: string
-    status?: string
-    conclusion?: string
-    context?: string
-    state?: string
-  }
-  let parsed: { state: string; isDraft: boolean; statusCheckRollup?: RollupEntry[] }
+  let parsed: { state: string; isDraft: boolean; statusCheckRollup?: unknown }
   try {
     parsed = JSON.parse(await gh(['pr', 'view', String(number), '--json', 'state,isDraft,statusCheckRollup'], repo)) as typeof parsed
     if (typeof parsed.state !== 'string' || typeof parsed.isDraft !== 'boolean') throw new Error('Missing pull request state')
@@ -64,19 +58,10 @@ export async function readPr(repo: string, number: number, gh: GhRunner): Promis
     return { state: 'OPEN', isDraft: false, checks: 'pending', failed: [] }
   }
   const { state, isDraft } = parsed
-  const rollup = Array.isArray(parsed.statusCheckRollup) ? parsed.statusCheckRollup : []
-  if (rollup.length === 0) return { state, isDraft, checks: 'none', failed: [] }
-  const passing = /^(SUCCESS|NEUTRAL|SKIPPED)$/
-  let pending = false
-  const failed: string[] = []
-  for (const entry of rollup) {
-    // A classic status has no `status` field: its `state` is both progress and verdict.
-    const verdict = entry.conclusion ?? entry.state ?? ''
-    const done = entry.status ? entry.status === 'COMPLETED' : verdict !== 'PENDING' && verdict !== 'EXPECTED'
-    if (!done) pending = true
-    else if (!passing.test(verdict)) failed.push(entry.name ?? entry.context ?? 'unnamed check')
-  }
-  return { state, isDraft, checks: failed.length > 0 ? 'failing' : pending ? 'pending' : 'passing', failed }
+  // As the mark counts them: a check run again counts as it ran last, not as the run a newer one cancelled.
+  const checks = parseChecks([{ url: '', statusCheckRollup: parsed.statusCheckRollup }])[0]?.checks ?? []
+  const failed = checks.filter(check => check.state === 'failed').map(check => check.name)
+  return { state, isDraft, checks: checks.length === 0 ? 'none' : failed.length > 0 ? 'failing' : checksGoing(checks) ? 'pending' : 'passing', failed }
 }
 
 export interface WatchOptions {
@@ -108,7 +93,7 @@ export async function watchAndMerge(repo: string, number: number, opts: WatchOpt
     if (pr.checks === 'failing') return { outcome: 'checks-failed', failed: pr.failed }
     if (pr.checks === 'passing' || (pr.checks === 'none' && elapsed >= (opts.graceMs ?? NO_CHECKS_GRACE_MS))) {
       try {
-        await opts.gh(['pr', 'merge', String(number), '--squash'], repo)
+        await mergeNow(repo, number, opts.gh)
         return { outcome: 'merged' }
       } catch (err) {
         return { outcome: 'failed', error: errorMessage(err) }
@@ -119,8 +104,31 @@ export async function watchAndMerge(repo: string, number: number, opts: WatchOpt
   }
 }
 
+/** GitHub's words for a way of merging the repository does not allow. */
+const METHOD_OFF = /\b(?:squash merg|merge commits|rebase merg).*not allowed/i
+
+/** Merge request `number`, squashed; where the repository allows no squash, with a merge commit, else rebased. `--auto` among `flags` arms it. */
+export async function mergeNow(repo: string, number: number, gh: GhRunner, ...flags: string[]): Promise<void> {
+  for (const how of ['--squash', '--merge', '--rebase']) {
+    try {
+      await gh(['pr', 'merge', String(number), how, ...flags], repo)
+      return
+    } catch (err) {
+      if (how === '--rebase' || !METHOD_OFF.test(errorMessage(err))) throw err
+    }
+  }
+}
+
 /** This package's executable, beside `dist/`. */
 const BIN = fileURLToPath(new URL('../bin/github', import.meta.url))
+
+/** The log of each watcher this process started that is still going. */
+const going = new Set<string>()
+
+const logOf = (repo: string, number: number): string => join(repo, BRANCHES_DIR, WATCH_LOG_DIR, `${number}.log`)
+
+/** Whether a watcher this process started from `repo` still waits for request `number`: one ends at a red check, a draft or its time, and merges nothing after. */
+export const isWatched = (repo: string, number: number): boolean => going.has(logOf(repo, number))
 
 /**
  * Start the watcher for one pull request as its own process, detached, so it outlives the agent
@@ -128,9 +136,9 @@ const BIN = fileURLToPath(new URL('../bin/github', import.meta.url))
  * `.branches/merge-on-green/<number>.log`. Resolves once the process exists.
  */
 export async function spawnMergeWatch(repo: string, number: number): Promise<void> {
-  const dir = join(repo, BRANCHES_DIR, WATCH_LOG_DIR)
-  mkdirSync(dir, { recursive: true })
-  const fd = openSync(join(dir, `${number}.log`), 'a')
+  const log = logOf(repo, number)
+  mkdirSync(dirname(log), { recursive: true })
+  const fd = openSync(log, 'a')
   const child = spawn(process.execPath, [BIN, 'watch', String(number)], { cwd: repo, detached: true, stdio: ['ignore', fd, fd] })
   closeSync(fd)
   child.unref()
@@ -138,4 +146,6 @@ export async function spawnMergeWatch(repo: string, number: number): Promise<voi
     child.once('spawn', resolve)
     child.once('error', reject)
   })
+  going.add(log)
+  child.once('exit', () => going.delete(log))
 }

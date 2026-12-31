@@ -75,20 +75,23 @@ export function parseChecks(output: unknown): RequestChecks[] {
   if (!Array.isArray(output)) return []
   return output.flatMap((row: { url?: unknown; headRefName?: unknown; headRefOid?: unknown; baseRefName?: unknown; mergeable?: unknown; statusCheckRollup?: unknown } | null): RequestChecks[] => {
     if (!row || typeof row.url !== 'string') return []
-    const all = (Array.isArray(row.statusCheckRollup) ? (row.statusCheckRollup as GhCheck[]) : []).flatMap(entry => {
-      const check = entry && typeof entry === 'object' ? checkOf(entry) : undefined
-      return check ? [check] : []
-    })
+    // Two workflows may each have a job of the same name (`test`): each is a check of its own, said with its workflow's name.
     const last = new Map<string, PullRequestCheck>()
-    for (const check of all) {
-      const had = last.get(check.name)
-      if (had === undefined || (check.startedAt ?? '') >= (had.startedAt ?? '')) last.set(check.name, check)
+    for (const entry of Array.isArray(row.statusCheckRollup) ? (row.statusCheckRollup as GhCheck[]) : []) {
+      const check = entry && typeof entry === 'object' ? checkOf(entry) : undefined
+      if (check === undefined) continue
+      const key = [word(entry.workflowName) ?? '', check.name].join('\n')
+      const had = last.get(key)
+      // One still going wins over one that ended: a run queued again has no start time yet.
+      const going = Number(checksGoing([check])) - Number(had !== undefined && checksGoing([had]))
+      if (had === undefined || going > 0 || (going === 0 && (check.startedAt ?? '') >= (had.startedAt ?? ''))) last.set(key, check)
     }
+    const checks = [...last].map(([key, check], _at, all) => (all.filter(([, other]) => other.name === check.name).length > 1 ? { ...check, name: key.replace(/^\n/, '').replace('\n', ' / ') } : check))
     const head = word(row.headRefOid)
     const branch = word(row.headRefName)
     // GitHub says CONFLICTING once it has worked out it cannot merge it; UNKNOWN while it works on it, which says nothing.
     const conflictsWith = row.mergeable === 'CONFLICTING' ? (word(row.baseRefName) ?? 'its base branch') : undefined
-    return [{ url: row.url, ...(head !== undefined ? { head } : {}), ...(branch !== undefined ? { branch } : {}), checks: [...last.values()], ...(conflictsWith !== undefined ? { conflictsWith } : {}) }]
+    return [{ url: row.url, ...(head !== undefined ? { head } : {}), ...(branch !== undefined ? { branch } : {}), checks, ...(conflictsWith !== undefined ? { conflictsWith } : {}) }]
   })
 }
 
