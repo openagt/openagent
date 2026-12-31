@@ -13,7 +13,7 @@ export function quotaTone(left: number): { bar: string; barTrack: string; ring: 
   return { ...track, bar: 'bg-success', ring: 'stroke-success', text: 'text-foreground' }
 }
 
-/** What is left of a quota as a ring the size of the icon before a word, and in its place: before an account's name (#2674, #3229). The part left, clockwise from the top; none left is the track alone, with no dot of a round cap. */
+/** What is left of a quota as a ring the size of the icon before a word, and in its place: before an account's name (#2674, #3229). The part left, clockwise from the top, its ends flat: round ones reach into what is gone, and 91% left looked full (#3412). */
 export function QuotaDot({ left }: { left: number }) {
   const around = 2 * Math.PI * 5
   const tone = quotaTone(left)
@@ -21,7 +21,7 @@ export function QuotaDot({ left }: { left: number }) {
   return (
     <svg data-quota-left={left} viewBox="0 0 14 14" className="size-3.5 shrink-0" aria-hidden>
       <circle {...circle} className={tone.ringTrack} />
-      {left > 0 && <circle {...circle} strokeLinecap="round" strokeDasharray={`${(around * left) / 100} ${around}`} transform="rotate(-90 7 7)" className={cn('transition-[stroke-dasharray] duration-180', tone.ring)} />}
+      <circle {...circle} strokeDasharray={`${(around * left) / 100} ${around}`} transform="rotate(-90 7 7)" className={cn('transition-[stroke-dasharray] duration-180', tone.ring)} />
     </svg>
   )
 }
