@@ -190,12 +190,14 @@ export function useLiveEvents(projectId: string | null, agentId?: string | null)
           }
           // A whole message replaces its pieces, and a run that ended writes nothing more. The whole
           // line of a block held on screen lets the next block's pieces show.
-          if (event.kind === 'driver' && event.event.type === 'text' && held !== '' && event.event.text.startsWith(held.slice(0, 40))) {
-            finished = event.event.text
+          // A subagent's words are none of the agent's, which it may be writing meanwhile.
+          const whole = event.kind === 'driver' && event.event.type === 'text' && event.event.subagent === undefined ? event.event.text : undefined
+          if (whole !== undefined && held !== '' && whole.startsWith(held.slice(0, 40))) {
+            finished = whole
             held = ''
             setWriting(lastPiece.startsWith(finished.slice(0, 40)) ? '' : lastPiece)
-          } else if ((event.kind === 'driver' && event.event.type === 'text') || event.kind === 'end') {
-            finished = event.kind === 'driver' && event.event.type === 'text' ? event.event.text : ''
+          } else if (whole !== undefined || event.kind === 'end') {
+            finished = whole ?? ''
             held = ''
             lastPiece = ''
             setWriting('')

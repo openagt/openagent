@@ -134,9 +134,10 @@ export class FileSessionLog implements SessionLog {
       if (event.task !== undefined) this.subagents.add(event.task)
     }
     // The whole message or thought replaces its pieces: a write of them still queued is dropped. A
-    // subagent's thought is none of the agent's pieces.
+    // subagent's is none of the agent's pieces.
     const ownThought = event.type === 'thought' && event.subagent === undefined
-    if (event.type === 'text' || ownThought) this.partial = undefined
+    const ownText = event.type === 'text' && event.subagent === undefined
+    if (ownText || ownThought) this.partial = undefined
     const line = { ...diaryLine(event), at: this.clock() }
     if (event.type === 'start' || event.type === 'steered') this.card.promptedAt = line.at
     if (event.type === 'background') this.idleOn(event.tasks, line.at)
@@ -159,7 +160,7 @@ export class FileSessionLog implements SessionLog {
       if (event.type === 'result' && line.kind === 'result' && cost !== undefined) {
         await appendFile(this.diaryPath, JSON.stringify({ kind: 'cost', usd: cost, at: line.at }) + '\n')
       }
-      if (event.type === 'text') await this.clearLive()
+      if (ownText) await this.clearLive()
       await this.writeCard()
     })
   }

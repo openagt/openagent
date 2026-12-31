@@ -113,27 +113,40 @@ export function useOffers<P extends ActionPlace>(place: P, on: ActionPlaces[P] |
   return { offers, reask }
 }
 
-/** Run an offered action: its link, its dialog, or its run, asked first when it asks to be. `overlay` is drawn where it outlives a menu that closed. */
+/**
+ * Run an offered action: its link, its dialog, or its run, asked first when it asks to be. `overlay` is drawn where it outlives a menu that closed.
+ * A question, a dialog and `pending` are those of the `on` they were pressed for: with another one shown (the browser's Back pressed
+ * over the question), a yes would run on that one.
+ */
 export function useRunOffer<P extends ActionPlace>(on: ActionPlaces[P] | null, done: (offered: Offered<P>, result: UiActionResult) => void): { press: (offered: Offered<P>) => void; pending: string | null; overlay: ReactNode } {
+  return useRunOfferOf(on, done)
+}
+
+/** {@link useRunOffer} where the press itself picks what it is on, as a fix's does its line: `press` is told it (`of`). */
+export function useRunOfferOf<P extends ActionPlace>(on: ActionPlaces[P] | null, done: (offered: Offered<P>, result: UiActionResult) => void): { press: (offered: Offered<P>, of?: ActionPlaces[P] | null) => void; pending: string | null; overlay: ReactNode } {
   const services = useContext(HostServicesContext) ?? INERT_HOST_SERVICES
-  const [pending, setPending] = useState<string | null>(null)
-  const [confirming, setConfirming] = useState<Offered<P> | null>(null)
-  const [dialog, setDialog] = useState<Offered<P> | null>(null)
-  const run = async (offered: Offered<P>): Promise<UiActionResult> => {
-    if (on === null || !offered.action.run) return { ok: true }
-    setPending(offered.key)
+  const onKey = JSON.stringify(on)
+  const [running, setRunning] = useState<{ key: string; onKey: string } | null>(null)
+  const pending = running?.onKey === onKey ? running.key : null
+  const [asked, setAsked] = useState<{ offered: Offered<P>; onKey: string } | null>(null)
+  if (asked !== null && asked.onKey !== onKey) setAsked(null)
+  const dialog = asked?.offered.action.Dialog ? asked.offered : null
+  const confirming = dialog ? null : (asked?.offered ?? null)
+  const run = async (offered: Offered<P>, of = on): Promise<UiActionResult> => {
+    if (of === null || !offered.action.run) return { ok: true }
+    const mine = { key: offered.key, onKey: JSON.stringify(of) }
+    setRunning(mine)
     const host = moduleHost({ ...services, package: offered.action.package })
-    const result: UiActionResult = await offered.action.run(host as never, on as never).catch((err: unknown) => ({ ok: false as const, error: err instanceof Error ? err.message : String(err) }))
-    setPending(null)
+    const result: UiActionResult = await offered.action.run(host as never, of as never).catch((err: unknown) => ({ ok: false as const, error: err instanceof Error ? err.message : String(err) }))
+    setRunning(was => (was === mine ? null : was))
     done(offered, result)
     return result
   }
-  const press = (offered: Offered<P>) => {
+  const press = (offered: Offered<P>, of = on) => {
     if (pending !== null || offered.offer.noteOnly) return
     if (offered.offer.href !== undefined) return void window.open(offered.offer.href, '_blank', 'noreferrer')
-    if (offered.action.Dialog) return setDialog(offered)
-    if (offered.offer.confirm) return setConfirming(offered)
-    void run(offered)
+    if (offered.action.Dialog || offered.offer.confirm) return setAsked({ offered, onKey: JSON.stringify(of) })
+    void run(offered, of)
   }
   const Dialog = dialog?.action.Dialog as React.ComponentType<{ on: ActionPlaces[P]; onDone(result?: UiActionResult): void }> | undefined
   const confirm = confirming?.offer.confirm
@@ -143,7 +156,7 @@ export function useRunOffer<P extends ActionPlace>(on: ActionPlaces[P] | null, d
         <ConfirmDialog
           open
           onOpenChange={open => {
-            if (!open) setConfirming(null)
+            if (!open) setAsked(null)
           }}
           title={confirm.title}
           body={confirm.description ?? ''}
@@ -160,7 +173,7 @@ export function useRunOffer<P extends ActionPlace>(on: ActionPlaces[P] | null, d
             on={on}
             onDone={result => {
               const offered = dialog
-              setDialog(null)
+              setAsked(null)
               done(offered, result ?? { ok: true })
             }}
           />

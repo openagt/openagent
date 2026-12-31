@@ -67,31 +67,46 @@ export const SCROLL_KEYS = new Set(['ArrowDown', 'ArrowUp', 'End', 'Home', 'Page
 
 /**
  * The chat follows what the agent writes for as long as the person has not scrolled away from its
- * end, and only the person stops it: a wheel, a touch, a scrolling key, or a drag of the scroll
- * bar that leaves the end. Content that grows never does. The scroller's own following rested on
+ * end, and only the person stops it: a wheel, a touch, a scrolling key, a drag of the scroll bar that
+ * leaves the end, or text they select or the middle button taking the page up.
+ * Content that grows never does. The scroller's own following rested on
  * the page's state of the run and on which way the last scroll went, and an answer streaming in
  * pieces faster than it caught up stopped it: the page stood still, the rest of the answer below
  * the fold, and its arrow hidden, as the scroller still took itself to be following. Here every
  * growth of the chat while it follows brings its end back into view (gliding, while the agent works).
- * Scrolled away, the scroller saw the same press, and its "Jump to latest" shows.
+ * Scrolled away, the scroller saw the same press, and its "Jump to latest" shows. An agent that goes
+ * again by itself (the scheduler, another person) leaves a reader elsewhere where they are; a message
+ * sent (`sent` counts those not yet read back as their own prompt lines) takes the chat to its end.
  * A question taller than the view (several asked at once, #3223) is shown from its top, not its end,
  * and the chat stands still while it is answered: a pick changes its card, which is no word of the
  * agent's. Only what changes above it, such as the line of the agent's work going as the agent waits,
  * brings the chat to its top again, until the person scrolls or puts the keyboard in the chat. Once it is
  * answered, the chat follows again.
  */
-export function KeepFollowing({ viewport, stick, settling = false, question, keyed }: { viewport: RefObject<HTMLDivElement | null>; stick: boolean; /** The chat opened at its end and its texts are not drawn yet: it stays at its end until they are. */ settling?: boolean; /** The row of the question the chat waits on, once its card is drawn. */ question?: string | undefined; /** Set to what a scrolling key pressed in the chat tells it (the scroll box's own `onKeyDown`). */ keyed: MutableRefObject<(() => void) | null> }) {
+export function KeepFollowing({ viewport, stick, sent, settling = false, question, keyed }: { viewport: RefObject<HTMLDivElement | null>; stick: boolean; sent: number; /** The chat opened at its end and its texts are not drawn yet: it stays at its end until they are. */ settling?: boolean; /** The row of the question the chat waits on, once its card is drawn. */ question?: string | undefined; /** Set to what a scrolling key pressed in the chat tells it (the scroll box's own `onKeyDown`). */ keyed: MutableRefObject<(() => void) | null> }) {
   // A chat that opens following its end follows it, and so does one whose agent goes again; one
   // opened elsewhere (an ended run's last reply) waits for the person to reach the end. The page's
   // state of the run going quiet for a moment, mid-answer, stops nothing: only the person does.
   const following = useRef(stick || settling)
-  const { scrollToMessage } = useMessageScroller()
+  // Where the chat last stood once scrolled: rows that land under its end leave it "at its end".
+  const atEnd = useRef(true)
+  const sticks = useRef(stick)
+  sticks.current = stick
+  const { scrollToMessage, scrollToEnd } = useMessageScroller()
+  const sentBefore = useRef(sent)
+  useLayoutEffect(() => {
+    if (sent > sentBefore.current) {
+      following.current = true
+      scrollToEnd({ behavior: glide() })
+    }
+    sentBefore.current = sent
+  }, [sent, scrollToEnd])
   // It stands still for the question it shows from its top.
   const held = useRef(false)
   // The question the chat was brought to, and how far down the chat its top was then; none once the person took over.
   const shown = useRef<{ question: string; top: number } | undefined>(undefined)
   useEffect(() => {
-    if (stick && !held.current) following.current = true
+    if (stick && !held.current && atEnd.current) following.current = true
   }, [stick])
   useLayoutEffect(() => {
     if (question === undefined) {
@@ -126,19 +141,35 @@ export function KeepFollowing({ viewport, stick, settling = false, question, key
     // The person's own scrolling: a wheel, a touch or a key for a moment, the scroll bar while it is held.
     let byHandUntil = 0
     let dragging = false
+    // What moves the page for the person with no wheel or key: text they select past its edge, the middle
+    // button. The page may glide down under a click, so only a move up is theirs.
+    let mayMove = false
+    let was = view.scrollTop
     // From then on the question is not brought back to its top.
     const takenOver = () => void (shown.current = undefined)
     const byHand = () => {
       byHandUntil = Date.now() + 1000
       takenOver()
+      // At the end already, brought there by "Jump to latest": a wheel turned on there scrolls nothing, and leaves nothing.
+      if (sticks.current && gap() <= AT_END) following.current = true
     }
     keyed.current = byHand
     // A press on the scroll box itself, not on a row in it, is a press on its bar.
     const onPointerDown = (event: PointerEvent) => {
       if (event.target === view) dragging = true
+      mayMove = true
     }
-    const onPointerUp = () => void (dragging = false)
+    const onPointerUp = (event: PointerEvent) => {
+      dragging = false
+      // The middle button scrolls on after it is let go.
+      if (event.button !== 1) mayMove = false
+    }
     const onScroll = () => {
+      const up = view.scrollTop < was - 1
+      was = view.scrollTop
+      atEnd.current = gap() <= AT_END
+      // Said as a wheel, which the scroller stops at too.
+      if (mayMove && up) view.dispatchEvent(new WheelEvent('wheel', { bubbles: true }))
       if (dragging || Date.now() <= byHandUntil) following.current = gap() <= AT_END
     }
     const follow = () => {
@@ -262,21 +293,6 @@ export function OlderLines({ viewport, from, loading, onOlder }: { viewport: Ref
       cancelAnimationFrame(frame)
     }
   }, [viewport, from, loading])
-  return null
-}
-
-/**
- * A message sent lands at the log's end: the log goes there, also from a reader who had scrolled
- * up, and follows its end from then on. `sent` counts the messages sent and not yet read back as
- * their own prompt lines; it going up is a message just sent.
- */
-export function FollowSent({ sent }: { sent: number }) {
-  const { scrollToEnd } = useMessageScroller()
-  const was = useRef(sent)
-  useLayoutEffect(() => {
-    if (sent > was.current) scrollToEnd({ behavior: glide() })
-    was.current = sent
-  }, [sent, scrollToEnd])
   return null
 }
 

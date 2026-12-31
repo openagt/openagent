@@ -110,6 +110,7 @@ export function BrowserPanel({ projectId, agentId, activity }: UiPaneProps) {
             tabIndex={0}
             role="img"
             aria-label="The agent's browser"
+            data-own-escape
             style={live ? { cursor } : undefined}
             className={live ? 'max-h-full max-w-full touch-none outline-none focus-visible:ring-2 focus-visible:ring-ring' : 'hidden'}
             onKeyDown={onKey}

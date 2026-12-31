@@ -1673,6 +1673,7 @@ export function DesignCanvas({
       ref={box}
       tabIndex={-1}
       role="application"
+      data-own-escape
       aria-label={`${design.title}: its boards on ${pageBoard ? 'a page' : 'a canvas'}`}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
