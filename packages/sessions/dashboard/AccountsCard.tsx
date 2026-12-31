@@ -1037,7 +1037,7 @@ export function AccountsCard({ overview = false }: { /** On the Overview: how th
             overview && !none ? (
               <Panel className="grid-cols-1">
                 {counting.length > 1 && (
-                  <li className="px-4 py-4">
+                  <li className="px-4 py-3">
                     <UsedTogether logos={counting.map(agent => agent.Logo)} accounts={counting.flatMap(counted)} now={Date.now()} />
                   </li>
                 )}
