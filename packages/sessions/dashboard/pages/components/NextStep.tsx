@@ -3,11 +3,14 @@ import { flushSync } from 'react-dom'
 import { ChevronRight, X } from 'lucide-react'
 import { Linked, cn } from '@openagt/ui/module'
 import { ChatParts, partPrs, type UiChatPartProps, RowsOfRun, usePressSaid, WorkRowPlace } from '@openagt/sessions/parts'
+import { labelledPrs } from '../lib/labelled-prs.js'
 import { askActivity } from '../lib/panes.js'
+import { WorkRows } from './EarlierPrRows.js'
+import { PrLabels } from './PrLabels.js'
 
 // A session's next step, at its message box (his picks, 12-09). Its label stands at the right of the
-// row under the box: the session's pull requests, as the modules draw them (`chat.part` at `labels`), or, with
-// none, the step that waits by its press's words. While the session works the modules' labels are
+// row under the box: the session's pull requests (`PrLabels`; of
+// many, only open ones, `labelledPrs`), or, with none there, the step that waits by its press's words. While the session works the modules' labels are
 // drawn with no request too: they read its requests, and so find one it opens on the way. Its card opens on the box itself, at the box's
 // right edge, while the pointer or the keyboard is on the label or on the card, and at a tap of the
 // label on a touch screen. The step's words are its press as well while one repo alone waits: Open PR
@@ -31,19 +34,22 @@ const prLabelOf = (target: EventTarget | null, place: HTMLElement | null): Eleme
   return found && place?.contains(found) ? found : null
 }
 
-/** The pull request a label is of, by its address (the git host's labels have it, as `WorkRow` does). */
+/** The pull request a label is of, by its address (`PrLabels` has it, as `WorkRow` does). */
 const prUrlOf = (label: Element | null): string | null => label?.getAttribute('data-pr-url') ?? null
 
 /** Whether `label` stands on a line above `other`'s: between it and the card. */
 const isAbove = (label: Element, other: Element): boolean => label.getBoundingClientRect().top < other.getBoundingClientRect().top
 
-/** Whether `target` is a pull request's checks mark (`pr.checks`, `data-checks-mark`): a link with a card of its own, which the next step's card does not open over. */
-const onChecks = (target: EventTarget | null): boolean => target instanceof Element && target.closest('[data-checks-mark]') !== null
+/**
+ * Whether `target` is what the next step's card does not open over: a pull request's checks mark (`pr.checks`,
+ * `data-checks-mark`), a link with a card of its own, or the count of the open ones with no label (`data-more-prs`), a press to the Activity panel.
+ */
+const hasOwnPress = (target: EventTarget | null): boolean => target instanceof Element && target.closest('[data-checks-mark], [data-more-prs]') !== null
 
 /** How long the card stays once the pointer has left it and its label: the time to cross from one to the other. */
 const LEAVE_MS = 150
 
-/** A label's look, as a pull request's (the git host's `RunPrLabels`). */
+/** A label's look, as a pull request's (`PrLabels`). */
 const LABEL = 'inline-flex h-6 shrink-0 items-center gap-1 rounded-full border border-border px-2 text-xs text-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus'
 
 export function useNextStep(run: UiChatPartProps): {
@@ -58,7 +64,9 @@ export function useNextStep(run: UiChatPartProps): {
   // The pull request whose label the pointer or the keyboard is on (or a tap was), by its address.
   const [aim, setAim] = useState<string | null>(null)
   const prs = partPrs(run)
-  const labelled = prs.map(pr => pr.url).join('\n')
+  // The ones with a label: of many, only open ones. With none, the step that waits is the label, as with no request.
+  const { shown: labels } = labelledPrs(prs)
+  const labelled = labels.map(pr => pr.url).join('\n')
   // What the rows hold now: how many wait, how many of them no label leads to besides the one shown, and which the shown one is, by its repo and its press's words.
   const [now, setNow] = useState<{ count: number; more: number; step: string }>({ count: 0, more: 0, step: '' })
   const read = useCallback(() => {
@@ -66,7 +74,7 @@ export function useNextStep(run: UiChatPartProps): {
     const all = [...rows.querySelectorAll<HTMLElement>('[data-work-row]')]
     const ready = waiting(rows)
     const urls = labelled === '' ? [] : labelled.split('\n')
-    // The card shows one row and no other: the aimed request's, with pull requests; else the first with a step waiting.
+    // The card shows one row and no other: the aimed request's, with labels; else the first with a step waiting.
     const first = urls.length > 0 ? all.find(row => aim !== null && row.getAttribute('data-pr-url') === aim) : ready[0]
     for (const row of all) row.hidden = row !== first
     const more = ready.filter(row => row !== first && !urls.includes(row.getAttribute('data-pr-url') ?? '')).length
@@ -163,7 +171,7 @@ export function useNextStep(run: UiChatPartProps): {
   }
   const words = now.step.split('\n')[1] ?? ''
   // One repo waits: the step's words press its step (Open PR), unless it cannot be pressed now (busy, or greyed with its hover saying why), which the card shows.
-  const oneStep = prs.length === 0 && now.count === 1
+  const oneStep = labels.length === 0 && now.count === 1
   const pressStep = () => {
     const step = oneStep && rows ? waiting(rows)[0]?.querySelector<HTMLElement>('[data-next-step]') : undefined
     if (step && !step.matches(':disabled, [aria-disabled="true"]')) step.click()
@@ -181,12 +189,12 @@ export function useNextStep(run: UiChatPartProps): {
       onPointerEnter={undefined}
       onPointerOver={event => {
         if (event.pointerType === 'touch') return aimAt(event)
-        if (onChecks(event.target)) return leave()
+        if (hasOwnPress(event.target)) return leave()
         pointAt(event.target)
         stay()
       }}
       onFocus={event => {
-        if (onChecks(event.target)) return leave()
+        if (hasOwnPress(event.target)) return leave()
         aimAt(event)
         stay()
       }}
@@ -197,15 +205,16 @@ export function useNextStep(run: UiChatPartProps): {
       }}
       // On a touch screen a label's first tap opens its card, where its link is again; the next one is the label's own. The step's words of one repo press at once.
       onClickCapture={event => {
-        if (!touched.current || tappedOpen.current || !holds || oneStep || onChecks(event.target)) return
+        if (!touched.current || tappedOpen.current || !holds || oneStep || hasOwnPress(event.target)) return
         event.preventDefault()
         event.stopPropagation()
         stay()
       }}
     >
-      {/* Drawn while the session works, with no request yet: the modules' labels read its requests, and so find one it opens. */}
+      <PrLabels prs={prs} run={run} />
+      {/* Drawn while the session works, with no request yet: its git host's module reads its requests there, and so finds one it opens. */}
       {(prs.length > 0 || run.working) && <ChatParts at="labels" run={run} />}
-      {prs.length === 0 && now.count > 0 && (
+      {labels.length === 0 && now.count > 0 && (
         <button type="button" aria-label={`Next step: ${words}`} aria-expanded={oneStep ? undefined : shown} className={LABEL} onClick={pressStep}>
           {words}
         </button>
@@ -234,7 +243,7 @@ export function useNextStep(run: UiChatPartProps): {
       <div ref={setRows} className="min-w-0 flex-1" hidden={saying}>
         <WorkRowPlace.Provider value="line">
           <RowsOfRun run={run}>
-            <ChatParts at="work" run={run} />
+            <WorkRows run={run} />
           </RowsOfRun>
         </WorkRowPlace.Provider>
       </div>

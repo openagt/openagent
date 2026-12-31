@@ -78,10 +78,10 @@ export interface AgentMeta {
   prChecks?: PullRequestCheck[]
   /** The branch the run's pull request goes into, while it conflicts with it, as the git host last said with its checks: marked like {@link prState}. */
   prConflictsWith?: string
-  /** The pull requests the run opened before {@link pr}, oldest first, each marked with how it stands like {@link prState}, with its branch, its own lines added and taken out, its checks, and the branch it conflicts with. */
-  earlierPrs?: { number: number; url: string; state?: 'open' | 'draft' | 'merged' | 'closed'; branch?: string; diff?: { additions: number; deletions: number }; checks?: PullRequestCheck[]; conflictsWith?: string }[]
-  /** The pull requests of its copies of other repositories, by the copy's name, each marked with how it stands like {@link prState}, its own lines added and taken out, its checks, and the branch it conflicts with. */
-  copyPrs?: { repo: string; number: number; url: string; branch?: string; state?: 'open' | 'draft' | 'merged' | 'closed'; diff?: { additions: number; deletions: number }; checks?: PullRequestCheck[]; conflictsWith?: string }[]
+  /** The pull requests the run opened before {@link pr}, oldest first, each marked with how it stands like {@link prState}, with its title, its branch, its own lines added and taken out, its checks, and the branch it conflicts with. */
+  earlierPrs?: { number: number; url: string; state?: 'open' | 'draft' | 'merged' | 'closed'; title?: string; branch?: string; diff?: { additions: number; deletions: number }; checks?: PullRequestCheck[]; conflictsWith?: string }[]
+  /** The pull requests of its copies of other repositories, by the copy's name, each marked with how it stands like {@link prState}, its title, its own lines added and taken out, its checks, and the branch it conflicts with. */
+  copyPrs?: { repo: string; number: number; url: string; branch?: string; state?: 'open' | 'draft' | 'merged' | 'closed'; title?: string; diff?: { additions: number; deletions: number }; checks?: PullRequestCheck[]; conflictsWith?: string }[]
   /** The model the run's agent was started with; absent when it was left on the agent's own default. */
   model?: string
   /** How hard that model was told to think, by the coding agent's own names; absent, it thinks as it does by default. */
