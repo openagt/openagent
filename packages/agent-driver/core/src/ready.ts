@@ -70,8 +70,9 @@ export async function checkCliReady(spec: CliSpec, opts: DriverReadyOptions = {}
 
   const version = await probe(bin, ['--version'])
   if (!version.ok) {
-    // One that is there and breaks says why: installed again, it may start.
-    const said = version.output.trim().split('\n')[0]
+    // One that is there and breaks says why: installed again, it may start. Node says where a program threw first, and the error lines later.
+    const lines = version.output.trim().split('\n')
+    const said = lines.find(line => /^\w*Error( \[\w+\])?: /.test(line)) ?? lines[0]
     const problem = said ? `\`${bin}\` is on this computer but does not start: ${said}` : `\`${bin}\` not found — ${spec.install}`
     problems.push(problem)
     if (spec.fixes?.install !== undefined) fix = { kind: 'install', command: spec.fixes.install, problem }

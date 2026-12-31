@@ -56,7 +56,7 @@ function runItem(state: AgentState): AttentionItem {
   if (loggedOut(state) && state.list !== undefined) {
     return { kind: 'setup', scope: 'run', id, words: `Connect ${state.label}`, detail: `Sessions run on ${state.label}, with your own account.`, fix: { label: `Connect ${state.label}`, action: 'connect' } }
   }
-  const fix = notInstalled(state) && state.fix?.kind === 'install' ? { label: `Install ${state.label}`, action: 'install' } : state.list !== undefined && !notInstalled(state) ? { label: 'Add account', action: 'connect' } : undefined
+  const fix = state.fix?.kind === 'install' ? { label: `Install ${state.label}`, action: 'install' } : state.list !== undefined && !notInstalled(state) ? { label: 'Add account', action: 'connect' } : undefined
   const words = agentWords(state)
   // The command an install runs is said under its words, so the person sees what is done on their computer; why the last one failed, after it.
   const detail = [fix?.action === 'install' ? `\`${state.fix!.command}\`` : state.problem !== words ? state.problem : undefined, state.failed].filter(Boolean).join(' ')

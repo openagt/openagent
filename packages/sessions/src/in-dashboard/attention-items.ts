@@ -16,9 +16,9 @@ export function agentOfItem(item: string | undefined): string | undefined {
   return item?.startsWith('agent:') ? item.slice('agent:'.length) : undefined
 }
 
-/** Whether the agent's program is missing here. */
+/** Whether the agent's program is missing here. One that is there and does not start is not, though installing it again is its fix too. */
 export function notInstalled(state: AgentState): boolean {
-  return !state.ready && (state.fix?.kind === 'install' || / not found/.test(state.problem ?? ''))
+  return !state.ready && /^\S+ not found/.test(state.problem ?? '')
 }
 
 /** Whether what is in the way of the agent is its own login. */

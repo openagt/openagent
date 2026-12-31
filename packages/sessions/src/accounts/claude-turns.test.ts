@@ -292,6 +292,20 @@ test('a run starts on the account it was told to; with every account at its limi
   assert.equal(seen.length, 2)
 }))
 
+test('with an account its agent refused among those that are out, the turn does not end as if each only had to wait', withFile(async (path, home) => {
+  home.add('Dani', DANI)
+  const driver = () => new ClaudeCodeDriver({ spawn: turns([], []), env: home.env, accounts: accountRotation(claudeLogins(), { ownLoginThere: () => true, path, now: () => NOW }) })
+  const says = async (words: string) => {
+    const session = await driver().start({ cwd: '/ws' })
+    await assert.rejects(session.prompt('go'), (err: unknown) => err instanceof UsageLimitError && (assert.equal(err.message, words), true))
+  }
+  markLimited(OWN_NAME, NOW + 3 * HOUR, NOW, path)
+  markLimited('Dani', undefined, NOW, path, REFUSED)
+  await says(`No Claude account can go on: Claude refused Dani's, and ${OWN_NAME}'s is at its limit, free again in 3 h. Settings › Accounts says why.`)
+  markLimited(OWN_NAME, undefined, NOW, path, REFUSED)
+  await says(`No Claude account can go on: Claude refused ${OWN_NAME}'s and Dani's. Settings › Accounts says why.`)
+}))
+
 test('a limit line on a turn that went through, a turn that failed on something else, and a stopped turn are no limit to switch over', withFile(async (path, home) => {
   home.add('Dani', DANI)
   const rejected = LIMITED(NOW + HOUR).slice(0, 2)

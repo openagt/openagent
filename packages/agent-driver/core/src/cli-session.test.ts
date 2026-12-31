@@ -99,6 +99,13 @@ test('a real CLI that exits before reading stdin does not crash the process (#94
   await new Promise(resolvePromise => setTimeout(resolvePromise, 100))
 })
 
+test('a turn whose program is gone, or whose folder is, says which: Node says the same of both', async () => {
+  const start = (bin: string, cwd: string) =>
+    runCliSession({ bin, args: ['-e', ''], cwd, env: process.env, prompt: 'go', spawn: spawn as unknown as SpawnLike, emit: () => {}, signals: [], driver: 'agent', parser: { push: () => [], result: () => ({ text: 'ok' }) } })
+  await assert.rejects(start('agent-not-here', process.cwd()), { message: '`agent-not-here` not found. Install it, or put it back on your PATH, then send your message again.' })
+  await assert.rejects(start(process.execPath, '/not/here'), { message: 'The folder this session works in is gone: /not/here' })
+})
+
 test('runCliSession emits no telemetry when the process closes after an abort', async () => {
   const events: DriverEvent[] = []
   const controller = new AbortController()
