@@ -90,7 +90,8 @@ export function useSessionMenu({ projectId, agentId, live, name, session, resume
   // OpenAgent is not answering: Stop cannot reach the agent, here as in the composer.
   const down = useOpenAgentDown()
 
-  const [confirmDelete, setConfirmDelete] = useState(false)
+  // The session the question is of: with another one shown (the browser's Back pressed over it), a yes would delete that one.
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
 
   const openApp = (target: 'files' | 'editor') => run(() => projectSessions.open(projectId, { agentId, target }), 'Failed to open.')
 
@@ -177,7 +178,7 @@ export function useSessionMenu({ projectId, agentId, live, name, session, resume
       )}
 
       {deletable && (
-        <DropdownMenuItem onClick={() => setConfirmDelete(true)} className="text-danger">
+        <DropdownMenuItem onClick={() => setConfirmDelete(agentId)} className="text-danger">
           <Trash2 className="h-3.5 w-3.5 shrink-0" /> Delete session…
         </DropdownMenuItem>
       )}
@@ -190,8 +191,8 @@ export function useSessionMenu({ projectId, agentId, live, name, session, resume
       {offered.overlay}
       {onDeleted && (
         <ConfirmDialog
-          open={confirmDelete}
-          onOpenChange={setConfirmDelete}
+          open={confirmDelete === agentId}
+          onOpenChange={open => setConfirmDelete(open ? agentId : null)}
           title="Delete this session?"
           body={
             <>

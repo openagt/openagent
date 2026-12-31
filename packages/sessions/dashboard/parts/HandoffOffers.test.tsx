@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { UiOffer } from '@openagt/ui/module'
 import { ModulesContext, mountedOf, type MountedAction } from '@openagt/ui/module/testing'
 
@@ -143,6 +143,34 @@ describe('the next step of a session', () => {
     const [inPanel] = await screen.findAllByRole('button', { name: 'Open PR' })
     fireEvent.click(inPanel!)
     await waitFor(() => expect(screen.getAllByRole('button', { name: 'Merge PR' })).toHaveLength(2))
+  })
+
+  test("a question, a step going on and what it said are the session's they were pressed in: another session shown has none of them, and a yes there runs nothing", async () => {
+    const ran: string[] = []
+    let done = () => {}
+    const discard: MountedAction<'chat.handoff'> = { ...openPr, id: 'discard', label: 'Discard changes', offer: () => ({ rank: 1, confirm: { title: 'Discard?', confirmLabel: 'Discard' } }), run: async (_host, on) => (ran.push(`discard ${on.agentId}`), { ok: true }) }
+    const publish: MountedAction<'chat.handoff'> = { ...openPr, id: 'publish', label: 'Publish', busyLabel: 'Publishing…', offer: () => ({ rank: 0 }), run: (_host, on) => new Promise(resolve => (done = () => resolve({ ok: true, said: `Published ${on.agentId}.` }))) }
+    const page = (agentId: string, action: MountedAction<'chat.handoff'>) => (
+      <ModulesContext.Provider value={mountedOf({ actions: { 'chat.handoff': [action] } })}>
+        <HandoffOffers projectId="p1" agentId={agentId} />
+      </ModulesContext.Provider>
+    )
+    const asked = render(page('r-a', discard))
+    fireEvent.click(await screen.findByRole('button', { name: 'Discard changes' }))
+    await screen.findByText('Discard?')
+    asked.rerender(page('r-b', discard))
+    await waitFor(() => expect(screen.queryByText('Discard?')).toBeNull())
+    expect(ran).toEqual([])
+    cleanup()
+
+    const pressed = render(page('r-c', publish))
+    fireEvent.click(await screen.findByRole('button', { name: 'Publish' }))
+    await screen.findByRole('button', { name: 'Publishing…' })
+    pressed.rerender(page('r-d', publish))
+    expect((await screen.findByRole('button', { name: 'Publish' })).getAttribute('aria-disabled')).toBeNull()
+    await act(async () => done())
+    expect(screen.queryByText('Published r-c.')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Publish' }).getAttribute('aria-disabled')).toBeNull()
   })
 
   test("a press done stays busy until the step after it is known: it never says its old words again meanwhile", async () => {

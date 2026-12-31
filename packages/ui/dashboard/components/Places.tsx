@@ -113,18 +113,31 @@ export function useOffers<P extends ActionPlace>(place: P, on: ActionPlaces[P] |
   return { offers, reask }
 }
 
-/** Run an offered action: its link, its dialog, or its run, asked first when it asks to be. `overlay` is drawn where it outlives a menu that closed. */
+/**
+ * Run an offered action: its link, its dialog, or its run, asked first when it asks to be. `overlay` is drawn where it outlives a menu that closed.
+ * A question, a dialog and `pending` are those of the `on` they were pressed for: with another one shown (the browser's Back pressed
+ * over the question), a yes would run on that one.
+ */
 export function useRunOffer<P extends ActionPlace>(on: ActionPlaces[P] | null, done: (offered: Offered<P>, result: UiActionResult) => void): { press: (offered: Offered<P>) => void; pending: string | null; overlay: ReactNode } {
   const services = useContext(HostServicesContext) ?? INERT_HOST_SERVICES
-  const [pending, setPending] = useState<string | null>(null)
+  const onKey = JSON.stringify(on)
+  const [running, setRunning] = useState<{ key: string; onKey: string } | null>(null)
+  const pending = running?.onKey === onKey ? running.key : null
   const [confirming, setConfirming] = useState<Offered<P> | null>(null)
   const [dialog, setDialog] = useState<Offered<P> | null>(null)
+  const [askedOf, setAskedOf] = useState(onKey)
+  if (askedOf !== onKey) {
+    setAskedOf(onKey)
+    setConfirming(null)
+    setDialog(null)
+  }
   const run = async (offered: Offered<P>): Promise<UiActionResult> => {
     if (on === null || !offered.action.run) return { ok: true }
-    setPending(offered.key)
+    const mine = { key: offered.key, onKey }
+    setRunning(mine)
     const host = moduleHost({ ...services, package: offered.action.package })
     const result: UiActionResult = await offered.action.run(host as never, on as never).catch((err: unknown) => ({ ok: false as const, error: err instanceof Error ? err.message : String(err) }))
-    setPending(null)
+    setRunning(was => (was === mine ? null : was))
     done(offered, result)
     return result
   }

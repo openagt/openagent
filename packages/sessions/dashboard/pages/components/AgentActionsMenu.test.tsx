@@ -152,6 +152,18 @@ describe('AgentActionsMenu (#toolbar-menu)', () => {
     await waitFor(() => expect(removeSession).toHaveBeenCalledWith('p1', { agentId: 'run-1' }))
   })
 
+  test("the question is the session's it was asked for: with another one shown, it is gone, and nothing is deleted", async () => {
+    const page = (agentId: string) => <AgentActionsMenu projectId="p1" agentId={agentId} events={[]} label={agentId} onDeleted={vi.fn()} />
+    const { rerender } = render(page('run-1'))
+    openMenu()
+    fireEvent.click(await screen.findByText('Delete session…'))
+    await screen.findByText('Delete this session?')
+    // The browser's Back, pressed over the question.
+    rerender(page('run-2'))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull())
+    expect(removeSession).not.toHaveBeenCalled()
+  })
+
   test("Delete names what stays: a session on its branch keeps it in git; one in the project's folder, which has no branch, leaves its changes there", async () => {
     const { unmount } = render(<AgentActionsMenu projectId="p1" agentId="run-1" events={[]} onDeleted={vi.fn()} />)
     openMenu()
