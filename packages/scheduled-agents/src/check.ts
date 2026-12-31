@@ -1,4 +1,4 @@
-import { execFile } from 'node:child_process'
+import { spawn } from 'node:child_process'
 import { FOUND_MAX, LAST_RUN_ENV, NEVER_STARTED_SINCE_MS, SWITCHED_ON_ENV, TRY_TIMEOUT_MS } from './names.js'
 import { commandPrompt, type ScheduledCommand, type Takes } from './schedule.js'
 
@@ -9,6 +9,9 @@ import { commandPrompt, type ScheduledCommand, type Takes } from './schedule.js'
  * `each`, which runs to continue or start. A run the check started is handed what it printed,
  * after its command and apart from it; a person trying a line is shown it the same way.
  */
+
+/** The most a check may print, in characters. */
+const OUTPUT_MAX = 4 * 1024 * 1024
 
 /** What a check said. */
 export interface CheckResult {
@@ -24,13 +27,30 @@ export interface CheckResult {
  */
 export function runCheck(repo: string, shell: string, timeoutMs: number, lastRun: string, switchedOn?: string, account: Record<string, string> = {}): Promise<CheckResult> {
   return new Promise<CheckResult>(resolve => {
-    const child = execFile('sh', ['-c', shell], { cwd: repo, timeout: timeoutMs, maxBuffer: 4 * 1024 * 1024, env: { ...process.env, ...account, [LAST_RUN_ENV]: lastRun, ...(switchedOn !== undefined ? { [SWITCHED_ON_ENV]: switchedOn } : {}) } }, (err, stdout, stderr) => {
-      // A check ended for running out of its time says so: what it had printed to then says nothing of why it failed.
-      const why = err?.killed ? `it took longer than ${timeoutMs / 1000} seconds` : err && !String(stderr).trim() ? err.message : String(stderr)
-      resolve({ ok: !err, stdout: String(stdout), stderr: why })
-    })
+    // Its own process group, so its time limit ends all the line started (`curl … | jq`), not its shell alone: each tick would leave its own behind.
     // Nobody types to a check: one that reads its input finds it at its end at once, where it would wait out its whole budget.
-    child.stdin?.end()
+    const child = spawn('sh', ['-c', shell], { cwd: repo, detached: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...account, [LAST_RUN_ENV]: lastRun, ...(switchedOn !== undefined ? { [SWITCHED_ON_ENV]: switchedOn } : {}) } })
+    let [stdout, stderr, cut] = ['', '', '']
+    const end = (why: string): void => {
+      cut ||= why
+      try {
+        process.kill(-child.pid!, 'SIGKILL')
+      } catch {
+        // Already gone.
+      }
+      child.stdout.destroy()
+      child.stderr.destroy()
+    }
+    const timer = setTimeout(() => end(`it took longer than ${timeoutMs / 1000} seconds`), timeoutMs)
+    child.stdout.setEncoding('utf8').on('data', (chunk: string) => (stdout += chunk).length > OUTPUT_MAX && end('it printed too much'))
+    child.stderr.setEncoding('utf8').on('data', (chunk: string) => (stderr += chunk).length > OUTPUT_MAX && end('it printed too much'))
+    child.once('error', err => (clearTimeout(timer), resolve({ ok: false, stdout, stderr: err.message })))
+    child.once('close', code => {
+      clearTimeout(timer)
+      // A check ended for running out of its time says so: what it had printed to then says nothing of why it failed.
+      const ok = code === 0 && cut === ''
+      resolve({ ok, stdout, stderr: cut || (ok || stderr.trim() ? stderr : `it ended with exit code ${code}`) })
+    })
   })
 }
 

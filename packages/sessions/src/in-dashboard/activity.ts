@@ -45,9 +45,9 @@ export interface ActivityDeps {
   readAgents: (project: ProjectRef) => Promise<AgentMeta[]>
 }
 
-/** Map one agent to its current activity item: `started` while running, else `finished`. */
+/** Map one agent to its current activity item: `started` while running, or paused while OpenAgent restarts, else `finished`. */
 function activityFor(project: ProjectRef, agent: AgentMeta): Activity {
-  const kind = agent.status === 'running' ? 'started' : 'finished'
+  const kind = agent.status === 'running' || agent.status === 'paused' ? 'started' : 'finished'
   return {
     projectId: project.id,
     projectName: project.name,

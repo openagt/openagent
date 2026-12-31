@@ -198,6 +198,32 @@ describe('runs that start or end (#627)', () => {
     expect(made.mock.calls.map(call => call[0])).toEqual(['Agent started · p', 'Agent finished · p'])
   })
 
+  test("each turn of a session is told as it starts and as it ends, by how it ended, and takes the place of the one before", () => {
+    const { rerender } = render(true)
+    rerender({ items: read([] as ActivityItem[]) })
+    for (const status of ['done', 'waiting', 'failed'] as const) {
+      rerender({ items: read([startedAgent('r1', 'work')]) })
+      rerender({ items: read([{ ...finishedAgent('r1', 'work'), status }]) })
+      // Read again with nothing new: told once.
+      rerender({ items: read([{ ...finishedAgent('r1', 'work'), status }]) })
+    }
+    expect(made.mock.calls.map(call => call[1]?.body)).toEqual(['Started: work', 'Finished: work', 'Started: work', 'Waiting: work', 'Started: work', 'Failed: work'])
+    expect(made.mock.calls.at(-1)![0]).toBe('Agent failed · p')
+    expect(shown.map(one => one.closed)).toEqual([true, true, true, true, true, false])
+  })
+
+  test('where the browser lets no page make a notification, as Chrome on Android, nothing breaks', () => {
+    vi.stubGlobal('Notification', class {
+      static permission = 'granted'
+      constructor() {
+        throw new TypeError("Failed to construct 'Notification': Illegal constructor. Use ServiceWorkerRegistration.showNotification() instead.")
+      }
+    })
+    const { rerender } = render(true)
+    rerender({ items: read([] as ActivityItem[]) })
+    expect(() => rerender({ items: read([startedAgent('r1', 'work')]) })).not.toThrow()
+  })
+
   test('switched off, nothing is told', () => {
     const { rerender } = render(false)
     rerender({ items: read([startedAgent('r1')]) })

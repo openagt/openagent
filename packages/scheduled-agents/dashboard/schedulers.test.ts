@@ -418,6 +418,13 @@ describe('when a row that is on starts next', () => {
     expect(nextStart({ ...work, every: '7d', lastRun: ago(24 * HOUR) }, now)).toBe('Next start in 6 days, if there is work')
   })
 
+  test('a row whose last session was deleted waits all the same: the scheduler keeps when it started it', () => {
+    const row = schedulerRow(GEMSTACK, { on: true, running: true, starts: { plan: ago(3 * HOUR).at }, schedule: [{ command: 'plan', every: '6h', when: 'npx x' }] })
+    expect(row.commands[0]!.startedAt).toBe(ago(3 * HOUR).at)
+    expect(nextStart({ ...work, startedAt: ago(3 * HOUR).at }, now)).toBe('Next start in 3h, if there is work')
+    expect(nextStart({ ...work, lastRun: ago(HOUR), startedAt: ago(3 * HOUR).at }, now)).toBe('Next start in 5h, if there is work')
+  })
+
   test('a row with a shell line, its wait over or never started: it starts when there is work, which the scheduler asks every minute', () => {
     expect(nextStart({ ...work, lastRun: ago(7 * HOUR) }, now)).toBe('Starts when there is work')
     expect(nextStart(work, now)).toBe('Starts when there is work')

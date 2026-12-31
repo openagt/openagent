@@ -1,6 +1,10 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { test } from 'node:test'
+import { isPidAlive } from '@openagt/agent-driver'
 import { FOUND_MAX, TRY_TIMEOUT_MS } from './names.js'
 import { checkFailure, checkFound, eachItems, FOUND_OPENING, isDue, lastRunValue, resumeText, RESUMED_OPENING, RESUMED_OPENING_OWN, runCheck, tryCheck } from './check.js'
 
@@ -11,6 +15,20 @@ test('a check reads the time it is given as $LAST_RUN, run through the shell at 
   // One that runs out of its time says so, whatever it had printed; one that fails says its own error.
   assert.deepEqual(await runCheck(process.cwd(), 'echo half; echo oops >&2; sleep 5', 300, 'x'), { ok: false, stdout: 'half\n', stderr: 'it took longer than 0.3 seconds' })
   assert.deepEqual(await runCheck(process.cwd(), 'echo oops >&2; exit 3', 10_000, 'x'), { ok: false, stdout: '', stderr: 'oops\n' })
+})
+
+test('a check that runs out of its time ends with everything it started: a program at the end of a pipe is not left running', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'scheduler-check-'))
+  try {
+    const said = await runCheck(dir, "sh -c 'echo $$ > pid; exec sleep 60' | cat", 1_000, 'x')
+    assert.deepEqual(said, { ok: false, stdout: '', stderr: 'it took longer than 1 seconds' })
+    const pid = Number(await readFile(join(dir, 'pid'), 'utf8'))
+    assert.ok(pid > 0)
+    for (const by = Date.now() + 5_000; isPidAlive(pid) && Date.now() < by; ) await new Promise(resolve => setTimeout(resolve, 20))
+    assert.equal(isPidAlive(pid), false)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
 })
 
 /** The time the check was given, which a cut output names. */
