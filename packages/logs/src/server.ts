@@ -40,8 +40,8 @@ export const people = read(async (host: RpcHost, { project, emails }: { project:
   return of ? gitAccountsOf(host.plugins).people(of.dir, idsOf(emails)) : []
 })
 
-/** Everyone on the team, each with their sessions of the last `days` days in these projects; none while Team mode is off. */
+/** Everyone on the team, each with their sessions of the last `days` days, or with none said of all time, in these projects; none while Team mode is off. */
 export const members = read(
-  async (host: RpcHost, { projects, days }: { projects: string[]; days: number }): Promise<Member[] | null> =>
-    teamMembers(idsOf(projects), Date.now() - count('days', days) * DAY, { ...depsOf(host), team: () => readTeam(teamPath(process.env)), people: gitAccountsOf(host.plugins).people }, host.caller?.login),
+  async (host: RpcHost, { projects, days }: { projects: string[]; days?: number }): Promise<Member[] | null> =>
+    teamMembers(idsOf(projects), days === undefined ? 0 : Date.now() - count('days', days) * DAY, { ...depsOf(host), team: () => readTeam(teamPath(process.env)), people: gitAccountsOf(host.plugins).people }, host.caller?.login),
 )
