@@ -42,7 +42,10 @@ export interface Chrome {
  */
 export async function launchChrome(chromePath: string, timeoutMs = 60_000): Promise<Chrome> {
   const profile = await mkdtemp(join(tmpdir(), PROFILE_PREFIX))
-  const child = spawn(chromePath, chromeArgs(profile), { stdio: 'ignore' })
+  // Chrome makes a socket in its temporary folder, and on Linux ends at once where that socket's path is over 107
+  // characters: a session's scratch folder is that long under a long user name, so it gets a short one of its own.
+  const sockets = await mkdtemp(join(process.platform === 'linux' ? '/tmp' : tmpdir(), PROFILE_PREFIX))
+  const child = spawn(chromePath, chromeArgs(profile), { stdio: 'ignore', env: { ...process.env, TMPDIR: sockets } })
   let closed = false
   const close = async (): Promise<void> => {
     if (closed) return
@@ -56,7 +59,7 @@ export async function launchChrome(chromePath: string, timeoutMs = 60_000): Prom
       await exited
       clearTimeout(force)
     }
-    await rm(profile, { recursive: true, force: true, maxRetries: 3 }).catch(() => {})
+    for (const dir of [profile, sockets]) await rm(dir, { recursive: true, force: true, maxRetries: 3 }).catch(() => {})
   }
   const failed = new Promise<never>((_, reject) => {
     child.once('error', err => reject(new Error(`Chrome could not start: ${err.message}`)))

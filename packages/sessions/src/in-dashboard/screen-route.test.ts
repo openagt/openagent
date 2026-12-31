@@ -45,7 +45,7 @@ async function fakeScreen(t: TestContext) {
       return
     }
     let body = ''
-    req.on('data', chunk => (body += chunk))
+    req.setEncoding('utf8').on('data', chunk => (body += chunk))
     req.on('end', () => {
       const input = JSON.parse(body) as { type?: string }
       inputs.push(input)
@@ -100,9 +100,13 @@ test('what the person did is passed on as JSON, and answered with a status and n
   assert.equal(refused.status, 400)
   assert.equal(await refused.text(), '', 'what the screen says about it stays there')
   assert.equal((await send('not json')).status, 400)
-  // More than a person types at once is not read to its end: refused, or the connection cut.
-  assert.notEqual(await send(JSON.stringify({ text: 'x'.repeat(20_000) })).then(answer => answer.status, () => 'cut'), 204)
-  assert.equal(screen.inputs.length, 2)
+  // The longest text a person can paste, each of its characters three bytes.
+  const pasted = { type: 'text', text: '\u20ac'.repeat(32_768) }
+  assert.equal((await send(JSON.stringify(pasted))).status, 204)
+  assert.deepEqual(screen.inputs.at(-1), pasted)
+  // More than that is not read to its end: refused, or the connection cut.
+  assert.notEqual(await send(JSON.stringify({ text: 'x'.repeat(300_000) })).then(answer => answer.status, () => 'cut'), 204)
+  assert.equal(screen.inputs.length, 3)
 })
 
 test('only the two calls of a screen are passed on, each by its own method', async t => {
