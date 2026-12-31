@@ -209,6 +209,17 @@ test('what a clean-up cut short left is deleted by the next, and one asked to st
     assert.ok(await there(join(folder, 'shop/node_modules')))
   }))
 
+test('on a full disk, where nothing can be written, it cleans up all the same, and is kept once there is room', () =>
+  setup(async ({ store, run }) => {
+    const folder = await session('run-old', 20)
+    let full = true
+    const filling: MemoryStore = { ...store, save: async (...given) => (full && (await there(join(folder, 'shop/node_modules'))) ? Promise.reject(new Error('ENOSPC: no space left on device')) : ((full = false), store.save(...given))) }
+    await run({ store: filling })
+    assert.equal(await there(join(folder, 'shop/node_modules')), false)
+    const { last } = await readHistory(store)
+    assert.equal(last?.at, NOW.toISOString())
+  }))
+
 test('what a person switches off while it cleans up stays from then on', async () => {
   let on: Setup | undefined
   await setup(

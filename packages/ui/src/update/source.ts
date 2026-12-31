@@ -101,6 +101,6 @@ export const execLogged: Exec = (command, args, cwd, log) =>
     const child = spawn(command, args, { cwd, stdio: ['ignore', fd, fd], timeout: COMMAND_MS, env: process.env })
     closeSync(fd)
     const said = `\`${[command, ...args].join(' ')}\``
-    child.once('error', err => reject(new Error(`${said} could not run: ${err.message}`)))
+    child.once('error', (err: NodeJS.ErrnoException) => reject(new Error(err.code === 'ENOENT' ? `\`${command}\` is not on this computer. Install it, then update again.` : `${said} could not run: ${err.message}`)))
     child.once('exit', (code, signal) => (code === 0 ? resolve() : reject(new Error(`${said} ${signal ? `was ended by ${signal}` : `exited with code ${code}`}`))))
   })

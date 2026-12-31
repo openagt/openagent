@@ -549,6 +549,7 @@ export function AddProjectDialog({
   const repoGroups = choices.groups.filter(group => view !== 'github' || group.value !== HERE)
   const groups: DialogGroup[] =
     view === 'start' && !typed.trim() ? [{ value: 'sources', label: 'Start from', items: SOURCES.map(one => ({ value: `source:${one.source}`, label: one.label, source: one.source })) }] : asDialog(repoGroups)
+  const hosted = choices.where.filter(one => `where:${one.key}` !== HERE)
   const back = () => {
     setTyped('')
     setView('start')
@@ -562,7 +563,7 @@ export function AddProjectDialog({
   const make = async (event: FormEvent) => {
     event.preventDefault()
     setMaking({ busy: true })
-    const made = await newProject(host, name).catch(() => ({ ok: false as const, error: 'Could not reach the daemon.' }))
+    const made = await newProject(host, name).catch((err: unknown) => ({ ok: false as const, error: err instanceof Error ? err.message : 'The project could not be made.' }))
     if (!made.ok) return setMaking({ busy: false, error: made.error })
     projectsChanged({ added: true })
     choices.madeProject(made.path)
@@ -629,7 +630,9 @@ export function AddProjectDialog({
                     <Combobox.Input ref={inputRef} aria-label="Search repos" placeholder={'Search, or paste a GitHub address\u2026'} className="h-6 w-full min-w-0 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
                   </div>
                   <div className="max-h-[min(24rem,calc(100dvh-12rem))] overflow-y-auto overscroll-contain p-1.5">
-                    <Combobox.Empty className="px-2 py-1.5 text-sm text-muted-foreground empty:hidden">No repo by that name. Paste its address to add it.</Combobox.Empty>
+                    <Combobox.Empty className="px-2 py-1.5 text-sm text-muted-foreground empty:hidden">
+                      {typed.trim() ? 'No repo by that name. Paste its address to add it.' : hosted.some(one => one.loading || one.unreached || one.hint) ? '' : 'No repos to list. Add a GitHub account in Settings › Accounts, or paste a repo’s address.'}
+                    </Combobox.Empty>
                     <Combobox.List>
                       {(group: DialogGroup) => (
                         <Combobox.Group key={group.value} items={group.items}>
@@ -659,10 +662,8 @@ export function AddProjectDialog({
                         </Combobox.Group>
                       )}
                     </Combobox.List>
-                    {view === 'github' &&
-                      choices.where
-                        .filter(one => `where:${one.key}` !== HERE)
-                        .map(one => (one.loading ? <p key={one.key} role="status" className="px-2 py-1.5 text-xs text-muted-foreground">{one.loadingWords}</p> : one.unreached || one.hint ? <p key={one.key} className="px-2 py-1.5 text-xs text-muted-foreground">{one.unreached ?? one.hint}</p> : null))}
+                    {(view === 'github' || typed.trim()) &&
+                      hosted.map(one => (one.loading ? <p key={one.key} role="status" className="px-2 py-1.5 text-xs text-muted-foreground">{one.loadingWords}</p> : one.unreached || one.hint ? <p key={one.key} className="px-2 py-1.5 text-xs text-muted-foreground">{one.unreached ?? one.hint}</p> : null))}
                   </div>
                   {effects && view === 'start' && !typed.trim() && (
                     <div className="min-h-0 overflow-y-auto overscroll-contain border-t border-hairline px-4 py-3">

@@ -23,7 +23,7 @@ export function asAdmin(step: AdminStep, io: InstallIO): Promise<void> {
   io.out(`◆ ${step.says}`)
   return new Promise((resolvePromise, rejectPromise) => {
     spawn('sudo', ['/bin/sh', '-c', step.script], { stdio: 'inherit' })
-      .on('error', rejectPromise)
+      .on('error', (err: NodeJS.ErrnoException) => rejectPromise(err.code === 'ENOENT' ? new Error('it needs `sudo` to act as the administrator, and this computer has none. Install sudo, then run this again.') : err))
       .on('exit', code =>
         code === 0 ? resolvePromise() : rejectPromise(new Error('sudo did not take the password, or a step it ran failed; it says which above. Run this again to try once more.')),
       )

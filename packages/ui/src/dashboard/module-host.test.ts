@@ -34,6 +34,7 @@ export const echo = read(async (host, input) => ({ root: host.root, input }))
 export const nothing = read(async () => undefined)
 export const throws = read(async () => { throw new Error('broken read') })
 export const hangs = read(() => new Promise(() => {}))
+export const stuck = act(() => new Promise(() => {}))
 export const claim = act(async (host, input) => ({ claimed: input.id }))
 export const keep = act(async (host, input) => ({ kept: input.data.length }), { maxInput: 64 * 1024 })
 export const plain = async () => 'not wrapped'
@@ -44,7 +45,9 @@ export default { echo }`,
     assert.deepEqual(await callModuleFunction(file, 'claim', host, { id: 't1' }), { ok: true, output: { claimed: 't1' } })
     assert.deepEqual(await callModuleFunction(file, 'nothing', host, {}), { ok: true, output: null })
     assert.deepEqual(await callModuleFunction(file, 'throws', host, {}), { ok: false, error: 'broken read' })
-    assert.deepEqual(await callModuleFunction(file, 'hangs', host, {}, { timeoutMs: 20 }), { ok: false, error: 'the call hangs took too long' })
+    assert.deepEqual(await callModuleFunction(file, 'hangs', host, {}, { timeoutMs: 20 }), { ok: false, error: 'OpenAgent’s answer took too long' })
+    // What changes something goes on all the same, and may still be done.
+    assert.deepEqual(await callModuleFunction(file, 'stuck', host, {}, { timeoutMs: 20 }), { ok: false, error: 'It may still be under way: OpenAgent’s answer took too long' })
     // Told of what changes something, once it is done, and of no read.
     let told = 0
     const changed = (): void => void told++

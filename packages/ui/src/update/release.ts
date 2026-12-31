@@ -105,7 +105,9 @@ export async function runningRelease(home: string, env: NodeJS.ProcessEnv = proc
 
 /** npm's registry, asked for the whole document: the versions, and when each came out. */
 async function registryPackument(name: string): Promise<Packument> {
-  const res = await fetch(`https://registry.npmjs.org/${name}`, { signal: AbortSignal.timeout(ASK_MS) })
+  const res = await fetch(`https://registry.npmjs.org/${name}`, { signal: AbortSignal.timeout(ASK_MS) }).catch(() => {
+    throw new Error('npm did not answer. Is this computer online?')
+  })
   if (!res.ok) throw new Error(`npm answered ${res.status}`)
   return (await res.json()) as Packument
 }
