@@ -39,6 +39,8 @@ export function Stepper({ value, min = 1, max, unit, label, fewer, more, onChang
           step={1}
           value={value}
           aria-label={label}
+          // Scrolling the page over it is no step: the browser takes the wheel for one while the box has the keyboard.
+          onWheel={event => event.currentTarget.blur()}
           onChange={event => {
             // An emptied box is mid-edit rather than a number: `Number('')` is 0.
             const typed = event.target.value.trim()
