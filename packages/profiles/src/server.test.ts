@@ -17,6 +17,13 @@ test('the list only reads; every other function changes something', () => {
   for (const fn of [saveProfile, removeProfile]) assert.equal(rpcKind(fn), 'act')
 })
 
+test('profiles saved at the same moment, from two tabs, are all saved, and a new name and new options of one are both kept', async () => {
+  const host = computer()
+  await Promise.all(['One', 'Two', 'Three'].map(name => saveProfile(host, { name })))
+  await Promise.all([saveProfile(host, { id: 'one', name: 'First' }), saveProfile(host, { id: 'one', options: { publish: 'branch' } }), removeProfile(host, { id: 'two' })])
+  assert.deepEqual((await profiles(host, {})).slice(1), [{ id: 'one', name: 'First', options: { publish: 'branch' } }, { id: 'three', name: 'Three', options: {} }])
+})
+
 test('a profile saved, edited and removed, Default never; a name taken or that gives no id is refused', async () => {
   const host = computer()
   assert.deepEqual(await profiles(host, {}), [{ id: 'default', name: 'Default', options: {} }])
