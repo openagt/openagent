@@ -338,7 +338,8 @@ function OpenCard({ projectId, agentId, question: choice, active = false, focuse
         keys.current.submit()
         return
       }
-      if (pressed(e, 'pick') && keys.current.pickKey(Number(e.key))) e.preventDefault()
+      // Held down, it is one press: of several choices it would be ticked and unticked in turn.
+      if (pressed(e, 'pick') && (e.repeat || keys.current.pickKey(Number(e.key)))) e.preventDefault()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)

@@ -132,6 +132,13 @@ describe('QuestionCard', () => {
     expect(host.call).not.toHaveBeenCalled()
   })
 
+  test('a number held down picks once', () => {
+    render(panel({ question: several, active: true }))
+    fireEvent.keyDown(window, { key: '2' })
+    for (let i = 0; i < 3; i++) fireEvent.keyDown(window, { key: '2', repeat: true })
+    expect(screen.getByRole('checkbox', { name: 'Tests' }).getAttribute('aria-checked')).toBe('true')
+  })
+
   test('a single question has no number', () => {
     render(panel())
     expect(screen.getByRole('heading').textContent).toBe('Which database?')
