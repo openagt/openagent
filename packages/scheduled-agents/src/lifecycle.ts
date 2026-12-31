@@ -128,6 +128,8 @@ export function schedulersLifecycle(deps: Partial<SchedulersDeps> = {}): AppLife
       }
     },
     async projectRemoved(project, app, { files }) {
+      // One the page started since the last look is this OpenAgent's too.
+      if (await isOn(project.dir, app.settings)) started.add(project.dir)
       await stopIn(project.dir, app, { unlessKeepAlive: true })
       if (!files) return undefined
       // With its files: what the scheduler left in the project goes too, once it is stopped.

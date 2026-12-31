@@ -2,7 +2,7 @@ import { anyOwner, type TeamCaller } from '@openagt/team'
 import { act, read, type RpcComputerHost } from '@openagt/ui/rpc'
 import { measureAgain, readDisks, type Disk } from './disk.js'
 import { readHistory, type CleanUp } from './history.js'
-import { cleanNow, isCleaning } from './lifecycle.js'
+import { cleanNow, failedCleanUp, isCleaning } from './lifecycle.js'
 import { DAYS_MOST, ENTIRE, ENTIRE_MONTHS, isPeriod, MONTHS_MOST, REBUILDABLE, REBUILDABLE_DAYS, WHOLE, WHOLE_MONTHS, withLinked } from './settings.js'
 
 // cleanup's server part (`@openagt/ui/rpc`): what its Settings entry reads and does, in no project, since the disk is
@@ -42,7 +42,7 @@ export interface CleanupRead extends Periods {
 const refusal = (caller: TeamCaller | undefined): string | undefined => (caller && !caller.owner ? `Only ${anyOwner(caller.owners)} changes this.` : undefined)
 
 export const state = read(async (host: RpcComputerHost, _input: object): Promise<CleanupRead> => {
-  const [rebuildable, rebuildableDays, whole, wholeMonths, entire, entireMonths, { last }, disks] = await Promise.all([
+  const [rebuildable, rebuildableDays, whole, wholeMonths, entire, entireMonths, history, disks] = await Promise.all([
     host.settings.get(REBUILDABLE),
     host.settings.get(REBUILDABLE_DAYS),
     host.settings.get(WHOLE),
@@ -53,6 +53,7 @@ export const state = read(async (host: RpcComputerHost, _input: object): Promise
     host.projects().then(readDisks),
   ])
   const refused = refusal(host.caller)
+  const last = failedCleanUp() ?? history.last
   return { rebuildable, rebuildableDays, whole, wholeMonths, entire, entireMonths, cleaning: isCleaning(), ...disks, ...(last !== undefined ? { last } : {}), ...(refused !== undefined ? { refused } : {}) }
 })
 

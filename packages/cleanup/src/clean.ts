@@ -127,7 +127,9 @@ export async function clean(host: CleanHost, deps: CleanDeps = {}): Promise<void
   let [rebuildable, rebuildableDays, whole, wholeMonths, entire, entireMonths] = await readPeriods()
   const projects = await host.projects()
   const sessions = await sessionsHere(projects)
-  await changeHistory(history => ({ ...history, last: { at } }), store)
+  // On a full disk nothing can be written, and this is what makes room: it goes on, and is kept once it did.
+  const note = () => changeHistory(history => ({ ...history, last: history.last?.at === at ? history.last : { at } }), store)
+  const noted = await note().then(() => true, () => false)
   const parents = [...new Set(sessions.flatMap(session => session.folders.map(dirname)))]
   await removeGoing(parents)
 
@@ -193,6 +195,7 @@ export async function clean(host: CleanHost, deps: CleanDeps = {}): Promise<void
     }
   }
   await removeGoing(parents)
+  if (!noted) await note()
   await cleanPnpm(host, deps)
 }
 

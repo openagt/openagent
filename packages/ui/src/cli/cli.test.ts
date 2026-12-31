@@ -3,7 +3,7 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { createServer, type RequestListener } from 'node:http'
-import type { AddressInfo } from 'node:net'
+import { Server, type AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -220,6 +220,24 @@ test('a second run hands its repository to the dashboard on the port, prints the
   } finally {
     await running.close()
   }
+})
+
+test('a dashboard that may not have its port, or not write its folder, says which and what to do; any other reason is said as it is', async t => {
+  let why = new Error('no room left')
+  t.mock.method(Server.prototype, 'listen', function (this: Server) {
+    process.nextTick(() => this.emit('error', why))
+    return this
+  })
+  const says = async (error: Error) => {
+    why = error
+    const { io, err } = capture()
+    await withConfig(async () => assert.equal(await cli(['--port', '80'], io), 1))
+    return err.join('\n')
+  }
+  const refused = (more: object) => Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES', ...more })
+  assert.equal(await says(why), 'could not start the dashboard: no room left')
+  assert.equal(await says(refused({ syscall: 'listen' })), 'could not start the dashboard: your user is not allowed to use port 80. Pass --port <n> with a port from 1024 up.')
+  assert.equal(await says(refused({ syscall: 'mkdir', path: '/home/me/.openagent-sessions' })), 'could not start the dashboard: your user is not allowed to write /home/me/.openagent-sessions. Give it write access there, then run this again.')
 })
 
 test('a port held by a program that never answers is said to be taken, within seconds', { timeout: 10_000 }, async () => {

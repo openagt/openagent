@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { buildFolder, buildsOf, checkoutOf, checkoutSource, pointedBuild, runningFolder, type CheckoutSourceOptions } from './checkout.js'
-import { READY_MARK } from './source.js'
+import { execLogged, READY_MARK } from './source.js'
 import { updater } from './updater.js'
 
 // The update of a git checkout (#2452), on real repositories: an origin, and a checkout of it that
@@ -487,6 +487,15 @@ test('a branch that holds the checkout’s commit is taken by an automatic updat
     assert.equal(await runningFolder(home), buildFolder(builds, pr.first))
     await writeFile(join(home, '.git', 'openagent-build-branch'), `${second}\npr\n`)
     assert.deepEqual(await pointedBuild(home), { commit: pr.first })
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('an update that needs a program this computer does not have names it', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'update-program-'))
+  try {
+    await assert.rejects(execLogged('npm-not-here', ['install'], root, join(root, 'log')), { message: '`npm-not-here` not found. Install it, then update again.' })
   } finally {
     await rm(root, { recursive: true, force: true })
   }

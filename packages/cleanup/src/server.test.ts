@@ -4,6 +4,7 @@ import { test } from 'node:test'
 import { rpcKind, type RpcComputerHost } from '@openagt/ui/rpc'
 import { computerRpcHost } from '@openagt/ui/testing'
 import { changeHistory } from './history.js'
+import { cleanNow } from './lifecycle.js'
 import { save, start, state } from './server.js'
 
 // Settings › Cleanup's functions, against settings kept in memory and this computer's data, a test's own.
@@ -62,4 +63,12 @@ test('on a machine shared by a team, everyone sees the last cleanup, and only it
   const owner = computerRpcHost({ caller: caller(true) })
   assert.deepEqual(await save(owner, { whole: true }), { ok: true })
   assert.equal((await state(owner, {})).refused, undefined)
+})
+
+test('a cleanup that failed as a whole is said on the page with why, until one went through', async () => {
+  const host = computerRpcHost()
+  await cleanNow({ ...host, projects: async () => Promise.reject(new Error('ENOSPC: no space left on device')) })
+  assert.equal((await state(host, {})).last?.error, 'The cleanup stopped: ENOSPC: no space left on device')
+  await cleanNow(host)
+  assert.equal((await state(host, {})).last?.error, undefined)
 })

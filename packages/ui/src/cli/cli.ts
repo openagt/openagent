@@ -199,7 +199,7 @@ async function runForegroundDaemonCmd(args: CliArgs, io: CliIO, { updates }: Pic
     // Another dashboard has the port (#2141): this one hands it the folder rather than failing.
     // An ephemeral port never collides, so it never joins.
     if ((err as NodeJS.ErrnoException).code === 'EADDRINUSE' && port !== 0) return joinRunning(port, project, io)
-    io.err(`could not start the dashboard (${err instanceof Error ? err.message : String(err)}).`)
+    io.err(`could not start the dashboard: ${whyNot(err, port)}`)
     return 1
   }
   if (ended === 'restart') {
@@ -208,6 +208,14 @@ async function runForegroundDaemonCmd(args: CliArgs, io: CliIO, { updates }: Pic
   }
   io.out('◆ dashboard stopped.')
   return 0
+}
+
+/** Why the dashboard did not start, in words where they are plain. */
+function whyNot(err: unknown, port: number): string {
+  const { code, syscall, path } = err as NodeJS.ErrnoException
+  if (code === 'EACCES' && syscall === 'listen') return `your user is not allowed to use port ${port}. Pass --port <n> with a port from 1024 up.`
+  if (code === 'EACCES' && path !== undefined) return `your user is not allowed to write ${path}. Give it write access there, then run this again.`
+  return err instanceof Error ? err.message : String(err)
 }
 
 /**

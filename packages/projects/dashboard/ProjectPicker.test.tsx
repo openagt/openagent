@@ -535,6 +535,25 @@ describe('SidebarProject', () => {
     rerender([ALPHA, { id: 'my-app-3', path: '/home/me/projects/my-app', addedAt: '2026-01-01T00:00:00.000Z', name: 'my-app' }])
     await waitFor(() => expect(onAdded).toHaveBeenCalledWith('my-app-3'))
   })
+
+  test('a new project that could not be made says why', async () => {
+    newProject.mockRejectedValue(new Error("EACCES: permission denied, mkdir '/home/me/projects/my-app'"))
+    renderAdd()
+    fireEvent.click(dialog().getByRole('option', { name: /^New project/ }))
+    fireEvent.change(dialog().getByLabelText(/Project name/), { target: { value: 'my-app' } })
+    fireEvent.click(dialog().getByRole('button', { name: 'Make the project' }))
+    expect(await dialog().findByText("EACCES: permission denied, mkdir '/home/me/projects/my-app'")).toBeTruthy()
+  })
+
+  test('with no account at GitHub, its list says how to have one, not that no repo has that name; a search GitHub does not answer says so', async () => {
+    renderWithHost(<First onDone={() => {}} />, fakeHost('@openagt/projects'), modulesWith())
+    fireEvent.click(dialog().getByRole('option', { name: /^GitHub repository/ }))
+    expect(await dialog().findByText('No repos to list. Add a GitHub account in Settings › Accounts, or paste a repo’s address.')).toBeTruthy()
+    cleanup()
+    renderWithHost(<First onDone={() => {}} />, fakeHost('@openagt/projects'), modulesWith(GITHUB([], { unreached: 'GitHub did not answer.' })))
+    fireEvent.change(dialog().getByRole('combobox', { name: 'Search repos' }), { target: { value: 'zzz' } })
+    expect(await dialog().findByText('GitHub did not answer.')).toBeTruthy()
+  })
 })
 
 test("what one press brings up (a folder behind main) is said quietly, with the plain dot; what is wrong stays red", async () => {

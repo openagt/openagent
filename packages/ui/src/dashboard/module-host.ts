@@ -125,7 +125,7 @@ export async function callModuleFunction(file: string, name: string, host: RpcCo
   if (changes) somethingChanged()
   let timer: NodeJS.Timeout | undefined
   const timeout = new Promise<ModuleCallResult>(resolve => {
-    timer = setTimeout(() => resolve({ ok: false, error: `the call ${name} took too long` }), timeoutMs ?? CALL_TIMEOUT_MS[fn.rpc])
+    timer = setTimeout(() => resolve({ ok: false, error: changes ? 'It may still be under way: OpenAgent’s answer took too long' : 'OpenAgent’s answer took too long' }), timeoutMs ?? CALL_TIMEOUT_MS[fn.rpc])
   })
   try {
     return await Promise.race([
