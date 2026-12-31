@@ -209,7 +209,7 @@ export function BarGraph({ bars, max, limit, label, height = 96 }: { bars: Bar[]
   )
 }
 
-/** A part of the card or the page, a hairline over it from inset to inset. */
+/** A part of the card or the page, a hairline over it from inset to inset, but over the first. */
 export function Part({ className, children }: { className?: string; children: ReactNode }) {
-  return <div className={cn('relative px-4 py-4 text-sm before:absolute before:top-0 before:right-4 before:left-4 before:h-px before:bg-hairline', className)}>{children}</div>
+  return <div className={cn('relative px-4 py-4 text-sm before:absolute before:top-0 before:right-4 before:left-4 before:h-px not-first:before:bg-hairline', className)}>{children}</div>
 }
