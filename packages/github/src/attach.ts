@@ -21,6 +21,9 @@ const PICTURES: Record<string, string> = {
   '.svg': 'image/svg+xml',
 }
 
+/** A picture as `--attach` names it, `<file>` or `<file>#<alt text>`: the `#` after its extension, as a folder's name may have one (`c#/shot.png`). */
+const NAMED = new RegExp(`^(.*?(?:${Object.keys(PICTURES).join('|').replaceAll('.', '\\.')}))(?:#(.*))?$`, 'is')
+
 /** The largest picture GitHub takes. */
 const MAX_BYTES = 10 * 1024 * 1024
 
@@ -53,14 +56,13 @@ function shownAt(cwd: string, address: string, pictures: Picture[]): Picture | u
 export async function picturesOf(cwd: string, said: string[], body: string): Promise<Picture[]> {
   const pictures = await Promise.all(
     said.map(async each => {
-      const [, file, alt] = /^([^#]*)#?(.*)$/s.exec(each)!
-      const type = PICTURES[extname(file!).toLowerCase()]
-      if (type === undefined) throw new UsageError(`--attach takes a picture (${Object.keys(PICTURES).join(', ')}), not "${file}"`)
-      const found = await stat(resolve(cwd, file!)).catch(() => undefined)
+      const [, file, alt = ''] = NAMED.exec(each) ?? []
+      if (file === undefined) throw new UsageError(`--attach takes a picture (${Object.keys(PICTURES).join(', ')}), not "${each}"`)
+      const found = await stat(resolve(cwd, file)).catch(() => undefined)
       if (!found?.isFile()) throw new UsageError(`--attach: no file "${file}"`)
       if (found.size === 0) throw new UsageError(`--attach: "${file}" is empty`)
       if (found.size > MAX_BYTES) throw new UsageError(`--attach: "${file}" is over 10 MB, the most GitHub takes`)
-      return { file: file!, type, alt: alt!.trim() || basename(file!, extname(file!)) }
+      return { file, type: PICTURES[extname(file).toLowerCase()]!, alt: alt.trim() || basename(file, extname(file)) }
     }),
   )
   for (const [shown, , address] of body.matchAll(SHOWN)) {

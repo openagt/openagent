@@ -20,10 +20,10 @@ import type { RunDeps } from './leg.js'
 import { namedAtStart, resumeRun, runCommand, type RunResult, type RunRequest } from './run.js'
 import { runIdFrom } from '../record.js'
 import { NAME_FILE_ENV, askName } from './title.js'
-import { readRunLine } from './run-line.js'
+import { handedLine, readRunLine } from './run-line.js'
 import { publishChange, runnerMark, type NO_PUBLISH } from './records.js'
 import type { Publish } from '../on-git-host.js'
-import { acquireRunLock, handOverRunLock, releaseRunLock, runStderrPath } from './run-lock.js'
+import { acquireRunLock, handOverRunLock, releaseRunLock, runLinePath, runStderrPath } from './run-lock.js'
 import { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV } from './names.js'
 import { AGENT_ID_ENV } from '../folder/agent-id.js'
 
@@ -245,8 +245,9 @@ async function spawnDetached(repo: string, id: string, args: string[], account?:
   readRunLine(args.slice(1))
   const stderrPath = runStderrPath(repo, id)
   mkdirSync(dirname(stderrPath), { recursive: true })
+  const line = await handedLine(args, runLinePath(repo, id))
   const fd = openSync(stderrPath, 'a')
-  const child = spawn(process.execPath, [BIN, ...args], {
+  const child = spawn(process.execPath, [BIN, ...line], {
     cwd: repo,
     detached: true,
     stdio: ['ignore', 'ignore', fd],

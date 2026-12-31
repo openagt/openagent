@@ -1,6 +1,6 @@
 import type { RpcCall } from '../../src/dashboard-rpc/context.js'
 import { signedOutByServer } from './team.js'
-import { BUILD_HEADER } from '../../src/build-header.js'
+import { BUILD_HEADER, CALL_HEADER } from '../../src/build-header.js'
 import { heardBuild } from './build-watch.js'
 import { BATCH_MOST, RPC_BATCH, parseBatchLine } from '../../src/rpc-batch.js'
 
@@ -139,6 +139,9 @@ const reading = new Map<string, Promise<Answered>>()
 /** How many calls that change something this page made so far. */
 let changes = 0
 
+/** This page, apart from any other one open: with the count of its changes, the name of each ({@link CALL_HEADER}). */
+const PAGE = Math.random().toString(36).slice(2)
+
 /**
  * The most a call that changes something may send to go with `keepalive`, so that leaving the page,
  * a reload or a closed tab never cancels it: the browser keeps 64 KiB for all such requests at once.
@@ -150,7 +153,7 @@ const KEEPALIVE_MOST = 32 * 1024
  * (#3097): a press that meets OpenAgent restarting for an update, some ten to twenty-five seconds,
  * is done once it is back, its button busy until then, in place of an error the person answers by
  * pressing again. No longer than a person waits on a button: then it says {@link UNREACHABLE_SAID}.
- * A call that reached OpenAgent as it went away may be done twice, as it is when pressed again.
+ * A call that reached OpenAgent, its answer lost on the way, is not done again: it is known by its name ({@link CALL_HEADER}).
  */
 export const CHANGE_BACK_MS = 30_000
 
@@ -184,8 +187,8 @@ function onlyReads(name: string): boolean {
 function asked(name: string, body: string, signal: AbortSignal | undefined): Promise<Answered> {
   if (!onlyReads(name)) {
     reading.clear()
-    changes++
-    return untilReached(() => send(name, body, signal, true), { forMs: CHANGE_BACK_MS, offline: false })
+    const change = `${PAGE}-${++changes}`
+    return untilReached(() => send(name, body, signal, change), { forMs: CHANGE_BACK_MS, offline: false })
   }
   if (signal !== undefined) return send(name, body, signal)
   const key = `${name}\n${body}`
@@ -213,13 +216,13 @@ function readDeadline(): { signal: AbortSignal; done: () => void } {
   return { signal: controller.signal, done: () => clearTimeout(timer) }
 }
 
-/** Send one call; `change`, one that changes something, which goes on to OpenAgent when the page is left (a message sent, say). A read no caller gives up on itself is given up after {@link READ_MOST_MS}. */
-async function send(name: string, body: string, signal: AbortSignal | undefined, change = false): Promise<Answered> {
+/** Send one call; `change`, the name of one that changes something, which goes on to OpenAgent when the page is left (a message sent, say). A read no caller gives up on itself is given up after {@link READ_MOST_MS}. */
+async function send(name: string, body: string, signal: AbortSignal | undefined, change?: string): Promise<Answered> {
   const deadline = !change && signal === undefined ? readDeadline() : undefined
   try {
     const res = await fetch(`${RPC_PREFIX}/${name}`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', ...(change !== undefined ? { [CALL_HEADER]: change } : {}) },
       body,
       signal: signal ?? deadline?.signal ?? null,
       ...(change && new TextEncoder().encode(body).byteLength <= KEEPALIVE_MOST ? { keepalive: true } : {}),

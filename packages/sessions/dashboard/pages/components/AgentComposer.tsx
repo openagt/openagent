@@ -1,5 +1,5 @@
 import { Linked, Button, cn, overlayOpen, pressed, Tooltip, TooltipContent, TooltipTrigger, useAction, useIsMobile } from '@openagt/ui/module'
-import { DaemonDown, keepDraft, keepDraftAttachments, keptDraft, keptDraftAttachments, SESSIONS_ID, shortcut, untilReached } from '@openagt/ui/module/sessions'
+import { DaemonDown, keepDraft, keepDraftAttachments, keepSending, keptDraft, keptDraftAttachments, SESSIONS_ID, shortcut, untilReached } from '@openagt/ui/module/sessions'
 import { AutoMenu, autoSaid, IN_FOLDER, useAutoLevels, useStop, type ControlBox } from '@openagt/sessions/parts'
 import { useContext, useEffect, useRef, useState, type MutableRefObject, type ReactNode } from 'react'
 import { Loader2 } from 'lucide-react'
@@ -156,6 +156,8 @@ export function AgentComposer({
   const { stopping, error: stopError, stop: stopSession } = useStop(projectId, agentId, live)
   // OpenAgent is not answering: Stop cannot reach the agent, by the button or by Esc.
   const down = useContext(DaemonDown)
+  const isDown = useRef(down)
+  isDown.current = down
   // The "Auto" menu, as the launcher's (his pick): how far the run takes its work. A pick goes with
   // the next message and holds from it on. Sent to a working run, it shows until the run's record
   // says it, which is when its turn ends and it takes the message. Sent to an ended run, the menu
@@ -185,8 +187,8 @@ export function AgentComposer({
   // The session shown now: a send's answer, back after another was picked, leaves that one's box and menus alone.
   const shown = useRef(agentId)
   shown.current = agentId
-  /** Say `text` to the run with `attachments`, its images and files, `later` for after its turn. Resolves whether it went through; a refusal's words are shown. */
-  const say = async (text: string, later: boolean, attachments: string[]): Promise<boolean> => {
+  /** Say `text` to the run with `attachments`, its images and files, `later` for after its turn. Resolves whether it went through; a refusal's words are shown. `unreached` is called each time it did not reach OpenAgent, and goes again. */
+  const say = async (text: string, later: boolean, attachments: string[], unreached: () => void): Promise<boolean> => {
     const wasLive = live
     // An ended run's continuation takes seconds to write its first line; the message shows now.
     if (!wasLive) {
@@ -199,7 +201,7 @@ export function AgentComposer({
     const send = () => projectSessions.message(projectId, { agentId, text, ...(picked !== null ? { publish: picked } : {}), ...(wasLive ? { id } : {}), ...(wasLive && later ? { later } : {}), ...extras })
     // Sent is sent: one that meets OpenAgent restarting goes once it is back, also after the page was left.
     const outcome = await run(
-      () => untilReached(send),
+      () => untilReached(() => send().catch((err: unknown) => (unreached(), Promise.reject(err)))),
       'Could not send. Your text is kept, try again.',
     )
     if (!outcome.ok) {
@@ -235,7 +237,24 @@ export function AgentComposer({
     // The box takes the next message at once, after a click on Send too; the answer leaves its focus and caret alone.
     composerRef.current?.focus()
     const message = sent ? promptWithContext(text, sent) : text
-    const went = await say(message, later, attachments)
+    // The message goes back as it went, its Context line included, to the draft of the session it was written in, after
+    // what that holds, as its append puts them.
+    const toDraft = () => {
+      const draftKey = `${projectId}:${agentId}`
+      const kept = keptDraft(draftKey)
+      keepDraft(draftKey, [kept, message].filter(Boolean).join('\n\n'))
+      keepDraftAttachments(draftKey, [...attachments, ...keptDraftAttachments(draftKey)])
+    }
+    // While OpenAgent does not answer, only this page has the message: reloaded or closed, it leaves it in the draft.
+    let waits = false
+    const leaving = () => {
+      if (!waits && !isDown.current) return
+      toDraft()
+      keepSending(agentId, null)
+    }
+    window.addEventListener('pagehide', leaving)
+    const went = await say(message, later, attachments, () => (waits = true))
+    window.removeEventListener('pagehide', leaving)
     const box = shown.current === agentId ? composerRef.current : null
     if (box) {
       if (went) setNotSent(false)
@@ -244,12 +263,8 @@ export function AgentComposer({
         for (const path of sent ?? []) contextSet?.add(path)
       }
     } else if (!went) {
-      // The page is closed or shows another session by now: the message goes back as it went, its Context line included, to the
-      // draft of the session it was written in, after what that holds, as its append puts them.
-      const draftKey = `${projectId}:${agentId}`
-      const kept = keptDraft(draftKey)
-      keepDraft(draftKey, [kept, message].filter(Boolean).join('\n\n'))
-      keepDraftAttachments(draftKey, [...attachments, ...keptDraftAttachments(draftKey)])
+      // The page is closed or shows another session by now.
+      toDraft()
     }
   }
 

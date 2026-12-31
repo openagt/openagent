@@ -484,6 +484,23 @@ describe('AgentComposer, another session picked', () => {
     expect(keptDraft('p1:run-1')).toBeUndefined()
   })
 
+  test('a page reloaded while its message waits for OpenAgent leaves the message in the draft; one that is going, or went, does not', async () => {
+    const { Unreachable } = await import('../../../../ui/dashboard/lib/rpc.js')
+    let answer: (outcome: unknown) => void = () => {}
+    sendMessage.mockReturnValueOnce(new Promise(resolve => (answer = resolve)))
+    render(<AgentComposer projectId="p1" agentId="run-1" live files={[]} />)
+    fireEvent.click(screen.getByText('submit'))
+    // On its way, the browser sees it through.
+    fireEvent(window, new Event('pagehide'))
+    expect(keptDraft('p1:run-1')).toBeUndefined()
+    await act(async () => answer({ ok: true }))
+    sendMessage.mockRejectedValue(new Unreachable())
+    fireEvent.click(screen.getByText('submit'))
+    await act(async () => {})
+    fireEvent(window, new Event('pagehide'))
+    expect(keptDraft('p1:run-1')).toBe('hello')
+  })
+
   test('a late successful Stop for A leaves B stoppable', async () => {
     let finish!: () => void
     sendStop.mockReturnValueOnce(new Promise<void>(resolve => { finish = resolve }))

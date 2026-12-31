@@ -201,6 +201,31 @@ test('an RPC that throws answers 500 and the daemon stays up', async () => {
   }
 })
 
+test('a change sent again because its answer was lost is made once, while it is made and after; another one is made', async () => {
+  let made = 0
+  const server = await mounted({
+    startedIn: async () => {
+      made++
+      await new Promise(resolve => setTimeout(resolve, 30))
+    },
+  })
+  const change = (name?: string) =>
+    fetch(`${server.url}/_rpc/sendStartedAgain`, { method: 'POST', headers: { 'content-type': 'application/json', ...(name !== undefined ? { 'x-openagent-call': name } : {}) }, body: '["/work/shop"]' }).then(async res => `${res.status} ${await res.text()}`)
+  try {
+    const [first, again] = await Promise.all([change('page-1'), change('page-1')])
+    assert.equal(again, first)
+    assert.equal(await change('page-1'), first)
+    assert.equal(made, 1)
+    await change('page-2')
+    // A caller that names no call, a script, has each one made.
+    await change()
+    await change()
+    assert.equal(made, 4)
+  } finally {
+    await server.close()
+  }
+})
+
 test('a request outside the RPC prefix is declined, so the static handler gets it', async () => {
   const server = await mounted()
   try {

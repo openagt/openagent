@@ -179,7 +179,7 @@ describe('the Overview', () => {
     expect(press('Customize').textContent).toBe('')
   })
 
-  test("a card's Customize and what its heading has at its right wait for the pointer on the card, their room kept; the prompt box, with no heading, has its Customize above it", async () => {
+  test("a card's Customize and what its heading has at its right wait for the pointer on the card; the prompt box, with no heading, has its Customize above it", async () => {
     show()
     await screen.findByText('Waiting on human')
     const hot = pressOf('@x/tickets/hot', 'Customize')

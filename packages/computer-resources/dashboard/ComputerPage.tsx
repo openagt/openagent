@@ -114,7 +114,7 @@ export function ComputerPage() {
   const host = useModuleHost()
   const { value, state, failing } = usePolled<Past | null>(() => server(host).past({}), null, EVERY_MS, [], { remember: 'computer-resources:past' })
   return (
-    <Page title="This computer" {...(value ? { description: `${value.cpus === 1 ? '1 CPU' : `${value.cpus} CPUs`} · ${formatBytes(value.memory)} memory` } : {})}>
+    <Page title="Computer" {...(value ? { description: `${value.cpus === 1 ? '1 CPU' : `${value.cpus} CPUs`} · ${formatBytes(value.memory)} memory` } : {})}>
       <Slot of={{ value, state: value === null ? 'unknown' : state, ...(failing !== undefined ? { failing } : {}) }} shape={<RowShapes rows={6} />}>
         {past => past && <Months past={past} />}
       </Slot>

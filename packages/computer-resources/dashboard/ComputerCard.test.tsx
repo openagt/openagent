@@ -42,6 +42,7 @@ afterEach(cleanup)
 test("a computer that is too slow: the recommendation and why, the agents' share apart, and the work that waits", async () => {
   show(NOW)
   expect(await screen.findByText('We recommend a more powerful computer')).toBeTruthy()
+  expect(screen.getByRole('region', { name: 'Computer' })).toBeTruthy()
   expect(screen.getByText('In the last 30 days, work had to wait for a free CPU 31% of the time your agents were at work')).toBeTruthy()
   const cpu = screen.getByRole('region', { name: 'CPU' })
   expect(within(cpu).getByText('99% busy')).toBeTruthy()
@@ -66,15 +67,16 @@ test('the sessions using the most, each a link to its page, the others together;
   expect(host.openPage).toHaveBeenCalledWith('computer')
 })
 
-test('a computer that is powerful enough says so, and what by on its (i); one not measured for long says that', async () => {
-  show({ ...NOW, points: [point({ agents: 5 })], verdict: { enough: true, since: '2026-12-28T12:00:00.000Z', cpuShort: 0.004, memoryShort: 0, short: 0.004 } })
-  expect(await screen.findByText('The computer is powerful enough to run your agents')).toBeTruthy()
-  expect(screen.getByRole('button', { name: 'Since December 28, work had to wait for a free CPU less than 1% of the time your agents were at work' })).toBeTruthy()
-  expect(screen.queryByText(/waiting/)).toBeNull()
-  cleanup()
-  forgetRemembered()
-  show({ ...NOW, verdict: { cpuShort: 0, memoryShort: 0, short: 0 } })
-  expect(await screen.findByText('Still measuring whether the computer is powerful enough')).toBeTruthy()
+test('a computer that is powerful enough, or not measured for long, has no line about it: its page has', async () => {
+  for (const enough of [{ enough: true }, {}]) {
+    const host = show({ ...NOW, points: [point({ agents: 5 })], verdict: { ...enough, cpuShort: 0, memoryShort: 0, short: 0 } })
+    expect(await screen.findByRole('region', { name: 'CPU' })).toBeTruthy()
+    expect(screen.queryByText(/powerful (enough to|computer)|Still measuring|waiting/)).toBeNull()
+    fireEvent.click(screen.getByRole('link', { name: 'Past months' }))
+    expect(host.openPage).toHaveBeenCalledWith('computer')
+    cleanup()
+    forgetRemembered()
+  }
 })
 
 test("where it is not known whose a process is, nothing is said to be the agents'; with no GPU, no disk and no session, none is named", async () => {

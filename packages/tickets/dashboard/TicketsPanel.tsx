@@ -149,7 +149,7 @@ function TicketRow({ listed, showStage, busy, starting, isSelected, onToggleSele
       fact={
         narrow ? undefined : (
           <span className="flex items-center gap-3">
-            {projectName && <span className="max-w-32 truncate">{projectName}</span>}
+            {projectName && <span title={projectName} className="max-w-32 truncate">{projectName}</span>}
             {ticket.topics && ticket.topics.length > 0 && (
               <span className="flex items-center gap-2">
                 {ticket.topics.map(topic =>

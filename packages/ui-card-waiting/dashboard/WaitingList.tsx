@@ -107,7 +107,7 @@ export function WaitingList({ items }: { items: readonly WaitingItem[] }) {
                     has a line of its own under what is needed, where, and since when. A request to
                     merge has its mark after the name, as a sidebar row has it. */}
                 <span className="flex min-w-0 shrink items-center gap-1 @md:max-w-[50%] @max-md:order-1 @max-md:basis-full">
-                  <span className="min-w-0 truncate text-foreground">{item.title}</span>
+                  <span title={item.title} className="min-w-0 truncate text-foreground">{item.title}</span>
                   {item.mark === 'pull-request' && <PR_OPEN.Icon className={cn('size-3 shrink-0', PR_OPEN.tone)} aria-hidden />}
                 </span>
                 {/* A count is never cut; a question keeps room for its first words. */}

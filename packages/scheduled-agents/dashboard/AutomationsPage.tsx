@@ -222,7 +222,7 @@ export function AutomationsPage({ projects }: UiPageProps) {
               // the page shows several, and for a reader only when it shows one, which the page's head names.
               <section key={row.project.id} aria-labelledby={`automations-${row.project.id}`} className="min-w-0">
                 <div className={cn('flex items-center gap-2', single === undefined && 'mb-2')}>
-                  <h2 id={`automations-${row.project.id}`} className={cn('min-w-0 flex-1 truncate text-base font-semibold', single !== undefined && 'sr-only')}>
+                  <h2 id={`automations-${row.project.id}`} title={row.project.name} className={cn('min-w-0 flex-1 truncate text-base font-semibold', single !== undefined && 'sr-only')}>
                     {row.project.name}
                   </h2>
                   {single === undefined && row.error === undefined && newButton(row.project, false)}
