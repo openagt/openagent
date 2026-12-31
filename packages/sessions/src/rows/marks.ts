@@ -28,9 +28,9 @@ export function withPrStates(agents: AgentMeta[], known: PrStates): AgentMeta[] 
   const withRead = agents.map(agent => withRunsRequests(agent, known.ofRun?.(agent.id) ?? []))
   if (!withRead.some(agent => agent.pr !== undefined || agent.earlierPrs?.length || agent.copyPrs?.length)) return withRead
   // How each stands, with its own lines added and taken out; an earlier one's branch too, which its row names.
-  const marked = <T extends { url: string }>(pr: T, branch = false): T & Pick<NonNullable<AgentMeta['earlierPrs']>[number], 'state' | 'branch' | 'diff' | 'checks' | 'conflictsWith'> => {
+  const marked = <T extends { url: string }>(pr: T, branch = false): T & Pick<NonNullable<AgentMeta['earlierPrs']>[number], 'state' | 'title' | 'branch' | 'diff' | 'checks' | 'conflictsWith'> => {
     const read = known.get(pr.url)
-    return read ? { ...pr, state: read.state, ...(read.diff ? { diff: read.diff } : {}), ...(read.checks ? { checks: read.checks } : {}), ...(read.conflictsWith ? { conflictsWith: read.conflictsWith } : {}), ...(branch && read.branch !== undefined ? { branch: read.branch } : {}) } : pr
+    return read ? { ...pr, state: read.state, ...(read.title ? { title: read.title } : {}), ...(read.diff ? { diff: read.diff } : {}), ...(read.checks ? { checks: read.checks } : {}), ...(read.conflictsWith ? { conflictsWith: read.conflictsWith } : {}), ...(branch && read.branch !== undefined ? { branch: read.branch } : {}) } : pr
   }
   return withRead.map(agent => {
     const listed = agent.pr && known.get(agent.pr.url)

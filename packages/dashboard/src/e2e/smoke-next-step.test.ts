@@ -99,6 +99,7 @@ async function recordManyRequests(to: Demo): Promise<void> {
       endedAt: '2026-07-19T12:00:00.000Z',
       status: 'done',
       intent: 'many requests',
+      branch: 'many-requests',
       pr: requests.at(-1),
       caller: { earlierPrs: requests.slice(0, -1) },
     }
@@ -128,18 +129,66 @@ const labelsUnder = (page: Page) =>
     }
   })()`) as Promise<{ labels: number; lines: number; pastBox: string[]; overButton: string[]; overEachOther: string[] }>
 
-test("a session's many pull requests go on in more lines under the box, never over its button nor past its edge", needsChrome, async () => {
+/** Say how each of the session's pull requests stands, in every answer that names them: the demo has no GitHub to read it from. */
+async function withStates(page: Page, open: readonly number[]): Promise<void> {
+  const titleOf = (number: number) => `What #${number} changes, in a title too long for the panel`
+  const mark = (value: unknown): void => {
+    if (typeof value !== 'object' || value === null) return
+    const run = value as { pr?: { number: number }; earlierPrs?: { number: number }[] }
+    if (Array.isArray(run.earlierPrs)) {
+      for (const pr of run.earlierPrs) Object.assign(pr, { state: open.includes(pr.number) ? 'open' : 'merged', title: titleOf(pr.number) })
+      if (run.pr) Object.assign(run, { prState: open.includes(run.pr.number) ? 'open' : 'merged', prTitle: titleOf(run.pr.number) })
+    }
+    Object.values(value).forEach(mark)
+  }
+  await page.route('**/_rpc/**', async route => {
+    const response = await route.fetch().catch(() => undefined)
+    if (!response) return route.abort()
+    const text = await response.text()
+    if (!text.includes('earlierPrs')) return route.fulfill({ response, body: text })
+    const body: unknown = JSON.parse(text)
+    mark(body)
+    await route.fulfill({ response, body: JSON.stringify(body) })
+  })
+}
+
+/** Which rows of the Changes are seen, top to bottom, and whether one is wider than the panel. */
+const changesSeen = (page: Page) =>
+  page.evaluate(`(() => {
+    const section = document.querySelector('section[aria-label="Changes"]')
+    const right = section.getBoundingClientRect().right
+    const seen = [...section.querySelectorAll('[data-work-row], button[aria-expanded]')].filter(row => row.offsetParent !== null && !row.parentElement.closest('[data-work-row]'))
+    return {
+      rows: seen.sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top).map(row => /#[0-9]+|[0-9]+ merged/.exec(row.textContent)[0]),
+      past: seen.filter(row => [row, ...row.querySelectorAll('a, button, svg')].some(drawn => drawn.getBoundingClientRect().right > right + 8)).length,
+    }
+  })()`) as Promise<{ rows: string[]; past: number }>
+
+test("a session's many pull requests: only open ones under the box, on one line, never over its button nor past its edge; its Changes fold the merged ones", needsChrome, async () => {
   await recordManyRequests(demo())
   await flow('many-requests', async page => {
+    const open = [3012, 3020, 3024, 3025, 3031]
+    await withStates(page, open)
     await page.goto(`${demo().url}/${demo().project.id}/${MANY}`)
-    await page.locator(`[data-next-step-label] [data-pr-url$="/${NUMBERS.at(-1)}"]`).waitFor({ timeout: 15_000 })
+    await page.locator('[data-more-prs]').waitFor({ timeout: 15_000 })
     // A desktop's width, then a phone's.
     for (const [width, height] of [[1280, 800], [390, 844]] as const) {
       await page.setViewportSize({ width, height })
       await page.waitForTimeout(300)
       const { lines, ...drawn } = await labelsUnder(page)
-      assert.deepEqual(drawn, { labels: NUMBERS.length, pastBox: [], overButton: [], overEachOther: [] }, `at ${width} wide`)
-      assert.ok(lines > 1, `at ${width} wide, on more than one line`)
+      assert.deepEqual(drawn, { labels: 3, pastBox: [], overButton: [], overEachOther: [] }, `at ${width} wide`)
+      if (width === 1280) assert.equal(lines, 1, 'on one line')
     }
-  })
+    await page.setViewportSize({ width: 1280, height: 800 })
+    // Put away, the Activity panel comes back by the count of the open ones with no label.
+    await page.getByRole('button', { name: 'Activity', exact: true }).click()
+    await page.locator('section[aria-label="Changes"]').waitFor({ state: 'hidden' })
+    await page.locator('[data-more-prs]').click()
+    const merged = NUMBERS.filter(number => !open.includes(number))
+    const fold = page.getByRole('button', { name: `${merged.length} merged` })
+    await fold.waitFor()
+    assert.deepEqual(await changesSeen(page), { rows: [...open.map(number => `#${number}`), `${merged.length} merged`], past: 0 })
+    await fold.click()
+    assert.deepEqual(await changesSeen(page), { rows: [...open.map(number => `#${number}`), `${merged.length} merged`, ...merged.map(number => `#${number}`)], past: 0 })
+  }, { callsEach: true })
 })

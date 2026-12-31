@@ -21,10 +21,10 @@ test('each run with a pull request is marked with how it stands and its title, a
   assert.ok(!('prState' in marked[2]!) && !('prState' in marked[3]!))
   // The requests a run opened before its last one are marked the same way.
   const [moved] = withPrStates([{ ...run('f', 8), earlierPrs: [{ number: 7, url: 'https://example.com/pull/7' }, { number: 99, url: 'https://example.com/pull/99' }] }], states)
-  assert.deepEqual(moved!.earlierPrs, [{ number: 7, url: 'https://example.com/pull/7', state: 'merged' }, { number: 99, url: 'https://example.com/pull/99' }])
+  assert.deepEqual(moved!.earlierPrs, [{ number: 7, url: 'https://example.com/pull/7', state: 'merged', title: 'Dark mode' }, { number: 99, url: 'https://example.com/pull/99' }])
   // And the requests of its copies of other repositories.
   const [copied] = withPrStates([{ ...run('g'), copyPrs: [{ repo: 'site', number: 8, url: 'https://example.com/pull/8' }] }], states)
-  assert.deepEqual(copied!.copyPrs, [{ repo: 'site', number: 8, url: 'https://example.com/pull/8', state: 'draft' }])
+  assert.deepEqual(copied!.copyPrs, [{ repo: 'site', number: 8, url: 'https://example.com/pull/8', state: 'draft', title: 'Login page' }])
 })
 
 test("a working run's row has the requests read as its own before its record names them: the one on its branch is its request, the others its earlier ones; a request its record names is not said twice", () => {
@@ -47,17 +47,17 @@ test("a working run's row has the requests read as its own before its record nam
   assert.deepEqual([ended!.pr, ended!.earlierPrs], [{ number: 2511, url: url(2511) }, [{ number: 2508, url: url(2508), state: 'merged' }]])
 })
 
-test("each of a run's requests is marked with its own lines added and taken out, as its git host counted its diff, and an earlier one or a copy's with its branch: each has a row of its own", () => {
+test("each of a run's requests is marked with its own lines added and taken out, as its git host counted its diff, and an earlier one or a copy's with its title and its branch: each has a row of its own", () => {
   const url = (number: number) => `https://example.com/pull/${number}`
   const read = new Map([
-    [url(2518), { state: 'merged' as const, branch: 'agent-session', diff: { additions: 329, deletions: 59 } }],
+    [url(2518), { state: 'merged' as const, title: 'Sessions open faster', branch: 'agent-session', diff: { additions: 329, deletions: 59 } }],
     [url(2521), { state: 'open' as const, branch: 'agent-session', diff: { additions: 120, deletions: 9 } }],
     [url(4), { state: 'open' as const, branch: 'agent-site', diff: { additions: 2, deletions: 0 } }],
   ])
   const ended: AgentMeta = { id: 'e', status: 'done', startedAt: '2026-12-06T02:39:14.231Z', promptedAt: '2026-12-06T02:39:14.231Z', updatedAt: '2026-12-06T02:39:14.231Z', pr: { number: 2521, url: url(2521) }, earlierPrs: [{ number: 2518, url: url(2518) }], copyPrs: [{ repo: 'site', number: 4, url: url(4) }] }
   const [marked] = withPrStates([ended], { get: one => read.get(one) })
   assert.deepEqual(marked!.prDiff, { additions: 120, deletions: 9 })
-  assert.deepEqual(marked!.earlierPrs, [{ number: 2518, url: url(2518), state: 'merged', branch: 'agent-session', diff: { additions: 329, deletions: 59 } }])
+  assert.deepEqual(marked!.earlierPrs, [{ number: 2518, url: url(2518), state: 'merged', title: 'Sessions open faster', branch: 'agent-session', diff: { additions: 329, deletions: 59 } }])
   // A copy's with its branch too, where its record does not name it: its row is the copy's row on that branch, or a row of its own.
   assert.deepEqual(marked!.copyPrs, [{ repo: 'site', number: 4, url: url(4), state: 'open', diff: { additions: 2, deletions: 0 }, branch: 'agent-site' }])
 })

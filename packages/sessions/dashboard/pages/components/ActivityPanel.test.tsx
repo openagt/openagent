@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { ModulesContext, mountedOf } from '@openagt/ui/module/testing'
-import type { UiChatPartProps } from '@openagt/sessions/parts'
+import { WorkRow, type UiChatPartProps } from '@openagt/sessions/parts'
 import { openMenu } from '../../../../ui/dashboard/module/testing.js'
 import { COMPACTS_NEXT } from './ContextCaps.js'
 
@@ -119,6 +119,33 @@ describe("a session's Activity panel", () => {
       </ModulesContext.Provider>,
     )
     expect(within(part('Changes')).getByText('p1 r1 true')).toBeTruthy()
+  })
+
+  /** The project's row, as git-branches draws it: its request merged, and files left uncommitted since. */
+  const Project = ({ pr }: UiChatPartProps) => (pr ? <WorkRow project name="shop" pr={pr} actions={<button type="button" data-next-step>Commit</button>} /> : null)
+  const changes = (states: readonly ('open' | 'merged' | 'closed')[], last?: 'merged') => (
+    <ModulesContext.Provider value={mountedOf({ views: { 'chat.part': [{ place: 'chat.part', at: 'work', id: 'project', View: Project, package: '@openagt/git-branches', projects: ['p1'] }] } })}>
+      <ActivityPanel {...base} run={{ ...run, projectName: 'shop', ...(last ? { pr: { number: 9, url: 'https://x/pull/9', state: last } } : {}), earlierPrs: states.map((state, at) => ({ number: at + 1, url: `https://x/pull/${at + 1}`, state, title: `Title ${at + 1}`, diff: { additions: 4, deletions: 1 } })) }} />
+    </ModulesContext.Provider>
+  )
+
+  test('with more than three pull requests, each row says its title in place of the project and its count, and the merged and closed ones are counted on one line that unfolds them; a merged one with a step still waiting is not among them', async () => {
+    const { rerender } = render(changes(['merged', 'open', 'closed'], 'merged'))
+    // #9 is merged too, and has a step.
+    const fold = within(part('Changes')).getByRole('button', { name: '1 merged, 1 closed' })
+    expect(fold.getAttribute('aria-expanded')).toBe('false')
+    expect(within(part('Changes')).getByRole('group', { name: 'shop #2: its work' }).textContent).toBe('#2Title 2')
+    fireEvent.click(fold)
+    expect(fold.getAttribute('aria-expanded')).toBe('true')
+    // #2 merges: it is counted with them.
+    rerender(changes(['merged', 'merged', 'closed'], 'merged'))
+    await waitFor(() => expect(within(part('Changes')).getByRole('button', { name: '2 merged, 1 closed' })).toBeTruthy())
+  })
+
+  test('with three or fewer, every row is there as it is, and nothing folds', () => {
+    render(changes(['merged', 'open', 'closed']))
+    expect(within(part('Changes')).queryByRole('button', { name: /merged/ })).toBeNull()
+    expect(within(part('Changes')).getByRole('group', { name: 'shop #1: its work' }).textContent).toBe('shop#1+4 −14 lines added, 1 removedMerged')
   })
 })
 
