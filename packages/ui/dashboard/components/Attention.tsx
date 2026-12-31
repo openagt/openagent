@@ -12,7 +12,7 @@ import { cardSurface } from './ui/card.js'
 import { STEP_ROW, StepNumber } from './ui/panel.js'
 import { NOTICE, NOTICE_MARK } from './ProjectErrorLines.js'
 import { InlineMarkdown } from './Markdown.js'
-import { useRunOffer, type Offered } from './Places.js'
+import { useRunOfferOf, type Offered } from './Places.js'
 
 // What needs the person (`ui.attention`), as the shell's own chrome draws it: each item's words,
 // what it is about, and the press that fixes it — one of the module's own actions
@@ -54,7 +54,7 @@ export function useAttentionFixes(
   const actions = useMountedModules().actions['attention.fix']
   const [item, setItem] = useState<string | undefined>()
   const on = useMemo(() => fixedOn(projectId, item), [projectId, item])
-  const { press, pending, overlay } = useRunOffer<'attention.fix'>(on, (_offered, result: UiActionResult) => onFixed?.(result))
+  const { press, pending, overlay } = useRunOfferOf<'attention.fix'>(on, (_offered, result: UiActionResult) => onFixed?.(result))
   const fixOf = (attention: Fixable): (() => void) | undefined => {
     const fix = attention.fix
     if (!fix) return undefined

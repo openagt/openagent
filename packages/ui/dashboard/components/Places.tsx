@@ -116,9 +116,14 @@ export function useOffers<P extends ActionPlace>(place: P, on: ActionPlaces[P] |
 /**
  * Run an offered action: its link, its dialog, or its run, asked first when it asks to be. `overlay` is drawn where it outlives a menu that closed.
  * A question, a dialog and `pending` are those of the `on` they were pressed for: with another one shown (the browser's Back pressed
- * over the question), a yes would run on that one. `press` is told the `on` it is for where the press itself is what picks it.
+ * over the question), a yes would run on that one.
  */
-export function useRunOffer<P extends ActionPlace>(on: ActionPlaces[P] | null, done: (offered: Offered<P>, result: UiActionResult) => void): { press: (offered: Offered<P>, of?: ActionPlaces[P] | null) => void; pending: string | null; overlay: ReactNode } {
+export function useRunOffer<P extends ActionPlace>(on: ActionPlaces[P] | null, done: (offered: Offered<P>, result: UiActionResult) => void): { press: (offered: Offered<P>) => void; pending: string | null; overlay: ReactNode } {
+  return useRunOfferOf(on, done)
+}
+
+/** {@link useRunOffer} where the press itself picks what it is on, as a fix's does its line: `press` is told it (`of`). */
+export function useRunOfferOf<P extends ActionPlace>(on: ActionPlaces[P] | null, done: (offered: Offered<P>, result: UiActionResult) => void): { press: (offered: Offered<P>, of?: ActionPlaces[P] | null) => void; pending: string | null; overlay: ReactNode } {
   const services = useContext(HostServicesContext) ?? INERT_HOST_SERVICES
   const onKey = JSON.stringify(on)
   const [running, setRunning] = useState<{ key: string; onKey: string } | null>(null)
