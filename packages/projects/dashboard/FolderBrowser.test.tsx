@@ -11,7 +11,7 @@ vi.mock('./calls.js', () => ({
   addFolderToSearch: (_host: unknown, folder: string) => addFolderToSearch(folder),
 }))
 
-const { FolderBrowser, SearchFolderDialog, splitTyped } = await import('./FolderBrowser.js')
+const { completed, FolderBrowser, SearchFolderDialog, splitTyped } = await import('./FolderBrowser.js')
 
 afterEach(() => {
   cleanup()
@@ -42,6 +42,33 @@ describe('FolderBrowser (#2818)', () => {
     expect(splitTyped('~')).toEqual({ folder: '~', name: '' })
     expect(splitTyped('/')).toEqual({ folder: '/', name: '' })
     expect(splitTyped('C:\\Users\\me\\co')).toEqual({ folder: 'C:\\Users\\me\\', name: 'co' })
+  })
+
+  test('Tab makes of the start of a name the whole one, or as much as the names that start so have in common', () => {
+    expect(completed('co', ['Code', 'notes'])).toEqual({ name: 'Code', whole: true })
+    expect(completed('v', ['vike-react', 'Vike-vue', 'oss'])).toEqual({ name: 'vike-', whole: false })
+    expect(completed('vike-', ['vike-react', 'vike-vue'])).toBeUndefined()
+    // One name is the start of another: there is nothing to add to it.
+    expect(completed('vike', ['vike', 'vike-vue'])).toBeUndefined()
+    expect(completed('x', ['Code'])).toBeUndefined()
+    expect(completed('', ['Code'])).toBeUndefined()
+    // An emoji is taken whole or not at all.
+    expect(completed('a', ['a🎉x', 'a🎈y'])).toBeUndefined()
+  })
+
+  test('Tab completes the folder being typed and lists what is in it; with nothing to complete it goes on to the press', async () => {
+    shown()
+    await screen.findByRole('option', { name: 'oss' })
+    fireEvent.change(field(), { target: { value: '~/o' } })
+    expect(fireEvent.keyDown(field(), { key: 'Tab' }), 'the focus stays in the field').toBe(false)
+    expect(field().value).toBe('~/oss/')
+    await screen.findByRole('option', { name: /vike/ })
+    expect(fireEvent.keyDown(field(), { key: 'Tab' })).toBe(true)
+    fireEvent.change(field(), { target: { value: '~/oss/v' } })
+    expect(fireEvent.keyDown(field(), { key: 'Tab', shiftKey: true }), 'Shift+Tab goes back, as anywhere').toBe(true)
+    expect(field().value).toBe('~/oss/v')
+    expect(fireEvent.keyDown(field(), { key: 'Tab' })).toBe(false)
+    expect(field().value).toBe('~/oss/vike/')
   })
 
   test('it opens at the home folder: the folder above first, then its folders, the hidden ones left out, a repo said so', async () => {
