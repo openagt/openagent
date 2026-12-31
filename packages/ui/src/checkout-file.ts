@@ -1,9 +1,17 @@
 // Reading one file out of a checkout, for the panes that show one (Files, Changes). The path comes from the
 // browser, so the guard and the confined read live here, once, and every caller goes through them.
 
+import { IMAGE_FILE_MAX_BYTES } from './image-file.js'
+
 /** Cap what a pane renders of one file: its first lines, and no more than its first characters. */
 export const MAX_PREVIEW_LINES = 5000
 export const MAX_PREVIEW_CHARS = 500_000
+
+/**
+ * The most bytes read of one file: an image a page is sent whole, more than is shown of any text, and one byte past it,
+ * which says there was more. A log or a database of a gigabyte is read no further, at each look at it.
+ */
+const READ_MAX_BYTES = IMAGE_FILE_MAX_BYTES + 1
 
 /**
  * Whether a client-supplied path may be read: repo-relative, no traversal, no absolute path, no
@@ -22,8 +30,8 @@ export function safeRepoPath(path: string): boolean {
 }
 
 /**
- * Read a repo-relative file from `cwd`, or null when it is unsafe, outside the checkout, or
- * unreadable.
+ * Read a repo-relative file from `cwd`, its first {@link READ_MAX_BYTES} of a longer one, or null when it is unsafe,
+ * outside the checkout, unreadable, or no file (a pipe's read would never end).
  *
  * The confinement check is a `realpath` on both sides, not a string compare on the resolved path.
  * `resolve` does not follow symlinks, so `src/link.txt -> /etc/passwd` resolves to a path that sits
@@ -33,14 +41,17 @@ export function safeRepoPath(path: string): boolean {
  */
 export async function readConfinedFile(cwd: string, path: string): Promise<Buffer | null> {
   if (!safeRepoPath(path)) return null
-  const { readFile, realpath } = await import('node:fs/promises')
+  const { createReadStream } = await import('node:fs')
+  const { realpath, stat } = await import('node:fs/promises')
   const { resolve, sep } = await import('node:path')
   const root = await realpath(resolve(cwd)).catch(() => null)
   if (!root) return null
   // A missing file has no realpath, so this also answers "not there" before the read.
   const full = await realpath(resolve(cwd, path)).catch(() => null)
   if (!full || !full.startsWith(root + sep)) return null
-  return readFile(full).catch(() => null)
+  if (!(await stat(full).catch(() => null))?.isFile()) return null
+  const pieces: Promise<Buffer[]> = createReadStream(full, { end: READ_MAX_BYTES - 1, highWaterMark: 1024 * 1024 }).toArray()
+  return pieces.then(read => Buffer.concat(read), () => null)
 }
 
 /**
