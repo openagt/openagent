@@ -288,6 +288,15 @@ describe('AgentComposer slot control (#1455)', () => {
     fireEvent.keyDown(screen.getByRole('alertdialog'), { key: 'Escape' })
     expect(sendStop).not.toHaveBeenCalled()
     question.unmount()
+    // What has an Esc of its own has the keyboard (the agent's browser, a design): the key is its.
+    const own = document.createElement('div')
+    own.setAttribute('data-own-escape', '')
+    own.innerHTML = '<button></button>'
+    vi.setSystemTime(Date.now() + 600)
+    document.body.appendChild(own)
+    fireEvent.keyDown(own.firstElementChild!, { key: 'Escape' })
+    expect(sendStop).not.toHaveBeenCalled()
+    own.remove()
     // The box's own suggestions are open: the key closes them, and stops nothing.
     const box = document.createElement('div')
     box.className = 'ProseMirror'

@@ -58,6 +58,15 @@ describe('ToolCalls', () => {
     expect(screen.queryByText('/repo/AGENTS.md')).toBeNull()
   })
 
+  test("a step being read stays open when the agent's next one joins it in a group", () => {
+    const step = (id: string, detail: string): ToolStep => ({ type: 'action', label: 'Bash', detail, id, output: { text: `printed by ${detail}` } })
+    const { rerender } = render(<ToolCalls steps={[step('t1', 'pnpm test')]} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Ran pnpm test' }))
+    rerender(<ToolCalls steps={[step('t1', 'pnpm test'), step('t2', 'pnpm build')]} />)
+    expect(screen.getByRole('button', { name: 'Ran 2 commands' }).getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getAllByLabelText('Output').map(output => output.textContent)).toEqual(['printed by pnpm test'])
+  })
+
   test('an opened command shows the command whole and, under it, what it printed', () => {
     render(<ToolCalls steps={[{ type: 'action', label: 'Bash', detail: 'pnpm test --run', whole: 'pnpm test\n  --run', id: 't1', output: { text: '12 passed' } }]} />)
     expect(screen.queryByLabelText('Output')).toBeNull()

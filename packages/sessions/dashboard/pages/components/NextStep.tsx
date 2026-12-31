@@ -163,6 +163,7 @@ export function useNextStep(run: UiChatPartProps): {
     else aimAt({ target })
   }
   const over = {
+    'data-own-escape': shown ? '' : undefined,
     onPointerEnter: (event: PointerEvent) => void (event.pointerType !== 'touch' && stay()),
     onPointerLeave: (event: PointerEvent) => void (event.pointerType !== 'touch' && leave()),
     onFocus: stay,

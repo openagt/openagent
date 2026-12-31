@@ -21,9 +21,12 @@ test('the message being written goes in the live file, never the diary, and goes
     await log.record({ type: 'partial', text: 'Rivers carve valleys.' })
     assert.deepEqual(JSON.parse(await readFile(join(dir, 'r1.live'), 'utf8')), { text: 'Rivers carve valleys.' })
     assert.deepEqual(await kinds(log), [])
+    // A subagent's message meanwhile is none of it.
+    await log.record({ type: 'text', text: 'Counted 12 files.', subagent: 'toolu_1' })
+    assert.deepEqual(JSON.parse(await readFile(join(dir, 'r1.live'), 'utf8')), { text: 'Rivers carve valleys.' })
     await log.record({ type: 'text', text: 'Rivers carve valleys.' })
     assert.equal(existsSync(join(dir, 'r1.live')), false)
-    assert.deepEqual(await kinds(log), ['said'])
+    assert.deepEqual(await kinds(log), ['said', 'said'])
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

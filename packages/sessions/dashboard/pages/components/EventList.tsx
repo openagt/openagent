@@ -50,7 +50,7 @@ import { ActBubble, Answer, Prompt, Reply, SchedulerMessage, ReplyFooter, Waitin
 import { FoldLine, Hovered, RowLine, ScreenRow, StoppedRule, StoppingLine, WorkingLine, stoppedHover } from './ChatLines.js'
 import { restartStops, wentOnFrom, type RestartStop } from '../lib/restart-stop.js'
 import { RestartCard } from './RestartCard.js'
-import { FollowSent, Glide, KeepFollowing, OlderLines, OpenAtReply, SCROLL_KEYS, useEndKept, useGutterRead, usePlaceKept } from './ChatScroll.js'
+import { Glide, KeepFollowing, OlderLines, OpenAtReply, SCROLL_KEYS, useEndKept, useGutterRead, usePlaceKept } from './ChatScroll.js'
 import {
   MessageScroller,
   MessageScrollerButton,
@@ -520,7 +520,8 @@ export function EventList({
   )
   const work = turnWork(fromTurnStart)
   const foldKey = (fold: TurnFold<RunEvent>): string => `${fold.prompt ? idOf(fold.prompt) : 'before'}${fold.part > 0 ? `:${fold.part}` : ''}`
-  const isFolded = (fold: TurnFold<RunEvent>): boolean => turnsOpen === toggled.has(foldKey(fold))
+  // By its last row: a prompt read later, as the reader scrolls up, renames the turn that began before the rows shown.
+  const isFolded = (fold: TurnFold<RunEvent>): boolean => turnsOpen === toggled.has(idOf(fold.last))
   // A turn's first part has its line under the prompt; a part the agent was woken for, before its first row.
   const foldByPrompt = new Map(folds.filter(fold => fold.part === 0).map(fold => [fold.prompt, fold]))
   const foldByFirst = new Map(folds.filter(fold => fold.part > 0).map(fold => [fold.first, fold]))
@@ -532,6 +533,7 @@ export function EventList({
   const foldLine = (fold: TurnFold<RunEvent> | undefined): ReactNode => {
     if (!fold) return null
     const key = foldKey(fold)
+    const last = idOf(fold.last)
     // Its answer behind the line with the rest, the modules' cards of its steps stand under the line.
     const cards = fold.aside && isFolded(fold) ? foldCalls(fold) : []
     return (
@@ -542,7 +544,7 @@ export function EventList({
           continued={fold.continued || (fold.part === 0 && wentOnFrom(fold.prompt ?? cutTurn.find(isPrompt)))}
           open={!isFolded(fold)}
           endedAt={fold.last.at}
-          onToggle={() => setToggled(was => new Set(was.has(key) ? [...was].filter(k => k !== key) : [...was, key]))}
+          onToggle={() => setToggled(was => new Set(was.has(last) ? [...was].filter(k => k !== last) : [...was, last]))}
         />
         {cards.length > 0 && <CallCards calls={cards} answer />}
       </MessageScrollerItem>
@@ -600,7 +602,6 @@ export function EventList({
     <StepPictureViewer>
       <MessageScrollerProvider autoScroll={stick} defaultScrollPosition={openAt ?? (stick ? 'end' : 'start')}>
         <Glide working={working} onGlide={setGlide} />
-        <FollowSent sent={(sending === undefined || answeredInPlace ? 0 : 1) + queued.length} />
         {cut && onOlder && <OlderLines viewport={viewport} from={from} loading={loadingOlder} onOlder={onOlder} />}
         {/* A layer of its own: "Jump to latest" stays under the message box's bar. */}
         <MessageScroller className="isolate flex-1">
@@ -700,7 +701,7 @@ export function EventList({
           <MessageScrollerButton className="data-[direction=end]:bottom-[calc(var(--chat-bottom,0px)+1.25rem)] data-[direction=start]:top-[calc(var(--chat-top,0px)+0.75rem)]" />
         </MessageScroller>
         {/* After the scroller, so the rows are measured and its own opening place is already applied. */}
-        <KeepFollowing viewport={viewport} stick={stick} settling={openAt === 'end' && !openedAt && !texts.loaded} question={asking && written === '' ? idOf(asking) : undefined} keyed={scrollKeyed} />
+        <KeepFollowing viewport={viewport} stick={stick} sent={(sending === undefined || answeredInPlace ? 0 : 1) + queued.length} settling={openAt === 'end' && !openedAt && !texts.loaded} question={asking && written === '' ? idOf(asking) : undefined} keyed={scrollKeyed} />
         {openedAt && <OpenAtReply messageId={idOf(openedAt)} viewport={viewport} />}
       </MessageScrollerProvider>
     </StepPictureViewer>

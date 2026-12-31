@@ -585,6 +585,22 @@ describe('a message sent while the agent works', () => {
     expect(screen.queryByRole('region', { name: 'Queued messages' })).toBeNull()
   })
 
+  test('one the run could not be told to give back is still queued: it shows again, and why is said', async () => {
+    withdrawMessage.mockResolvedValueOnce({ ok: false, error: 'could not reach the run' })
+    const events = [start('go'), text, { kind: 'driver', event: { type: 'queued', id: 'g9', text: 'from the phone' } } as RunEvent]
+    render(view({ live: true, events }))
+    const rows = () => within(screen.getByRole('region', { name: 'Queued messages' })).getAllByRole('listitem').map(row => row.textContent)
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
+    expect((await screen.findByRole('alert')).textContent).toBe('could not reach the run')
+    expect(rows()).toEqual(['from the phone'])
+    // One this page queued, too.
+    withdrawMessage.mockRejectedValueOnce(new Error('offline'))
+    fireEvent.click(screen.getByText('queue-later'))
+    fireEvent.click(screen.getAllByRole('button', { name: 'Remove' })[1]!)
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('offline'))
+    expect(rows()).toEqual(['from the phone', 'after the turn'])
+  })
+
   test("one the run's log says it holds is in the bar on a page that never queued it, another device's or a check's, with its send now, edit and remove; not in the chat", async () => {
     sendNow.mockClear()
     withdrawMessage.mockClear()

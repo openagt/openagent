@@ -42,7 +42,8 @@ export type ToolStep = ({ type: 'action' } & Call) | { type: 'thought'; text: st
 
 /** How the run's coding agent (`calls`) says a call. */
 export function callOf(calls: AgentCalls | undefined, { label, detail, output }: Pick<Call, 'label' | 'detail' | 'output'>): ToolCall {
-  return toolCall(calls, label, detail, output?.changed)
+  const call = toolCall(calls, label, detail, output?.changed)
+  return output?.failed ? { ...call, failed: true } : call
 }
 
 export interface ToolCall extends SaidCall {
@@ -50,6 +51,7 @@ export interface ToolCall extends SaidCall {
   files?: ChangedFile[]
   /** The lines the call added and removed over all its files. */
   size?: LineCount
+  failed?: true
 }
 
 /** Lines added and removed. */
@@ -140,9 +142,11 @@ export function callsSummary(calls: readonly ToolCall[]): CallsSummary {
   if (of('find').length > 0) say('found files', 'find')
   if (of('web').length > 0) say('searched the web', 'web')
   if (edits.length > 0) {
+    // One that failed changed nothing, and is said only where none did.
+    const done = edits.filter(call => !call.failed)
     // A file a later call edited again is the same file.
-    const files = new Set(edits.flatMap(call => (call.files ?? []).map(file => file.path))).size
-    say(`changed ${count(files || edits.length, 'file')}`, 'edit')
+    const files = new Set((done.length > 0 ? done : edits).flatMap((call, at) => call.files?.map(file => file.path) ?? [call.detail ?? at])).size
+    say(`${done.length > 0 ? 'changed' : 'tried to change'} ${count(files, 'file')}`, 'edit')
   }
   const tools = of('skill').length + of('other').length
   if (tools > 0) say(`used ${count(tools, 'tool')}`, 'skill', 'other')

@@ -223,6 +223,17 @@ describe('the chat of a long run', () => {
     expect(onOlder).toHaveBeenCalledTimes(2)
   })
 
+  test('a turn the reader opened stays the open one as the lines before it land', () => {
+    const step = (id: string): RunEvent => ({ kind: 'driver', event: { type: 'action', label: 'Bash', detail: `echo ${id}`, id } })
+    const two = [step('two'), said('answer two'), ...tail]
+    const { rerender } = render(<EventList events={two} before={window(800, 8, [])} onOlder={vi.fn()} stick={false} />)
+    fireEvent.click(screen.getByRole('button', { name: /^Worked/ }))
+    expect(screen.getByRole('button', { name: /echo two/ })).toBeTruthy()
+    rerender(<EventList events={[step('one'), said('answer one'), prompt('two'), ...two]} before={window(797, 7, [])} onOlder={vi.fn()} stick={false} />)
+    expect(screen.queryByRole('button', { name: /echo one/ })).toBeNull()
+    expect(screen.getByRole('button', { name: /echo two/ })).toBeTruthy()
+  })
+
   test('reads a few screens ahead of the top, so a scroll up that goes on never stops at it, batch after batch', async () => {
     const onOlder = vi.fn()
     const { rerender } = render(<EventList events={tail} before={window(800, 8, [])} onOlder={onOlder} stick={false} />)

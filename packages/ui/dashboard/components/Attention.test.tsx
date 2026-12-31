@@ -20,8 +20,8 @@ afterEach(() => {
 const BEHIND: Attention = { module: 'tools', kind: 'setup', scope: 'project', id: 'behind', words: 'The folder is 2 commits behind main.', fix: { label: 'Pull', action: 'update' } }
 
 /** The page, with the module `tools` bringing the action `update`, answering `run`. */
-function page(run: () => Promise<{ ok: true; said?: string } | { ok: false; error: string }>) {
-  const update: MountedAction<'attention.fix'> = { place: 'attention.fix', id: 'update', label: 'Pull', run, package: '@me/tools', module: 'tools', projects: ['p1'] }
+function page(run: () => Promise<{ ok: true; said?: string } | { ok: false; error: string }>, Dialog?: MountedAction<'attention.fix'>['Dialog']) {
+  const update: MountedAction<'attention.fix'> = { place: 'attention.fix', id: 'update', label: 'Pull', run, ...(Dialog ? { Dialog } : {}), package: '@me/tools', module: 'tools', projects: ['p1'] }
   return render(
     <ModulesContext.Provider value={mountedOf({ actions: { 'attention.fix': [update] } })}>
       <ProjectItemsLine projectId="p1" />
@@ -44,7 +44,14 @@ test('its fix runs the module’s action, and the line goes once the item is gon
   page(run)
   fireEvent.click(await screen.findByRole('button', { name: 'Pull' }))
   await waitFor(() => expect(screen.queryByText('The folder is 2 commits behind main.')).toBeNull())
-  expect(run).toHaveBeenCalled()
+  expect(run).toHaveBeenCalledWith(expect.anything(), { projectId: 'p1', item: 'behind' })
+})
+
+test('a fix with a dialog of its own opens it for its item', async () => {
+  attention.onAttention.mockResolvedValue({ items: [BEHIND], whole: true })
+  page(async () => ({ ok: true }), ({ on }) => <div role="dialog">Pull {on.item}?</div>)
+  fireEvent.click(await screen.findByRole('button', { name: 'Pull' }))
+  expect(screen.getByRole('dialog').textContent).toBe('Pull behind?')
 })
 
 test('a fix done says what it did where its item was: the line does not just go', async () => {

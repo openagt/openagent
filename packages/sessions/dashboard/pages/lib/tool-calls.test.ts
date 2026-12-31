@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { callsSummary, doingOf, doneOf, summaryWords, toolCall as callOf, type ToolCall } from './tool-calls.js'
+import { callOf as callSaid, callsSummary, doingOf, doneOf, summaryWords, toolCall as callOf, type ToolCall } from './tool-calls.js'
 import { SAMPLE_CALLS } from '../../test-utils.js'
 
 // The words of each coding agent's own calls are its driver's, and tested there.
@@ -55,6 +55,12 @@ describe('callsSummary', () => {
   test('a file edited twice is one file; a file made is a file changed', () => {
     expect(words([edit('/repo/a.md', 1, 0), edit('/repo/a.md', 2, 1)])).toBe('Changed 1 file')
     expect(words([bash, edit('/repo/new.md', 10, 0, true), edit('/repo/README.md', 51, 43)])).toBe('Ran 1 command and changed 2 files')
+  })
+
+  test('an edit that failed changed no file; where every one did, the files it tried to change are said', () => {
+    const failed = (path: string) => callSaid(SAMPLE_CALLS, { label: 'Edit', detail: path, output: { text: 'String to replace not found', failed: true } })
+    expect(words([failed('/repo/a.md'), edit('/repo/b.md', 1, 0)])).toBe('Changed 1 file')
+    expect(words([failed('/repo/a.md'), failed('/repo/a.md')])).toBe('Tried to change 1 file')
   })
 
   test('an edit whose files its coding agent did not say is still a file changed', () => {
