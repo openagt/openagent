@@ -1,3 +1,4 @@
+import { readFile, rm, writeFile } from 'node:fs/promises'
 import { isAbsolute } from 'node:path'
 import { UsageError, parseCommandArgs, type ParsedArgs } from '@openagt/command'
 import { contextPickOf, LEAST_CONTEXT_CAP, type ContextPick } from '../run-options.js'
@@ -176,4 +177,26 @@ function ownFlag(arg: string, options: Options): Options[string] | undefined {
 /** The command's arguments read strictly, as {@link parseCommandArgs} reads them, each text set apart first by {@link withTextsApart}. */
 export function parseWithTexts<O extends Options>(args: string[], options: O, min: number, max: number = min): ParsedArgs<O> {
   return parseCommandArgs(withTextsApart(args, options), options, min, max)
+}
+
+/** The longest line handed to a run's process as its arguments, in bytes: Linux takes no argument past 128 KiB, and a log pasted into a prompt is longer. */
+const LINE_MOST = 100 * 1024
+
+/** In place of a line longer than that: the file it is in follows. */
+const LINE_FILE = '--line-file'
+
+/** The arguments to start a run's process with, for it to have `args`: themselves, or the file they are written to when they are too long, which it takes away as it reads it ({@link givenLine}). */
+export async function handedLine(args: string[], file: string): Promise<string[]> {
+  if (args.reduce((bytes, arg) => bytes + Buffer.byteLength(arg), 0) <= LINE_MOST) return args
+  await writeFile(file, JSON.stringify(args), { mode: 0o600 })
+  return [LINE_FILE, file]
+}
+
+/** The arguments a process was started with, read from their file when they came in one. */
+export async function givenLine(argv: string[]): Promise<string[]> {
+  const [flag, file] = argv
+  if (flag !== LINE_FILE || file === undefined) return argv
+  const args = JSON.parse(await readFile(file, 'utf8')) as string[]
+  await rm(file, { force: true })
+  return args
 }

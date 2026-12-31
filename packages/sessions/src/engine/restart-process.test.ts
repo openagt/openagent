@@ -12,7 +12,7 @@ import { restartedPrompt } from '../log/go-on.js'
 import { appendInbox, takeInbox, isPidAlive } from '@openagt/agent-driver'
 import { findRun } from '../record-store.js'
 import { inboxPath } from './live-card.js'
-import { lockHolder, runsAlive, waitingPath } from './run-lock.js'
+import { lockHolder, runLinePath, runsAlive, waitingPath } from './run-lock.js'
 import { pauseRuns, resumePaused } from './restart.js'
 import { spawnRun } from './runner.js'
 import { removeRepo, testRepo } from './test-repo.js'
@@ -49,7 +49,7 @@ createInterface({ input: process.stdin }).on('line', raw => {
       working = true
       say({ type: 'text', text: 'working on it' })
     } else {
-      say({ type: 'text', text: 'done: ' + line.text })
+      say({ type: 'text', text: 'done: ' + line.text.slice(0, 1000) })
       say({ type: 'result' })
       process.exit(0)
     }
@@ -192,6 +192,20 @@ test('a run at work pauses for a restart, keeps its checkout and what its agent 
     assert.deepEqual(await prompts(), ['[slow] work on the parser', restartedPrompt([]), 'Also update the docs.'], 'each said once, in order')
     assert.deepEqual(await takeInbox(waitingPath(repo, id)), [], 'nothing left waiting')
     assert.deepEqual(await resumePaused([repo]), [], 'a run that went on is not resumed again')
+  } finally {
+    await done()
+  }
+})
+
+test('a prompt longer than a command line may be, a log pasted into it, reaches the agent whole, and its file is gone', { timeout: 60_000 }, async () => {
+  const { repo, prompts, done } = await setUp()
+  try {
+    const id = '2026-12-03T20-30-00-000Z'
+    const prompt = `Why does this fail?\n${'a line of the log, with a ’ in it\n'.repeat(12_000)}`.trim()
+    await spawnRun(repo, { id, prompt, driver: 'stand-in', mark: true })
+    await until('the run to end', async () => (await findRun(repo, id))?.status === 'done')
+    assert.deepEqual((await prompts()).map(said => said === prompt), [true])
+    assert.ok(!existsSync(runLinePath(repo, id)))
   } finally {
     await done()
   }
