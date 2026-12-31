@@ -7,6 +7,7 @@ import { Markdown } from 'tiptap-markdown'
 import { createDocument, type Editor, type JSONContent, type Range } from '@tiptap/core'
 import { Selection } from '@tiptap/pm/state'
 import type { EditorView } from '@tiptap/pm/view'
+import { bestFirst } from './prompt-editor/best-first.js'
 import { Token, type TokenSpec } from './prompt-editor/tokens.js'
 import { TypedBreak, TypedText } from './prompt-editor/as-typed.js'
 import { LeaveQuote } from './prompt-editor/leave-quote.js'
@@ -281,7 +282,7 @@ export const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(fu
           // A command typed in full: nothing is left to pick, so the menu closes.
           if (entriesRef.current.some(entry => entry.label === `/${q}`)) return []
           // The commands, then the saved prompts (#626, #1025), each of these hinted with whose it is.
-          const found = entriesRef.current.filter(entry => entry.label.toLowerCase().includes(q))
+          const found = bestFirst(entriesRef.current, q, entry => entry.label.replace(/^\//, ''))
           const itemOf = (entry: MenuEntry): SuggestionItem => ({ id: itemId(entry), label: entry.label, ...(entry.description ? { title: entry.description } : {}), ...(entry.group !== undefined ? { hint: entry.group, group: 'Saved prompts' } : { group: 'Commands' }) })
           const items = [...found.filter(entry => entry.group === undefined), ...found.filter(entry => entry.group !== undefined)].map(itemOf)
           // "Save prompt…" to capture the current prompt (#722), only where the panel that saves it exists.
@@ -309,12 +310,11 @@ export const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(fu
       // `@` — references: the registered projects, each by the name the dashboard shows, which no two share.
       makeTrigger({
         char: '@',
+        afterBracket: true,
         key: 'at',
         emptyNote: 'No projects to reference yet.',
         items: query =>
-          projectsRef.current
-            .map(p => ({ id: p.id, name: labelOfRef.current(p.id, p.name) }))
-            .filter(p => p.name.toLowerCase().includes(query))
+          bestFirst(projectsRef.current.map(p => ({ id: p.id, name: labelOfRef.current(p.id, p.name) })), query, p => p.name)
             .slice(0, 8)
             .map(p => ({ id: `project:${p.id}`, label: `@${p.name}`, hint: 'project', group: 'Projects' })),
         onSelect: (item, { editor: ed, range }) => {
@@ -330,11 +330,11 @@ export const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(fu
       // files (git ls-files); picking one writes its path into the prompt and adds it to the Context.
       makeTrigger({
         char: '#',
+        afterBracket: true,
         key: 'hash',
         emptyNote: 'No files indexed here yet.',
         items: query =>
-          filesRef.current
-            .filter(f => f.toLowerCase().includes(query.toLowerCase()))
+          bestFirst(filesRef.current, query, f => f, { shorterFirst: true })
             .slice(0, 8)
             .map(f => ({ id: `file:${f}`, label: `#${f}`, path: f, hint: 'file', group: 'Files' })),
         onSelect: (item, { editor: ed, range }) => {
