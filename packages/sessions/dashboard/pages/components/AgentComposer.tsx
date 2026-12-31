@@ -24,7 +24,8 @@ const NOT_SENT: Record<NotSent, string> = {
   failed: 'Not sent: the session could not go on with it. Send it again to try once more.',
 }
 
-/** How long after an Esc that closed something a second Esc is still that press, said twice: a double press. */
+/** How long after a press a second one is still that press, said twice: an Esc after the one that closed something, a
+ *  click after the one on Send, whose place Stop takes. */
 const DOUBLE_PRESS_MS = 500
 
 /** A message sent to a working agent that it has not read yet: shown waiting until it lands. */
@@ -215,7 +216,15 @@ export function AgentComposer({
     return true
   }
 
+  // Stop stands where Send stood as soon as the box empties: the second click of a double click on Send lands on it,
+  // and is no Stop.
+  const sentAt = useRef(-Infinity)
+  const pressStop = () => {
+    if (Date.now() - sentAt.current >= DOUBLE_PRESS_MS) stopSession()
+  }
+
   const send = async (text: string, { later, attachments }: { later: boolean; attachments: string[] }): Promise<void> => {
+    sentAt.current = Date.now()
     // The box is emptied as the message goes, so what is typed meanwhile stays; a message refused comes back to it
     // as the same draft: its chips, and the Context it went with.
     const sent = contextSet?.context
@@ -271,7 +280,7 @@ export function AgentComposer({
             type="button"
             variant="ghost"
             size="icon-sm"
-            onClick={stopSession}
+            onClick={pressStop}
             loading={stopping}
             disabled={down}
             aria-label="Stop agent"
