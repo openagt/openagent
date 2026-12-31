@@ -783,22 +783,8 @@ export function ProjectList({ none, picked, onPick }: { none: NoneRow; picked: s
  * project: it has none.
  */
 export function ProjectControl({ in: box, projectId, pickProject }: UiComposerControlProps) {
-  const projects = useProjects()
-  const label = useProjectLabel()
   if (box !== 'launcher' || !pickProject) return null
-  // The first pick, "Any projects" (Rom, 11-28): the agent picks the project the task needs, from the person's, or none (#3400), and asks when it cannot tell (Rom 11-22; his words C, 11-25).
-  const none: NoneRow = { label: 'Any projects', row: { label: 'Any projects', detail: agentPicksDetail(projects.map(project => project.label ?? label(project.id, project.name))) }, agent: true }
+  // The first pick, "Any projects" (Rom, 11-28): the agent picks the projects the task needs, from the person's, or none, and asks when it cannot tell which (Rom, 11-22; the words are Rom's pick, #3400).
+  const none: NoneRow = { label: 'Any projects', row: { label: 'Any projects', detail: 'Based on your prompt, the agent picks one project, several, or none. If unsure which, it asks you.' }, agent: true }
   return <ProjectList none={none} picked={projectId ?? null} onPick={id => pickProject(id ?? undefined)} />
-}
-
-/**
- * What the agent's pick says under its name (his pick C, 11-25): the projects it picks from, by
- * name, the first few and how many more, that it picks none where the task needs none (#3400), and
- * that it asks when it cannot tell.
- */
-export function agentPicksDetail(names: readonly string[]): string {
-  if (names.length === 0) return 'From the projects you add, or none, by your task. It asks you when it can’t tell.'
-  const shown = names.length > 3 ? [...names.slice(0, 3), `${names.length - 3} more`] : [...names]
-  const said = shown.length === 1 ? shown[0]! : `${shown.slice(0, -1).join(', ')} and ${shown.at(-1)!}`
-  return `From ${said}, or none, by your task. It asks you when it can’t tell.`
 }

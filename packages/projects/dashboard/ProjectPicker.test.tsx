@@ -21,7 +21,7 @@ vi.mock('./calls.js', () => ({
   newProject: (host: unknown, name: string) => newProject(host, name),
 }))
 
-const { ProjectControl, ProjectList, REPOS_SHOWN, SidebarProject, agentPicksDetail, repoDetail, shownAddress } = await import('./ProjectPicker.js')
+const { ProjectControl, ProjectList, REPOS_SHOWN, SidebarProject, repoDetail, shownAddress } = await import('./ProjectPicker.js')
 const { default: projectsUi } = await import('./index.js')
 
 const ALPHA: ProjectSummary = { id: 'alpha-1', path: '/home/me/alpha', addedAt: '2026-01-01T00:00:00.000Z', name: 'alpha' }
@@ -109,17 +109,6 @@ describe('ProjectList, the left column of the box\'s menu', () => {
     expect(repoDetail({ path: '/home/me/blog', url: '/srv/git/blog.git' })).toBe('/home/me/blog')
     expect(repoDetail({ path: '/home/me/blog', url: 'file:///srv/git/blog.git' })).toBe('/home/me/blog')
     expect(repoDetail({ path: '/home/me/notes' })).toBe('/home/me/notes')
-  })
-
-  test("the agent's pick: its row says it whole, with its mark, the projects it picks from, that it may pick none, and that it asks", async () => {
-    const none = { label: 'Any projects', row: { label: 'Any projects', detail: agentPicksDetail(['alpha']) }, agent: true }
-    renderPicker({ none })
-    const row = await screen.findByRole('option', { name: /^Any projects/ })
-    expect(row.textContent).toContain('From alpha, or none, by your task. It asks you when it can\u2019t tell.')
-    expect(row.querySelector('.lucide-sparkles')).not.toBeNull()
-    expect(agentPicksDetail(['shop', 'blog'])).toBe('From shop and blog, or none, by your task. It asks you when it can\u2019t tell.')
-    expect(agentPicksDetail(['a', 'b', 'c', 'd', 'e'])).toBe('From a, b, c and 2 more, or none, by your task. It asks you when it can\u2019t tell.')
-    expect(agentPicksDetail([])).toBe('From the projects you add, or none, by your task. It asks you when it can\u2019t tell.')
   })
 
   test("a project's row leads with its mark: its logo, else its two letters on its colour; it says its given name, and its repository's address where nothing else is said", async () => {
@@ -410,8 +399,10 @@ describe('ProjectList, the left column of the box\'s menu', () => {
         modulesWith(),
       )
     control({})
-    expect(screen.getAllByRole('option')[0]!.textContent).toMatch(/^Any projects/)
-    fireEvent.click(await screen.findByRole('option', { name: /^Any projects/ }))
+    const row = screen.getAllByRole('option')[0]!
+    expect(row.textContent).toBe('Any projectsBased on your prompt, the agent picks one project, several, or none. If unsure which, it asks you.')
+    expect(row.querySelector('.lucide-sparkles')).not.toBeNull()
+    fireEvent.click(row)
     expect(pickProject).toHaveBeenLastCalledWith(undefined)
     cleanup()
     control({ in: 'session' })
