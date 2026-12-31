@@ -811,6 +811,12 @@ describe('Markdown emphasis', () => {
     expect(container.textContent).toBe('the leaked GIT_AUTHOR_* and GIT_COMMITTER_* variables')
   })
 
+  test.each(['Both src/**/*.ts here.', 'src/**/*.ts and test/**/*.test.ts'])('the stars of a path stay: %s', text => {
+    const { container } = render(<Markdown text={text} />)
+    expect(container.querySelector('em, strong')).toBeNull()
+    expect(container.textContent).toBe(text)
+  })
+
   test('stars that hug their words still make italic and bold', () => {
     const { container } = render(<Markdown text="an *italic* word and a **bold** one" />)
     expect(container.querySelector('em')?.textContent).toBe('italic')

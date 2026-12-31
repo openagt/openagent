@@ -279,13 +279,17 @@ describe('opening files, as Claude Code on the web does', () => {
   })
 
   test("a Markdown file's link to a file of the project opens it, by its place beside the Markdown file", async () => {
-    readTree.mockResolvedValue({ source: 'checkout', files: ['docs/guide.md', 'docs/setup.md', 'src/app.ts'] })
-    readContent.mockImplementation(async (_host: unknown, _projectId: string, path: string) => ({ path, text: path === 'docs/guide.md' ? 'See [setup](setup.md).' : `the text of ${path}`, truncated: false, binary: false }))
+    readTree.mockResolvedValue({ source: 'checkout', files: ['docs/guide.md', 'docs/setup.md', 'docs/My Notes 100%.md', 'src/app.ts'] })
+    readContent.mockImplementation(async (_host: unknown, _projectId: string, path: string) => ({ path, text: path === 'docs/guide.md' ? 'See [setup](setup.md) and [notes](My%20Notes%20100%25.md).' : `the text of ${path}`, truncated: false, binary: false }))
     render(<FilesPane projectId="p1" agentId="run-1" context={context()} />)
     fireEvent.click(await screen.findByText('docs'))
     fireEvent.click(await screen.findByTitle('docs/guide.md'))
     fireEvent.click(await screen.findByRole('button', { name: 'setup' }))
     await waitFor(() => expect(tabs()).toEqual([['setup.md', 'true', 'preview']]))
+    // A space in a link is written `%20`.
+    fireEvent.click(await screen.findByTitle('docs/guide.md'))
+    fireEvent.click(await screen.findByRole('button', { name: 'notes' }))
+    await waitFor(() => expect(tabs()).toEqual([['My Notes 100%.md', 'true', 'preview']]))
   })
 
   test('a file asked for from the chat opens, found in the tree by the end of its whole path; each ask once', async () => {

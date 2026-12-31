@@ -162,13 +162,21 @@ function load(): Promise<HighlighterCore> {
       langs: [],
       engine: createJavaScriptRegexEngine(),
     }),
-  )
+  ).catch(error => {
+    // Not kept as failed, as a grammar's below: the next code shown asks for it again.
+    highlighter = undefined
+    throw error
+  })
   return highlighter
 }
 
 async function withLanguage(language: string): Promise<HighlighterCore> {
   const shiki = await load()
-  if (!loading.has(language)) loading.set(language, GRAMMARS[language]!().then(grammar => shiki.loadLanguage(...grammar.default)))
+  if (!loading.has(language)) {
+    const grammar = GRAMMARS[language]!().then(grammar => shiki.loadLanguage(...grammar.default))
+    loading.set(language, grammar)
+    grammar.catch(() => loading.delete(language))
+  }
   await loading.get(language)
   return shiki
 }

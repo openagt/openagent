@@ -18,6 +18,8 @@ const BUDGETS: { args: string[]; ms: number }[] = [
   { args: ['worktree', 'add', '/wt', 'agent-1'], ms: GIT_SLOW_TIMEOUT_MS },
   { args: ['clone', 'https://example.com/repo.git', '/dest'], ms: GIT_SLOW_TIMEOUT_MS },
   { args: ['fetch', 'origin'], ms: GIT_SLOW_TIMEOUT_MS },
+  // The hook a repository runs after a merge may install its packages.
+  { args: ['merge', '--ff-only', 'agent-1'], ms: GIT_SLOW_TIMEOUT_MS },
   // Local mutations.
   { args: ['add', '-A'], ms: GIT_WRITE_TIMEOUT_MS },
   { args: ['commit', '-m', 'msg', '--', 'path'], ms: GIT_WRITE_TIMEOUT_MS },
