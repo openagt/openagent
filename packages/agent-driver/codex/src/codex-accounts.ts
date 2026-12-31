@@ -117,6 +117,8 @@ function windowName(minutes: number | undefined): string {
 export function codexWindows(snapshot: unknown): DriverRateWindow[] {
   if (typeof snapshot !== 'object' || snapshot === null) return []
   const reading = snapshot as Record<string, unknown>
+  // A model with a limit of its own is read apart, under its own name: it says nothing of the account's.
+  if (typeof reading['limitId'] === 'string' && reading['limitId'] !== 'codex') return []
   const windows: DriverRateWindow[] = []
   for (const key of ['primary', 'secondary']) {
     const window = reading[key] as Record<string, unknown> | null | undefined

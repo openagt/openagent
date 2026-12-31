@@ -432,7 +432,7 @@ export async function resumeProject(
   })
 }
 
-/** The account a run starts on, by name, when whoever started it picked one: a scheduler's pick, or the one picked for the session beside the message box. */
+/** The account a run starts on, by name, when whoever started it picked one: a scheduler's pick, or the one picked for the session beside the message box. Set to nothing ({@link AUTOMATIC_ACCOUNT}), it starts on none picked, its profile's neither. */
 export const ACCOUNT_ENV = 'OPENAGENT_ACCOUNT'
 
 /**
@@ -517,7 +517,7 @@ export function driverFor(agent: RunAgent, id: string | undefined, personal: Per
   const env: NodeJS.ProcessEnv = Object.fromEntries(Object.entries(process.env).filter(([name]) => !RUN_PICKS_ENV.includes(name)))
   if (id !== undefined) env[AGENT_ID_ENV] = id
   // On the computer's accounts of the agent's list, or the few the run's profile names, the next free one taking over at a limit; the one to start on, when whoever started the run said.
-  const prefer = process.env[ACCOUNT_ENV]?.trim() || first
+  const prefer = process.env[ACCOUNT_ENV]?.trim() ?? first
   const accounts = agent.accounts ? accountRotation(agent.accounts, { ...(prefer ? { prefer } : {}), ...(only ? { only } : {}), ...(caller ? { caller } : {}) }) : undefined
   return agent.driver({ env, personal, ...(accounts ? { accounts } : {}) })
 }

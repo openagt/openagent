@@ -12,12 +12,18 @@ test('green, amber from 20% left, red from 5%', () => {
   expect([100, 21, 20, 6, 5, 0].map(left => quotaTone(left).bar)).toEqual(['bg-success', 'bg-success', 'bg-warning', 'bg-warning', 'bg-danger', 'bg-danger'])
 })
 
-test('all left is a full ring, none left an empty reddish one', () => {
+test('the ring is as long as what is left: full at 100%, none of it at 0%, where the track is reddish, and no round ends, which made 91% look full (#3412)', () => {
   const { container, rerender } = render(<QuotaDot left={100} />)
   const circles = () => [...container.querySelectorAll('circle')]
-  const [part, around] = circles()[1]!.getAttribute('stroke-dasharray')!.split(' ').map(Number)
-  expect(part).toBeCloseTo(around!)
+  const drawn = () => {
+    const [part, around] = circles()[1]!.getAttribute('stroke-dasharray')!.split(' ').map(Number)
+    return part! / around!
+  }
+  expect(drawn()).toBeCloseTo(1)
+  rerender(<QuotaDot left={91} />)
+  expect(drawn()).toBeCloseTo(0.91)
+  expect(circles()[1]!.getAttribute('stroke-linecap')).toBeNull()
   rerender(<QuotaDot left={0} />)
-  expect(circles()).toHaveLength(1)
+  expect(drawn()).toBe(0)
   expect(circles()[0]!.getAttribute('class')).toContain('stroke-danger')
 })

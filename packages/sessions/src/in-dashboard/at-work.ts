@@ -15,6 +15,9 @@ export interface ActiveAgent {
   /** Which run this is (#738): a project can have several in flight, one per worktree. */
   agentId: string
   status: AgentStatus
+  /** The coding agent it is on, by its id, and the account of that agent's, as its record last said. */
+  driver?: string
+  codingAccount?: string
   /** What the user asked to build (the agent's `scope` event). */
   intent?: string
   /** The run's short name, the branch it works on and when it started: what every list names a run by (`runName`). */
@@ -59,6 +62,8 @@ export async function buildAtWork(projects: readonly ProjectRef[], { agents, ses
       projectName: project.name,
       agentId: meta.id,
       status: meta.status,
+      ...(meta.driver !== undefined ? { driver: meta.driver } : {}),
+      ...(meta.codingAccount !== undefined ? { codingAccount: meta.codingAccount } : {}),
       ...(meta.intent ? { intent: meta.intent } : {}),
       ...(meta.title ? { title: meta.title } : {}),
       ...(meta.naming ? { naming: meta.naming } : {}),

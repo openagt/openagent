@@ -237,6 +237,34 @@ test('a turn the parser says failed fails, even when the process exits 0', async
   await assert.rejects(run(''), /agent failed: the turn did not finish/)
 })
 
+test('a line of output ends at its newline alone: a U+2028 in a message, which JSON holds as it is, does not lose it, nor does a character cut in two', async () => {
+  // Its last line, with its newline or without, and no empty one after it.
+  for (const end of ['', '\n']) {
+    const text = 'The title is\u2028Spring sale\u2029é'
+    const bytes = Buffer.from(`${JSON.stringify({ text })}\n{"text":"last"}${end}`)
+    const cut = bytes.indexOf(0xc3) + 1
+    const stdout = Readable.from([bytes.subarray(0, 5), bytes.subarray(5, cut), bytes.subarray(cut)])
+    const proc: SpawnedProcess = {
+      stdout,
+      stderr: null,
+      stdin: new Writable({ write: (_c, _e, cb) => cb() }),
+      on: (event, listener) => event === 'close' && stdout.on('end', () => (listener as (c: number | null) => void)(0)),
+      kill: () => undefined,
+    }
+    const lines: string[] = []
+    await runCliSession({ bin: 'agent', args: [], cwd: '/ws', env: {}, prompt: 'go', spawn: () => proc, emit: () => {}, signals: [], driver: 'agent', parser: { push: line => (lines.push((JSON.parse(line) as { text: string }).text), []), result: () => ({ text: '' }) } })
+    assert.deepEqual(lines, [text, 'last'])
+  }
+})
+
+test('a turn whose process is killed from outside says so, not the last thing the agent said', async () => {
+  const run = (script: string) =>
+    runCliSession({ bin: process.execPath, args: ['-e', script], cwd: process.cwd(), env: process.env, prompt: '', spawn: spawn as unknown as SpawnLike, emit: () => {}, signals: [], driver: 'agent', parser: { push: () => [], result: () => ({ text: 'All tests pass. Now I update the README.' }) } })
+  await assert.rejects(run("process.kill(process.pid, 'SIGKILL')"), /agent exited \(null\): Its process was ended from outside \(SIGKILL\): the computer may have run out of memory\.$/)
+  // What it printed is still the better reason; long, it is cut.
+  await assert.rejects(run("process.stderr.write('x'.repeat(9000) + 'Out of space.', () => process.exit(1))"), (err: unknown) => err instanceof AgentExitError && err.reason.length < 5000 && err.reason.endsWith('Out of space.'))
+})
+
 /** A process whose output and end the test drives: `say` writes a line of output, `exit` closes it. */
 function drivenProcess() {
   const stdout = new PassThrough()

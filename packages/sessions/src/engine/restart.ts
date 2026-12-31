@@ -87,6 +87,20 @@ export function cutOffIn(diary: readonly AnyDiaryLine[]): string[] {
   return [...commands.values(), ...background]
 }
 
+/** The messages a run's diary says wait for its turn's end, never sent since, as they were queued: for a run whose process went down with the machine, and what it held with it. */
+export function queuedIn(diary: readonly AnyDiaryLine[]): InboxLine[] {
+  const waits = new Map<unknown, Extract<InboxLine, { kind: 'message' }>>()
+  for (const line of diary) {
+    if (line.kind === 'queued') {
+      const { kind: _kind, at: _at, ...message } = line
+      waits.set(line['id'], { ...message, kind: 'message', later: true } as Extract<InboxLine, { kind: 'message' }>)
+    } else if (line.kind === 'unqueued' || line.kind === 'steered') waits.delete(line['id'])
+    else if (line.kind === 'start') waits.delete([...waits].find(([, message]) => message.text === line['prompt'])?.[0])
+    else if (line.kind === 'ended' && line['status'] !== 'waiting' && line['status'] !== 'paused') waits.clear()
+  }
+  return [...waits.values()]
+}
+
 export interface PauseDeps {
   isAlive?: (pid: number) => boolean
   kill?: (pid: number, signal: NodeJS.Signals) => void

@@ -243,7 +243,12 @@ export class CodexSession implements DriverSession {
 
   async prompt(text: string, opts: DriverPromptOptions = {}): Promise<DriverTurn> {
     const env = this.config.env ?? process.env
-    const emit = this.withDefaultEffort(makeEmit(this.startOpts.onEvent, 'codex'), opts.effort)
+    const told = makeEmit(event => {
+      // Known as the turn starts: one that fails has a conversation to go on with too.
+      if (event.type === 'session') this.lastSessionId = event.sessionId
+      this.startOpts.onEvent?.(event)
+    }, 'codex')
+    const emit = this.withDefaultEffort(told, opts.effort)
     const accounts = this.config.accounts
     const turn = accounts
       ? await accounts.turn(env, {

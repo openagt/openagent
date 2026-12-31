@@ -396,7 +396,8 @@ export async function resumeRun(repo: string, opts: ResumeOptions): Promise<RunR
  * on. None when the agent took it, or the leg recorded nothing.
  */
 function untakenPrompt(leg: Leg): PromptLine | undefined {
-  if (leg.recorded === undefined || leg.recorded.diary.some(line => line.kind === 'start')) return undefined
+  // The earlier legs' lines come first on the record: a message that continues a run is untaken when none of this leg's says it began.
+  if (leg.recorded === undefined || leg.recorded.diary.slice(leg.earlier?.diary.length ?? 0).some(line => line.kind === 'start')) return undefined
   return { kind: 'message', text: leg.prompt, ...attachments(leg), ...byField(leg.by) }
 }
 

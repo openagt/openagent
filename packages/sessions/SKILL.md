@@ -5,14 +5,14 @@ description: Add, list, rename or remove the Claude Code and Codex accounts that
 
 # Account rotation
 
-A person can give a coding agent several accounts. Runs OpenAgent starts (`@openagt/sessions`) take the first free one, and when it hits its usage limit, or the agent refuses it (its plan ended, a payment is past due), the same conversation goes on with the next free one. Which account a session starts on is picked in its profile (Settings › Agent profiles, Default for every session), or for one session beside its message box, not with this command. `claude` or `codex` started in a terminal stays on its own login.
+A person can give a coding agent several accounts. Runs OpenAgent starts (`@openagt/sessions`) take the free one that resets first (its week, or its month where its plan has no week), a free plan after every paid one, and when it hits its usage limit, or the agent refuses it (its plan ended, a payment is past due), the same conversation goes on with the next free one. Another account to start on is picked in a session's profile (Settings › Agent profiles, Default for every session), or for one session beside its message box, not with this command; `Automatic` there picks none. `claude` or `codex` started in a terminal stays on its own login.
 
 Run the `account-rotation` command, always by its full name: `npx -p @openagt/sessions@0.1 account-rotation`. It prints one JSON document; a refusal exits 1 with why on stderr; a wrong command line exits 2. Change the accounts only when the person asks.
 
 ```
 npx -p @openagt/sessions@0.1 account-rotation list                       {"claude":[…],"codex":[…],"notInstalled":[…]}, each in the order runs try them
 npx -p @openagt/sessions@0.1 account-rotation usage                      how full each account is now, where it can be read; can take 20 seconds
-npx -p @openagt/sessions@0.1 account-rotation add <claude|codex> <name>  start adding a new account, last in the order; answers at once
+npx -p @openagt/sessions@0.1 account-rotation add <claude|codex> <name>  start adding a new account; answers at once
 npx -p @openagt/sessions@0.1 account-rotation adding                     {"claude":{…},"codex":{…}}, how adding stands
 npx -p @openagt/sessions@0.1 account-rotation add-code <claude|codex>    hand the sign-in the code the person pasted, on standard input
 npx -p @openagt/sessions@0.1 account-rotation add-cancel <claude|codex>  stop adding

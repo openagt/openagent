@@ -62,7 +62,7 @@ export function hasRoom(account: AgentAccount, now: number): boolean {
  * there is, and it has room once its window resets (the turn that hit it marks the others).
  */
 export function accountWithRoom(logins: Pick<AgentLogins, 'list' | 'ownLoginThere' | 'addedLoginThere'>, now: number, caller?: TeamCaller, env: NodeJS.ProcessEnv = process.env): string | undefined {
-  const accounts = withLogin(accountsFor(readAccounts(accountsPath(logins.list, env)), caller), logins.ownLoginThere(env), account => logins.addedLoginThere?.(account, env) !== false)
+  const accounts = withLogin(accountsFor(readAccounts(accountsPath(logins.list, env)), caller, now), logins.ownLoginThere(env), account => logins.addedLoginThere?.(account, env) !== false)
   if (accounts.length < 2) return undefined
   return accounts.find(account => hasRoom(account, now))?.name
 }

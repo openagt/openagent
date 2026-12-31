@@ -61,8 +61,9 @@ function AgentRow({ row, report, onOpen }: { row: SubagentRow; report?: string |
 function standing(rows: readonly SubagentRow[]): string {
   const working = rows.filter(row => row.working).length
   const done = rows.filter(row => !row.working && row.status === 'done').length
-  const other = rows.length - working - done
-  return [working > 0 && `${working} working`, done > 0 && `${done} done`, other > 0 && `${other} failed`].filter(Boolean).join(' · ')
+  const failed = rows.filter(row => !row.working && row.status === 'failed').length
+  const stopped = rows.length - working - done - failed
+  return [working > 0 && `${working} working`, done > 0 && `${done} done`, failed > 0 && `${failed} failed`, stopped > 0 && `${stopped} stopped`].filter(Boolean).join(' · ')
 }
 
 /** The subagents of one stretch of the chat. `reports`: what each sent when it ended, by its row's key. */

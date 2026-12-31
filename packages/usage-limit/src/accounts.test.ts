@@ -40,6 +40,7 @@ test("a reading's windows by the words a person knows them by; one whose reset h
 
 test('an account has room under the line: below 0 the line stops short of the boundary, above 0 it borrows from the days ahead', () => {
   assert.equal(whyNotOn([week(10)], ON_BOUNDARY), undefined)
+  assert.match(whyNotOn([week(104)], ON_BOUNDARY)!, / has 0% left: /, 'never less than none')
   assert.match(whyNotOn([week(60)], ON_BOUNDARY)!, /^Current week \(all models\) has 40% left: on day 4 of the week automations stop at 57% left$/)
   assert.equal(whyNotOn([week(60)], { now: NOW, offset: 20 }), undefined)
   assert.match(whyNotOn([week(40)], { now: NOW, offset: pointsOf(-1) })!, / automations stop at 71% left \(1 day behind an even pace\)$/)

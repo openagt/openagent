@@ -2,7 +2,10 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { forgetRemembered, type ModuleCallResult } from '@openagt/ui/module'
 import { fakeHost, renderWithHost } from '@openagt/ui/module/testing'
-import { AccountsCard, ConnectAgent, UsageCard } from './AccountsCard.js'
+
+const atWork = vi.hoisted(() => vi.fn(async (): Promise<unknown> => []))
+vi.mock('./parts/server.js', async original => ({ ...(await original<object>()), sessionsServer: { atWork } }))
+const { AccountsCard, ConnectAgent, UsageCard } = await import('./AccountsCard.js')
 
 const HOUR = 3_600_000
 
@@ -78,7 +81,7 @@ describe('AccountsCard', () => {
   test('with one account an agent, nothing rotates: no word of what happens at a limit', async () => {
     renderCard(listed([{ name: 'This computer', who: 'Ada', own: true }], [{ name: 'This computer', who: 'Ada C', own: true }]))
     await screen.findByRole('button', { name: 'Details of Ada' })
-    expect(screen.queryByRole('button', { name: "What happens at an account's limit" })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Which account a session uses' })).toBeNull()
   })
 
   afterEach(() => {
@@ -100,7 +103,7 @@ describe('AccountsCard', () => {
     })
     // What the card does with the accounts, said by the card itself: behind an ⓘ, as an agent here has more than one.
     expect(await screen.findByText('Coding agent accounts')).toBeTruthy()
-    expect(await screen.findByRole('button', { name: "What happens at an account's limit" })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Which account a session uses' })).toBeTruthy()
     await screen.findByRole('button', { name: 'Details of Ada' })
     await waitFor(() => expect(limitsOf('Ada')).toEqual(['5 h: 98% left', 'week: 39% left, resets in 2 days']))
     // A limit a run hit, its reading saying no reset.
@@ -112,14 +115,12 @@ describe('AccountsCard', () => {
     expect(names('Ada')).toEqual(['5 h', 'Week'])
     expect(names('Old')).toEqual(['5 h'])
     expect(names('Ada C')).toEqual([undefined])
-    // Work is at its limit, so Ada is the one runs take.
-    expect(within(screen.getByRole('region', { name: 'Claude Code' })).getByText('In use').closest('li')!.textContent).toContain('Ada')
     // Whose it is and where it comes from are behind the row.
     expect(rowOf('Ada').textContent).not.toMatch(/yours|shared|Mac/i)
     await openRow('Spare')
     const facts = (name: string) => Object.fromEntries([...rowOf(name).querySelectorAll('dl > div')].map(fact => [fact.querySelector('dt')!.textContent, fact.querySelector('dd')!.textContent]))
     expect(rowOf('Spare').textContent).toContain('Usage not known yet')
-    expect(facts('Spare')).toMatchObject({ Order: '3rd of 4 · next in line' })
+    expect(facts('Spare')).toMatchObject({ Order: '3rd of 4' })
     expect(screen.queryByRole('button', { name: /first$/ })).toBeNull()
     await openRow('Old')
     // What its last run saw, said with when.
@@ -127,7 +128,54 @@ describe('AccountsCard', () => {
     await openRow('Work')
     expect(facts('Work')).toMatchObject({ From: 'Added', Limit: expect.stringMatching(/^Resets .*, hit 2h ago$/), Order: '1st of 4' })
     await openRow('Ada')
-    expect(facts('Ada')).toMatchObject({ From: 'Your Claude login on Mac', Whose: 'Yours · shared with the team', Order: '2nd of 4' })
+    expect(facts('Ada')).toMatchObject({ From: 'Your Claude login on Mac', Whose: 'Yours · shared with the team', Order: '2nd of 4 · next in line' })
+  })
+
+  test('In use is on each account a session is running on now, one signed in alone too, and on none when nothing runs; which one the next session starts on is behind the row (#3418)', async () => {
+    const session = (driver: string, codingAccount?: string) => ({ projectId: 'p', projectName: 'p', agentId: `${driver} ${codingAccount}`, status: 'running', startedAt: '2026-12-31T12:00:00Z', driver, codingAccount })
+    const accounts = listed([{ name: 'Dani', own: false }, { name: 'Suleiman', own: false }, { name: 'This computer', who: 'Rom', own: true }], [{ name: 'Suleiman', own: false }])
+    const inUse = () => screen.queryAllByText('In use').map(badge => [badge.closest('section')!.getAttribute('aria-label'), badge.closest('button')!.getAttribute('aria-label')])
+    atWork.mockResolvedValue([session('claude-code', 'Suleiman'), session('claude-code', 'Suleiman'), session('claude-code', 'This computer'), session('codex'), session('codex', 'Dani')])
+    renderCard(accounts)
+    await screen.findByRole('button', { name: 'Details of Rom' })
+    await waitFor(() => expect(inUse()).toEqual([['Claude Code', 'Details of Suleiman'], ['Claude Code', 'Details of Rom']]))
+    await openRow('Dani')
+    expect(rowOf('Dani').textContent).toContain('1st of 3 · next in line')
+    cleanup()
+    forgetRemembered()
+    localStorage.clear()
+    atWork.mockResolvedValue([session('codex', 'Suleiman')])
+    renderCard(accounts)
+    await waitFor(() => expect(inUse()).toEqual([['Codex', 'Details of Suleiman']]))
+    cleanup()
+    forgetRemembered()
+    localStorage.clear()
+    atWork.mockResolvedValue([])
+    renderCard(accounts)
+    await screen.findByRole('button', { name: 'Details of Dani' })
+    expect(inUse()).toEqual([])
+  })
+
+  test("the account picked in the Default profile stands first, before the ones that reset sooner, and says why (#3418)", async () => {
+    renderCard(listed([{ name: 'Suleiman', own: false }, { name: 'Dani', own: false, picked: true }]))
+    await screen.findByRole('button', { name: 'Details of Dani' })
+    expect(screen.getAllByRole('button', { name: /^Details of/ }).map(row => row.getAttribute('aria-label'))).toEqual(['Details of Dani', 'Details of Suleiman'])
+    await openRow('Dani')
+    expect(rowOf('Dani').textContent).toContain('1st of 2 · next in line · picked in the Default agent profile')
+  })
+
+  test('an account signed out is not next in line, as no run takes it (#3418)', async () => {
+    renderCard(listed([{ name: 'Rom', own: false, signedOut: true }, { name: 'Dani', own: false }, { name: 'Dani_4', own: false, signedOut: true }, { name: 'Suleiman', own: false }], [{ name: 'Rom C', own: false, signedOut: true }, { name: 'Dani C', own: false, signedOut: true }]))
+    await screen.findByRole('button', { name: 'Details of Rom' })
+    const orderOf = async (name: string) => {
+      await openRow(name)
+      return [...rowOf(name).querySelectorAll('dl > div')].find(fact => fact.querySelector('dt')!.textContent === 'Order')!.querySelector('dd')!.textContent
+    }
+    expect(await orderOf('Rom')).toBe('1st of 4')
+    expect(await orderOf('Dani')).toBe('2nd of 4 · next in line')
+    expect(await orderOf('Suleiman')).toBe('4th of 4')
+    // Of Codex's, all signed out, none is.
+    expect(await orderOf('Rom C')).toBe('1st of 2')
   })
 
   test("an open row says the moment each limit resets, and how the account's week is going against an even pace; a shorter window has no pace (#3356)", async () => {

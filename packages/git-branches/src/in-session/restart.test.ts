@@ -126,6 +126,28 @@ test("a run paused before its agent's first turn goes on with its own prompt, fr
   }
 })
 
+test('a message to an ended run, paused before its agent took it, waits as it was said: the run goes on with it, not with the restart', async () => {
+  const repo = await testRepo()
+  try {
+    const id = '2026-12-10T17-01-02-132Z'
+    const driver = (sent: string[] = []): Driver => ({
+      id: 'fake',
+      start: async opts => {
+        const fake = await new FakeDriver({ respond: prompt => (sent.push(prompt), { text: 'Done.' }), sessionId: 's-1' }).start(opts)
+        return fake
+      },
+    })
+    assert.equal((await runCommand(repo, { id, prompt: 'Fix the parser.', model: 'opus', driver: driver(), now: () => NOW, ...testRun() })).status, 'done')
+    process.kill(process.pid, PAUSE_SIGNAL)
+    await new Promise(resolve => setTimeout(resolve, 100))
+    assert.equal((await resumeRun(repo, { id, text: 'And its docs.', driver: driver(), now: () => NOW, ...testRun() })).status, 'paused')
+    const parked = await takeInbox(waitingPath(repo, id))
+    assert.deepEqual(parked.map(line => line.kind === 'message' && line.text), ['And its docs.'])
+  } finally {
+    await removeRepo(repo)
+  }
+})
+
 test('messages queued for after the turn outlive two restarts in a row: paused again before the run sent them, they wait for it again', async () => {
   // Session 2026-12-06T02-39-14-231Z: two messages queued with ⌘Enter, a restart, and a second one while the
   // run went on with the restart line; the two were in no prompt, the inbox, nor the waiting file after it.

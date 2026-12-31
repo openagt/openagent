@@ -155,10 +155,10 @@ test('a turn stopped on the agent’s question is over, not failed, though the C
   assert.equal(turn.text, 'One thing first.')
   assert.deepEqual(events.filter(e => e.type === 'question'), [{ type: 'question', question }])
   assert.ok(!events.some(e => e.type === 'error'))
-  // Asked over stdin, so the agent has its own question tool; plan mode, which no run has, stays out.
+  // Asked over stdin, so the agent has its own question tool; plan mode, which no run has, stays out, and so does waking up later, once its process ended.
   const given = args[0]!
   assert.deepEqual(given.slice(given.indexOf('--permission-prompt-tool'), given.indexOf('--permission-prompt-tool') + 2), ['--permission-prompt-tool', 'stdio'])
-  assert.deepEqual(given.slice(given.indexOf('--disallowedTools'), given.indexOf('--disallowedTools') + 3), ['--disallowedTools', 'EnterPlanMode', 'ExitPlanMode'])
+  assert.deepEqual(given.slice(given.indexOf('--disallowedTools'), given.indexOf('--disallowedTools') + 5), ['--disallowedTools', 'EnterPlanMode', 'ExitPlanMode', 'ScheduleWakeup', 'CronCreate'])
   // The prompt first, then the stop.
   assert.deepEqual(sent.map(line => (JSON.parse(line) as { type: string }).type), ['control_request', 'user', 'control_request'])
 })
