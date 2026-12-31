@@ -725,6 +725,15 @@ describe('images', () => {
     URL.revokeObjectURL = vi.fn()
   })
 
+  test('an image copied as a file, its name beside it as a Mac\u2019s Finder puts it, is the image; with other words, the words are', () => {
+    sendImage.mockResolvedValue({ ok: true, name: kept(1) })
+    renderComposer({ inAgent: true })
+    paste([image('a table.png')], 'Q1 revenue')
+    expect(tiles()).toHaveLength(0)
+    paste([image('a.png'), image('b.png')], 'a.png\rb.png')
+    expect(tiles()).toHaveLength(2)
+  })
+
   test('a pasted screenshot is a tile in a row above the text, inside the box, kept at once; the send goes with its name', async () => {
     sendImage.mockResolvedValue({ ok: true, name: kept(1) })
     const { onSubmit } = renderComposer({ inAgent: true })
