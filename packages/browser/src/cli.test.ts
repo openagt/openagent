@@ -43,6 +43,10 @@ const PAGES: Record<string, string> = {
   '/opener': `<!doctype html><title>Opener</title><p>first tab</p>
     <a href="/two" target="_blank">In a new tab</a>
     <button onclick="console.error('in the first tab')">Log</button>`,
+  '/slow-opener': '<!doctype html><title>Opener</title><a href="/slow" target="_blank">In a new tab</a>',
+  '/slow': '<!doctype html><title>Slow</title><p>here at last</p>',
+  '/long': `<!doctype html><title>Long</title><textarea aria-label="Editor">${'a'.repeat(3000)}</textarea>
+    <a href="data:text/plain,${'b'.repeat(3000)}">Save</a><input aria-label="Name" value="${'c'.repeat(500)}">`,
 }
 
 async function site(): Promise<{ url: string; server: Server }> {
@@ -51,7 +55,7 @@ async function site(): Promise<{ url: string; server: Server }> {
     if (req.url === '/favicon.ico') return void res.writeHead(204).end()
     if (req.url === '/notes.zip') return void res.writeHead(200, { 'content-type': 'application/zip', 'content-disposition': 'attachment' }).end('PK')
     const page = PAGES[req.url ?? '']
-    res.writeHead(page ? 200 : 404, { 'content-type': 'text/html' }).end(page ?? 'not found')
+    setTimeout(() => res.writeHead(page ? 200 : 404, { 'content-type': 'text/html' }).end(page ?? 'not found'), req.url === '/slow' ? 1000 : 0)
   })
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
   return { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, server }
@@ -311,6 +315,34 @@ test('the page\'s console is kept: the agent is told of new errors and reads the
     assert.deepEqual(got.filter(line => line.level === 'went').map(line => line.text), [`${url}/`, `${url}/noisy`, `${url}/two`])
     assert.deepEqual(got.at(-1) && { level: got.at(-1)!.level, text: got.at(-1)!.text }, { level: 'debug', text: 'while watched' })
     assert.ok(got.every(line => Math.abs(line.at - Date.now()) < 120_000), 'each line says when it was said')
+  } finally {
+    await cli('close')
+    server.close()
+  }
+})
+
+test('a new tab that takes a second to answer is printed whole, not as an empty page', needsChrome, async () => {
+  const { url, server } = await site()
+  const { cli } = await project()
+  try {
+    await cli('open', `${url}/slow-opener`)
+    const clicked = (await cli('click', '1')).out
+    assert.match(clicked, /^Title: Slow$/m)
+    assert.match(clicked, /here at last/)
+  } finally {
+    await cli('close')
+    server.close()
+  }
+})
+
+test("a long text in a field and a link's long address are printed cut, and say so", needsChrome, async () => {
+  const { url, server } = await site()
+  const { cli } = await project()
+  try {
+    const { out } = await cli('open', `${url}/long`)
+    assert.ok(out.includes(`"Editor" value="${'a'.repeat(500)}…"`), out)
+    assert.ok(out.includes(` -> data:text/plain,${'b'.repeat(484)}…`), out)
+    assert.ok(out.includes(`"Name" value="${'c'.repeat(500)}"`), out)
   } finally {
     await cli('close')
     server.close()
