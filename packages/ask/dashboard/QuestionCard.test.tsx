@@ -124,6 +124,14 @@ describe('QuestionCard', () => {
     expect(host.call).not.toHaveBeenCalled()
   })
 
+  test('a number pressed while a menu or a dialog is open over the page is that one’s: it picks no answer behind it', () => {
+    render(<>{panel({ active: true })}<div role="menu" data-overlay="menu" data-testid="menu" /></>)
+    fireEvent.keyDown(screen.getByTestId('menu'), { key: '2' })
+    fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true })
+    expect(option(/SQLite/).getAttribute('aria-checked')).toBe('false')
+    expect(host.call).not.toHaveBeenCalled()
+  })
+
   test('a single question has no number', () => {
     render(panel())
     expect(screen.getByRole('heading').textContent).toBe('Which database?')
