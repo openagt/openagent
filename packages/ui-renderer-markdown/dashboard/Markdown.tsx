@@ -1158,13 +1158,17 @@ function codeIn(token: string): string {
   return /^ [^]*[^ ][^]* $/.test(text) ? text.slice(1, -1) : text
 }
 
+/** A link's address without the angle brackets around one with a space in it (`<my notes.md>`). */
+const unbracketed = (address: string): string => address.replace(/^<(.*)>$/, '$1')
+
 /** The marks inside a line, each its own way of {@link inline}'s to be drawn, the first that fits taken. */
 const SPANS = [
   /\\[!-/:-@[-`{-~]/,
   // Between as many backticks as opened it, so code may hold fewer or more: ``a ` b``.
   /(?<!`)(?<ticks>`+)(?!`)[^]+?(?<!`)\k<ticks>(?!`)/,
-  /\[!\[[^\]]*\]\([^\s)]+(?: +"[^"]*")?\)\]\([^\s)]+(?: +"[^"]*")?\)/,
-  /!\[[^\]]*\]\([^\s)]+(?: +"[^"]*")?\)/,
+  // An address with a space in it stands between angle brackets: ![chart](<my chart.png>), [notes](<my notes.md>).
+  /\[!\[[^\]]*\]\((?:<[^<>\n]+>|[^\s)]+)(?: +"[^"]*")?\)\]\((?:<[^<>\n]+>|[^\s)]+)(?: +"[^"]*")?\)/,
+  /!\[[^\]]*\]\((?:<[^<>\n]+>|[^\s)]+)(?: +"[^"]*")?\)/,
   /<img\b[^>]*>|<\/?picture\b[^>]*>|<source\b[^>]*>|<a\s[^>]*>(?:(?!<\/?a\b)[^])*<\/a>|<br\s*\/?>/,
   /<https?:\/\/[^\s<>]+>/,
   /<(?<tag>b|strong|i|em|del|s|sub|sup|code|kbd)(?:\s[^<>]*)?>(?:(?!<\k<tag>\b)[^])*?<\/\k<tag>>/,
@@ -1172,7 +1176,7 @@ const SPANS = [
   /&(?:[a-zA-Z][a-zA-Z\d]{1,31}|#\d{1,7}|#[xX][\da-fA-F]{1,6});/,
   // To an address, the parentheses it opens its own; or to a file, with the place in it or without.
   // Its words may hold brackets of their own, in code or out of it: [`a[0]`](…), [read(path[, options])](…). A title after the address goes unsaid.
-  /\[(?:`[^`]+`|\[[^[\]]*\]|[^[\]])*\]\((?:mailto:[^\s()]+|https?:\/\/(?:[^\s()]|\([^\s()]*\))+|[^\s):]+|(?=[^\s):]*[./])[^\s):]+:\d+(?:[:-]\d+)?)(?: +"[^"]*")?\)/,
+  /\[(?:`[^`]+`|\[[^[\]]*\]|[^[\]])*\]\((?:<[^<>\n]+>|mailto:[^\s()]+|https?:\/\/(?:[^\s()]|\([^\s()]*\))+|[^\s):]+|(?=[^\s):]*[./])[^\s):]+:\d+(?:[:-]\d+)?)(?: +"[^"]*")?\)/,
   /~~(?!\s)[^~]+(?<!\s)~~/,
   // A star inside is the text's, or opens or closes italics: **both *this* and `a_*`**.
   /\*\*(?!\s)(?:[^*]|\*(?!\*)|\*(?=\*\*(?!\*)))+?(?<!\s)\*\*(?!\*)/,
@@ -1199,8 +1203,8 @@ function inline(text: string, inLink = false): ReactNode {
     else if (token.startsWith('`')) parts.push(inLink ? <code key={key++} data-inline-code dir="ltr" className={CODE_CLASS}>{codeIn(token)}</code> : <InlineCode key={key++} text={codeIn(token)} />)
     else if (token.startsWith('[![') || token.startsWith('![')) {
       // An image, alone or as a link's whole label: `![npm](…badge.svg)`, `[![npm](…)](…/package)`.
-      const image = /!\[([^\]]*)\]\(([^\s)]+)(?: +"[^"]*")?\)(?:\]\(([^\s)]+)[^)]*\))?/.exec(token)!
-      parts.push(<Picture key={key++} token={token} alt={image[1]!} src={image[2]!} href={image[3]} />)
+      const image = /!\[([^\]]*)\]\((<[^<>\n]+>|[^\s)]+)(?: +"[^"]*")?\)(?:\]\((<[^<>\n]+>|[^\s)]+)[^)]*\))?/.exec(token)!
+      parts.push(<Picture key={key++} token={token} alt={image[1]!} src={unbracketed(image[2]!)} href={image[3] && unbracketed(image[3])} />)
     } else if (/^<img\b/i.test(token)) parts.push(<Picture key={key++} token={token} alt={attribute(token, 'alt') ?? ''} src={attribute(token, 'src') ?? ''} width={attribute(token, 'width')} height={attribute(token, 'height')} />)
     else if (/^<\/?(?:picture|source)\b/i.test(token)) parts.push(<Wrapper key={key++} token={token} />)
     else if (/^<a\s[^]*<\/a>$/i.test(token)) parts.push(htmlLink(token, key++))
@@ -1209,7 +1213,8 @@ function inline(text: string, inLink = false): ReactNode {
     else if (/^<\/?(?:p|div|center|span|font|small|a)\b/i.test(token)) parts.push(<Placing key={key++} token={token} />)
     else if (token.startsWith('<')) parts.push(<Tagged key={key++} token={token} />)
     else if (token.startsWith('[')) {
-      const [, label, to] = /^\[((?:`[^`]+`|\[[^[\]]*\]|[^[\]])*)\]\((\S+?)(?: +"[^"]*")?\)$/.exec(token)! as unknown as [string, string, string]
+      const [, label, address] = /^\[((?:`[^`]+`|\[[^[\]]*\]|[^[\]])*)\]\((<[^<>\n]+>|\S+?)(?: +"[^"]*")?\)$/.exec(token)! as unknown as [string, string, string]
+      const to = unbracketed(address)
       // One with no words leads somewhere a person could not press: a page's anchor.
       if (label.trim() === '') parts.push(<Fragment key={key++} />)
       else if (inLink) parts.push(<Fragment key={key++}>{inline(label, true)}</Fragment>)

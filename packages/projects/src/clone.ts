@@ -158,7 +158,7 @@ async function cloneTo(target: CloneTarget, opts: CloneOptions): Promise<Cloned>
     await rm(making, { recursive: true, force: true })
     return answer
   }
-  const said = await askGit(['clone', '--', url, making], opts, CLONE_TIMEOUT_MS)
+  const said = await askGit(['clone', '--origin', 'origin', '--', url, making], opts, CLONE_TIMEOUT_MS)
   if (!said.ok) return dropped({ ok: false, error: said.timedOut ? `Cloning ${address} took too long, and was stopped.` : gitRefusal(said.said, address, 'git could not clone it.') })
   // Asked again: a folder that came to be there meanwhile is not written over.
   const place = await folderFor(target)

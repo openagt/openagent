@@ -520,7 +520,7 @@ function ColumnProjectMenu({ projectId, name }: { projectId: string; name: strin
           aria-label={`${name}: the project's menu`}
           className="focus-ring flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded-lg px-2 text-left text-sm font-semibold transition-colors hover:bg-foreground/4 data-[popup-open]:bg-foreground/8"
         >
-          <span className="min-w-0 truncate">{name}</span>
+          <span title={name} className="min-w-0 truncate">{name}</span>
           <ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-max min-w-(--anchor-width) max-w-80">

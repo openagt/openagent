@@ -74,11 +74,17 @@ test('a change that meets OpenAgent restarting is made again until OpenAgent is 
     const change = rpc<() => Promise<string>>('sendStartedAgain')
     // Back after two asks: the third is answered, and the press never fails.
     let asks = 0
-    vi.stubGlobal('fetch', vi.fn(async () => (++asks < 3 ? Promise.reject(new TypeError('Failed to fetch')) : new Response(JSON.stringify({ ret: 'done' })))))
+    const names: unknown[] = []
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init: RequestInit) => (names.push(new Headers(init.headers).get('x-openagent-call')), ++asks < 3 ? Promise.reject(new TypeError('Failed to fetch')) : new Response(JSON.stringify({ ret: 'done' })))))
     const done = change()
     await vi.advanceTimersByTimeAsync(4_000)
     expect(await done).toBe('done')
     expect(asks).toBe(3)
+    // Each time under the same name, so OpenAgent does it once; the next press is another change.
+    await change()
+    expect(names[0]).toBeTruthy()
+    expect(names.slice(0, 3)).toEqual([names[0], names[0], names[0]])
+    expect(names[3]).not.toBe(names[0])
     // Never back: said after CHANGE_BACK_MS, not before.
     const gone = vi.fn(async () => Promise.reject(new TypeError('Failed to fetch')))
     vi.stubGlobal('fetch', gone)

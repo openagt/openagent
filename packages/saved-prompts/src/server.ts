@@ -21,6 +21,16 @@ export const prompts = read(async (host: RpcHost, _input: object): Promise<Promp
   return project ? { person, project: await host.settings.get(PROJECT_PROMPTS, project) } : { person }
 })
 
+/** The saves, one after another: each reads the prompts kept, changes them and keeps them again, so two at once would keep one. */
+let saves: Promise<unknown> = Promise.resolve()
+
+function inTurn<T>(save: () => Promise<T>): Promise<T> {
+  const done = saves.then(save)
+  // A failed save must not stop the next; its caller still gets the error.
+  saves = done.catch(() => {})
+  return done
+}
+
 /** Save `text` as a prompt named `label`, the person's or the project's, after the others: the prompt saved. */
 export const save = act(async (host: RpcHost, input: { label: string; text: string; whose: Whose }): Promise<SavedPrompt> => {
   const label = typeof input.label === 'string' ? input.label.trim() : ''
@@ -29,19 +39,23 @@ export const save = act(async (host: RpcHost, input: { label: string; text: stri
   if (label.length > LIMITS.label) throw new Error(`A prompt's name is at most ${LIMITS.label} characters.`)
   if (!text) throw new Error('Write the prompt it loads into the box.')
   if (text.length > LIMITS.text) throw new Error(`A prompt is at most ${LIMITS.text} characters.`)
-  const { kept, keep, full } = await savedOf(host, input.whose)
-  if (kept.length >= LIMITS.count) throw new Error(full)
-  const saved = { id: randomUUID(), label, text }
-  await keep([...kept, saved])
-  return saved
+  return inTurn(async () => {
+    const { kept, keep, full } = await savedOf(host, input.whose)
+    if (kept.length >= LIMITS.count) throw new Error(full)
+    const saved = { id: randomUUID(), label, text }
+    await keep([...kept, saved])
+    return saved
+  })
 })
 
 /** Delete the person's or the project's prompt `id`; one that is not there is gone already. */
-export const remove = act(async (host: RpcHost, input: { whose: Whose; id: string }): Promise<void> => {
-  const { kept, keep } = await savedOf(host, input.whose)
-  const left = kept.filter(prompt => prompt.id !== input.id)
-  if (left.length < kept.length) await keep(left)
-})
+export const remove = act((host: RpcHost, input: { whose: Whose; id: string }): Promise<void> =>
+  inTurn(async () => {
+    const { kept, keep } = await savedOf(host, input.whose)
+    const left = kept.filter(prompt => prompt.id !== input.id)
+    if (left.length < kept.length) await keep(left)
+  }),
+)
 
 /** The person's or the project's prompts as kept, how to keep others in their place, and what to say when there is no room for another. */
 async function savedOf(host: RpcHost, whose: unknown): Promise<{ kept: SavedPrompt[]; keep: (prompts: SavedPrompt[]) => Promise<void>; full: string }> {

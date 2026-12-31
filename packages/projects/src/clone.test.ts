@@ -85,7 +85,7 @@ test("a repository is cloned into the projects folder, over the web, with the pe
     // Made beside the folder, under a name no repository has, and moved there once it is whole.
     const made = git.calls[0]!.args.at(-1)!
     assert.match(made, new RegExp(`^${join(home, 'projects')}/\\.shop\\.cloning-[A-Za-z0-9]{6}$`))
-    assert.deepEqual(git.calls[0]!.args.slice(0, -1), ['-c', 'credential.helper=', '-c', 'protocol.allow=never', '-c', 'protocol.https.allow=always', 'clone', '--', 'https://github.com/ada/shop'])
+    assert.deepEqual(git.calls[0]!.args.slice(0, -1), ['-c', 'credential.helper=', '-c', 'protocol.allow=never', '-c', 'protocol.https.allow=always', 'clone', '--origin', 'origin', '--', 'https://github.com/ada/shop'])
     assert.deepEqual(git.calls[0]!.env, { PATH: '/bin', GIT_TERMINAL_PROMPT: '0', GIT_ASKPASS: '' })
     assert.deepEqual(await readdir(join(home, 'projects')), ['shop'])
 

@@ -37,8 +37,9 @@ test('the images a message names that may be files: markdown and HTML, any addre
     '<img src="./shots/a.png" width="16"> <img src=\'b.png\'>',
     '![npm](https://img.shields.io/npm/v/vike.svg) [![npm](https://img.shields.io/x.svg)](https://www.npmjs.com/package/vike)',
     '![data](data:image/png;base64,AAAA) ![file](file:///tmp/c.png) ![logo again](logo.svg)',
+    '![spaces](<shots/my chart.png>) ![titled](t.png "A title") ![web](<https://example.com/a b.png>)',
   ].join('\n')
-  assert.deepEqual(namedImages(text), ['logo.svg', '/abs/chart.png', 'file:///tmp/c.png', './shots/a.png', 'b.png'])
+  assert.deepEqual(namedImages(text), ['logo.svg', '/abs/chart.png', 'file:///tmp/c.png', 'shots/my chart.png', 't.png', './shots/a.png', 'b.png'])
 })
 
 test("a message's image files are kept by the address it wrote, relative to the checkout or whole; one not there, or no image, is not", async () => {
@@ -46,14 +47,16 @@ test("a message's image files are kept by the address it wrote, relative to the 
   try {
     await writeFile(join(dir, 'logo.svg'), SVG)
     await writeFile(join(dir, 'chart.png'), PNG)
+    await writeFile(join(dir, 'my chart.png'), PNG)
     await writeFile(join(dir, 'notes.png'), 'not a picture')
     const store = memoryStore()
     const images = new RunImages(dir, store.keep)
-    const text = `![logo](logo.svg)\n\n![chart](${join(dir, 'chart.png')})\n\n![again](${pathToFileURL(join(dir, 'chart.png')).href})\n\n![gone](gone.png) ![notes](notes.png) ![web](https://example.com/x.png)`
+    const text = `![logo](logo.svg)\n\n![chart](${join(dir, 'chart.png')})\n\n![again](${pathToFileURL(join(dir, 'chart.png')).href})\n\n![spaces](<my chart.png>)\n\n![gone](gone.png) ![notes](notes.png) ![web](https://example.com/x.png)`
     assert.deepEqual(await images.of({ type: 'text', text }), [
       { name: 'svg-name.svg', path: 'logo.svg' },
       { name: 'png-name.png', path: join(dir, 'chart.png') },
       { name: 'png-name.png', path: pathToFileURL(join(dir, 'chart.png')).href },
+      { name: 'png-name.png', path: 'my chart.png' },
     ])
     // With no checkout, a relative name names nothing.
     assert.deepEqual(await new RunImages(undefined, store.keep).of({ type: 'text', text: '![logo](logo.svg)' }), [])
