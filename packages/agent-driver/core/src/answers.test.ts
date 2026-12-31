@@ -18,6 +18,9 @@ test('the questions asked at once are answered in one prompt, which reads back a
   const said = answersPrompt([{ question: 'How do people sign in?', answer: 'Email link' }, { question: 'Who can sign up?' }, { question: 'Which fields?', answer: 'Title, Time' }])
   assert.equal(said, 'You paused to ask 3 questions.\n"How do people sign in?": the user chose: Email link.\n"Who can sign up?": the user did not answer it.\n"Which fields?": the user chose: Title, Time.\nContinue with those answers.')
   assert.deepEqual(answeredQuestion(said), { question: 'How do people sign in?', answer: 'Email link', next: [{ question: 'Who can sign up?' }, { question: 'Which fields?', answer: 'Title, Time' }] })
+  // A line break in a question or an answer is no end of it.
+  const long = [{ question: 'Which one?\nA or B', answer: 'B' }, { question: 'Why?', answer: 'It is short.\nAnd fast.' }]
+  assert.deepEqual(answeredQuestion(answersPrompt(long)), { ...long[0], next: [long[1]] })
   // One answer is said as it always was.
   assert.equal(answersPrompt([{ question: 'Ship it?', answer: 'Approve' }]), continuationPrompt('Ship it?', 'Approve'))
 })
