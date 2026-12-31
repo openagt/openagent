@@ -16,7 +16,13 @@ let loading: Promise<Mermaid> | undefined
 
 /** The library, loaded once, for every diagram of the page. */
 function library(): Promise<Mermaid> {
-  loading ??= import('mermaid').then(module => module.default)
+  loading ??= import('mermaid')
+    .then(module => module.default)
+    .catch(error => {
+      // Not kept as failed: the next diagram asks for it again.
+      loading = undefined
+      throw error
+    })
   return loading
 }
 

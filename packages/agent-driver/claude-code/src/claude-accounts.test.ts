@@ -41,6 +41,23 @@ test("a turn on an added account hands on the person's own folder, and what its 
     assert.deepEqual(await readdir(join(folder, 'projects')), ['-work'], 'the conversations are there through the link')
   }))
 
+test("a turn on an added account has the person's rules too", () =>
+  inDir(async env => {
+    const rules = join(env['HOME']!, '.claude', 'rules')
+    await mkdir(rules)
+    accountEnv(ADDED, env)
+    assert.equal(await readlink(join(accountFolder(ADDED, env), 'rules')), rules)
+  }))
+
+test("a conversation goes on under another account only where the person added one: with none added, Claude Code's own check stays", () =>
+  inDir(async env => {
+    const own = { name: 'You' }
+    assert.equal(accountEnv(own, env)['CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG'], undefined)
+    assert.equal(accountEnv(ADDED, env)['CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG'], '1')
+    // The person's own login takes over from the added account as well.
+    assert.equal(accountEnv(own, env)['CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG'], '1')
+  }))
+
 test('an agent started before the folder was handed on still never takes the account folder for the person', () =>
   inDir(async env => {
     const own = join(env['HOME']!, '.claude')

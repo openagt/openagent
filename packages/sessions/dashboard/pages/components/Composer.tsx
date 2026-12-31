@@ -272,7 +272,8 @@ export const Composer = forwardRef<ComposerHandle, {
   const addFiles = (added: File[]) => {
     const past = attachments.add(added)
     setAttachNote(past > 0 ? `${keptImages.perMessage} images and ${keptFiles.perMessage} files go with one message at most: ${past === 1 ? 'one was' : `${past} were`} left out.` : null)
-    editorRef.current?.focus()
+    // Already typing there, the caret stays where it was; else it goes after what is typed.
+    if (!textArea.current?.contains(document.activeElement)) editorRef.current?.focus()
   }
   const dragging = usePageFiles(surface, takesFiles ? addFiles : undefined)
 

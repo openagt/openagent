@@ -58,12 +58,20 @@ export async function readProjectSkills(root: string, ref?: string): Promise<Pro
 
 /** The YAML front matter of a markdown file as a map; none, or one that does not parse, is empty. */
 export function frontMatter(text: string): Record<string, unknown> {
-  const match = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)
-  if (!match) return {}
+  const yaml = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1]
+  return yaml === undefined ? {} : (yamlMap(yaml) ?? yamlMap(wordsQuoted(yaml)) ?? {})
+}
+
+/** What `yaml` holds, when it parses and is a map. */
+function yamlMap(yaml: string): Record<string, unknown> | undefined {
   try {
-    const data: unknown = parseYaml(match[1]!)
-    return data && typeof data === 'object' && !Array.isArray(data) ? (data as Record<string, unknown>) : {}
+    const data: unknown = parseYaml(yaml)
+    return data && typeof data === 'object' && !Array.isArray(data) ? (data as Record<string, unknown>) : undefined
   } catch {
-    return {}
+    return undefined
   }
 }
+
+/** `yaml` as a coding agent reads it: a line that is no YAML alone (`description: Use when: …`, `argument-hint: [a] [b]`) has its words for its value. */
+const wordsQuoted = (yaml: string): string =>
+  yaml.replace(/^([\w-]+): +(.+)$/gm, (line, key: string, words: string) => (yamlMap(line) ? line : `${key}: ${JSON.stringify(words)}`))
