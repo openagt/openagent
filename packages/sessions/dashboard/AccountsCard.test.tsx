@@ -130,6 +130,20 @@ describe('AccountsCard', () => {
     expect(facts('Ada')).toMatchObject({ From: 'Your Claude login on Mac', Whose: 'Yours · shared with the team', Order: '2nd of 4' })
   })
 
+  test('an account signed out is neither in use nor next in line, as no run takes it (#3418)', async () => {
+    renderCard(listed([{ name: 'Rom', own: false, signedOut: true }, { name: 'Dani', own: false }, { name: 'Dani_4', own: false, signedOut: true }, { name: 'Suleiman', own: false }], [{ name: 'Rom C', own: false, signedOut: true }, { name: 'Dani C', own: false, signedOut: true }]))
+    await screen.findByRole('button', { name: 'Details of Rom' })
+    // Of Codex's, all signed out, none is.
+    expect(screen.getAllByText('In use').map(badge => badge.closest('button')!.getAttribute('aria-label'))).toEqual(['Details of Dani'])
+    const orderOf = async (name: string) => {
+      await openRow(name)
+      return [...rowOf(name).querySelectorAll('dl > div')].find(fact => fact.querySelector('dt')!.textContent === 'Order')!.querySelector('dd')!.textContent
+    }
+    expect(await orderOf('Dani')).toBe('2nd of 4')
+    expect(await orderOf('Dani_4')).toBe('3rd of 4')
+    expect(await orderOf('Suleiman')).toBe('4th of 4 · next in line')
+  })
+
   test("an open row says the moment each limit resets, and how the account's week is going against an even pace; a shorter window has no pace (#3356)", async () => {
     const DAY = 24 * HOUR
     renderCard(listed([{ name: 'Rom', own: false }, { name: 'Dani', own: false }]), {
