@@ -825,7 +825,7 @@ function renderBlocks(lines: string[], look: Look, depth = 0): ReactNode[] {
 // (`snake_case`). Links render only for http(s) targets. A link to a file path (no scheme:
 // `/repo/a.md`, `src/a.ts`) is the file's name as inline code with the path on hover: the browser
 // cannot open a file, and the raw `[a.md](/repo/a.md)` read as noise. Anything else stays plain text.
-const LINK_CLASS = 'text-primary underline underline-offset-2 break-all'
+const LINK_CLASS = 'text-primary underline underline-offset-2 wrap-anywhere'
 // A name in the text (a file, a branch, a command) is on a faint fill, so it stands out from the
 // sentence around it, as Claude Code on the web sets one.
 const CODE_CLASS = 'rounded-xs border border-transparent bg-foreground/10 box-decoration-clone px-[0.35em] py-[0.1em] code-inline'
