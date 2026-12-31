@@ -4,9 +4,10 @@ import type { Member } from '../src/members.js'
 import { askAnywhere } from './sessions.js'
 
 // The Overview's Members card, on a computer shared by a team (Team mode) alone: the people in
-// Settings › Team, and nobody else (#3180). Each with the sessions they started in the last 30 days
-// in the project shown, or everywhere, what those cost, whether one works or waits on an answer
-// now, and when they started the last one. With Team mode off, no card.
+// Settings › Team, and nobody else (#3180), but for whoever never signed in and has no session to
+// show (#3379). Each with the sessions they started in the last 30 days in the project shown, or
+// everywhere, what those cost, whether one works or waits on an answer now, and when they started
+// the last one. With Team mode off, no card.
 
 /** How many days back the sessions count. */
 const DAYS = 30
