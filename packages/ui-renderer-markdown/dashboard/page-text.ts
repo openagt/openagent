@@ -91,5 +91,8 @@ function withAddresses(text: string): string {
   )
 }
 
+/** The lines a page opens with that say what it is (`name: deploy` between two `---`), as a block of YAML: read as text, the second `---` made a heading of them. */
+const withFrontMatter = (text: string): string => text.replace(/^---[ \t]*\n(?=[\w-]+:)([^]*?\n)---[ \t]*(?=\n|$)/, '~~~~yaml\n$1~~~~')
+
 /** A page's text as it is drawn: without its comments, each link with its address. */
-export const pageText = (text: string): string => withAddresses(withoutComments(text))
+export const pageText = (text: string): string => withAddresses(withoutComments(withFrontMatter(text)))
