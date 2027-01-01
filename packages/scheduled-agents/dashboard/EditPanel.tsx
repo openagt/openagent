@@ -3,7 +3,7 @@ import { Button, ConfirmDialog, Dialog, useModuleHost, useOpenAgentDown, type Mo
 import { MAX_AGENTS, OWN_AUTOMATIONS_DIR, parseInterval, parseTimeOfDay, type AgentName, type PublishPick } from '../src/browser.js'
 import { atRowsPace, draftProblem, draftRow, editArgs, editedWords, keptWhereHint, ownPaceArgs, removeWarning, removedWords, savedFile, saysTheSame, type AutomationDraft, type OpenedAutomation, type OwnPace } from './automation-form.js'
 import { AgentsFields, LineFields, PaceFields, PromptField, PublishField, RunsOnFields, SaidShown, SaveWords, Section, type RunsOnDraft } from './fields.js'
-import { EACH_KEEPS_OWN, agentOf, agentsArgs, agentsDraftOf, atOnce, atOnceWords, draftOf, pace, runsOnWords, paceArgs, paceProblem, publishes, record, rowTitle, saysAtOnce, server, spelled, stopped, withDraft, type AgentModels, type AgentsDraft, type PaceDraft, type SchedulerCommand } from './schedulers.js'
+import { EACH_KEEPS_OWN, agentOf, agentsArgs, agentsDraftOf, atOnce, atOnceWords, draftOf, pace, runsOnWords, paceArgs, paceProblem, publishes, record, rowTitle, saysAtOnce, server, spelled, stopped, withDraft, type AgentModels, type AgentsDraft, type PaceDraft, type AutomationStatus } from './schedulers.js'
 
 // The Edit dialog of the Automations page: one dialog over the page, with the same parts in the same order, for
 // every row. What it does; when it runs: what it waits for, and how often it runs at most; how many agents at once; what it runs on, a coding agent,
@@ -32,7 +32,7 @@ const lower = (text: string): string => text.charAt(0).toLowerCase() + text.slic
 type Written = ReturnType<typeof savedFile>
 
 /** The pace this computer holds for a row, as `pace <command>` would be given it: `skill` when it holds none. */
-function heldPace(row: SchedulerCommand): string[] {
+function heldPace(row: AutomationStatus): string[] {
   const pick = row.pace
   if (pick === undefined) return ['skill']
   if ('work' in pick) return ['work']
@@ -83,7 +83,7 @@ export function EditPanel({
   finalFocus,
 }: {
   project: UiProject
-  scheduled: SchedulerCommand
+  scheduled: AutomationStatus
   /** The row's own automation as its file says it, for a row a person made: its words are then the panel's to change. */
   opened?: OpenedAutomation | undefined
   /** Why the file of a row a person made could not be opened. */
@@ -157,9 +157,9 @@ export function EditPanel({
   useEffect(() => () => onDirty(false), [])
 
   /** The row as it would read with everything in the panel saved: what the sentence under the fields describes. */
-  const would = ((): SchedulerCommand | undefined => {
+  const would = ((): AutomationStatus | undefined => {
     if (count === undefined) return undefined
-    let row: SchedulerCommand
+    let row: AutomationStatus
     if (own) {
       // What its file would say, and the time of day this computer would hold, in place of what the row has now.
       const drafted = draftRow(own)

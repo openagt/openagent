@@ -1,11 +1,11 @@
 import { spawn } from 'node:child_process'
 import { FOUND_MAX, LAST_RUN_ENV, NEVER_STARTED_SINCE_MS, SWITCHED_ON_ENV, TRY_TIMEOUT_MS } from './names.js'
-import { commandPrompt, type ScheduledCommand, type Takes } from './schedule.js'
+import { commandPrompt, type Automation, type Takes } from './schedule.js'
 
 /**
  * A command's check (#1774): the shell line its skill gives as `when`, run through the shell at
  * the repository root, told when its command last started (`$LAST_RUN`) and when it was switched
- * on here (`$SWITCHED_ON`). What it prints says whether the command is due and, for a row with
+ * on here (`$SWITCHED_ON`). What it prints says whether the command is due and, for an automation with
  * `each`, which runs to continue or start. A run the check started is handed what it printed,
  * after its command and apart from it; a person trying a line is shown it the same way.
  */
@@ -60,7 +60,7 @@ const POINTER = /complete log of this run|for the full report|^\/\S+\.log$|^npm 
 const REASON = /not found|not in this registry|no such|denied|refused|cannot|can't|could not|unable|missing|invalid|failed|error/i
 
 /**
- * Why a check failed, in one line, as its row says it: the line of what it wrote that says why,
+ * Why a check failed, in one line, as the page says it: the line of what it wrote that says why,
  * not the last one, which for npm names its log file. A package npm does not have is said so, and
  * so is a missing `jq`, which the skills' checks read JSON with: what failed after it failed for want of it.
  */
@@ -113,7 +113,7 @@ export function isDue(stdout: string): boolean {
 }
 
 /**
- * What a run of a row with `takes` is started for, of the JSON list of texts its check printed:
+ * What a run of an automation with `takes` is started for, of the JSON list of texts its check printed:
  * its first, or all of them, blank ones left out. None for output that is no such list. Without
  * NUL characters: each travels as a command-line argument.
  */
@@ -130,7 +130,7 @@ export function takenTasks(stdout: string, takes: Takes): string[] | undefined {
   return taken.length > 0 ? taken : undefined
 }
 
-/** An item a row with `each` printed: a run to continue, with its words. */
+/** An item an automation with `each` printed: a run to continue, with its words. */
 export interface ResumeItem {
   run: string
   text: string
@@ -138,7 +138,7 @@ export interface ResumeItem {
   by?: string
 }
 
-/** An item a row with `each` printed: what a new run is for, its words, the branch it works on and the git host account it works as, when named. */
+/** An item an automation with `each` printed: what a new run is for, its words, the branch it works on and the git host account it works as, when named. */
 export interface StartItem {
   for: string
   text: string
@@ -155,7 +155,7 @@ export interface StartItem {
 }
 
 /**
- * What a row with `each` printed: each run it names with its words, a run named twice once with
+ * What an automation with `each` printed: each run it names with its words, a run named twice once with
  * its words joined, and each new run it asks for, what it is for and as which account named twice
  * once, the same way, for whoever it names first: a thread may get a run of each account called there.
  * Nothing for output that says no work ({@link isDue}); a reason for output that is no such list.
@@ -251,18 +251,18 @@ export function ownAttached(text: string, found?: { stdout: string; lastRun: str
 export const FOUND_OPENING_OWN = 'The scheduler starts this because its check printed what is below. It says why this run started; what the work is, the text above says.'
 
 /**
- * What a run a row resumes is told: the command, as a run it starts is sent, then
+ * What a run an automation resumes is told: the command, as a run it starts is sent, then
  * {@link RESUMED_OPENING} and the check's words for that run; for an automation kept on this
  * computer, its name, its text, then the opening and the words. One text: a resume takes no
  * attached text.
  */
-export function resumeText(command: Pick<ScheduledCommand, 'name' | 'text'>, words: string, lastRun: string): string {
+export function resumeText(command: Pick<Automation, 'name' | 'text'>, words: string, lastRun: string): string {
   const found = foundOutput(words, lastRun)
   const said = command.text !== undefined ? `${command.text}\n\n${RESUMED_OPENING_OWN}\n${found}` : `${RESUMED_OPENING}\n${found}`
   return `${commandPrompt(command)}\n\n${said}`
 }
 
-/** What is said before the check's words to a run a row resumes: the run has never seen the check, and the command, not the words, says what the work is. */
+/** What is said before the check's words to a run an automation resumes: the run has never seen the check, and the command, not the words, says what the work is. */
 export const RESUMED_OPENING = 'The scheduler continues this run with this command because its check said what is below for it. It says why the run continues; what the work is, the command says.'
 
 /** The same for a run an automation kept on this computer resumes: its work is said by the text above. */

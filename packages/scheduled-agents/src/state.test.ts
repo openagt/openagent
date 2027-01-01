@@ -115,7 +115,7 @@ test('a scheduler ending clears its own pid only: a pid another scheduler wrote 
   assert.deepEqual(withoutPid({ ...DEFAULT_STATE, on: true }, 100), { ...DEFAULT_STATE, on: true })
 })
 
-test("a run of a scheduled command opens its pull request until a person picks merge on this computer; a row whose skill says how its runs finish is told no level, whatever was picked", () => {
+test("a run of an automation opens its pull request until a person picks merge on this computer; an automation whose skill says how its runs finish is told no level, whatever was picked", () => {
   assert.equal(publishInForce(DEFAULT_STATE, { name: 'post-merge-cleanup' }), 'pr')
 
   const picked = withPick(withPick(DEFAULT_STATE, 'publishes', 'work-queue', 'merge'), 'publishes', 'triage quick', 'merge')
@@ -123,7 +123,7 @@ test("a run of a scheduled command opens its pull request until a person picks m
   assert.equal(publishInForce(picked, { name: 'work-queue' }), 'merge')
   // Another command is still nobody's pick.
   assert.equal(publishInForce(picked, { name: 'post-merge-cleanup' }), 'pr')
-  // A row that finishes its own way has no choice: a pick left for it is none.
+  // An automation that finishes its own way has no choice: a pick left for it is none.
   assert.equal(publishInForce(picked, { name: 'triage quick', finishes: 'Only updates tickets. It never opens a pull request.' }), undefined)
 
   // A hand-edited state with a word that is no pick, or one this tool no longer offers: as if nobody picked.
@@ -176,7 +176,7 @@ test("the coding agent a run is on is this computer's pick, else the one the com
   // The skill names Codex: its runs are on Codex, on Codex's own default unless the skill names a model too.
   const forCodex = { ...both, agent: 'codex' as const }
   assert.deepEqual([agentInForce(state, forCodex), modelInForce(state, forCodex, 'codex'), modelInForce(state, { ...forCodex, model: 'gpt-5.5' }, 'codex')], ['codex', undefined, 'gpt-5.5'])
-  // A person switched that row to Claude Code here: the skill's model was for Codex, so none.
+  // A person switched that automation to Claude Code here: the skill's model was for Codex, so none.
   assert.equal(modelInForce({ ...state, runsOn: { 'update-tickets': 'claude-code' } }, { ...forCodex, model: 'gpt-5.5' }, 'claude-code'), undefined)
   // A skill only in Codex's folder is made for Codex; an automation kept on this computer for Claude Code.
   assert.equal(agentInForce(state, { name: 'review', dirs: [CODEX] }), 'codex')

@@ -24,7 +24,7 @@ export const PUBLISH_DETAILS: Readonly<Record<PublishPick, string>> = {
 export const PUBLISH_PICKS = Object.keys(PUBLISH_LABELS) as PublishPick[]
 
 /** One command the project's skills schedule, as its file says it now, with this computer's switch and publish pick. */
-export interface SchedulerCommand {
+export interface AutomationStatus {
   command: string
   /** How often at most, as written (`1d`). */
   every?: string
@@ -89,7 +89,7 @@ export interface SchedulerCommand {
 }
 
 /** The coding agent a row's runs are on, on this computer: the one picked here, else the one the row is made for. */
-export function agentOf(command: Pick<SchedulerCommand, 'home' | 'runsOn'>): AgentName {
+export function agentOf(command: Pick<AutomationStatus, 'home' | 'runsOn'>): AgentName {
   return command.runsOn ?? command.home
 }
 
@@ -100,7 +100,7 @@ export function agentOf(command: Pick<SchedulerCommand, 'home' | 'runsOn'>): Age
  * `agent` may be one being tried in the panel: the pick, made for the agent the runs are on now,
  * does not go with another.
  */
-export function modelOf(command: Pick<SchedulerCommand, 'home' | 'runsOn' | 'model' | 'skillModel' | 'skillModelAgent'>, agent: AgentName = agentOf(command)): string | undefined {
+export function modelOf(command: Pick<AutomationStatus, 'home' | 'runsOn' | 'model' | 'skillModel' | 'skillModelAgent'>, agent: AgentName = agentOf(command)): string | undefined {
   return (agent === agentOf(command) ? command.model : undefined) ?? (agent === command.skillModelAgent ? command.skillModel : undefined)
 }
 
@@ -132,7 +132,7 @@ export function modelEfforts(agents: readonly AgentModels[], agent: AgentName, m
  * level picked for it, and the account picked for them ("Claude Code, Opus 5.5 High, account
  * Work"; "Codex").
  */
-export function runsOnWords(command: SchedulerCommand, agents: readonly AgentModels[]): string {
+export function runsOnWords(command: AutomationStatus, agents: readonly AgentModels[]): string {
   const agent = agentOf(command)
   const model = modelOf(command, agent)
   const effort = model !== undefined && command.effort !== undefined ? ` ${effortLabel(command.effort)}` : ''
@@ -159,12 +159,12 @@ function lastRunOf(value: unknown): LastRun | undefined {
  * reads as the tool writes one, or it is kept on this computer alone. The page lists the two kinds
  * apart.
  */
-export function isOwn(command: Pick<SchedulerCommand, 'editable' | 'onThisComputer'>): boolean {
+export function isOwn(command: Pick<AutomationStatus, 'editable' | 'onThisComputer'>): boolean {
   return command.editable === true || command.onThisComputer === true
 }
 
 /** A row's name as the page writes it: the command with its slash, as a person types it; an automation kept on this computer is no command to type, so its name alone. */
-export function rowTitle(command: Pick<SchedulerCommand, 'command' | 'onThisComputer'>): string {
+export function rowTitle(command: Pick<AutomationStatus, 'command' | 'onThisComputer'>): string {
   return command.onThisComputer ? command.command : `/${command.command}`
 }
 
@@ -192,8 +192,8 @@ export interface SchedulerRow {
   /** Whether the scheduler's own process is alive on this computer. */
   running: boolean
   lastTick?: { at: string; decisions: TickDecision[]; note?: string }
-  /** The scheduled commands; empty where no skill of the project schedules one. */
-  commands: SchedulerCommand[]
+  /** The automations; empty where no skill of the project schedules one. */
+  commands: AutomationStatus[]
   /** The skills whose `schedule` cannot be read, and the automations kept on this computer that are not listed. */
   unreadable: UnreadableSchedule[]
   /** Each coding agent's accounts on this computer, by name, in the order its runs try them: what a row's account is picked from. */
@@ -240,7 +240,7 @@ const UNREADABLE = 'unreadable schedule: '
 /** What a tick says of an automation kept on this computer that it does not list, before the reason. */
 const UNLISTED = 'unlisted automation: '
 
-/** A project's row from what `status` answered: each scheduled command as the project's files say it now, with this computer's switch and picks and the last tick's decision folded in, and the skills whose schedule cannot be read. */
+/** A project's row from what `status` answered: each automation as the project's files say it now, with this computer's switch and picks and the last tick's decision folded in, and the skills whose schedule cannot be read. */
 export function schedulerRow(project: UiProject, output: unknown): SchedulerRow {
   const state = record(output)
   const tick = record(state['lastTick'])
@@ -260,7 +260,7 @@ export function schedulerRow(project: UiProject, output: unknown): SchedulerRow 
     if (typeof d['command'] !== 'string' || typeof d['outcome'] !== 'string') continue
     decisions.push({ command: d['command'], outcome: d['outcome'], ...(typeof d['run'] === 'string' ? { run: d['run'] } : {}) })
   }
-  const commands: SchedulerCommand[] = []
+  const commands: AutomationStatus[] = []
   for (const item of Array.isArray(state['schedule']) ? (state['schedule'] as unknown[]) : []) {
     const row = record(item)
     const command = row['command']
@@ -385,14 +385,14 @@ export const stopped = (text: string): string => (/[.!?]$/.test(text.trim()) ? t
 export const PRINTS_SOMETHING = 'when its shell command prints something'
 
 /**
- * When a scheduled command runs, as a sentence, by the pace in force: this computer's, else its
+ * When an automation runs, as a sentence, by the pace in force: this computer's, else its
  * skill's. By time alone, an interval is "Every 6 hours", and with a time of day "Every 2 days at
  * 10:00". With a check, what it waits for comes first, then the interval: "When a ticket needs a
  * plan, at most every 10 minutes", and with a time of day "…, at most every 2 days, not before
  * 10:00", since the command starts once the check finds work, which may be later that day. A check
  * whose skill gives no plain line is {@link PRINTS_SOMETHING}.
  */
-export function pace(command: SchedulerCommand): string {
+export function pace(command: AutomationStatus): string {
   const waits = command.waitsFor ?? PRINTS_SOMETHING
   const skills = command.every === undefined ? undefined : parseInterval(command.every)
   const inForce = paceInForce(command.pace, { ...(skills ? { every: skills } : {}), ...(command.when !== undefined ? { when: command.when } : {}) })
@@ -404,7 +404,7 @@ export function pace(command: SchedulerCommand): string {
 }
 
 /** Whether the pace a command runs at is one a person set on this computer, not its skill's. */
-export function ownPace(command: SchedulerCommand): boolean {
+export function ownPace(command: AutomationStatus): boolean {
   return draftOf(command).kind !== 'skill'
 }
 
@@ -417,7 +417,7 @@ export function ownPace(command: SchedulerCommand): boolean {
 export type PaceDraft = { kind: 'skill' } | { kind: 'work' } | { kind: 'every'; count: string; unit: PaceUnit; at: string; atHalfTyped?: true }
 
 /** The draft a command's Edit box opens with: its pace on this computer, the skill's own where nobody set one or the one set cannot be followed. */
-export function draftOf(command: SchedulerCommand): PaceDraft {
+export function draftOf(command: AutomationStatus): PaceDraft {
   const pick = command.pace
   if (pick === undefined) return { kind: 'skill' }
   // "Whenever there is work" is what a skill with a check and no interval says already.
@@ -453,7 +453,7 @@ export function paceProblem(draft: PaceDraft): string | undefined {
 }
 
 /** A command as it would read with a draft saved: what the Edit box's sentence describes. The command as it is while the draft is no pace yet. */
-export function withDraft(command: SchedulerCommand, draft: PaceDraft): SchedulerCommand {
+export function withDraft(command: AutomationStatus, draft: PaceDraft): AutomationStatus {
   const args = paceArgs(draft)
   if (!args) return command
   const { pace: _pace, ...rest } = command
@@ -461,13 +461,13 @@ export function withDraft(command: SchedulerCommand, draft: PaceDraft): Schedule
   return { ...rest, pace: args[0] === 'work' ? { work: true } : { every: args[0]!, ...(args[1] !== undefined ? { at: args[1] } : {}), since: '' } }
 }
 
-/** How many runs of a scheduled command may be in flight at once, as this computer counts: the number set here, else the skill's, one when it says none. */
-export function atOnce(command: SchedulerCommand): number {
+/** How many runs of an automation may be in flight at once, as this computer counts: the number set here, else the skill's, one when it says none. */
+export function atOnce(command: AutomationStatus): number {
   return command.agents ?? command.skillAgents ?? 1
 }
 
 /** Whether a command's number of agents at once is worth saying: when it is more than one, or a person set it, even to one. */
-export function saysAtOnce(command: SchedulerCommand): boolean {
+export function saysAtOnce(command: AutomationStatus): boolean {
   return atOnce(command) > 1 || command.agents !== undefined
 }
 
@@ -484,7 +484,7 @@ export const EACH_AT_ONCE = 'Never two on the same item, such as an issue or a p
 export type AgentsDraft = { kind: 'skill' } | { kind: 'own'; count: string }
 
 /** The draft a command's Edit box opens with: its number on this computer, the skill's own where nobody set one. */
-export function agentsDraftOf(command: SchedulerCommand): AgentsDraft {
+export function agentsDraftOf(command: AutomationStatus): AgentsDraft {
   return command.agents === undefined ? { kind: 'skill' } : { kind: 'own', count: String(command.agents) }
 }
 
@@ -496,15 +496,15 @@ export function agentsArgs(draft: AgentsDraft): string[] | undefined {
 }
 
 /**
- * How a scheduled command's runs end on this computer, in the few words of its row's tag: the choice
+ * How an automation's runs end on this computer, in the few words of its row's tag: the choice
  * picked, or, for a row with none, the first sentence of what its skill says ("Only updates tickets").
  */
-export function publishes(command: Pick<SchedulerCommand, 'publish' | 'finishes'>): string {
+export function publishes(command: Pick<AutomationStatus, 'publish' | 'finishes'>): string {
   return command.finishes !== undefined ? command.finishes.replace(/\.(\s.*)?$/s, '') : PUBLISH_LABELS[command.publish]
 }
 
 /**
- * What the scheduler last decided for a scheduled command, for a person. A command the coding
+ * What the scheduler last decided for an automation, for a person. A command the coding
  * agent cannot run says so whatever its switch: switching it on would start nothing. Then nothing
  * for a command switched off here, whose row says "Off", for one switched on that no tick has
  * decided yet, and for one the tick started, whose row says when it last ran. A decision is said in
@@ -513,7 +513,7 @@ export function publishes(command: Pick<SchedulerCommand, 'publish' | 'finishes'
  * tool knows (`Check failed: …`). A command whose wait is not over says when it starts next:
  * "Next start in 3h, if there is work", "Next start Saturday 10:00".
  */
-export function decided(command: SchedulerCommand, now: Date = new Date()): string | undefined {
+export function decided(command: AutomationStatus, now: Date = new Date()): string | undefined {
   const elsewhere = cannotRun(command)
   if (elsewhere) return elsewhere
   // Whether the row's agent can read its skill is said off the files, as of now: the last look's word on it may be about another agent, picked away since.
@@ -527,7 +527,7 @@ export function decided(command: SchedulerCommand, now: Date = new Date()): stri
  * taken at its word; else the time left is counted from the row's last start, as of now. Nothing
  * for any other decision.
  */
-function waitingWords(command: SchedulerCommand, now: Date): string | undefined {
+function waitingWords(command: AutomationStatus, now: Date): string | undefined {
   const outcome = command.decision?.outcome
   if (outcome === undefined || !/^not due \((last start|next start from) /.test(outcome)) return undefined
   const named = /^not due \(next start from (\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d),/.exec(outcome)
@@ -537,7 +537,7 @@ function waitingWords(command: SchedulerCommand, now: Date): string | undefined 
 }
 
 /** That a run of a row would start nothing, for a person: its skill is not in the own skills folder of the coding agent its runs are on, or, a shared automation, not yet where a run's checkout starts. Nothing for a row that can run. */
-export function cannotRun(command: Pick<SchedulerCommand, 'home' | 'runsOn' | 'able' | 'notOn'>): string | undefined {
+export function cannotRun(command: Pick<AutomationStatus, 'home' | 'runsOn' | 'able' | 'notOn'>): string | undefined {
   const agent = agentOf(command)
   if (!command.able.includes(agent)) return notThere(AGENT_LABELS[agent], AGENT_SKILLS_DIR[agent])
   if (command.notOn !== undefined) return notYet(command.notOn, true)
@@ -555,14 +555,14 @@ const notThere = (agent: string, dir: string): string => `Cannot start on ${agen
  * usage limit, which holds back only the starts the scheduler makes by itself. Nothing for any other look,
  * nor for one run of a row with each: its own agent and usage limit are asked for it, and hold it alone.
  */
-export function heldBy(command: Pick<SchedulerCommand, 'decision'>): 'every start' | 'usage limit' | undefined {
+export function heldBy(command: Pick<AutomationStatus, 'decision'>): 'every start' | 'usage limit' | undefined {
   const held = /^(not on \S+|not ready: |usage limit: )/.exec(command.decision?.outcome ?? '')
   if (!held) return undefined
   return held[1] === 'usage limit: ' ? 'usage limit' : 'every start'
 }
 
 /** Whether the scheduler's last look could not ask a row's check whether there is work: it starts nothing until that is put right. */
-export function checkFailed(command: Pick<SchedulerCommand, 'decision'>): boolean {
+export function checkFailed(command: Pick<AutomationStatus, 'decision'>): boolean {
   return command.decision?.outcome.startsWith('check failed: ') ?? false
 }
 
@@ -603,7 +603,7 @@ function waitWords(ms: number): string {
  * which the scheduler asks every minute; a row that runs by time alone starts at the scheduler's
  * next look, within a minute. Counted from the row's last start as the scheduler lists it, like the scheduler's own.
  */
-export function nextStart(command: SchedulerCommand, now: Date = new Date()): string {
+export function nextStart(command: AutomationStatus, now: Date = new Date()): string {
   const work = command.when !== undefined
   const soon = work ? 'Starts when there is work' : 'Starts within a minute'
   const skills = command.every === undefined ? undefined : parseInterval(command.every)
@@ -622,7 +622,7 @@ export function nextStart(command: SchedulerCommand, now: Date = new Date()): st
  * failed, enough of it running already, a skill that is not where a run starts); else when it
  * starts next, by its pace ({@link nextStart}).
  */
-export function startsNext(command: SchedulerCommand, now: Date = new Date()): string {
+export function startsNext(command: AutomationStatus, now: Date = new Date()): string {
   const elsewhere = cannotRun(command)
   if (elsewhere) return elsewhere
   const outcome = command.decision?.outcome

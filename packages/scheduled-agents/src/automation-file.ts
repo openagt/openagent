@@ -74,7 +74,7 @@ function fitsBlock(check: string): boolean {
 
 /**
  * The skill file of an automation: the front matter, then the prompt. The description is the
- * prompt's first line, cut short: it is what the row says the command does. Every text a person
+ * prompt's first line, cut short: it is what the page says the automation does. Every text a person
  * typed is written quoted, so it can change no other key of the front matter, and the check as a
  * block where it can be, so it reads in the file as typed.
  */

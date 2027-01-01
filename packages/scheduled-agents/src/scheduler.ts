@@ -11,7 +11,7 @@ import { sessionsHome } from '@openagt/local-data'
 import { settingsAs, type PackagePlugins, type Settings } from '@openagt/plugins'
 import { AGENTS, CHECK_TIMEOUT_MS, GLANCE_MS, NOW_CHECK_TIMEOUT_MS, SCHEDULER_LOG, TICK_MS, isTime, type AgentName } from './names.js'
 import { inFlight, lastRuns, lastStart, type LastRun } from './records.js'
-import { readSchedule, type Schedule, type ScheduledCommand, type Unlisted } from './schedule.js'
+import { readSchedule, type Schedule, type Automation, type Unlisted } from './schedule.js'
 import { isSwitchedOn, listed, namesGivenUp, readState, stateDir, updateState, withoutListed, withoutName, withoutPid, withStarts, type KeptState, type ListedCommand, type State, type TickRecord } from './state.js'
 import { atStartOf, startRef } from './start-point.js'
 import { automationRoom } from './automation-room.js'
@@ -84,7 +84,7 @@ async function checkEnv(repo: string, plugins: PackagePlugins, schedule: Pick<Sc
 }
 
 /**
- * Where a run a row's check names goes on: the project, for one of its own; for a run of elsewhere
+ * Where a run an automation's check names goes on: the project, for one of its own; for a run of elsewhere
  * that worked on a copy of it, whose pull request the check found (`github-auto-reply`), where it
  * was started: its own project (#2770), or the sessions home for a session with no project.
  */
@@ -155,11 +155,11 @@ function projectDeps(repo: string, state: KeptState, schedule: Schedule, checkMs
 }
 
 /**
- * Start one run of a scheduled command now, for a person who asked ({@link startNow}). It needs no
+ * Start one run of an automation now, for a person who asked ({@link startNow}). It needs no
  * scheduler running: the run is started from here. Its check has less time than a tick gives one:
  * whoever asked waits for the answer.
  */
-export async function runNow(repo: string, command: ScheduledCommand, wiring: Omit<Wiring, 'stopped'>): Promise<StartedNow> {
+export async function runNow(repo: string, command: Automation, wiring: Omit<Wiring, 'stopped'>): Promise<StartedNow> {
   return startNow(projectDeps(repo, await readState(repo, wiring.settings), await readSchedule(repo, wiring.plugins), NOW_CHECK_TIMEOUT_MS, wiring), command)
 }
 
@@ -190,11 +190,11 @@ export async function tickProject(repo: string, wiring: Wiring): Promise<TickRec
 }
 
 /**
- * Between the minute's ticks, the rows of the real project that may be checked more often and are
+ * Between the minute's ticks, the automations of the real project that may be checked more often and are
  * due again by `due`; what one of them started or resumed is a log line. The `signals` of those
  * switched on are kept running.
  */
-async function glanceProject(repo: string, due: (command: ScheduledCommand) => boolean, signals: Signals, wiring: Wiring): Promise<void> {
+async function glanceProject(repo: string, due: (command: Automation) => boolean, signals: Signals, wiring: Wiring): Promise<void> {
   const { plugins, settings } = wiring
   const schedule = await readSchedule(repo, plugins)
   const state = await readState(repo, settings)
@@ -274,11 +274,11 @@ async function loop(repo: string, handed: Handed, everyMs: number, log: (line: s
       })
       .catch(err => log(`[scheduler] tick failed: ${err instanceof Error ? err.message : String(err)}`))
   }
-  // Between ticks, the rows that may be checked more often, each when its own interval is over;
-  // one look at a time, after the tick in flight, and none queued while one waits. A row whose signal came is due at once.
+  // Between ticks, the automations that may be checked more often, each when its own interval is over;
+  // one look at a time, after the tick in flight, and none queued while one waits. An automation whose signal came is due at once.
   const glanced = new Map<string, number>()
   const signalled = new Set<string>()
-  const due = (command: ScheduledCommand): boolean => {
+  const due = (command: Automation): boolean => {
     const at = glanced.get(command.name)
     if (!signalled.delete(command.name) && at !== undefined && Date.now() - at < command.checkEvery!.ms) return false
     glanced.set(command.name, Date.now())
@@ -355,7 +355,7 @@ export type Status = State & { running: boolean; schedule: StatusCommand[]; unre
 export async function schedulerStatus(repo: string, { plugins, settings }: Handed, git: GitRunner): Promise<Status> {
   const [state, schedule] = await Promise.all([readState(repo, settings), readSchedule(repo, plugins)])
   const last = await lastRuns(repo, schedule, hostname()).catch((): Record<string, LastRun> => ({}))
-  const shared = (command: ScheduledCommand): boolean => command.editable === true && command.text === undefined
+  const shared = (command: Automation): boolean => command.editable === true && command.text === undefined
   // Where a run's checkout starts is asked once, and only where a shared automation is listed.
   const ref = schedule.commands.some(shared) ? await startRef(repo, git) : undefined
   const commands = await Promise.all(

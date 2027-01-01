@@ -160,7 +160,7 @@ test('saving writes the skill file into the folder the coding agent reads, and t
   }
 })
 
-test("a shared automation's row knows whether a run of it can start: not before its file is on origin's default branch, as this clone last saw it, and with no remote not before it is committed; and whether git has its file at all", async () => {
+test("a shared automation knows whether a run of it can start: not before its file is on origin's default branch, as this clone last saw it, and with no remote not before it is committed; and whether git has its file at all", async () => {
   const repo = await testRepo()
   try {
     await addAutomation(repo, ANSWER, git)

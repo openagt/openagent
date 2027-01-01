@@ -75,7 +75,7 @@ test('due is a check whose JSON is not empty; a non-JSON answer is due by its te
   assert.equal(isDue('three entries'), true)
 })
 
-test('the items a row with each printed: each run with its words, a run named twice once with both; each new run with what it is for and its branch, named twice once with both; nothing for no work; why for anything else', () => {
+test('the items an automation with each printed: each run with its words, a run named twice once with both; each new run with what it is for and its branch, named twice once with both; nothing for no work; why for anything else', () => {
   assert.deepEqual(eachItems('[{"run":"r1","text":" one "},{"run":"r2","text":"two"},{"run":"r1","text":"three"}]\n'), { resumes: [{ run: 'r1', text: 'one\n\nthree' }, { run: 'r2', text: 'two' }], starts: [] })
   assert.deepEqual(eachItems('[{"for":"issue 5","text":"a"},{"for":"pr 6","text":"b","branch":" fix "},{"for":"issue 5","text":"c"},{"run":"r1","text":"d"}]'), {
     resumes: [{ run: 'r1', text: 'd' }],

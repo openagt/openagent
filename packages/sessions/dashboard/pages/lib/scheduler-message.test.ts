@@ -1,7 +1,7 @@
 import type { RunEvent } from '../../../src/log/run-event.js'
 import { ListTodo } from 'lucide-react'
 import { expect, test } from 'vitest'
-import { schedulerCommand, schedulerNews, schedulerPrinted, type PromptCards } from './scheduler-message.js'
+import { schedulerAutomation, schedulerNews, schedulerPrinted, type PromptCards } from './scheduler-message.js'
 import type { UiPrompt } from '@openagt/sessions/parts'
 
 // The scheduler's texts as runs' logs have them: its opening sentence, then what the automation's shell line printed, which
@@ -63,10 +63,10 @@ test("a JSON list of texts that a check of no module's printed, a person's own a
 })
 
 test("the command of the automation a message is from: a session's by what it was sent first, a message handed while it worked by its row; none for an automation kept on this computer, nor a person's", () => {
-  expect(schedulerCommand(driver({ type: 'start', prompt: `/reply\n\n${RESUMED}\n…`, by: scheduler }))).toBe('reply')
-  expect(schedulerCommand(driver({ type: 'steered', text: `New on your pull request #2589 (${PR}):`, by: { openagent: 'scheduler', row: 'reply' } }))).toBe('reply')
-  expect(schedulerCommand(driver({ type: 'start', prompt: 'Tidy the docs', by: { openagent: 'scheduler', row: 'Tidy the docs' } }))).toBeUndefined()
-  expect(schedulerCommand(driver({ type: 'start', prompt: '/reply' }))).toBeUndefined()
+  expect(schedulerAutomation(driver({ type: 'start', prompt: `/reply\n\n${RESUMED}\n…`, by: scheduler }))).toBe('reply')
+  expect(schedulerAutomation(driver({ type: 'steered', text: `New on your pull request #2589 (${PR}):`, by: { openagent: 'scheduler', row: 'reply' } }))).toBe('reply')
+  expect(schedulerAutomation(driver({ type: 'start', prompt: 'Tidy the docs', by: { openagent: 'scheduler', row: 'Tidy the docs' } }))).toBeUndefined()
+  expect(schedulerAutomation(driver({ type: 'start', prompt: '/reply' }))).toBeUndefined()
 })
 
 test("what a check printed, as it was printed, for the page to show when no module reads it: after the opening, a resumed session's after its command; none for a session started by its command alone", () => {

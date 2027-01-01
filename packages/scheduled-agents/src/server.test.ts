@@ -3,7 +3,7 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { projectId } from '@openagt/plugins'
 import { addAutomation } from './automation.js'
-import { SCHEDULED_COMMANDS } from './commands-setting.js'
+import { AUTOMATIONS } from './automations-setting.js'
 import { git, removeRepo, testRepo, writeSkill } from './testing.js'
 import { memorySettings } from '@openagt/plugins/testing'
 import { rpcHost } from '@openagt/ui/testing'
@@ -16,7 +16,7 @@ test("status is the project's scheduler with this computer's switches and paces 
     await writeSkill(repo, 'triage', 'schedule:\n  every: 6h\n')
     const settings = memorySettings()
     const on = '2026-10-03T08:00:00.000Z'
-    await settings.set(SCHEDULED_COMMANDS, { [projectId(repo)]: { triage: { on, pace: { every: '2d', since: on } } }, [projectId('/work/other')]: { triage: { on: '2026-10-04T08:00:00.000Z' } } })
+    await settings.set(AUTOMATIONS, { [projectId(repo)]: { triage: { on, pace: { every: '2d', since: on } } }, [projectId('/work/other')]: { triage: { on: '2026-10-04T08:00:00.000Z' } } })
     const read = await status(rpcHost({ root: repo, settings }), {})
     assert.deepEqual([read.on, read.running, read.switches, read.paces], [false, false, { triage: on }, { triage: { every: '2d', since: on } }])
     assert.deepEqual(read.schedule.map(command => command.command), ['triage'])

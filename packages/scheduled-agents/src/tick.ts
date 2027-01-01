@@ -8,7 +8,7 @@ import { AGENT_LABELS, AGENT_SKILLS_DIR, DEFAULT_AGENT, NOW_READY_MS, isAgent, t
 import type { LastRun } from './records.js'
 import { dueFrom, localStamp, paceInForce, paceText } from './pace.js'
 import { checkFailure, checkFound, eachItems, isDue, lastRunValue, neverStartedSince, ownAttached, resumeText, takenTasks, type CheckResult, type StartItem } from './check.js'
-import { ableAgents, commandPrompt, skillFile, type Schedule, type ScheduledCommand } from './schedule.js'
+import { ableAgents, commandPrompt, skillFile, type Schedule, type Automation } from './schedule.js'
 import type { StartPoint } from './start-point.js'
 import { accountInForce, agentInForce, capInForce, effortInForce, listed, modelInForce, publishInForce, switchedOnAt, type State, type TickDecision, type TickRecord } from './state.js'
 
@@ -17,7 +17,7 @@ import { accountInForce, agentInForce, capInForce, effortInForce, listed, modelI
  * the cheapest order — can the coding agent run it, is it switched on on this computer, is it due by its pace (this computer's, else its skill's), is its check
  * due, is its cap reached, is its skill where a run's checkout starts, can the coding agent start at all, is there an account with room — then mark and spawn one run. Every decision is one line in the state, so a
  * dashboard or a person reads why nothing started without a log. A run its check started is handed
- * what the check printed, with its prompt. A row with `each` has a line for each item its check
+ * what the check printed, with its prompt. An automation with `each` has a line for each item its check
  * prints: a run it resumes, or a new one it starts for what the item names.
  *
  * The limit is asked only when everything else says start: a module that limits unattended work
@@ -43,7 +43,7 @@ export interface TickDeps {
   /** When the command last started, ISO; nothing when it never did. */
   lastStart: (command: string) => Promise<string | undefined>
   inFlight: (command: string) => Promise<RunCard[]>
-  /** A run's record, for a run a row resumes; nothing for a run this project has no record of. */
+  /** A run's record, for a run an automation resumes; nothing for a run this project has no record of. */
   findRun: (id: string) => Promise<RunCard | undefined>
   /** Whether a process of the run holds its lock: a resume spawned a moment ago, whose record does not say running yet. */
   busy: (id: string) => Promise<boolean>
@@ -77,8 +77,8 @@ export interface TickDeps {
   /** Start the run's process, detached; resolves once it is spawned. `startedAt` is the start its record keeps, `attached` what the agent is handed with the prompt, `task` the one it is started for and `items` what it works on, either of which it is named after, `branch` the existing branch it works on, `for` what it is for, `row` the command's row, `calledBy` whose words called for it, `startedBy` the same when it is an agent's account, `caller` the teammate the run is for, when those words are a teammate's. */
   spawn: (run: { id: string; prompt: string; startedAt: string; driver: AgentName; model?: string; effort?: string; publish?: Publish; attached?: string; task?: string; items?: string[]; branch?: string; for?: string; row: string; calledBy?: string; scheduled?: string; startedBy?: string; caller?: TeamCaller; account?: string; gitAccount?: string }) => Promise<void>
   /**
-   * Continue an ended run in its own process, with the text it is told and the row that resumes it, and the plugin whose
-   * skill gives the row, which it goes on with wherever it is (a run of another project, #2770), for whose words when one
+   * Continue an ended run in its own process, with the text it is told and the automation that resumes it, and the plugin whose
+   * skill gives the automation, which it goes on with wherever it is (a run of another project, #2770), for whose words when one
    * person's, on the account picked for it; resolves once it is spawned.
    */
   resume: (run: { id: string; text: string; row: string; plugin?: string; calledBy?: string; account?: string }) => Promise<void>
@@ -102,11 +102,11 @@ export async function tick(deps: TickDeps): Promise<TickRecord> {
 }
 
 /**
- * Between the minute's ticks: the rows whose skill lets their check run more often (`check-every`)
+ * Between the minute's ticks: the automations whose skill lets their check run more often (`check-every`)
  * and that `due` says are due again, decided as a tick decides them, with no sweep,
- * which the minute's tick does. Their decisions are no record: the next tick writes every row's.
+ * which the minute's tick does. Their decisions are no record: the next tick writes every automation's.
  */
-export async function glance(deps: TickDeps, due: (command: ScheduledCommand) => boolean): Promise<TickDecision[]> {
+export async function glance(deps: TickDeps, due: (command: Automation) => boolean): Promise<TickDecision[]> {
   if (!deps.state.on) return []
   const held = noReadings()
   const decided: TickDecision[] = []
@@ -132,10 +132,10 @@ export type StartedNow = { ok: true; run: LastRun; resumed?: true } | { ok: fals
  * start that is not ready in time is given up before anything is written: ended after its marker
  * and before its run, the command would leave a record that says running for a run that never was.
  */
-export async function startNow(deps: TickDeps, command: ScheduledCommand, clock: () => number = Date.now): Promise<StartedNow> {
+export async function startNow(deps: TickDeps, command: Automation, clock: () => number = Date.now): Promise<StartedNow> {
   const giveUpAt = clock() + NOW_READY_MS
   const decided = await decide(deps, command, noReadings(), { late: () => clock() > giveUpAt })
-  // A row with each may start or resume several: the first is the answer, and the rest are on their records.
+  // An automation with each may start or resume several: the first is the answer, and the rest are on their records.
   const first = decided.find(d => d.started)
   return first?.started ? { ok: true, run: first.started, ...(first.outcome.startsWith('resumed ') ? { resumed: true as const } : {}) } : { ok: false, outcome: decided.map(d => d.outcome).join('; ') }
 }
@@ -161,20 +161,20 @@ interface Decided {
 
 /**
  * Decide one command, and start its run when everything says so: one line, and the run when one
- * started, as the command's last run. A row with `each` has a line per item its check prints, and
+ * started, as the command's last run. An automation with `each` has a line per item its check prints, and
  * resumes or starts each that can go now. `byHand` is a person asking for a run now: the switch, the
  * pace and the usage limit are not asked, a check asks what is new since a day ago when the command
  * never started and is switched off here, and a start that is `late` by the time it would be
  * written is given up.
  */
-async function decide(deps: TickDeps, command: ScheduledCommand, held: Readings, byHand?: { late: () => boolean }): Promise<Decided[]> {
+async function decide(deps: TickDeps, command: Automation, held: Readings, byHand?: { late: () => boolean }): Promise<Decided[]> {
   const asked = await ask(deps, command, byHand)
   if ('outcome' in asked) return [asked]
   return command.each ? eachNamed(deps, command, asked, held, byHand) : [await start(deps, command, asked, held, byHand)]
 }
 
 /** One command decided, as the lines a tick records of it: each outcome, with the run it started or resumed. */
-async function decisions(deps: TickDeps, command: ScheduledCommand, held: Readings): Promise<TickDecision[]> {
+async function decisions(deps: TickDeps, command: Automation, held: Readings): Promise<TickDecision[]> {
   return (await decide(deps, command, held)).map(({ outcome, started }) => ({ command: command.name, outcome, ...(started ? { run: started.id } : {}) }))
 }
 
@@ -182,8 +182,8 @@ async function decisions(deps: TickDeps, command: ScheduledCommand, held: Readin
 type Asked = { now: Date; found?: { stdout: string; lastRun: string } }
 
 /** The questions every command is asked first, in the cheapest order: can its coding agent run it, is it switched on here, is it due by its pace, does its check find work. */
-async function ask(deps: TickDeps, command: ScheduledCommand, byHand?: { late: () => boolean }): Promise<Asked | Decided> {
-  // A row with each is asked per item: a run it resumes is on its own coding agent.
+async function ask(deps: TickDeps, command: Automation, byHand?: { late: () => boolean }): Promise<Asked | Decided> {
+  // An automation with each is asked per item: a run it resumes is on its own coding agent.
   if (!command.each) {
     // The coding agent the run would be on: this computer's pick, else what the command's skill is made for.
     // An automation kept on this computer is no skill: a run is handed its text, so no folder and no commit has to hold it.
@@ -220,11 +220,11 @@ async function ask(deps: TickDeps, command: ScheduledCommand, byHand?: { late: (
 
 /**
  * Start one run of a command that is due: its cap, where a run's checkout starts, its coding agent,
- * the usage limit, then its marker and its process. For an item of a row with `each`, the run is handed
+ * the usage limit, then its marker and its process. For an item of an automation with `each`, the run is handed
  * the item's words, works on its branch when it names one, and its marker names what it is for:
- * `resumed` are the row's runs resumed in this tick, in flight with the rest though no record says so yet.
+ * `resumed` are the automation's runs resumed in this tick, in flight with the rest though no record says so yet.
  */
-async function start(deps: TickDeps, command: ScheduledCommand, { now, found }: Asked, held: Readings, byHand?: { late: () => boolean }, item?: { start: StartItem; resumed: string[] }): Promise<Decided> {
+async function start(deps: TickDeps, command: Automation, { now, found }: Asked, held: Readings, byHand?: { late: () => boolean }, item?: { start: StartItem; resumed: string[] }): Promise<Decided> {
   // The coding agent the run is on, and its model: this computer's picks, else what the command's skill is made for, else
   // the person's Default profile's for that agent, else the one the agent runs where nothing is picked. The effort is the one picked
   // here for that model, else that profile's, which goes with its model, else the model's own: an effort is a level of one model. The account is the one picked here, else that profile's, else the one with room that resets first.
@@ -267,7 +267,7 @@ async function start(deps: TickDeps, command: ScheduledCommand, { now, found }: 
   // A skill's run is handed what its check found, an item's run its words; an automation kept on this computer, its text first.
   const said = item && found ? { ...found, stdout: item.start.text } : found
   const attached = command.text !== undefined ? ownAttached(command.text, said) : said ? checkFound(said.stdout, said.lastRun) : undefined
-  // What a row with `takes` lists: the first, the task its run works, or all, what its command works on.
+  // What an automation with `takes` lists: the first, the task its run works, or all, what its command works on.
   const taken = command.takes !== undefined && found ? takenTasks(found.stdout, command.takes) : undefined
   const tasks = taken === undefined ? {} : command.takes === 'first' ? { task: taken[0]! } : { items: taken }
   // The publish level in force, this computer's pick, else the skill's, goes on the marker and to the run: the agent is told it after its prompt.
@@ -315,14 +315,14 @@ async function start(deps: TickDeps, command: ScheduledCommand, { now, found }: 
 }
 
 /**
- * Each item a row's check printed, one line each: the runs it names resumed first, then a run
+ * Each item an automation's check printed, one line each: the runs it names resumed first, then a run
  * started for each new thing it names. A run goes on with the coding agent, model and publish
  * level its record names, so readiness and the usage limit are asked per run, for its own agent and
  * model; one that cannot go now says why, and its check names it again at a later tick. Only this
- * computer's runs, and none still running. The cap counts the row's runs in flight, those resumed
+ * computer's runs, and none still running. The cap counts the automation's runs in flight, those resumed
  * in this tick with them: their records say running only once their own process wrote them.
  */
-async function eachNamed(deps: TickDeps, command: ScheduledCommand, asked: Asked, held: Readings, byHand?: { late: () => boolean }): Promise<Decided[]> {
+async function eachNamed(deps: TickDeps, command: Automation, asked: Asked, held: Readings, byHand?: { late: () => boolean }): Promise<Decided[]> {
   const { now, found } = asked
   const named = eachItems(found!.stdout)
   if (typeof named === 'string') return [{ outcome: `check printed no list of runs: ${named}` }]
@@ -414,7 +414,7 @@ function usageOf(deps: TickDeps, held: Readings, agent: AgentName, account: Agen
   return (held.usage[`${agent}/${account.name}`] ??= deps.usage(agent, account))
 }
 
-function notACommandOf(command: ScheduledCommand, agent: AgentName): string {
+function notACommandOf(command: Automation, agent: AgentName): string {
   return `not a command of ${AGENT_LABELS[agent]}: its skill is only under ${command.dirs.join(' and ')}, not ${AGENT_SKILLS_DIR[agent]}`
 }
 

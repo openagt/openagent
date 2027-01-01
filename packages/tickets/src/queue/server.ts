@@ -1,7 +1,7 @@
 import { commandReader } from '@openagt/command'
 import { nodeGitRunner } from '@openagt/git'
 import { projectId } from '@openagt/plugins'
-import { SCHEDULED_COMMANDS, type SchedulePace } from '@openagt/scheduled-agents'
+import { AUTOMATIONS, type SchedulePace } from '@openagt/scheduled-agents'
 import { read } from '@openagt/ui/rpc'
 import { QUEUE_COMMAND } from './module.js'
 import { QUEUE_FILE } from '../names.js'
@@ -31,6 +31,6 @@ export interface Taker {
  * setting, never the module that saves it.
  */
 export const queueTaker = read(async (host): Promise<Taker> => {
-  const picks = (await host.settings.get(SCHEDULED_COMMANDS))[projectId(host.root)]?.[QUEUE_COMMAND]
+  const picks = (await host.settings.get(AUTOMATIONS))[projectId(host.root)]?.[QUEUE_COMMAND]
   return { on: picks?.on !== undefined, ...(picks?.pace ? { pace: picks.pace } : {}) }
 })

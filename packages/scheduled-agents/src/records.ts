@@ -6,12 +6,12 @@ import { promptCommand, type Schedule } from './schedule.js'
  * The runs a command has, read off the run records in the project's data, so
  * every process counts the same ones against a command's cap and pace. A
  * record names only what its run was asked; which command of the schedule that is, is decided
- * here when the records are counted: the scheduled command the prompt names, else the prompt's first
+ * here when the records are counted: the automation the prompt names, else the prompt's first
  * word without its slash. A run a person started from a dashboard counts like a scheduled one.
  * Only runs `agent-runner` started, which carry its mark, are counted.
  *
- * A run a row resumed counts for that row too, from its resume on: its record keeps who resumed it
- * and when, and the row counts the resume as its start.
+ * A run an automation resumed counts for that automation too, from its resume on: its record keeps who resumed it
+ * and when, and the automation counts the resume as its start.
  */
 
 /**
@@ -29,13 +29,13 @@ export function commandOf(card: RunCard, schedule: Schedule, host: string): stri
   return own && mark.host !== host ? undefined : command
 }
 
-/** The row that last resumed a run, and when, as the computer `host` counts: only its own runs are resumed here. */
+/** The automation that last resumed a run, and when, as the computer `host` counts: only its own runs are resumed here. */
 function resumedBy(card: RunCard, host: string): { by: string; at: string } | undefined {
   const mark = runnerMark(card)
   return mark?.host === host && mark.resumed !== undefined && isTime(mark.resumed.at) ? mark.resumed : undefined
 }
 
-/** When a run started for a command, as `host` counts: its own start for the command it was started for, its last resume for the row that resumed it; nothing for any other command. */
+/** When a run started for a command, as `host` counts: its own start for the command it was started for, its last resume for the automation that resumed it; nothing for any other command. */
 function startFor(card: RunCard, command: string, schedule: Schedule, host: string): string | undefined {
   const resumed = resumedBy(card, host)
   if (resumed?.by === command) return resumed.at

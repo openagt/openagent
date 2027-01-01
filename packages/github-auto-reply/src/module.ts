@@ -47,7 +47,7 @@ async function coveredBy(app: AppContext): Promise<string[]> {
   return (await app.projects()).flatMap(project => (project.remote?.startsWith('github.com/') ? [project.remote.slice('github.com/'.length)] : []))
 }
 
-/** The run a session started for a call off this computer's projects is: the reply row's, for the thread, for its caller, as the account called. */
+/** The run a session started for a call off this computer's projects is: the reply automation's, for the thread, for its caller, as the account called. */
 export function unheardRun(start: UnheardStart, caller: TeamCaller | undefined, startedAt: string): SpawnedRun {
   return { id: runIdFrom(startedAt), startedAt, mark: true, prompt: start.prompt, attached: start.attached, for: start.for, row: REPLY, calledBy: start.by, gitAccount: start.account, env: callerEnv(caller) }
 }
@@ -56,7 +56,7 @@ export function unheardRun(start: UnheardStart, caller: TeamCaller | undefined, 
 export const PLUGIN = 'github-auto-reply'
 
 /**
- * The resume of a thread's session with the next words there: the reply row's, for their writer when one person wrote
+ * The resume of a thread's session with the next words there: the reply automation's, for their writer when one person wrote
  * them, with this plugin, so a run of a project that has it off still gets its command and its owed list (#2770).
  */
 export function unheardResume(id: string, text: string, by: string | undefined): SpawnedResume {
@@ -90,7 +90,7 @@ export function unheardDeps(app: AppContext): UnheardDeps {
       const ready = await readyToRun(app.plugins, home, undefined, { login: account })
       return ready.problems.length > 0 ? ready.problems.join(' ') : undefined
     },
-    // As the reply row starts a run for a thread: for it, for its caller, as the account; the run marks itself, as a person's does.
+    // As the reply automation starts a run for a thread: for it, for its caller, as the account; the run marks itself, as a person's does.
     start: async start => {
       await mkdir(join(home, OPENAGENT_DIR), { recursive: true })
       const caller = teammateOf(await readTeam(teamPath(process.env)), start.by)
@@ -137,7 +137,7 @@ export function unheardLifecycle(look: (app: AppContext) => Promise<void> = app 
 /**
  * github-auto-reply, a plugin kept per project (#2394): an agent whose pull request got a
  * maintainer's comment, a red check or a conflict answers it, and one whose pull request is merged goes on. Where its Enabled row is on, the
- * project's runs get its skill, whose front matter is the scheduler's row; the row's check is this
+ * project's runs get its skill, whose front matter is the automation; the automation's check is this
  * package's command, `github-auto-reply replies`, which also has an agent answer each new issue someone who can write to
  * the project opened (#2588), as a call of theirs, its 👀 put as the check sees it, on its opener's comments in it too. What the check keeps in a project's clone goes
  * when the project is removed. A session's page shows what its run owes on GitHub (`./dashboard`).
@@ -147,7 +147,7 @@ export function unheardLifecycle(look: (app: AppContext) => Promise<void> = app 
  */
 export default defineModule<SessionPlugin & GithubPlugin & SkillsPlugin & UiPlugin>({
   name: PLUGIN,
-  // Its skill's row is the scheduler's (`with-plugin`): on wherever the plugin is, with no switch of its own.
+  // Its skill's automation comes with the plugin (`with-plugin`): on wherever the plugin is, with no switch of its own.
   plugin: { scope: 'project', label: 'GitHub replies', about: "Lets agents answer on GitHub: new issues, mentions, and what happens on their pull requests, such as comments, failed checks and conflicts." },
   ui: { lifecycle: { ...unheardLifecycle(), projectRemoved: project => forgetLooks(project.dir) } },
   skills: {

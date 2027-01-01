@@ -110,13 +110,13 @@ test("in flight counts the running cards of one skill's command, whatever the co
   }
 })
 
-test("a run counts for the skill's command its prompt names with a slash, else for the one its first word is; a prompt that names no scheduled command, a prompt with no slash, and a run agent-runner did not start count for none", () => {
+test("a run counts for the skill's command its prompt names with a slash, else for the one its first word is; a prompt that names no automation, a prompt with no slash, and a run agent-runner did not start count for none", () => {
   const schedule: Schedule = { commands: [{ name: 'triage quick', every: parseInterval('6h')!, cap: 1, dir: '.claude/skills', dirs: ['.claude/skills'] }, { name: 'triage', every: parseInterval('7d')!, cap: 1, dir: '.claude/skills', dirs: ['.claude/skills'] }, { name: 'work-queue', when: 'npx queue', cap: 1, dir: '.claude/skills', dirs: ['.claude/skills'] }, { name: 'post-merge-cleanup', every: parseInterval('1h')!, cap: 1, dir: '.claude/skills', dirs: ['.claude/skills'] }], unreadable: [] }
   const card = (intent: string) => markerCard({ id: 'x', startedAt: '2026-09-16T14:01:00.000Z', prompt: intent, driver: 'claude-code', mark })
   const of = (intent: string, among: Schedule = schedule) => commandOf(card(intent), among, 'this-box')
   assert.equal(of('/triage quick'), 'triage quick')
   assert.equal(of('/triage'), 'triage')
-  assert.equal(of('/triage other'), 'triage', 'a word no row has: the skill\'s own command')
+  assert.equal(of('/triage other'), 'triage', 'a word no automation has: the skill\'s own command')
   assert.equal(of('/work-queue now'), 'work-queue')
   assert.equal(of('/post-merge-cleanup 2268'), 'post-merge-cleanup', 'what follows the command is the command\'s own')
   assert.equal(of('Read the docs'), undefined)
@@ -127,14 +127,14 @@ test("a run counts for the skill's command its prompt names with a slash, else f
   assert.equal(commandOf({ id: 'd1', startedAt: '2026-09-16T13:00:00.000Z', status: 'running', intent: '/triage quick' }, schedule, 'this-box'), undefined)
 })
 
-test('a run a row resumed counts for that row from its resume on, on the computer that resumed it: in flight while it runs, its resume as the row\'s last start and last run; it still counts for the command it was started for', async () => {
+test('a run an automation resumed counts for that automation from its resume on, on the computer that resumed it: in flight while it runs, its resume as the automation\'s last start and last run; it still counts for the command it was started for', async () => {
   const repo = await testRepo()
   try {
     const schedule = skills('work-queue', 'reply')
     const resumed = (by: string, at: string, host = 'this-box') => ({ runner: { host, resumed: { by, at } } })
     await recordRun(repo, { id: 'w1', startedAt: '2026-09-16T09:00:00.000Z', status: 'running', intent: '/work-queue', caller: resumed('reply', '2026-09-16T12:00:00.000Z') }, [])
     await recordRun(repo, { id: 'w2', startedAt: '2026-09-16T10:00:00.000Z', status: 'failed', intent: '/work-queue', caller: resumed('reply', '2026-09-16T11:00:00.000Z') }, [])
-    // Resumed on another computer, and resumed by hand since (no row on its mark): neither is this row's.
+    // Resumed on another computer, and resumed by hand since (no automation on its mark): neither is this automation's.
     await recordRun(repo, { id: 'w3', startedAt: '2026-09-16T10:30:00.000Z', status: 'running', intent: '/work-queue', caller: resumed('reply', '2026-09-16T13:00:00.000Z', 'their-box') }, [])
     await recordRun(repo, { id: 'w4', startedAt: '2026-09-16T10:40:00.000Z', status: 'running', intent: '/work-queue', caller: { runner: { host: 'this-box' } } }, [])
     assert.deepEqual((await inFlight(repo, 'reply', schedule, 'this-box')).map(c => c.id), ['w1'])

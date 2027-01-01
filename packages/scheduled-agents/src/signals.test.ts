@@ -15,7 +15,7 @@ const until = async (holds: () => boolean | Promise<boolean>, what: string): Pro
   assert.fail(`never: ${what}`)
 }
 
-test("a row's signal runs while its row is wanted, each print named by its row; one that ends is said, and started again a minute later; no longer wanted, or at the stop, it ends", async () => {
+test("an automation's signal runs while the automation is wanted, each print named by it; one that ends is said, and started again a minute later; no longer wanted, or at the stop, it ends", async () => {
   const dir = await mkdtemp(join(tmpdir(), 'signals-'))
   const came: string[] = []
   const lines: string[] = []
@@ -34,7 +34,7 @@ test("a row's signal runs while its row is wanted, each print named by its row; 
     await signals.keep([stays], env)
     assert.equal(await pid('octo.pid'), first, 'one of it')
     await signals.keep([], env)
-    await until(() => !isPidAlive(first), 'its end once its row is off')
+    await until(() => !isPidAlive(first), 'its end once its automation is off')
     assert.deepEqual([came, lines], [['reply'], []], 'an end it was told is no failure')
 
     const fails = { name: 'reply', shell: 'echo x >> runs; echo "cannot start" >&2; exit 1' }

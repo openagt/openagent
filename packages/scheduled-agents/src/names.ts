@@ -47,7 +47,7 @@ export const RUN_SKILLS_DIR = AGENT_SKILLS_DIR[DEFAULT_AGENT]
 /** A skill's file inside its folder: its front matter may hold the skill's `schedule`. */
 export const SKILL_FILE = 'SKILL.md'
 
-/** How a run of a scheduled command ends on a computer where nobody picked: its pull request opened. */
+/** How a run of an automation ends on a computer where nobody picked: its pull request opened. */
 export const DEFAULT_PUBLISH = 'pr'
 
 /** Runs of one command in flight at once, where neither its skill nor a person names a number. */
@@ -93,7 +93,7 @@ export const START_POINT_FETCH_MS = 5_000
 /** How often a started scheduler ticks. */
 export const TICK_MS = 60_000
 
-/** How often the scheduler's process looks whether a row that may be checked between ticks is due again (`check-every`). */
+/** How often the scheduler's process looks whether an automation that may be checked between ticks is due again (`check-every`). */
 export const GLANCE_MS = 5_000
 
 /** How much of what a check printed a run is handed, in characters: enough for a list of work, short of a prompt nobody can read. */

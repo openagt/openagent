@@ -39,7 +39,7 @@ import {
 } from '@openagt/ui/module'
 import { ComposedField, ComposedFieldInput } from '../ui/composed-field.js'
 import { StartAgentButton, StartAgentPress } from '../StartAgentButton.js'
-import { SCHEDULED_COMMANDS_PAGE } from '@openagt/scheduled-agents/browser'
+import { AUTOMATIONS_PAGE } from '@openagt/scheduled-agents/browser'
 import type { PlacedEntry } from '../../src/queue/queue.js'
 import { DEFAULT_PRIORITY, PRIORITIES, addTextArgs, paceWords, doneArgs, entryTarget, fanOutLabel, fanOutPress, entryHeadline, isWorkingOn, priorityMeaning, unclaimedEntries, workOnEntryPrompt } from '../../src/queue/module.js'
 import { AgentOnEntry, entryView } from './entry.js'
@@ -295,7 +295,7 @@ function ProjectQueue({ read, names, starts, reload, batch, field = true }: { re
 function TakerLine({ projectId, takers }: { projectId: string; takers: Takers }) {
   const host = useModuleHost()
   const known = takers[projectId]
-  const { segment, label } = SCHEDULED_COMMANDS_PAGE
+  const { segment, label } = AUTOMATIONS_PAGE
   const change = (
     <>
       {' '}

@@ -113,7 +113,7 @@ test('stop --unless-keep-alive leaves a keep-alive scheduler running, and stops 
   }
 })
 
-test('switch writes this computer\'s switch for a scheduled command: only a command switched on is kept; switching on a command no skill schedules is refused, with why when its skill\'s schedule cannot be read; off is taken for any name', async () => {
+test('switch writes this computer\'s switch for an automation: only a command switched on is kept; switching on a command no skill schedules is refused, with why when its skill\'s schedule cannot be read; off is taken for any name', async () => {
   const repo = await testRepo()
   try {
     // The project's one skill schedules nothing.
@@ -144,7 +144,7 @@ test('switch writes this computer\'s switch for a scheduled command: only a comm
     await run(repo, 'switch', 'work-queue', 'off')
     assert.equal((await readState(repo, settings)).switches, undefined)
 
-    // The skill alone is no command when its rows carry a word.
+    // The skill alone is no command when its automations carry a word.
     const unknown = await run(repo, 'switch', 'triage', 'on')
     assert.equal(unknown.code, 1)
     assert.deepEqual(unknown.out, { ok: false, reason: 'not-scheduled', command: 'triage' })
@@ -213,7 +213,7 @@ test('who switched a command on is kept with its switch: the teammate it was run
   }
 })
 
-test('publish writes whether this computer\'s runs of a scheduled command merge every PR; the default is no pick to keep; a command no skill schedules, or one whose skill says how its runs finish, is refused', async () => {
+test('publish writes whether this computer\'s runs of an automation merge every PR; the default is no pick to keep; a command no skill schedules, or one whose skill says how its runs finish, is refused', async () => {
   const repo = await testRepo()
   try {
     const none = await run(repo, 'publish', 'work-queue', 'merge')
@@ -244,7 +244,7 @@ test('publish writes whether this computer\'s runs of a scheduled command merge 
   }
 })
 
-test("pace writes this computer's pace for a scheduled command: an interval, a time of day with days or more, whenever there is work, and `skill` takes it back", async () => {
+test("pace writes this computer's pace for an automation: an interval, a time of day with days or more, whenever there is work, and `skill` takes it back", async () => {
   const repo = await testRepo()
   try {
     await writeSkill(repo, 'work-queue', 'schedule:\n  when: npx queue\n')
@@ -278,7 +278,7 @@ test("pace writes this computer's pace for a scheduled command: an interval, a t
     await run(repo, 'pace', 'triage quick', 'skill')
     await run(repo, 'pace', 'work-queue', 'skill')
 
-    // Switching a command on counts its time of day from then, so a row ticked after its time waits for the next one.
+    // Switching a command on counts its time of day from then, so an automation ticked after its time waits for the next one.
     await run(repo, 'pace', 'triage quick', '1d', '10:00')
     const pickedAt = ((await readState(repo, settings)).paces!['triage quick'] as { since: string }).since
     await new Promise(resolve => setTimeout(resolve, 5))
@@ -326,7 +326,7 @@ test("pace writes this computer's pace for a scheduled command: an interval, a t
   }
 })
 
-test("agents writes this computer's number of agents at once for a scheduled command, and `skill` takes it back, for any name", async () => {
+test("agents writes this computer's number of agents at once for an automation, and `skill` takes it back, for any name", async () => {
   const repo = await testRepo()
   try {
     await writeSkill(repo, 'work-queue', 'schedule:\n  when: npx queue\n')
@@ -552,7 +552,7 @@ test("add saves a person's own automation as a command skill of the project, whi
     assert.deepEqual([added.code, added.out, added.err], [0, { ok: true, command: 'answer-comments', file: '.claude/skills/answer-comments/SKILL.md', startsFrom: 'origin/main' }, ''])
     const text = await readFile(join(repo, '.claude', 'skills', 'answer-comments', 'SKILL.md'), 'utf8')
     assert.equal(text, '---\nname: answer-comments\ndescription: "- Answer each new comment below."\ndisable-model-invocation: true\nschedule:\n  every: 15m\n  waits-for: "when someone commented"\n  when: |-\n    gh api comments --jq .\n---\n\n- Answer each new comment below.\n')
-    // A row like any other: its switch is this computer's.
+    // An automation like any other: its switch is this computer's.
     assert.equal((await run(repo, 'switch', 'answer-comments', 'on')).code, 0)
     assert.deepEqual(Object.keys((await readState(repo, settings)).switches ?? {}), ['answer-comments'])
 
@@ -589,7 +589,7 @@ test("add saves a person's own automation as a command skill of the project, whi
   }
 })
 
-test('add --private keeps the automation on this computer alone: one file in the tool\'s own folder, nothing in git, a row its switch takes like any other', async () => {
+test('add --private keeps the automation on this computer alone: one file in the tool\'s own folder, nothing in git, an automation its switch takes like any other', async () => {
   const repo = await testRepo()
   try {
     const added = await run(repo, 'add', 'watch-competitor', '--prompt', 'Look for new threads.', '--every', '1h', '--private')
@@ -727,7 +727,7 @@ test('a removal that finds nothing of the command in the state writes no state: 
     assert.equal(ticked.code, 0)
     const state = await readState(repo, settings)
     assert.deepEqual((ticked.out as { schedule: { command: string }[] }).schedule.map(c => c.command), ['stays'], 'the answer is the record as written')
-    assert.deepEqual((state.lastTick?.schedule ?? []).map(c => c.command), ['stays'], 'what lists the record shows no row for a file that is gone')
+    assert.deepEqual((state.lastTick?.schedule ?? []).map(c => c.command), ['stays'], 'what lists the record shows no automation for a file that is gone')
     assert.deepEqual((state.lastTick?.decisions ?? []).map(d => [d.command, d.outcome]), [['stays', 'switched off on this computer']])
     assert.equal(state.switches, undefined, 'and what it was given is taken back with it: off the record, the next tick would not know to')
   } finally {
@@ -898,7 +898,7 @@ test('tick on a project with the scheduler off: the branch is pulled, nothing is
   }
 })
 
-test('a row with each takes this computer\'s coding agent, model and publish level, for the runs it starts, and is set like any row; its status says each', async () => {
+test('an automation with each takes this computer\'s coding agent, model and publish level, for the runs it starts, and is set like any automation; its status says each', async () => {
   const repo = await testRepo()
   try {
     await writeSkill(repo, 'reply', 'schedule:\n  each: true\n  when: npx replies\n')

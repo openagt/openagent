@@ -1,21 +1,21 @@
 import { Refused, UsageError } from '@openagt/command'
 import { AGENTS, AGENT_LABELS, AGENT_SKILLS_DIR, DEFAULT_PUBLISH, MAX_AGENTS, isAgent, isAgents } from './names.js'
 import { parseInterval, parseTimeOfDay, takesTimeOfDay } from './pace.js'
-import { ableAgents, homeAgent, type ScheduledCommand } from './schedule.js'
+import { ableAgents, homeAgent, type Automation } from './schedule.js'
 import { agentAccounts } from './scheduler.js'
 import { PUBLISH_PICKS, agentInForce, modelInForce, withAgent, withModel, withPacePicked, withPick, type PublishPick, type State } from './state.js'
 
 /** The command a setting is for: its name, and the command as its skill schedules it, refused where none does. */
 export interface Target {
   name: string
-  scheduled: () => Promise<ScheduledCommand>
+  scheduled: () => Promise<Automation>
 }
 
 /**
- * A setting a person makes for one scheduled command on this computer: what is typed is checked, and
+ * A setting a person makes for one automation on this computer: what is typed is checked, and
  * the change of the state that saves it is answered. The change refuses too, where what it takes
  * hangs on a setting made before it: a level is one model's, an account one agent's. `skill` takes a
- * setting back, and needs no scheduled command: one left for a skill that is gone can always be taken back.
+ * setting back, and needs no automation: one left for a skill that is gone can always be taken back.
  */
 type Setting = (target: Target, to: string, at?: string) => Promise<(state: State) => State>
 

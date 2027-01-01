@@ -34,7 +34,7 @@ test("a skill's schedule names its command, its check, what the check waits for 
     ['triage consensual', 'Queue the ready tickets.'],
   ])
   assert.equal('description' in read('a', skill('a', 'description: [a, list]\nschedule:\n  every: 6h\n')).commands[0]!, false)
-  // A row that says what its own mode does says it over the skill's; a row that says nothing shows the skill's, and a row's that is no line of text is refused.
+  // An automation that says what its own mode does says it over the skill's; an automation that says nothing shows the skill's, and an automation's that is no line of text is refused.
   assert.deepEqual(read('triage', skill('triage', 'description: Queue the ready tickets.\nschedule:\n  - word: quick\n    description: "  Queue the quick wins.  "\n    every: 6h\n  - word: consensual\n    every: 7d\n')).commands.map(c => [c.name, c.description]), [
     ['triage quick', 'Queue the quick wins.'],
     ['triage consensual', 'Queue the ready tickets.'],
@@ -46,7 +46,7 @@ test("a skill's schedule names its command, its check, what the check waits for 
   assert.deepEqual(read('notes', 'No front matter at all.\n'), { commands: [], unreadable: [] })
 })
 
-test('a row paces by time with `every`, alone or beside a check, the keys in any order; a check written as a block, with quotes and commas or over several lines, is the check as written', () => {
+test('an automation paces by time with `every`, alone or beside a check, the keys in any order; a check written as a block, with quotes and commas or over several lines, is the check as written', () => {
   assert.deepEqual(read('plan-tickets', skill('plan-tickets', 'schedule:\n  every: 6h\n')).commands, [{ name: 'plan-tickets', every: parseInterval('6h')!, cap: 1, dir: CLAUDE, dirs: [CLAUDE] }])
   assert.deepEqual(read('plan-tickets', skill('plan-tickets', 'schedule:\n  agents: 1\n  when: npx tickets list\n  every: 30m\n')).commands, [
     { name: 'plan-tickets', when: 'npx tickets list', every: parseInterval('30m')!, cap: 1, dir: CLAUDE, dirs: [CLAUDE] },
@@ -60,10 +60,10 @@ test('a row paces by time with `every`, alone or beside a check, the keys in any
   assert.deepEqual(read('a', skill('a', 'schedule:\n  every: 6h\n  when: npx queue\n').replaceAll('\n', '\r\n')).commands, [{ name: 'a', when: 'npx queue', every: parseInterval('6h')!, cap: 1, dir: CLAUDE, dirs: [CLAUDE] }])
 })
 
-test("a row may name the coding agent and the model its skill is made for; which agents can run a command is whose own skills folder holds its skill, and the agent it is made for is the one it names, else Claude Code when it can, else the one that can", () => {
+test("an automation may name the coding agent and the model its skill is made for; which agents can run a command is whose own skills folder holds its skill, and the agent it is made for is the one it names, else Claude Code when it can, else the one that can", () => {
   assert.deepEqual(read('update-tickets', skill('update-tickets', 'schedule:\n  every: 15m\n  model: haiku\n')).commands, [{ name: 'update-tickets', every: parseInterval('15m')!, cap: 1, dir: CLAUDE, dirs: [CLAUDE], model: 'haiku' }])
   assert.deepEqual(skillSchedule('review', skill('review', 'schedule:\n  every: 1d\n  agent: codex\n  model: gpt-5.5\n'), AGENTS).commands, [{ name: 'review', every: parseInterval('1d')!, cap: 1, dir: AGENTS, dirs: [AGENTS], agent: 'codex', model: 'gpt-5.5' }])
-  // Each row of a skill with several modes says its own.
+  // Each automation of a skill with several modes says its own.
   assert.deepEqual(read('triage', skill('triage', 'schedule:\n  - word: quick\n    every: 6h\n    model: haiku\n  - word: consensual\n    every: 7d\n    agent: claude-code\n')).commands.map(c => [c.name, c.agent, c.model]), [
     ['triage quick', undefined, 'haiku'],
     ['triage consensual', 'claude-code', undefined],
@@ -84,7 +84,7 @@ test("a row may name the coding agent and the model its skill is made for; which
   assert.deepEqual([isAgent('codex'), isAgent('claude-code'), isAgent('claude'), isAgent(undefined), [...AGENT_NAMES]], [true, true, false, false, ['claude-code', 'codex']])
 })
 
-test('a skill with several modes lists one row per mode, each with the word the skill gets: the whole name is the command', () => {
+test('a skill with several modes lists one automation per mode, each with the word the skill gets: the whole name is the command', () => {
   const schedule = read('triage', skill('triage', 'schedule:\n  - word: quick\n    every: 6h\n  - word: consensual\n    every: 7d\n    when: npx tickets list\n'))
   assert.deepEqual(schedule, {
     commands: [
@@ -93,16 +93,16 @@ test('a skill with several modes lists one row per mode, each with the word the 
     ],
     unreadable: [],
   })
-  // One row with a word, and a list where one row has none: both read.
+  // One automation with a word, and a list where one automation has none: both read.
   assert.deepEqual(read('triage', skill('triage', 'schedule:\n  word: quick\n  every: 6h\n')).commands.map(c => c.name), ['triage quick'])
   assert.deepEqual(read('triage', skill('triage', 'schedule:\n  - every: 1d\n  - word: quick\n    every: 6h\n')).commands.map(c => c.name), ['triage', 'triage quick'])
 
   assert.equal(commandPrompt({ name: 'triage quick' }), '/triage quick')
-  // A person's prompt is filed under the scheduled command it names with a slash, else under the one its first word is; under none when it names none.
+  // A person's prompt is filed under the automation it names with a slash, else under the one its first word is; under none when it names none.
   assert.equal(promptCommand('/triage quick', schedule), 'triage quick')
   assert.equal(promptCommand('/triage consensual', schedule), 'triage consensual')
   assert.equal(promptCommand('  /triage quick  ', schedule), 'triage quick')
-  assert.equal(promptCommand('/triage', schedule), undefined, 'the skill alone is no command when each of its rows has a word')
+  assert.equal(promptCommand('/triage', schedule), undefined, 'the skill alone is no command when each of its automations has a word')
   assert.equal(promptCommand('/triage quick', { commands: [], unreadable: [] }), undefined)
   assert.equal(promptCommand('Read the docs', schedule), undefined)
   assert.equal(promptCommand('triage quick', schedule), undefined, 'no slash: no skill\'s command')
@@ -110,7 +110,7 @@ test('a skill with several modes lists one row per mode, each with the word the 
   assert.equal(promptCommand('/work-queue now', withQueue), 'work-queue')
 })
 
-test('a schedule the reader cannot read gives no command and says why, the row named when there are several', () => {
+test('a schedule the reader cannot read gives no command and says why, the automation named when there are several', () => {
   const why = (frontMatter: string): unknown => read('a', skill('a', frontMatter))
   const refused = (reason: string): unknown => ({ commands: [], unreadable: [{ skill: 'a', reason }] })
   assert.deepEqual(why('schedule:\n  every: 2y\n'), refused('every is a number from 1 to 9999 and a unit, m, h, d, w or mo (15m, 6h, 7d, 2w, 1mo)'))
@@ -136,12 +136,12 @@ test('a schedule the reader cannot read gives no command and says why, the row n
   assert.deepEqual(why('schedule:\n  every: 1h\n  model: opus 5\n'), refused('model is one word, the id its coding agent knows the model by'))
   assert.deepEqual(why('schedule:\n  every: 1h\n  model: ""\n'), refused('model is one word, the id its coding agent knows the model by'))
   assert.deepEqual(why('schedule:\n  every: 1h\n  model: 5\n'), refused('model is one word, the id its coding agent knows the model by'))
-  assert.deepEqual(why('schedule: daily\n'), refused('a row is a list of keys'))
+  assert.deepEqual(why('schedule: daily\n'), refused('an automation is a list of keys'))
   assert.deepEqual(why('schedule: []\n'), refused('the schedule is empty'))
   assert.deepEqual(why('schedule:\n'), refused('the schedule is empty'))
-  // One bad row stands the whole skill down, and the reason says which.
-  assert.deepEqual(why('schedule:\n  - word: quick\n    every: 6h\n  - word: slow\n    evry: 7d\n'), refused('row 2: unknown key evry'))
-  assert.deepEqual(why('schedule:\n  - word: quick\n    every: 6h\n  - word: quick\n    every: 7d\n'), refused('two rows are named a quick'))
+  // One bad automation stands the whole skill down, and the reason says which.
+  assert.deepEqual(why('schedule:\n  - word: quick\n    every: 6h\n  - word: slow\n    evry: 7d\n'), refused('automation 2: unknown key evry'))
+  assert.deepEqual(why('schedule:\n  - word: quick\n    every: 6h\n  - word: quick\n    every: 7d\n'), refused('two automations are named a quick'))
   // A front matter that is no YAML at all: the skill is named when it holds a `schedule`, and left alone when it holds none.
   assert.deepEqual(read('a', '---\nname: a\nschedule: [\n---\nDo.\n'), refused('the front matter is not YAML'))
   assert.deepEqual(read('a', '---\nname: a\ndescription: Use when: asked\n  schedule: later\n---\nDo.\n'), { commands: [], unreadable: [] })
@@ -199,7 +199,7 @@ test("the schedule is read from both folders a coding agent reads skills from, e
   }
 })
 
-test("the skills the plugins on in the project give its runs schedule commands too, which any coding agent can run and nothing here can edit; the project's own skill of a name is the project's, what could not be read of the plugins' is said, and the folders of every one of their commands are the checks', a skill with no row's too", async () => {
+test("the skills the plugins on in the project give its runs schedule commands too, which any coding agent can run and nothing here can edit; the project's own skill of a name is the project's, what could not be read of the plugins' is said, and the folders of every one of their commands are the checks', a skill with no automation's too", async () => {
   const repo = await mkdtemp(join(tmpdir(), 'scheduler-plugins-'))
   const packages = await mkdtemp(join(tmpdir(), 'scheduler-plugin-packages-'))
   const write = async (root: string, name: string, frontMatter: string): Promise<string> => {
@@ -320,10 +320,10 @@ test("the automations a person keeps on this computer are read after the skills,
       { skill: 'endless', reason: 'its text is 32001 characters, and 32000 is the most', own: true },
       { skill: 'plan', reason: 'a skill of the project has this name too: rename or delete .scheduler/automations/plan.md, then switch on what you want', own: true },
       { skill: 'triage', reason: 'a skill of the project has this name too, so neither is listed: rename or delete .scheduler/automations/triage.md, then switch on what you want', own: true },
-      { skill: 'two-rows', reason: 'its schedule must be one row, with no word', own: true },
+      { skill: 'two-rows', reason: 'its schedule must be one automation, with no word', own: true },
       { skill: 'typo', reason: 'unknown key evry', own: true },
       { skill: 'unscheduled', reason: 'it has no schedule', own: true },
-      { skill: 'worded', reason: 'its schedule must be one row, with no word', own: true },
+      { skill: 'worded', reason: 'its schedule must be one automation, with no word', own: true },
       { skill: 'wordless', reason: 'it has no text after its front matter', own: true },
       { skill: 'work-queue', reason: 'a skill of the project has this name too, so neither is listed: rename or delete .scheduler/automations/work-queue.md, then switch on what you want', own: true },
     ])
@@ -334,45 +334,45 @@ test("the automations a person keeps on this computer are read after the skills,
   }
 })
 
-test('a row may have its check print one item per run: it needs the check, and names a coding agent and a model as any row, for the runs it starts', () => {
+test('an automation may have its check print one item per run: it needs the check, and names a coding agent and a model as any automation, for the runs it starts', () => {
   assert.deepEqual(read('reply', skill('reply', 'schedule:\n  each: true\n  when: npx replies\n  agents: 3\n  agent: codex\n')), { commands: [{ name: 'reply', when: 'npx replies', cap: 3, dir: CLAUDE, dirs: [CLAUDE], agent: 'codex', each: true }], unreadable: [] })
-  // A pace beside the check holds as on any row, counted from the row's last start or resume.
+  // A pace beside the check holds as on any automation, counted from the automation's last start or resume.
   assert.equal(read('reply', skill('reply', 'schedule:\n  each: true\n  when: npx replies\n  every: 10m\n')).commands[0]!.every?.text, '10m')
   const refused = (frontMatter: string): string | undefined => read('reply', skill('reply', frontMatter)).unreadable[0]?.reason
-  assert.equal(refused('schedule:\n  each: true\n  every: 1h\n'), 'a row with each needs when, the check that names the runs')
+  assert.equal(refused('schedule:\n  each: true\n  every: 1h\n'), 'an automation with each needs when, the check that names the runs')
   assert.equal(refused('schedule:\n  each: yes please\n  when: npx replies\n'), 'each is true, or left out')
   assert.equal(refused('schedule:\n  each: false\n  when: npx replies\n'), 'each is true, or left out')
 })
 
-test('a row of a plugin may come and go with it (with-plugin)', () => {
+test('an automation of a plugin may come and go with it (with-plugin)', () => {
   assert.equal(read('work', skill('work', 'schedule:\n  with-plugin: true\n  every: 1h\n')).commands[0]?.withPlugin, 'work')
   assert.equal(read('work', skill('work', 'schedule:\n  every: 1h\n')).commands[0]?.withPlugin, undefined)
   assert.equal(read('work', skill('work', 'schedule:\n  with-plugin: false\n  every: 1h\n')).unreadable[0]?.reason, 'with-plugin is true, or left out')
 })
 
-test('a row may say a run takes the first of what its check lists, or all of it: it needs the check, and takes no each', () => {
+test('an automation may say a run takes the first of what its check lists, or all of it: it needs the check, and takes no each', () => {
   assert.deepEqual(read('work', skill('work', 'schedule:\n  takes: first\n  when: npx queue\n')), { commands: [{ name: 'work', when: 'npx queue', cap: 1, dir: CLAUDE, dirs: [CLAUDE], takes: 'first' }], unreadable: [] })
   assert.deepEqual(read('plan', skill('plan', 'schedule:\n  takes: all\n  when: npx tickets\n')).commands[0]?.takes, 'all')
   const refused = (frontMatter: string): string | undefined => read('work', skill('work', frontMatter)).unreadable[0]?.reason
-  assert.equal(refused('schedule:\n  takes: first\n  every: 1h\n'), 'a row with takes needs when, the check that lists the tasks')
+  assert.equal(refused('schedule:\n  takes: first\n  every: 1h\n'), 'an automation with takes needs when, the check that lists the tasks')
   assert.equal(refused('schedule:\n  takes: true\n  when: npx queue\n'), 'takes is first or all, or left out')
-  assert.equal(refused('schedule:\n  takes: all\n  each: true\n  when: npx queue\n'), 'a row has each or takes, not both')
+  assert.equal(refused('schedule:\n  takes: all\n  each: true\n  when: npx queue\n'), 'an automation has each or takes, not both')
 })
 
-test('a row may say in one line how its runs finish, for runs that publish nothing a person picks; publish is no key of a row', () => {
+test('an automation may say in one line how its runs finish, for runs that publish nothing a person picks; publish is no key of an automation', () => {
   assert.equal(read('plan-tickets', skill('plan-tickets', 'schedule:\n  when: npx queue\n  finishes: Only updates tickets. It never opens a pull request.\n')).commands[0]?.finishes, 'Only updates tickets. It never opens a pull request.')
-  assert.equal(read('a', skill('a', 'schedule:\n  when: npx queue\n')).commands[0]?.finishes, undefined, 'a row that says nothing opens a pull request, or merges as its person picks')
+  assert.equal(read('a', skill('a', 'schedule:\n  when: npx queue\n')).commands[0]?.finishes, undefined, 'an automation that says nothing opens a pull request, or merges as its person picks')
   for (const line of ['""', '"two\\nlines"', 'true']) assert.equal(read('a', skill('a', `schedule:\n  when: npx queue\n  finishes: ${line}\n`)).unreadable[0]?.reason, 'finishes is one line of text', line)
   assert.equal(read('a', skill('a', 'schedule:\n  when: npx queue\n  publish: merge\n')).unreadable[0]?.reason, 'unknown key publish')
 })
 
-test('a row may let its check run more often than the minute\'s tick, in seconds, and the listing says how often', () => {
+test('an automation may let its check run more often than the minute\'s tick, in seconds, and the listing says how often', () => {
   const [row] = read('reply', skill('reply', 'schedule:\n  each: true\n  when: npx replies\n  check-every: 15s\n')).commands
   assert.deepEqual(row?.checkEvery, { ms: 15_000, text: '15s' })
-  assert.equal(read('a', skill('a', 'schedule:\n  when: npx queue\n')).commands[0]?.checkEvery, undefined, 'a row that says nothing is checked once a minute')
+  assert.equal(read('a', skill('a', 'schedule:\n  when: npx queue\n')).commands[0]?.checkEvery, undefined, 'an automation that says nothing is checked once a minute')
 })
 
-test('a row checked between ticks may name a command whose every print has it checked at once', () => {
+test('an automation checked between ticks may name a command whose every print has it checked at once', () => {
   const [row] = read('reply', skill('reply', 'schedule:\n  each: true\n  when: npx replies\n  check-every: 15s\n  signal: npx replies signal\n')).commands
   assert.equal(row?.signal, 'npx replies signal')
   const refused = (frontMatter: string): string | undefined => read('a', skill('a', frontMatter)).unreadable[0]?.reason

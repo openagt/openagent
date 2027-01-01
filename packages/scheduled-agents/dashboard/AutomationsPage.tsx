@@ -8,7 +8,7 @@ import { EditPanel } from './EditPanel.js'
 import { PHONE_FIELD } from './fields.js'
 import { openedAutomation, type OpenedAutomation } from './automation-form.js'
 import { TICK_MS } from '../src/browser.js'
-import { atOnce, atOnceWords, switchedOnWords, cannotRun, checkFailed, decided, heldBy, notAsked, startedNow, type Answered, isOwn, pace, publishes, saysAtOnce, readSchedulers, runScheduler, schedulersKey, rowTitle, schedulerStatus, schedulerStopped, server, unlistedWords, type AgentModels, type SchedulerCommand, type SchedulerRow } from './schedulers.js'
+import { atOnce, atOnceWords, switchedOnWords, cannotRun, checkFailed, decided, heldBy, notAsked, startedNow, type Answered, isOwn, pace, publishes, saysAtOnce, readSchedulers, runScheduler, schedulersKey, rowTitle, schedulerStatus, schedulerStopped, server, unlistedWords, type AgentModels, type AutomationStatus, type SchedulerRow } from './schedulers.js'
 
 // The Automations page: the agents that start by themselves. One part per
 // project the page is given (every project that has this package, or the one picked in the
@@ -148,7 +148,7 @@ export function AutomationsPage({ projects }: UiPageProps) {
    * part's `show`, which refuses a file changed by hand): its words are then the panel's to change, and when it cannot
    * be read the panel says why and leaves them alone. Nothing opens over a change not saved yet.
    */
-  const open = async (id: string, project: UiProject, scheduled: SchedulerCommand): Promise<void> => {
+  const open = async (id: string, project: UiProject, scheduled: AutomationStatus): Promise<void> => {
     const mine = ++asked.current
     setSaid(current => (current?.id === id ? undefined : current))
     if (!scheduled.editable) {
@@ -212,7 +212,7 @@ export function AutomationsPage({ projects }: UiPageProps) {
       >
         {rows =>
           rows.map(row => {
-            const groups: [title: string, commands: SchedulerCommand[]][] = [
+            const groups: [title: string, commands: AutomationStatus[]][] = [
               ['Your automations', row.commands.filter(isOwn)],
               ["From the project's skills", row.commands.filter(c => !isOwn(c) && c.plugin === undefined)],
               ['From plugins', row.commands.filter(c => !isOwn(c) && c.plugin !== undefined)],
@@ -583,7 +583,7 @@ function PartOf({ host, project, plugin }: { host: ModuleHost; project: UiProjec
   )
 }
 
-function Stands({ host, project, scheduled, stopped }: { host: ModuleHost; project: UiProject; scheduled: SchedulerCommand; /** Why nothing starts by itself in its project, while that is so ({@link schedulerStopped}). */ stopped: string | undefined }) {
+function Stands({ host, project, scheduled, stopped }: { host: ModuleHost; project: UiProject; scheduled: AutomationStatus; /** Why nothing starts by itself in its project, while that is so ({@link schedulerStopped}). */ stopped: string | undefined }) {
   const last = scheduled.lastRun
   const idle = scheduled.on && stopped !== undefined && cannotRun(scheduled) === undefined
   const decision = idle ? `Does not start: ${stopped.charAt(0).toLowerCase()}${stopped.slice(1)}` : decided(scheduled)

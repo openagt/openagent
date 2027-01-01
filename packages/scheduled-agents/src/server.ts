@@ -34,7 +34,7 @@ export type OpensAs = { login: string } | { error: string } | { none: true }
 /**
  * The account at the git host a run the scheduler starts works as, so pushes its branches and opens
  * its pull requests as: the one the Default profile names, which such a run is on, else the account
- * runs use, as the run's own step picks it. A run a row's check names an account for works as that one.
+ * runs use, as the run's own step picks it. A run an automation's check names an account for works as that one.
  */
 export const opensAs = read(async (host, _input: object): Promise<OpensAs> => {
   const named = profileOf(await host.settings.get(PROFILES).catch(() => []), undefined).options.github?.account

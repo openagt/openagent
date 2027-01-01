@@ -2,8 +2,8 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { checkFailure } from './check.js'
 
 /**
- * The commands rows give as their `signal`, each kept running by the scheduler while its row is switched on: a line one prints
- * makes its row's check due at once. A row's check runs without it too, every `check-every`, so nothing depends on a signal.
+ * The commands automations give as their `signal`, each kept running by the scheduler while its automation is switched on: a line one prints
+ * makes its automation's check due at once. An automation's check runs without it too, every `check-every`, so nothing depends on a signal.
  *
  * A signal's standard input is a pipe nothing is written to: its end says the scheduler is gone, killed ones included, and the
  * command must end then, or it would run for nobody.
@@ -12,7 +12,7 @@ import { checkFailure } from './check.js'
 /** How long after one ended by itself it is started again. */
 export const RESTART_MS = 60_000
 
-/** A row's signal, as it is to run. */
+/** An automation's signal, as it is to run. */
 export interface Wanted {
   name: string
   shell: string
@@ -27,7 +27,7 @@ interface Running extends Wanted {
 export class Signals {
   private readonly running = new Map<string, Running>()
 
-  /** `came` is called with the row's name when its signal prints. */
+  /** `came` is called with the automation's name when its signal prints. */
   constructor(
     private readonly repo: string,
     private readonly came: (name: string) => void,
@@ -35,7 +35,7 @@ export class Signals {
     private readonly now: () => number = Date.now,
   ) {}
 
-  /** Have the signals of `wanted` running, and no other: called again and again, as rows are switched on and off, and change. `env` gives the environment a check runs with: with none, nothing is started. */
+  /** Have the signals of `wanted` running, and no other: called again and again, as automations are switched on and off, and change. `env` gives the environment a check runs with: with none, nothing is started. */
   async keep(wanted: readonly Wanted[], env: () => Promise<Record<string, string> | undefined>): Promise<void> {
     for (const one of [...this.running.values()]) if (!wanted.some(({ name, shell }) => name === one.name && shell === one.shell)) this.end(one)
     const missing = wanted.filter(({ name }) => {

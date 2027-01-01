@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Linked, Button, PageLink, Panel, PanelGroup, PartDescription, Skeleton, Slot, Tooltip, TooltipContent, TooltipTrigger, cn, formatAge, inPlace, formatDateTime, useModuleHost, useOpenAgentDown, usePolled, type UiCardProps, type UiProject } from '@openagt/ui/module'
 import { CodeWords } from './CodeWords.js'
-import { cannotRun, checkFailed, heldBy, readSchedulers, runScheduler, schedulersKey, rowTitle, schedulerStatus, schedulerStopped, startedNow, startsNext, unlistedWords, type Answered, type SchedulerCommand, type SchedulerRow } from './schedulers.js'
+import { cannotRun, checkFailed, heldBy, readSchedulers, runScheduler, schedulersKey, rowTitle, schedulerStatus, schedulerStopped, startedNow, startsNext, unlistedWords, type Answered, type AutomationStatus, type SchedulerRow } from './schedulers.js'
 
 // The Overview's Automations card: the agents that start by themselves in every project that has this package,
 // read with `scheduler status` every 10 seconds. It is called what its page is called, and
@@ -124,7 +124,7 @@ export function SchedulerCard({ projects }: UiCardProps) {
  * started opens from it. At its end, "Run now" starts one at once, and what it answered
  * stays on the row: the run it started, or why none did.
  */
-function OnRow({ project, command, stopped, lookedAt, runHref, onOpenRun, reload }: { project: UiProject; command: SchedulerCommand; stopped: boolean; /** When the scheduler last looked: the start its look made was then. */ lookedAt: string | undefined; runHref: (run: string) => string; onOpenRun: (run: string) => void; reload: () => Promise<void> }) {
+function OnRow({ project, command, stopped, lookedAt, runHref, onOpenRun, reload }: { project: UiProject; command: AutomationStatus; stopped: boolean; /** When the scheduler last looked: the start its look made was then. */ lookedAt: string | undefined; runHref: (run: string) => string; onOpenRun: (run: string) => void; reload: () => Promise<void> }) {
   const host = useModuleHost()
   const down = useOpenAgentDown()
   const [busy, setBusy] = useState(false)

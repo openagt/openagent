@@ -5,7 +5,7 @@ import { effortLabel } from '@openagt/sessions/parts'
 import { AGENTS, AGENT_LABELS, AGENT_SKILLS_DIR, DEFAULT_AGENT, MAX_AGENTS, MAX_COUNT, PACE_UNITS, takesTimeOfDay, type AgentName, type PaceUnit, type PublishPick } from '../src/browser.js'
 import { triedLine, writtenLine, type TriedLine } from './automation-form.js'
 import { CodeWords } from './CodeWords.js'
-import { EACH_AT_ONCE, PRINTS_SOMETHING, PUBLISH_DETAILS, PUBLISH_LABELS, PUBLISH_PICKS, UNIT_WORDS, modelEfforts, modelLabel, runScheduler, sentence, stopped, type AgentModels, type AgentsDraft, type PaceDraft, type SchedulerCommand } from './schedulers.js'
+import { EACH_AT_ONCE, PRINTS_SOMETHING, PUBLISH_DETAILS, PUBLISH_LABELS, PUBLISH_PICKS, UNIT_WORDS, modelEfforts, modelLabel, runScheduler, sentence, stopped, type AgentModels, type AgentsDraft, type PaceDraft, type AutomationStatus } from './schedulers.js'
 
 // The fields of the Automations page, shared by the Edit panel of a row and the "New automation"
 // form, so a thing is picked the same way wherever it is picked: what the agent is told and the
@@ -485,7 +485,7 @@ export function RunsOnFields({
   disabled,
   onChange,
 }: {
-  command: Pick<SchedulerCommand, 'skillModel' | 'skillModelAgent' | 'able'>
+  command: Pick<AutomationStatus, 'skillModel' | 'skillModelAgent' | 'able'>
   /** Every coding agent with the models it lists. */
   agents: readonly AgentModels[]
   /** Each coding agent's accounts on this computer, by name. */

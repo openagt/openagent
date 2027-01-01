@@ -95,7 +95,7 @@ function schedulerRow(e: RunEvent): string | undefined {
  * on with was sent first; for one it handed a message while it worked, its row's, which is named after its command.
  * None for an automation kept on this computer, whose prompt is its own text.
  */
-export function schedulerCommand(e: RunEvent): string | undefined {
+export function schedulerAutomation(e: RunEvent): string | undefined {
   if (e.kind !== 'driver' || (e.event.type !== 'start' && e.event.type !== 'steered') || !fromScheduler(e)) return undefined
   if (e.event.type === 'start') return /^\/(\S+)/.exec(e.event.prompt)?.[1]
   const by = e.event.by

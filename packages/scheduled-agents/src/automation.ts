@@ -11,12 +11,12 @@ import { isOnCommit, startRef } from './start-point.js'
 
 /**
  * A person's own automation: a prompt they wrote, saved as a command skill of the project, so it
- * has a row like any skill's and the tick treats it as one. The skill's text is the
+ * is listed like any skill's automation and the tick treats it as one. The skill's text is the
  * prompt; its front matter makes it a command (`disable-model-invocation`) and carries the
  * `schedule` the person picked: a pace, a check, or both.
  *
  * Shared with the project, it is a file in the person's checkout, in the folder the coding agent
- * that runs scheduled commands reads. Like any skill a person writes there, it is no command to a
+ * that runs automations reads. Like any skill a person writes there, it is no command to a
  * run until it is on the commit a run's checkout starts from: the person commits it and brings it
  * there. Kept on this computer alone, it is the same file in the tool's own folder, and a run is
  * handed its text with a prompt that is the automation's name.
@@ -85,7 +85,7 @@ function versionOf(text: string): string {
  * Shared, it is a skill file of the project, which the person commits; like any skill, its command
  * starts no run before the file is on the commit a run's checkout starts from. Kept on this
  * computer, it is one file in the tool's own folder, hidden from git like the state: nobody else
- * gets the row, nothing is to commit, and a run of it is handed its text.
+ * gets it, nothing is to commit, and a run of it is handed its text.
  *
  * Refused when it cannot be read back as written, and when its name is taken, whatever its
  * capitals: by a skill in any folder a coding agent reads skills from, or by an automation kept on
@@ -304,7 +304,7 @@ export async function removeAutomation(repo: string, plugins: PackagePlugins, na
 }
 
 /**
- * What git holds of a shared automation's file, as `status` says it on its row: whether git has
+ * What git holds of a shared automation's file, as `status` says it: whether git has
  * it at all (a file never added is `untracked`: removing it takes it from nobody else), and, when
  * it is not at `ref`, where a run's checkout starts as this clone last saw it, that start point
  * (`notOn`): a run of it would start nothing. Nothing is fetched; a commit that cannot be read

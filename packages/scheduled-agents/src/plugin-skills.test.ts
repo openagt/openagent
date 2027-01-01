@@ -31,7 +31,7 @@ test("the plugins' skills are read as a run's process reads them: none without a
   }
 })
 
-test("a plugin's skill that names its command is read with the folder of that command: every row's check runs it by name", async () => {
+test("a plugin's skill that names its command is read with the folder of that command: every automation's check runs it by name", async () => {
   const dir = await realpath(await mkdtemp(join(tmpdir(), 'scheduler-command-')))
   try {
     const pkg = join(dir, 'replies')

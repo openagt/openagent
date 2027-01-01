@@ -8,7 +8,7 @@ import { readPicks } from './picks.js'
 import { readSchedule, skillSchedule } from './schedule.js'
 import { updateState, withSwitchedOff, withSwitchedOn } from './state.js'
 
-/** A scheduled command that comes and goes with its plugin (`with-plugin`), and that plugin, by its module's name. */
+/** An automation that comes and goes with its plugin (`with-plugin`), and that plugin, by its module's name. */
 export interface PluginRow {
   command: string
   plugin: string
@@ -23,7 +23,7 @@ export async function followPlugins(project: ProjectRef, now: Date, { plugins, s
   const rows = commands.flatMap(({ name, plugin, withPlugin }) => (plugin !== undefined && withPlugin !== undefined ? [{ command: name, plugin }] : []))
   const switched = Object.keys((await readPicks(project.dir, settings)).switches ?? {})
   const on = rows.filter(row => !switched.includes(row.command))
-  // One switched on and scheduled no more: a row its plugin took with it as it was switched off, or a skill's that is gone for now, whose switch stays.
+  // One switched on and scheduled no more: an automation its plugin took with it as it was switched off, or a skill's that is gone for now, whose switch stays.
   const gone = switched.filter(command => !commands.some(one => one.name === command))
   const off = gone.length > 0 ? (await rowsOfPluginsOff(project, plugins)).filter(command => gone.includes(command)) : []
   if (on.length + off.length > 0) {

@@ -1,5 +1,5 @@
 /**
- * A scheduled command's pace (#2022): how often at most it starts. A skill gives a starting pace;
+ * An automation's pace (#2022): how often at most it starts. A skill gives a starting pace;
  * each person may set another for their own computer, kept in the tool's state. No node imports:
  * the dashboard part reads the same rules.
  *
@@ -56,14 +56,14 @@ export function parseTimeOfDay(text: string): { hour: number; minute: number; te
   return { hour, minute, text: `${String(hour).padStart(2, '0')}:${read[2]}` }
 }
 
-/** A pick with its time of day counted from now on: what switching the command on does, so a row ticked after its time waits for the next one. Any other pick is unchanged. */
+/** A pick with its time of day counted from now on: what switching the command on does, so an automation ticked after its time waits for the next one. Any other pick is unchanged. */
 export function sinceNow(pick: PacePick | undefined, now: Date): PacePick | undefined {
   if (typeof pick !== 'object' || pick === null || !('every' in pick) || typeof pick.at !== 'string') return pick
   return { ...pick, since: now.toISOString() }
 }
 
 /**
- * A person's pick of a pace for one scheduled command, on their computer: `work` for "whenever
+ * A person's pick of a pace for one automation, on their computer: `work` for "whenever
  * there is work", which takes the interval away and leaves the check alone to say when; else an
  * interval, with a time of day when it has one and when the pick was made, or the command last
  * switched on with it.

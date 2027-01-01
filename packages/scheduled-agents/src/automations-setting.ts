@@ -1,19 +1,19 @@
 import { defineSetting } from '@openagt/plugins'
-import { switchedOnByOf, type ScheduledCommandPicks, type ScheduledCommands, type SchedulePace } from './scheduled-commands.js'
+import { switchedOnByOf, type AutomationPicks, type AutomationsPicks, type SchedulePace } from './automation-picks.js'
 
 /**
- * scheduled-agents' (#2394, decision 9): the scheduled commands this computer runs, by the
+ * scheduled-agents' (#2394, decision 9): the automations this computer runs, by the
  * project's id, each with when it was switched on here and the pace set here. Kept per computer:
  * each computer switches its own on. The queue reads whether `work-queue` starts by itself, and how
  * often. A part that is not valid reads as unset, and the rest stays.
  */
-export const SCHEDULED_COMMANDS = defineSetting<Record<string, ScheduledCommands>>({
+export const AUTOMATIONS = defineSetting<Record<string, AutomationsPicks>>({
   key: 'scheduled-agents.commands',
   scope: 'computer',
   default: {},
   parse: value => {
     if (!isMap(value)) return undefined
-    const projects = Object.entries(value).flatMap(([project, commands]): [string, ScheduledCommands][] => {
+    const projects = Object.entries(value).flatMap(([project, commands]): [string, AutomationsPicks][] => {
       const kept = isMap(commands) ? Object.entries(commands).flatMap(([command, picks]) => picksFrom(command, picks)) : []
       return kept.length > 0 ? [[project, Object.fromEntries(kept)]] : []
     })
@@ -22,7 +22,7 @@ export const SCHEDULED_COMMANDS = defineSetting<Record<string, ScheduledCommands
 })
 
 /** One command's picks, read strictly: a switch is a time, a pace one of its two readings; a command with neither is none. */
-function picksFrom(command: string, value: unknown): [string, ScheduledCommandPicks][] {
+function picksFrom(command: string, value: unknown): [string, AutomationPicks][] {
   if (!isMap(value)) return []
   const on = typeof value['on'] === 'string' && !Number.isNaN(Date.parse(value['on'])) ? { on: value['on'] } : {}
   const by = on.on !== undefined ? switchedOnByOf(value['by']) : undefined

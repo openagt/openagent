@@ -122,7 +122,7 @@ function unfold(scope: HTMLElement): void {
 }
 
 describe('the Automations page: its rows', () => {
-  test("one row per scheduled command: the command, what its skill says it does, where it stands, when it runs in the skill's plain words, how far its runs publish, and its switch", async () => {
+  test("one row per automation: the command, what its skill says it does, where it stands, when it runs in the skill's plain words, how far its runs publish, and its switch", async () => {
     const { host } = scheduler()
     show(host)
     const gemstack = await screen.findByRole('region', { name: 'gemstack' })

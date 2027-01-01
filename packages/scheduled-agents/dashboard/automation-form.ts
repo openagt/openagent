@@ -1,5 +1,5 @@
 import { AGENTS, DEFAULT_AGENT, DEFAULT_PUBLISH, MAX_NAME, isCommandName, parseInterval } from '../src/browser.js'
-import { draftOf, pace, paceArgs, paceProblem, record, type PaceDraft, type SchedulerCommand } from './schedulers.js'
+import { draftOf, pace, paceArgs, paceProblem, record, type PaceDraft, type AutomationStatus } from './schedulers.js'
 
 // A person's own automation as data: what they have typed so far, into the "New automation" form
 // or into the Edit panel of a row they made; what still keeps it from being saved; the commands
@@ -75,7 +75,7 @@ export function openedAutomation(output: unknown): OpenedAutomation | undefined 
  * file's interval, and a pick of theirs made before, another interval or "whenever there is
  * work", stands in for the file's until the panel is saved, which writes it into the file.
  */
-export function atRowsPace(opened: AutomationDraft, row: SchedulerCommand): AutomationDraft {
+export function atRowsPace(opened: AutomationDraft, row: AutomationStatus): AutomationDraft {
   const picked = draftOf(row)
   return picked.kind === 'skill' ? opened : { ...opened, pace: picked }
 }
@@ -156,7 +156,7 @@ export function saysTheSame(a: AutomationDraft, b: AutomationDraft): boolean {
 }
 
 /** A draft as the row it would be: what its file would say, and the time of day this computer would hold for it. Nothing while it has no pace and no shell line that could say when. */
-export function draftRow(draft: AutomationDraft): SchedulerCommand | undefined {
+export function draftRow(draft: AutomationDraft): AutomationStatus | undefined {
   const args = paceArgs(draft.pace)
   const every = everyOf(draft)
   const when = draft.when.trim()

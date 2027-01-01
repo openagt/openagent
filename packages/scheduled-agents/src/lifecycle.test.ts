@@ -135,7 +135,7 @@ test("a plugin switched on that an automation comes and goes with has the schedu
   app.listed = ['/a', '/b']
   await lifecycle.pluginSwitchedOn!('github-auto-reply', project('/a'), context)
   assert.deepEqual(calls, ['start /a'])
-  // In every project: where the plugin has no row, nothing is started.
+  // In every project: where the plugin has no automation, nothing is started.
   await lifecycle.pluginSwitchedOn!('github-auto-reply', undefined, context)
   assert.deepEqual(calls, ['start /a', 'start /a'])
   await lifecycle.pluginSwitchedOn!('another', undefined, context)

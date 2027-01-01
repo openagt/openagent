@@ -9,7 +9,7 @@ const OTHER = { id: 'p2', name: 'other' }
 const MADE = { home: 'claude-code', able: ['claude-code', 'codex'] } as const
 
 describe('a scheduler row, from what status printed', () => {
-  test("each scheduled command carries this computer's switch and publish pick, off until switched on here and a pull request until picked here, what its skill says it does, and the last tick's decision for it", () => {
+  test("each automation carries this computer's switch and publish pick, off until switched on here and a pull request until picked here, what its skill says it does, and the last tick's decision for it", () => {
     const row = schedulerRow(GEMSTACK, STATUS)
     expect(row).toMatchObject({ project: GEMSTACK, on: true, keepAlive: false, running: true, unreadable: [] })
     expect(row.commands).toEqual([
@@ -32,7 +32,7 @@ describe('a scheduler row, from what status printed', () => {
     expect(row.commands.map(c => [c.command, c.switchedOn])).toEqual([['post-merge-cleanup', { at: '2026-10-03T08:00:00.000Z', by: { login: 'rom', agent: 'run-7' } }], ['work-queue', undefined]])
   })
 
-  test("a scheduled command carries the pace a person set for it on this computer", () => {
+  test("an automation carries the pace a person set for it on this computer", () => {
     const since = '2026-10-08T07:00:00.000Z'
     const row = schedulerRow(GEMSTACK, { ...STATUS, paces: { 'post-merge-cleanup': { every: '2d', at: '10:00', since }, 'work-queue': { work: true }, gone: { every: '1h', since } } })
     expect(row.commands.map(c => [c.command, c.pace])).toEqual([['post-merge-cleanup', { every: '2d', at: '10:00', since }], ['work-queue', { work: true }]])
@@ -278,7 +278,7 @@ describe('in words', () => {
     expect(agentsArgs({ kind: 'own', count: '99' })).toEqual(['99'])
   })
 
-  test("a scheduled command carries its skill's number of agents at once when it is more than one, and the number a person set on this computer", () => {
+  test("an automation carries its skill's number of agents at once when it is more than one, and the number a person set on this computer", () => {
     const row = schedulerRow(GEMSTACK, {
       ...STATUS,
       agents: { 'post-merge-cleanup': 3, 'work-queue': 0, gone: 2 },

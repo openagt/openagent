@@ -75,7 +75,7 @@ test("a scheduler has died when it is on and its process is gone, not when it wa
   }
 })
 
-test("a row's signal has its check run at once, not once its check-every is over; it ends with the scheduler", async () => {
+test("an automation's signal has its check run at once, not once its check-every is over; it ends with the scheduler", async () => {
   const repo = await testRepo()
   const settings = memorySettings()
   try {
@@ -108,7 +108,7 @@ test("a check runs with the folders of the commands the plugins' skills name fir
   assert.equal(checkPath({}, '/usr/bin'), '/usr/bin')
 })
 
-test("a run a row's check names goes on where it was started: the project's own in the project, a session with no project that worked on a copy of it in the sessions home, another project's in that project", async () => {
+test("a run an automation's check names goes on where it was started: the project's own in the project, a session with no project that worked on a copy of it in the sessions home, another project's in that project", async () => {
   const repo = await testRepo()
   const other = await testRepo()
   const config = await realpath(await mkdtemp(join(tmpdir(), 'scheduler-sessions-')))

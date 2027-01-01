@@ -7,7 +7,7 @@ import { guestOf, type TeamCaller } from '@openagt/team'
 import type { AutomationLimitArgs, AutomationRoom } from './plugin.js'
 import { DEFAULT_STATE, type State } from './state.js'
 import { parseInterval, type Interval } from './pace.js'
-import { skillSchedule, type ScheduledCommand } from './schedule.js'
+import { skillSchedule, type Automation } from './schedule.js'
 import { FOUND_OPENING, FOUND_OPENING_OWN, RESUMED_OPENING, runCheck } from './check.js'
 import { glance, startNow, tick, type TickDeps } from './tick.js'
 
@@ -37,8 +37,8 @@ function running(id: string, command: string, host = 'other-box'): RunCard {
 /** An interval as a skill writes it: `6h`. */
 const every = (text: string): Interval => parseInterval(text)!
 
-/** A scheduled command with a check and a cap of one, its skill in Claude Code's folder alone, unless said otherwise. */
-function command(name: string, over: Partial<ScheduledCommand> = { when: 'npx queue' }): ScheduledCommand {
+/** An automation with a check and a cap of one, its skill in Claude Code's folder alone, unless said otherwise. */
+function command(name: string, over: Partial<Automation> = { when: 'npx queue' }): Automation {
   const dir = over.dir ?? CLAUDE
   return { name, cap: 1, dir, dirs: [dir], ...over }
 }
@@ -59,12 +59,12 @@ interface Seen {
   checks: string[]
   /** What each check was given as `$LAST_RUN`, in the order of `checks`. */
   since: string[]
-  /** The runs a row resumed: which, what it was told, and the row. */
+  /** The runs an automation resumed: which, what it was told, and the automation. */
   resumed: { id: string; text: string; row: string; plugin?: string; calledBy?: string; account?: string }[]
 }
 
 /** Every command switched on on this computer, unless the state says otherwise: a command nobody switched on starts nothing. */
-function deps(over: Partial<TickDeps> & { stateOver?: Partial<State>; commands?: ScheduledCommand[]; inFlightCards?: RunCard[]; seen?: Seen } = {}): { deps: TickDeps; seen: Seen } {
+function deps(over: Partial<TickDeps> & { stateOver?: Partial<State>; commands?: Automation[]; inFlightCards?: RunCard[]; seen?: Seen } = {}): { deps: TickDeps; seen: Seen } {
   const seen: Seen = over.seen ?? { markers: [], withdrawn: [], spawned: [], checks: [], since: [], resumed: [] }
   let ids = 0
   const cards = over.inFlightCards ?? []
@@ -75,7 +75,7 @@ function deps(over: Partial<TickDeps> & { stateOver?: Partial<State>; commands?:
     host: 'this-box',
     now: () => NOW,
     sweep: async () => {},
-    // Every scheduled command's skill is where a run's checkout starts, unless a test says otherwise.
+    // Every automation's skill is where a run's checkout starts, unless a test says otherwise.
     atStart: async () => ({ ref: 'origin/main', reached: true, there: true }),
     check: async (shell, lastRun) => {
       seen.checks.push(shell)
@@ -244,8 +244,8 @@ test("a skill that is missing where a run's checkout starts says how the start p
   assert.match((await tick(stale.deps)).decisions[0]!.outcome, /^started /)
 })
 
-test("a row whose runs take the first task its check lists hands its run that task, one that takes all hands it all as the items its command works on, to be named after; one that prints no list of texts, and any other row, hands neither", async () => {
-  const spawned = async (over: Partial<ScheduledCommand>, stdout: string) => {
+test("an automation whose runs take the first task its check lists hands its run that task, one that takes all hands it all as the items its command works on, to be named after; one that prints no list of texts, and any other automation, hands neither", async () => {
+  const spawned = async (over: Partial<Automation>, stdout: string) => {
     const { deps: d, seen } = deps({ commands: [command('work-queue', { when: 'npx queue', ...over })], check: async () => ({ ok: true, stdout, stderr: '' }) })
     await tick(d)
     assert.equal(seen.spawned.length, 1)
@@ -340,7 +340,7 @@ test('a run is handed what its check printed, and only a run a check started: a 
   ])
 })
 
-test("this computer's publish pick goes on the marker and to the spawned run: a pull request where nobody picked, no level for a row that says how its runs finish; the recorded schedule says what the skills say, with what each skill says it does", async () => {
+test("this computer's publish pick goes on the marker and to the spawned run: a pull request where nobody picked, no level for an automation that says how its runs finish; the recorded schedule says what the skills say, with what each skill says it does", async () => {
   const TICKETS = 'Only updates tickets. It never opens a pull request.'
   const commands = [command('work-queue', { when: 'npx queue', waitsFor: 'when the queue holds a task', description: 'Work one queued task.', finishes: TICKETS }), command('triage quick', { every: every('6h') }), command('plan-tickets', { every: every('6h') })]
   const { deps: d, seen } = deps({ commands, stateOver: { switches: { 'work-queue': ON, 'triage quick': ON, 'plan-tickets': ON }, publishes: { 'work-queue': 'merge', 'triage quick': 'merge' } } })
@@ -570,9 +570,9 @@ test('a marker that could not be written is withdrawn and nothing is spawned', a
 
 test("a skill's unreadable schedule is named in the state and the readable commands still run", async () => {
   const { deps: d, seen } = deps()
-  d.schedule = { commands: d.schedule.commands, unreadable: [{ skill: 'triage', reason: 'row 2: unknown key evry' }] }
+  d.schedule = { commands: d.schedule.commands, unreadable: [{ skill: 'triage', reason: 'automation 2: unknown key evry' }] }
   const record = await tick(d)
-  assert.deepEqual(record.decisions.map(x => [x.command, x.outcome.replace(/ 2026.*$/, '')]), [['triage', 'unreadable schedule: row 2: unknown key evry'], ['work-queue', 'started']])
+  assert.deepEqual(record.decisions.map(x => [x.command, x.outcome.replace(/ 2026.*$/, '')]), [['triage', 'unreadable schedule: automation 2: unknown key evry'], ['work-queue', 'started']])
   assert.equal(seen.spawned.length, 1)
 
   // Nothing readable at all: the unreadable one is still named, not hidden behind "no skill schedules a command".
@@ -590,7 +590,7 @@ test("a skill's unreadable schedule is named in the state and the readable comma
   assert.deepEqual(idle.decisions, alone.decisions)
 })
 
-test("a row on Codex, by this computer's pick or because its skill says so: its run is on Codex with no model named, its skill is asked for in Codex's own folder, Codex is asked whether it can start, and the limit is asked of Codex", async () => {
+test("an automation on Codex, by this computer's pick or because its skill says so: its run is on Codex with no model named, its skill is asked for in Codex's own folder, Codex is asked whether it can start, and the limit is asked of Codex", async () => {
   const both = [CLAUDE, CODEX]
   const commands = [command('update-tickets', { when: 'gh issue list', dirs: both }), command('review', { every: every('1d'), dirs: both, agent: 'codex' }), command('work-queue', { dirs: both })]
   const asked: string[] = []
@@ -623,7 +623,7 @@ test("a row on Codex, by this computer's pick or because its skill says so: its 
   assert.deepEqual(named.seen.markers.map(m => [m.driver, m.model]), [['codex', 'gpt-5.5'], ['codex', 'gpt-5.6-luna']])
 })
 
-test("a skill that is only in Codex's folder runs on Codex where nobody says otherwise; one Codex cannot start on says so like any agent, and a row on Claude Code beside it still starts", async () => {
+test("a skill that is only in Codex's folder runs on Codex where nobody says otherwise; one Codex cannot start on says so like any agent, and an automation on Claude Code beside it still starts", async () => {
   const commands = [command('codex-only', { when: 'x', dir: CODEX }), command('work-queue')]
   const { deps: d, seen } = deps({ commands })
   await tick(d)
@@ -633,7 +633,7 @@ test("a skill that is only in Codex's folder runs on Codex where nobody says oth
   const probed: string[] = []
   const loggedOut = deps({ commands: [...commands, command('review', { when: 'y', dir: CODEX })], ready: async agent => (probed.push(agent), { problems: agent === 'codex' ? ['`codex` is not logged in.'] : [], warnings: [] }) })
   assert.deepEqual((await tick(loggedOut.deps)).decisions.map(x => x.outcome.replace(/^started .*/, 'started')), ['not ready: `codex` is not logged in.', 'started', 'not ready: `codex` is not logged in.'])
-  assert.deepEqual(probed, ['codex', 'claude-code'], 'each agent once, however many of its rows would start')
+  assert.deepEqual(probed, ['codex', 'claude-code'], 'each agent once, however many of its automations would start')
 })
 
 test("the model a run starts on: this computer's pick, else the one its skill names, else the person's own for that agent, with their effort, as their sessions start on; a skill's model is for the agent the skill is made for, and for no other", async () => {
@@ -647,7 +647,7 @@ test("the model a run starts on: this computer's pick, else the one its skill na
     // Made for Claude Code with a Claude model, and switched to Codex here: no model is named to Codex.
     command('audit', { when: 'e', dirs: both, model: 'haiku' }),
   ]
-  // The person's own picks: Sonnet at high on Claude Code, an effort alone on Codex. Their effort is for their model: a row on another model gets none.
+  // The person's own picks: Sonnet at high on Claude Code, an effort alone on Codex. Their effort is for their model: an automation on another model gets none.
   const picked = async (agent: string) => (agent === 'claude-code' ? { model: 'sonnet', effort: 'high' } : { effort: 'medium' })
   const { deps: d, seen } = deps({ commands, picked, stateOver: { switches: Object.fromEntries(commands.map(c => [c.name, ON])), models: { 'plan-tickets': { agent: 'claude-code', model: 'opus' } }, runsOn: { review: 'claude-code', audit: 'codex' } } })
   const record = await tick(d)
@@ -674,10 +674,10 @@ test("the effort a run thinks at: the level picked here for the model it starts 
   const efforts = {
     // The skill's own model, at a level picked here.
     'update-tickets': { agent: 'claude-code' as const, model: 'haiku', effort: 'low' },
-    // Picked for Opus, and the row starts on Haiku now.
+    // Picked for Opus, and the automation starts on Haiku now.
     'plan-tickets': { agent: 'claude-code' as const, model: 'opus', effort: 'max' },
     'work-queue': { agent: 'claude-code' as const, model: 'sonnet', effort: 'low' },
-    // Picked on Claude Code, and the row runs on Codex now.
+    // Picked on Claude Code, and the automation runs on Codex now.
     review: { agent: 'claude-code' as const, model: 'gpt-5.5', effort: 'xhigh' },
   }
   const { deps: d, seen } = deps({ commands, picked, stateOver: { switches: Object.fromEntries(commands.map(c => [c.name, ON])), efforts, runsOn: { review: 'codex' }, models: { review: { agent: 'codex', model: 'gpt-5.5' } } } })
@@ -752,7 +752,7 @@ test('a model picked while a command ran on another agent is not sent to the age
   assert.deepEqual(seen.markers.map(card => [card.driver, card.model]), [['claude-code', 'sonnet'], ['codex', 'gpt-6-luna']])
 })
 
-test("the limit is asked for each row with the model it starts on, and holds back only the rows it says", async () => {
+test("the limit is asked for each automation with the model it starts on, and holds back only the automations it says", async () => {
   const commands = [command('a', { when: 'x', model: 'opus' }), command('b', { when: 'y', model: 'sonnet' }), command('c', { when: 'z', model: 'haiku' })]
   const limit = limiting((args): AutomationRoom => (args.model === 'sonnet' ? { reason: 'Current week (Sonnet) is 99% used' } : {}))
   const { deps: d, seen } = deps({ commands, limit: limit.limit })
@@ -848,7 +848,7 @@ test('a run asked for by hand is held by what holds a tick apart from the switch
   const closed = await startNow({ ...sweptAway.deps, inFlight: async () => [] }, queue)
   assert.deepEqual(closed, { ok: false, outcome: 'not started: its record was closed before the session began' })
   assert.deepEqual([sweptAway.seen.spawned.length, sweptAway.seen.withdrawn.length], [0, 1])
-  // By hand the row's agent and model are the tick's: this computer's picks, else what its skill says.
+  // By hand the automation's agent and model are the tick's: this computer's picks, else what its skill says.
   const onCodex = deps({ stateOver: { switches: {}, runsOn: { review: 'codex' }, models: { review: { agent: 'codex', model: 'gpt-5.5' } } }, atStart: async file => ({ ref: 'origin/main', reached: true, there: file === '.agents/skills/review/SKILL.md' }) })
   assert.equal((await startNow(onCodex.deps, command('review', { every: every('1d'), dirs: [CLAUDE, CODEX] }))).ok, true)
   assert.deepEqual(onCodex.seen.spawned.map(({ prompt, driver, model }) => [prompt, driver, model]), [['/review', 'codex', 'gpt-5.5']])
@@ -891,10 +891,10 @@ test('a command switched off, or removed, while the tick ran its check and its r
   assert.deepEqual((await tick(quiet.deps)).decisions, [{ command: 'work-queue', outcome: 'not due' }])
 })
 
-// A row with each, read from a pretend skill whose check prints the runs to continue and the new runs to start.
+// An automation with each, read from a pretend skill whose check prints the runs to continue and the new runs to start.
 
-/** The pretend skill: one row with each, its check printing what a test gives it. */
-function replyRow(over: Partial<ScheduledCommand> = {}): ScheduledCommand {
+/** The pretend skill: one automation with each, its check printing what a test gives it. */
+function replyRow(over: Partial<Automation> = {}): Automation {
   const md = ['---', 'name: reply', 'disable-model-invocation: true', 'schedule:', '  each: true', '  when: npx pretend replies', '  waits-for: when someone answered on a run\'s pull request', '---', 'Answer them.'].join('\n')
   const read = skillSchedule('reply', md, CLAUDE)
   assert.deepEqual(read.unreadable, [])
@@ -911,7 +911,7 @@ const printing = (...runs: [run: string, text: string][]): Pick<TickDeps, 'check
 
 const records = (...cards: RunCard[]): Pick<TickDeps, 'findRun'> => ({ findRun: async id => cards.find(c => c.id === id) })
 
-test('a row with each continues the run its check names: the command and the words, the row named as who resumed it; nothing is marked or spawned, and the run is the decision\'s', async () => {
+test('an automation with each continues the run its check names: the command and the words, the automation named as who resumed it; nothing is marked or spawned, and the run is the decision\'s', async () => {
   const reply = replyRow()
   const { deps: d, seen } = deps({ commands: [reply], ...printing(['r1', 'Someone asked: why this name?']), ...records(ended('r1')) })
   const record = await tick(d)
@@ -922,13 +922,13 @@ test('a row with each continues the run its check names: the command and the wor
   assert.equal(record.schedule[0]!.each, true)
 })
 
-test("a row of a plugin's skill resumes a run with that plugin, for the run to go on with it where it is switched off: a run of another project, in its own (#2770)", async () => {
+test("an automation of a plugin's skill resumes a run with that plugin, for the run to go on with it where it is switched off: a run of another project, in its own (#2770)", async () => {
   const { deps: d, seen } = deps({ commands: [replyRow({ plugin: 'github-auto-reply' })], ...printing(['r1', 'Someone wrote: wrong place']), ...records(ended('r1')) })
   await tick(d)
   assert.deepEqual(seen.resumed.map(({ id, row, plugin }) => ({ id, row, plugin })), [{ id: 'r1', row: 'reply', plugin: 'github-auto-reply' }])
 })
 
-test('a row with each asks each run\'s own coding agent whether it can start, and the limit for the run\'s own agent and model: a run that cannot go now says why, and the others go', async () => {
+test('an automation with each asks each run\'s own coding agent whether it can start, and the limit for the run\'s own agent and model: a run that cannot go now says why, and the others go', async () => {
   const both = replyRow({ dirs: [CLAUDE, CODEX], cap: 3 })
   const asked: string[] = []
   const { deps: d, seen } = deps({
@@ -948,7 +948,7 @@ test('a row with each asks each run\'s own coding agent whether it can start, an
   assert.deepEqual((await tick(codexDown.deps)).decisions.map(x => x.outcome), ['run on-codex not resumed: not ready: codex is not logged in.', 'resumed on-opus'])
 })
 
-test('a row with each leaves alone a run of another computer, one still running or whose process holds its lock, one it has no record of, one agent-runner did not start, and one on an agent its skill is not there for', async () => {
+test('an automation with each leaves alone a run of another computer, one still running or whose process holds its lock, one it has no record of, one agent-runner did not start, and one on an agent its skill is not there for', async () => {
   const { deps: d, seen } = deps({
     commands: [replyRow({ cap: 3 })],
     ...printing(['elsewhere', 'x'], ['going', 'x'], ['locked', 'x'], ['unknown', 'x'], ['by-hand', 'x'], ['on-codex', 'x'], ['fine', 'x']),
@@ -971,7 +971,7 @@ test('a row with each leaves alone a run of another computer, one still running 
   assert.deepEqual(seen.resumed.map(r => r.id), ['fine'])
 })
 
-test("a row with each is held by its cap: the runs it resumed that are still running, those it resumed in this tick with them; a run of another row does not count", async () => {
+test("an automation with each is held by its cap: the runs it resumed that are still running, those it resumed in this tick with them; a run of another automation does not count", async () => {
   const resumedEarlier: RunCard = { ...ended('earlier'), status: 'running', caller: { runner: { host: 'this-box', resumed: { by: 'reply', at: '2026-09-16T13:00:00.000Z' } } } }
   const inFlight: TickDeps['inFlight'] = async command => (command === 'reply' ? [resumedEarlier] : [])
   const full = deps({ commands: [replyRow()], ...printing(['r1', 'x']), ...records(ended('r1')), inFlight })
@@ -982,14 +982,14 @@ test("a row with each is held by its cap: the runs it resumed that are still run
   assert.deepEqual((await tick(two.deps)).decisions.map(x => x.outcome), ['resumed r1', 'resumed r2', 'run r3 not resumed: cap reached (2 in flight: r1, r2)'])
 })
 
-test("a row with each and a cap of 4 (GitHub replies') continues one thread's run while another thread's run of the row works for an hour: one busy thread holds up no other (vikejs/vike#3820, held by #3816)", async () => {
+test("an automation with each and a cap of 4 (GitHub replies') continues one thread's run while another thread's run of the automation works for an hour: one busy thread holds up no other (vikejs/vike#3820, held by #3816)", async () => {
   const busy: RunCard = { ...ended('r3816'), status: 'running', caller: { runner: { host: 'this-box', resumed: { by: 'reply', at: '2026-09-16T13:00:00.000Z' } } } }
   const { deps: d, seen } = deps({ commands: [replyRow({ cap: 4 })], ...printing(['r3820', 'Rom commented on a line.']), ...records(ended('r3820')), inFlight: async command => (command === 'reply' ? [busy] : []) })
   assert.deepEqual((await tick(d)).decisions.map(x => x.outcome), ['resumed r3820'])
   assert.deepEqual(seen.resumed.map(r => r.id), ['r3820'])
 })
 
-test('a row with each: a run named twice is resumed once with both its words; a check that prints no such list says why; one that prints nothing is not due', async () => {
+test('an automation with each: a run named twice is resumed once with both its words; a check that prints no such list says why; one that prints nothing is not due', async () => {
   const twice = deps({ commands: [replyRow()], check: async () => ({ ok: true, stdout: '[{"run":"r1","text":"first"},{"run":"r1","text":"second"}]', stderr: '' }), ...records(ended('r1')) })
   await tick(twice.deps)
   assert.deepEqual(twice.seen.resumed.map(r => r.text), [`/reply\n\n${RESUMED_OPENING}\nfirst\n\nsecond`])
@@ -1002,7 +1002,7 @@ test('a row with each: a run named twice is resumed once with both its words; a 
   assert.deepEqual((await tick(quiet.deps)).decisions.map(x => x.outcome), ['not due'])
 })
 
-test('a row with each is switched like any row: off, its check is not run; switched off while the tick ran, nothing is resumed; a stop starts nothing', async () => {
+test('an automation with each is switched like any automation: off, its check is not run; switched off while the tick ran, nothing is resumed; a stop starts nothing', async () => {
   const off = deps({ commands: [replyRow()], stateOver: { switches: {} }, ...printing(['r1', 'x']), ...records(ended('r1')) })
   assert.deepEqual((await tick(off.deps)).decisions.map(x => x.outcome), ['switched off on this computer'])
   assert.deepEqual(off.seen.checks, [])
@@ -1014,7 +1014,7 @@ test('a row with each is switched like any row: off, its check is not run; switc
   assert.deepEqual([...flipped.seen.resumed, ...stopped.seen.resumed], [])
 })
 
-test('a row with each, asked by hand: whatever its switch and the limit; the answer is the first run it resumed, or every reason none went', async () => {
+test('an automation with each, asked by hand: whatever its switch and the limit; the answer is the first run it resumed, or every reason none went', async () => {
   const over = { commands: [replyRow()], stateOver: { switches: {} }, ...limiting(() => PAST), stillOn: async () => false }
   const asked = deps({ ...over, ...printing(['gone', 'x'], ['r1', 'y']), ...records(ended('r1')) })
   assert.deepEqual(await startNow(asked.deps, replyRow()), { ok: true, run: { id: 'r1', at: NOW.toISOString() }, resumed: true })
@@ -1022,7 +1022,7 @@ test('a row with each, asked by hand: whatever its switch and the limit; the ans
   assert.deepEqual(await startNow(none.deps, replyRow()), { ok: false, outcome: 'run gone not resumed: the session was not found; run going not resumed: the session is still running' })
 })
 
-test('a row with each runs its real check through the shell: the run id it prints is the run resumed', async () => {
+test('an automation with each runs its real check through the shell: the run id it prints is the run resumed', async () => {
   const reply = replyRow({ when: `printf '[{"run":"%s","text":"since %s"}]' r1 "$LAST_RUN"` })
   const { deps: d, seen } = deps({ commands: [reply], check: (shell, lastRun) => runCheck(process.cwd(), shell, 10_000, lastRun), ...records(ended('r1')) })
   await tick(d)
@@ -1032,7 +1032,7 @@ test('a row with each runs its real check through the shell: the run id it print
 /** What the pretend check prints: each new run with what it is for, and its branch when one is given. */
 const asking = (...starts: [what: string, text: string, branch?: string][]): Pick<TickDeps, 'check'> => ({ check: async () => ({ ok: true, stdout: JSON.stringify(starts.map(([what, text, branch]) => ({ for: what, text, ...(branch !== undefined ? { branch } : {}) }))), stderr: '' }) })
 
-test('a row with each starts a run for each new thing its check names: on the row\'s agent and model, handed the item\'s words, on the branch it names, its marker naming what it is for', async () => {
+test('an automation with each starts a run for each new thing its check names: on the automation\'s agent and model, handed the item\'s words, on the branch it names, its marker naming what it is for', async () => {
   const { deps: d, seen } = deps({ commands: [replyRow({ cap: 3 })], stateOver: { publishes: { reply: 'pr' } }, ...asking(['https://x/issues/5', '@rom: /agent add a README'], ['https://x/pull/6', '@rom: /agent fix it', 'dark-mode']) })
   const record = await tick(d)
   assert.deepEqual(record.decisions.map(x => [x.outcome, x.run]), [
@@ -1065,7 +1065,7 @@ test('a new run a check names an account at the git host for works as it: the pe
   )
 })
 
-test("a run a row starts or resumes is the row's, for whose words called for it when the check says: the run's log names them", async () => {
+test("a run an automation starts or resumes is the automation's, for whose words called for it when the check says: the run's log names them", async () => {
   const check = async () => ({ ok: true, stdout: JSON.stringify([{ for: 'https://x/issues/5', text: '@brillout: /agent go', by: 'brillout' }, { for: 'https://x/issues/6', text: 'a red check' }, { run: 'r1', text: '@rom: why?', by: 'rom' }]), stderr: '' })
   const { deps: d, seen } = deps({ commands: [replyRow({ cap: 3 })], check, ...records(ended('r1')) })
   await tick(d)
@@ -1176,7 +1176,7 @@ test("a run the scheduler starts on its own, nobody asking, is marked as its com
   assert.deepEqual(called.seen.spawned.map(run => [run.for, run.scheduled]), [['https://x/issues/5', undefined], ['https://x/issues/6', 'reply']])
 })
 
-test('a row with each resumes first, then starts: its cap counts the runs it resumed in this tick, and a run the row\'s agent cannot run says so', async () => {
+test('an automation with each resumes first, then starts: its cap counts the runs it resumed in this tick, and a run the automation\'s agent cannot run says so', async () => {
   const one = deps({ commands: [replyRow()], check: async () => ({ ok: true, stdout: JSON.stringify([{ for: 'https://x/issues/5', text: 'a' }, { run: 'r1', text: 'b' }]), stderr: '' }), ...records(ended('r1')) })
   assert.deepEqual((await tick(one.deps)).decisions.map(x => x.outcome), ['resumed r1', 'no run for https://x/issues/5: cap reached (1 in flight: r1)'])
   assert.deepEqual([one.seen.markers, one.seen.withdrawn, one.seen.spawned], [[], [], []], 'no marker written for a run the cap holds back')
@@ -1185,7 +1185,7 @@ test('a row with each resumes first, then starts: its cap counts the runs it res
   assert.deepEqual((await tick(onCodex.deps)).decisions.map(x => x.outcome), ['no run for https://x/issues/5: not a command of Codex: its skill is only under .claude/skills, not .agents/skills'])
 })
 
-test('a row with each starts one run for a thing: a marker for it that landed first keeps it, and the later one is withdrawn', async () => {
+test('an automation with each starts one run for a thing: a marker for it that landed first keeps it, and the later one is withdrawn', async () => {
   const theirs: RunCard = { id: '2026-09-16T14-00-59-000Z', startedAt: NOW.toISOString(), status: 'running', intent: '/reply', caller: { runner: { host: 'other-box', for: 'https://x/issues/5' } } }
   const lost = deps({ commands: [replyRow({ cap: 3 })], inFlightCards: [theirs], ...asking(['https://x/issues/5', 'a'], ['https://x/issues/6', 'b']) })
   assert.deepEqual((await tick(lost.deps)).decisions.map(x => x.outcome), ['no run for https://x/issues/5: session 2026-09-16T14-00-59-000Z is already working on https://x/issues/5', 'started 2026-09-16T14-01-00-001Z'])
@@ -1193,7 +1193,7 @@ test('a row with each starts one run for a thing: a marker for it that landed fi
   assert.deepEqual(lost.seen.spawned.map(r => r.for), ['https://x/issues/6'])
 })
 
-test('a row with each starts one run for a thing as each account: a marker of another account for it keeps nothing from it (#2671)', async () => {
+test('an automation with each starts one run for a thing as each account: a marker of another account for it keeps nothing from it (#2671)', async () => {
   const theirs: RunCard = { id: '2026-09-16T14-00-59-000Z', startedAt: NOW.toISOString(), status: 'running', intent: '/reply', caller: { runner: { host: 'other-box', for: 'https://x/issues/5', gitAccount: 'dani-agent' } } }
   const check = (gitAccount: string) => async () => ({ ok: true, stdout: JSON.stringify([{ for: 'https://x/issues/5', text: 'a', gitAccount }]), stderr: '' })
   const other = deps({ commands: [replyRow({ cap: 3 })], inFlightCards: [theirs], check: check('brillout-agent') })
@@ -1213,7 +1213,7 @@ test('a check is told when its command was switched on on this computer, as $SWI
   assert.equal((await runCheck(process.cwd(), 'printf "%s" "$SWITCHED_ON"', 10_000, 'x', '2026-09-16T12:00:00Z')).stdout, '2026-09-16T12:00:00Z')
 })
 
-test('between ticks, only the rows that may be checked more often and are due again are decided, with no sweep; a scheduler off decides none', async () => {
+test('between ticks, only the automations that may be checked more often and are due again are decided, with no sweep; a scheduler off decides none', async () => {
   const often = replyRow({ checkEvery: { ms: 15_000, text: '15s' } })
   const minutely = { ...replyRow(), name: 'other' }
   const asked: string[] = []
@@ -1221,7 +1221,7 @@ test('between ticks, only the rows that may be checked more often and are due ag
   let swept = 0
   const looked = await glance({ ...d, sweep: async () => void swept++ }, command => (asked.push(command.name), true))
   assert.deepEqual(looked, [{ command: 'reply', outcome: 'resumed r1', run: 'r1' }])
-  assert.deepEqual(asked, ['reply'], 'a row that says nothing waits for the tick')
+  assert.deepEqual(asked, ['reply'], 'an automation that says nothing waits for the tick')
   assert.equal(swept, 0, 'the tick sweeps')
   assert.deepEqual(seen.resumed.map(r => r.id), ['r1'])
   assert.deepEqual(await glance(d, () => false), [], 'not due again yet')

@@ -14,7 +14,7 @@ export interface PluginSkill {
   plugin: string
   /** The plugin's name as a person reads it (`GitHub replies`). */
   label: string
-  /** The folders of the commands it names, which every row's check runs by name, as a run's agent does: on the check's PATH. */
+  /** The folders of the commands it names, which every automation's check runs by name, as a run's agent does: on the check's PATH. */
   commands?: string[]
 }
 

@@ -3,7 +3,7 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { projectId } from '@openagt/plugins'
-import { SCHEDULED_COMMANDS } from './commands-setting.js'
+import { AUTOMATIONS } from './automations-setting.js'
 import { memorySettings } from '@openagt/plugins/testing'
 import { cleanup, SWITCHES_AND_PACES } from './cleanup.js'
 import { NO_SETTINGS, readPicks, savePicks } from './picks.js'
@@ -23,15 +23,15 @@ test("a project's switches and paces are this computer's settings, by the projec
     const pace = { every: '1d', at: '10:00', since: ON }
     const state = await updateState(repo, settings, s => withPick(withPick(withPick(s, 'switches', 'work-queue', ON), 'switchedBy', 'work-queue', { login: 'rom' }), 'paces', 'triage quick', pace))
     assert.deepEqual([state.switches, state.switchedBy, state.paces], [{ 'work-queue': ON }, { 'work-queue': { login: 'rom' } }, { 'triage quick': pace }])
-    assert.deepEqual(await settings.get(SCHEDULED_COMMANDS), { [projectId(repo)]: { 'triage quick': { pace }, 'work-queue': { on: ON, by: { login: 'rom' } } } })
+    assert.deepEqual(await settings.get(AUTOMATIONS), { [projectId(repo)]: { 'triage quick': { pace }, 'work-queue': { on: ON, by: { login: 'rom' } } } })
     const file = JSON.parse(await readFile(statePath(repo), 'utf8')) as Record<string, unknown>
     assert.equal('switches' in file || 'switchedBy' in file || 'paces' in file, false, 'the file holds none of them')
     assert.deepEqual([(await readState(repo, settings)).switches, (await readState(repo, settings)).switchedBy, (await readState(repo, settings)).paces], [{ 'work-queue': ON }, { 'work-queue': { login: 'rom' } }, { 'triage quick': pace }])
 
     // Another project's stay as they are; taken back to none, the project's entry goes.
-    await settings.set(SCHEDULED_COMMANDS, { ...(await settings.get(SCHEDULED_COMMANDS)), other: { tidy: { on: ON } } })
+    await settings.set(AUTOMATIONS, { ...(await settings.get(AUTOMATIONS)), other: { tidy: { on: ON } } })
     await updateState(repo, settings, s => withPick(withPick(withPick(s, 'switches', 'work-queue', undefined), 'switchedBy', 'work-queue', undefined), 'paces', 'triage quick', undefined))
-    assert.deepEqual(await settings.get(SCHEDULED_COMMANDS), { other: { tidy: { on: ON } } })
+    assert.deepEqual(await settings.get(AUTOMATIONS), { other: { tidy: { on: ON } } })
   } finally {
     await removeRepo(repo)
   }
@@ -72,7 +72,7 @@ test("the clean-up takes the project's switches and paces away with its files, a
     const outcome = await cleanup(repo, settings)
     assert.equal(outcome.ok, true)
     assert.ok(outcome.ok && outcome.removed.includes(SWITCHES_AND_PACES))
-    assert.deepEqual(await settings.get(SCHEDULED_COMMANDS), {})
+    assert.deepEqual(await settings.get(AUTOMATIONS), {})
     // A project with none has nothing of them to say.
     const again = await cleanup(repo, settings)
     assert.ok(again.ok && !again.removed.includes(SWITCHES_AND_PACES))
