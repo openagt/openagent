@@ -13,7 +13,7 @@ import { memorySettings } from '@openagt/plugins/testing'
 import { memoryStore } from '@openagt/local-data/testing'
 import { accountsPath, addAccount } from '../accounts/accounts.js'
 import { anyPick, installedSkillsWords, profileNamed, runProfile, sessionPicksNamed } from './profile.js'
-import { accountsOn, profileLoginFor } from './runner.js'
+import { accountsOn, missingAccounts, profileLoginFor } from './runner.js'
 import { gitHostEnv } from './git-host.js'
 import { testLogins } from './run-test-support.js'
 import { git, removeRepo, testRepo } from './test-repo.js'
@@ -72,7 +72,7 @@ test('the profile named is read through the store; one this computer does not ha
   assert.deepEqual(await runProfile('reviewer', settingsIn(unreadable), log), { id: 'default', name: 'Default', options: {} })
 })
 
-test('a profile\'s Claude and Codex accounts apply where this computer has them: the ones here, in the profile\'s order; none here, or none named, is every account of the computer\'s', async () => {
+test("a profile's Claude and Codex accounts are the ones its runs take; none ticked is every account of the computer's; with none of the ticked ones here, a run does not start, and why names them", async () => {
   const dir = await mkdtemp(join(tmpdir(), 'oa-agent-accounts-'))
   const env = { XDG_CONFIG_HOME: dir }
   try {
@@ -81,12 +81,16 @@ test('a profile\'s Claude and Codex accounts apply where this computer has them:
     addAccount('Rom', 'z', accountsPath('codex', env))
     const claude = { accounts: testLogins('claude') }
     const codex = { accounts: testLogins('codex') }
-    assert.equal(accountsOn({ options: {} }, claude, env), undefined)
-    const both = { options: { 'agent-driver': { claude: ['Rom', 'Dani', 'Nobody'], codex: ['Dani'] } } }
-    assert.deepEqual(accountsOn(both, claude, env), ['Rom', 'Dani'])
-    assert.equal(accountsOn(both, codex, env), undefined, "a Codex account not here: all of the computer's Codex accounts")
-    assert.deepEqual(accountsOn({ options: { 'agent-driver': { codex: ['Rom'] } } }, codex, env), ['Rom'])
-    assert.equal(accountsOn(both, {}, env), undefined, 'an agent with no list of accounts takes none')
+    assert.equal(accountsOn({ options: {} }, claude), undefined)
+    assert.equal(missingAccounts({ name: 'Default', options: {} }, claude, undefined, env), undefined)
+    const both = { name: 'Reviewer', options: { 'agent-driver': { claude: ['Rom', 'Dani', 'Nobody'], codex: ['Dani'] } } }
+    assert.deepEqual(accountsOn(both, claude), ['Rom', 'Dani', 'Nobody'])
+    assert.equal(missingAccounts(both, claude, undefined, env), undefined, 'one of them is enough')
+    assert.deepEqual(accountsOn(both, codex), ['Dani'])
+    assert.equal(missingAccounts(both, codex, undefined, env), 'This computer has none of the codex accounts ticked in the agent profile Reviewer: Dani. Tick one it has in Settings › Agent profiles.')
+    assert.equal(accountsOn({ options: { 'agent-driver': { codex: [] } } }, codex), undefined)
+    assert.equal(accountsOn(both, {}), undefined, 'an agent with no list of accounts takes none')
+    assert.equal(missingAccounts(both, {}, undefined, env), undefined)
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

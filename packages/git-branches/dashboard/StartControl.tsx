@@ -1,7 +1,7 @@
 import { useMemo, useState, type ComponentProps } from 'react'
 import type { SessionRepo } from '@openagt/sessions/folder'
 import { Check, ChevronDown, GitBranch, Search } from 'lucide-react'
-import {
+import { CodeWords,
   Combobox,
   DropdownMenu,
   DropdownMenuContent,
@@ -83,7 +83,7 @@ const unlessUnreached =
   }
 
 /** Why a pick was not saved, under the row whose button still says the one before it. */
-const notSaved = (error: string | null) => (error === null ? {} : { note: <span role="alert" className="text-danger">{error}</span> })
+const notSaved = (error: string | null) => (error === null ? {} : { note: <span role="alert" className="text-danger"><CodeWords text={error} /></span> })
 
 /** The value a project's start pick has in its menu: `main`, `local`, or `published:<branch>`. */
 function pickValue(pick: StartFrom | undefined): string {

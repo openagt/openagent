@@ -322,7 +322,7 @@ export { SavedMark, SavedSwitch, useSaved, type SaveOutcome } from '../component
 export { Avatar } from '../components/PersonMenu.js'
 export { GitHubMark } from '../components/GitHubMark.js'
 export { usePerson, personChanged } from '../lib/use-person.js'
-export { CommandLine, FixAction, Linked, PackageLogo, type FixVariant } from '../components/Logins.js'
+export { CodeWords, CommandLine, FixAction, Linked, PackageLogo, type FixVariant } from '../components/Logins.js'
 // A web address in a sentence, as GitHub links one: the punctuation that ends the sentence stays out of it.
 export { addressIn, splitAtAddresses } from '../lib/web-address.js'
 // A commit by its short hash, then its place under its branch: "e3ef5ac (main~3)", each linked to its page.

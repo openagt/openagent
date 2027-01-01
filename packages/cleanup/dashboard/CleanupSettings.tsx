@@ -1,6 +1,6 @@
 import { Loader2 } from 'lucide-react'
 import { useId, useState, type ReactNode } from 'react'
-import { Button, Checkbox, Code, Input, SavedMark, SettingsRow, SettingsRowShapes, SettingsSection, Slot, cn, formatBytes, formatDateTime, formatRelative, useModuleHost, usePolled, useSaved } from '@openagt/ui/module'
+import { CodeWords, Button, Checkbox, Code, Input, SavedMark, SettingsRow, SettingsRowShapes, SettingsSection, Slot, cn, formatBytes, formatDateTime, formatRelative, useModuleHost, usePolled, useSaved } from '@openagt/ui/module'
 import { DAYS_MOST, MONTHS_MOST, withLinked } from '../src/settings.js'
 import { server, type CleanUp, type CleanupRead, type Disk, type Periods, type Pressed } from './calls.js'
 
@@ -54,6 +54,7 @@ function Entry({ read, reload, onStarted }: { read: CleanupRead; reload: () => P
   }
   const periods: Periods = { ...read, ...pressed }
   const locked = read.refused !== undefined
+  const said = error ?? read.refused
   return (
     <div className="flex flex-col gap-6">
       {read.disks.map(disk => (
@@ -78,9 +79,9 @@ function Entry({ read, reload, onStarted }: { read: CleanupRead; reload: () => P
           </Button>
         }
       />
-      {(error ?? read.refused) !== undefined && (
+      {said !== undefined && (
         <p role={error !== undefined ? 'alert' : 'note'} className={error !== undefined ? 'text-xs text-danger' : 'text-xs text-muted-foreground'}>
-          {error ?? read.refused}
+          <CodeWords text={said} />
         </p>
       )}
     </div>
@@ -170,7 +171,7 @@ function Kind({ label, description, on, period, locked, onTick, onPeriod }: { la
       </div>
       {error !== undefined && (
         <p role="alert" className="mt-1 pl-6 text-xs text-danger">
-          {error}
+          <CodeWords text={error} />
         </p>
       )}
     </div>
@@ -270,7 +271,7 @@ function Last({ cleanUp: { at, error } }: { cleanUp: CleanUp }) {
       <time dateTime={at} title={formatDateTime(at)}>
         {formatRelative(at)}
       </time>
-      {error !== undefined && <span role="alert" className="mt-0.5 block wrap-anywhere text-danger">{error}</span>}
+      {error !== undefined && <span role="alert" className="mt-0.5 block wrap-anywhere text-danger"><CodeWords text={error} /></span>}
     </>
   )
 }

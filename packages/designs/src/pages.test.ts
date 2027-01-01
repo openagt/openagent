@@ -121,12 +121,12 @@ test('from the Pages menu: a page added, renamed, copied, moved, deleted and put
     assert.deepEqual(pagesOf(await now()), ['page-2: Flow', 'page-1: Page 1', 'page-3: Page 1 copy'])
     assert.deepEqual(boardsOf(await now()), ['a.html on page-1', 'b.html on page-1', 'a-copy.html on page-3', 'b-copy.html on page-3'])
 
-    // As a file, a design of several pages is the boards of the page asked for.
+    // As HTML, a design of several pages is every page's boards; as a picture, the boards of the page asked for.
     const zip = await exported(host, { folder, as: 'html', page: 'page-3' })
     assert.ok(zip.ok)
     const names = Buffer.from(zip.data, 'base64').toString('latin1')
-    assert.ok(names.includes('a-copy.html') && !names.includes('b.html'))
-    assert.deepEqual(await exported(host, { folder, as: 'html', page: 'page-2' }), { ok: false, error: 'Could not make the file: this page has no board yet.' })
+    assert.ok(names.includes('a-copy.html') && names.includes('b.html'))
+    assert.deepEqual(await exported(host, { folder, as: 'png', page: 'page-2' }), { ok: false, error: 'Could not make the file: this page has no board yet.' })
 
     // A note beside the boards keeps the page it was put on.
     const note = await comment(host, { folder, kind: 'note', text: 'Later', at: [10, 10], on: 'page-3' })

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { AppWindow, Bug, Camera, Check, ChevronDown, CircleDot, ExternalLink, Image as ImageIcon, Monitor, Play, Send, SquareDashed, Video, X, type LucideIcon } from 'lucide-react'
-import { Linked, ACCOUNTS_SETTINGS, Button, ButtonLink, cn, Dialog, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, ImageViewer, Input, inPlace, OptionLabel, Textarea, useModuleHost } from '@openagt/ui/module'
+import { CodeWords, ACCOUNTS_SETTINGS, Button, ButtonLink, cn, Dialog, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, ImageViewer, Input, inPlace, OptionLabel, Textarea, useModuleHost } from '@openagt/ui/module'
 import { reporterLine, TEXT_MAX, TITLE_MAX } from '../src/body.js'
 import { GH_UPDATE_URL, REPOSITORY, type CannotAttach } from '../src/repository.js'
 import type { Account } from '../src/server.js'
@@ -217,13 +217,13 @@ export function ReportBugPanel({
             </div>
             {problem !== undefined && (
               <p role="alert" className="text-xs text-danger">
-                {problem}
+                <CodeWords text={problem} />
               </p>
             )}
             {failure !== undefined && (
               <p role="alert" className="text-xs text-danger [overflow-wrap:anywhere]">
                 {!failure.unsure && 'Posting failed. '}
-                <Linked text={failure.cannot !== undefined && failure.cannot === cannot ? WAY_OUT[failure.cannot] : failure.error} />
+                <CodeWords text={failure.cannot !== undefined && failure.cannot === cannot ? WAY_OUT[failure.cannot] : failure.error} />
                 {failure.cannot === 'gh-too-old' && (
                   <>
                     {' '}

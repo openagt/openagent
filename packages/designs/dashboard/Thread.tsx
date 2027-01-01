@@ -1,6 +1,6 @@
 import { useState, type CSSProperties } from 'react'
 import { ArrowUp, Check, Ellipsis, Loader2, Sparkles, X } from 'lucide-react'
-import { Button, ConfirmDialog, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Textarea, Tooltip, TooltipContent, TooltipTrigger, buttonVariants, cn, formatRelative, useAction } from '@openagt/ui/module'
+import { CodeWords, Button, ConfirmDialog, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Textarea, Tooltip, TooltipContent, TooltipTrigger, buttonVariants, cn, formatRelative, useAction } from '@openagt/ui/module'
 import { asksOf, owed, type Asked, type Reply, type SeenComment } from '../src/thread.js'
 import { AnswerActions, type AnswerPresses } from './AnswerActions.js'
 import { AGENT_CHIP, CHIP, sendsOnEnter, useGrowing, useUnsent, WriterMark } from './CommentBox.js'
@@ -184,7 +184,7 @@ export function Thread({
         )}
         {changing.error && (
           <p role="alert" className="text-xs text-danger">
-            {changing.error}
+            <CodeWords text={changing.error} />
           </p>
         )}
         {comment.replies.length > 0 && (
@@ -247,7 +247,7 @@ export function Thread({
           </div>
           {error && (
             <p role="alert" className="mt-1 text-xs text-danger">
-              {error}
+              <CodeWords text={error} />
             </p>
           )}
         </div>

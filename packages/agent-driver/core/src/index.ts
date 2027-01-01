@@ -21,7 +21,7 @@ export { toolQuestion, toolQuestions } from './question.js'
 export { isPidAlive } from './child-registry.js'
 // What an agent's program says it loaded, and the skills' text kept for the page.
 export { conversationLines, loadedEvents, withInstructions, type Loaded, type LoadedServer } from './loaded.js'
-export { readSkillFile } from './skill-files.js'
+export { readSkillFile, skillFilesDir } from './skill-files.js'
 // The inbox: what reaches an agent while it works.
 export { appendInbox, takeInbox, promptOf, promptLines, steeredMessage, finishTurn, attachments, attachmentsOf } from './inbox.js'
 // The log of a session: its card and its diary, how they read and are written.

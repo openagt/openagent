@@ -591,6 +591,13 @@ describe('the control under the message box', () => {
     expect(say).toHaveBeenLastCalledWith({ words: 'Coding agent: Claude Code · Model: Opus 5.5 · Effort: High · Account: Suleiman', short: entries('Opus 5.5 High', 'Suleiman') })
   })
 
+  test('where this computer has none of the accounts the agent profile ticks, the row names them, and offers none to start on (#3453)', async () => {
+    const { host } = hostFor()
+    renderWithHost(<Box box="profile" start={{ 'agent-driver': { claude: ['Kit', 'Lou'] } }} />, host)
+    expect(await screen.findByText('Not on this computer: Kit, Lou')).toBeTruthy()
+    expect(screen.queryByRole('radiogroup', { name: 'Account' })).toBeNull()
+  })
+
   test('in a profile\'s editor its accounts too: "Every account" is ticked while none is picked, ticking one leaves it, ticking it again drops the picks; the Account row holds the ones ticked', async () => {
     const { host } = hostFor()
     const seen = vi.fn()

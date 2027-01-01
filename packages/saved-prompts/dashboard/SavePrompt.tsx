@@ -1,5 +1,5 @@
 import { useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
-import { Button, Dialog, Input, Textarea, pressed, useLoaded, useModuleHost } from '@openagt/ui/module'
+import { CodeWords, Button, Dialog, Input, Textarea, pressed, useLoaded, useModuleHost } from '@openagt/ui/module'
 import type { UiPromptSaveProps } from '@openagt/sessions/parts'
 import { LIMITS, type Whose } from '../src/saved.js'
 import { hasProject, save } from './calls.js'
@@ -107,7 +107,7 @@ export function SavePrompt({ projectId, text, onDone }: UiPromptSaveProps) {
         )}
         {error && (
           <p role="alert" className="text-xs text-danger">
-            {error}
+            <CodeWords text={error} />
           </p>
         )}
         <div className="mt-1 flex items-center justify-end gap-2">

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { Check, ChevronDown, MessageCircle, X } from 'lucide-react'
-import {
+import { CodeWords,
   Button,
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -202,7 +202,7 @@ export function CommentsList({
       )}
       {resolving.error && (
         <p role="alert" className="shrink-0 px-3 py-2 text-xs text-danger">
-          {resolving.error}
+          <CodeWords text={resolving.error} />
         </p>
       )}
     </section>

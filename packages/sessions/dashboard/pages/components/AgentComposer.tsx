@@ -1,4 +1,4 @@
-import { Linked, Button, cn, overlayOpen, pressed, Tooltip, TooltipContent, TooltipTrigger, useAction, useIsMobile } from '@openagt/ui/module'
+import { CodeWords, Button, cn, overlayOpen, pressed, Tooltip, TooltipContent, TooltipTrigger, useAction, useIsMobile } from '@openagt/ui/module'
 import { DaemonDown, keepDraft, keepDraftAttachments, keepSending, keptDraft, keptDraftAttachments, SESSIONS_ID, shortcut, untilReached } from '@openagt/ui/module/sessions'
 import { AutoMenu, autoSaid, IN_FOLDER, useAutoLevels, useStop, type ControlBox } from '@openagt/sessions/parts'
 import { useContext, useEffect, useRef, useState, type MutableRefObject, type ReactNode } from 'react'
@@ -369,7 +369,7 @@ export function AgentComposer({
         idleControl={idleControl}
         notes={
           <>
-            {surfacedError && <p role="alert" className="rounded-md bg-background px-2 py-0.5 text-xs text-danger"><Linked text={surfacedError} /></p>}
+            {surfacedError && <p role="alert" className="rounded-md bg-background px-2 py-0.5 text-xs text-danger"><CodeWords text={surfacedError} /></p>}
             {notSent && <p role="status" className="rounded-md bg-background px-2 py-0.5 text-xs text-muted-foreground">{NOT_SENT[notSent]}</p>}
           </>
         }

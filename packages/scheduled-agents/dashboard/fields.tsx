@@ -1,10 +1,9 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Plus } from 'lucide-react'
-import { Linked, Button, Input, Label, RadioGroup, RadioGroupItem, RadioGroupOption, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Textarea, cn, useModuleHost, type UiProject } from '@openagt/ui/module'
+import { CodeWords, Linked, Button, Input, Label, RadioGroup, RadioGroupItem, RadioGroupOption, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Textarea, cn, useModuleHost, type UiProject } from '@openagt/ui/module'
 import { effortLabel } from '@openagt/sessions/parts'
 import { AGENTS, AGENT_LABELS, AGENT_SKILLS_DIR, DEFAULT_AGENT, MAX_AGENTS, MAX_COUNT, PACE_UNITS, takesTimeOfDay, type AgentName, type PaceUnit, type PublishPick } from '../src/browser.js'
 import { triedLine, writtenLine, type TriedLine } from './automation-form.js'
-import { CodeWords } from './CodeWords.js'
 import { EACH_AT_ONCE, PRINTS_SOMETHING, PUBLISH_DETAILS, PUBLISH_LABELS, PUBLISH_PICKS, UNIT_WORDS, modelEfforts, modelLabel, runScheduler, sentence, stopped, type AgentModels, type AgentsDraft, type PaceDraft, type SchedulerCommand } from './schedulers.js'
 
 // The fields of the Automations page, shared by the Edit panel of a row and the "New automation"
@@ -196,7 +195,7 @@ export function LineFields({ project, said, agent, onChange }: { project: UiProj
       </div>
       {tried !== undefined && tried !== 'trying' && (
         <div role="status" aria-label="What the command printed" className="rounded-md bg-muted px-3 py-2 text-sm">
-          <p className={cn(tried.tone === 'start' && 'text-success', tried.tone === 'failed' && 'text-danger')}>{tried.verdict}</p>
+          <p className={cn(tried.tone === 'start' && 'text-success', tried.tone === 'failed' && 'text-danger')}><CodeWords text={tried.verdict} /></p>
           {tried.printed !== '' && <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-words font-mono text-xs"><Linked text={tried.printed} /></pre>}
           {tried.lastRun !== undefined && <p className="mt-2 text-xs text-muted-foreground">Tried as if the automation last started a day ago: $LAST_RUN was {tried.lastRun}.</p>}
         </div>

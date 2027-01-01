@@ -953,6 +953,19 @@ test('a row with each asks each run\'s own coding agent whether it can start, an
   assert.deepEqual((await tick(codexDown.deps)).decisions.map(x => x.outcome), ['run on-codex not resumed: not ready: codex is not logged in.', 'resumed on-opus'])
 })
 
+test('whether a run can start is asked for the agent profile it is on: one whose ticked accounts are not on this computer is not resumed, and a run on another profile is', async () => {
+  const onReviewer = { caller: { runner: { host: 'this-box', profile: 'reviewer' } } }
+  const asked: (string | undefined)[] = []
+  const { deps: d } = deps({
+    commands: [replyRow({ cap: 4 })],
+    ...printing(['r1', 'a'], ['r2', 'b'], ['r3', 'c']),
+    ...records(ended('r1', onReviewer), ended('r2', onReviewer), ended('r3')),
+    ready: async (_agent, { profile }) => (asked.push(profile), { problems: profile === 'reviewer' ? ['none of its accounts is here.'] : [], warnings: [] }),
+  })
+  assert.deepEqual((await tick(d)).decisions.map(x => x.outcome), ['run r1 not resumed: not ready: none of its accounts is here.', 'run r2 not resumed: not ready: none of its accounts is here.', 'resumed r3'])
+  assert.deepEqual(asked, ['reviewer', undefined], 'once per tick for each profile')
+})
+
 test('a row with each leaves alone a run of another machine, one still running or whose process holds its lock, one it has no record of, one agent-runner did not start, and one on an agent its skill is not there for', async () => {
   const { deps: d, seen } = deps({
     commands: [replyRow({ cap: 3 })],

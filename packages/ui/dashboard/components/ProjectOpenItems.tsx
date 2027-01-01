@@ -1,6 +1,7 @@
 import { Code, FolderOpen } from 'lucide-react'
 import { sendOpenInApp } from '../rpc/projects.js'
 import { useAction } from '../lib/use-action.js'
+import { CodeWords } from './Logins.js'
 import { PreferredEditorItems } from './PreferredEditorItems.js'
 import { DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger } from './ui/dropdown-menu.js'
 
@@ -33,7 +34,7 @@ export function ProjectOpenItems({ projectId, onOpened }: { projectId: string; o
           <PreferredEditorItems busy={busy} />
         </DropdownMenuSubContent>
       </DropdownMenuSub>
-      {error && <p role="alert" className="px-2 py-1.5 text-xs text-danger">{error}</p>}
+      {error && <p role="alert" className="px-2 py-1.5 text-xs text-danger"><CodeWords text={error} /></p>}
     </>
   )
 }
