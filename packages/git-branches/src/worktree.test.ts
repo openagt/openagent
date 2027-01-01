@@ -329,9 +329,8 @@ test('a branch origin has and this clone never fetched is fetched, not made agai
   const git = nodeGitRunner()
   const { repo, base, feature } = await repoOnUnpushedFeature(git)
   try {
-    // Pushed by its address, as from another machine: this clone keeps no copy of it.
-    const origin = (await git(['remote', 'get-url', 'origin'], repo)).trim()
-    await git(['push', '-q', origin, 'my-feature:fix/theirs'], repo)
+    // Taken in by origin itself, as if pushed from another machine: a push from this clone, by origin's address too, may leave it a copy.
+    await git(['fetch', '-q', repo, 'my-feature:refs/heads/fix/theirs'], join(base, 'origin.git'))
     await assert.rejects(() => git(['rev-parse', '--verify', '--quiet', 'refs/remotes/origin/fix/theirs'], repo))
     const attached = await attachWorktree(repo, { agentId: 'run1', branch: 'fix/theirs' }, git)
     assert.equal((await git(['rev-parse', 'HEAD'], attached.path)).trim(), feature, 'the branch as origin has it')
