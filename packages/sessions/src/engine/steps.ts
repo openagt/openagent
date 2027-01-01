@@ -110,7 +110,7 @@ function endOf(ctx: SessionContext): SessionOutcome {
  * where it stopped.
  */
 async function runAgent(ctx: SessionContext, leg: Leg): Promise<void> {
-  ctx.sessionStarted = new Date().toISOString()
+  ctx.agentStarted = new Date().toISOString()
   const workspace = ctx.workspace
   if (workspace === undefined) throw new Error('the session has nowhere to work')
   const branches = ctx.facts['git-branches']

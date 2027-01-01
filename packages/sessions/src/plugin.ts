@@ -148,7 +148,7 @@ export interface SessionContext {
    */
   asking?: SessionAsking
   /** When the agent started, in this process, ISO: what it opened at a git host was opened since. None when it never did. */
-  sessionStarted?: string
+  agentStarted?: string
   /** How the session ended: set by the agent's turns, read by the finishing steps. */
   outcome?: SessionOutcome
   /** Aborted when the session is asked to stop. */
