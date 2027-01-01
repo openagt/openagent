@@ -1,4 +1,4 @@
-import type { AgentDriverOptions, AgentPicks, ProfileAgentOptions } from './run-options.js'
+import type { AgentDriverOptions, AgentPicks, ProfileAgentOptions } from './session-options.js'
 
 // The coding agent a session is on, by its own picks over its profile's, and its profile's over Default's.
 // Node-free: the box that starts a session shows it.

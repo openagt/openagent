@@ -59,11 +59,11 @@ export type ShapeKind = (typeof SHAPE_KINDS)[number]
 /** The widest a mark is drawn, in pixels. */
 const MAX_WIDTH = 40
 
-/** Who wrote: a login on a machine shared by a team, else the person's git name and email. */
+/** Who wrote: a login on a computer shared by a team, else the person's git name and email. */
 export interface Writer {
   name: string
   email?: string
-  /** On a machine shared by a team: their GitHub login, and their picture there as of their sign-in. */
+  /** On a computer shared by a team: their GitHub login, and their picture there as of their sign-in. */
   login?: string
   avatar?: string
   /** The agent's reply: the session that wrote it. */
@@ -83,7 +83,7 @@ export interface Reply {
   kept?: string
   /** A person's call for a different try at the ask: the words are ours, not theirs. */
   rethink?: true
-  /** The agent's answer, undone: who took its change out of the boards, and when. Every other change stays. */
+  /** The agent's answer, undone: who removed its change from the boards, and when. Every other change stays. */
   undone?: { by: Writer; at: string }
 }
 

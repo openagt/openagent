@@ -10,7 +10,7 @@ import { pushFork } from './home.js'
 // through `AccountAccess.push`. All go the one way: as the account, to the project where it
 // may write there, else to its fork, made or brought up to the project first, as `github fork`
 // does; with the same refusal lines. Without it, a press from the project's folder, or from a
-// checkout whose shared push address another account set, pushed to where it is refused.
+// copy whose shared push address another account set, pushed to where it is refused.
 
 /** Where the repository at `cwd` pushes as the account: `github fork`, in this process. */
 async function forkStep(cwd: string): Promise<PushTarget> {
@@ -35,8 +35,8 @@ async function pushToFork(cwd: string, branch: string, fork: string, git: GitRun
 /**
  * Push `branch` of the repository at `cwd` with `git`, git as the account: where the account cannot
  * write to the project, to its fork, made ready first (`target`, `github fork` by default), which a
- * session's checkout then pushes to by itself; from the project's folder, whose pushes are the
- * person's, or a checkout whose push address sends them elsewhere, by the fork's address. Done,
+ * session's copy then pushes to by itself; from the project's folder, whose pushes are the
+ * person's, or a copy whose push address sends them elsewhere, by the fork's address. Done,
  * with the fork; or why not, as a line for a person.
  */
 export async function pushAsAccount(cwd: string, branch: string, git: GitRunner, target: (cwd: string) => Promise<PushTarget> = forkStep): Promise<PushedAs> {

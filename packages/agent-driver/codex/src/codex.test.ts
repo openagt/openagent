@@ -144,9 +144,9 @@ async function spawnedWith(opts: ConstructorParameters<typeof CodexDriver>[0], s
   return seen!
 }
 
-test("a session's agent gets the run's own variables on top of the driver's environment", async () => {
-  const seen = await spawnedWith({ env: { KEEP: 'yes', GH_TOKEN: 'the-person' } }, { env: { GH_TOKEN: 'the-run' } })
-  assert.equal(seen.env['GH_TOKEN'], 'the-run')
+test("a session's agent gets the session's own variables on top of the driver's environment", async () => {
+  const seen = await spawnedWith({ env: { KEEP: 'yes', GH_TOKEN: 'the-person' } }, { env: { GH_TOKEN: 'the-session' } })
+  assert.equal(seen.env['GH_TOKEN'], 'the-session')
   assert.equal(seen.env['KEEP'], 'yes')
 })
 
@@ -154,11 +154,11 @@ test('a text attached to a prompt and a sentence added after it reach Codex as o
   const events: DriverEvent[] = []
   let seen: Seen | undefined
   const session = await new CodexDriver({ spawn: fakeAppServer({}, s => (seen = s)) }).start({ cwd: '/ws', onEvent: e => events.push(e) })
-  await session.prompt('/answer-comments', { attached: [{ text: 'Found:\n[1]', plugin: '@openagt/scheduled-agents' }, { text: 'Brings comments.' }], found: 'Found:\n[1]', added: 'Commit your work.' })
+  await session.prompt('/answer-comments', { attached: [{ text: 'Found:\n[1]', plugin: '@openagt/automations' }, { text: 'Brings comments.' }], found: 'Found:\n[1]', added: 'Commit your work.' })
   const turn = seen!.messages.find(m => m['method'] === 'turn/start')!['params'] as { input: { text: string }[] }
   assert.equal(turn.input[0]!.text, '/answer-comments\n\nFound:\n[1]\n\nBrings comments.\n\nCommit your work.')
   // What the scheduler's check found, named apart as well: the agent reads it only in the attached text.
-  assert.deepEqual(events.find(e => e.type === 'start'), { type: 'start', prompt: '/answer-comments', attached: 'Found:\n[1]\n\nBrings comments.', attachedParts: [{ length: 10, plugin: '@openagt/scheduled-agents' }, { length: 16 }], found: 'Found:\n[1]', added: 'Commit your work.' })
+  assert.deepEqual(events.find(e => e.type === 'start'), { type: 'start', prompt: '/answer-comments', attached: 'Found:\n[1]\n\nBrings comments.', attachedParts: [{ length: 10, plugin: '@openagt/automations' }, { length: 16 }], found: 'Found:\n[1]', added: 'Commit your work.' })
 })
 
 test('a Codex turn streams its messages word by word, what each tool call did, and its thoughts', async () => {
@@ -167,11 +167,11 @@ test('a Codex turn streams its messages word by word, what each tool call did, a
   const turn = await session.prompt('go')
   // Codex narrates as it goes; the last message is its answer, not the first.
   assert.equal(turn.text, 'Created hello.txt')
-  assert.equal(turn.sessionId, 'thread-1')
+  assert.equal(turn.codingAgentSessionId, 'thread-1')
   assert.deepEqual(events.filter(e => e.type !== 'result'), [
     { type: 'start', prompt: 'go' },
     // Announced before anything else the turn streams: a turn stopped midway still leaves it.
-    { type: 'session', sessionId: 'thread-1' },
+    { type: 'coding-agent-session', codingAgentSessionId: 'thread-1' },
     { type: 'model', model: 'gpt-5.6-terra' },
     // Each piece carries the message so far, not the newest piece alone.
     { type: 'partial', text: 'I’ll' },
@@ -229,7 +229,7 @@ test('a reading Codex counted itself says how full the conversation is by its to
 
 test('a resumed Codex conversation counts only its new turn\'s tokens', async () => {
   // On resume, Codex first repeats the reading of the conversation's last turn.
-  const session = await new CodexDriver({ spawn: fakeAppServer({ afterResume: [usage('old-turn', 99999, 0, 999)] }) }).start({ cwd: '/ws', resumeSessionId: 'thread-0' })
+  const session = await new CodexDriver({ spawn: fakeAppServer({ afterResume: [usage('old-turn', 99999, 0, 999)] }) }).start({ cwd: '/ws', resumeCodingAgentSessionId: 'thread-0' })
   const { usage: counted } = await session.prompt('go on', { resume: true })
   assert.equal(counted?.outputTokens, 127 + 25)
 })
@@ -269,7 +269,7 @@ test('parseCodexUsage survives a missing or malformed payload (#540)', () => {
 
 test('a Codex turn ignores noise that is not a message (#539)', async () => {
   // `null` is valid JSON, so it survives the parse and used to throw on the first field read —
-  // inside a readline handler, which takes the daemon and every live agent with it.
+  // inside a readline handler, which takes OpenAgent and every live agent with it.
   const session = await new CodexDriver({ spawn: fakeAppServer({ noise: ['WARNING: banner', '', 'null', '42', JSON.stringify({ method: 'warning' })] }) }).start({ cwd: '/ws' })
   assert.equal((await session.prompt('go')).text, 'Created hello.txt')
 })
@@ -323,7 +323,7 @@ test('a session with nothing to do in its folder is started without what it woul
   const off = [...bare.args].filter(arg => arg.startsWith('features.')).map(arg => arg.replace(/^features\.|=false$/g, ''))
   // Codex has no one switch for it: its shell, its exec and the rest ride on feature flags, which
   // go off one by one. A name Codex no longer knows is ignored by it rather than refused, so the
-  // list ageing costs the saving and never the run.
+  // list ageing costs the saving and never the session.
   assert.ok(off.includes('shell_tool') && off.includes('unified_exec'), 'the tools it would run things with')
   assert.ok(off.includes('apps') && off.includes('plugins') && off.includes('browser_use'), 'and what it would reach out with')
   assert.equal(off.length, 13)
@@ -416,25 +416,25 @@ test('CodexDriver says a conversation Codex has no record of is gone, and sends 
   const events: DriverEvent[] = []
   // Codex's own refusal, as codex-cli 0.144.4 gives it.
   const spawn = fakeAppServer({ refuse: { method: 'thread/resume', message: 'no rollout found for thread id thread-0' } })
-  const session = await new CodexDriver({ spawn }).start({ cwd: '/ws', resumeSessionId: 'thread-0', onEvent: e => events.push(e) })
-  await assert.rejects(session.prompt('go on', { resume: true }), (err: unknown) => err instanceof ConversationGoneError && err.sessionId === 'thread-0')
+  const session = await new CodexDriver({ spawn }).start({ cwd: '/ws', resumeCodingAgentSessionId: 'thread-0', onEvent: e => events.push(e) })
+  await assert.rejects(session.prompt('go on', { resume: true }), (err: unknown) => err instanceof ConversationGoneError && err.codingAgentSessionId === 'thread-0')
   assert.equal(events.length, 0)
 })
 
 test('CodexDriver resumes the conversation a session was started for, under the sandbox given', async () => {
   let seen: Seen | undefined
   const driver = new CodexDriver({ sandbox: 'danger-full-access', spawn: fakeAppServer({}, s => (seen = s)) })
-  const session = await driver.start({ cwd: '/ws', resumeSessionId: 'thread-0' })
+  const session = await driver.start({ cwd: '/ws', resumeCodingAgentSessionId: 'thread-0' })
   const turn = await session.prompt('go on', { resume: true })
   assert.deepEqual(requests(seen!)[2], { method: 'thread/resume', params: { cwd: '/ws', approvalPolicy: 'never', sandbox: 'danger-full-access', threadId: 'thread-0' } })
-  assert.equal(turn.sessionId, 'thread-0')
+  assert.equal(turn.codingAgentSessionId, 'thread-0')
 })
 
-test('CodexDriver cannot report a quota, so it says so by omission (#539)', () => {
-  // The seam is optional precisely for this: no readQuota means no consumption
+test('CodexDriver cannot report its usage, so it says so by omission (#539)', () => {
+  // The seam is optional precisely for this: no readAccountUsage means no consumption
   // limits for Codex, rather than a made-up number.
   const driver: Driver = new CodexDriver()
-  assert.equal(driver.readQuota, undefined)
+  assert.equal(driver.readAccountUsage, undefined)
 })
 
 test('a request the Codex app server makes of its own is answered with a refusal, and the turn goes on', async () => {
@@ -471,7 +471,7 @@ test('a Codex turn that failed fails with Codex\'s reason, though the app server
 
 test('a request Codex refuses fails the turn with its reason, and says it', async () => {
   const events: DriverEvent[] = []
-  const session = await new CodexDriver({ spawn: fakeAppServer({ refuse: { method: 'thread/resume', message: 'the thread is busy' } }) }).start({ cwd: '/ws', resumeSessionId: 'thread-0', onEvent: e => events.push(e) })
+  const session = await new CodexDriver({ spawn: fakeAppServer({ refuse: { method: 'thread/resume', message: 'the thread is busy' } }) }).start({ cwd: '/ws', resumeCodingAgentSessionId: 'thread-0', onEvent: e => events.push(e) })
   await assert.rejects(() => session.prompt('go on', { resume: true }), (err: unknown) => !(err instanceof ConversationGoneError) && /codex failed: the thread is busy/.test(String(err)))
   assert.deepEqual(events.map(e => e.type), ['start', 'error'], 'held back until the turn failed, then sent')
 })
@@ -494,7 +494,7 @@ test('a Codex turn that fails keeps its session id on the log: a later resume co
     const session = await driver.start({ cwd: dir, log: { dir, card: { id: 'r1' } } })
     await assert.rejects(session.prompt('build it'), /exited \(1\)/)
     await session.log!.settled()
-    assert.equal(session.log!.card.caller?.['sessionId'], 'thread-1')
+    assert.equal(session.log!.card.caller?.['codingAgentSessionId'], 'thread-1')
     assert.equal(session.log!.card.model, 'gpt-5.6-terra')
     // The session's own next message goes on with it too.
     await assert.rejects(session.prompt('go on', { resume: true }), /exited \(1\)/)
@@ -956,7 +956,7 @@ test('an empty message after the answer does not take its place', async () => {
 
 test('a conversation open in another Codex says so, and what to do', async () => {
   const refuse = { method: 'thread/resume', message: 'thread thread-9 already has an active writer' }
-  const session = await new CodexDriver({ spawn: fakeAppServer({ refuse }) }).start({ cwd: '/ws', resumeSessionId: 'thread-9' })
+  const session = await new CodexDriver({ spawn: fakeAppServer({ refuse }) }).start({ cwd: '/ws', resumeCodingAgentSessionId: 'thread-9' })
   await assert.rejects(session.prompt('go', { resume: true }), /open in another Codex.*Close it there, then send your message again\./)
 })
 

@@ -1,7 +1,7 @@
 import type { AgentCalls } from '@openagt/agent-driver'
 
 /**
- * How Claude Code's tool calls read in the chat (`RunAgent.calls`): its `action` events are
+ * How Claude Code's tool calls read in the chat (`CodingAgent.calls`): its `action` events are
  * labelled by the tool's name (Bash, Read, Edit), and a tool of an MCP server by Claude Code's
  * name for it, `mcp__<server>__<tool>`: "Used github: Get me", as Claude Code on the web says a
  * call to its connectors.

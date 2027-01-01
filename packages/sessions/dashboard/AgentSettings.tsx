@@ -1,7 +1,7 @@
 import { CodeWords, SettingsRowShapes, SettingsSection, Slot, ToggleRow, useAction, usePolled, useModuleHost } from '@openagt/ui/module'
 import { server } from './reads.js'
 
-// Settings › Coding agent: whether each run is named by a small model as it starts. Which coding
+// Settings › Coding agent: whether each session is named by a small model as it starts. Which coding
 // agent and model a session is on is its profile's (Settings › Agent profiles).
 
 export function AgentSettings() {

@@ -27,9 +27,9 @@ export type Sender = object
  *
  * Everything runs *through* the driver: a role is prompt framing
  * ({@link DriverStartOptions.system}), and each pass is a **fresh**
- * {@link DriverSession.prompt} call, so `prompt` is the fresh-context unit.
+ * {@link CodingAgentSession.prompt} call, so `prompt` is the fresh-context unit.
  *
- * `Driver` is intentionally tiny: `start` a session, `prompt` it, read the code,
+ * `Driver` is intentionally tiny: `start` a coding agent session, `prompt` it, read the code,
  * `dispose` — four moves a second CLI slots in behind.
  */
 
@@ -40,7 +40,7 @@ export type Sender = object
  */
 export type DriverImplId = 'claude-code' | 'github-actions' | 'codex' | 'opencode' | 'fake'
 
-/** A wrapped coding-agent CLI. Boots {@link DriverSession}s bound to a workspace. */
+/** A wrapped coding-agent CLI. Boots {@link CodingAgentSession}s bound to a workspace. */
 export interface Driver {
   /**
    * Stable id for this concrete implementation, e.g. `"claude-code"`. Not the driver's *name*
@@ -56,23 +56,23 @@ export interface Driver {
   readonly ownQuestionTool?: boolean
   /** It has no way to cap a conversation ({@link DriverPromptOptions.contextCap}): its sessions hold their model's full window. */
   readonly fullWindowOnly?: boolean
-  /** A small, quick model of the agent's, which a run's short name is asked of; none, and its runs are not named. */
+  /** A small, quick model of the agent's, which a session's short name is asked of; none, and its sessions are not named. */
   readonly namingModel?: string
-  /** Boot a session bound to a workspace directory. */
-  start(opts: DriverStartOptions): Promise<DriverSession>
+  /** Boot a coding agent session bound to a workspace directory. */
+  start(opts: DriverStartOptions): Promise<CodingAgentSession>
   /**
-   * Ask the agent where the account's subscription quota stands (#521), for the
+   * Ask the agent where the account's usage stands (#521), for the
    * consumption limits in #519. Account-wide and independent of any session, so
-   * it hangs off the driver rather than off {@link DriverSession}.
+   * it hangs off the driver rather than off {@link CodingAgentSession}.
    *
    * Optional: an agent that can't report it omits the method entirely, the same
    * way {@link DriverRateLimit} is omitted by drivers that can't emit it.
    */
-  readQuota?(opts?: { signal?: AbortSignal }): Promise<DriverQuota>
+  readAccountUsage?(opts?: { signal?: AbortSignal }): Promise<DriverAccountUsage>
   /**
    * Ask the agent which models it offers, in the order it lists them: the same list its own model
-   * picker shows the person, for their login. Account-wide like {@link readQuota}, and costs no
-   * prompt. On accounts ({@link RunAgentOptions.accounts}), asked on the one a run takes first. Rejects,
+   * picker shows the person, for their login. Account-wide like {@link readAccountUsage}, and costs no
+   * prompt. On accounts ({@link CodingAgentOptions.accounts}), asked on the one a session takes first. Rejects,
    * with the reason in words, when the agent could not say, and with the error's `code` `ENOENT` where
    * its program is not on this computer.
    *
@@ -88,20 +88,20 @@ export interface AgentSaved {
 }
 
 /**
- * A coding agent, as its adapter gives it (#2394): what a run on it is built with,
- * and whether one can start here. The run engine names no agent: it takes the one a run's options
+ * A coding agent, as its adapter gives it (#2394): what a session on it is built with,
+ * and whether one can start here. The session engine names no agent: it takes the one a session's options
  * or record name from the modules of its distribution.
  */
-export interface RunAgent {
-  /** What a run's options and record name it by: `claude-code`, `codex`. */
+export interface CodingAgent {
+  /** What a session's options and record name it by: `claude-code`, `codex`. */
   readonly id: string
   /** Its name for a person: `Claude Code`. */
   readonly label: string
-  /** Its mark, as SVG markup drawn in the text's colour (`fill="currentColor"`): beside its name, wherever a run on it is shown. */
+  /** Its mark, as SVG markup drawn in the text's colour (`fill="currentColor"`): beside its name, wherever a session on it is shown. */
   readonly logo?: string
   /** Its program on this computer, for its updates: the command it runs as (`claude`), and the npm package its versions come out under. */
   readonly program?: { readonly bin: string; readonly npm: string }
-  /** It asks the person with a tool of its own ({@link Driver.ownQuestionTool}): its runs get no skill that teaches asking. */
+  /** It asks the person with a tool of its own ({@link Driver.ownQuestionTool}): its sessions get no skill that teaches asking. */
   readonly ownQuestionTool?: boolean
   /** Its sessions hold their model's full window, whatever cap is picked ({@link Driver.fullWindowOnly}): no cap is offered for them. */
   readonly fullWindowOnly?: boolean
@@ -122,35 +122,35 @@ export interface RunAgent {
   shippedModels?(): Promise<DriverModel[]>
   /**
    * The model and the effort its own settings on this computer name, the project's in `cwd` and the
-   * person's, which `personal.skills` off leaves out: what a run takes where none is picked.
+   * person's, which `personal.skills` off leaves out: what a session takes where none is picked.
    * `effort` is the one for a model, by its full id. Absent: it has no settings that are read.
    */
   saved?(opts: { cwd?: string; personal: PersonalSetup }): Promise<AgentSaved>
-  /** What would stop a run on it here, asked before a run spends a checkout: its CLI missing or logged out. */
-  ready(opts: RunAgentReadyOptions): Promise<DriverReadiness>
-  /** The driver one run's sessions start on, unrestricted: nobody is there to approve what its agent does in the run's checkout. */
-  driver(opts: RunAgentOptions): Driver
+  /** What would stop a session on it here, asked before a session spends a copy: its CLI missing or signed out. */
+  ready(opts: CodingAgentReadyOptions): Promise<DriverReadiness>
+  /** The driver a session's agent starts on, unrestricted: nobody is there to approve what its agent does in the session's copy. */
+  driver(opts: CodingAgentOptions): Driver
   /**
-   * The command that picks one of its sessions back up in a person's terminal (`claude --resume
-   * <id>`): `cwd` is the folder the session ran in, which may be gone by then. None: its sessions
-   * are not picked up outside a run.
+   * The command that picks one of its own sessions back up in a person's terminal (`claude --resume
+   * <id>`): `cwd` is the folder the session ran in, which may be gone by then. None: its own
+   * sessions are not picked up outside OpenAgent's.
    */
   resumeCommand?(session: { id: string; cwd?: string }): string
 }
 
 /** What a coding agent's readiness is asked with. */
-export interface RunAgentReadyOptions {
-  /** The parts of the person's own setup its runs keep here: one it cannot keep out is a warning. */
+export interface CodingAgentReadyOptions {
+  /** The parts of the person's own setup its sessions keep here: one it cannot keep out is a warning. */
   personal: PersonalSetup
-  /** An account was added to its list: runs use it where the agent's own login is out. */
+  /** An account was added to its list: sessions use it where the agent's own login is out. */
   addedAccount: boolean
 }
 
-/** What one run's driver is built with. */
-export interface RunAgentOptions {
-  /** The environment the agent runs in: the run's process's, with the run's id. */
+/** What one session's driver is built with. */
+export interface CodingAgentOptions {
+  /** The environment the agent runs in: the session's process's, with the session's id. */
   env: NodeJS.ProcessEnv
-  /** The parts of the person's own setup the run keeps. */
+  /** The parts of the person's own setup the session keeps. */
   personal: PersonalSetup
   /** The accounts of its list its turns take, the next free one going on at a limit; none when it runs on its own login. */
   accounts?: AccountRotation
@@ -172,7 +172,7 @@ export interface DriverModel {
   name: string
   /**
    * The full id it runs today, when {@link id} is an alias: `claude-opus-5-5` for `opus`. The
-   * id a run's {@link DriverEvent} `model` names, so a reader finds the entry by either.
+   * id a session's {@link DriverEvent} `model` names, so a reader finds the entry by either.
    */
   resolvedId?: string
   /** How hard it may think: its effort levels, in the order the agent lists them. Empty or absent: this model takes no effort. */
@@ -192,13 +192,13 @@ export const PERSONAL_PARTS = ['memory', 'connectors', 'skills'] as const
  * Which parts of the person's own setup a coding agent loads: `true` loads the part, `false`
  * keeps it out. `memory` is what the agent remembers across sessions on its own; `connectors` are
  * the apps and accounts linked to the person's login; `skills` are the person's own instructions,
- * skills and settings files. Every adapter that starts a coding agent on this machine takes the same three and turns each
+ * skills and settings files. Every adapter that starts a coding agent on this computer takes the same three and turns each
  * off with its own switches; a part an adapter cannot turn off is a warning in its readiness check, never a
  * silent "off". An adapter given none loads everything, as its CLI does on its own.
  */
 export type PersonalSetup = Record<(typeof PERSONAL_PARTS)[number], boolean>
 
-/** How to boot a {@link DriverSession}. */
+/** How to boot a {@link CodingAgentSession}. */
 export interface DriverStartOptions {
   /** Absolute path to the workspace the agent reads and edits. */
   cwd: string
@@ -208,8 +208,8 @@ export interface DriverStartOptions {
    */
   system?: string
   /**
-   * This session has nothing to do in its folder: it is asked one question and answers in words
-   * (naming a run, sessions' `engine/title.ts`). An agent that can be started without its built-in
+   * This coding agent session has nothing to do in its folder: it is asked one question and answers in words
+   * (naming a session, sessions' `engine/title.ts`). An agent that can be started without its built-in
    * tools is, which is both cheaper — the tools and what they bring are most of what such a turn
    * sends — and safer: with no tool to reach for, a small model cannot mistake the words it is
    * given for work to do. A driver whose agent has no such mode ignores it and runs as usual.
@@ -223,14 +223,14 @@ export interface DriverStartOptions {
    */
   noTools?: boolean
   /**
-   * Variables this session's agent gets on top of the driver's own environment: the run's
+   * Variables this session's agent gets on top of the driver's own environment: the session's
    * own, such as the account it works as at its git host.
    */
   env?: Readonly<Record<string, string>>
   /**
-   * A folder outside {@link cwd} whose skills the agent has too, laid out as a checkout's are
-   * (`.claude/skills/<name>`, `.agents/skills/<name>`): the run's own, for a run that works in the
-   * project's folder, where nothing of the run's is put. A driver whose agent takes none ignores it.
+   * A folder outside {@link cwd} whose skills the agent has too, laid out as a copy's are
+   * (`.claude/skills/<name>`, `.agents/skills/<name>`): the session's own, for a session that works in the
+   * project's folder, where nothing of the session's is put. A driver whose agent takes none ignores it.
    */
   skillsFolder?: string
   /** Abort the whole session; disposing kills the underlying process. */
@@ -241,21 +241,21 @@ export interface DriverStartOptions {
    * agent only waits on that work, its conversation keeps everything up to there, and the turn
    * resolves with {@link DriverTurn.stopped} rather than failing. A driver that cannot ask its agent
    * ends the process instead, as {@link signal} does. Fired with {@link FOR_RESTART} as its reason,
-   * the program that runs it stops to start again, and the run pauses rather than stopping.
+   * the program that runs it stops to start again, and the session pauses rather than stopping.
    */
   stop?: AbortSignal
   /**
-   * Resume a prior agent session id (#720): seed the session so its very first
+   * Resume a coding agent session by its id (#720): seed the session so its very first
    * prompt (with `resume`) continues that conversation instead of starting fresh.
-   * This is how a finished agent is revived from a UI — its captured session
+   * This is how a finished agent is revived from a UI — its coding agent session
    * id is threaded here so the opening message lands with the full prior context.
    * A driver that can't resume ignores it and runs fresh (the best-effort contract). One that can,
    * asked to continue a conversation its agent no longer has, throws `ConversationGoneError`.
    */
-  resumeSessionId?: string
+  resumeCodingAgentSessionId?: string
   /**
-   * Keep the session's log, two files in a run record's shape at this directory, written as the
-   * agent works (agent-driver's `attachLog`). The session exposes it as {@link DriverSession.log} for the
+   * Keep the session's log, two files in a session record's shape at this directory, written as the
+   * agent works (agent-driver's `attachLog`). The session exposes it as {@link CodingAgentSession.log} for the
    * caller to patch and to end.
    */
   log?: SessionLogOptions
@@ -267,9 +267,9 @@ export interface DriverStartOptions {
   onEvent?: (event: DriverEvent) => void
 }
 
-/** A booted agent session, bound to one workspace. */
-export interface DriverSession {
-  /** Stable id the driver mints for this session. The wrapped CLI's own session id, when it has one, is {@link DriverTurn.sessionId}. */
+/** A booted coding agent session, bound to one workspace. */
+export interface CodingAgentSession {
+  /** Stable id the driver mints for it. The id the wrapped CLI gives its session, when it has one, is {@link DriverTurn.codingAgentSessionId}. */
   readonly id: string
   /** Absolute workspace path the agent is bound to. */
   readonly cwd: string
@@ -298,7 +298,7 @@ export interface DriverSession {
   dispose(): Promise<void>
 }
 
-/** A prompt whose process was started before its words were known ({@link DriverSession.ready}). */
+/** A prompt whose process was started before its words were known ({@link CodingAgentSession.ready}). */
 export interface ReadyPrompt {
   /** Send the words and wait for the turn. A process takes one prompt: a second, or one after it ended, is refused. */
   prompt(text: string): Promise<DriverTurn>
@@ -336,7 +336,7 @@ export interface DriverPromptOptions {
    * live-chat path resumes the same session so the message lands in the ongoing
    * conversation with full context. Best-effort — a driver that can't resume
    * (or has no prior turn yet) runs a fresh invocation, the normal case. Honored
-   * by the Claude Code driver via `--resume <sessionId>` and by the Codex driver via
+   * by the Claude Code driver via `--resume <codingAgentSessionId>` and by the Codex driver via
    * its app server's `thread/resume`.
    */
   resume?: boolean
@@ -344,7 +344,7 @@ export interface DriverPromptOptions {
    * The inbox, a file of lines from outside the agent (`inbox.ts`): when the turn ends, every
    * line waiting there is sent as a further prompt of the same session, in order, until the file
    * is empty; then this prompt resolves with the last turn. Nothing waits for a line that has not
-   * come: a later line is for a new session resumed by its id.
+   * come: a later line is for a resume of the session by its id.
    */
   inbox?: string
   /**
@@ -355,7 +355,7 @@ export interface DriverPromptOptions {
   /**
    * What a line taken from the inbox changes for the prompts from it on, the caller's to say: it
    * is handed each line before the line is sent, with the options the line would go with, and
-   * answers the ones it goes with instead (the sentence after it, say, when the line gives the run
+   * answers the ones it goes with instead (the sentence after it, say, when the line gives the session
    * a new level). An `attached` text in its answer goes with that one line alone (where the repos
    * the line gives the session were copied). Absent, every line goes with this prompt's options.
    */
@@ -374,8 +374,8 @@ export interface DriverPromptOptions {
    */
   attached?: ToldPart[]
   /**
-   * What the scheduler's check found that started the run, as {@link attached} begins with it: the
-   * `start` event names it apart too, so a reader shows the scheduler's words without what the run's
+   * What the scheduler's check found that started the session, as {@link attached} begins with it: the
+   * `start` event names it apart too, so a reader shows the scheduler's words without what the session's
    * modules hand every conversation after them. The agent reads it only in `attached`.
    */
   found?: string
@@ -439,12 +439,12 @@ export interface DriverPromptOptions {
   questionIn?: (text: string) => Question | undefined
 }
 
-/** The outcome of one {@link DriverSession.prompt} turn. */
+/** The outcome of one {@link CodingAgentSession.prompt} turn. */
 export interface DriverTurn {
   /** The agent's final assistant text for this prompt. */
   text: string
-  /** The agent's session id for this turn, when it exposes one: the handle a UI links to. */
-  sessionId?: string
+  /** The coding agent's session id for this turn, when it exposes one: the handle a UI links to. */
+  codingAgentSessionId?: string
   /** Token + cost accounting for this turn, when the agent reports it (#322). */
   usage?: DriverUsage
   /**
@@ -483,13 +483,13 @@ export interface DriverUsage {
    *
    * Note this is a notional price under a subscription: the user pays a flat fee,
    * and the agent reports what the turn would have cost on metered API pricing.
-   * What a subscription actually spends is quota, which {@link DriverQuota}
+   * What counts toward a subscription's limits is its usage, which {@link DriverAccountUsage}
    * carries and a spending limit (#519) gates on.
    */
   costUsd?: number
   /**
-   * `costUsd` is the conversation's whole cost so far, not this turn's: Claude Code says so of a session it resumed,
-   * which every turn after a session's first is. The turn's own is what it grew by since the last one said.
+   * `costUsd` is the conversation's whole cost so far, not this turn's: Claude Code says so of a session of its own it resumed,
+   * which every turn after the first is. The turn's own is what it grew by since the last one said.
    */
   costSoFar?: true
   /** Non-cached input tokens. */
@@ -512,7 +512,7 @@ export interface DriverUsage {
 }
 
 /**
- * Where the account's subscription quota stands, as reported by the wrapped
+ * Where the account's usage stands, as reported by the wrapped
  * agent (#517). Claude Code emits one of these per turn on its `stream-json`
  * output; drivers that cannot report it simply omit it. This is the account
  * limit, not this agent's spend — {@link DriverUsage} covers the latter.
@@ -526,7 +526,7 @@ export interface DriverRateLimit {
    */
   status: string
   /**
-   * Which quota window this reports on (`five_hour`, `seven_day`,
+   * Which usage window this reports on (`five_hour`, `seven_day`,
    * `seven_day_opus`, `seven_day_sonnet`, `weekly`). Left open for the same
    * reason: the agent adds windows as plans change.
    */
@@ -551,15 +551,15 @@ export interface DriverRateWindow {
 }
 
 /**
- * One quota window and how much of it the account has burned (#521).
+ * One usage window and how much of it the account has burned (#521).
  *
  * The three concepts here are easy to confuse. {@link DriverUsage} is what *this
- * run* spent. {@link DriverRateLimit} is a per-turn traffic light (are we still
+ * session* spent. {@link DriverRateLimit} is a per-turn traffic light (are we still
  * allowed to spend, and when does the window reset). This is the missing middle:
  * the *proportion* of a window consumed, which is the only one of the three that
  * can fill a progress bar.
  */
-export interface DriverQuotaWindow {
+export interface DriverAccountUsageWindow {
   /** The window's name exactly as the agent phrased it, e.g. `"Current session"`. */
   label: string
   /**
@@ -585,7 +585,7 @@ export interface DriverQuotaWindow {
 }
 
 /**
- * Why a quota read came back empty.
+ * Why a usage read came back empty.
  *
  * The split that matters is transient vs authoritative. `fetch-failed`,
  * `timeout` and `unrecognized` describe *this attempt* (the agent's own usage
@@ -594,14 +594,14 @@ export interface DriverQuotaWindow {
  * the account or the install and are a statement about the setup, so a retained
  * reading must not outlive them.
  */
-export type DriverQuotaUnavailableReason =
+export type DriverAccountUsageUnavailableReason =
   /** The agent's own usage fetch failed, e.g. refused upstream. Transient. */
   | 'fetch-failed'
   /** The agent did not answer in time. Transient. */
   | 'timeout'
   /** The agent binary isn't installed or isn't on `PATH`. */
   | 'agent-not-found'
-  /** The account has no subscription quota to report (e.g. API-key auth). */
+  /** The account has no usage to report (e.g. API-key auth). */
   | 'no-subscription'
   /**
    * The agent answered, but not in a shape we recognize (it reworded the readout).
@@ -613,20 +613,20 @@ export type DriverQuotaUnavailableReason =
    */
   | 'unrecognized'
 
-/** Whether a {@link DriverQuotaUnavailableReason} describes this attempt rather than the setup. */
-export function isTransientQuotaReason(reason: DriverQuotaUnavailableReason): boolean {
+/** Whether a {@link DriverAccountUsageUnavailableReason} describes this attempt rather than the setup. */
+export function isTransientUsageReason(reason: DriverAccountUsageUnavailableReason): boolean {
   return reason === 'fetch-failed' || reason === 'timeout' || reason === 'unrecognized'
 }
 
 /**
- * Where the account's subscription quota stands (#521), as a whole reading.
+ * Where the account's usage stands (#521), as a whole reading.
  *
  * Modelled as available-or-not rather than as an empty window list, so a caller
  * can't mistake "we couldn't ask" for "nothing is used".
  */
-export type DriverQuota =
-  | { available: true; windows: DriverQuotaWindow[] }
-  | { available: false; reason: DriverQuotaUnavailableReason }
+export type DriverAccountUsage =
+  | { available: true; windows: DriverAccountUsageWindow[] }
+  | { available: false; reason: DriverAccountUsageUnavailableReason }
 
 /**
  * One piece of work the agent runs in the background, as its CLI names it: `id` is the CLI's own
@@ -660,7 +660,7 @@ export interface FileChange {
 export type SeenImage = { mediaType: string; data: string } | { path: string }
 
 /**
- * An image of the run's kept on this computer, as it was when the agent read it, made it, or named it
+ * An image of the session's kept on this computer, as it was when the agent read it, made it, or named it
  * in a message: `name` is the name the image store keeps it under (the one a message's images are
  * kept under), and `path` the file as the agent named it, when it was a file.
  */
@@ -684,14 +684,14 @@ export type DriverEvent =
    */
   | { type: 'steered'; text: string; id?: string; images?: string[]; files?: string[]; attached?: string; attachedParts?: PartLength[]; added?: string; by?: Sender }
   /**
-   * A message queued for after the turn (its inbox line's `later`) is held by the run now, as `id`,
+   * A message queued for after the turn (its inbox line's `later`) is held by the session now, as `id`,
    * its inbox line's: what the session's page shows waiting over its box, wherever it was queued
    * from.
    */
   | { type: 'queued'; id: string; text: string; images?: string[]; files?: string[] }
   /** The queued message `id` is no longer waiting for the turn's end: taken back, or sent at the agent's next step. */
   | { type: 'unqueued'; id: string }
-  /** A prompt was sent; the agent's loop is starting. `attached` is the text the caller handed over with it ({@link DriverPromptOptions.attached}), `attachedParts` who told each part of it, `added` the sentence the caller put after it ({@link DriverPromptOptions.added}) `images` the images it went with ({@link DriverPromptOptions.images}) and `files` the files ({@link DriverPromptOptions.files}): the agent got all of it. `by` is who it is from ({@link DriverPromptOptions.by}), and `found` what the scheduler's check found that started the run, the start of `attached` ({@link DriverPromptOptions.found}). */
+  /** A prompt was sent; the agent's loop is starting. `attached` is the text the caller handed over with it ({@link DriverPromptOptions.attached}), `attachedParts` who told each part of it, `added` the sentence the caller put after it ({@link DriverPromptOptions.added}) `images` the images it went with ({@link DriverPromptOptions.images}) and `files` the files ({@link DriverPromptOptions.files}): the agent got all of it. `by` is who it is from ({@link DriverPromptOptions.by}), and `found` what the scheduler's check found that started the session, the start of `attached` ({@link DriverPromptOptions.found}). */
   | { type: 'start'; prompt: string; attached?: string; attachedParts?: PartLength[]; found?: string; added?: string; images?: string[]; files?: string[]; by?: Sender }
   /**
    * What the agent was given beside its prompt, as its own program says it loaded it for the conversation (#2820):
@@ -701,15 +701,15 @@ export type DriverEvent =
    */
   | { type: 'loaded'; given: { label: string; note?: string; items: GivenItem[] }[]; system?: string }
   /**
-   * The agent announced its session id, at the start of the turn (#1322). `result` repeats it,
+   * The coding agent announced its session's id, at the start of the turn (#1322). `result` repeats it,
    * but a turn that never settles — a manual Stop, an error, a kill — used to take the id down
    * with it, and with it the agent's `claude --resume` handle. A caller records this one rather
    * than showing it: the id is plumbing, not conversation.
    */
-  | { type: 'session'; sessionId: string }
+  | { type: 'coding-agent-session'; codingAgentSessionId: string }
   /**
    * The model the turn runs on, as the agent's CLI names it once it has started: its full id
-   * (`claude-opus-5-5` for `opus`, or for no model picked), so a run says which model ran even
+   * (`claude-opus-5-5` for `opus`, or for no model picked), so a session says which model ran even
    * after the alias moves on. A driver whose CLI does not say omits it. `effort` is how hard it
    * thinks, the one picked or else the one in force, when the driver can tell; a driver may say
    * the model again once it can.
@@ -718,7 +718,7 @@ export type DriverEvent =
   /**
    * The account of the agent's the turn runs on, by its name on this computer's list, where the
    * session runs on its accounts ({@link AccountRotation}), one too: said as each turn takes one, and
-   * again when a limit moves the session on to another. Like the model, a fact of the run, kept on its record.
+   * again when a limit moves the session on to another. Like the model, a fact of the session, kept on its record.
    */
   | { type: 'account'; account: string }
   /**
@@ -762,8 +762,8 @@ export type DriverEvent =
   | { type: 'output'; id: string; text: string; failed?: true; exitCode?: number; changed?: FileChange[]; subagent?: string; held?: true; seen?: SeenImage[]; images?: KeptImage[] }
   /**
    * A **subagent the wrapped CLI started inside its own session**: a second agent in the same
-   * process, on the same checkout, which the parent handed a task of its own. Nothing to do with
-   * this project's own subagents (separate runs on separate branches) — this is the coding agent's
+   * process, on the same copy, which the parent handed a task of its own. Nothing to do with
+   * this project's own subagents (separate sessions on separate branches) — this is the coding agent's
    * own tool, and a reader shows it as one row that is live and then is over.
    *
    * `id` is stable across the same subagent's updates, so a reader replaces its row rather than
@@ -799,7 +799,7 @@ export type DriverEvent =
   /**
    * How much of the model's context the agent's conversation fills now, its subagents' apart: said
    * after each of its model calls, while the turn goes on ({@link DriverUsage.contextTokens} is
-   * the turn's last). Like the model, a fact of the run, kept on its record and not in its diary.
+   * the turn's last). Like the model, a fact of the session, kept on its record and not in its diary.
    */
   | { type: 'context'; tokens: number }
   /** The agent began to think: until what it thinks comes to a message or a call, it is thinking. */
@@ -814,15 +814,15 @@ export type DriverEvent =
    */
   | { type: 'background'; tasks: BackgroundTask[] }
   /**
-   * The turn settled with this final text. `sessionLink` is the real URL of the session,
-   * for a driver whose session has one of its own (#1317) — a cloud session, say — so a
+   * The turn settled with this final text. `codingAgentSessionLink` is the real URL of the coding agent session,
+   * for a driver whose sessions have one of their own (#1317) — a cloud session, say — so a
    * caller can link there instead of the generic entry point; drivers without one omit it.
    * `anchorSha` is the hand-off anchor commit (#1601), for a driver whose session does its
-   * work on a branch of its own naming that this machine can only recognize later by
+   * work on a branch of its own naming that this computer can only recognize later by
    * ancestry; drivers whose work stays on the designated branch omit it.
    */
-  | { type: 'result'; text: string; sessionId?: string; sessionLink?: string; anchorSha?: string; usage?: DriverUsage }
-  /** Where the account's subscription quota stands (#517). */
+  | { type: 'result'; text: string; codingAgentSessionId?: string; codingAgentSessionLink?: string; anchorSha?: string; usage?: DriverUsage }
+  /** Where the account's usage stands (#517). */
   | { type: 'rate-limit'; limit: DriverRateLimit }
   /** The agent (or its transport) errored. */
   | { type: 'error'; message: string }
@@ -875,7 +875,7 @@ export interface Question {
 /** One line of the inbox. */
 export type InboxLine =
   /**
-   * The user's own words to the agent. `publish` is how far the run takes its work from this
+   * The user's own words to the agent. `publish` is how far the session takes its work from this
    * message on, in the words of the tool that runs it, which reads it (`agent-runner`'s levels, or
    * `nothing`): a driver sends the words alone. `id` names the message for the lines that act on
    * it and for the `steered` event that says it landed. `later` keeps it for after the turn, as
@@ -908,14 +908,14 @@ export type InboxLine =
 /** A line that is a prompt of its own once the turn is over: a message or an answer. */
 export type PromptLine = Extract<InboxLine, { kind: 'message' | 'answer' }>
 
-// The session's log: two files in the shape of a run record, written as the agent works.
+// The session's log: two files in the shape of a session record, written as the agent works.
 
-/** How the run ended: finished, stopped, failed, waiting on an answer to the question its last turn asked, or paused while the program that runs it starts again. */
+/** How the session ended: finished, stopped, failed, waiting on an answer to the question its last turn asked, or paused while the program that runs it starts again. */
 export type LogEndStatus = 'done' | 'stopped' | 'failed' | 'waiting' | 'paused'
 
 /**
- * The reason a run's stop ({@link DriverStartOptions.stop}) and its steps' signal are aborted with
- * when the program that runs it stops to start again (#2452): the run pauses where it can go on,
+ * The reason a session's stop ({@link DriverStartOptions.stop}) and its steps' signal are aborted with
+ * when the program that runs it stops to start again (#2452): the session pauses where it can go on,
  * rather than stopping, and that program resumes it.
  */
 export const FOR_RESTART = 'restart'
@@ -927,7 +927,7 @@ export interface LogCard {
   /** When the agent was last prompted (ISO 8601), whoever or whatever sent it: the last `start` or `steered` event. */
   promptedAt?: string
   intent?: string
-  /** The run's short name, two to five words, as a list shows it; absent until something names it. */
+  /** The session's short name, two to five words, as a list shows it; absent until something names it. */
   title?: string
   driver?: string
   model?: string
@@ -955,7 +955,7 @@ export interface SessionLogOptions {
   dir: string
   card: LogCard
   /**
-   * The files are there already, from an earlier session of the same run: the diary is kept and
+   * The files are there already, from an earlier coding agent session of the same session: the diary is kept and
    * appended to, and the card is rewritten `running`. Without it the diary starts empty.
    */
   continue?: boolean
@@ -970,9 +970,9 @@ export interface WrittenCard extends LogCard {
 }
 
 /**
- * A session's log, as its caller uses it ({@link DriverSession.log}): the card it keeps, patched as
- * the run goes and ended once it is over. agent-driver keeps it in two files at the directory
- * {@link SessionLogOptions.dir} names, in the shape of a run record.
+ * A session's log, as its caller uses it ({@link CodingAgentSession.log}): the card it keeps, patched as
+ * the session goes and ended once it is over. agent-driver keeps it in two files at the directory
+ * {@link SessionLogOptions.dir} names, in the shape of a session record.
  */
 export interface SessionLog {
   readonly card: WrittenCard
@@ -984,9 +984,9 @@ export interface SessionLog {
   readonly livePath: string
   /** Write one event to the diary, as the session does with each it sees. */
   record(event: DriverEvent): Promise<void>
-  /** Change fields of the card: one given as `undefined` is taken off. */
+  /** Change fields of the card: one given as `undefined` is removed. */
   patch(fields: { [K in keyof Omit<LogCard, 'id'>]?: LogCard[K] | undefined }): Promise<void>
-  /** Name the run: its title on the card, and a line in the diary. */
+  /** Name the session: its title on the card, and a line in the diary. */
   title(text: string): Promise<void>
   /** End the log: the card's status and end time, and an `ended` line, saying who ended it when that was not its agent (the program that runs it, pausing it for a restart). */
   end(status: LogEndStatus, detail?: string, by?: Sender): Promise<void>
@@ -996,7 +996,7 @@ export interface SessionLog {
   settled(): Promise<void>
 }
 
-// Whether a coding agent can start a session here, asked before a run spends a checkout on it.
+// Whether a coding agent can start a session here, asked before a session spends a copy on it.
 
 /** What stands in the way of a session: problems stop it, warnings are said and do not. Each line names its own fix. */
 export interface DriverReadiness {
@@ -1004,13 +1004,13 @@ export interface DriverReadiness {
   warnings: string[]
   /** What a press does about the problem, when the adapter has a command for it: install the CLI, or log it in. */
   fix?: DriverFix
-  /** The CLI's own login is out, and an added account is what runs use: its own login is no account to show. */
-  ownLoggedOut?: true
+  /** The CLI's own login is out, and an added account is what sessions use: its own login is no account to show. */
+  ownSignedOut?: true
 }
 
 /** The command a press runs about a problem: one the adapter declared, never one from a page. */
 export interface DriverFix {
-  kind: 'install' | 'log-in'
+  kind: 'install' | 'sign-in'
   /** A shell command line, shown under the button as it is run. */
   command: string
   /** The line of `problems` this answers: a page that says it in its own words, beside its press, leaves that line out. */
@@ -1031,7 +1031,7 @@ export interface AgentAccount {
   accountId?: string
   /** When it was added, ISO 8601. */
   added?: string
-  /** When a limit it hit frees, epoch milliseconds: until then no run picks it, unless its agent says it has room again. */
+  /** When a limit it hit frees, epoch milliseconds: until then no session picks it, unless its agent says it has room again. */
   limitedUntil?: number
   /** When that limit was hit, epoch milliseconds: a reading of how full it is from before then says nothing of it. */
   limitedAt?: number
@@ -1041,13 +1041,13 @@ export interface AgentAccount {
   windows?: DriverRateWindow[]
   /** When those were said, epoch milliseconds. */
   windowsAt?: number
-  /** When its week resets, its month for a plan with no week, epoch milliseconds, as its agent last said: runs take the account that resets first. */
+  /** When its week resets, its month for a plan with no week, epoch milliseconds, as its agent last said: sessions take the account that resets first. */
   resetsAt?: number
   /** Its plan, by its service's own word ("free", "pro"), as its agent last said. */
   plan?: string
-  /** On a machine shared by a team, who added it, by GitHub username; none: from before, every owner's. */
+  /** On a computer shared by a team, who added it, by GitHub username; none: from before, every owner's. */
   owner?: string
-  /** Shared with the team by its owner: everyone's runs may use it. */
+  /** Shared with the team by its owner: everyone's sessions may use it. */
   shared?: true
 }
 
@@ -1062,7 +1062,7 @@ export interface AccountReading {
   /** The account's windows as the turn said them. */
   windows?: DriverRateWindow[]
   /** The conversation, so far as the turn got: what the next account continues. */
-  sessionId?: string
+  codingAgentSessionId?: string
 }
 
 /** What one turn on one account came to, as its agent read it. */
@@ -1083,20 +1083,20 @@ export interface RotatedTurn {
   /** Whether the session or the turn was stopped: a stop is never a limit to switch over. */
   stopped: () => boolean
   /** The conversation the next account continues. */
-  continueFrom: (sessionId: string) => void
+  continueFrom: (codingAgentSessionId: string) => void
   /** One turn on `account`: the person's own login, as the agent keeps it, when the account has none. */
   run: (account: AgentAccount, said: string, sent: DriverPromptOptions) => Promise<AccountTurn>
 }
 
 /** The accounts a driver's sessions run on. */
 export interface AccountRotation {
-  /** The account a run takes first in this environment, when any is free. */
+  /** The account a session takes first in this environment, when any is free. */
   first(env: NodeJS.ProcessEnv): AgentAccount | undefined
   /** A turn on the accounts of this environment, handing over at a limit. */
   turn(env: NodeJS.ProcessEnv, on: RotatedTurn): Promise<DriverTurn>
 }
 
-// What only a coding agent knows of its accounts, given with it (`RunAgent.accounts`, #2394): its
+// What only a coding agent knows of its accounts, given with it (`CodingAgent.accounts`, #2394): its
 // own login, how a new one is signed in, its logout, how full an account is now, and what it keeps
 // of an added account beside the list. The list, its order and the next free account taking over
 // at a limit are the sessions package's, the same for every agent.
@@ -1143,7 +1143,7 @@ export interface AgentLogins {
   readonly list: string
   /** The service an account is at, as a person reads it in a sentence: `Claude`, `Codex`. */
   readonly service: string
-  /** The logins the agent takes from its environment before its own: one given there is not logged out here. */
+  /** The logins the agent takes from its environment before its own: one given there is not signed out here. */
   readonly envLogins: readonly string[]
   /** Whether the agent's program is on this computer: an account of it cannot be added before. */
   installed(): Promise<boolean>
@@ -1151,8 +1151,8 @@ export interface AgentLogins {
   ownLoginThere(env: NodeJS.ProcessEnv): boolean
   /** Who a login is at the agent's service, as the agent keeps it: the person's own (an account with no `login`) or an added one's. Empty where it keeps nothing of it: no login there. */
   whoIs(account: AgentAccount, env: NodeJS.ProcessEnv): Promise<LoginWho>
-  /** Log the person's own login out, with the agent's own logout: their terminal is logged out with it. */
-  logOut(env: NodeJS.ProcessEnv): Promise<void>
+  /** Sign the person's own login out, with the agent's own logout: their terminal is signed out with it. */
+  signOut(env: NodeJS.ProcessEnv): Promise<void>
   /** Sign a new account in, the person told where as `said` lets: its login, or why not. One of `accounts` is not kept a second time: which one is answered (`listed`), where the agent can tell who an account is. The person's own is one only while its login is there ({@link ownLoginThere}). */
   signIn(accounts: readonly AgentAccount[], said: SignInSaid, env: NodeJS.ProcessEnv): Promise<SignedIn>
   /** Whether `code` is the kind of code its sign-in page gives to bring back ({@link SignInSaid.onLink}). */
@@ -1167,7 +1167,7 @@ export interface AgentLogins {
   usage(account: AgentAccount, env: NodeJS.ProcessEnv, since?: number): Promise<UsageWindow[] | undefined>
   /**
    * Whether an added account still has its login on this computer, for an agent whose added logins
-   * can end (signed out at the service): none signed out is said, and runs skip it, until it is
+   * can end (signed out at the service): none signed out is said, and sessions skip it, until it is
    * signed in to again under its name. Unsaid: an added login never ends here.
    */
   addedLoginThere?(account: AgentAccount, env: NodeJS.ProcessEnv): boolean

@@ -1,4 +1,4 @@
-import type { RunEvent } from '../../../src/log/run-event.js'
+import type { SessionEvent } from '../../../src/log/session-event.js'
 import { type GivenItem, answersPrompt, continuationPrompt, joinParts } from '@openagt/agent-driver/browser'
 import type { ReactElement, ReactNode } from 'react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
@@ -9,7 +9,7 @@ import { formatClock, formatResetMoment } from '../../../../ui/dashboard/lib/for
 import { ModulesContext, mountedOf } from '@openagt/ui/module/testing'
 import { MARKDOWN_RENDER } from '../../../../ui/dashboard/test-utils.js'
 import { SAMPLE_CALLS, questionCard } from '../../test-utils.js'
-import { CallRun, Checkout, OpenFile, RunCalls } from './ToolCalls.js'
+import { CallSession, CopyPath, OpenFile, SessionCalls } from './ToolCalls.js'
 import type { UiCallProps } from '@openagt/sessions/parts'
 
 /** What a session paused by an update was told, in the logs of when updates paused them (until #3244). */
@@ -23,23 +23,23 @@ const shownText = (el: Element): string | null => {
 }
 const live = (): string | null => shownText(screen.getByRole('status'))
 
-// The session line names the model as the daemon lists it; no daemon here, so the list never answers.
+// The session line names the model as OpenAgent lists it; no OpenAgent here, so the list never answers.
 const kept = vi.hoisted(() => vi.fn())
 vi.mock('../../parts/server.js', () => ({ projectSessions: { kept }, sessionsServer: { agents: async () => [{ id: 'claude-code', label: 'Claude Code', models: { models: [] } }, { id: 'codex', label: 'Codex', models: { models: [] } }], naming: async () => true } }))
 
 const { EventList } = await import('./EventList.js')
-const { askedReplies, backgroundFinished, backgroundSince, backgroundWait, quietEnds, quotaChanges, quotaNow, replyBeforeEnd } = await import('../lib/session-log.js')
+const { askedReplies, backgroundFinished, backgroundSince, backgroundWait, quietEnds, usageLimitChanges, usageLimitNow, replyBeforeEnd } = await import('../lib/session-log.js')
 
 // Every list here is in a page where ask is on, as the distribution starts it: its card asks a
 // question (a stand-in, which keeps what it was given), and the chat leaves its block out of the
-// message whose question the card asks. Its run is on a coding agent that words its calls.
+// message whose question the card asks. Its session is on a coding agent that words its calls.
 let card = questionCard()
 const render = (ui: ReactElement) => {
   const { modules } = card
   return rendered(ui, {
     wrapper: ({ children }: { children: ReactNode }) => (
       <ModulesContext.Provider value={modules}>
-        <RunCalls.Provider value={SAMPLE_CALLS}>{children}</RunCalls.Provider>
+        <SessionCalls.Provider value={SAMPLE_CALLS}>{children}</SessionCalls.Provider>
       </ModulesContext.Provider>
     ),
   })
@@ -53,20 +53,20 @@ afterEach(() => {
 // The conversation view: the user's prompt is a grey box on the right, the agent's reply renders
 // as Markdown, no row wears a label saying its kind, and a long prompt is cut short behind "Show more".
 describe('EventList conversation rows', () => {
-  test('a quota reading is a row only when the usage limit is almost reached or reached', () => {
-    const quota = (status: string): RunEvent => ({ kind: 'driver', event: { type: 'rate-limit', limit: { status, window: 'five_hour', resetsAt: Date.UTC(2026, 8, 30, 11, 30) } } })
-    render(<EventList events={[{ kind: 'driver', event: { type: 'start', prompt: 'hello' } }, quota('allowed'), quota('allowed_warning'), quota('rejected')]} stick={false} />)
-    // Two rows, not three: a quota that is fine is no row at all.
+  test('a usage reading is a row only when the usage limit is almost reached or reached', () => {
+    const usageLimit = (status: string): SessionEvent => ({ kind: 'driver', event: { type: 'rate-limit', limit: { status, window: 'five_hour', resetsAt: Date.UTC(2026, 8, 30, 11, 30) } } })
+    render(<EventList events={[{ kind: 'driver', event: { type: 'start', prompt: 'hello' } }, usageLimit('allowed'), usageLimit('allowed_warning'), usageLimit('rejected')]} stick={false} />)
+    // Two rows, not three: a usage limit that is fine is no row at all.
     expect(screen.queryAllByText(/usage limit/)).toHaveLength(2)
     expect(screen.getByText(/five-hour usage limit is almost reached/)).toBeTruthy()
     expect(screen.getByText(/five-hour usage limit was reached/)).toBeTruthy()
-    // When it comes back is said on the reader's own clock, not in the machine's spelling.
+    // When it comes back is said on the reader's own clock, not in the computer's spelling.
     expect(screen.getAllByText(formatResetMoment(Date.UTC(2026, 8, 30, 11, 30)))).toHaveLength(2)
     expect(screen.queryByText(/2026-09-30T11:30/)).toBeNull()
   })
 
   test('the name the session was given is no row: it is the name, not a step the agent took', () => {
-    const events: RunEvent[] = [
+    const events: SessionEvent[] = [
       { kind: 'driver', event: { type: 'start', prompt: 'make readme.md shorter' } },
       { kind: 'title', text: 'README.md condensing' },
       { kind: 'driver', event: { type: 'text', text: 'done' } },
@@ -77,10 +77,10 @@ describe('EventList conversation rows', () => {
     expect(screen.getByText('done')).toBeTruthy()
   })
 
-  test("the agent's session id is not a row: it is plumbing, read by the run's menu", () => {
-    const events: RunEvent[] = [
+  test("the agent's session id is not a row: it is plumbing, read by the session's menu", () => {
+    const events: SessionEvent[] = [
       { kind: 'driver', event: { type: 'start', prompt: 'hello' } },
-      { kind: 'session-update', sessionId: '88cd200f-6f76-4e3e-b694-b161ea9b5e3e' },
+      { kind: 'coding-agent-session', codingAgentSessionId: '88cd200f-6f76-4e3e-b694-b161ea9b5e3e' },
       { kind: 'driver', event: { type: 'text', text: 'hi' } },
     ]
     render(<EventList events={events} stick={false} />)
@@ -89,7 +89,7 @@ describe('EventList conversation rows', () => {
   })
 
   test('a message just sent shows at once as the last prompt, a box of its own', () => {
-    const events: RunEvent[] = [
+    const events: SessionEvent[] = [
       { kind: 'driver', event: { type: 'start', prompt: 'first' } },
       { kind: 'driver', event: { type: 'text', text: 'done' } },
     ]
@@ -100,7 +100,7 @@ describe('EventList conversation rows', () => {
   })
 
   test("a message a module sent for the person is drawn by the module in the chat (`chat.message`), the others as ever", () => {
-    const events: RunEvent[] = [
+    const events: SessionEvent[] = [
       { kind: 'driver', event: { type: 'start', prompt: 'make the cart page' } },
       { kind: 'driver', event: { type: 'text', text: 'done' } },
       { kind: 'driver', event: { type: 'steered', text: 'Ana commented on the design "Cart" (2026-12-11_cart):\n\n> Bolder' } },
@@ -109,9 +109,9 @@ describe('EventList conversation rows', () => {
     const modules = mountedOf({ views: { 'chat.message': [{ place: 'chat.message', id: 'designs', sent: text => text.startsWith('Ana commented on the design'), View: Row, package: '@openagt/designs', projects: ['p1'] }] } })
     rendered(
       <ModulesContext.Provider value={modules}>
-        <CallRun.Provider value={{ projectId: 'p1', agentId: 'run-1', working: false }}>
+        <CallSession.Provider value={{ projectId: 'p1', sessionId: 'session-1', working: false }}>
           <EventList events={events} stick={false} />
-        </CallRun.Provider>
+        </CallSession.Provider>
       </ModulesContext.Provider>,
     )
     expect(screen.getByText('Asked in a design: > Bolder')).toBeTruthy()
@@ -119,7 +119,7 @@ describe('EventList conversation rows', () => {
   })
 
   test('a prompt is a grey box on the right, and neither it nor the reply wears a label', () => {
-    const events: RunEvent[] = [
+    const events: SessionEvent[] = [
       { kind: 'driver', event: { type: 'start', prompt: 'what is your name?' } },
       { kind: 'driver', event: { type: 'text', text: 'I am **Claude**.' } },
     ]
@@ -136,7 +136,7 @@ describe('EventList conversation rows', () => {
   })
 
   test("a message sent after an answer stands 18 under it: the rows' 12 apart and 6 of its own", () => {
-    const events: RunEvent[] = [
+    const events: SessionEvent[] = [
       { kind: 'driver', event: { type: 'start', prompt: 'first' } },
       { kind: 'driver', event: { type: 'text', text: 'Answered.' } },
       { kind: 'driver', event: { type: 'result', text: 'Answered.' } },
@@ -150,7 +150,7 @@ describe('EventList conversation rows', () => {
   })
 
   test('no row wears a label saying its kind, and the rows sit in one centered column', () => {
-    const events: RunEvent[] = [
+    const events: SessionEvent[] = [
       { kind: 'driver', event: { type: 'start', prompt: 'go' } },
       { kind: 'driver', event: { type: 'text', text: 'On it.' } },
       { kind: 'log', message: 'A note.' },
@@ -188,7 +188,7 @@ describe('EventList conversation rows', () => {
 
   test('the first of a run of rows holds the time its line was written, shown while the pointer is on the row; a line with no time holds none', () => {
     const at = '2026-09-25T10:04:05.000Z'
-    const events: RunEvent[] = [
+    const events: SessionEvent[] = [
       { kind: 'driver', event: { type: 'start', prompt: 'hello' }, at },
       { kind: 'driver', event: { type: 'text', text: 'hi' } },
     ]
@@ -264,7 +264,7 @@ describe('EventList conversation rows', () => {
 
   test('the message being written and the finished message are drawn the same, so one takes the other\'s place without a jump', () => {
     const text = 'word '.repeat(40) + 'end'
-    const prompt: RunEvent = { kind: 'driver', event: { type: 'start', prompt: 'go' } }
+    const prompt: SessionEvent = { kind: 'driver', event: { type: 'start', prompt: 'go' } }
     // Its words come in one by one while it is written: the same words, in the same box.
     const shape = () => {
       const box = screen.getByText(/end$/).closest('.font-sans')!
@@ -296,10 +296,10 @@ describe('EventList conversation rows', () => {
 // The agent's steps between two messages (tool calls, thoughts) are one folded line, as Claude Code
 // on the web draws them, and the chat has no thinking row.
 describe('EventList tool calls', () => {
-  const prompt: RunEvent = { kind: 'driver', event: { type: 'start', prompt: 'go' } }
-  const call = (label: string, detail: string): RunEvent => ({ kind: 'driver', event: { type: 'action', label, detail } })
-  const thought = (text: string): RunEvent => ({ kind: 'driver', event: { type: 'thought', text } })
-  const said = (text: string): RunEvent => ({ kind: 'driver', event: { type: 'text', text } })
+  const prompt: SessionEvent = { kind: 'driver', event: { type: 'start', prompt: 'go' } }
+  const call = (label: string, detail: string): SessionEvent => ({ kind: 'driver', event: { type: 'action', label, detail } })
+  const thought = (text: string): SessionEvent => ({ kind: 'driver', event: { type: 'thought', text } })
+  const said = (text: string): SessionEvent => ({ kind: 'driver', event: { type: 'text', text } })
   const ids = () => Array.from(document.querySelectorAll('[data-message-id]')).map(n => n.getAttribute('data-message-id'))
 
   test('calls in a row are one line, and a message between two runs makes two lines', () => {
@@ -354,8 +354,8 @@ describe('EventList tool calls', () => {
   })
 
   test('what a call printed is no row: it is inside its call, by the call\'s id, also across a message', () => {
-    const run = (id: string, detail: string): RunEvent => ({ kind: 'driver', event: { type: 'action', label: 'Bash', detail, id } })
-    const printed = (id: string, text: string): RunEvent => ({ kind: 'driver', event: { type: 'output', id, text } })
+    const run = (id: string, detail: string): SessionEvent => ({ kind: 'driver', event: { type: 'action', label: 'Bash', detail, id } })
+    const printed = (id: string, text: string): SessionEvent => ({ kind: 'driver', event: { type: 'output', id, text } })
     // Two calls at once: their outputs come after both, the second one first, one after a message.
     render(<EventList events={[prompt, run('t1', 'ls'), run('t2', 'pwd'), printed('t2', '/repo'), said('Looking.'), printed('t1', 'a.ts'), printed('gone', 'lost')]} stick={false} />)
     expect(ids()).toEqual(['turn:1', '1', '4'])
@@ -369,7 +369,7 @@ describe('EventList tool calls', () => {
   })
 
   test('once a call has printed, it is over: it joins its run, and the last row says nothing until the next step', () => {
-    const run: RunEvent = { kind: 'driver', event: { type: 'action', label: 'Bash', detail: 'ls', id: 't1' } }
+    const run: SessionEvent = { kind: 'driver', event: { type: 'action', label: 'Bash', detail: 'ls', id: 't1' } }
     const { rerender } = render(<EventList events={[prompt, run]} working stick={false} />)
     // The command itself, as its row says it once it ran.
     expect(live()).toBe('ls')
@@ -386,9 +386,9 @@ describe('EventList tool calls', () => {
   })
 
   test('what the agent is thinking, as far as it has got, is the last row while it thinks, after a call as well', () => {
-    const run: RunEvent = { kind: 'driver', event: { type: 'action', label: 'Bash', detail: 'ls', id: 't1' } }
-    const printed: RunEvent = { kind: 'driver', event: { type: 'output', id: 't1', text: 'a.ts' } }
-    const thinking: RunEvent = { kind: 'driver', event: { type: 'thinking' } }
+    const run: SessionEvent = { kind: 'driver', event: { type: 'action', label: 'Bash', detail: 'ls', id: 't1' } }
+    const printed: SessionEvent = { kind: 'driver', event: { type: 'output', id: 't1', text: 'a.ts' } }
+    const thinking: SessionEvent = { kind: 'driver', event: { type: 'thinking' } }
     const { rerender } = render(<EventList events={[prompt, thinking]} thinking={'**Checking the tools**\n\nI am looking at what the repo has.'} working stick={false} />)
     expect(live()).toBe('Checking the tools')
     rerender(<EventList events={[prompt, run, printed, thinking]} thinking="Now the docs. Then the code." working stick={false} />)
@@ -402,24 +402,24 @@ describe('EventList tool calls', () => {
   })
 
   test('the tokens a turn wrote are no row and no words of the last row', () => {
-    const tokens = (n: number): RunEvent => ({ kind: 'driver', event: { type: 'tokens', tokens: n } })
+    const tokens = (n: number): SessionEvent => ({ kind: 'driver', event: { type: 'tokens', tokens: n } })
     const { container } = render(<EventList events={[prompt, tokens(12_000), call('Bash', 'ls'), tokens(96_912), { kind: 'driver', event: { type: 'text', text: 'Listed.' } }, tokens(98_100)]} working stick={false} />)
     expect(live()).toBe('Thinking')
     expect(container.textContent).not.toMatch(/tokens/)
   })
 
   test("while its turn is over and its own subagents still work it waits with no moving line; a subagent's message wakes it, and the line counts from then", () => {
-    const started: RunEvent = { kind: 'driver', event: { type: 'subagent', id: 'toolu_a', status: 'working', name: 'Map' }, at: '2026-10-01T10:00:10.000Z' }
-    const over: RunEvent = { kind: 'driver', event: { type: 'result', text: 'Both run.' }, at: '2026-10-01T10:00:20.000Z' }
-    const { rerender } = render(<EventList events={[prompt, started, { kind: 'driver', event: { type: 'text', text: 'Both run.' }, at: '2026-10-01T10:00:19.000Z' }, over]} working stick={false} />)
+    const started: SessionEvent = { kind: 'driver', event: { type: 'subagent', id: 'toolu_a', status: 'working', name: 'Map' }, at: '2026-10-01T10:00:10.000Z' }
+    const over: SessionEvent = { kind: 'driver', event: { type: 'result', text: 'Both session.' }, at: '2026-10-01T10:00:20.000Z' }
+    const { rerender } = render(<EventList events={[prompt, started, { kind: 'driver', event: { type: 'text', text: 'Both session.' }, at: '2026-10-01T10:00:19.000Z' }, over]} working stick={false} />)
     expect(screen.queryByRole('status')).toBeNull()
-    const woke: RunEvent = { kind: 'driver', event: { type: 'thinking' }, at: new Date().toISOString() }
-    rerender(<EventList events={[prompt, started, { kind: 'driver', event: { type: 'text', text: 'Both run.' }, at: '2026-10-01T10:00:19.000Z' }, over, woke]} working stick={false} />)
+    const woke: SessionEvent = { kind: 'driver', event: { type: 'thinking' }, at: new Date().toISOString() }
+    rerender(<EventList events={[prompt, started, { kind: 'driver', event: { type: 'text', text: 'Both session.' }, at: '2026-10-01T10:00:19.000Z' }, over, woke]} working stick={false} />)
     expect(screen.getByRole('status')).toBeTruthy()
   })
 
   test('while the agent starts or thinks, the chat\u2019s last row says "Thinking", with no dots and no seconds, as T3 Code\u2019s does', () => {
-    const thinking: RunEvent = { kind: 'driver', event: { type: 'thinking' } }
+    const thinking: SessionEvent = { kind: 'driver', event: { type: 'thinking' } }
     const { rerender } = render(<EventList events={[prompt]} working stick={false} />)
     expect(live()).toBe('Thinking')
     rerender(<EventList events={[prompt, thinking]} working stick={false} />)
@@ -443,8 +443,8 @@ describe('EventList tool calls', () => {
   })
 
   test('of the calls one message made, the last row says the first that gave nothing back yet: the one going on; those waiting behind it are in no line', () => {
-    const run = (id: string, command: string): RunEvent => ({ kind: 'driver', event: { type: 'action', label: 'Bash', detail: command, id } })
-    const printed = (id: string, text: string): RunEvent => ({ kind: 'driver', event: { type: 'output', id, text } })
+    const run = (id: string, command: string): SessionEvent => ({ kind: 'driver', event: { type: 'action', label: 'Bash', detail: command, id } })
+    const printed = (id: string, text: string): SessionEvent => ({ kind: 'driver', event: { type: 'output', id, text } })
     // A 20-second loop, then mktemp, in one message: Claude Code runs mktemp once the loop is over.
     const asked = [prompt, thought('First the loop.'), run('t1', 'sleep 20'), run('t2', 'mktemp -d')]
     const { rerender } = render(<EventList events={asked} working stick={false} />)
@@ -462,7 +462,7 @@ describe('EventList tool calls', () => {
     expect(screen.getByRole('button', { name: 'Ran pwd' })).toBeTruthy()
   })
 
-  test('the first call of a turn is the last row alone: no run line above it yet', () => {
+  test('the first call of a turn is the last row alone: no line of a run above it yet', () => {
     render(<EventList events={[prompt, call('Bash', 'ls')]} working stick={false} />)
     expect(live()).toBe('ls')
     expect(screen.queryByRole('button', { name: 'Ran ls' })).toBeNull()
@@ -489,41 +489,41 @@ describe('EventList tool calls', () => {
 // A question in the flow, as Claude Code on the web draws it: a grey "Asking …" line while it
 // waits, and, once answered, a small box holding the question and the answer.
 describe('EventList question and answer', () => {
-  const asked: RunEvent[] = [
+  const asked: SessionEvent[] = [
     { kind: 'driver', event: { type: 'start', prompt: 'Ask me which color' } },
     { kind: 'driver', event: { type: 'text', text: 'Which color do you prefer?\n\n```await-choices\n{ "title": "Which color do you prefer?" }\n```' } },
     { kind: 'choice', id: 'question', title: 'Which color do you prefer?', options: [{ id: 'opt:0', label: 'Red' }, { id: 'opt:1', label: 'Blue' }] },
     { kind: 'end', ok: false, waiting: true },
-  ] as RunEvent[]
-  const resumed = (prompt: string): RunEvent[] =>
-    [...asked, { kind: 'driver', event: { type: 'start', prompt } }, { kind: 'driver', event: { type: 'text', text: 'Red it is.' } }, { kind: 'end', ok: true }] as RunEvent[]
+  ] as SessionEvent[]
+  const resumed = (prompt: string): SessionEvent[] =>
+    [...asked, { kind: 'driver', event: { type: 'start', prompt } }, { kind: 'driver', event: { type: 'text', text: 'Red it is.' } }, { kind: 'end', ok: true }] as SessionEvent[]
 
   test("a question that waits is the card of the module that asks, in the chat, with its choices, answered there", () => {
-    render(<EventList events={asked} projectId="p1" agentId="r1" stick={false} />)
+    render(<EventList events={asked} projectId="p1" sessionId="r1" stick={false} />)
     const region = screen.getByRole('region', { name: 'Which color do you prefer?' })
     expect(within(region).getByRole('button', { name: 'Red' })).toBeTruthy()
     expect(within(region).getByRole('button', { name: 'Blue' })).toBeTruthy()
-    // The card answers the run, in its project; the keys are the newest question's.
-    expect(card.given.at(-1)).toMatchObject({ projectId: 'p1', agentId: 'r1', active: true, question: { id: 'question', title: 'Which color do you prefer?' } })
+    // The card answers the session, in its project; the keys are the newest question's.
+    expect(card.given.at(-1)).toMatchObject({ projectId: 'p1', sessionId: 'r1', active: true, question: { id: 'question', title: 'Which color do you prefer?' } })
   })
 
   test('where no module draws questions, a question that waits is said in words, and the person replies with a message', () => {
-    rendered(<EventList events={asked} projectId="p1" agentId="r1" stick={false} />)
+    rendered(<EventList events={asked} projectId="p1" sessionId="r1" stick={false} />)
     const region = screen.getByRole('region', { name: 'Which color do you prefer?' })
     expect(within(region).getByText('Red')).toBeTruthy()
     expect(within(region).queryByRole('button')).toBeNull()
   })
 
-  test('under a question the run waits on, the live line says nothing: the card is what waits', () => {
-    const { rerender } = render(<EventList events={asked} projectId="p1" agentId="r1" stick={false} />)
+  test('under a question the session waits on, the live line says nothing: the card is what waits', () => {
+    const { rerender } = render(<EventList events={asked} projectId="p1" sessionId="r1" stick={false} />)
     expect(screen.getByTestId('live-line').textContent).toBe('')
-    rerender(<EventList events={resumed('Red')} projectId="p1" agentId="r1" stick={false} />)
+    rerender(<EventList events={resumed('Red')} projectId="p1" sessionId="r1" stick={false} />)
     expect(screen.getByTestId('live-line').textContent).toBe('')
   })
 
   test('a question a message was sent to instead keeps its card, to read only, over that message (#3223)', () => {
     const { given, modules } = questionCard()
-    render(<ModulesContext.Provider value={modules}><EventList events={[...asked, { kind: 'driver', event: { type: 'start', prompt: 'run ls first' } }, { kind: 'driver', event: { type: 'text', text: 'Done.' } }] as RunEvent[]} projectId="p1" agentId="r1" stick={false} /></ModulesContext.Provider>)
+    render(<ModulesContext.Provider value={modules}><EventList events={[...asked, { kind: 'driver', event: { type: 'start', prompt: 'run ls first' } }, { kind: 'driver', event: { type: 'text', text: 'Done.' } }] as SessionEvent[]} projectId="p1" sessionId="r1" stick={false} /></ModulesContext.Provider>)
     // It asks nothing any more.
     expect(screen.queryByRole('region', { name: 'Which color do you prefer?' })).toBeNull()
     const card = screen.getByRole('group', { name: 'Which color do you prefer?' })
@@ -535,7 +535,7 @@ describe('EventList question and answer', () => {
     const { given, modules } = questionCard()
     const several = asked.map(e => (e.kind === 'choice' ? { ...e, next: [{ title: 'Which size?', options: [{ id: 's', label: 'Small' }] }, { title: 'Who for?', options: [{ id: 'a', label: 'Anyone' }] }] } : e))
     const prompt = answersPrompt([{ question: 'Which color do you prefer?', answer: 'Red' }, { question: 'Which size?' }, { question: 'Who for?', answer: 'Anyone' }])
-    render(<ModulesContext.Provider value={modules}><EventList events={[...several, { kind: 'driver', event: { type: 'start', prompt } }] as RunEvent[]} projectId="p1" agentId="r1" stick={false} /></ModulesContext.Provider>)
+    render(<ModulesContext.Provider value={modules}><EventList events={[...several, { kind: 'driver', event: { type: 'start', prompt } }] as SessionEvent[]} projectId="p1" sessionId="r1" stick={false} /></ModulesContext.Provider>)
     expect(given.at(-1)!.answered).toEqual(['Red', undefined, 'Anyone'])
     expect(within(screen.getByRole('group', { name: 'Your answer' })).getByRole('group', { name: 'Which color do you prefer?' })).toBeTruthy()
     // Once, where it stood, and no sentence of OpenAgent's.
@@ -544,20 +544,20 @@ describe('EventList question and answer', () => {
   })
 
   test('the card waits for the words above it: not while more are coming', () => {
-    const said: RunEvent = { kind: 'driver', event: { type: 'text', text: 'Three tasks, each with its own files.' } }
+    const said: SessionEvent = { kind: 'driver', event: { type: 'text', text: 'Three tasks, each with its own files.' } }
     const events = [asked[0]!, said, asked[2]!, asked[3]!]
     const card = () => screen.queryByRole('region', { name: 'Which color do you prefer?' })
-    const { rerender } = render(<EventList events={events} working projectId="p1" agentId="r1" stick={false} />)
+    const { rerender } = render(<EventList events={events} working projectId="p1" sessionId="r1" stick={false} />)
     expect(card()).toBeTruthy()
-    rerender(<EventList events={events} working writing="And more" projectId="p1" agentId="r1" stick={false} />)
+    rerender(<EventList events={events} working writing="And more" projectId="p1" sessionId="r1" stick={false} />)
     expect(card()).toBeNull()
   })
 
   test('a message that came whole is shown whole, and its question card with it', () => {
     const media = window.matchMedia
     window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) as unknown as MediaQueryList
-    const said: RunEvent = { kind: 'driver', event: { type: 'text', text: 'A reply nobody saw being written.' }, at: new Date().toISOString() }
-    render(<EventList events={[asked[0]!, said, asked[2]!, asked[3]!]} working projectId="p1" agentId="r1" stick={false} />)
+    const said: SessionEvent = { kind: 'driver', event: { type: 'text', text: 'A reply nobody saw being written.' }, at: new Date().toISOString() }
+    render(<EventList events={[asked[0]!, said, asked[2]!, asked[3]!]} working projectId="p1" sessionId="r1" stick={false} />)
     expect(screen.getByText('A reply nobody saw being written.')).toBeTruthy()
     expect(screen.getByRole('region', { name: 'Which color do you prefer?' })).toBeTruthy()
     window.matchMedia = media
@@ -565,9 +565,9 @@ describe('EventList question and answer', () => {
 
   test('the turn a question ended has its copy and time under the card, not under what was said before it; the copy takes what was said, and a reply that was only the question\'s block adds nothing', async () => {
     const at = '2026-09-25T10:04:05.000Z'
-    const said: RunEvent = { kind: 'driver', event: { type: 'text', text: 'Here is the plan.' }, at }
-    const block: RunEvent = { kind: 'driver', event: { type: 'text', text: '```await-choices\n{ "title": "Which color do you prefer?", "options": [{ "label": "Red" }] }\n```' }, at }
-    render(<EventList events={[asked[0]!, said, block, { ...asked[2]!, at }, asked[3]!]} projectId="p1" agentId="r1" stick={false} />)
+    const said: SessionEvent = { kind: 'driver', event: { type: 'text', text: 'Here is the plan.' }, at }
+    const block: SessionEvent = { kind: 'driver', event: { type: 'text', text: '```await-choices\n{ "title": "Which color do you prefer?", "options": [{ "label": "Red" }] }\n```' }, at }
+    render(<EventList events={[asked[0]!, said, block, { ...asked[2]!, at }, asked[3]!]} projectId="p1" sessionId="r1" stick={false} />)
     const row = screen.getByRole('region', { name: 'Which color do you prefer?' }).closest('[data-message-id]') as HTMLElement
     const copy = within(row).getByRole('button', { name: 'Copy this message' })
     expect(row.querySelector('time')).toBeTruthy()
@@ -593,7 +593,7 @@ describe('EventList question and answer', () => {
 
   test("OpenAgent stopped for an update: nothing in the chat, paused or gone on (the rail's Settings gear says it), and its prompt no row of its own", () => {
     const by = { openagent: 'update' as const, from: 'b429fa098393e8369e5735ae3f767d8c0a063027', to: 'f8c9db516590c68ca548d5fc22b003349a238f92' }
-    const before: RunEvent[] = [
+    const before: SessionEvent[] = [
       { kind: 'driver', event: { type: 'start', prompt: 'fix the parser' } },
       { kind: 'driver', event: { type: 'text', text: 'Looking at the parser.' } },
       { kind: 'end', ok: false, paused: true, by, at: '2026-12-09T15:33:42.000Z' },
@@ -603,7 +603,7 @@ describe('EventList question and answer', () => {
     expect(screen.queryByText(/OpenAgent/)).toBeNull()
     expect(screen.queryByText('Stopped')).toBeNull()
 
-    const after: RunEvent[] = [...before, { kind: 'driver', event: { type: 'start', prompt: updatedPrompt(['pnpm test']), by }, at: '2026-12-09T15:34:54.000Z' }, { kind: 'driver', event: { type: 'text', text: 'Going on with the parser.' } }]
+    const after: SessionEvent[] = [...before, { kind: 'driver', event: { type: 'start', prompt: updatedPrompt(['pnpm test']), by }, at: '2026-12-09T15:34:54.000Z' }, { kind: 'driver', event: { type: 'text', text: 'Going on with the parser.' } }]
     rerender(<EventList events={after} stick={false} />)
     expect(screen.queryByTestId('restart-card')).toBeNull()
     expect(screen.queryByText(/OpenAgent/)).toBeNull()
@@ -614,8 +614,8 @@ describe('EventList question and answer', () => {
   })
 
   test('a restart with no update is a slim card, its icon turning and a bar moving, then how long it stood paused once it went on, and its prompt no row of its own', () => {
-    const paused: RunEvent = { kind: 'end', ok: false, paused: true, by: { openagent: 'restart' }, at: '2026-12-09T15:33:42.000Z' }
-    const before: RunEvent[] = [{ kind: 'driver', event: { type: 'start', prompt: 'fix the parser' } }, { kind: 'driver', event: { type: 'text', text: 'Looking at the parser.' } }, paused]
+    const paused: SessionEvent = { kind: 'end', ok: false, paused: true, by: { openagent: 'restart' }, at: '2026-12-09T15:33:42.000Z' }
+    const before: SessionEvent[] = [{ kind: 'driver', event: { type: 'start', prompt: 'fix the parser' } }, { kind: 'driver', event: { type: 'text', text: 'Looking at the parser.' } }, paused]
     const { rerender } = render(<EventList events={before} stick={false} />)
     const card = screen.getByRole('status')
     expect(within(card).getByText('Restarting OpenAgent')).toBeTruthy()
@@ -634,8 +634,8 @@ describe('EventList question and answer', () => {
     expect(screen.getAllByTestId('restart-card')).toHaveLength(1)
   })
 
-  test("after a usage limit, the prompt the run went on with once there was room again is OpenAgent's note, not my message", () => {
-    const events: RunEvent[] = [
+  test("after a usage limit, the prompt the session went on with once there was room again is OpenAgent's note, not my message", () => {
+    const events: SessionEvent[] = [
       { kind: 'driver', event: { type: 'start', prompt: 'fix the parser' } },
       { kind: 'driver', event: { type: 'error', message: "You've hit your 5-hour limit" } },
       { kind: 'end', ok: false, detail: 'claude-code exited (1)' },
@@ -651,7 +651,7 @@ describe('EventList question and answer', () => {
 
   test('a usage limit OpenAgent went on from on another account is one calm line, with no red box', () => {
     const said = "You've hit your weekly limit · resets Dec 6, 4pm (Europe/Budapest)"
-    const events: RunEvent[] = [
+    const events: SessionEvent[] = [
       { kind: 'driver', event: { type: 'start', prompt: 'fix the parser' } },
       { kind: 'driver', event: { type: 'text', text: 'Looking at the parser.' } },
       { kind: 'driver', event: { type: 'rate-limit', limit: { status: 'rejected', window: 'seven_day', resetsAt: Date.parse('2026-12-06T15:00:00Z') } } },
@@ -681,12 +681,12 @@ describe('EventList question and answer', () => {
   })
 
   test('an agent that asks twice under one id: each answered question is said once, by its box', () => {
-    const second: RunEvent[] = [
+    const second: SessionEvent[] = [
       ...resumed('You paused to ask: "Which color do you prefer?". The user chose: Red. Continue with that decision.'),
       { kind: 'choice', id: 'question', title: 'Which size?', options: [{ id: 'opt:0', label: 'Small' }] },
       { kind: 'end', ok: false, waiting: true },
       { kind: 'driver', event: { type: 'start', prompt: 'You paused to ask: "Which size?". The user chose: Small. Continue with that decision.' } },
-    ] as RunEvent[]
+    ] as SessionEvent[]
     render(<EventList events={second} projectId="p1" stick={false} />)
     expect(screen.getAllByRole('group', { name: 'Your answer' }).map(n => n.textContent)).toEqual(['Which color do you prefer?Red', 'Which size?Small'])
     expect(screen.queryByText(/\? Which/)).toBeNull()
@@ -694,7 +694,7 @@ describe('EventList question and answer', () => {
   })
 
   test('an answered question goes on the same turn: one footer at its end, whose copy takes all the agent said since my message', async () => {
-    const before: RunEvent = { kind: 'driver', event: { type: 'text', text: 'Here are the words.' } }
+    const before: SessionEvent = { kind: 'driver', event: { type: 'text', text: 'Here are the words.' } }
     const events = resumed('You paused to ask: "Which color do you prefer?". The user chose: Red. Continue with that decision.')
     render(<EventList events={[events[0]!, before, ...events.slice(1)]} projectId="p1" stick={false} />)
     // Besides my message's own copy, one: under the turn's last message.
@@ -721,8 +721,8 @@ describe('EventList question and answer', () => {
 describe('EventList, the session being set up', () => {
   const setup = { workspace: '/repo/.branches/agent-1', branch: 'agent-1', driver: 'codex' }
   const ids = () => Array.from(document.querySelectorAll('[data-message-id]')).map(n => n.getAttribute('data-message-id'))
-  const prompt: RunEvent = { kind: 'driver', event: { type: 'start', prompt: 'go' } }
-  const said: RunEvent = { kind: 'driver', event: { type: 'text', text: 'Hello.' } }
+  const prompt: SessionEvent = { kind: 'driver', event: { type: 'start', prompt: 'go' } }
+  const said: SessionEvent = { kind: 'driver', event: { type: 'text', text: 'Hello.' } }
 
   const commit = 'When you finish, if you changed any file, commit your work.'
   /** Open the one "Sent prompt" of the chat: each part of the text the agent was sent, under who put it there. */
@@ -732,7 +732,7 @@ describe('EventList, the session being set up', () => {
   }
 
   test('a prompt with a sentence added after it shows the person\'s words alone, and "Sent prompt" under them opens to the whole text, each part under who put it there (#2527, #2820)', () => {
-    const told: RunEvent = { kind: 'driver', event: { type: 'start', prompt: 'Fix the typo', added: commit } }
+    const told: SessionEvent = { kind: 'driver', event: { type: 'start', prompt: 'Fix the typo', added: commit } }
     const { container } = render(<EventList events={[told, { kind: 'driver', event: { type: 'text', text: 'Fixed.' } }]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
     expect(screen.getByText('Fix the typo')).toBeTruthy()
     expect(container.textContent).not.toContain('When you finish')
@@ -741,7 +741,7 @@ describe('EventList, the session being set up', () => {
 
   test('"Sent prompt" opens to all the agent was sent, in the order it read it, a plugin\'s part under its package; a prompt with nothing more has no such line', () => {
     const parts = [{ text: 'Your repos:\n\n/lib' }, { text: 'A person answers.', plugin: '@openagt/ask' }]
-    const handed: RunEvent = { kind: 'driver', event: { type: 'start', prompt: 'Fix it', ...joinParts(parts), added: commit } }
+    const handed: SessionEvent = { kind: 'driver', event: { type: 'start', prompt: 'Fix it', ...joinParts(parts), added: commit } }
     const { container } = render(<EventList events={[handed, said, { kind: 'driver', event: { type: 'start', prompt: 'And this one' } }]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
     expect(container.textContent).not.toContain('A person answers')
     const opens = screen.getByRole('button', { name: 'Sent prompt' })
@@ -758,7 +758,7 @@ describe('EventList, the session being set up', () => {
     expect(container.querySelector('pre')).toBeNull()
   })
 
-  const loadedOf = ({ files = [], servers = [], skills = [], system }: { files?: GivenItem[]; servers?: GivenItem[]; skills?: GivenItem[]; system?: string }): RunEvent => ({
+  const loadedOf = ({ files = [], servers = [], skills = [], system }: { files?: GivenItem[]; servers?: GivenItem[]; skills?: GivenItem[]; system?: string }): SessionEvent => ({
     kind: 'driver',
     event: {
       type: 'loaded',
@@ -832,9 +832,9 @@ describe('EventList, the session being set up', () => {
       return name === 'a.md' ? '---\nname: branches\n---\n\n# Branches\n' : null
     })
     render(
-      <CallRun.Provider value={{ projectId: 'p1', agentId: 'run-1', working: false }}>
+      <CallSession.Provider value={{ projectId: 'p1', sessionId: 'session-1', working: false }}>
         <EventList events={[prompt, withFiles, said]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />
-      </CallRun.Provider>,
+      </CallSession.Provider>,
     )
     openSent()
     const panel = screen.getByRole('region', { name: 'Skills' })
@@ -848,7 +848,7 @@ describe('EventList, the session being set up', () => {
     expect(kept).not.toHaveBeenCalled()
     fireEvent.click(file)
     await waitFor(() => expect(panel.querySelector('pre')?.textContent).toBe('---\nname: branches\n---\n\n# Branches'))
-    expect(kept.mock.calls).toEqual([['p1', { agentId: 'run-1', name: 'a.md' }]])
+    expect(kept.mock.calls).toEqual([['p1', { sessionId: 'session-1', name: 'a.md' }]])
     press('branches')
     for (const [skill, words] of [['plan', 'Not on this computer.'], ['queue', 'Could not load it.']] as const) {
       press(skill)
@@ -882,7 +882,7 @@ describe('EventList, the session being set up', () => {
   })
 
   test("an answer to the agent's question has \"Sent prompt\" only where OpenAgent added words to it, and then only those: its sentence says no more than the box (#2912)", () => {
-    const answer = (more: object = {}): RunEvent => ({ kind: 'driver', event: { type: 'start', prompt: continuationPrompt('Which way?', 'Left'), ...more } }) as RunEvent
+    const answer = (more: object = {}): SessionEvent => ({ kind: 'driver', event: { type: 'start', prompt: continuationPrompt('Which way?', 'Left'), ...more } }) as SessionEvent
     const { rerender } = render(<EventList events={[prompt, said, answer()]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
     expect(screen.getByRole('group', { name: 'Your answer' }).textContent).toBe('Which way?Left')
     expect(screen.queryByRole('button', { name: 'Sent prompt' })).toBeNull()
@@ -891,17 +891,17 @@ describe('EventList, the session being set up', () => {
   })
 
   test('under an answer, too: a context that changed, and all of it when a fresh conversation starts with the answer', () => {
-    const has = (...skills: string[]): RunEvent => loadedOf({ skills: skills.map(name => ({ name })) })
-    const answer = { kind: 'driver', event: { type: 'start', prompt: continuationPrompt('Which way?', 'Left') } } as RunEvent
+    const has = (...skills: string[]): SessionEvent => loadedOf({ skills: skills.map(name => ({ name })) })
+    const answer = { kind: 'driver', event: { type: 'start', prompt: continuationPrompt('Which way?', 'Left') } } as SessionEvent
     const row = () => screen.getByRole('group', { name: 'Your answer' }).closest('[data-message-id]') as HTMLElement
     const lines = () => within(row()).getAllByRole('button').map(button => button.textContent)
-    const before: RunEvent[] = [prompt, { kind: 'session-update', sessionId: 'a' }, has(), said, answer]
-    const { unmount } = render(<EventList events={[...before, { kind: 'session-update', sessionId: 'a' }, has('deploy')]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
+    const before: SessionEvent[] = [prompt, { kind: 'coding-agent-session', codingAgentSessionId: 'a' }, has(), said, answer]
+    const { unmount } = render(<EventList events={[...before, { kind: 'coding-agent-session', codingAgentSessionId: 'a' }, has('deploy')]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
     expect(lines()).toEqual(['Context changed'])
     fireEvent.click(within(row()).getByRole('button'))
     expect(listed('Skills', row())).toEqual(['deploy (added)'])
     unmount()
-    render(<EventList events={[...before, { kind: 'session-update', sessionId: 'b' }, has('deploy')]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
+    render(<EventList events={[...before, { kind: 'coding-agent-session', codingAgentSessionId: 'b' }, has('deploy')]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
     expect(lines()).toEqual(['Sent prompt'])
     fireEvent.click(within(row()).getByRole('button'))
     expect(within(row()).getByRole('region', { name: "Your answer, as sent to the agent" })).toBeTruthy()
@@ -909,7 +909,7 @@ describe('EventList, the session being set up', () => {
   })
 
   test('the whole context is the first message\'s alone: a later one shows "Sent prompt" only where OpenAgent added words, and then only those', () => {
-    const later = (event: object): RunEvent => ({ kind: 'driver', event: { type: 'start', ...event } }) as RunEvent
+    const later = (event: object): SessionEvent => ({ kind: 'driver', event: { type: 'start', ...event } }) as SessionEvent
     const { rerender } = render(<EventList events={[prompt, loaded, said, later({ prompt: 'And this one' }), loaded, said]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
     const first = screen.getByText('go').closest('[data-message-id]') as HTMLElement
     expect(screen.getAllByRole('button', { name: 'Sent prompt' })).toEqual([within(first).getByRole('button', { name: 'Sent prompt' })])
@@ -933,7 +933,7 @@ describe('EventList, the session being set up', () => {
   test('a message\'s images stand as tiles over its box, from this computer\'s copies, for a message read mid-turn and one still waiting too; one this computer no longer keeps says so', () => {
     const shot = `${'a'.repeat(64)}.png`
     const other = `${'b'.repeat(64)}.jpg`
-    const events: RunEvent[] = [
+    const events: SessionEvent[] = [
       { kind: 'driver', event: { type: 'start', prompt: 'What word is in it?', images: [shot] } },
       said,
       { kind: 'driver', event: { type: 'steered', text: 'And this one?', id: 'm1', images: [other] } },
@@ -958,11 +958,11 @@ describe('EventList, the session being set up', () => {
     expect(screen.getByRole('button', { name: 'Cancel and edit message' })).toBeTruthy()
   })
 
-  test("the images the run's log kept go where they were: a reply draws the ones it names from this computer's copies, a call opened shows those it read or made, as the agent saw them, and the person's message is as they typed it", async () => {
+  test("the images the session's log kept go where they were: a reply draws the ones it names from this computer's copies, a call opened shows those it read or made, as the agent saw them, and the person's message is as they typed it", async () => {
     const chart = `${'c'.repeat(64)}.png`
     const logo = `${'d'.repeat(64)}.svg`
     const shot = `${'e'.repeat(64)}.png`
-    const events: RunEvent[] = [
+    const events: SessionEvent[] = [
       { kind: 'driver', event: { type: 'start', prompt: 'Show me ![logo](logo.svg)' } },
       { kind: 'driver', event: { type: 'action', label: 'Bash', detail: 'python3 plot.py chart.png', id: 't1' } },
       { kind: 'driver', event: { type: 'output', id: 't1', text: 'done', images: [{ name: chart, path: 'chart.png' }] } },
@@ -974,9 +974,9 @@ describe('EventList, the session being set up', () => {
     const opened: string[] = []
     const { container } = render(
       <OpenFile.Provider value={path => opened.push(path)}>
-        <Checkout.Provider value="/w">
+        <CopyPath.Provider value="/w">
           <EventList events={events} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />
-        </Checkout.Provider>
+        </CopyPath.Provider>
       </OpenFile.Provider>,
     )
     expect(container.querySelector('[data-typed]')?.textContent).toBe('Show me ![logo](logo.svg)')
@@ -997,11 +997,11 @@ describe('EventList, the session being set up', () => {
     const large = await screen.findByRole('dialog', { name: 'Image' })
     expect(large.querySelector('img')!.getAttribute('src')).toBe(`/_images/${shot}`)
     expect(large.textContent).toContain('page.png')
-    // A screenshot outside the checkout is no file the side panel shows: no button opens it there.
+    // A screenshot outside the copy is no file the side panel shows: no button opens it there.
     expect(within(large).queryByRole('button', { name: /in the side panel/ })).toBeNull()
     fireEvent.click(within(large).getByRole('button', { name: 'Close' }))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Image' })).toBeNull())
-    // A file of the checkout's has its button beside its name, which opens it there.
+    // A file of the copy's has its button beside its name, which opens it there.
     fireEvent.click(screen.getByRole('button', { name: 'Open chart.png' }))
     fireEvent.click(within(await screen.findByRole('dialog', { name: 'Image' })).getByRole('button', { name: 'Open chart.png in the side panel' }))
     expect(opened).toEqual(['chart.png'])
@@ -1043,7 +1043,7 @@ describe('EventList, the session being set up', () => {
   })
 
   test('a group of steps says when its last step was taken at the line\'s end, under the pointer only, opened or not', () => {
-    const steps: RunEvent[] = ['10:04:05', '10:04:09'].map((time, n) => ({ kind: 'driver', event: { type: 'action', label: 'Bash', detail: `ls ${n}` }, at: `2026-09-25T${time}.000Z` }))
+    const steps: SessionEvent[] = ['10:04:05', '10:04:09'].map((time, n) => ({ kind: 'driver', event: { type: 'action', label: 'Bash', detail: `ls ${n}` }, at: `2026-09-25T${time}.000Z` }))
     render(<EventList events={[prompt, ...steps, said]} setup={setup} stick={false} working />)
     const time = () => (screen.getByRole('button', { name: 'Ran 2 commands' }).closest('.group\\/status') as HTMLElement).querySelector('.tabular-nums')!
     expect(time().textContent).toBe(formatClock('2026-09-25T10:04:09.000Z'))
@@ -1064,22 +1064,22 @@ describe('EventList row colour', () => {
   })
 
   test('an error the agent reported itself renders in red (#1500)', () => {
-    render(<EventList events={[{ kind: 'error', headline: 'gh is not logged in' }]} stick={false} />)
-    expect(screen.getByText(/gh is not logged in/).className).toContain('text-danger')
+    render(<EventList events={[{ kind: 'error', headline: 'gh is not signed in' }]} stick={false} />)
+    expect(screen.getByText(/gh is not signed in/).className).toContain('text-danger')
   })
 
-  test('a failed run renders in red (#1199)', () => {
+  test('a failed session renders in red (#1199)', () => {
     render(<EventList events={[{ kind: 'end', ok: false, detail: 'exited 1' }]} stick={false} />)
     expect(screen.getByText('Failed — exited 1').className).toContain('text-danger')
   })
 
-  test('a stopped run is no error: a rule says where it was stopped, when its log has no Stop of a person (#1199)', () => {
+  test('a stopped session is no error: a rule says where it was stopped, when its log has no Stop of a person (#1199)', () => {
     render(<EventList events={[{ kind: 'end', ok: false, stopped: true }]} stick={false} />)
     expect(screen.getByText('Stopped')).toBeTruthy()
     expect(document.querySelector('.text-danger')).toBeNull()
   })
 
-  test('a run waiting on its question is not a failure, and a finished one is not either: neither has an end line (#1774, #1199)', () => {
+  test('a session waiting on its question is not a failure, and a finished one is not either: neither has an end line (#1774, #1199)', () => {
     const { unmount } = render(<EventList events={[{ kind: 'end', ok: false, waiting: true }]} stick={false} />)
     expect(screen.queryByText(/waiting for an answer|Failed/)).toBeNull()
     unmount()
@@ -1094,7 +1094,7 @@ describe('EventList prompt placement', () => {
   const rowText = () => Array.from(document.querySelectorAll('[data-message-id]')).map(n => n.textContent ?? '')
 
   test('the first prompt is hoisted above the session row (#1170)', () => {
-    const events: RunEvent[] = [
+    const events: SessionEvent[] = [
       { kind: 'session', driver: 'claude-code', workspace: '/repo', fake: false },
       { kind: 'driver', event: { type: 'start', prompt: 'add a search box' } },
       { kind: 'driver', event: { type: 'text', text: 'done' } },
@@ -1104,7 +1104,7 @@ describe('EventList prompt placement', () => {
   })
 
   test('a later turn stays where it happened, in the conversation (#1170)', () => {
-    const events: RunEvent[] = [
+    const events: SessionEvent[] = [
       { kind: 'session', driver: 'claude-code', workspace: '/repo', fake: false },
       { kind: 'driver', event: { type: 'start', prompt: 'first question' } },
       { kind: 'driver', event: { type: 'text', text: 'first answer' } },
@@ -1118,7 +1118,7 @@ describe('EventList prompt placement', () => {
   })
 
   test('a log with no prompt at all is left alone (#1170)', () => {
-    const events: RunEvent[] = [
+    const events: SessionEvent[] = [
       { kind: 'session', driver: 'claude-code', workspace: '/repo', fake: false },
       { kind: 'driver', event: { type: 'text', text: 'resumed reply' } },
     ]
@@ -1130,7 +1130,7 @@ describe('EventList prompt placement', () => {
 // With a projectId, an open `choice` is no row (its page asks it above the message box), and a
 // resolved one collapses to the AnsweredChoice ✓ card.
 describe('EventList choice rows', () => {
-  const gate = (id = 'gate-1'): RunEvent => ({
+  const gate = (id = 'gate-1'): SessionEvent => ({
     kind: 'choice',
     id,
     title: 'Start the next backlog item?',
@@ -1140,39 +1140,39 @@ describe('EventList choice rows', () => {
     ],
     recommended: 'work',
   })
-  const resolved = (id = 'gate-1'): RunEvent => ({ kind: 'choice-resolved', id, picked: 'work', by: 'user' })
+  const resolved = (id = 'gate-1'): SessionEvent => ({ kind: 'choice-resolved', id, picked: 'work', by: 'user' })
 
   test('a turn that ended on a question the person answered has no copy and time under what was said before it: the answer stands where the card was', async () => {
-    const said: RunEvent = { kind: 'driver', event: { type: 'text', text: 'Here is the plan.' } }
-    const answered: RunEvent = { kind: 'driver', event: { type: 'start', prompt: continuationPrompt('Start the next backlog item?', 'Work on it') } }
-    const first: RunEvent = { kind: 'driver', event: { type: 'start', prompt: 'Plan the next item' } }
-    render(<EventList events={[first, said, gate(), answered, { kind: 'driver', event: { type: 'text', text: 'On it.' } }]} stick={false} projectId="p1" agentId="r1" />)
+    const said: SessionEvent = { kind: 'driver', event: { type: 'text', text: 'Here is the plan.' } }
+    const answered: SessionEvent = { kind: 'driver', event: { type: 'start', prompt: continuationPrompt('Start the next backlog item?', 'Work on it') } }
+    const first: SessionEvent = { kind: 'driver', event: { type: 'start', prompt: 'Plan the next item' } }
+    render(<EventList events={[first, said, gate(), answered, { kind: 'driver', event: { type: 'text', text: 'On it.' } }]} stick={false} projectId="p1" sessionId="r1" />)
     expect(screen.getByRole('group', { name: 'Your answer' }).textContent).toBe('Start the next backlog item?Work on it')
     const before = screen.getByText('Here is the plan.').closest('[data-message-id]') as HTMLElement
     expect(within(before).queryByRole('button', { name: 'Copy this message' })).toBeNull()
   })
 
   test('an answer just given stands where the card was, and the agent\'s own line of it lands in that same place: nothing comes at the end and goes back up', async () => {
-    const first: RunEvent = { kind: 'driver', event: { type: 'start', prompt: 'Plan the next item' } }
-    const said: RunEvent = { kind: 'driver', event: { type: 'text', text: 'Here is the plan.' } }
-    const waiting: RunEvent = { kind: 'end', ok: false, waiting: true }
+    const first: SessionEvent = { kind: 'driver', event: { type: 'start', prompt: 'Plan the next item' } }
+    const said: SessionEvent = { kind: 'driver', event: { type: 'text', text: 'Here is the plan.' } }
+    const waiting: SessionEvent = { kind: 'end', ok: false, waiting: true }
     const answer = continuationPrompt('Start the next backlog item?', 'Work on it')
     const order = () => [...document.querySelectorAll('[data-message-id]')].map(row => (row.querySelector('[aria-label="Your answer"]') ? 'answer' : (row.textContent ?? '').slice(0, 9)))
-    const { rerender } = render(<EventList events={[first, said, gate(), waiting]} sending={answer} stick={false} projectId="p1" agentId="r1" />)
+    const { rerender } = render(<EventList events={[first, said, gate(), waiting]} sending={answer} stick={false} projectId="p1" sessionId="r1" />)
     expect(screen.queryByRole('region', { name: 'Start the next backlog item?' })).toBeNull()
     expect(screen.getByRole('group', { name: 'Your answer' }).textContent).toBe('Start the next backlog item?Work on it')
     const sent = order()
     expect(sent).toEqual(['Plan the n', 'Here is t', 'answer'].map(t => t.slice(0, 9)))
     const sentRow = screen.getByRole('group', { name: 'Your answer' }).closest('[data-message-id]')!.className
     // The agent's own line of it arrives: the same box, in the same place, with the same room around it.
-    rerender(<EventList events={[first, said, gate(), waiting, { kind: 'driver', event: { type: 'start', prompt: answer } }]} stick={false} projectId="p1" agentId="r1" />)
+    rerender(<EventList events={[first, said, gate(), waiting, { kind: 'driver', event: { type: 'start', prompt: answer } }]} stick={false} projectId="p1" sessionId="r1" />)
     expect(order()).toEqual(sent)
     expect(screen.getByRole('group', { name: 'Your answer' }).closest('[data-message-id]')!.className).toBe(sentRow)
   })
 
   test('an open gate is its card in the flow, right under what the agent said', () => {
-    const said: RunEvent = { kind: 'driver', event: { type: 'text', text: 'Here is the plan.' } }
-    render(<EventList events={[said, gate()]} stick={false} projectId="p1" agentId="r1" />)
+    const said: SessionEvent = { kind: 'driver', event: { type: 'text', text: 'Here is the plan.' } }
+    render(<EventList events={[said, gate()]} stick={false} projectId="p1" sessionId="r1" />)
     expect(screen.getByText('Here is the plan.')).toBeTruthy()
     const rows = document.querySelectorAll('[data-message-id]')
     expect(rows).toHaveLength(2)
@@ -1202,7 +1202,7 @@ describe('EventList choice rows', () => {
     expect(screen.queryByRole('region', { name: 'Start the next backlog item?' })).toBeNull()
   })
 
-  test("a person's pick is a bubble on the right, with no time beside it; one a headless run made itself stays an outlined card on the left", () => {
+  test("a person's pick is a bubble on the right, with no time beside it; one a headless session made itself stays an outlined card on the left", () => {
     const card = () => screen.getByRole('button', { name: /Start the next backlog item\?/ }).parentElement!
     const at = '2026-11-21T19:14:00.000Z'
     const { rerender } = render(<EventList events={[{ ...gate(), at }, resolved()]} stick={false} projectId="p1" />)
@@ -1229,20 +1229,20 @@ describe('EventList choice rows', () => {
     expect(screen.getByText(/Start the next backlog item\?/)).toBeTruthy()
   })
 
-  test('a run that ended waiting on its question asks it in its card; once the agent went on with no recorded pick, the question is its text (#1774)', () => {
-    const waiting: RunEvent = { kind: 'end', ok: false, waiting: true }
-    const { rerender } = render(<EventList events={[gate(), waiting]} stick={false} projectId="p1" agentId="r1" />)
+  test('a session that ended waiting on its question asks it in its card; once the agent went on with no recorded pick, the question is its text (#1774)', () => {
+    const waiting: SessionEvent = { kind: 'end', ok: false, waiting: true }
+    const { rerender } = render(<EventList events={[gate(), waiting]} stick={false} projectId="p1" sessionId="r1" />)
     expect(screen.getByRole('region', { name: 'Start the next backlog item?' })).toBeTruthy()
     expect(screen.queryByText(/\? Start the next backlog item\?/)).toBeNull()
-    // The person's own message resumed the run: no pick was recorded, so the question stays as text.
-    const next: RunEvent = { kind: 'driver', event: { type: 'text', text: 'On it.' } }
-    rerender(<EventList events={[gate(), waiting, next]} stick={false} projectId="p1" agentId="r1" />)
+    // The person's own message resumed the session: no pick was recorded, so the question stays as text.
+    const next: SessionEvent = { kind: 'driver', event: { type: 'text', text: 'On it.' } }
+    rerender(<EventList events={[gate(), waiting, next]} stick={false} projectId="p1" sessionId="r1" />)
     expect(screen.queryByRole('region', { name: 'Start the next backlog item?' })).toBeNull()
     expect(screen.getByText(/Start the next backlog item\?/)).toBeTruthy()
   })
 
   test('of a re-fired gate only the latest firing is the open question: the earlier one keeps its text', () => {
-    render(<EventList events={[gate(), gate()]} stick={false} projectId="p1" agentId="r1" />)
+    render(<EventList events={[gate(), gate()]} stick={false} projectId="p1" sessionId="r1" />)
     // The earlier firing as text, the latest as the one card.
     expect(screen.getAllByText(/\? Start the next backlog item\?/)).toHaveLength(1)
     expect(screen.getAllByRole('region', { name: 'Start the next backlog item?' })).toHaveLength(1)
@@ -1283,13 +1283,13 @@ describe('EventList row wash (#1508)', () => {
 })
 
 // A screen line (a command the agent ran showing something, e.g. its browser): the newest open one
-// is live, and its line opens the pane that shows the screen; an older one, or one after the run
+// is live, and its line opens the pane that shows the screen; an older one, or one after the session
 // ended with nothing keeping it, is a line of text; an `ended` line is hidden, and so is a line
-// that keeps a screen past its run. Every one of them is one line. No screen is in the chat.
+// that keeps a screen past its session. Every one of them is one line. No screen is in the chat.
 describe('EventList screen rows', () => {
   const at = (n: number) => `http://127.0.0.1:${n}/?t=x`
   const opens = () => screen.queryAllByRole('button', { name: /^browser/ }).map(row => row.textContent)
-  const show = (events: RunEvent[]) => {
+  const show = (events: SessionEvent[]) => {
     const onOpenScreen = vi.fn()
     render(<EventList events={events} stick={false} onOpenScreen={onOpenScreen} />)
     return onOpenScreen
@@ -1318,14 +1318,14 @@ describe('EventList screen rows', () => {
     expect(screen.getByText('browser · http://localhost:3000/')).toBeTruthy()
   })
 
-  test('the run ending ends a screen, unless the browser said it stays past it', () => {
+  test('the session ending ends a screen, unless the browser said it stays past it', () => {
     show([
       { kind: 'screen', url: at(1), label: 'browser · http://localhost:3000/' },
       { kind: 'end', ok: true },
     ])
     expect(opens()).toEqual([])
     cleanup()
-    // The browser outlives its run: it says until when, and that line is no row of its own.
+    // The browser outlives its session: it says until when, and that line is no row of its own.
     const until = new Date(Date.now() + 60_000).toISOString()
     show([
       { kind: 'screen', url: at(1), label: 'browser · http://localhost:3000/' },
@@ -1335,7 +1335,7 @@ describe('EventList screen rows', () => {
     expect(opens()).toEqual(['browser · http://localhost:3000/'])
   })
 
-  test('a run waiting on an answer keeps its screen live', () => {
+  test('a session waiting on an answer keeps its screen live', () => {
     show([
       { kind: 'screen', url: at(1), label: 'browser · http://localhost:3000/' },
       { kind: 'end', ok: true, waiting: true },
@@ -1358,18 +1358,18 @@ describe('EventList screen rows', () => {
   })
 })
 
-// A run's subagents in its chat, the ones its coding agent started: a row where each was started,
-// read off the log's `subagent` events, and the call and steps of each no row of the run's.
+// A session's subagents in its chat, the ones its coding agent started: a row where each was started,
+// read off the log's `subagent` events, and the call and steps of each no row of the session's.
 describe('EventList subagent rows', () => {
   const time = (at: string) => `2026-10-01T10:${at}.000Z`
   /** A subagent the coding agent starts at `at`: the `Agent` call and the subagent's first event. */
-  const started = (id: string, name: string, at: string, more: { model?: string } = {}): RunEvent[] => [
+  const started = (id: string, name: string, at: string, more: { model?: string } = {}): SessionEvent[] => [
     { kind: 'driver', event: { type: 'action', label: 'Agent', detail: name, id }, at: time(at) },
     { kind: 'driver', event: { type: 'subagent', id, status: 'working', name, ...more }, at: time(at) },
   ]
   /** How it ended, at `at`. */
-  const ended = (id: string, name: string, at: string, status: 'ended' | 'failed' = 'ended'): RunEvent => ({ kind: 'driver', event: { type: 'subagent', id, status, name }, at: time(at) })
-  const events: RunEvent[] = [
+  const ended = (id: string, name: string, at: string, status: 'ended' | 'failed' = 'ended'): SessionEvent => ({ kind: 'driver', event: { type: 'subagent', id, status, name }, at: time(at) })
+  const events: SessionEvent[] = [
     { kind: 'driver', event: { type: 'start', prompt: 'split the work' }, at: time('00:00') },
     { kind: 'driver', event: { type: 'action', label: 'Bash', detail: 'git status', id: 'b1' }, at: time('00:59') },
     ...started('toolu_v', 'Validate the form', '01:00', { model: 'claude-sonnet-5-5' }),
@@ -1377,7 +1377,7 @@ describe('EventList subagent rows', () => {
   ]
 
   test('a working subagent has a row where it was started, saying its task, its model, the tool it is on and how many calls it made', () => {
-    const steps: RunEvent[] = ['01:01', '01:02', '01:03'].map((at, n) => ({ kind: 'driver', event: { type: 'action', label: 'Edit', detail: 'login.ts', id: `e${n}`, subagent: 'toolu_v' }, at: time(at) }))
+    const steps: SessionEvent[] = ['01:01', '01:02', '01:03'].map((at, n) => ({ kind: 'driver', event: { type: 'action', label: 'Edit', detail: 'login.ts', id: `e${n}`, subagent: 'toolu_v' }, at: time(at) }))
     const { container } = render(<EventList events={[...events.slice(0, 4), ...steps, ...events.slice(4)]} working stick={false} />)
     expect(screen.getByText('Validate the form')).toBeTruthy()
     expect(screen.getByText('claude-sonnet-5-5')).toBeTruthy()
@@ -1398,7 +1398,7 @@ describe('EventList subagent rows', () => {
   })
 
   test('the subagents started with nothing said between them are one line where the first was started, saying what came of them, opening to a row each; words part them', () => {
-    const later: RunEvent[] = [
+    const later: SessionEvent[] = [
       ...events.slice(0, 4),
       ...started('toolu_d', 'Write the docs', '01:02'),
       events[4]!,
@@ -1436,7 +1436,7 @@ describe('EventList subagent rows', () => {
   })
 
   // What a coding agent's own `Agent` call says in the log, beside the call's own row.
-  const agentCall: RunEvent[] = [
+  const agentCall: SessionEvent[] = [
     { kind: 'driver', event: { type: 'start', prompt: 'look around' }, at: '2026-10-01T10:00:00.000Z' },
     { kind: 'driver', event: { type: 'action', label: 'Agent', detail: 'Map the pages', id: 'toolu_a' }, at: '2026-10-01T10:00:10.000Z' },
     { kind: 'driver', event: { type: 'subagent', id: 'toolu_a', status: 'working', name: 'Map the pages', role: 'Explore', prompt: 'Read how the pages are served.' }, at: '2026-10-01T10:00:10.000Z' },
@@ -1445,26 +1445,26 @@ describe('EventList subagent rows', () => {
     { kind: 'driver', event: { type: 'output', id: 'toolu_b', text: 'export…', subagent: 'toolu_a' }, at: '2026-10-01T10:00:13.000Z' },
     { kind: 'driver', event: { type: 'text', text: 'The pages are served by server.ts.', subagent: 'toolu_a' }, at: '2026-10-01T10:00:20.000Z' },
   ]
-  const callEnded: RunEvent[] = [
+  const callEnded: SessionEvent[] = [
     { kind: 'driver', event: { type: 'output', id: 'toolu_a', text: 'The pages are served by server.ts.' }, at: '2026-10-01T10:00:41.000Z' },
     { kind: 'driver', event: { type: 'subagent', id: 'toolu_a', status: 'ended', name: 'Map the pages', role: 'Explore', prompt: 'Read how the pages are served.', model: 'claude-haiku-5-5' }, at: '2026-10-01T10:00:41.000Z' },
     { kind: 'driver', event: { type: 'text', text: 'It found the server.' }, at: '2026-10-01T10:00:45.000Z' },
   ]
 
-  test("a subagent of the coding agent's own is one row, and its call and what it did are no rows of the run's", () => {
+  test("a subagent of the coding agent's own is one row, and its call and what it did are no rows of the session's", () => {
     const opened: string[] = []
     const { container } = render(<EventList events={agentCall} working onOpenSubagent={key => opened.push(key)} stick={false} />)
     expect(screen.getByText('Map the pages')).toBeTruthy()
     expect(screen.getByText('claude-haiku-5-5')).toBeTruthy()
     expect(screen.getByText('1 call').parentElement!.textContent).toBe('Read·1 call')
-    // Nothing of the subagent's in the run's own rows: not the call, not its steps, not its words.
+    // Nothing of the subagent's in the session's own rows: not the call, not its steps, not its words.
     const text = container.textContent ?? ''
     expect(text).not.toMatch(/server\.ts|Agent/)
     fireEvent.click(screen.getByRole('button', { name: 'Open the subagent: Map the pages' }))
     expect(opened).toEqual(['call:toolu_a'])
   })
 
-  test("a subagent of the coding agent's own that ended is its row, with what it sent under its name and no row for the message; one the run left working is stopped", () => {
+  test("a subagent of the coding agent's own that ended is its row, with what it sent under its name and no row for the message; one the session left working is stopped", () => {
     const { rerender } = render(<EventList events={[...agentCall, ...callEnded]} stick={false} />)
     expect(screen.getByText('It found the server.')).toBeTruthy()
     const card = screen.getByRole('button', { name: 'Open the subagent: Map the pages' })
@@ -1477,7 +1477,7 @@ describe('EventList subagent rows', () => {
   })
 
   test('a call that concerns two agents is two rows, and the call itself is no row', () => {
-    const codex: RunEvent[] = [
+    const codex: SessionEvent[] = [
       { kind: 'driver', event: { type: 'start', prompt: 'split it' }, at: '2026-10-01T10:00:00.000Z' },
       { kind: 'driver', event: { type: 'action', label: 'collabAgentToolCall', id: 'item_1' }, at: '2026-10-01T10:00:10.000Z' },
       { kind: 'driver', event: { type: 'subagent', id: 'item_1:t1', call: 'item_1', status: 'working', name: 'Ada', role: 'worker' }, at: '2026-10-01T10:00:10.000Z' },
@@ -1495,7 +1495,7 @@ describe('EventList subagent rows', () => {
   // Session ticket-platform/2026-12-08T02-03-11-044Z: a command, a subagent, then two commands. The
   // two after it were folded into the line before it, "Ran 3 commands", the subagent under them.
   const at = (second: number): string => `2026-12-08T02:03:${String(second).padStart(2, '0')}.000Z`
-  const around: RunEvent[] = [
+  const around: SessionEvent[] = [
     { kind: 'driver', event: { type: 'start', prompt: 'count the files' }, at: at(0) },
     { kind: 'driver', event: { type: 'action', label: 'Bash', detail: 'grep -rn line .', id: 'g' }, at: at(47) },
     { kind: 'driver', event: { type: 'output', id: 'g', text: 'notes.txt:1:first line' }, at: at(47) },
@@ -1506,7 +1506,7 @@ describe('EventList subagent rows', () => {
     { kind: 'driver', event: { type: 'subagent', id: 'a', status: 'ended', name: 'Count files in temp folder' }, at: at(52) },
     { kind: 'driver', event: { type: 'output', id: 'a', text: '1 file' }, at: at(52) },
   ]
-  const after: RunEvent[] = [
+  const after: SessionEvent[] = [
     { kind: 'driver', event: { type: 'action', label: 'Bash', detail: 'sleep 15 && echo done', id: 's' }, at: at(53) },
     { kind: 'driver', event: { type: 'output', id: 's', text: 'done' }, at: at(58) },
     { kind: 'driver', event: { type: 'action', label: 'Bash', detail: 'rm -rf tmp', id: 'r' }, at: at(59) },
@@ -1527,7 +1527,7 @@ describe('EventList subagent rows', () => {
   })
 
   test('two subagents with a step between them stand each where it was started', () => {
-    const second: RunEvent[] = [
+    const second: SessionEvent[] = [
       { kind: 'driver', event: { type: 'action', label: 'Agent', detail: 'Read the docs', id: 'b' }, at: at(54) },
       { kind: 'driver', event: { type: 'subagent', id: 'b', status: 'working', name: 'Read the docs' }, at: at(54) },
     ]
@@ -1558,14 +1558,14 @@ describe('EventList subagent rows', () => {
   })
 })
 
-// What the run's details already count is not said again in the chat, and a turn that ended
+// What the session's details already count is not said again in the chat, and a turn that ended
 // cleanly or on a question has no end line: only a stopped or failed end is said.
 describe('EventList turn ends', () => {
-  const prompt = (text: string): RunEvent => ({ kind: 'driver', event: { type: 'start', prompt: text } })
-  const reply = (text: string): RunEvent => ({ kind: 'driver', event: { type: 'text', text } })
-  const turnEnd = { kind: 'driver', event: { type: 'result', text: '' } } as RunEvent
-  const cost: RunEvent = { kind: 'usage', costUsd: 0.12 }
-  const end = (over: Record<string, unknown> = {}) => ({ kind: 'end', ok: true, ...over }) as RunEvent
+  const prompt = (text: string): SessionEvent => ({ kind: 'driver', event: { type: 'start', prompt: text } })
+  const reply = (text: string): SessionEvent => ({ kind: 'driver', event: { type: 'text', text } })
+  const turnEnd = { kind: 'driver', event: { type: 'result', text: '' } } as SessionEvent
+  const cost: SessionEvent = { kind: 'usage', costUsd: 0.12 }
+  const end = (over: Record<string, unknown> = {}) => ({ kind: 'end', ok: true, ...over }) as SessionEvent
 
   test("a turn's end and the spend so far are not rows", () => {
     render(<EventList events={[prompt('go'), reply('did it'), turnEnd, cost, end()]} stick={false} />)
@@ -1589,7 +1589,7 @@ describe('EventList turn ends', () => {
     expect(screen.queryByText(/waiting for an answer/)).toBeNull()
   })
 
-  test('a failed end is a row where it happened, also once the run went on, and a stopped one is its rule', () => {
+  test('a failed end is a row where it happened, also once the session went on, and a stopped one is its rule', () => {
     const failed = end({ ok: false, detail: 'boom' })
     const stopped = end({ ok: false, stopped: true })
     const clean = end()
@@ -1605,25 +1605,25 @@ describe('EventList turn ends', () => {
 
 describe('EventList replies a question follows', () => {
   const long = 'The plan is saved. '.repeat(10)
-  const prompt: RunEvent = { kind: 'driver', event: { type: 'start', prompt: 'plan it' } }
-  const reply = (text: string): RunEvent => ({ kind: 'driver', event: { type: 'text', text } })
-  const choice = { kind: 'choice', id: 'question', title: 'Start?', options: [{ id: 'a', label: 'Approve' }] } as RunEvent
+  const prompt: SessionEvent = { kind: 'driver', event: { type: 'start', prompt: 'plan it' } }
+  const reply = (text: string): SessionEvent => ({ kind: 'driver', event: { type: 'text', text } })
+  const choice = { kind: 'choice', id: 'question', title: 'Start?', options: [{ id: 'a', label: 'Approve' }] } as SessionEvent
 
   test('the reply a question follows is the last reply before the question in its turn', () => {
     const early = reply(long + 'early')
     const asked = reply(long + 'asked')
     const later = reply(long + 'later')
-    const events = [prompt, early, asked, choice, { kind: 'driver', event: { type: 'start', prompt: 'Approve' } } as RunEvent, later, { kind: 'usage', costUsd: 0.2 } as RunEvent]
+    const events = [prompt, early, asked, choice, { kind: 'driver', event: { type: 'start', prompt: 'Approve' } } as SessionEvent, later, { kind: 'usage', costUsd: 0.2 } as SessionEvent]
     expect([...askedReplies(events)]).toEqual([asked])
     // A question in a later turn is not about a reply of the turn before.
-    expect(askedReplies([prompt, early, { kind: 'driver', event: { type: 'start', prompt: 'go on' } } as RunEvent, choice]).size).toBe(0)
+    expect(askedReplies([prompt, early, { kind: 'driver', event: { type: 'start', prompt: 'go on' } } as SessionEvent, choice]).size).toBe(0)
   })
 })
 
 describe('EventList hides the block a question is written in', () => {
-  const prompt: RunEvent = { kind: 'driver', event: { type: 'start', prompt: 'ask me' } }
-  const reply = (text: string): RunEvent => ({ kind: 'driver', event: { type: 'text', text } })
-  const choice = { kind: 'choice', id: 'question', title: 'Which color?', options: [{ id: 'a', label: 'Blue' }] } as RunEvent
+  const prompt: SessionEvent = { kind: 'driver', event: { type: 'start', prompt: 'ask me' } }
+  const reply = (text: string): SessionEvent => ({ kind: 'driver', event: { type: 'text', text } })
+  const choice = { kind: 'choice', id: 'question', title: 'Which color?', options: [{ id: 'a', label: 'Blue' }] } as SessionEvent
   const block = '```await-choices\n{ "title": "Which color?", "options": [{ "label": "Blue" }] }\n```'
 
   test('the reply a question follows shows its words and not the block', () => {
@@ -1640,30 +1640,30 @@ describe('EventList hides the block a question is written in', () => {
 
   test('a block no question came of stays as written, once its turn is over: it is how the reader sees it did not parse', () => {
     const broken = '```await-choices\n{ "title": "Which color?", "options": [ }\n```'
-    render(<EventList events={[prompt, reply(`Pick one.\n\n${broken}`), { kind: 'end', ok: true } as RunEvent]} stick={false} />)
+    render(<EventList events={[prompt, reply(`Pick one.\n\n${broken}`), { kind: 'end', ok: true } as SessionEvent]} stick={false} />)
     expect(screen.getByText(/"title"/)).toBeTruthy()
   })
 
-  test("the last message of a turn not over yet leaves its block out: the run says the question it asks a moment later", () => {
+  test("the last message of a turn not over yet leaves its block out: the session says the question it asks a moment later", () => {
     const asking = reply(`Pick one.\n\n${block}`)
     render(<EventList events={[prompt, asking]} stick={false} />)
     expect(screen.getByText('Pick one.')).toBeTruthy()
     expect(screen.queryByText(/"title"/)).toBeNull()
     // Things that only count or time the turn do not end it; an empty message after it neither.
-    const usage = { kind: 'usage', costUsd: 0.1 } as RunEvent
+    const usage = { kind: 'usage', costUsd: 0.1 } as SessionEvent
     expect(replyBeforeEnd([prompt, asking, usage, reply(' ')])).toBe(asking)
   })
 
   test('a block the agent went on from, or one of a turn that is over, is no question to come', () => {
     const asking = reply(block)
-    const step: RunEvent = { kind: 'driver', event: { type: 'action', label: 'Bash', detail: 'ls' } }
+    const step: SessionEvent = { kind: 'driver', event: { type: 'action', label: 'Bash', detail: 'ls' } }
     expect(replyBeforeEnd([prompt, asking, step])).toBeUndefined()
-    expect(replyBeforeEnd([prompt, asking, { kind: 'end', ok: true } as RunEvent])).toBeUndefined()
+    expect(replyBeforeEnd([prompt, asking, { kind: 'end', ok: true } as SessionEvent])).toBeUndefined()
     // A subagent's message is not the agent's last word.
     expect(replyBeforeEnd([prompt, { kind: 'driver', event: { type: 'text', text: block, subagent: 'toolu_1' } }])).toBeUndefined()
     // Once the question came, the message is the one it follows; nor is one of a turn before.
     expect(replyBeforeEnd([prompt, asking, choice])).toBeUndefined()
-    expect(replyBeforeEnd([prompt, asking, choice, { kind: 'driver', event: { type: 'start', prompt: 'Blue' } } as RunEvent])).toBeUndefined()
+    expect(replyBeforeEnd([prompt, asking, choice, { kind: 'driver', event: { type: 'start', prompt: 'Blue' } } as SessionEvent])).toBeUndefined()
   })
 
   test('where ask is off, no block is left out: nothing asks its question', () => {
@@ -1683,12 +1683,12 @@ describe('EventList hides the block a question is written in', () => {
 
 // The scroller brings its anchor to the top; only the newest prompt may be one.
 describe('EventList scroll anchor', () => {
-  const prompt = (text: string): RunEvent => ({ kind: 'driver', event: { type: 'start', prompt: text } })
-  const reply = (text: string): RunEvent => ({ kind: 'driver', event: { type: 'text', text } })
+  const prompt = (text: string): SessionEvent => ({ kind: 'driver', event: { type: 'start', prompt: text } })
+  const reply = (text: string): SessionEvent => ({ kind: 'driver', event: { type: 'text', text } })
   const anchors = (container: HTMLElement) => [...container.querySelectorAll('[data-scroll-anchor="true"]')].map(el => el.textContent)
 
   test('no row is the anchor: a message sent lands under the last answer, sliding in, and the page is not lifted to it', () => {
-    const events = [prompt('first'), reply('one'), { kind: 'end', ok: true } as RunEvent, prompt('second'), reply('two')]
+    const events = [prompt('first'), reply('one'), { kind: 'end', ok: true } as SessionEvent, prompt('second'), reply('two')]
     const { container, rerender } = render(<EventList events={events} stick={false} />)
     expect(anchors(container)).toEqual([])
     rerender(<EventList events={events} sending="third" stick={false} />)
@@ -1701,11 +1701,11 @@ describe('EventList scroll anchor', () => {
   })
 
   test('a row keeps its identity when a row above it stops being shown', () => {
-    const events = [prompt('first'), reply('one'), { kind: 'end', ok: true } as RunEvent]
+    const events = [prompt('first'), reply('one'), { kind: 'end', ok: true } as SessionEvent]
     const { container, rerender } = render(<EventList events={events} stick={false} />)
     const ids = () => [...container.querySelectorAll('[data-message-id]')].map(el => el.getAttribute('data-message-id'))
     expect(ids()).toEqual(['turn:1', '1'])
-    // The run goes on: the new rows are known by their own place in the log, past the end's.
+    // The session goes on: the new rows are known by their own place in the log, past the end's.
     rerender(<EventList events={[...events, prompt('second'), reply('two')]} stick={false} />)
     expect(ids()).toEqual(['turn:1', '1', 'turn:2', '4'])
   })
@@ -1714,12 +1714,12 @@ describe('EventList scroll anchor', () => {
     const events = [prompt('first'), reply('one')]
     const { rerender } = render(<EventList events={events} working stick={false} />)
     expect(screen.getByTestId('live-line').querySelector('[role="status"]')).toBeTruthy()
-    rerender(<EventList events={[...events, { kind: 'end', ok: true } as RunEvent]} stick={false} />)
+    rerender(<EventList events={[...events, { kind: 'end', ok: true } as SessionEvent]} stick={false} />)
     expect(screen.getByTestId('live-line').querySelector('[role="status"]')).toBeNull()
   })
 
   test('a main agent blocked on its subagents has no live line; once one ended and it thinks again, the line is back, saying the thought', () => {
-    const ev = (event: Extract<RunEvent, { kind: 'driver' }>['event'], at: string): RunEvent => ({ kind: 'driver', event, at: `2026-10-01T10:${at}.000Z` })
+    const ev = (event: Extract<SessionEvent, { kind: 'driver' }>['event'], at: string): SessionEvent => ({ kind: 'driver', event, at: `2026-10-01T10:${at}.000Z` })
     const events = [
       ev({ type: 'start', prompt: 'two subagents' }, '00:00'),
       ev({ type: 'text', text: "I'll start both." }, '00:02'),
@@ -1737,8 +1737,8 @@ describe('EventList scroll anchor', () => {
 // What the chat says in place of the line that was above the message box.
 describe('EventList queued messages', () => {
   const ids = () => Array.from(document.querySelectorAll('[data-message-id]')).map(n => n.getAttribute('data-message-id'))
-  const prompt: RunEvent = { kind: 'driver', event: { type: 'start', prompt: 'go' } }
-  const said: RunEvent = { kind: 'driver', event: { type: 'text', text: 'Hello.' } }
+  const prompt: SessionEvent = { kind: 'driver', event: { type: 'start', prompt: 'go' } }
+  const said: SessionEvent = { kind: 'driver', event: { type: 'text', text: 'Hello.' } }
 
   test('a message the working agent has not read yet is the last row: my box, with Send now under it, and on hover Cancel and edit', () => {
     const onSendNow = vi.fn()
@@ -1757,11 +1757,11 @@ describe('EventList queued messages', () => {
   })
 
   test('while OpenAgent is not answering, a waiting message can be neither sent now nor taken back', async () => {
-    const { DaemonDown } = await import('../../../../ui/dashboard/lib/use-daemon-health.js')
+    const { OpenAgentDownContext } = await import('../../../../ui/dashboard/lib/use-openagent-health.js')
     render(
-      <DaemonDown.Provider value>
+      <OpenAgentDownContext.Provider value>
         <EventList events={[prompt, said]} working queued={[{ id: 'm1', text: 'and then this', onSendNow: vi.fn(), onEdit: vi.fn() }]} stick={false} />
-      </DaemonDown.Provider>,
+      </OpenAgentDownContext.Provider>,
     )
     expect((screen.getByRole('button', { name: 'Send now' }) as HTMLButtonElement).disabled).toBe(true)
     expect((screen.getByRole('button', { name: 'Cancel and edit message' }) as HTMLButtonElement).disabled).toBe(true)
@@ -1811,7 +1811,7 @@ describe('EventList queued messages', () => {
   })
 
   test('a message the agent read as it worked is my message where it landed, between its steps', () => {
-    const events: RunEvent[] = [
+    const events: SessionEvent[] = [
       prompt,
       { kind: 'driver', event: { type: 'action', label: 'Bash', detail: 'sleep 3', id: 'c1' } },
       { kind: 'driver', event: { type: 'steered', text: 'Also the README.', id: 'm1' } },
@@ -1832,14 +1832,14 @@ describe('EventList queued messages', () => {
 // A finished turn is its line and its answer, as T3 Code folds one.
 describe('EventList finished turns', () => {
   const at = (seconds: number): string => new Date(Date.UTC(2026, 0, 1, 10, 0, seconds)).toISOString()
-  const prompt = (text: string, seconds: number): RunEvent => ({ kind: 'driver', event: { type: 'start', prompt: text }, at: at(seconds) })
-  const ran = (id: string, seconds: number): RunEvent => ({ kind: 'driver', event: { type: 'action', label: 'Bash', detail: `echo ${id}`, id }, at: at(seconds) })
-  const said = (text: string, seconds: number): RunEvent => ({ kind: 'driver', event: { type: 'text', text }, at: at(seconds) })
-  const settled = (seconds: number): RunEvent => ({ kind: 'driver', event: { type: 'result', text: '' }, at: at(seconds) })
+  const prompt = (text: string, seconds: number): SessionEvent => ({ kind: 'driver', event: { type: 'start', prompt: text }, at: at(seconds) })
+  const ran = (id: string, seconds: number): SessionEvent => ({ kind: 'driver', event: { type: 'action', label: 'Bash', detail: `echo ${id}`, id }, at: at(seconds) })
+  const said = (text: string, seconds: number): SessionEvent => ({ kind: 'driver', event: { type: 'text', text }, at: at(seconds) })
+  const settled = (seconds: number): SessionEvent => ({ kind: 'driver', event: { type: 'result', text: '' }, at: at(seconds) })
   const turn = [prompt('go', 0), said('Looking at it.', 5), ran('one', 10), said('Half way.', 60), ran('two', 70), said('All done.', 130), settled(131)]
 
   test('the turn OpenAgent went on with after a restart says "Continued for", under the card of its stop', () => {
-    const events: RunEvent[] = [
+    const events: SessionEvent[] = [
       ...turn.slice(0, 3),
       { kind: 'end', ok: false, paused: true, by: { openagent: 'restart' }, at: at(12) },
       { kind: 'driver', event: { type: 'start', prompt: restartedPrompt([]) }, at: at(20) },
@@ -1858,8 +1858,8 @@ describe('EventList finished turns', () => {
 
   test("a turn a module says was answered in its own place (`chat.message`'s `answered`) has its last words behind its line too, the module's cards under the line; any other turn has its answer as ever", () => {
     const comment = 'Ana commented on the design "Cart" (2026-12-11_cart):\n\n> Bolder'
-    const answer = (seconds: number): RunEvent => ({ kind: 'driver', event: { type: 'action', label: 'Bash', detail: 'designs answer 2026-12-11_cart c1 < answer.md', id: `answer-${seconds}` }, at: at(seconds) })
-    const events: RunEvent[] = [
+    const answer = (seconds: number): SessionEvent => ({ kind: 'driver', event: { type: 'action', label: 'Bash', detail: 'designs answer 2026-12-11_cart c1 < answer.md', id: `answer-${seconds}` }, at: at(seconds) })
+    const events: SessionEvent[] = [
       prompt(comment, 0),
       ran('one', 5),
       answer(8),
@@ -1888,9 +1888,9 @@ describe('EventList finished turns', () => {
     })
     rendered(
       <ModulesContext.Provider value={modules}>
-        <CallRun.Provider value={{ projectId: 'p1', agentId: 'run-1', working: false }}>
+        <CallSession.Provider value={{ projectId: 'p1', sessionId: 'session-1', working: false }}>
           <EventList events={events} stick={false} projectId="p1" />
-        </CallRun.Provider>
+        </CallSession.Provider>
       </ModulesContext.Provider>,
     )
     expect(screen.getAllByText('Asked in Cart')).toHaveLength(2)
@@ -1909,8 +1909,8 @@ describe('EventList finished turns', () => {
     const whole = `cd /home/openagent/projects/openagent/.branches/agent-language-app-landing && printf '%s\\n' 'The headline is now "Ten minutes a day.", on the phone page too. "A new language" moved up into the small line above it so the page still says what the app teaches.' | designs answer 2026-12-13_language-app-landing cmxl8xa3x011a | jq -c .ok && rm -rf $TMPDIR/wayword && branches status | jq -c '{clean}'`
     const detail = `${whole.slice(0, 199)}…`
     expect(detail).not.toContain('designs answer')
-    // The run's log, then what the page is sent of it.
-    const log: RunEvent[] = [
+    // The session's log, then what the page is sent of it.
+    const log: SessionEvent[] = [
       prompt(comment, 0),
       ran('one', 5),
       { kind: 'driver', event: { type: 'action', label: 'Bash', detail, whole, summary: 'Answer the comment and clean up scratch', id: 'answer' }, at: at(8) },
@@ -1925,9 +1925,9 @@ describe('EventList finished turns', () => {
     const modules = mountedOf({ views: { 'chat.message': [{ place: 'chat.message', id: 'designs', sent, answered, View: Row, package: '@openagt/designs', projects: ['p1'] }] } })
     rendered(
       <ModulesContext.Provider value={modules}>
-        <CallRun.Provider value={{ projectId: 'p1', agentId: 'run-1', working: false }}>
+        <CallSession.Provider value={{ projectId: 'p1', sessionId: 'session-1', working: false }}>
           <EventList events={events} stick={false} projectId="p1" />
-        </CallRun.Provider>
+        </CallSession.Provider>
       </ModulesContext.Provider>,
     )
     expect(screen.getByText('Asked in Wayword')).toBeTruthy()
@@ -1952,7 +1952,7 @@ describe('EventList finished turns', () => {
 
   test("the images its steps read or made are the agent's own: not at its line, nor under their row, but in their step once it is opened", () => {
     const chart = `${'c'.repeat(64)}.png`
-    const made: RunEvent = { kind: 'driver', event: { type: 'output', id: 'one', text: 'done', images: [{ name: chart, path: 'chart.png' }] }, at: at(11) }
+    const made: SessionEvent = { kind: 'driver', event: { type: 'output', id: 'one', text: 'done', images: [{ name: chart, path: 'chart.png' }] }, at: at(11) }
     render(<EventList events={[...turn.slice(0, 3), made, ...turn.slice(3)]} stick={false} />)
     expect(screen.queryByRole('button', { name: 'Open chart.png' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Worked for 2m 11s' }))
@@ -1965,7 +1965,7 @@ describe('EventList finished turns', () => {
 
   test('a picture of its steps someone has open stays open when the turn ends and its steps fold behind its line', async () => {
     const chart = `${'c'.repeat(64)}.png`
-    const made: RunEvent = { kind: 'driver', event: { type: 'output', id: 'one', text: 'done', images: [{ name: chart, path: 'chart.png' }] }, at: at(11) }
+    const made: SessionEvent = { kind: 'driver', event: { type: 'output', id: 'one', text: 'done', images: [{ name: chart, path: 'chart.png' }] }, at: at(11) }
     const events = [...turn.slice(0, 3), made, ...turn.slice(3, 6)]
     const { rerender } = render(<EventList events={events} working stick={false} />)
     fireEvent.click(screen.getByRole('button', { name: /echo one/ }))
@@ -1983,7 +1983,7 @@ describe('EventList finished turns', () => {
   })
 
   test('where the agent used its browser is behind the line with its other steps; in a turn still going on it stays shown', () => {
-    const looked = (seconds: number): RunEvent => ({ kind: 'screen', url: 'http://127.0.0.1:1/?t=x', label: `browser · localhost:3000/${seconds}`, at: at(seconds) })
+    const looked = (seconds: number): SessionEvent => ({ kind: 'screen', url: 'http://127.0.0.1:1/?t=x', label: `browser · localhost:3000/${seconds}`, at: at(seconds) })
     const browsing = [prompt('go', 0), said('Looking at it.', 5), looked(20), ran('one', 30), looked(40), said('All done.', 130)]
     render(<EventList events={[...browsing, settled(131)]} stick={false} />)
     expect(screen.queryByText(/^browser ·/)).toBeNull()
@@ -2023,19 +2023,19 @@ describe('EventList finished turns', () => {
     const Card = ({ calls, live, answer }: UiCallProps) => <p>{`card${live ? ' live' : ''}${answer ? ' answer' : ''}: ${calls.map(call => `${call.at.slice(14, 19)}-${call.ended.slice(14, 19)}`).join(' | ')}`}</p>
     card = { ...card, modules: { ...card.modules, views: { ...card.modules.views, 'chat.call': [{ place: 'chat.call', id: 'designs', View: Card, package: '@openagt/designs', projects: ['p1'] }] } } }
     // A step made at `seconds` that gave back five seconds on.
-    const put = (detail: string, id: string, seconds: number): RunEvent[] => [
+    const put = (detail: string, id: string, seconds: number): SessionEvent[] => [
       { kind: 'driver', event: { type: 'action', label: 'Bash', detail, id }, at: at(seconds) },
       { kind: 'driver', event: { type: 'output', id, text: '' }, at: at(seconds + 5) },
     ]
     const made = [prompt('a landing page', 0), said('Making it.', 5), ...put('designs put 2026-12-12_a/design.json < d.json', 'p1', 10), said('Now its board.', 60), ...put('designs put 2026-12-12_a/a.html < a.html', 'p2', 70), said('Done: one board.', 130)]
-    const inRun = (events: RunEvent[], working: boolean) => (
-      <CallRun.Provider value={{ projectId: 'p1', agentId: 'run-1', working }}>
+    const inSession = (events: SessionEvent[], working: boolean) => (
+      <CallSession.Provider value={{ projectId: 'p1', sessionId: 'session-1', working }}>
         <EventList events={events} working={working} stick={false} />
-      </CallRun.Provider>
+      </CallSession.Provider>
     )
-    const { rerender } = render(inRun(made, true))
+    const { rerender } = render(inSession(made, true))
     expect(screen.getAllByText(/^card/).map(row => row.textContent)).toEqual(['card live: 00:10-00:15', 'card live: 01:10-01:15'])
-    rerender(inRun([...made, settled(131)], false))
+    rerender(inSession([...made, settled(131)], false))
     expect(screen.getAllByText(/^card/).map(row => row.textContent)).toEqual(['card answer: 00:10-00:15 | 01:10-01:15'])
     // With the answer, before its footer.
     const text = document.body.textContent ?? ''
@@ -2055,12 +2055,12 @@ describe('EventList finished turns', () => {
 // A turn that edited files ends on its answer, as T3 Code's: no card of the files under it; the Changes pane counts them.
 describe('EventList a turn that edited files', () => {
   const ids = () => Array.from(document.querySelectorAll('[data-message-id]')).map(n => n.getAttribute('data-message-id'))
-  const prompt = (text: string): RunEvent => ({ kind: 'driver', event: { type: 'start', prompt: text } })
-  const said: RunEvent = { kind: 'driver', event: { type: 'text', text: 'Done.' } }
+  const prompt = (text: string): SessionEvent => ({ kind: 'driver', event: { type: 'start', prompt: text } })
+  const said: SessionEvent = { kind: 'driver', event: { type: 'text', text: 'Done.' } }
   // How a turn settles, the last line of an ended one.
-  const settled: RunEvent = { kind: 'driver', event: { type: 'result', text: 'Done.' } }
+  const settled: SessionEvent = { kind: 'driver', event: { type: 'result', text: 'Done.' } }
   const WS = '/repo/.branches/agent-1'
-  const edit = (id: string, path: string, added: number, removed: number): RunEvent[] => [
+  const edit = (id: string, path: string, added: number, removed: number): SessionEvent[] => [
     { kind: 'driver', event: { type: 'action', label: 'Edit', detail: path, id } },
     { kind: 'driver', event: { type: 'output', id, text: 'ok', changed: [{ path, added, removed }] } },
   ]
@@ -2079,7 +2079,7 @@ describe('EventList a turn that edited files', () => {
   })
 
   test("the folded line of the turn's calls counts the commands and the files changed; inside, the edit names its file", () => {
-    const events = [prompt('go'), { kind: 'driver', event: { type: 'action', label: 'Bash', detail: 'ls', id: 'b1' } } as RunEvent, ...edit('c1', `${WS}/A.md`, 2, 1), said, settled]
+    const events = [prompt('go'), { kind: 'driver', event: { type: 'action', label: 'Bash', detail: 'ls', id: 'b1' } } as SessionEvent, ...edit('c1', `${WS}/A.md`, 2, 1), said, settled]
     render(<EventList events={events} setup={{ workspace: WS }} stick={false} />)
     fireEvent.click(screen.getByRole('button', { name: /^Worked/ }))
     const line = screen.getByRole('button', { name: 'Ran 1 command and changed 1 file' }).parentElement!
@@ -2089,10 +2089,10 @@ describe('EventList a turn that edited files', () => {
   })
 })
 
-// A message sent after a turn ended: the run writes its prompt line seconds later, and Claude Code
+// A message sent after a turn ended: the session writes its prompt line seconds later, and Claude Code
 // on the web shows its moving line the moment the message is sent.
 describe('EventList a message just sent', () => {
-  const done: RunEvent[] = [
+  const done: SessionEvent[] = [
     { kind: 'driver', event: { type: 'start', prompt: 'go' }, at: '2026-11-04T10:00:00.000Z' },
     { kind: 'driver', event: { type: 'text', text: 'did it' }, at: '2026-11-04T10:00:05.000Z' },
     { kind: 'driver', event: { type: 'result', text: '' }, at: '2026-11-04T10:00:06.000Z' },
@@ -2104,12 +2104,12 @@ describe('EventList a message just sent', () => {
     expect(shownText(within(line).getByRole('status'))).toBe('Thinking')
   })
 
-  test('counts from the send, and goes on counting when the run writes its prompt line and its first thought', () => {
+  test('counts from the send, and goes on counting when the session writes its prompt line and its first thought', () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date('2026-11-04T10:01:00.000Z'))
     const { rerender } = render(<EventList events={done} working sending="and again" stick={false} />)
     vi.setSystemTime(new Date('2026-11-04T10:01:07.000Z'))
-    const again: RunEvent[] = [
+    const again: SessionEvent[] = [
       { kind: 'driver', event: { type: 'start', prompt: 'and again' }, at: '2026-11-04T10:01:06.000Z' },
       { kind: 'driver', event: { type: 'thought', text: 'hm' }, at: '2026-11-04T10:01:06.500Z' },
     ]
@@ -2132,7 +2132,7 @@ describe('EventList a message just sent', () => {
 // The agent idle on a command it left running in the background: a full test run can take twenty
 // minutes, and a line that only counts from the turn's start reads the same as a stuck agent.
 describe('EventList an agent waiting on work in the background', () => {
-  const waiting: RunEvent[] = [
+  const waiting: SessionEvent[] = [
     { kind: 'driver', event: { type: 'start', prompt: 'run the tests' }, at: '2026-11-21T19:13:00.000Z' },
     { kind: 'driver', event: { type: 'action', label: 'Bash', detail: 'pnpm test > /tmp/test.log 2>&1', id: 'toolu_1' }, at: '2026-11-21T19:13:09.000Z' },
     { kind: 'driver', event: { type: 'output', id: 'toolu_1', text: 'Command running in background with ID: b1.' }, at: '2026-11-21T19:13:10.000Z' },
@@ -2141,7 +2141,7 @@ describe('EventList an agent waiting on work in the background', () => {
   ]
 
   test("says at once that Stop was pressed, and who pressed it when that is not the session's person, in place of what it waits on, until the turn ends", () => {
-    const stop: RunEvent = { kind: 'act', act: 'Stopped', by: { login: 'brillout', name: 'Rom' }, at: '2026-11-21T19:14:00.000Z' }
+    const stop: SessionEvent = { kind: 'act', act: 'Stopped', by: { login: 'brillout', name: 'Rom' }, at: '2026-11-21T19:14:00.000Z' }
     const { rerender } = render(<EventList events={[...waiting, stop]} working person="suleimansh" stick={false} />)
     const line = screen.getByTestId('live-line')
     expect(line.textContent).toBe('Stop pressed by Rom, stopping…')
@@ -2154,7 +2154,7 @@ describe('EventList an agent waiting on work in the background', () => {
     expect(screen.queryByText(/stopping…/)).toBeNull()
     expect(screen.getByRole('group', { name: 'Done by Rom' }).textContent).toBe('Stopped')
     // The session's own person's Stop names nobody.
-    const own: RunEvent = { ...stop, by: { login: 'SuleimanSh', name: 'Suleiman Shahbari' } }
+    const own: SessionEvent = { ...stop, by: { login: 'SuleimanSh', name: 'Suleiman Shahbari' } }
     rerender(<EventList events={[...waiting, own]} working person="suleimansh" stick={false} />)
     expect(screen.getByTestId('live-line').textContent).toBe('Stop pressed, stopping…')
     rerender(<EventList events={[...waiting, own, { kind: 'end', ok: false, stopped: true }]} person="suleimansh" stick={false} />)
@@ -2173,7 +2173,7 @@ describe('EventList an agent waiting on work in the background', () => {
       expect(line.textContent).toContain('17m 6s')
       // Not a row of the chat: the line under it says it.
       expect(screen.queryAllByText(/pnpm test/).filter(el => !line.contains(el))).toHaveLength(1)
-      const woke: RunEvent[] = [
+      const woke: SessionEvent[] = [
         { kind: 'driver', event: { type: 'background', tasks: [] }, at: '2026-11-21T19:30:20.000Z' },
         { kind: 'driver', event: { type: 'text', text: 'All pass.' }, at: '2026-11-21T19:30:21.000Z' },
       ]
@@ -2186,7 +2186,7 @@ describe('EventList an agent waiting on work in the background', () => {
   })
 
   test('several: names the oldest and how many more', () => {
-    const two: RunEvent = { kind: 'driver', event: { type: 'background', tasks: [{ id: 'b2', command: 'node dist/bin.js', since: '2026-11-21T19:20:00.000Z' }, { id: 'b1', command: 'pnpm test', since: '2026-11-21T19:13:10.000Z' }] } }
+    const two: SessionEvent = { kind: 'driver', event: { type: 'background', tasks: [{ id: 'b2', command: 'node dist/bin.js', since: '2026-11-21T19:20:00.000Z' }, { id: 'b1', command: 'pnpm test', since: '2026-11-21T19:13:10.000Z' }] } }
     render(<EventList events={[...waiting, two]} working stick={false} />)
     const line = screen.getByTestId('live-line')
     expect(line.textContent).toContain('Waiting on 2 background commands:')
@@ -2194,25 +2194,25 @@ describe('EventList an agent waiting on work in the background', () => {
     expect(line.textContent).toContain('and 1 more')
   })
 
-  test('says nothing of it once the run is over', () => {
+  test('says nothing of it once the session is over', () => {
     render(<EventList events={waiting} stick={false} />)
     expect(screen.queryByText(/Waiting on/)).toBeNull()
   })
   test("a subagent the CLI lists among its background tasks is the subagent's row, no command", () => {
-    const subagent: RunEvent = { kind: 'driver', event: { type: 'subagent', id: 'toolu_a', status: 'working', name: 'Review the diff', task: 'aac4' } }
-    const both: RunEvent = { kind: 'driver', event: { type: 'background', tasks: [{ id: 'aac4', description: 'Review the diff', since: '2026-11-21T19:13:10.000Z' }, { id: 'b1', command: 'pnpm test', since: '2026-11-21T19:13:10.000Z' }] } }
+    const subagent: SessionEvent = { kind: 'driver', event: { type: 'subagent', id: 'toolu_a', status: 'working', name: 'Review the diff', task: 'aac4' } }
+    const both: SessionEvent = { kind: 'driver', event: { type: 'background', tasks: [{ id: 'aac4', description: 'Review the diff', since: '2026-11-21T19:13:10.000Z' }, { id: 'b1', command: 'pnpm test', since: '2026-11-21T19:13:10.000Z' }] } }
     expect(backgroundWait([...waiting, subagent, both])?.map(task => task.id)).toEqual(['b1'])
-    const onlySubagent: RunEvent = { kind: 'driver', event: { type: 'background', tasks: [{ id: 'aac4', since: '2026-11-21T19:13:10.000Z' }] } }
+    const onlySubagent: SessionEvent = { kind: 'driver', event: { type: 'background', tasks: [{ id: 'aac4', since: '2026-11-21T19:13:10.000Z' }] } }
     expect(backgroundWait([...waiting, subagent, onlySubagent])).toBeUndefined()
   })
 
   test('since when the agent waits in the background: the first set said in this wait, its subagents aside; none once it woke', () => {
-    const prompt: RunEvent = { kind: 'driver', event: { type: 'start', prompt: 'go' } }
-    const subagent: RunEvent = { kind: 'driver', event: { type: 'subagent', id: 'toolu_a', status: 'working', name: 'Review the diff', task: 'aac4' } }
-    const onSubagent: RunEvent = { kind: 'driver', event: { type: 'background', tasks: [{ id: 'aac4', since: '2026-11-21T19:10:00.000Z' }] }, at: '2026-11-21T19:10:00.000Z' }
-    const first: RunEvent = { kind: 'driver', event: { type: 'background', tasks: [{ id: 'b1', command: 'pnpm dev', since: '2026-11-21T19:12:00.000Z' }] }, at: '2026-11-21T19:13:00.000Z' }
-    const changed: RunEvent = { kind: 'driver', event: { type: 'background', tasks: [{ id: 'b1', command: 'pnpm dev', since: '2026-11-21T19:12:00.000Z' }, { id: 'b2', command: 'sleep 60', since: '2026-11-21T19:14:00.000Z' }] }, at: '2026-11-21T19:14:00.000Z' }
-    const woke: RunEvent = { kind: 'driver', event: { type: 'background', tasks: [] }, at: '2026-11-21T19:15:00.000Z' }
+    const prompt: SessionEvent = { kind: 'driver', event: { type: 'start', prompt: 'go' } }
+    const subagent: SessionEvent = { kind: 'driver', event: { type: 'subagent', id: 'toolu_a', status: 'working', name: 'Review the diff', task: 'aac4' } }
+    const onSubagent: SessionEvent = { kind: 'driver', event: { type: 'background', tasks: [{ id: 'aac4', since: '2026-11-21T19:10:00.000Z' }] }, at: '2026-11-21T19:10:00.000Z' }
+    const first: SessionEvent = { kind: 'driver', event: { type: 'background', tasks: [{ id: 'b1', command: 'pnpm dev', since: '2026-11-21T19:12:00.000Z' }] }, at: '2026-11-21T19:13:00.000Z' }
+    const changed: SessionEvent = { kind: 'driver', event: { type: 'background', tasks: [{ id: 'b1', command: 'pnpm dev', since: '2026-11-21T19:12:00.000Z' }, { id: 'b2', command: 'sleep 60', since: '2026-11-21T19:14:00.000Z' }] }, at: '2026-11-21T19:14:00.000Z' }
+    const woke: SessionEvent = { kind: 'driver', event: { type: 'background', tasks: [] }, at: '2026-11-21T19:15:00.000Z' }
     expect(backgroundSince([prompt, first, changed])).toBe('2026-11-21T19:13:00.000Z')
     expect(backgroundSince([prompt, first, changed, woke])).toBeUndefined()
     expect(backgroundSince([prompt, subagent, onSubagent])).toBeUndefined()
@@ -2222,11 +2222,11 @@ describe('EventList an agent waiting on work in the background', () => {
 
   test('the commands that finished while the agent waits are counted, also once none runs; none once the agent is awake', () => {
     const task = (id: string) => ({ id, command: id, since: '2026-11-21T19:13:10.000Z' })
-    const prompt: RunEvent = { kind: 'driver', event: { type: 'start', prompt: 'go' } }
-    const two: RunEvent = { kind: 'driver', event: { type: 'background', tasks: [task('dev'), task('watch')] } }
-    const one: RunEvent = { kind: 'driver', event: { type: 'background', tasks: [task('watch')] } }
-    const none: RunEvent = { kind: 'driver', event: { type: 'background', tasks: [] } }
-    const stopped: RunEvent = { kind: 'driver', event: { type: 'notice', message: 'Background task stopped · dev' } }
+    const prompt: SessionEvent = { kind: 'driver', event: { type: 'start', prompt: 'go' } }
+    const two: SessionEvent = { kind: 'driver', event: { type: 'background', tasks: [task('dev'), task('watch')] } }
+    const one: SessionEvent = { kind: 'driver', event: { type: 'background', tasks: [task('watch')] } }
+    const none: SessionEvent = { kind: 'driver', event: { type: 'background', tasks: [] } }
+    const stopped: SessionEvent = { kind: 'driver', event: { type: 'notice', message: 'Background task stopped · dev' } }
     expect(backgroundFinished([prompt, two])).toBe(0)
     expect(backgroundFinished([prompt, two, stopped, one])).toBe(1)
     expect(backgroundFinished([prompt, two, stopped, one, none])).toBe(2)
@@ -2236,17 +2236,17 @@ describe('EventList an agent waiting on work in the background', () => {
   })
 })
 
-describe('the quota readings in the chat', () => {
-  const reading = (status: string, percentUsed: number, window = 'seven_day'): RunEvent => ({ kind: 'driver', event: { type: 'rate-limit', limit: { status, window, resetsAt: Date.UTC(2026, 11, 8, 17), windows: [{ window, percentUsed, resetsAt: Date.UTC(2026, 11, 8, 17) }] } } })
+describe('the usage readings in the chat', () => {
+  const reading = (status: string, percentUsed: number, window = 'seven_day'): SessionEvent => ({ kind: 'driver', event: { type: 'rate-limit', limit: { status, window, resetsAt: Date.UTC(2026, 11, 8, 17), windows: [{ window, percentUsed, resetsAt: Date.UTC(2026, 11, 8, 17) }] } } })
   test('a reading is a row only where it says a change: one "running low" for a run of them, again once it was allowed between, and when it is used up', () => {
-    const steps: RunEvent[] = [reading('allowed', 59), reading('allowed_warning', 60), reading('allowed_warning', 61), reading('allowed_warning', 61), reading('rejected', 100), reading('allowed', 10), reading('allowed_warning', 70)]
-    const shown = quotaChanges(steps)
+    const steps: SessionEvent[] = [reading('allowed', 59), reading('allowed_warning', 60), reading('allowed_warning', 61), reading('allowed_warning', 61), reading('rejected', 100), reading('allowed', 10), reading('allowed_warning', 70)]
+    const shown = usageLimitChanges(steps)
     expect(steps.map(step => shown.has(step))).toEqual([false, true, false, false, true, false, true])
-    expect(quotaNow(steps)).toEqual({ window: 'seven_day', status: 'allowed_warning', percentUsed: 70, resetsAt: Date.UTC(2026, 11, 8, 17) })
+    expect(usageLimitNow(steps)).toEqual({ window: 'seven_day', status: 'allowed_warning', percentUsed: 70, resetsAt: Date.UTC(2026, 11, 8, 17) })
   })
 
   test('the chat says "running low" once between the steps of a turn, not after each', () => {
-    const step = (label: string): RunEvent => ({ kind: 'driver', event: { type: 'action', label } })
+    const step = (label: string): SessionEvent => ({ kind: 'driver', event: { type: 'action', label } })
     render(<EventList events={[reading('allowed_warning', 60), step('Read a.ts'), reading('allowed_warning', 61), step('Read b.ts'), reading('allowed_warning', 61)]} stick={false} />)
     expect(screen.getAllByText(/usage limit is almost reached/)).toHaveLength(1)
   })

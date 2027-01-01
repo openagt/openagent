@@ -9,7 +9,7 @@ import { test } from 'node:test'
 // Codex's request_user_input is under development (`features.default_mode_request_user_input`, off
 // by default) and its messages are marked EXPERIMENTAL; request_user_input_async, which a model may be
 // given beside it (codex-cli 0.177.4), is said as an agent message carrying its questions. The `codex`
-// on this machine says what it speaks in a schema of its own (`codex app-server generate-json-schema`),
+// on this computer says what it speaks in a schema of its own (`codex app-server generate-json-schema`),
 // so this checks that every field the driver reads and every request it sends is still there, and
 // fails when an update takes one away. No model is asked. It runs the real `codex`, so only with
 // `OPENAGENT_NETWORK_TESTS=1`, as every test of a real agent does, and where `codex` is installed.

@@ -13,7 +13,7 @@ import { testDashboardContext, testDashboardOptions } from '../dashboard-rpc/tes
 import type { IncomingMessage } from 'node:http'
 import type { AnsweredRoute } from '../app.js'
 
-/** Start a dashboard the way the daemon does (D3), with only the parts a test cares about overridden. */
+/** Start a dashboard the way OpenAgent does (D3), with only the parts a test cares about overridden. */
 function dashboard(over: Partial<DashboardOptions> = {}): Promise<Dashboard> {
   return startDashboard(testDashboardOptions(over))
 }
@@ -318,7 +318,7 @@ test("a module's route answers this dashboard's own pages only", async () => {
 test('a route for the page\'s own calls is asked from this dashboard\'s own page only: another site\'s page, and the address bar, are turned away', async () => {
   const bundle = await fakeBundle()
   const dash = await dashboard({ clientBundleDir: bundle, routes: async () => [{ path: '/_screen', pageOnly: true, handle: (_req, res) => void res.writeHead(200).end() }] })
-  const ask = (headers: Record<string, string>, path = '/_screen/stream?project=p&run=r'): Promise<number> =>
+  const ask = (headers: Record<string, string>, path = '/_screen/stream?project=p&session=r'): Promise<number> =>
     new Promise((resolvePromise, rejectPromise) => {
       get(dash.url + path, { headers }, res => {
         res.resume()

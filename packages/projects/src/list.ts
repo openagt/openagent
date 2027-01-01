@@ -73,7 +73,7 @@ export function unlistProject(settings: Settings, id: string): Promise<ProjectRe
   })
 }
 
-/** What the person gives a project, in Settings › Project: each part named changes, `null` takes it off; a part not named stays. */
+/** What the person gives a project, in Settings › Project: each part named changes, `null` removes it; a part not named stays. */
 export interface ProjectIdentity {
   label?: string | null
   /** What the project is, in the person's words: the Overview's Projects card says it. */

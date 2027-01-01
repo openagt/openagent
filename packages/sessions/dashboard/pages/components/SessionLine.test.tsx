@@ -20,16 +20,16 @@ describe('SessionLine', () => {
     // No card yet.
     expect(shownText(screen.getByRole('status'))).toBe('Starting session')
     expect(screen.queryByRole('button')).toBeNull()
-    // The card is there and names the coding agent: its checkout is being made.
+    // The card is there and names the coding agent: its copy is being made.
     rerender(<SessionLine setup={{ driver: 'claude-code' }} />)
     await waitFor(() => expect(shownText(screen.getByRole('status'))).toBe("Creating the session's folder"))
-    // An agent that runs elsewhere has no checkout made here.
+    // An agent that runs elsewhere has no copy made here.
     rerender(<SessionLine setup={{ driver: 'claude-code', elsewhere: true }} />)
     expect(shownText(screen.getByRole('status'))).toBe('Starting session')
-    // The card names the branch: the checkout is made, the coding agent is being started.
+    // The card names the branch: the copy is made, the coding agent is being started.
     rerender(<SessionLine setup={{ driver: 'claude-code', branch: 'agent-1' }} />)
     await waitFor(() => expect(shownText(screen.getByRole('status'))).toBe('Starting Claude Code'))
-    // Or its checkout, of an agent with no branch of its own.
+    // Or its copy, of an agent with no branch of its own.
     rerender(<SessionLine setup={{ driver: 'claude-code', workspace: '/repo/.branches/agent-1' }} />)
     expect(shownText(screen.getByRole('status'))).toBe('Starting Claude Code')
   })

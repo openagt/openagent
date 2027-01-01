@@ -10,12 +10,12 @@ import { frontMatter } from './project-skills.js'
 /**
  * The skills installed on this computer (#2847, Rom's design): a skill added once, in
  * Settings › Skills, from the address of its `SKILL.md` or its folder on GitHub, or pasted, which
- * every run of every project can get without the project keeping it. Installing asks whether it
+ * every session of every project can get without the project keeping it. Installing asks whether it
  * applies to every agent by default (`on`); a project can differ (#3062), and a profile, then a
  * session, turn each on or off over that (`SkillsOptions.installed`). The list is a setting of the
  * computer's; each skill's files are a folder in the computer's own OpenAgent folder, which
- * `linkSkills` links into a run where it works, as it links the modules' skills. A copy changes
- * only when the person updates it: a push to where it came from changes no run unseen. Updating one
+ * `linkSkills` links into a session where it works, as it links the modules' skills. A copy changes
+ * only when the person updates it: a push to where it came from changes no session unseen. Updating one
  * whose address names a commit brings the repository's default branch, which it follows from then
  * on (#2920).
  */
@@ -26,7 +26,7 @@ export interface InstalledSkill {
   name: string
   /** Its `SKILL.md`'s `description`: the line an agent reads to decide when to use it. */
   description: string
-  /** Every run gets it unless its project, its profile or its session turns it off (`true`); none does unless one turns it on (`false`). */
+  /** Every session gets it unless its project, its profile or its session turns it off (`true`); none does unless one turns it on (`false`). */
   on: boolean
   /** Where it was copied from, and the commit it was copied at; none for one pasted. */
   source?: { address: string; commit: string }
@@ -72,7 +72,7 @@ export function installedSkillsFolder(env: NodeJS.ProcessEnv = process.env): str
   return join(foldersOf(env).computer, 'skills')
 }
 
-/** The installed skills a run gets: each one its pick names on, and each it does not name that is on by default. */
+/** The installed skills a session gets: each one its pick names on, and each it does not name that is on by default. */
 export function installedInForce(installed: readonly InstalledSkill[], picks: Record<string, boolean> | undefined): InstalledSkill[] {
   return installed.filter(skill => installedPicksOf(picks)?.[skill.name] ?? skill.on)
 }
@@ -83,7 +83,7 @@ export type Installed = { ok: true; skill: InstalledSkill } | { ok: false; error
 /** What updating answered: the skill as it is now, whether its files changed, and the branch, tag or commit they are from (`main`); or in words why not. */
 export type Updated = { ok: true; skill: InstalledSkill; changed: boolean; ref: string } | { ok: false; error: string }
 
-/** How a skill is installed: from an address, or its `SKILL.md` pasted; and whether every run gets it by default. */
+/** How a skill is installed: from an address, or its `SKILL.md` pasted; and whether every session gets it by default. */
 export type InstallAsk = ({ address: string } | { text: string }) & { on: boolean }
 
 /** What installing needs besides what is asked: the settings, the folder, git, and the names OpenAgent's own skills have. */
@@ -144,14 +144,14 @@ export async function updateSkill(name: string, deps: InstallDeps): Promise<Upda
   })
 }
 
-/** Remove an installed skill: off the list, its folder gone. A run that has it linked keeps a link to nothing. */
+/** Remove an installed skill: off the list, its folder gone. A session that has it linked keeps a link to nothing. */
 export async function removeSkill(name: string, deps: Pick<InstallDeps, 'settings' | 'folder'>): Promise<void> {
   await deps.settings.set(INSTALLED_SKILLS, (await deps.settings.get(INSTALLED_SKILLS)).filter(one => one.name !== name))
   if (isSkillName(name)) await rm(join(deps.folder ?? installedSkillsFolder(), name), { recursive: true, force: true })
 }
 
 /**
- * Switch whether runs get an installed skill by default: `project`'s, else those of every project
+ * Switch whether sessions get an installed skill by default: `project`'s, else those of every project
  * that has no switch of its own. A project switched to what every project has follows it again.
  */
 export async function switchSkill(name: string, on: boolean, settings: Settings, project?: ProjectRef): Promise<{ ok: true } | { ok: false; error: string }> {
@@ -253,7 +253,7 @@ async function filesIn(dir: string): Promise<string[] | undefined> {
   return entries?.filter(entry => entry.isFile()).map(entry => relative(dir, join(entry.parentPath, entry.name))).sort()
 }
 
-/** `from` put at `to`, in place of what was there: copied beside it first, links left out, so a run never finds it half written. */
+/** `from` put at `to`, in place of what was there: copied beside it first, links left out, so a session never finds it half written. */
 async function putInPlace(from: string, to: string): Promise<void> {
   const next = `${to}.next`
   const old = `${to}.old`

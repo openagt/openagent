@@ -2,7 +2,7 @@ import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import type { ProjectRef } from '@openagt/plugins'
-import type { RunSummary } from '@openagt/sessions'
+import type { SessionSummary } from '@openagt/sessions'
 import { INTENT_CHARS, NO_PROJECT, findSessions, readSessions, type SessionsAsked, type SessionsDeps } from './sessions.js'
 
 // The sessions a list shows, given each project's sessions and their pull requests.
@@ -10,12 +10,12 @@ import { INTENT_CHARS, NO_PROJECT, findSessions, readSessions, type SessionsAske
 const SHOP: ProjectRef = { id: 'shop-1', name: 'shop', dir: '/w/shop' }
 const BLOG: ProjectRef = { id: 'blog-1', name: 'blog', dir: '/w/blog' }
 
-const session = (id: string, startedAt: string, over: Partial<RunSummary> = {}): RunSummary => ({ id, status: 'done', startedAt, prompt: `do ${id}`, ...over })
+const session = (id: string, startedAt: string, over: Partial<SessionSummary> = {}): SessionSummary => ({ id, status: 'done', startedAt, prompt: `do ${id}`, ...over })
 /** `count` sessions, a minute apart, the first the oldest: `r0`, `r1`, … */
 const many = (count: number) => Array.from({ length: count }, (_, at) => session(`r${at}`, new Date(Date.UTC(2026, 0, 1, 0, at)).toISOString()))
 
 /** Reads the sessions of `shop`, of `blog` and those with no project. */
-function deps(of: { shop?: RunSummary[]; blog?: RunSummary[]; none?: RunSummary[] }, over: Partial<SessionsDeps> = {}): SessionsDeps {
+function deps(of: { shop?: SessionSummary[]; blog?: SessionSummary[]; none?: SessionSummary[] }, over: Partial<SessionsDeps> = {}): SessionsDeps {
   return {
     projects: async () => [SHOP, BLOG],
     sessions: async project => (project === undefined ? of.none : project.id === SHOP.id ? of.shop : of.blog) ?? [],
@@ -26,10 +26,10 @@ function deps(of: { shop?: RunSummary[]; blog?: RunSummary[]; none?: RunSummary[
 }
 const read = async (asked: SessionsAsked, project: ProjectRef | undefined, from: SessionsDeps) => {
   const { sessions, whole } = await readSessions(asked, project, from)
-  return { ids: sessions.map(({ agent }) => agent.id), whole, sessions }
+  return { ids: sessions.map(({ session }) => session.id), whole, sessions }
 }
 
-const copyOf = (project: ProjectRef) => ({ options: { 'git-branches': { repos: [{ name: project.name, from: project.dir }] } } }) as Partial<RunSummary>
+const copyOf = (project: ProjectRef) => ({ options: { 'git-branches': { repos: [{ name: project.name, from: project.dir }] } } }) as Partial<SessionSummary>
 
 test('everywhere: every project\'s sessions and those with none, the last prompted first, each with its project', async () => {
   const { sessions, whole } = await read({ everywhere: true, limit: 10 }, undefined, deps({
@@ -37,7 +37,7 @@ test('everywhere: every project\'s sessions and those with none, the last prompt
     blog: [session('new', '2026-01-20T00:00:00Z')],
     none: [session('alone', '2026-01-15T00:00:00Z')],
   }))
-  assert.deepEqual(sessions.map(({ projectId, projectName, agent }) => [agent.id, projectId, projectName]), [['old', 'shop-1', 'shop'], ['new', 'blog-1', 'blog'], ['alone', 'session', ''], ['mid', 'shop-1', 'shop']])
+  assert.deepEqual(sessions.map(({ projectId, projectName, session }) => [session.id, projectId, projectName]), [['old', 'shop-1', 'shop'], ['new', 'blog-1', 'blog'], ['alone', 'session', ''], ['mid', 'shop-1', 'shop']])
   assert.equal(whole, true)
 })
 
@@ -45,7 +45,7 @@ test('one project: its own, and the sessions with no project that have a copy of
   const from = deps({ shop: [session('own', '2026-01-02T00:00:00Z')], blog: [session('theirs', '2026-01-03T00:00:00Z')], none: [session('copy', '2026-01-04T00:00:00Z', copyOf(SHOP)), session('other', '2026-01-05T00:00:00Z', copyOf(BLOG))] })
   const { ids, sessions } = await read({ limit: 10 }, SHOP, from)
   assert.deepEqual(ids, ['copy', 'own'])
-  assert.deepEqual([sessions[0]!.projectId, sessions[0]!.agent.under], ['session', [{ id: 'shop-1', name: 'shop' }]])
+  assert.deepEqual([sessions[0]!.projectId, sessions[0]!.session.under], ['session', [{ id: 'shop-1', name: 'shop' }]])
   // With no project at all: those with none, whatever they have copies of.
   assert.deepEqual((await read({ limit: 10 }, undefined, from)).ids, ['other', 'copy'])
 })
@@ -53,15 +53,15 @@ test('one project: its own, and the sessions with no project that have a copy of
 test('cut at the limit, it says older ones are left; one at work, one that waits on an answer and the ones to keep come however old', async () => {
   const cut = await read({ limit: 50 }, SHOP, deps({ shop: many(1000) }))
   assert.deepEqual([cut.ids.length, cut.ids[0], cut.whole], [50, 'r999', false])
-  const old = (id: string, over: Partial<RunSummary>) => session(id, '2025-12-31T00:00:00Z', over)
+  const old = (id: string, over: Partial<SessionSummary>) => session(id, '2025-12-31T00:00:00Z', over)
   const over = await read({ limit: 30, kept: ['r3', 'r39', 'gone'] }, SHOP, deps({ shop: [...many(40), old('works', { status: 'working' }), old('asks', { status: 'waiting' }), old('ended', {})] }))
   assert.deepEqual([over.ids.length, over.ids.slice(30)], [33, ['r3', 'works', 'asks']])
 })
 
-test('two checkouts of one repository share their records: a session is listed once, in the first', async () => {
+test('two clones of one repository share their records: a session is listed once, in the first', async () => {
   const shared = [session('a', '2026-01-01T00:00:00Z')]
   const { sessions } = await read({ everywhere: true, limit: 10 }, undefined, deps({ shop: shared, blog: shared }))
-  assert.deepEqual(sessions.map(({ projectId, agent }) => [projectId, agent.id]), [['shop-1', 'a']])
+  assert.deepEqual(sessions.map(({ projectId, session }) => [projectId, session.id]), [['shop-1', 'a']])
 })
 
 test('a project that cannot be read has none among every project\'s; asked for alone, the read fails rather than say there are none', async () => {
@@ -82,7 +82,7 @@ test('a row: its pull requests as they stand, its prompt cut, its branch\'s star
     },
     { requests: () => new Map([['a', [pr]]]) },
   )
-  const [a, b] = (await readSessions({ limit: 10 }, SHOP, from)).sessions.map(({ agent }) => agent)
+  const [a, b] = (await readSessions({ limit: 10 }, SHOP, from)).sessions.map(({ session }) => session)
   assert.deepEqual(a, { id: 'a', status: 'running', startedAt: '2026-01-02T00:00:00Z', promptedAt: '2026-01-02T00:00:00Z', updatedAt: '2026-01-02T00:00:00Z', intent: `${'x'.repeat(INTENT_CHARS)}…`, driver: 'codex', model: 'gpt-5', effort: 'high', base: 'develop', backgroundSince: '2026-01-02T00:05:00Z', prs: [pr] })
   assert.deepEqual(b, { id: 'b', status: 'done', startedAt: '2026-01-01T00:00:00Z', promptedAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T01:00:00Z', endedAt: '2026-01-01T01:00:00Z', intent: 'do b', inFolder: true, elsewhere: 'other-mac', prs: [] })
 })

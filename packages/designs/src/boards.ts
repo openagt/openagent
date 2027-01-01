@@ -91,7 +91,7 @@ export async function keepDeleted(data: string, folder: string, gone: readonly D
   await writeDesignFile(data, folder, DELETED_FILE, `${JSON.stringify({ ...(await deletedIn(data, folder)), ...Object.fromEntries(gone.map(each => [each.board.file, each])) }, null, 2)}\n`)
 }
 
-/** Take deleted boards out of what is kept, their files boards' again: each as it was, and where it stood. None for one that is not kept. */
+/** Remove deleted boards from what is kept, their files boards' again: each as it was, and where it stood. None for one that is not kept. */
 export async function takeDeleted(data: string, folder: string, files: readonly string[]): Promise<Deleted[]> {
   const kept = await deletedIn(data, folder)
   const back = files.flatMap(file => (kept[file] ? [{ board: { ...kept[file].board, file }, at: kept[file].at }] : []))

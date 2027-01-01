@@ -6,7 +6,7 @@ export interface ProjectRef {
   id: string
   /** Its name, as a person reads it. */
   name: string
-  /** Its folder on this computer: the clone's own, never one of its worktrees. */
+  /** Its folder on this computer: the clone's own, never one of its copies. */
   dir: string
   /**
    * Its repository's address, origin's, as OpenAgent names a repository on every computer:
@@ -23,7 +23,7 @@ export async function projectRefAt(id: string, dir: string): Promise<ProjectRef>
 }
 
 /**
- * The directory, under a project root, that holds OpenAgent's own files on this machine: a run's
+ * The directory, under a project root, that holds OpenAgent's own files on this computer: a session's
  * live files, a module's own. Hidden from git by an ignore file of its own, written when the folder
  * becomes a project (projects' `install.ts`).
  */

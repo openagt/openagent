@@ -1,5 +1,5 @@
 // The baseline half of the browser's notifications (#627): what a feed already held versus what
-// is new. One engine, two feeds: what waits on the person and the runs that start or end. They
+// is new. One engine, two feeds: what waits on the person and the sessions that start or end. They
 // differ only in how an item is identified, so that is a parameter rather than a second copy.
 
 /**
@@ -20,7 +20,7 @@ export class SeenTracker<T> {
   constructor(
     private readonly keyOf: (item: T) => string,
     private readonly scopeOf: (item: T) => string,
-    /** What an item ends, by its key: a run that starts again ends its `finished`, and its next end is new. */
+    /** What an item ends, by its key: a session that starts again ends its `finished`, and its next end is new. */
     private readonly endsOf?: (item: T) => string,
   ) {}
 

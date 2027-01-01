@@ -2,7 +2,7 @@ import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { existsSync } from 'node:fs'
-import { appendFile, mkdtemp, readFile, rm } from 'node:fs/promises'
+import { appendFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { FileSessionLog, diaryLine } from './session-log.js'
@@ -52,7 +52,35 @@ test('the thought being written goes in the live file, marked a thought, and goe
   }
 })
 
-test('a run that ends mid-message leaves no live file', async () => {
+test("an agent's `git clean -fdx`, which takes the log with all git does not track, loses no line: the log is back, hidden from git as before, with the next one", async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'session-log-cleaned-'))
+  try {
+    const own = join(dir, '.openagent')
+    await mkdir(own)
+    await writeFile(join(own, '.gitignore'), '*\n')
+    const log = new FileSessionLog(own, { id: 'r1' })
+    await log.open()
+    await log.record({ type: 'start', prompt: 'Build it' })
+    // A command of the agent's writes a line of its own there too.
+    await appendFile(log.diaryPath, '{"kind":"screen"}\n')
+    for (const text of ['Cleaned.', 'Built.']) {
+      await rm(own, { recursive: true })
+      await log.record({ type: 'text', text })
+    }
+    await rm(own, { recursive: true })
+    await log.end('done')
+    assert.deepEqual(await kinds(log), ['start', 'screen', 'said', 'said', 'ended'])
+    assert.equal(await readFile(join(own, '.gitignore'), 'utf8'), '*\n')
+    assert.equal((JSON.parse(await readFile(log.cardPath, 'utf8')) as { status: string }).status, 'done')
+    await log.reopen()
+    await log.record({ type: 'text', text: 'More.' })
+    assert.equal((await kinds(log)).length, 6)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('a session that ends mid-message leaves no live file', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'session-log-live-'))
   try {
     const log = new FileSessionLog(dir, { id: 'r1' })
@@ -107,7 +135,7 @@ test('a tool call and what it gave back are two diary lines, the second naming t
   }
 })
 
-test('the run can be named once: the name on the card and a line in the diary, and a second name is ignored', async () => {
+test('the session can be named once: the name on the card and a line in the diary, and a second name is ignored', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'session-log-title-'))
   try {
     const log = new FileSessionLog(dir, { id: 'r1' })
@@ -165,7 +193,7 @@ test('the card says how full the conversation is now, the newest reading replaci
   }
 })
 
-test('the card says since when the agent waits, idle, on commands in the background: from the first set said, until it wakes, the run ends or it waits on its subagents alone', async () => {
+test('the card says since when the agent waits, idle, on commands in the background: from the first set said, until it wakes, the session ends or it waits on its subagents alone', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'session-log-background-'))
   try {
     // A minute on at each line written.
@@ -263,7 +291,7 @@ test('what an agent loaded, as a log wrote it before it had one shape, reads as 
   }
 })
 
-test('what the agent loaded is a line of the diary once, and again only when it changed, though each process says it, a later leg of the run too', async () => {
+test('what the agent loaded is a line of the diary once, and again only when it changed, though each process says it, a later leg of the session too', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'session-log-loaded-'))
   try {
     const files = { label: 'Files', items: [{ name: 'AGENTS.md' }] }
@@ -310,26 +338,26 @@ test('the account a turn runs on goes on the card, the newest replacing the one 
   }
 })
 
-test("a session's cost said as its whole so far, as Claude Code says it on a resumed session, is counted once: each turn by what it grew by, across the run's legs too", async () => {
+test("a session's cost said as its whole so far, as Claude Code says it on a resumed session, is counted once: each turn by what it grew by, across the session's legs too", async () => {
   const dir = await mkdtemp(join(tmpdir(), 'session-log-cost-'))
   try {
     const usage = (costUsd: number) => ({ costUsd, costSoFar: true as const, inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheCreationTokens: 0 })
     // The vike session of 12-03: three turns of one Claude session, said 15.67, 32.47, 50.22.
     const first = new FileSessionLog(dir, { id: 'r1' })
     await first.open()
-    await first.record({ type: 'result', text: 'one', sessionId: 's1', usage: usage(15.67) })
-    await first.record({ type: 'result', text: 'two', sessionId: 's1', usage: usage(32.47) })
+    await first.record({ type: 'result', text: 'one', codingAgentSessionId: 's1', usage: usage(15.67) })
+    await first.record({ type: 'result', text: 'two', codingAgentSessionId: 's1', usage: usage(32.47) })
     await first.settled()
     // The next leg goes on from the card as the record kept it.
     const second = new FileSessionLog(dir, first.card, true)
     await second.open()
-    await second.record({ type: 'result', text: 'three', sessionId: 's1', usage: usage(50.22) })
+    await second.record({ type: 'result', text: 'three', codingAgentSessionId: 's1', usage: usage(50.22) })
     await second.settled()
     assert.equal(Math.round(second.card.cost! * 100) / 100, 50.22)
     const costs = (await readFile(second.diaryPath, 'utf8')).trim().split('\n').map(line => JSON.parse(line)).filter(line => line.kind === 'cost').map(line => Math.round(line.usd * 100) / 100)
     assert.deepEqual(costs, [15.67, 16.8, 17.75])
     // A conversation counted afresh (a new session, or a total lower than the last): its total is its own.
-    await second.record({ type: 'result', text: 'afresh', sessionId: 's2', usage: usage(3) })
+    await second.record({ type: 'result', text: 'afresh', codingAgentSessionId: 's2', usage: usage(3) })
     await second.settled()
     assert.equal(Math.round(second.card.cost! * 100) / 100, 53.22)
   } finally {

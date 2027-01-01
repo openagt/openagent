@@ -8,7 +8,7 @@ import { test } from 'node:test'
 import { EFFORT_DESCRIPTIONS } from './claude-code-models.js'
 
 // What Claude Code says of each effort level is copied from its `/effort help`, which runs no model.
-// This compares the copy with the `claude` on this machine, so a CLI that words a level anew, or
+// This compares the copy with the `claude` on this computer, so a CLI that words a level anew, or
 // adds one, fails here. It starts the real `claude`, as claude-code-wire.test.ts does.
 
 const REAL = { OPENAGENT_TEST_REAL_AGENT: '1' }

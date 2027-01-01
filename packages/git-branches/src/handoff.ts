@@ -9,12 +9,12 @@ import { copyStart } from './session-folder.js'
 import { isCopyName } from './repo-names.js'
 
 // What a finished session produced (#799), as its branch holds it: the commits, the files, where
-// the branch stands, the files its checkout left uncommitted. What the bar above the message box
+// the branch stands, the files its copy left uncommitted. What the bar above the message box
 // says of the work and the next steps it offers (Commit, Publish branch, Merge) are read from it.
 //
-// The read is branch-addressed, not checkout-addressed: the common end state has no checkout left,
+// The read is branch-addressed, not copy-addressed: the common end state has no copy left,
 // so the branch is the subject and the project's repository only where it is read from, and a
-// finished session reads the same whether or not its checkout still exists. Its pull request is the
+// finished session reads the same whether or not its copy still exists. Its pull request is the
 // git host's question, never asked here.
 //
 // A session's copies of repos (its Context) are read the same way, each in its own folder in the
@@ -41,18 +41,18 @@ export interface HandoffFile {
 export interface Handoff {
   /** The branch the work is on. */
   branch: string
-  /** The name the agent gave its work; absent while the run has not named it. */
+  /** The name the agent gave its work; absent while the session has not named it. */
   name?: string
   /** The branch still exists in the repository (a deleted or never-created one does not). */
   exists: boolean
-  /** The branch is gone because the run changed nothing, not because work went. */
+  /** The branch is gone because the session changed nothing, not because work went. */
   unchanged?: boolean
   /**
-   * The run's work was landed: merged into the project's default branch on this machine. Its own
+   * The session's work was landed: merged into the project's default branch on this computer. Its own
    * branch went with that, and what is read here is what it held, by the last commit its record kept.
    */
   landed?: boolean
-  /** What the branch is measured against: the default branch, or the commit the run's own work begins at, when one was found. */
+  /** What the branch is measured against: the default branch, or the commit the session's own work begins at, when one was found. */
   base?: string
   commits: HandoffCommit[]
   files: HandoffFile[]
@@ -70,8 +70,8 @@ export interface Handoff {
   /** The branch is already merged into the base. */
   merged: boolean
   /**
-   * The files the session changed and never committed, read from its own checkout (#1173): not on
-   * the branch yet, so not in `commits`. Absent when no checkout is on the branch any more.
+   * The files the session changed and never committed, read from its own copy (#1173): not on
+   * the branch yet, so not in `commits`. Absent when no copy is on the branch any more.
    */
   pendingFiles?: string[]
   /** A session's copy of a repo with no remote: the folder it was copied from, where its work goes back to, and whether that folder has the branch already. */
@@ -82,8 +82,8 @@ export interface Handoff {
   setAside?: true
 }
 
-/** What is read of a run to find its work: how it stands, the computer it ran on, its branch and its pull request, and what git-branches found out about it. */
-export interface WorkedRun {
+/** What is read of a session to find its work: how it stands, the computer it ran on, its branch and its pull request, and what git-branches found out about it. */
+export interface WorkedSession {
   status: string
   computer?: string
   branch?: string
@@ -91,7 +91,7 @@ export interface WorkedRun {
   facts?: { 'git-branches'?: GitBranchesFacts }
 }
 
-/** Where a session's work is read: the repository, and the run as it stands there. */
+/** Where a session's work is read: the repository, and the session as it stands there. */
 export interface WorkAt {
   /** The repository the branch is read in: the project's, or a copy's. */
   cwd: string
@@ -100,17 +100,17 @@ export interface WorkAt {
   /** The commit the work begins at, where the default branch cannot tell it. */
   from?: string
   landed?: string
-  /** The run changed nothing, so a branch it no longer has held nothing. */
+  /** The session changed nothing, so a branch it no longer has held nothing. */
   changedNothing: boolean
-  /** A copy of a repo: its folder is its own checkout, on the session's branch, where its uncommitted files are. */
+  /** A copy of a repo: it is its own folder, on the session's branch, where its uncommitted files are. */
   copy?: true
-  /** The last commits of the work the person discarded, as the run's record keeps them (`GitBranchesFacts.setAside`). */
+  /** The last commits of the work the person discarded, as the session's record keeps them (`GitBranchesFacts.setAside`). */
   setAside?: readonly string[]
 }
 
 /** The names of a session's copies of repos, by name: every folder in its folder that is a repository's top. None for a session with no folder. */
-export async function sessionCopies(agentId: string, home: string = sessionsHome()): Promise<string[]> {
-  const folder = sessionFolder(home, agentId)
+export async function sessionCopies(sessionId: string, home: string = sessionsHome()): Promise<string[]> {
+  const folder = sessionFolder(home, sessionId)
   const entries = await readdir(folder, { withFileTypes: true }).catch(() => [])
   const names = entries.filter(entry => entry.isDirectory() && isCopyName(entry.name)).map(entry => entry.name)
   const repos = await Promise.all(names.map(async name => ((await isRepository(join(folder, name))) ? name : undefined)))
@@ -124,11 +124,11 @@ export interface CopyRepo {
 }
 
 /** The session's copies of repos, with where each is a copy of, as its `origin` says. */
-export async function reposOfCopies(agentId: string, deps: { home?: string; git?: GitRunner } = {}): Promise<CopyRepo[]> {
-  const folder = sessionFolder(deps.home ?? sessionsHome(), agentId)
+export async function reposOfCopies(sessionId: string, deps: { home?: string; git?: GitRunner } = {}): Promise<CopyRepo[]> {
+  const folder = sessionFolder(deps.home ?? sessionsHome(), sessionId)
   const git = deps.git ?? nodeGitRunner()
   return Promise.all(
-    (await sessionCopies(agentId, deps.home)).map(async name => {
+    (await sessionCopies(sessionId, deps.home)).map(async name => {
       const origin = (await git(['remote', 'get-url', 'origin'], join(folder, name)).catch(() => '')).trim()
       const address = origin ? spellingOfRemote(origin) : undefined
       return { name, ...(address !== undefined ? { address } : {}) }
@@ -141,36 +141,36 @@ async function isRepository(dir: string): Promise<boolean> {
 }
 
 /**
- * Whether a run changed nothing: it ended on this computer (`here`) with no pull request and nothing
+ * Whether a session changed nothing: it ended on this computer (`here`) with no pull request and nothing
  * landed, so a branch it no longer has held nothing (#1850): its tool deletes a branch with its
- * checkout only when the branch holds nothing.
+ * copy only when the branch holds nothing.
  */
-export function changedNothing(run: WorkedRun, here: string = hostname()): boolean {
-  const ended = run.status === 'done' || run.status === 'failed' || run.status === 'stopped'
-  return ended && run.computer === here && !run.pr && run.facts?.['git-branches']?.landed === undefined
+export function changedNothing(session: WorkedSession, here: string = hostname()): boolean {
+  const ended = session.status === 'done' || session.status === 'failed' || session.status === 'stopped'
+  return ended && session.computer === here && !session.pr && session.facts?.['git-branches']?.landed === undefined
 }
 
 /**
- * Where the session's work is, in the project at `root` (`run` as its host lists it), or in its copy
+ * Where the session's work is, in the project at `root` (`session` as its host lists it), or in its copy
  * `repo`: the copy's folder, on the branch the copy is on now (its agent renames it), measured from
- * the commit the copy was made at. What the run's record says is the project's own. Nothing for a
+ * the commit the copy was made at. What the session's record says is the project's own. Nothing for a
  * name that is no copy of this session's, or a copy on no branch.
  */
-export async function workAt(root: string, agentId: string, run: WorkedRun | undefined, repo: string | undefined, deps: { home?: string; git?: GitRunner } = {}): Promise<WorkAt | undefined> {
-  const facts = run?.facts?.['git-branches']
+export async function workAt(root: string, sessionId: string, session: WorkedSession | undefined, repo: string | undefined, deps: { home?: string; git?: GitRunner } = {}): Promise<WorkAt | undefined> {
+  const facts = session?.facts?.['git-branches']
   const setAside = facts?.setAside?.length ? { setAside: facts.setAside } : {}
   if (repo === undefined) {
     return {
       ...setAside,
       cwd: root,
-      ...(run?.branch !== undefined ? { branch: run.branch } : {}),
+      ...(session?.branch !== undefined ? { branch: session.branch } : {}),
       ...(facts?.baseCommit !== undefined ? { from: facts.baseCommit } : {}),
       ...(facts?.landed !== undefined ? { landed: facts.landed } : {}),
-      changedNothing: run !== undefined && changedNothing(run),
+      changedNothing: session !== undefined && changedNothing(session),
     }
   }
   if (!isCopyName(repo)) return undefined
-  const cwd = join(sessionFolder(deps.home ?? sessionsHome(), agentId), repo)
+  const cwd = join(sessionFolder(deps.home ?? sessionsHome(), sessionId), repo)
   if (!(await isRepository(cwd))) return undefined
   const git = deps.git ?? nodeGitRunner()
   const [branch, start] = await Promise.all([git(['branch', '--show-current'], cwd).then(out => out.trim(), () => ''), copyStart(cwd, git)])
@@ -196,16 +196,16 @@ async function copyPending(copy: string, git: GitRunner): Promise<{ pendingFiles
 
 /**
  * What the session left behind there: its branch's git facts, measured from where its own work
- * began. A run that was landed has no branch left: what it held is read by the last commit its
- * record kept, and the answer says landed. A branch gone because the run changed nothing is said as
- * that, not as lost work. Undefined for a run with neither a branch nor a landed commit.
+ * began. A session that was landed has no branch left: what it held is read by the last commit its
+ * record kept, and the answer says landed. A branch gone because the session changed nothing is said as
+ * that, not as lost work. Undefined for a session with neither a branch nor a landed commit.
  */
 export async function readHandoff(at: WorkAt, git: GitRunner = nodeGitRunner()): Promise<Handoff | undefined> {
   const ref = at.branch ?? at.landed
   if (ref === undefined) return undefined
   const [found] = await readBranchStates(at.cwd, [ref], git, at.from)
   if (!found) return undefined
-  // A copy's checkout is its own folder, which no checkout of a project's is: its uncommitted files are read there.
+  // A copy of a repo is a clone in its own folder, no git worktree of the project's: its uncommitted files are read there.
   const state = at.copy && found.pendingFiles === undefined ? { ...found, ...(await copyPending(at.cwd, git)) } : found
   const commits = state.commits.map(commit => ({ sha: commit.sha, short: commit.sha.slice(0, 7), subject: commit.subject }))
   const files = state.files.map(file => ({ path: file.path, insertions: file.insertions, deletions: file.deletions, binary: file.binary }))

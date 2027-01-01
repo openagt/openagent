@@ -8,7 +8,7 @@ import { excludeFromGit, nodeGitRunner } from '@openagt/git'
 import type { GitPlugin } from '@openagt/git/plugin'
 import { fakePlugins } from '@openagt/plugins/testing'
 import { rpcHost } from '@openagt/ui/testing'
-import { pluginsWithSessions, runSummary } from '@openagt/sessions/testing'
+import { pluginsWithSessions, sessionSummary } from '@openagt/sessions/testing'
 import type { GhRunner } from './gh.js'
 import { cliWiring } from './host-accounts.js'
 import { mergePr, pullRequest } from './server.js'
@@ -17,7 +17,7 @@ import { mergePr, pullRequest } from './server.js'
 // the package's `merge` command in this process. Only gh is scripted, as gh behaves: `--auto` on a
 // request whose checks are green already merges it at once and says nothing of it.
 
-const RUN = '2026-12-03T13-24-52-938Z'
+const SESSION = '2026-12-03T13-24-52-938Z'
 const URL = 'https://github.com/o/r/pull/8'
 
 after(() => {
@@ -48,13 +48,13 @@ test("Merge PR on a request that is green already merges it, and the project's f
     const folder = join(root, 'project')
     await clone(folder)
     const base = (await plain(['rev-parse', 'HEAD'], folder)).trim()
-    // The session's work, on its branch in its checkout; the folder stays on main, clean.
-    const checkout = join(folder, '.branches', `agent-${RUN}`)
-    await plain(['worktree', 'add', '-q', '-b', 'agent-footer', checkout], folder)
+    // The session's work, on its branch in its copy; the folder stays on main, clean.
+    const copy = join(folder, '.branches', `agent-${SESSION}`)
+    await plain(['worktree', 'add', '-q', '-b', 'agent-footer', copy], folder)
     await excludeFromGit(folder, '/.branches', undefined, plain)
-    await writeFile(join(checkout, 'footer.md'), 'footer\n')
-    await plain(['add', '-A'], checkout)
-    await plain(['commit', '-q', '-m', 'Add a footer'], checkout)
+    await writeFile(join(copy, 'footer.md'), 'footer\n')
+    await plain(['add', '-A'], copy)
+    await plain(['commit', '-q', '-m', 'Add a footer'], copy)
 
     let state = 'OPEN'
     const gh: GhRunner = async args => {
@@ -73,10 +73,10 @@ test("Merge PR on a request that is green already merges it, and the project's f
     }
     cliWiring.deps = { gh, git, env: { XDG_CONFIG_HOME: '/cfg', GH_CONFIG_DIR: '/cfg/openagent-github/octo' } }
 
-    const found = runSummary({ id: RUN, status: 'done', startedAt: '2026-12-03T13:24:49.737Z', endedAt: '2026-12-03T13:25:51.322Z', branch: 'agent-footer', facts: { 'git-branches': { baseCommit: base } }, pr: { number: 8, url: URL } })
+    const found = sessionSummary({ id: SESSION, status: 'done', startedAt: '2026-12-03T13:24:49.737Z', endedAt: '2026-12-03T13:25:51.322Z', branch: 'agent-footer', facts: { 'git-branches': { baseCommit: base } }, pr: { number: 8, url: URL } })
     const host = rpcHost({ root: folder, plugins: pluginsWithSessions<GitPlugin>({ list: async () => [found], record: async () => {} }, { git: { accounts: { git: async () => ({ env: reach }) } } }) })
 
-    assert.deepEqual(await mergePr(host, { agentId: RUN }), { ok: true, said: 'Merged PR #8.' })
+    assert.deepEqual(await mergePr(host, { sessionId: SESSION }), { ok: true, said: 'Merged PR #8.' })
     assert.equal((await plain(['rev-parse', 'HEAD'], folder)).trim(), (await plain(['rev-parse', 'HEAD'], github)).trim(), 'the folder has the merge')
     assert.equal(await plain(['status', '--porcelain'], folder), '', 'and nothing else changed in it')
   } finally {
@@ -120,35 +120,35 @@ test("an earlier request of the session's, by its number, offers its own merge a
     cliWiring.deps = { gh, git: nodeGitRunner(reach), env: { XDG_CONFIG_HOME: '/cfg', GH_CONFIG_DIR: '/cfg/openagent-github/octo' } }
     const RUN2 = '2026-12-06T01-07-12-057Z'
     const pr = (number: number) => ({ number, url: `https://github.com/o/r/pull/${number}` })
-    const found = runSummary({ id: RUN2, status: 'done', startedAt: '2026-12-06T01:07:12.057Z', endedAt: '2026-12-06T01:30:00.000Z', branch: 'agent-second-task', pr: pr(2516), earlierPrs: [pr(2515)] })
+    const found = sessionSummary({ id: RUN2, status: 'done', startedAt: '2026-12-06T01:07:12.057Z', endedAt: '2026-12-06T01:30:00.000Z', branch: 'agent-second-task', pr: pr(2516), earlierPrs: [pr(2515)] })
     const host = rpcHost({ root: folder, plugins: pluginsWithSessions<GitPlugin>({ list: async () => [found], record: async () => {} }, { git: { accounts: { git: async () => ({ env: reach }) } } }) })
 
-    const offered = await pullRequest(host, { agentId: RUN2, pr: 2515 })
+    const offered = await pullRequest(host, { sessionId: RUN2, pr: 2515 })
     assert.equal(offered.pr?.number, 2515)
     assert.equal(offered.merge, true, 'its merge is offered')
     assert.equal(offered.open ?? offered.update, undefined, "nothing of the branch's: that is the last request's row")
-    assert.deepEqual(await pullRequest(host, { agentId: RUN2, pr: 2516 }), {}, "the session's last request is its project row's, not an earlier one")
-    assert.deepEqual(await pullRequest(host, { agentId: RUN2, pr: 99 }), {}, 'a number not its own is nothing')
+    assert.deepEqual(await pullRequest(host, { sessionId: RUN2, pr: 2516 }), {}, "the session's last request is its project row's, not an earlier one")
+    assert.deepEqual(await pullRequest(host, { sessionId: RUN2, pr: 99 }), {}, 'a number not its own is nothing')
 
-    assert.deepEqual(await mergePr(host, { agentId: RUN2, pr: 2515 }), { ok: true, said: 'Merged PR #2515.' })
+    assert.deepEqual(await mergePr(host, { sessionId: RUN2, pr: 2515 }), { ok: true, said: 'Merged PR #2515.' })
     assert.deepEqual(merged, ['2515'], 'that request alone')
-    assert.deepEqual(await mergePr(host, { agentId: RUN2, pr: 99 }), { ok: false, error: 'This session has no pull request to merge.' })
+    assert.deepEqual(await mergePr(host, { sessionId: RUN2, pr: 99 }), { ok: false, error: 'This session has no pull request to merge.' })
 
     // Left to the package's own watcher, where the repository has no auto-merge: said while it waits, and once it gave up the merge is offered again.
     const [path, gate] = [process.env['PATH'], join(root, 'answer')]
     await writeFile(join(root, 'gh'), `#!/bin/sh\nwhile [ ! -e '${gate}' ]; do sleep 0.05; done\nexit 1\n`, { mode: 0o755 })
     process.env['PATH'] = `${root}:${path}`
     try {
-      assert.deepEqual(await mergePr(host, { agentId: RUN2 }), { ok: true, said: 'PR #2516 merges when its checks pass.' })
+      assert.deepEqual(await mergePr(host, { sessionId: RUN2 }), { ok: true, said: 'PR #2516 merges when its checks pass.' })
     } finally {
       process.env['PATH'] = path
     }
-    assert.equal((await pullRequest(host, { agentId: RUN2 })).armed, true)
+    assert.equal((await pullRequest(host, { sessionId: RUN2 })).armed, true)
     await writeFile(gate, '')
-    let bar = await pullRequest(host, { agentId: RUN2 })
-    for (let tries = 0; bar.armed && tries < 200; tries++, bar = await pullRequest(host, { agentId: RUN2 })) await new Promise(resolve => setTimeout(resolve, 50))
+    let bar = await pullRequest(host, { sessionId: RUN2 })
+    for (let tries = 0; bar.armed && tries < 200; tries++, bar = await pullRequest(host, { sessionId: RUN2 })) await new Promise(resolve => setTimeout(resolve, 50))
     assert.deepEqual([bar.armed, bar.merge], [undefined, true])
-    const after = await pullRequest(host, { agentId: RUN2, pr: 2515 })
+    const after = await pullRequest(host, { sessionId: RUN2, pr: 2515 })
     assert.deepEqual([after.pr?.state, after.merge], ['MERGED', undefined], 'merged here: said so at once, whatever GitHub lists meanwhile, and no merge offered again')
   } finally {
     await rm(root, { recursive: true, force: true, maxRetries: 10 })

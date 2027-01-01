@@ -55,7 +55,7 @@ describe('how a kind of content looks, as the modules draw it', () => {
     ],
   })
 
-  test("a question is drawn by the first module on in the run's project that draws one; a session with no project's, by one on for those sessions", () => {
+  test("a question is drawn by the first module on in the session's project that draws one; a session with no project's, by one on for those sessions", () => {
     expect(renderFor(mounted, 'question', 'p1')?.package).toBe('ask')
     expect(renderFor(mounted, 'question', 'p2')?.package).toBe('another-ask')
     expect(renderFor(mounted, 'question', 'p3')).toBeUndefined()

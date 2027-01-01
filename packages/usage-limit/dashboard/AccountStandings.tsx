@@ -1,10 +1,10 @@
-import { cn, formatResetDay, formatResetMoment, quotaLeft, quotaTone } from '@openagt/ui/module'
+import { cn, formatResetDay, formatResetMoment, usageLeft, usageTone } from '@openagt/ui/module'
 import type { CodingAgentAccount } from '@openagt/sessions/parts'
 import { accountWindows, standingOn, type Standing } from '../src/accounts.js'
 
 // Where each account stands with the line where it is: how much of it is left, the line on its bar,
 // and whether automations can use it now or until when they wait. Reckoned here as Automations asks
-// it before each run (`standingOn`), so it follows the slider as it is dragged.
+// it before each session (`standingOn`), so it follows the slider as it is dragged.
 
 const DAY_MS = 24 * 60 * 60_000
 const QUARTER_MS = 15 * 60_000
@@ -61,8 +61,8 @@ function AccountStanding({ account, now, offset }: { account: CodingAgentAccount
   // Its week, else its longest window: a month. What was read of one that is out says nothing.
   const windows = accountWindows(account.windows, now)
   const shown = windows.find(window => window.kind === 'week') ?? windows.at(-1)
-  const left = out === undefined && shown !== undefined ? quotaLeft(shown.percentUsed) : undefined
-  const tone = left !== undefined ? quotaTone(left) : undefined
+  const left = out === undefined && shown !== undefined ? usageLeft(shown.percentUsed) : undefined
+  const tone = left !== undefined ? usageTone(left) : undefined
   const stopsAt = out === undefined && (standing.state === 'open' || standing.state === 'waits') ? standing.stopsAt : undefined
   return (
     <li className={cn('grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 text-sm @[40rem]:h-9', COLUMNS)} {...(sharedBy !== undefined ? { title: `${sharedBy}, shared with the team` } : {})}>

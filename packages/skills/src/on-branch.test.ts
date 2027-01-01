@@ -9,7 +9,7 @@ import { promisify } from 'node:util'
 import { skillsOn, startBranch } from './on-branch.js'
 import { projectSkillNames } from './left-out.js'
 
-/** Git in `root`, with an identity of its own: a test machine may have none. */
+/** Git in `root`, with an identity of its own: a test computer may have none. */
 const git = async (root: string, ...args: string[]): Promise<string> =>
   (await promisify(execFile)('git', ['-c', 'user.name=tester', '-c', 'user.email=tester@example.com', '-c', 'commit.gpgsign=false', ...args], { cwd: root })).stdout
 
@@ -76,7 +76,7 @@ test("Claude Code's folder kept as a link to the shared one counts that one's sk
   }
 })
 
-test("runs start from origin's default branch as this clone has it, else from the branch the folder is on; a folder that is no repository has none", async () => {
+test("sessions start from origin's default branch as this clone has it, else from the branch the folder is on; a folder that is no repository has none", async () => {
   const origin = await repository()
   const plain = await realpath(await mkdtemp(join(tmpdir(), 'openagent-skills-')))
   const clone = `${plain}-clone`
@@ -94,7 +94,7 @@ test("runs start from origin's default branch as this clone has it, else from th
   }
 })
 
-test("the names of the project's own skills that its runs get: none that is not yet on the branch runs start from", async () => {
+test("the names of the project's own skills that its sessions get: none that is not yet on the branch sessions start from", async () => {
   const origin = await repository()
   const plain = await realpath(await mkdtemp(join(tmpdir(), 'openagent-skills-')))
   const clone = `${plain}-clone`
@@ -102,15 +102,15 @@ test("the names of the project's own skills that its runs get: none that is not 
     await skill(origin, '.agents/skills', 'deploy')
     await commit(origin)
     await git(plain, 'clone', '-q', origin, clone)
-    // Committed in the folder but not pushed, and not committed at all: a run started from origin's main has neither.
+    // Committed in the folder but not pushed, and not committed at all: a session started from origin's main has neither.
     await skill(clone, '.agents/skills', 'lint')
     await commit(clone)
     await skill(clone, '.claude/skills', 'release')
     const names = async (root: string): Promise<string[]> => projectSkillNames(root, undefined, (await startBranch(root))?.ref)
     assert.deepEqual(await names(clone), ['deploy'])
-    // No remote: a run starts from the folder's last commit.
+    // No remote: a session starts from the folder's last commit.
     assert.deepEqual(await names(origin), ['deploy'])
-    // A folder that is no repository has no checkout to give a run a skill.
+    // A folder that is no repository has no copy to give a session a skill.
     await skill(plain, '.agents/skills', 'notes')
     assert.deepEqual(await names(plain), [])
   } finally {

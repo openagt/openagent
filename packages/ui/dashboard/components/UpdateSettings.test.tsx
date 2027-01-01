@@ -11,7 +11,7 @@ import { ModulesContext, mountedOf } from '../lib/use-modules.js'
 // updates come from (GitHub main for a git checkout, npm's releases for an install from npm) and
 // "Update automatically", then the latest updates, or those coming in the one out. A commit
 // is named by its hash, then its place under main's newest: "e3ef5ac (main~3)" (#3182). The page looks for one as it opens. A tab
-// OpenAgent was updated under (#2637) loads the new build at once (#2810). A checkout's owner has it
+// OpenAgent was updated under (#2637) loads the new build at once (#2810). A copy's owner has it
 // follow another branch of GitHub instead of main, and main again (#2855). To a teammate, the card
 // offers Check again in place of Update now and says who updates (#2859). While OpenAgent updates
 // automatically, the card says when it next does (#3216).
@@ -318,11 +318,19 @@ describe('when OpenAgent next updates automatically (#3216)', () => {
     await says(await card('The build of fedcba9 (main) failed'), 'Updates automatically: next check in 3m')
   })
 
-  test('a checkout with commits of its own says that no automatic update takes the one out', async () => {
-    update.onUpdateAutomatically.mockResolvedValue(true)
-    read({ ...available, diverged: true })
-    inTeam({ on: false })
-    await says(await card('Update to fedcba9 (main)'), 'Not updated automatically: this checkout has commits of its own')
+  test('a checkout with commits of its own says that no update takes the one out, and what does, in place of Update now', async () => {
+    for (const automatically of [true, false]) {
+      update.onUpdateAutomatically.mockResolvedValue(automatically)
+      read({ ...available, diverged: true })
+      inTeam({ on: false })
+      const status = await card('Update to fedcba9 (main)')
+      expect(status.textContent).toContain('This checkout has commits of its own, so OpenAgent does not update it: merge main into it and build it, then restart OpenAgent')
+      await says(status, null)
+      expect(screen.queryByRole('button', { name: 'Update now' })).toBeNull()
+      expect(screen.getByRole('button', { name: 'Check again' })).toBeTruthy()
+      cleanup()
+      forgetRemembered()
+    }
   })
 
   test('nothing while it is switched off, while an update goes, or once one waits for the next start', async () => {

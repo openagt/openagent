@@ -1,9 +1,9 @@
-import type { RunEvent } from '../../log/run-event.js'
+import type { SessionEvent } from '../../log/session-event.js'
 
 // What a session's log says of it beside its rows (#431): the errors it hit, and its agent session.
 // Read off the events alone, so a session that works and one that ended say the same.
 
-/** One error of a run: one the agent reported through an `error` block (#1500), or one its tool wrote in the diary. */
+/** One error of a session: one the agent reported through an `error` block (#1500), or one its tool wrote in the diary. */
 export interface AgentError {
   /** What is wrong, in one line. */
   headline: string
@@ -12,16 +12,16 @@ export interface AgentError {
 }
 
 /**
- * Every error of the run (#1500), oldest first — the count the dashboard shows on the session, and
- * the latest headline it shows beside it. Two sources: the `error` lines the run's tool writes in
+ * Every error of the session (#1500), oldest first — the count the dashboard shows on the session, and
+ * the latest headline it shows beside it. Two sources: the `error` lines the session's tool writes in
  * the diary when the coding agent or its transport fails (the message's first line is the
- * headline, the rest the detail), and the `error` blocks of runs recorded before the daemon
- * stopped running agents.
+ * headline, the rest the detail), and the `error` blocks of sessions recorded before OpenAgent's
+ * own process stopped running agents.
  *
  * A fold over the log rather than state of its own: an error is an event that happened, so the
  * list only ever grows, and reopening a finished agent shows exactly what it showed while it ran.
  */
-export function agentErrors(events: readonly RunEvent[]): AgentError[] {
+export function agentErrors(events: readonly SessionEvent[]): AgentError[] {
   const errors: AgentError[] = []
   for (const event of events) {
     if (event.kind === 'error') {
@@ -37,13 +37,13 @@ export function agentErrors(events: readonly RunEvent[]): AgentError[] {
 
 /** The wrapped agent session (#431): its id and a deep link, when one is known. */
 export interface SessionInfo {
-  sessionId?: string
-  sessionLink?: string
+  codingAgentSessionId?: string
+  codingAgentSessionLink?: string
   /**
    * The directory the agent ran in (#1195), from the opening `session` event.
    *
    * Taken from the event rather than the filesystem on purpose: an agent that finishes cleanly has
-   * its worktree removed (`tearDownWorktree`), so the event is the only surviving record of where
+   * its copy removed (`tearDownWorktree`), so the event is the only surviving record of where
    * the session lived — and that path is exactly what its CLI's resume needs to find it again.
    */
   workspace?: string
@@ -51,19 +51,19 @@ export interface SessionInfo {
 
 /**
  * The session behind the agent (#431): the workspace from the opening `session`
- * event, then the id and any deep link from the latest `session-update`. Null before the
+ * event, then the id and any deep link from the latest `coding-agent-session`. Null before the
  * session opens. The link is what the old dashboard surfaced as "open session".
  */
-export function sessionInfo(events: readonly RunEvent[]): SessionInfo | null {
+export function sessionInfo(events: readonly SessionEvent[]): SessionInfo | null {
   let info: SessionInfo | null = null
   for (const event of events) {
     if (event.kind === 'session') {
       info = {
         workspace: event.workspace,
-        ...(event.sessionLink ? { sessionLink: event.sessionLink } : {}),
+        ...(event.codingAgentSessionLink ? { codingAgentSessionLink: event.codingAgentSessionLink } : {}),
       }
-    } else if (event.kind === 'session-update') {
-      info = { ...(info ?? {}), sessionId: event.sessionId, ...(event.sessionLink ? { sessionLink: event.sessionLink } : {}) }
+    } else if (event.kind === 'coding-agent-session') {
+      info = { ...(info ?? {}), codingAgentSessionId: event.codingAgentSessionId, ...(event.codingAgentSessionLink ? { codingAgentSessionLink: event.codingAgentSessionLink } : {}) }
     }
   }
   return info

@@ -76,7 +76,7 @@ test('the Codex accounts\' logins are under the state directory, a folder each',
   assert.equal(codexAccountsDir({ HOME: '/home/rom' }), '/home/rom/.local/state/agent-driver/codex-accounts')
 })
 
-test('a turn on an added account runs from a home with its own login and the conversations of the person\'s home; their own setup too only when the run loads it', () =>
+test('a turn on an added account runs from a home with its own login and the conversations of the person\'s home; their own setup too only when the session loads it', () =>
   inDir(async dir => {
     const base = join(dir, 'base')
     const folder = join(dir, 'acct')
@@ -107,7 +107,7 @@ test('a turn on an added account runs from a home with its own login and the con
     assert.equal(await readlink(join(home, 'config.toml')), join(base, 'config.toml'))
   }))
 
-test('who a Codex home is logged in as: the name, the email and the plan, each where it is said; one person in one workspace is one account', () =>
+test('who a Codex home is signed in as: the name, the email and the plan, each where it is said; one person in one workspace is one account', () =>
   inDir(async dir => {
     const write = async (name: string, text: string) => (await mkdir(join(dir, name)), writeFile(join(dir, name, 'auth.json'), text))
     await write('a', auth('dani', 'ws-1', 'Dani'))

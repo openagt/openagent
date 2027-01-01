@@ -59,8 +59,8 @@ test('"Waiting on human" says which session waits, also beside another card in a
 
 test('in a narrow "Waiting on human", a count stands beside the name and only a question has a line of its own (#3404)', needsChrome, async () => {
   await flow('overview-waiting-rows', async page => {
-    const waits = (run: string, words: string, title: string, detail: string, mark: string) =>
-      ({ kind: 'waiting', module: 'github', scope: 'run', run, id: run, words, title, detail, mark, projectId: demo().project.id, projectName: demo().project.name, since: new Date().toISOString() })
+    const waits = (session: string, words: string, title: string, detail: string, mark: string) =>
+      ({ kind: 'waiting', module: 'github', scope: 'session', session, id: session, words, title, detail, mark, projectId: demo().project.id, projectName: demo().project.name, since: new Date().toISOString() })
     const items = [
       waits('r1', 'Needs merge', 'Fix the total', '#622', 'pull-request'),
       waits('r2', 'Needs merge', 'Keep the error of a dropped message in the file of errors, and say which message it was', '#620', 'pull-request'),
@@ -100,7 +100,7 @@ test('what one reads on the Overview stays where it is as a card above it grows 
     await page.waitForLoadState('networkidle')
     // "At work" just above the screen.
     await page.evaluate(`scrollTo(0, document.querySelector('[data-card="@openagt/sessions/working"]').getBoundingClientRect().bottom + scrollY + 10)`)
-    const read = card(page, '@openagt/scheduled-agents/scheduler')
+    const read = card(page, '@openagt/automations/scheduler')
     /** How tall "At work" is, and where a card under it stands on the screen. */
     const measure = async () => ({ tall: await working.evaluate(element => element.getBoundingClientRect().height), top: await read.evaluate(element => Math.round(element.getBoundingClientRect().top)) })
     const rest = await measure()
@@ -113,8 +113,8 @@ test('what one reads on the Overview stays where it is as a card above it grows 
     const grown = await measure()
     assert.ok(grown.tall > rest.tall, 'the card above grew')
     assert.equal(grown.top, rest.top)
-    const { id: agentId } = await runIn('hold: the second', ['running'])
-    await demo().callPart('@openagt/sessions', 'stop', demo().project.id, { agentId })
+    const { id: sessionId } = await runIn('hold: the second', ['running'])
+    await demo().callPart('@openagt/sessions', 'stop', demo().project.id, { sessionId })
     await working.getByRole('link').nth(1).waitFor({ state: 'detached' })
     const shrunk = await measure()
     assert.ok(shrunk.tall < grown.tall, 'the card above shrank')

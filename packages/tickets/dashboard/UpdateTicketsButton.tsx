@@ -1,5 +1,5 @@
 import { RefreshCw } from 'lucide-react'
-import { StartAgentButton } from './StartAgentButton.js'
+import { StartSessionButton } from './StartSessionButton.js'
 import { UPDATE_TICKETS_PROMPT } from '../src/module.js'
 
 /**
@@ -31,7 +31,7 @@ export function UpdateTicketsButton({
   className?: string | undefined
 }) {
   return (
-    <StartAgentButton
+    <StartSessionButton
       {...(variant ? { variant } : {})}
       size={size}
       {...(disabled !== undefined ? { disabled } : {})}

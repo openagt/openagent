@@ -13,14 +13,14 @@ import { projectSessions } from '../../parts/server.js'
 
 // The side panel beside the chat, as Claude Code on the web has it: tabs at its top, one per thing
 // it shows (what the installed modules add: Changes, Files, the Browser; the project's surfaced
-// docs; the run's background tasks and subagents), a "+" that opens another, and with no tab open a list of what it can
+// docs; the session's background tasks and subagents), a "+" that opens another, and with no tab open a list of what it can
 // show, each with its shortcut. The panel icon at the end of the page's top bar opens it, and at
 // the end of its own tab bar closes it; its tabs are kept for when it opens again. The line
 // between the chat and the panel is dragged to share the room, and the panel can fill the page.
 // What is open, and how the room is shared, is remembered for each page (`lib/panes.ts`). A tab
 // not shown renders nothing, so nothing in it reads anything.
 //
-// A module's pane may be opened on one of the run's copied repos (`repo`): a tab of its own, named
+// A module's pane may be opened on one of the session's copied repos (`repo`): a tab of its own, named
 // for the repo, beside the project's.
 //
 // Where there is no room beside the chat (a phone, or a chat and a panel that would each be cut
@@ -37,7 +37,7 @@ const panelId = (panel: MountedView<'chat.pane'>): string => `${panel.package}/$
 const DOCS = 'docs'
 const BACKGROUND = 'background'
 
-/** The tab of a module's pane opened on one of the run's copied repos: its pane's id, then the repo. */
+/** The tab of a module's pane opened on one of the session's copied repos: its pane's id, then the repo. */
 const REPO_MARK = '#'
 export const repoTab = (paneId: string, repo: string): string => `${paneId}${REPO_MARK}${repo}`
 
@@ -127,7 +127,7 @@ function useOpenOnAsk(page: string, at: number | undefined, paneId: string | und
  */
 export function PanesProvider({
   projectId,
-  agentId,
+  sessionId,
   enabled,
   files,
   context,
@@ -139,7 +139,7 @@ export function PanesProvider({
 }: {
   projectId: string | null
   /** The selected agent: the modules' panes are then about it (#815). */
-  agentId?: string | null | undefined
+  sessionId?: string | null | undefined
   enabled: boolean
   /** The project's files (#492): which of the Context's paths are files, for the modules' panes. */
   files: string[]
@@ -147,9 +147,9 @@ export function PanesProvider({
   context: Set<string>
   /** Toggle a file path in the Context. */
   toggleContext: (path: string) => void
-  /** How many events the selected run's feed has shown, for the modules' panes. */
+  /** How many events the selected session's feed has shown, for the modules' panes. */
   activity?: number
-  /** What the Background tasks tab shows: on the page of a run that left commands running in the background or started subagents. */
+  /** What the Background tasks tab shows: on the page of a session that left commands running in the background or started subagents. */
   background?: ReactNode
   /** What a pane's entry says beside its name in the panel's list, by its id. */
   counts?: Record<string, ReactNode>
@@ -172,7 +172,7 @@ export function PanesProvider({
   // module's pane is empty without rendering it; an empty one says so inside. The dashboard's own
   // Docs pane is earned by content (#1146): one that can only say "nothing yet" is not offered.
   const mounted = useViewsAt('chat.pane', shown ?? undefined)
-  const page = panesPage(shown ?? '', agentId)
+  const page = panesPage(shown ?? '', sessionId)
   const subagentAsked = useRevealedSubagent(page)
   const hasBackground = background !== undefined
   const panes = useMemo<Pane[]>(() => {
@@ -233,13 +233,13 @@ export function PanesProvider({
   // A changed file asked for from the chat: the pane that lists changes is opened, and takes the file.
   const reveal = useRevealedChange(page)
   useOpenOnAsk(page, reveal?.at, panes.find(pane => pane.panel?.changes)?.id)
-  // A file asked for from the chat: the pane that shows the run's files is opened, and takes the file.
+  // A file asked for from the chat: the pane that shows the session's files is opened, and takes the file.
   const show = useRevealedFile(page)
   useOpenOnAsk(page, show?.at, panes.find(pane => pane.panel?.files)?.id)
   // A live screen asked for from the chat: the pane that shows it is opened.
   const screenAsked = useRevealedScreen(page)
   useOpenOnAsk(page, screenAsked?.at, panes.find(pane => pane.panel?.screen)?.id)
-  // A subagent asked for from the chat: the pane of the run's subagents is opened, with that one open.
+  // A subagent asked for from the chat: the pane of the session's subagents is opened, with that one open.
   useOpenOnAsk(page, subagentAsked?.key !== undefined ? subagentAsked.at : undefined, hasBackground ? BACKGROUND : undefined)
 
   // The Context as a module's pane sees it: its files only, never the project paths the
@@ -247,8 +247,8 @@ export function PanesProvider({
   const contextFiles = useMemo(() => new Set(files.filter(f => context.has(f))), [files, context])
   const moduleContext = useMemo<UiContext>(() => ({ files: contextFiles, toggle: toggleContext }), [contextFiles, toggleContext])
   const panelProps = useMemo<UiPaneProps | undefined>(
-    () => (shown ? { projectId: shown, ...(agentId ? { agentId, ...(activity !== undefined ? { activity } : {}) } : {}), ...(shown === SESSIONS_ID ? { copiesOnly: true as const } : {}), context: moduleContext } : undefined),
-    [shown, agentId, activity, moduleContext],
+    () => (shown ? { projectId: shown, ...(sessionId ? { sessionId, ...(activity !== undefined ? { activity } : {}) } : {}), ...(shown === SESSIONS_ID ? { copiesOnly: true as const } : {}), context: moduleContext } : undefined),
+    [shown, sessionId, activity, moduleContext],
   )
 
   const value = useMemo<PanesValue>(

@@ -1,6 +1,6 @@
 ---
 name: plan-tickets
-description: Queue a plan for the open tickets that have none or whose plan is outdated, unattended; at most ten a run.
+description: Queue a plan for the open tickets that have none or whose plan is outdated, unattended; at most ten a session.
 disable-model-invocation: true
 schedule:
   description: Queue a plan for each ticket that has none, or whose plan is outdated. At most ten at a time.

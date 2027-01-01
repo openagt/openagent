@@ -16,7 +16,7 @@ test('what an ask, a reply and a call for a different try send the agent is read
   assert.deepEqual(sentAsk(again), { kind: 'rethink', by: 'Sam', title: 'Pay (new)', folder, id: 'cabc12', words: 'Make it green' })
   assert.match(again, /^Sam asked for another try at what Ana commented on the design/)
   assert.match(rethinkText(design, folder, comment, { text: 'x', by: 'Ana' }, undefined, 'Ana', false, undefined), /^Ana asked for another try at what they commented/)
-  assert.doesNotMatch(rethinkText(design, folder, comment, { text: 'x', by: 'Ana' }, undefined, 'Ana', false, undefined), /taken out of the boards|Your last try/)
+  assert.doesNotMatch(rethinkText(design, folder, comment, { text: 'x', by: 'Ana' }, undefined, 'Ana', false, undefined), /removed from the boards|Your last try/)
 })
 
 test('the boards changed by hand since the agent read them are named in each, before how to answer, and the message is read back the same', () => {

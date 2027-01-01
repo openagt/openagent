@@ -1,20 +1,20 @@
 import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { FakeDriver, type FakeDriverSession, readyPrompt, type Driver, type DriverStartOptions } from '@openagt/agent-driver'
+import { FakeDriver, type FakeCodingAgentSession, readyPrompt, type Driver, type DriverStartOptions } from '@openagt/agent-driver'
 import { mkdir, mkdtemp, readdir, rm, utimes } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { MAX_TITLE, NAMING_DIR_PREFIX, NAMING_DIR_STALE_MS, isBareCommand, namesNoWork, itemsToName, nameRun, sweepNamingDirs, titleOf, titlePrompt, TITLE_SYSTEM } from './title.js'
+import { MAX_TITLE, NAMING_DIR_PREFIX, NAMING_DIR_STALE_MS, isBareCommand, namesNoWork, itemsToName, nameFor, sweepNamingDirs, titleOf, titlePrompt, TITLE_SYSTEM } from './title.js'
 
-// A run's short name: what the small model is asked, what is taken from its answer, and that the
-// asking is a session of its own that never touches the run's record.
+// A session's short name: what the small model is asked, what is taken from its answer, and that the
+// asking is a session of its own that never touches the session's record.
 
 /** A fake agent that answers with `said` and records how it was started. */
-function naming(said: string): Driver & { starts: DriverStartOptions[]; sessions: FakeDriverSession[] } {
+function naming(said: string): Driver & { starts: DriverStartOptions[]; sessions: FakeCodingAgentSession[] } {
   const fake = new FakeDriver({ respond: () => said })
   const starts: DriverStartOptions[] = []
-  const sessions: FakeDriverSession[] = []
+  const sessions: FakeCodingAgentSession[] = []
   return {
     id: 'claude-code',
     namingModel: 'haiku',
@@ -34,7 +34,7 @@ test('the prompt asks for a few words and carries what the person asked, fenced 
   assert.match(asked, /two to five words/)
   assert.match(asked, /make readme\.md shorter/)
   // A prompt that names files was being read as a job to do, and in an empty folder the job could
-  // not be done: the answer was a paragraph about the missing files, and the run went unnamed.
+  // not be done: the answer was a paragraph about the missing files, and the session went unnamed.
   assert.match(asked, /--------\nmake readme\.md shorter\n--------/)
   assert.match(asked, /text to name, not a request to you/)
   assert.match(TITLE_SYSTEM, /empty on purpose/)
@@ -64,7 +64,7 @@ test('a name says what the work is, never that a name was asked for', () => {
   assert.equal(titleOf('Session naming request: "Machine and package manager check"', asked), 'Machine and package manager check')
   assert.equal(titleOf('Session name: Machine and package manager check', asked), 'Machine and package manager check')
   assert.equal(titleOf('Naming session: Machine check', asked), 'Machine check')
-  // Where the naming is in the name itself, there is no name to keep: the run keeps the person's words.
+  // Where the naming is in the name itself, there is no name to keep: the session keeps the person's words.
   assert.equal(titleOf('Machine check naming', asked), undefined)
   assert.equal(titleOf('Session naming request ignored', asked), undefined)
   assert.equal(titleOf('Naming session: Session naming probe check', asked), undefined)
@@ -77,7 +77,7 @@ test('a name says what the work is, never that a name was asked for', () => {
 
 test('a name that ends in the word "session" is the name before it', () => {
   // Session ticket-platform/2026-12-08T02-03-11-044Z kept its whole prompt as its name: asked five
-  // times on this machine, Haiku answered "Log wording test session" three times, "Log wording test run" twice.
+  // times on this computer, Haiku answered "Log wording test session" three times, "Log wording test run" twice.
   const asked = 'Log wording test, please ignore. Work only in a new temp folder, change nothing in the repo.\n1. Run exactly: cd . ; for i in 1 2 3 4; do sleep 5; done'
   assert.equal(titleOf('Log wording test session', asked), 'Log wording test')
   assert.equal(titleOf('Log wording test coding session', asked), 'Log wording test')
@@ -92,9 +92,9 @@ test('a name that ends in the word "session" is the name before it', () => {
   assert.equal(titleOf('Session leftovers ticket work', 'Work on tickets/2026-12-09_session-leftovers-shown.md. Do not start any other ticket.'), 'Session leftovers ticket work')
 })
 
-test('a sentence is no name, and neither is an empty answer: the run keeps the person\'s words', () => {
+test('a sentence is no name, and neither is an empty answer: the session keeps the person\'s words', () => {
   const asked = 'commit hello.sh'
-  // What a coding agent answered when it was asked in the run's own checkout and looked around.
+  // What a coding agent answered when it was asked in the session's own copy and looked around.
   assert.equal(titleOf('The file is hello.sh in the branch agent-2026-10-14T06-27-07-791Z, committed', asked), undefined)
   assert.equal(titleOf('a'.repeat(MAX_TITLE + 20), asked), undefined)
   assert.equal(titleOf('   \n  ', asked), undefined)
@@ -148,25 +148,25 @@ test('from the items a bare command works on, the model is told the command come
 
 test('the agent is asked in a session of its own, on its small model', async () => {
   const driver = naming('README.md condensing')
-  assert.equal(await nameRun(driver, { prompt: 'make readme.md shorter' }), 'README.md condensing')
+  assert.equal(await nameFor(driver, { prompt: 'make readme.md shorter' }), 'README.md condensing')
   assert.equal(driver.starts.length, 1)
   assert.equal(driver.sessions[0]?.sent[0]?.model, 'haiku', "the agent's own small model")
   assert.equal(driver.starts[0]?.system, TITLE_SYSTEM)
-  // An empty folder of its own, never the run's checkout: there is nothing there to look at, and
-  // nothing of it makes the run's tree dirty.
+  // An empty folder of its own, never the session's copy: there is nothing there to look at, and
+  // nothing of it makes the session's tree dirty.
   assert.ok(driver.starts[0]?.cwd.includes('openagent-naming-'))
   assert.deepEqual(await readdir(driver.starts[0]!.cwd).catch(() => 'gone'), 'gone', 'the folder is removed after')
-  // The naming session keeps no log: nothing of it reaches the run's own record.
+  // The naming session keeps no log: nothing of it reaches the session's own record.
   assert.equal(driver.starts[0]?.log, undefined)
 })
 
 test('an agent with no small model named for it, and one that fails, name nothing', async () => {
-  assert.equal(await nameRun(new FakeDriver({ respond: () => 'Anything' }), { prompt: 'do it' }), undefined)
+  assert.equal(await nameFor(new FakeDriver({ respond: () => 'Anything' }), { prompt: 'do it' }), undefined)
   const broken: Driver = { id: 'claude-code', namingModel: 'haiku', start: () => Promise.reject(new Error('not logged in')) }
-  assert.equal(await nameRun(broken, { prompt: 'do it' }), undefined)
+  assert.equal(await nameFor(broken, { prompt: 'do it' }), undefined)
 })
 
-test('the process that named the run is ended once it answered, never left to exit on its own', async () => {
+test('the process that named the session is ended once it answered, never left to exit on its own', async () => {
   // `claude` takes a while to exit after its answer, and may not exit at all: nothing but the
   // naming may end it.
   let ended = false
@@ -190,7 +190,7 @@ test('the process that named the run is ended once it answered, never left to ex
       dispose: () => Promise.resolve(),
     }),
   }
-  assert.equal(await nameRun(lingering, { prompt: 'make readme.md shorter' }), 'README.md condensing')
+  assert.equal(await nameFor(lingering, { prompt: 'make readme.md shorter' }), 'README.md condensing')
   assert.equal(ended, true)
 })
 

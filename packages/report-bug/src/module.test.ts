@@ -20,7 +20,7 @@ test('uninstalling OpenAgent takes the plugin’s own folder off the computer, w
     writeFileSync(join(config, 'openagent-report-bug', 'staged', 'a-report', 'picture-1.png'), 'a picture')
     await reportBug.ui.uninstall?.remove?.()
     assert.equal(existsSync(join(config, 'openagent-report-bug')), false)
-    // With nothing there, it has nothing to take off.
+    // With nothing there, it has nothing to remove.
     await reportBug.ui.uninstall?.remove?.()
   } finally {
     if (before === undefined) delete process.env['XDG_CONFIG_HOME']

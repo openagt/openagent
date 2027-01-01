@@ -1,23 +1,23 @@
 // What the jump (JumpPalette) lists for what is typed into it: its groups in their order, each place
 // in the first group that has it, what matches best first. Typed into, every candidate is scored
-// on each key, so it has to stay a plain pass over plain strings: a thousand runs are ranked in
+// on each key, so it has to stay a plain pass over plain strings: a thousand sessions are ranked in
 // the frame of the key. A place can have a short key of its own (`0` the newest session, `v` the
 // project vike, #2628; `vr` vike-react, the letters on its mark, #2689): typed whole, it is the first
 // row, its group first, the search's under it. A project's mark letters, as the rail shows them, are a
 // key of it too where its row shows another (`tp` for telefunc-playground, whose key is `t`, #2782).
 // A word typed with a slip of one letter finds a name it nearly spells (`skilhub` skillhub, #2863),
 // under every row the words find as typed: in its group, and a group that only nearly finds goes after
-// every group that finds as typed (`appea` was the run "app asks" over Settings' Appearance, #2878).
+// every group that finds as typed (`appea` was the session "app asks" over Settings' Appearance, #2878).
 // An accent and the kind of an apostrophe do not count: `cafe` finds Café, and `don't` a name that has `don’t`.
 
 import { projectInitials } from '@openagt/plugins/browser'
 
-/** A place the jump goes to: a run, a page, a project or a repo. */
+/** A place the jump goes to: a session, a page, a project or a repo. */
 export interface JumpRow {
-  /** One per place: a run's project and id, a page's segment, a project's id. */
+  /** One per place: a session's project and id, a page's segment, a project's id. */
   key: string
   name: string
-  /** What else it is found by: a run's branch, its pull request's number. */
+  /** What else it is found by: a session's branch, its pull request's number. */
   also?: readonly string[]
   /** Its short key, shown on its row: typed whole, it is the first row. One place has it. */
   hotkey?: string

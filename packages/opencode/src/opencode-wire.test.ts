@@ -8,7 +8,7 @@ import { test } from 'node:test'
 import { AcpDriver } from '@openagt/agent-driver-acp'
 import { OPENCODE } from './acp-agent.js'
 
-// The `opencode` on this machine still opens a conversation over ACP and lists its models as the
+// The `opencode` on this computer still opens a conversation over ACP and lists its models as the
 // driver reads them. No model is asked, and no login is needed: OpenCode has free models. It runs
 // the real `opencode`, in a home of its own, so only with `OPENAGENT_NETWORK_TESTS=1`, and where
 // `opencode` is installed.

@@ -3,21 +3,21 @@ import { randomBytes } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { probeCli, type AgentAccount, type AgentLogins, type DriverQuota, type LoginWho, type UsageWindow } from '@openagt/agent-driver'
+import { probeCli, type AgentAccount, type AgentLogins, type DriverAccountUsage, type LoginWho, type UsageWindow } from '@openagt/agent-driver'
 import { accountFolder, CLAUDE_ENV_LOGINS, claudeAccountHere, claudeAccountsDir, folderAccountId, folderEnv, isFolderAccount, linkShared, loginEnded, ownEnv, personalClaudeDir } from './claude-accounts.js'
-import { claudeUsagePath, keptClaudeReading, readClaudeQuota } from './claude-code-quota.js'
+import { claudeUsagePath, keptClaudeReading, readClaudeUsage } from './claude-code-usage.js'
 import { isSignInCode, mintClaude, type Mint } from './claude-login.js'
 
-// Claude Code's accounts (`RunAgent.accounts`, the list `claude`): the person's own login, which
+// Claude Code's accounts (`CodingAgent.accounts`, the list `claude`): the person's own login, which
 // Claude Code keeps, and the ones added beside it, each a whole login of Claude Code's own in a
 // folder of its own (`claude auth login`, `claude-accounts.ts`), which Claude Code renews as it
-// uses it, until the login reaches its time limit. Taking one off the list logs it out there and
+// uses it, until the login reaches its time limit. Removing one from the list signs it out there and
 // takes its folder away. One whose login is gone or has ended is said signed out: signed in to
 // again, it keeps its place on the list.
 //
 // How full a login is, Claude Code says through `/usage`, and it refuses `/usage` when asked too
 // often, for minutes, whoever asks: every tab of a card and OpenAgent's own poller count against
-// one login. So the reading kept for everyone on this computer (`readClaudeQuota`) serves the
+// one login. So the reading kept for everyone on this computer (`readClaudeUsage`) serves the
 // cards for longer than OpenAgent's poller waits between its own reads; an added account's is
 // kept in its folder. A failed reading serves nobody: it may say more of the process that took it
 // (a sandbox with no credentials) than of the login.
@@ -26,7 +26,7 @@ import { isSignInCode, mintClaude, type Mint } from './claude-login.js'
 export const READING_KEPT_MS = 6 * 60_000
 
 /** How long Claude Code's logout gets: a page's call ends at 30 seconds. */
-const LOG_OUT_MS = 25_000
+const SIGN_OUT_MS = 25_000
 
 /** A model's own week by the name a turn gives it: `Current week (Opus)` is `seven_day_opus`, and `Current week (Sonnet only)` `seven_day_sonnet`. */
 function modelWeek(label: string): string | undefined {
@@ -35,9 +35,9 @@ function modelWeek(label: string): string | undefined {
 }
 
 /** A `/usage` reading in the names a turn's own windows go by; none for one that said nothing. */
-function readingWindows(quota: DriverQuota): UsageWindow[] | undefined {
-  if (!quota.available) return undefined
-  const windows = quota.windows.flatMap((window): UsageWindow[] => {
+function readingWindows(usage: DriverAccountUsage): UsageWindow[] | undefined {
+  if (!usage.available) return undefined
+  const windows = usage.windows.flatMap((window): UsageWindow[] => {
     const name = window.kind === 'session' ? 'five_hour' : window.kind === 'week' ? 'seven_day' : window.kind === 'week-model' ? modelWeek(window.label) : undefined
     return name ? [{ window: name, percentUsed: window.percentUsed, ...(window.resetsAt !== undefined ? { resetsAt: window.resetsAt } : {}) }] : []
   })
@@ -85,11 +85,11 @@ export interface ClaudeLoginsDeps {
   /** How a sign-in is run. Claude Code's own (`claude auth login`, in the account's folder) when unsaid. */
   mint?: Mint
   /** Claude Code's `/usage`, of the person's own login. */
-  quota?: () => Promise<DriverQuota>
+  usage?: () => Promise<DriverAccountUsage>
   /** Claude Code's `/usage` with `env`, its reading kept in `keptIn`: an added account's. */
-  quotaIn?: (env: NodeJS.ProcessEnv, keptIn: string) => Promise<DriverQuota>
-  /** Claude Code's own logout with `env`: an added account's, as it is taken off the list. */
-  logOutIn?: (env: NodeJS.ProcessEnv) => Promise<void>
+  usageIn?: (env: NodeJS.ProcessEnv, keptIn: string) => Promise<DriverAccountUsage>
+  /** Claude Code's own logout with `env`: an added account's, as it is removed from the list. */
+  signOutIn?: (env: NodeJS.ProcessEnv) => Promise<void>
   /** The clock a kept reading is told old by. */
   now?: () => number
 }
@@ -107,16 +107,16 @@ function readdirSafe(dir: string): string[] {
 }
 
 /** Claude Code's own logout with `env`. */
-function claudeLogOut(env: NodeJS.ProcessEnv): Promise<void> {
-  return new Promise<void>((resolve, reject) => execFile('claude', ['auth', 'logout'], { env, timeout: LOG_OUT_MS }, err => (err ? reject(err) : resolve())))
+function signOutOfClaude(env: NodeJS.ProcessEnv): Promise<void> {
+  return new Promise<void>((resolve, reject) => execFile('claude', ['auth', 'logout'], { env, timeout: SIGN_OUT_MS }, err => (err ? reject(err) : resolve())))
 }
 
 /** Claude Code's accounts on this computer. */
 export function claudeLogins(deps: ClaudeLoginsDeps = {}): AgentLogins {
   const mint = deps.mint ?? mintClaude
-  const quota = deps.quota ?? (() => readClaudeQuota({ env: ownEnv(process.env) }))
-  const quotaIn = deps.quotaIn ?? ((env, keptIn) => readClaudeQuota({ env, keptIn }))
-  const logOutIn = deps.logOutIn ?? claudeLogOut
+  const usage = deps.usage ?? (() => readClaudeUsage({ env: ownEnv(process.env) }))
+  const usageIn = deps.usageIn ?? ((env, keptIn) => readClaudeUsage({ env, keptIn }))
+  const signOutIn = deps.signOutIn ?? signOutOfClaude
   const now = deps.now ?? Date.now
   /** Whether an added account's folder keeps a login: none for one signed out or whose login ended, nor for one with no folder here. */
   const addedLoginThere = (account: AgentAccount, env: NodeJS.ProcessEnv): boolean => {
@@ -136,8 +136,8 @@ export function claudeLogins(deps: ClaudeLoginsDeps = {}): AgentLogins {
     installed: async () => (await probeCli('claude', ['--version'])).ok,
     ownLoginThere,
     whoIs: (account, env) => Promise.resolve(account.login === undefined ? whoIn(ownDir(env)) : isFolderAccount(account) ? whoIn(accountFolder(account, env)) : {}),
-    async logOut(env) {
-      await claudeLogOut(ownEnv(env))
+    async signOut(env) {
+      await signOutOfClaude(ownEnv(env))
       // What was read of the login is not the next one's.
       rmSync(claudeUsagePath(env), { force: true })
     },
@@ -149,11 +149,11 @@ export function claudeLogins(deps: ClaudeLoginsDeps = {}): AgentLogins {
     },
     async signIn(accounts, said, env) {
       // A folder no account on the list names is a sign-in's that never ended its own way (its process
-      // stopped as it was cancelled): logged out there and taken away before the next one begins.
+      // stopped as it was cancelled): signed out there and taken away before the next one begins.
       const named = new Set(accounts.flatMap(account => (account.login !== undefined ? [account.login] : [])))
       for (const left of readdirSafe(claudeAccountsDir(env)).filter(name => !named.has(name))) {
         const leftover = join(claudeAccountsDir(env), left)
-        if (folderAccountId(leftover) !== undefined) await logOutIn(folderEnv(leftover, env)).catch(() => {})
+        if (folderAccountId(leftover) !== undefined) await signOutIn(folderEnv(leftover, env)).catch(() => {})
         rmSync(leftover, { recursive: true, force: true })
       }
       // A folder of its own, the login signed in there with Claude Code's own sign-in in this computer's browser.
@@ -172,7 +172,7 @@ export function claudeLogins(deps: ClaudeLoginsDeps = {}): AgentLogins {
         ...(said.signal ? { signal: said.signal } : {}),
       })
       const drop = async () => {
-        await logOutIn(folderEnv(folder, env)).catch(() => {})
+        await signOutIn(folderEnv(folder, env)).catch(() => {})
         rmSync(folder, { recursive: true, force: true })
       }
       if (!signed.ok) {
@@ -180,7 +180,7 @@ export function claudeLogins(deps: ClaudeLoginsDeps = {}): AgentLogins {
         return { ok: false, error: signed.error }
       }
       // The browser may have been signed in to an account on the list already, the person's own among them: that one is not added twice.
-      // The person's own once its login ended is none: Claude Code still says who it was, but no run can use it, and no list shows it (#3445).
+      // The person's own once its login ended is none: Claude Code still says who it was, but no session can use it, and no list shows it (#3445).
       const idOf = (account: AgentAccount): string | undefined =>
         account.login === undefined ? (ownLoginThere(env) ? claudeAccountHere(env) : undefined) : isFolderAccount(account) ? folderAccountId(accountFolder(account, env)) : undefined
       const id = folderAccountId(folder)
@@ -192,12 +192,12 @@ export function claudeLogins(deps: ClaudeLoginsDeps = {}): AgentLogins {
       return { ok: true, login }
     },
     isSignInCode,
-    // Logged out there, so Claude Code keeps nothing of it on this computer, and its folder taken away.
+    // Signed out there, so Claude Code keeps nothing of it on this computer, and its folder removed.
     async forget(account, env) {
       if (!isFolderAccount(account)) return
       const folder = accountFolder(account, env)
       if (!existsSync(folder)) return
-      await logOutIn(folderEnv(folder, env)).catch(() => {})
+      await signOutIn(folderEnv(folder, env)).catch(() => {})
       rmSync(folder, { recursive: true, force: true })
     },
     async usage(account, env, since) {
@@ -211,13 +211,13 @@ export function claudeLogins(deps: ClaudeLoginsDeps = {}): AgentLogins {
         const keptIn = join(folder, USAGE_FILE)
         const kept = keptClaudeReading(keptIn, now(), keptFor)
         if (kept) return readingWindows(kept)
-        const read = await quotaIn(folderEnv(folder, env), keptIn).catch(() => undefined)
+        const read = await usageIn(folderEnv(folder, env), keptIn).catch(() => undefined)
         return read ? readingWindows(read) : undefined
       }
       const kept = keptClaudeReading(claudeUsagePath(env), now(), keptFor)
       if (kept) return readingWindows(kept)
       if (!ownLoginThere(env)) return undefined
-      const read = await quota().catch(() => undefined)
+      const read = await usage().catch(() => undefined)
       return read ? readingWindows(read) : undefined
     },
   }

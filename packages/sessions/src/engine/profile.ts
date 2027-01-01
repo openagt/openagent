@@ -6,12 +6,12 @@ import { PROFILES } from '../profiles-setting.js'
 import { profileOptions } from '../profile-options.js'
 
 /**
- * The profile a run is on (#2394): a name and a saved set of run options, kept with the person ({@link PROFILES}). Whoever starts the run names it in the environment
- * ({@link PROFILE_ENV}); a resumed run goes on with the one its record names. None named, or one
+ * The profile a session is on (#2394): a name and a saved set of session options, kept with the person ({@link PROFILES}). Whoever starts the session names it in the environment
+ * ({@link PROFILE_ENV}); a resumed session goes on with the one its record names. None named, or one
  * this computer does not have (a profile deleted since), is Default, said on `log`.
  */
 
-/** The profile named for this run, by its id, read off the environment: none for Default. */
+/** The profile named for this session, by its id, read off the environment: none for Default. */
 export function profileNamed(env: NodeJS.ProcessEnv = process.env): string | undefined {
   const id = env[PROFILE_ENV]?.trim()
   if (!id) return undefined
@@ -21,34 +21,34 @@ export function profileNamed(env: NodeJS.ProcessEnv = process.env): string | und
 
 /**
  * The profile `id` names, as `settings` keep it, or Default when it names none, or none of them; a
- * store that cannot be read has only Default. Its options are what a run on it starts with, Default's
+ * store that cannot be read has only Default. Its options are what a session on it starts with, Default's
  * for what it leaves unset, but for Default's GitHub account: github reads it itself, as
  * it gives way where this computer no longer has it, and one a profile of its own names does not.
  */
-export async function runProfile(id: string | undefined, settings: Settings, log: (line: string) => void = () => {}): Promise<Profile> {
+export async function sessionProfile(id: string | undefined, settings: Settings, log: (line: string) => void = () => {}): Promise<Profile> {
   const saved = await settings.get(PROFILES).catch((): Profile[] => [])
   const profile = profileOf(saved, id)
-  if (id !== undefined && profile.id !== id) log(`[agent-runner] no agent profile ${id} on this computer: the run is on Default`)
+  if (id !== undefined && profile.id !== id) log(`[agent-runner] no agent profile ${id} on this computer: the session is on Default`)
   const { github: _github, ...options } = profileOptions(saved, profile.id)
   const account = profile.id === DEFAULT_PROFILE ? undefined : profile.options.github?.account
   return { ...profile, options: { ...options, ...(account !== undefined ? { github: { account } } : {}) } }
 }
 
-/** Which of the project's own skills a run gets: every one, none, or the ones named; its profile's when absent. */
+/** Which of the project's own skills a session gets: every one, none, or the ones named; its profile's when absent. */
 export type ProjectSkillsPick = NonNullable<SkillsOptions['project']>
 
-/** Which of the skills installed on the computer a run gets (`true`) or goes without (`false`), by name, over each one's default. */
+/** Which of the skills installed on the computer a session gets (`true`) or goes without (`false`), by name, over each one's default. */
 export type InstalledSkillsPick = NonNullable<SkillsOptions['installed']>
 
 /**
- * A session's picks for its run, made beside the message box for that run alone and kept on its
+ * A session's own picks, made beside the message box for that session alone and kept on its
  * record, over its profile's: the enabled plugins it goes without, so it gets none of their skills
- * nor their steps, which of the project's own skills stay in its checkout, and which of the skills
+ * nor their steps, which of the project's own skills stay in its copy, and which of the skills
  * installed on the computer it gets. Named in the environment with the profile
  * ({@link PLUGINS_WITHOUT_ENV}, {@link PROJECT_SKILLS_ENV}, {@link INSTALLED_SKILLS_ENV}).
  */
 export interface SessionPicks {
-  /** The plugins the run goes without, by name: none of them for an empty list. */
+  /** The plugins the session goes without, by name: none of them for an empty list. */
   without?: string[]
   project?: ProjectSkillsPick
   installed?: InstalledSkillsPick
@@ -71,8 +71,8 @@ function installedSkillsRead(words: string): InstalledSkillsPick | undefined {
 }
 
 /**
- * The picks named for this run in the environment; none where nothing is set. The plugins'
- * variable set to nothing is a pick too: the run goes without none of them, whatever its profile
+ * The picks named for this session in the environment; none where nothing is set. The plugins'
+ * variable set to nothing is a pick too: the session goes without none of them, whatever its profile
  * leaves out. A word that is no plugin's or skill's name refuses.
  */
 export function sessionPicksNamed(env: NodeJS.ProcessEnv = process.env): SessionPicks {

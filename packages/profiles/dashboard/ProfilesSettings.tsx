@@ -15,18 +15,18 @@ import { CodeWords,
 import { HashLink } from './HashLink.js'
 import { AutoMenu, autoPickIn, useAutoLevels, ComposerControls, SetupRow, SetupRows, useRowSaves, type ControlBox } from '@openagt/sessions/parts'
 import { DEFAULT_PROFILE } from '@openagt/sessions/browser'
-import type { RunOptions } from '@openagt/sessions'
+import type { SessionOptions } from '@openagt/sessions'
 import { readProfiles, removeProfile, saveProfile, useProfiles, type Profile, type ProfileChange, type ProfileOptions, type ProfileSaved } from './calls.js'
 
-// Settings › Agent profiles (#2394): a profile is a name and a saved set of run options, made once and used
+// Settings › Agent profiles (#2394): a profile is a name and a saved set of session options, made once and used
 // in any project or none. Every profile stands open on the page, Default first (#3078), then
 // "New agent profile" with what an agent profile is under it (#3131), then the others (#3110), each under a
-// heading that is a link to it (`#default`): its name, and its run options as the message box's
+// heading that is a link to it (`#default`): its name, and its session options as the message box's
 // controls draw them, every module's (`composer.control`, `in: 'profile'`), so a profile can set
-// whatever a module lets a run pick, and "When it finishes", the shell's own row there. Default is
+// whatever a module lets a session pick, and "When it finishes", the shell's own row there. Default is
 // what every session starts with, and the one place that sets it (#3072); another profile has
 // Default's for what it leaves as it is. A pick is saved at once, a name by its Save, and either says
-// "Saved" in its row once it is stored (#3142). The profiles are kept with the person, through the store; a computer without what a profile names runs it without that.
+// "Saved" in its row once it is stored (#3142). The profiles are kept with the person, through the store; a computer without what a profile names sessions it without that.
 
 /** Makes a change of the profiles once the ones before it are made. */
 type InTurn = <T>(change: () => Promise<T>) => Promise<T>
@@ -152,7 +152,7 @@ export function ProfilesSettings() {
 
 /**
  * One profile, open on the page: its heading, a link to it, with Remove at its right, over its rows:
- * its name, then its run options, the coding agent and its accounts first, drawn over Default's
+ * its name, then its session options, the coding agent and its accounts first, drawn over Default's
  * (`defaults`) where it picks none. A pick shows at once and is saved behind it, which its row then
  * says; one that could not be saved goes back to what is saved, and why is said under the rows. Default's name stays, and
  * Default is never removed.
@@ -179,7 +179,7 @@ function ProfileSection({ profile, defaults, onSave, onRemove, onRemoved, headin
     in: 'profile',
     options: own,
     defaults: isDefault ? {} : under,
-    onChange: (next: RunOptions) => void pick(publish === undefined ? next : { ...next, publish }),
+    onChange: (next: SessionOptions) => void pick(publish === undefined ? next : { ...next, publish }),
     busy,
   }
   return (

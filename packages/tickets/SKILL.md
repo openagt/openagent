@@ -5,7 +5,7 @@ description: Where the project's tickets live, how to read and change them, how 
 
 # Tickets
 
-The tickets (`tickets/<DATE>_<SLUG>.md`, with their `.plan.md` and `.lock.md` siblings) live in the project's agent data on this machine, never in the repository.
+The tickets (`tickets/<DATE>_<SLUG>.md`, with their `.plan.md` and `.lock.md` siblings) live in the project's agent data on this computer, never in the repository.
 
 Read and change them with the `tickets` command, which is on your PATH: run it as `tickets`, never through `npx` (it is not on npm). Never pass `--force`: it is a person's.
 
@@ -48,7 +48,7 @@ tickets close <file> [--pr <url>]
 
 ```
 tickets claim <file>         {"ok":true,"file":…,"holder":…,"earlier":[…]}: the ticket is yours;
-                                                    earlier: who claimed it before you, newest first, each a run's id or
+                                                    earlier: who claimed it before you, newest first, each a session's id or
                                                     a branch; read what they did before you start
                                                     {"ok":false,"reason":"claimed","holder":…}: someone else's: pick another,
                                                     and never remove or overwrite their claim
@@ -62,7 +62,7 @@ tickets release <file>       lift your own claim when the plan or the work is do
                                                     leave their claim
 ```
 
-`put` ignores claims. You claim as `AGENT_ID` when it is set and not blank, else as your current branch: release from the branch you claimed on, or the claim stays until a person lifts it.
+`put` ignores claims. You claim as `OPENAGENT_SESSION_ID` when it is set and not blank, else as your current branch: release from the branch you claimed on, or the claim stays until a person lifts it.
 
 ## An issue's ticket
 

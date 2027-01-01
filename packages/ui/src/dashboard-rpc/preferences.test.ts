@@ -58,9 +58,9 @@ test('patchPreferences returns the typed error when the merge write fails (#1148
   assert.deepEqual(await patchPreferences(ctx, { theme: 'dark' }), { ok: false, error: 'failed to save preferences' })
 })
 
-test('pinSession answers with what is stored, refuses what names no run, and says a failed write', async () => {
-  const ctx = testDashboardContext({ preferences: store({ pin: async (run, pinned) => ({ pinnedRuns: pinned ? ['a', run] : ['a'] }) }) })
-  assert.deepEqual(await pinSession(ctx, 'b', true), { ok: true, preferences: { pinnedRuns: ['a', 'b'] } })
+test('pinSession answers with what is stored, refuses what names no session, and says a failed write', async () => {
+  const ctx = testDashboardContext({ preferences: store({ pin: async (session, pinned) => ({ pinnedSessions: pinned ? ['a', session] : ['a'] }) }) })
+  assert.deepEqual(await pinSession(ctx, 'b', true), { ok: true, preferences: { pinnedSessions: ['a', 'b'] } })
   assert.deepEqual(await pinSession(ctx, '../../etc', true), { ok: false, error: 'unknown session' })
   const full = testDashboardContext({
     preferences: store({

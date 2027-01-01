@@ -1,15 +1,16 @@
+import { closeSync, existsSync, openSync, readFileSync } from 'node:fs'
 import { appendFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { writeFileWhole } from './write-whole.js'
 import type { BackgroundTask, DriverEvent, LogCard, LogEndStatus, Sender, SessionLog, SessionLogOptions, WrittenCard } from './agent.js'
 import { withKnownTexts, type LoadedEvent } from './loaded.js'
-import { RunImages } from './run-images.js'
+import { SessionImages } from './session-images.js'
 
 /**
  * The session's log: two files at a directory the caller gives, written as the agent works, in
- * the shape of a run record. `<id>.json` is the card, what the run is and how it stands;
+ * the shape of a session record. `<id>.json` is the card, what the session is and how it stands;
  * `<id>.jsonl` is the diary, one JSON line per thing that happened. A dashboard reads them
- * while the agent runs; a runner copies them onto its records when the run ends, unchanged.
+ * while the agent runs; a runner copies them onto its records when the session ends, unchanged.
  * The shape is data, stated here, so that a runner and a dashboard agree on it without either
  * importing the other.
  *
@@ -19,20 +20,20 @@ import { RunImages } from './run-images.js'
  *
  * The diary: `said` (a text chunk), `result` (a turn's final text), `cost` (a turn's price,
  * `usd`), `question` (the question a turn ended on), `ended` (the status and a detail), and every
- * other event as a line of its own kind (`start`, `session`, `action`, `output`, `subagent`,
+ * other event as a line of its own kind (`start`, `coding-agent-session`, `action`, `output`, `subagent`,
  * `thought`, `rate-limit`, `error`, `notice`). Every line the log writes carries `at`, the time it was written (ISO 8601), so a
  * reader shows when each thing happened, whenever it reads the diary. The agent's environment
  * names the diary ({@link DIARY_ENV}), so a command it runs may append whole lines of its own
  * kinds there too, with an `at` of their own to be shown with a time.
  *
- * The images of the run's (`run-images.ts`) are kept on this computer as the lines are written: an
+ * The images of the session's (`session-images.ts`) are kept on this computer as the lines are written: an
  * `output` line names those its call gave back or made, and a `said` line the image files its
  * message names, each as `images`, by its name in the image store and its path.
  *
  * A third file, `<id>.live`, holds the message the agent is writing, as far as it has got, as
  * plain text: rewritten as the pieces arrive, and removed once the message is whole in the diary.
  * It is there only while a message is being written. A runner copies the card and the diary, never
- * this file, so the pieces live only as long as the run's own directory.
+ * this file, so the pieces live only as long as the session's own directory.
  */
 
 /** The variable that names the diary in the agent's environment, when the session keeps one. */
@@ -43,7 +44,7 @@ export function agentEnv(env: NodeJS.ProcessEnv, log: SessionLog | undefined): N
   return log ? { ...env, [DIARY_ENV]: log.diaryPath } : env
 }
 
-/** The card's file name for a run id, and the diary's. */
+/** The card's file name for a session id, and the diary's. */
 export function logCardFile(id: string): string {
   return `${id}.json`
 }
@@ -58,11 +59,14 @@ export function logLiveFile(id: string): string {
   return `${id}.live`
 }
 
-/** The session's log, kept current as events arrive. Writes stay ordered; a failed write never breaks the run. */
+/** The session's log, kept current as events arrive. Writes stay ordered; a failed write never breaks the session. */
 export class FileSessionLog implements SessionLog {
   card: WrittenCard
   private tail: Promise<void> = Promise.resolve()
   private opened = false
+  /** The diary held open, to read what it held where the agent's `git clean -fdx` took its folder; and the `.gitignore` beside it. */
+  private held: number | undefined
+  private ignored: string | undefined
   /** The newest partial text not yet written, when a write of it is queued. */
   private partial: { text: string; thought?: true } | undefined
   /** What the diary's last line on it says the agent loaded, once read. */
@@ -77,8 +81,8 @@ export class FileSessionLog implements SessionLog {
     card: LogCard,
     private readonly continued = false,
     private readonly clock: () => string = () => new Date().toISOString(),
-    /** Keeps the run's images: none, and the lines name none. */
-    private readonly images?: RunImages,
+    /** Keeps the session's images: none, and the lines name none. */
+    private readonly images?: SessionImages,
   ) {
     this.card = { ...card, startedAt: card.startedAt ?? this.clock(), status: 'running' }
   }
@@ -110,7 +114,7 @@ export class FileSessionLog implements SessionLog {
 
   /**
    * Fold one event in: a diary line, and the card's cost or session id when the event carries one.
-   * The model is a fact about the run, not something that happened in it: it goes on the card only.
+   * The model is a fact about the session, not something that happened in it: it goes on the card only.
    */
   record(event: DriverEvent): Promise<void> {
     if (event.type === 'account') {
@@ -146,8 +150,8 @@ export class FileSessionLog implements SessionLog {
     // How full the conversation is now, not a total: the newest turn's reading replaces the one before.
     if (event.type === 'result' && event.usage?.contextTokens !== undefined) this.card.contextTokens = event.usage.contextTokens
     if (event.type === 'result' && event.usage?.contextWindow !== undefined) this.card.contextWindow = event.usage.contextWindow
-    if ((event.type === 'session' || event.type === 'result') && event.sessionId) {
-      this.card.caller = { ...this.card.caller, sessionId: event.sessionId }
+    if ((event.type === 'coding-agent-session' || event.type === 'result') && event.codingAgentSessionId) {
+      this.card.caller = { ...this.card.caller, codingAgentSessionId: event.codingAgentSessionId }
     }
     // Asked now, in the order the events came: a call's words are known before its output.
     const images = this.images?.of(event).catch(() => [])
@@ -156,9 +160,9 @@ export class FileSessionLog implements SessionLog {
       // The pieces of a thought go before the whole: a watcher that reads the diary, then the live
       // file, never reads them after the thought, as if it were thought again.
       if (ownThought) await this.clearLive()
-      await appendFile(this.diaryPath, JSON.stringify(kept.length > 0 ? { ...line, images: kept } : line) + '\n')
+      await this.append(kept.length > 0 ? { ...line, images: kept } : line)
       if (event.type === 'result' && line.kind === 'result' && cost !== undefined) {
-        await appendFile(this.diaryPath, JSON.stringify({ kind: 'cost', usd: cost, at: line.at }) + '\n')
+        await this.append({ kind: 'cost', usd: cost, at: line.at })
       }
       if (ownText) await this.clearLive()
       await this.writeCard()
@@ -168,17 +172,17 @@ export class FileSessionLog implements SessionLog {
   /**
    * What a turn cost by itself. A driver that says its conversation's whole cost so far (`costSoFar`, Claude Code) is
    * counted by what that grew by since the session last said it, kept on the card by the session's id across the
-   * run's legs: added up as it was said, three turns of one session cost their sum, twice over. A total lower than
+   * session's legs: added up as it was said, three turns of one session cost their sum, twice over. A total lower than
    * the last is a conversation counted afresh.
    */
   private turnCost(event: Extract<DriverEvent, { type: 'result' }>): number | undefined {
     const usd = event.usage?.costUsd
     if (usd === undefined || !event.usage?.costSoFar) return usd
-    const said = this.card.caller?.['sessionCost']
+    const said = this.card.caller?.['codingAgentSessionCost']
     const last = typeof said === 'object' && said !== null ? (said as { id?: unknown; usd?: unknown }) : {}
-    const id = event.sessionId ?? (typeof this.card.caller?.['sessionId'] === 'string' ? (this.card.caller['sessionId'] as string) : undefined)
+    const id = event.codingAgentSessionId ?? (typeof this.card.caller?.['codingAgentSessionId'] === 'string' ? (this.card.caller['codingAgentSessionId'] as string) : undefined)
     const before = id !== undefined && last.id === id && typeof last.usd === 'number' && last.usd <= usd ? last.usd : 0
-    if (id !== undefined) this.card.caller = { ...this.card.caller, sessionCost: { id, usd } }
+    if (id !== undefined) this.card.caller = { ...this.card.caller, codingAgentSessionCost: { id, usd } }
     return usd - before
   }
 
@@ -214,7 +218,22 @@ export class FileSessionLog implements SessionLog {
     const now = this.loaded === undefined ? event : withKnownTexts(event, this.loaded)
     if (this.loaded !== undefined && JSON.stringify(now) === JSON.stringify(this.loaded)) return
     this.loaded = now
-    await appendFile(this.diaryPath, JSON.stringify({ ...diaryLine(now), at: this.clock() }) + '\n')
+    await this.append({ ...diaryLine(now), at: this.clock() })
+  }
+
+  /** Add a line to the diary, put back first as it was where its folder is gone. */
+  private async append(line: LogLine): Promise<void> {
+    if (this.held !== undefined && !existsSync(this.diaryPath)) {
+      await mkdir(this.dir, { recursive: true })
+      if (this.ignored !== undefined) await writeFile(join(this.dir, '.gitignore'), this.ignored)
+      await writeFile(this.diaryPath, readFileSync(this.held))
+      closeSync(this.held)
+      this.held = undefined
+    }
+    await appendFile(this.diaryPath, JSON.stringify(line) + '\n')
+    if (this.held !== undefined) return
+    this.held = openSync(this.diaryPath, 'r')
+    this.ignored = await readFile(join(this.dir, '.gitignore'), 'utf8').catch(() => undefined)
   }
 
   private async clearLive(): Promise<void> {
@@ -233,8 +252,8 @@ export class FileSessionLog implements SessionLog {
   }
 
   /**
-   * The run's short name: on the card, so every list of runs reads it, and a diary line too, so
-   * the conversation shows where the name came from. Nothing else names a run, so the first one
+   * The session's short name: on the card, so every list of sessions reads it, and a diary line too, so
+   * the conversation shows where the name came from. Nothing else names a session, so the first one
    * given stays.
    */
   title(text: string): Promise<void> {
@@ -242,7 +261,7 @@ export class FileSessionLog implements SessionLog {
     this.card = { ...this.card, title: text }
     const at = this.clock()
     return this.queue(async () => {
-      await appendFile(this.diaryPath, JSON.stringify({ kind: 'title', text, at }) + '\n')
+      await this.append({ kind: 'title', text, at })
       await this.writeCard()
     })
   }
@@ -262,11 +281,13 @@ export class FileSessionLog implements SessionLog {
   end(status: LogEndStatus, detail?: string, by?: Sender): Promise<void> {
     const at = this.clock()
     this.card = { ...withoutBackground(this.card), status, endedAt: at }
-    // A run stopped mid-message leaves its pieces unfinished: they go, like the message.
+    // A session stopped mid-message leaves its pieces unfinished: they go, like the message.
     this.partial = undefined
     return this.queue(async () => {
       await this.clearLive()
-      await appendFile(this.diaryPath, JSON.stringify({ kind: 'ended', status, ...(detail !== undefined ? { detail } : {}), ...(by !== undefined ? { by } : {}), at }) + '\n')
+      await this.append({ kind: 'ended', status, ...(detail !== undefined ? { detail } : {}), ...(by !== undefined ? { by } : {}), at })
+      if (this.held !== undefined) closeSync(this.held)
+      this.held = undefined
       await this.writeCard()
     })
   }
@@ -274,7 +295,7 @@ export class FileSessionLog implements SessionLog {
   /**
    * Open an ended log again, for more turns of the same session: the card back to `running`, its
    * end time gone. The diary keeps its `ended` line; the turns that follow are appended after it,
-   * as a resumed run's are.
+   * as a resumed session's are.
    */
   reopen(): Promise<void> {
     const { endedAt: _endedAt, ...card } = withoutBackground(this.card)
@@ -342,7 +363,7 @@ export function diaryLine(event: DriverEvent): { kind: string } & Record<string,
  */
 export function attachLog<O extends { onEvent?: (event: DriverEvent) => void; log?: SessionLogOptions; cwd?: string }>(opts: O): { opts: O; log?: SessionLog } {
   if (!opts.log) return { opts }
-  const log = new FileSessionLog(opts.log.dir, opts.log.card, opts.log.continue === true, undefined, new RunImages(opts.cwd))
+  const log = new FileSessionLog(opts.log.dir, opts.log.card, opts.log.continue === true, undefined, new SessionImages(opts.cwd))
   void log.open()
   const onEvent = opts.onEvent
   return {

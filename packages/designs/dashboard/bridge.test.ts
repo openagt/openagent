@@ -142,7 +142,7 @@ describe('the bridge, editing by hand', () => {
     expect(page.document.querySelector('header')!.hasAttribute('contenteditable')).toBe(false)
   })
 
-  test('a line with things set among its words is typed over with them staying: a break, a word stressed, an icon; what typing leaves that is no part of a line is taken out', () => {
+  test('a line with things set among its words is typed over with them staying: a break, a word stressed, an icon; what typing leaves that is no part of a line is removed', () => {
     const { ask, page, said } = board(`
       <h1 data-box="0 0 400 80">Baked before<br>the street <em class="warm">wakes up.</em></h1>
       <a data-box="0 100 200 40" href="#menu">See the menu <svg viewBox="0 0 8 8"><path d="M0 0h8"/></svg></a>
@@ -168,7 +168,7 @@ describe('the bridge, editing by hand', () => {
     link.firstChild!.nodeValue = 'Our menu '
     done(link)
     expect(said).toEqual([{ designs: 'words', path: [1], html: 'Our menu <svg viewBox="0 0 8 8"><path d="M0 0h8"></path></svg>', was: 'See the menu <svg viewBox="0 0 8 8"><path d="M0 0h8"></path></svg>' }])
-    // Every word taken out: the old ones are back, nothing to write.
+    // Every word removed: the old ones are back, nothing to write.
     ask({ designs: 'words', path: [1] })
     link.firstChild!.nodeValue = ' '
     done(link)

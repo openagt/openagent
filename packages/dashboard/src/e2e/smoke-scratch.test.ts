@@ -4,7 +4,7 @@ import { needsChrome, smoke } from './smoke.js'
 
 // A session's scratch folder, in a real browser: the files its agent kept in its TMPDIR are in the
 // session's Files pane, under its repo's, as Scratch with the disk they take, and open there. The
-// run commits, so its checkout stays, and its scratch folder with it.
+// session commits, so its copy stays, and its scratch folder with it.
 
 const { flow, start, runIn } = smoke()
 

@@ -19,7 +19,7 @@ const PROGRAMS: [pkg: string, args: string[], bin?: string][] = [
   ['@openagt/discord', []],
   ['@openagt/github', []],
   ['@openagt/logs', []],
-  ['@openagt/scheduled-agents', []],
+  ['@openagt/automations', []],
   ['@openagt/tickets', [], 'tickets'],
   ['@openagt/tickets', [], 'queue'],
 ]

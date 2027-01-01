@@ -56,7 +56,7 @@ export function TicketHeader({
 }: {
   projectId: string
   ticket: WorkspaceTicketDetail
-  /** How the run holding its claim stands, when one of the project's runs holds it. */
+  /** How the session holding its claim stands, when one of the project's sessions holds it. */
   holderStatus?: string | undefined
   tab: TicketTab
   /** Edit the ticket by hand; none where the page does not edit it. */
@@ -69,7 +69,7 @@ export function TicketHeader({
   const down = useOpenAgentDown()
   const [released, setReleased] = useState(false)
   const claimed = Boolean(ticket.locked)
-  const holder = ticket.lockedByAgent?.name ?? ticket.lockedBy
+  const holder = ticket.lockedBySession?.name ?? ticket.lockedBy
   const offered = !heldBack(ticket) && !claimed
   const working = claimState(holderStatus) === 'working'
   const lifted = () => {
@@ -80,7 +80,7 @@ export function TicketHeader({
     const outcome = await run(() => releaseClaim(host, projectId, ticket.file), 'Could not release the claim.')
     if (outcome.ok) lifted()
   }
-  // A run at work on it keeps working, and the ticket is then free for another agent: the release asks first.
+  // A session at work on it keeps working, and the ticket is then free for another agent: the release asks first.
   const [asking, setAsking] = useState(false)
   // Released, its press is gone: the focus goes to the ticket's title, not to the page's body.
   const title = useRef<HTMLHeadingElement>(null)
@@ -96,7 +96,7 @@ export function TicketHeader({
   const [starting, setStarting] = useState<string | null>(null)
   const start = async (prompt: string, failure: string, title?: string) => {
     setStarting(prompt)
-    await run(() => (title !== undefined ? host.startRun(projectId, prompt, { title }) : host.startRun(projectId, prompt)), failure)
+    await run(() => (title !== undefined ? host.startSession(projectId, prompt, { title }) : host.startSession(projectId, prompt)), failure)
     setStarting(null)
   }
   // The other tab is a page of the same ticket: a return from it goes where this one came from.
@@ -144,7 +144,7 @@ export function TicketHeader({
               busy={busy}
               starting={starting}
               onStart={(prompt, failure, title) => void start(prompt, failure, title)}
-              onConfigure={prompt => host.configureRun(projectId, prompt)}
+              onConfigure={prompt => host.configureSession(projectId, prompt)}
             />
           )}
           {claimed && (
@@ -172,7 +172,7 @@ export function TicketHeader({
         open={asking}
         onOpenChange={setAsking}
         title="An agent is working on this ticket. Release it anyway?"
-        // A run's name is not a sentence's start: it may begin in lowercase, and with a colon in it.
+        // A session's name is not a sentence's start: it may begin in lowercase, and with a colon in it.
         body={`${holder ? `Session “${holder}”` : 'The agent'} keeps working, so a second agent may start on the same ticket.`}
         confirmLabel="Release"
         confirmBusyLabel="Releasing…"
@@ -209,7 +209,7 @@ export function TicketHeader({
   )
 }
 
-/** What is known of a ticket, one fact a line, then the runs that planned and worked it. */
+/** What is known of a ticket, one fact a line, then the sessions that planned and worked it. */
 export function TicketFacts({
   projectId,
   ticket,
@@ -223,7 +223,7 @@ export function TicketFacts({
 }) {
   const host = useModuleHost()
   const priority = parsePriority(ticket.priority)
-  const holder = ticket.lockedByAgent?.name ?? ticket.lockedBy
+  const holder = ticket.lockedBySession?.name ?? ticket.lockedBy
   const withStatus = { ...ticket, ...(holderStatus !== undefined ? { holderStatus } : {}) }
   return (
     <aside aria-label="About this ticket" className="text-sm">
@@ -239,18 +239,18 @@ export function TicketFacts({
         </Fact>
         {ticket.locked && holder && (
           <Fact name="Claimed by">
-            {ticket.lockedByAgent ? (
+            {ticket.lockedBySession ? (
               <a
-                href={host.agentHref(projectId, ticket.lockedByAgent.id)}
+                href={host.sessionHref(projectId, ticket.lockedBySession.id)}
                 className="focus-ring min-w-0 truncate rounded-sm text-left pointer-fine:hover:underline"
-                onClick={inPlace(() => host.openAgent(projectId, ticket.lockedByAgent!.id))}
+                onClick={inPlace(() => host.openSession(projectId, ticket.lockedBySession!.id))}
               >
                 {holder}
               </a>
             ) : (
               <span className="min-w-0 truncate">{holder}</span>
             )}
-            {/* A run at it is said by the stage's pulsing mark; one that ended is said here. */}
+            {/* A session at it is said by the stage's pulsing mark; one that ended is said here. */}
             {holderStatus !== undefined && claimState(holderStatus) !== 'working' && <span className="text-faint-foreground">{claimStanding(holderStatus)}</span>}
           </Fact>
         )}
@@ -304,7 +304,7 @@ export function TicketFacts({
       {sessions.length > 0 && (
         <div className="mt-4 border-t border-hairline pt-4">
           <h2 className="mb-2 text-xs font-medium text-faint-foreground">Sessions on this ticket</h2>
-          <TicketSessions sessions={sessions} planned={Boolean(ticket.planned)} hrefOf={agentId => host.agentHref(projectId, agentId)} onOpen={agentId => host.openAgent(projectId, agentId)} />
+          <TicketSessions sessions={sessions} planned={Boolean(ticket.planned)} hrefOf={sessionId => host.sessionHref(projectId, sessionId)} onOpen={sessionId => host.openSession(projectId, sessionId)} />
         </div>
       )}
     </aside>

@@ -4,7 +4,7 @@ import { DEFAULT_FAN_OUT_COUNT, fanOut, topEntries, workOnEntryPrompt } from '..
 
 // The two ways to start agents on the queue, shared by the Queue page and the Overview's card, so
 // a start is the same act wherever it is pressed. One entry: one agent, on that entry alone, and
-// the dashboard lands on the run. A project's batch: one agent per top entry, as many as its count
+// the dashboard lands on the session. A project's batch: one agent per top entry, as many as its count
 // says, each pinned to its own entry, and the page stays where it is.
 
 export interface QueueStarts {
@@ -48,8 +48,8 @@ export function useQueueStarts(host: ModuleHost): QueueStarts {
       if (inFlight) return
       setStarting(`${projectId}\n${entry}`)
       setError(null)
-      // One run on one named entry is a session to watch: the dashboard lands on it.
-      const result = await host.startRun(projectId, workOnEntryPrompt(entry))
+      // One session on one named entry is a session to watch: the dashboard lands on it.
+      const result = await host.startSession(projectId, workOnEntryPrompt(entry))
       setStarting(null)
       if (!result.ok) setError(result.error)
     },
@@ -57,8 +57,8 @@ export function useQueueStarts(host: ModuleHost): QueueStarts {
       if (inFlight) return
       setFanningOut(projectId)
       setError(null)
-      // A batch lands nowhere: the runs show among the agents at work, and the page stays.
-      const outcome = await fanOut(prompt => host.startRun(projectId, prompt, { land: false }), topEntries(entries, countOf(projectId)))
+      // A batch lands nowhere: the sessions show among the agents at work, and the page stays.
+      const outcome = await fanOut(prompt => host.startSession(projectId, prompt, { land: false }), topEntries(entries, countOf(projectId)))
       setFanningOut(null)
       if (outcome.error !== undefined) setError(outcome.error)
     },

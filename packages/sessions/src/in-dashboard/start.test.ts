@@ -6,43 +6,43 @@ import { mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PROFILES } from '../profiles-setting.js'
-import type { RunOptions } from '../run-options.js'
-import type { RunSummary } from '../run-summary.js'
-import type { SessionRequest } from '../engine/host.js'
+import type { SessionOptions } from '../session-options.js'
+import type { SessionSummary } from '../session-summary.js'
+import type { SessionToStart } from '../engine/host.js'
 import type { RpcHost } from '@openagt/ui/rpc'
 import { memorySettings } from '@openagt/plugins/testing'
 import { rpcHost } from '@openagt/ui/testing'
-import { runSummary } from '../testing.js'
+import { sessionSummary } from '../testing.js'
 import { profileStart, projectRemote, startCheck, startPlace, startSession, type SessionStart } from './start.js'
 
 // A session started from the dashboard: what this computer's sessions are asked with, for the picks made.
 
 /** Starts kept as they were asked, each answered an id of its own. */
-function starts(): { sessions: { start(request: SessionRequest): Promise<{ id: string }> }; asked: SessionRequest[] } {
-  const asked: SessionRequest[] = []
-  return { asked, sessions: { start: async request => ({ id: `run-${asked.push(request)}` }) } }
+function starts(): { sessions: { start(request: SessionToStart): Promise<{ id: string }> }; asked: SessionToStart[] } {
+  const asked: SessionToStart[] = []
+  return { asked, sessions: { start: async request => ({ id: `session-${asked.push(request)}` }) } }
 }
 
 const NO_PROJECT: Partial<RpcHost> = { project: async () => undefined }
 
 /** The options a start with `picks` asks for, in the project of `given`. */
-async function optionsOf(picks: Omit<SessionStart, 'prompt'>, given: Partial<RpcHost> = {}): Promise<RunOptions> {
+async function optionsOf(picks: Omit<SessionStart, 'prompt'>, given: Partial<RpcHost> = {}): Promise<SessionOptions> {
   const { sessions, asked } = starts()
-  assert.deepEqual(await startSession(sessions, rpcHost(given), { prompt: 'Fix it', ...picks }), { ok: true, agentId: 'run-1' })
+  assert.deepEqual(await startSession(sessions, rpcHost(given), { prompt: 'Fix it', ...picks }), { ok: true, sessionId: 'session-1' })
   return asked[0]!.options
 }
 
 test('a start hands on the trimmed prompt, the picks and the project, and answers the id of the session it began', async () => {
   const { sessions, asked } = starts()
   const agent = { driver: 'codex', model: 'gpt-5', effort: 'high' }
-  assert.deepEqual(await startSession(sessions, rpcHost(), { prompt: '  /work-queue now \n', options: { 'agent-driver': agent } }), { ok: true, agentId: 'run-1' })
+  assert.deepEqual(await startSession(sessions, rpcHost(), { prompt: '  /work-queue now \n', options: { 'agent-driver': agent } }), { ok: true, sessionId: 'session-1' })
   assert.deepEqual(asked, [{ project: { id: 'project', name: 'project', dir: '/work/project' }, prompt: '/work-queue now', options: { 'agent-driver': agent, 'git-branches': { worksIn: 'folder' } } }])
 })
 
 test('an image or a file alone is enough to start with (#3224); nothing at all is refused, and so are picks that read as none', async () => {
   const { sessions, asked } = starts()
   const image = `${'a'.repeat(64)}.png`
-  assert.deepEqual(await startSession(sessions, rpcHost(), { prompt: ' ', images: [image] }), { ok: true, agentId: 'run-1' })
+  assert.deepEqual(await startSession(sessions, rpcHost(), { prompt: ' ', images: [image] }), { ok: true, sessionId: 'session-1' })
   assert.deepEqual([asked[0]?.prompt, asked[0]?.images], ['', [image]])
   const refused = async (start: unknown) => {
     const said = await startSession(sessions, rpcHost(), start as SessionStart)
@@ -50,10 +50,10 @@ test('an image or a file alone is enough to start with (#3224); nothing at all i
   }
   assert.equal(await refused({ prompt: '   ' }), 'a prompt, an image or a file is required')
   assert.equal(await refused({}), 'a prompt, an image or a file is required')
-  assert.equal(await refused({ prompt: 'x', options: ['vike'] }), 'The run options are one object per module.')
-  assert.equal(await refused({ prompt: 'x', options: { publish: 2 } }), 'The run options are one object per module.')
-  assert.equal(await refused({ prompt: 'x', title: '  ' }), 'A run is named in words.')
-  assert.equal(await refused({ prompt: 'x', title: 7 }), 'A run is named in words.')
+  assert.equal(await refused({ prompt: 'x', options: ['vike'] }), 'The session options are one object per module.')
+  assert.equal(await refused({ prompt: 'x', options: { publish: 2 } }), 'The session options are one object per module.')
+  assert.equal(await refused({ prompt: 'x', title: '  ' }), 'A session is named in words.')
+  assert.equal(await refused({ prompt: 'x', title: 7 }), 'A session is named in words.')
   assert.equal(asked.length, 1)
 })
 
@@ -120,12 +120,12 @@ test("the modules' picks go on as they are; who the session is for is the call's
 })
 
 test("where the project's next session works is read as the start decides it, with how many sessions are at work in the project's folder (#2963)", async () => {
-  const inFolder: RunOptions = { 'git-branches': { worksIn: 'folder' } }
-  let listed: RunSummary[] = []
+  const inFolder: SessionOptions = { 'git-branches': { worksIn: 'folder' } }
+  let listed: SessionSummary[] = []
   const sessions = { list: async () => listed }
   assert.deepEqual(await startPlace(sessions, rpcHost(), {}), { place: 'folder' })
   // One at work on a branch of its own, and one that ended in the folder, are in nobody's way.
-  listed = [runSummary({ id: 'a', status: 'working' }), runSummary({ id: 'b', status: 'done', options: inFolder }), runSummary({ id: 'c', status: 'working', options: inFolder })]
+  listed = [sessionSummary({ id: 'a', status: 'working' }), sessionSummary({ id: 'b', status: 'done', options: inFolder }), sessionSummary({ id: 'c', status: 'working', options: inFolder })]
   assert.deepEqual(await startPlace(sessions, rpcHost(), {}), { place: 'folder', others: 1 })
   assert.deepEqual(await startPlace(sessions, rpcHost(), { publish: 'pr' }), { place: 'branch', others: 1 })
   assert.deepEqual(await startPlace(sessions, rpcHost(), { publish: 'commit' }), { place: 'branch', others: 1 })
@@ -134,17 +134,17 @@ test("where the project's next session works is read as the start decides it, wi
 
 test("the launcher's check is the sessions', for the agent picked; one that breaks is said, and stops nothing", async () => {
   const asked: unknown[] = []
-  const loggedOut = { problems: ['Claude Code is not logged in.'], warnings: [], fix: { kind: 'log-in' as const, command: 'claude login', problem: 'Claude Code is not logged in.' } }
+  const signedOut = { problems: ['Claude Code is not signed in.'], warnings: [], fix: { kind: 'sign-in' as const, command: 'claude login', problem: 'Claude Code is not signed in.' } }
   const sessions = {
-    check: async (request: Pick<SessionRequest, 'project' | 'options'>) => {
+    check: async (request: Pick<SessionToStart, 'project' | 'options'>) => {
       asked.push([request.project?.dir, request.options])
       if (request.options['agent-driver']?.driver === 'codex') throw new Error('the check broke')
-      return { ...loggedOut, ownLoggedOut: true as const }
+      return { ...signedOut, ownSignedOut: true as const }
     },
   }
-  assert.deepEqual(await startCheck(sessions, rpcHost(), {}), loggedOut)
+  assert.deepEqual(await startCheck(sessions, rpcHost(), {}), signedOut)
   assert.deepEqual(await startCheck(sessions, rpcHost(), { options: { 'agent-driver': { driver: 'codex' } } }), { problems: [], warnings: ['the check broke'] })
-  assert.deepEqual(await startCheck(sessions, rpcHost(NO_PROJECT), {}), loggedOut)
+  assert.deepEqual(await startCheck(sessions, rpcHost(NO_PROJECT), {}), signedOut)
   assert.deepEqual(asked, [['/work/project', {}], ['/work/project', { 'agent-driver': { driver: 'codex' } }], [undefined, {}]])
 })
 

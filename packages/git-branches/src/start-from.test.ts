@@ -3,7 +3,7 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { START_FROM } from './start-from.js'
 
-test('where every next run of a project starts, by its id: the local branch or a branch of origin’s, the main branch being no entry; a pick that is not one is dropped', () => {
+test('where every next session of a project starts, by its id: the local branch or a branch of origin’s, the main branch being no entry; a pick that is not one is dropped', () => {
   const local = { kind: 'local' }
   const published = { kind: 'published', branch: 'local' }
   assert.deepEqual(START_FROM.parse({ 'app-1a2b': local, 'web-3c4d': 'main', '': local, 'api-5e6f': true }), { 'app-1a2b': local })
@@ -17,6 +17,6 @@ test('where every next run of a project starts, by its id: the local branch or a
   assert.equal(Object.keys(START_FROM.parse(many) ?? {}).length, 200, 'bounded')
 })
 
-test('on a machine shared by a team, where runs start is each person’s own', () => {
+test('on a computer shared by a team, where sessions start is each person’s own', () => {
   assert.equal(START_FROM.perPerson, true)
 })

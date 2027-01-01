@@ -5,10 +5,10 @@ import { act, read, type RpcComputerHost } from '@openagt/ui/rpc'
 import { asksNoPassword, withPassword } from './admin.js'
 import { unpushedWords } from './in-vm.js'
 import { proposedSize, type Room, type VmSize } from './size.js'
-import { deleteVm, resizeVm, setUpVm, startVm, stopVm, thisMachine, unable, unpushedWork, vmState, type VmState } from './vm.js'
-import { GH_LOGOUT, ghLoginOf, type Warning } from './warning.js'
+import { deleteVm, resizeVm, setUpVm, startVm, stopVm, thisComputer, unable, unpushedWork, vmState, type VmState } from './vm.js'
+import { GH_SIGN_OUT, ghLoginOf, type Warning } from './warning.js'
 import { githubWarnings, outsideVm } from './warnings.js'
-import { ghLogout as logOutOfGh } from './own-logins.js'
+import { ghSignOut as signOutOfGh } from './own-logins.js'
 
 // safe's server part: what Settings › Safe reads and does. What it starts with the VM goes
 // on after the call answered, and Settings › Safe follows it by reading the VM again.
@@ -20,7 +20,7 @@ export type { Warning } from './warning.js'
 /** What a press answered: done or started, or why not, in words. */
 export type Pressed = { ok: true } | { ok: false; error: string }
 
-/** On a machine shared by a team, only its owners change how it is kept. */
+/** On a computer shared by a team, only its owners change how it is kept. */
 function refused(caller: TeamCaller | undefined): Pressed | undefined {
   return caller && !caller.owner ? { ok: false, error: `Only ${anyOwner(caller.owners)} can change this.` } : undefined
 }
@@ -49,33 +49,33 @@ export const warnings = read(async (host: RpcComputerHost, { again, page }: { ag
     items => ({ items, whole: true }),
     () => ({ items: [] as Warning[], whole: false }),
   )
-  const items = withLogouts([...outsideVm(safety), ...looked.items], host.caller)
+  const items = withSignOuts([...outsideVm(safety), ...looked.items], host.caller)
   return { ...safety, items: [...items.filter(item => item.critical), ...items.filter(item => !item.critical)], whole: looked.whole }
 })
 
 /** Who may log the person's `gh` out of `login`: whoever is alone here, the one whose account it is, or an owner of the computer. */
-export function mayLogOut(caller: TeamCaller | undefined, login: string): boolean {
+export function maySignOut(caller: TeamCaller | undefined, login: string): boolean {
   return !caller || caller.owner || sameLogin(caller.login, login)
 }
 
-/** The warnings, each that `gh` is signed in with "Log out" as its fix where `caller` may press it. */
-export function withLogouts(items: Warning[], caller: TeamCaller | undefined): Warning[] {
+/** The warnings, each that `gh` is signed in with "Sign out" as its fix where `caller` may press it. */
+export function withSignOuts(items: Warning[], caller: TeamCaller | undefined): Warning[] {
   return items.map(item => {
     const login = ghLoginOf(item.id)
-    return login !== undefined && mayLogOut(caller, login) ? { ...item, fix: { label: 'Log out', action: GH_LOGOUT } } : item
+    return login !== undefined && maySignOut(caller, login) ? { ...item, fix: { label: 'Sign out', action: GH_SIGN_OUT } } : item
   })
 }
 
 /** Log the person's `gh` out of `login`: its warning goes at once. */
-export const ghLogout = act(async (host: RpcComputerHost, { login }: { login: string }): Promise<Pressed> => {
+export const ghSignOut = act(async (host: RpcComputerHost, { login }: { login: string }): Promise<Pressed> => {
   if (typeof login !== 'string') return { ok: false, error: 'No login was given.' }
-  if (!mayLogOut(host.caller, login)) return { ok: false, error: `Only ${anyOwner([login, ...(host.caller?.owners ?? []).filter(owner => !sameLogin(owner, login))])} can log it out.` }
+  if (!maySignOut(host.caller, login)) return { ok: false, error: `Only ${anyOwner([login, ...(host.caller?.owners ?? []).filter(owner => !sameLogin(owner, login))])} can sign it out.` }
   try {
-    await logOutOfGh(login)
+    await signOutOfGh(login)
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) }
   }
-  github.loggedOut(login)
+  github.signedOut(login)
   return { ok: true }
 })
 
@@ -94,8 +94,8 @@ export interface VmRead extends VmState {
 
 /** The VM as it stands now, what this computer has for it, and why it can have none. */
 export const vm = read(async (_host: RpcComputerHost, _input: object): Promise<VmRead> => {
-  const machine = thisMachine()
-  const [state, cannot, room] = await Promise.all([vmState(machine), unable(), machine.room().catch(() => undefined)])
+  const computer = thisComputer()
+  const [state, cannot, room] = await Promise.all([vmState(computer), unable(), computer.room().catch(() => undefined)])
   return { ...state, ...(state.vm === 'none' && cannot ? { unable: cannot } : {}), ...(room ? { room } : {}) }
 })
 
@@ -107,8 +107,8 @@ export interface SetUpAsks {
 }
 
 export const setUpAsks = read(async (_host: RpcComputerHost, _input: object): Promise<SetUpAsks> => {
-  const machine = thisMachine()
-  const [room, needs] = await Promise.all([machine.room(), machine.needs()])
+  const computer = thisComputer()
+  const [room, needs] = await Promise.all([computer.room(), computer.needs()])
   return { size: proposedSize(room), ...(needs && !(await asksNoPassword()) ? { password: needs.words } : {}) }
 })
 

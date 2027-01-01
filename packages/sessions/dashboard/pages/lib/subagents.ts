@@ -1,12 +1,12 @@
-import type { RunEvent } from '../../../src/log/run-event.js'
+import type { SessionEvent } from '../../../src/log/session-event.js'
 
-// A run's subagents are the ones its coding agent started inside its session, with a tool of its
-// own, known only from the run's log, by its `subagent` events. The chat's rows and the pane read them.
+// A session's subagents are the ones its coding agent started inside its session, with a tool of its
+// own, known only from the session's log, by its `subagent` events. The chat's rows and the pane read them.
 
 /**
  * A subagent the coding agent started inside its own session, with a tool of its own, folded out
- * of the run's events: one per `subagent` event id, as the newest of them says,
- * with how many calls it made and the last of them. It works in the run's own checkout and has no
+ * of the session's events: one per `subagent` event id, as the newest of them says,
+ * with how many calls it made and the last of them. It works in the session's own copy and has no
  * branch of its own.
  */
 export interface CallSubagent {
@@ -16,7 +16,7 @@ export interface CallSubagent {
   /** How many tokens and tool calls it went through, as far as its coding agent says. */
   tokens?: number
   toolUses?: number
-  /** `stopped`: its run's process ended while it worked, and it with it, or its ■ stopped it. */
+  /** `stopped`: its session's process ended while it worked, and it with it, or its ■ stopped it. */
   status: 'working' | 'ended' | 'failed' | 'stopped'
   /** What its ■ stops it by, once its coding agent named it; none where it cannot be stopped alone. */
   task?: string
@@ -33,26 +33,26 @@ export interface CallSubagent {
 }
 
 /** An event of the agent's own doing: no subagent's, no count, no turn's end. */
-export function isAgentsOwn(e: RunEvent): boolean {
+export function isAgentsOwn(e: SessionEvent): boolean {
   if (e.kind !== 'driver') return false
   const event = e.event as { type: string; subagent?: string }
   return ['action', 'output', 'text', 'thought', 'thinking', 'partial'].includes(event.type) && event.subagent === undefined
 }
 
 /** The subagent of the coding agent's own whose step this is (a call, its answer, its words, a thought); none for any other event. */
-function stepOfSubagent(e: RunEvent): string | undefined {
+function stepOfSubagent(e: SessionEvent): string | undefined {
   if (e.kind !== 'driver') return undefined
   const event = e.event
   return event.type === 'action' || event.type === 'output' || event.type === 'text' || event.type === 'thought' ? event.subagent : undefined
 }
 
 /**
- * The run's own subagents of its coding agent, in the order they were started. One still working
- * when the run's process ends (its `end`) ended with it: its coding agent tells of its end at its
- * call's answer and nowhere else, so without that a message that continues the run would make it
+ * The session's own subagents of its coding agent, in the order they were started. One still working
+ * when the session's process ends (its `end`) ended with it: its coding agent tells of its end at its
+ * call's answer and nowhere else, so without that a message that continues the session would make it
  * read as working again. A new prompt alone ends none: a subagent in the background goes on across them.
  */
-export function callSubagents(events: readonly RunEvent[]): CallSubagent[] {
+export function callSubagents(events: readonly SessionEvent[]): CallSubagent[] {
   const byId = new Map<string, CallSubagent>()
   for (const e of events) {
     if (e.kind === 'end') {
@@ -82,11 +82,11 @@ export function callSubagents(events: readonly RunEvent[]): CallSubagent[] {
  * The events the chat shows nothing for, because a subagent's row says them: each subagent's own
  * events, the call that started it and that call's answer (the `action` and `output` of the call
  * its event names), and what the subagent itself said and did, which is its transcript and no
- * step of the run's own.
+ * step of the session's own.
  */
-export function subagentEvents(events: readonly RunEvent[]): Set<RunEvent> {
+export function subagentEvents(events: readonly SessionEvent[]): Set<SessionEvent> {
   const calls = startingCalls(events)
-  const hidden = new Set<RunEvent>()
+  const hidden = new Set<SessionEvent>()
   for (const e of events) {
     if (e.kind !== 'driver') continue
     const event = e.event
@@ -100,24 +100,24 @@ export function subagentEvents(events: readonly RunEvent[]): Set<RunEvent> {
  * The calls that started the log's subagents (the agent's `action` of each): where a subagent's row
  * stands, they part the agent's steps before it from those after it.
  */
-export function subagentStarts(events: readonly RunEvent[]): Set<RunEvent> {
+export function subagentStarts(events: readonly SessionEvent[]): Set<SessionEvent> {
   const calls = startingCalls(events)
   return new Set(events.filter(e => e.kind === 'driver' && e.event.type === 'action' && e.event.id !== undefined && calls.has(e.event.id)))
 }
 
 /** The ids of the calls that started the log's subagents: each one's `call`, else its own id. */
-function startingCalls(events: readonly RunEvent[]): Set<string> {
+function startingCalls(events: readonly SessionEvent[]): Set<string> {
   return new Set(events.flatMap(e => (e.kind === 'driver' && e.event.type === 'subagent' ? [e.event.call ?? e.event.id] : [])))
 }
 
-/** What one subagent of the coding agent's own said and did: its transcript, as the run's events. */
-export function subagentTranscript(events: readonly RunEvent[], id: string): RunEvent[] {
+/** What one subagent of the coding agent's own said and did: its transcript, as the session's events. */
+export function subagentTranscript(events: readonly SessionEvent[], id: string): SessionEvent[] {
   return events.filter(e => stepOfSubagent(e) === id)
 }
 
-/** A subagent as its row shows it. The status is a run's word for it, so it reads as a run's does. */
+/** A subagent as its row shows it. The status is a session's word for it, so it reads as a session's does. */
 export interface SubagentRow {
-  /** Unique among the run's subagents. */
+  /** Unique among the session's subagents. */
   key: string
   name: string
   model?: string
@@ -156,7 +156,7 @@ const partOf = (row: SubagentRow): ListPart => PART_OF[row.status] ?? 'Working'
 const PARTS: readonly ListPart[] = ['Failed', 'Working', 'Ended']
 
 /**
- * The pane's list of a run's subagents: each part that holds a row, in {@link PARTS}' order, its rows
+ * The pane's list of a session's subagents: each part that holds a row, in {@link PARTS}' order, its rows
  * in the order they started; past {@link FOLD_PAST} rows in all, the ended ones fold. A failed one
  * is never folded: its main agent goes on, but the person was not told.
  */
@@ -167,11 +167,11 @@ export function arrange(rows: readonly SubagentRow[]): Arrangement {
 }
 
 /**
- * A subagent of the coding agent's own as its row. One still working when the run is not is over
- * all the same — its process went with the run's — and reads as stopped.
+ * A subagent of the coding agent's own as its row. One still working when the session is not is over
+ * all the same — its process went with the session's — and reads as stopped.
  */
-export function callRow(call: CallSubagent, runWorking: boolean, fallbackAt: string): SubagentRow {
-  const working = call.status === 'working' && runWorking
+export function callRow(call: CallSubagent, sessionWorking: boolean, fallbackAt: string): SubagentRow {
+  const working = call.status === 'working' && sessionWorking
   const status = call.status === 'failed' ? 'failed' : call.status === 'ended' ? 'done' : working ? 'running' : 'stopped'
   return {
     key: `call:${call.id}`,
@@ -190,8 +190,8 @@ export function callRow(call: CallSubagent, runWorking: boolean, fallbackAt: str
   }
 }
 
-/** A run's subagents as their rows, in the order they were started. `working` is whether the run's own process works. */
-export function subagentRows(events: readonly RunEvent[], working: boolean): SubagentRow[] {
+/** A session's subagents as their rows, in the order they were started. `working` is whether the session's own process works. */
+export function subagentRows(events: readonly SessionEvent[], working: boolean): SubagentRow[] {
   const fallbackAt = events[0]?.at ?? new Date(0).toISOString()
   return callSubagents(events).map(call => callRow(call, working, fallbackAt))
 }
@@ -203,7 +203,7 @@ export function subagentRows(events: readonly RunEvent[], working: boolean): Sub
  * of its own, after those words. `parts` says which events part what is before them from what is
  * after.
  */
-export function subagentSteps(events: readonly RunEvent[], rows: readonly SubagentRow[], parts: (e: RunEvent) => boolean): Map<number, SubagentRow[]> {
+export function subagentSteps(events: readonly SessionEvent[], rows: readonly SubagentRow[], parts: (e: SessionEvent) => boolean): Map<number, SubagentRow[]> {
   const stretchAt: number[] = []
   for (const e of events) stretchAt.push((stretchAt.at(-1) ?? 0) + (parts(e) ? 1 : 0))
   const place = (row: SubagentRow) => {
@@ -228,7 +228,7 @@ export function subagentSteps(events: readonly RunEvent[], rows: readonly Subage
 }
 
 /** What a subagent of the coding agent's own sent when it ended: the last thing it said. */
-export function subagentReport(events: readonly RunEvent[], id: string): string | undefined {
+export function subagentReport(events: readonly SessionEvent[], id: string): string | undefined {
   const said = subagentTranscript(events, id).flatMap(e => (e.kind === 'driver' && e.event.type === 'text' ? [e.event.text] : []))
   return said.at(-1)
 }
@@ -243,7 +243,7 @@ export function subagentReport(events: readonly RunEvent[], id: string): string 
  * work, its next step of its own (a thought, a call that starts no subagent, words) does. A main
  * agent that goes on beside its subagents never waited.
  */
-export function subagentWait(events: readonly RunEvent[]): boolean {
+export function subagentWait(events: readonly SessionEvent[]): boolean {
   const open = new Set<string>()
   // The calls that started a subagent, and what they hand back, are known by their ids.
   const subagents = startingCalls(events)

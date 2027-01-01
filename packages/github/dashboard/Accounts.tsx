@@ -98,7 +98,7 @@ function Accounts({ accounts: p, onChanged }: { accounts: AccountsRead; onChange
                 state={<Avatar src={account.avatar} login={account.login} />}
                 title={`@${account.login}`}
                 meta={[
-                  // On a machine shared by a team, whose it is first, and whether it is shared.
+                  // On a computer shared by a team, whose it is first, and whether it is shared.
                   account.of !== undefined && <span>{account.mine ? 'yours' : account.of}</span>,
                   <span className={cn(!account.ok && 'text-warning')}>{!account.ok ? `${p.name} no longer accepts this login: add the account again` : account.shared ? 'shared with the team' : 'Added to OpenAgent'}</span>,
                 ]}

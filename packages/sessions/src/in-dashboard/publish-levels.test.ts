@@ -10,7 +10,7 @@ test('among the levels offered, the pick in force is the one saved, else Commit,
   assert.equal(pickIn('branch', ['nothing', 'commit']), 'commit')
 })
 
-test("in the project's own folder a run starts at the folder; on a branch of its own at the pick saved, Commit with none, Off for the folder saved where it is not offered", () => {
+test("in the project's own folder a session starts at the folder; on a branch of its own at the pick saved, Commit with none, Off for the folder saved where it is not offered", () => {
   assert.equal(pickWhere(undefined, 'folder'), 'folder')
   assert.equal(pickWhere('nothing', 'folder'), 'folder')
   assert.equal(pickWhere(undefined, 'branch'), 'commit')
@@ -25,7 +25,7 @@ test('every level takes a branch of its own; the project\'s folder and Off take 
   assert.equal(takesBranch(undefined), false)
 })
 
-test('the project\'s folder and Off hand the run no level; every other pick is its own level', () => {
+test('the project\'s folder and Off hand the session no level; every other pick is its own level', () => {
   assert.equal(publishLevelOf('folder'), undefined)
   assert.equal(publishLevelOf('nothing'), undefined)
   assert.equal(publishLevelOf('commit'), 'commit')

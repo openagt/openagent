@@ -1,9 +1,9 @@
-import type { RunEvent } from '../../../src/log/run-event.js'
+import type { SessionEvent } from '../../../src/log/session-event.js'
 import { describe, expect, test } from 'vitest'
 import { messageText, replyFooters } from './session-log.js'
 
-const prompt = (text: string): RunEvent => ({ kind: 'driver', event: { type: 'start', prompt: text } })
-const said = (text: string): RunEvent => ({ kind: 'driver', event: { type: 'text', text } })
+const prompt = (text: string): SessionEvent => ({ kind: 'driver', event: { type: 'start', prompt: text } })
+const said = (text: string): SessionEvent => ({ kind: 'driver', event: { type: 'text', text } })
 const noChoice = (): undefined => undefined
 
 describe('replyFooters', () => {

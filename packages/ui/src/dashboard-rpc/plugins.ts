@@ -11,7 +11,7 @@ import { resolveProjectPath, type DashboardContext } from './context.js'
 
 /** A plugin, as Settings › Plugins lists it. */
 export interface PluginRow {
-  /** Its module's name: what its Enabled row and a run's picks name it by. */
+  /** Its module's name: what its Enabled row and a session's picks name it by. */
   name: string
   /** Its name as a person reads it. */
   label: string

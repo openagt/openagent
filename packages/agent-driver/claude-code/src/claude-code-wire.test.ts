@@ -12,7 +12,7 @@ import type { DriverEvent } from '@openagt/agent-driver'
 
 // How Claude Code asks its questions over stdin (`--permission-prompt-tool stdio`, the
 // `control_request` it writes, the interrupt it is answered with) is no documented interface: it
-// was read off @anthropic-ai/claude-agent-sdk 0.3.318. This runs the `claude` on this machine
+// was read off @anthropic-ai/claude-agent-sdk 0.3.318. This runs the `claude` on this computer
 // against a stand-in for Anthropic's API that makes the model call AskUserQuestion, so a CLI
 // that changes any of it fails here, and costs nothing. It starts the real `claude`, which no
 // other test does (the test runner puts a stand-in first on PATH): only where a person asks for

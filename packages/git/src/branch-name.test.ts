@@ -35,7 +35,7 @@ test('what git refuses as a branch name is refused, and so is anything that is n
   for (const value of [undefined, null, 7, ['main'], { name: 'main' }]) assert.equal(isBranchName(value), false)
 })
 
-test('a run is told to start from origin\'s copy of a branch by its full name, read back as the branch', () => {
+test('a session is told to start from origin\'s copy of a branch by its full name, read back as the branch', () => {
   assert.equal(publishedBase('main'), 'refs/remotes/origin/main')
   assert.equal(publishedBranch(publishedBase('main')), 'main')
   assert.equal(publishedBranch('main'), undefined)

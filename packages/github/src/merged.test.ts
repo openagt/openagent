@@ -21,7 +21,7 @@ test('a pull request merged is told to every plugin on in its project that close
         module: defineModule<GithubPlugin>({
           name: 'tickets',
           plugin: { scope: 'project' },
-          github: { pullRequestMerged: async ({ project, pullRequest, openedBy }) => (told.push(`tickets ${project.id} #${pullRequest.number}`), (await openedBy('run-1')) ? ['a.md'] : []) },
+          github: { pullRequestMerged: async ({ project, pullRequest, openedBy }) => (told.push(`tickets ${project.id} #${pullRequest.number}`), (await openedBy('session-1')) ? ['a.md'] : []) },
         }),
       },
       {
@@ -39,7 +39,7 @@ test('a pull request merged is told to every plugin on in its project that close
     { store: memoryStore(), onError: error => errors.push(error) },
   )
   const pullRequest = { number: 7, url: 'https://github.com/o/r/pull/7' }
-  const openedBy = async (run: string) => run === 'run-1'
+  const openedBy = async (session: string) => session === 'session-1'
   assert.deepEqual(await tellPullRequestMerged(plugins, { project: P1, pullRequest, openedBy }), ['card 7'], 'tickets is off in the project')
   await plugins.setEnabled('tickets', true, P1)
   assert.deepEqual(await tellPullRequestMerged(plugins, { project: P1, pullRequest, openedBy }), ['a.md', 'card 7'])

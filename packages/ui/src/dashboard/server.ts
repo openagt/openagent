@@ -20,12 +20,12 @@ export interface DashboardOptions {
   /** Port to bind. Default `4200`; pass `0` for an ephemeral port. */
   port?: number
   /**
-   * What every RPC acts through (rpc-serve.ts): the daemon's own closures, a Start among them.
+   * What every RPC acts through (rpc-serve.ts): OpenAgent's own closures, a Start among them.
    */
   context: DashboardContext
   /**
    * Serve the new dashboard bundle (#405) from this directory — the built SPA
-   * (`index.html` + `assets/**`). The daemon also mounts the dashboard's RPC surface
+   * (`index.html` + `assets/**`). OpenAgent also mounts the dashboard's RPC surface
    * at `/_rpc`. Omit only for a broken install with
    * no built bundle, where the server reports the bundle is missing.
    */
@@ -63,7 +63,7 @@ export interface Dashboard {
  * Start the localhost dashboard: a tiny `node:http` server that serves the built SPA (#405) and
  * mounts its RPC surface at `/_rpc`. It knows nothing of a session's events: `@openagt/sessions`
  * streams them, by a route of its own. The RPCs run in the
- * daemon's own process, so `sendStartedAgain` calls the daemon's own closure through
+ * OpenAgent's own process, so `sendStartedAgain` calls its own closure through
  * {@link DashboardOptions.context}.
  */
 export async function startDashboard(opts: DashboardOptions): Promise<Dashboard> {
@@ -105,7 +105,7 @@ export async function startDashboard(opts: DashboardOptions): Promise<Dashboard>
       if (!team) return then()
       void team
         .admits(req)
-        // What it calls, a module's function or a run it starts, knows whom it is for (team/caller.ts).
+        // What it calls, a module's function or a session it starts, knows whom it is for (team/caller.ts).
         .then(admission => (admission.admitted ? asCaller(admission.caller, then) : void res.writeHead(401, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify({ error: 'Sign in first.' }))))
         .catch(() => {
           if (!res.headersSent) res.writeHead(500, { 'content-type': 'text/plain' }).end('the team failed')
@@ -120,7 +120,7 @@ export async function startDashboard(opts: DashboardOptions): Promise<Dashboard>
     // The computer's modules are no project's, and are served by their package alone.
     // So are the ones OpenAgent brings to projects, from its own copy, for another computer's project.
     if ([COMPUTER_MODULES_PREFIX, BROUGHT_MODULES_PREFIX, MODULES_PREFIX].some(prefix => pathname.startsWith(`${prefix}/`))) {
-      // Void-dispatched like the bundle: a throw here must answer, not take the daemon down (#938).
+      // Void-dispatched like the bundle: a throw here must answer, not take OpenAgent down (#938).
       void serveModuleFile(req, res, pathname).catch(() => {
         if (!res.headersSent) res.writeHead(500, { 'content-type': 'text/plain' }).end('module file unreadable')
       })
@@ -153,8 +153,8 @@ export async function startDashboard(opts: DashboardOptions): Promise<Dashboard>
   }
   const server = createServer(handle)
   const secureServer = opts.secure ? createSecureServer({ key: opts.secure.key, cert: opts.secure.cert }, handle) : undefined
-  // The live rooms (live-serve.ts): a page's request turned into a WebSocket.
-  const live = makeLiveMount(team, moduleLiveRoom)
+  // What a page is told of, and the live rooms (live-serve.ts): its request turned into a WebSocket.
+  const live = makeLiveMount(team, context.app, moduleLiveRoom)
   server.on('upgrade', live.upgrade)
   secureServer?.on('upgrade', live.upgrade)
   const close = async () => {
@@ -203,10 +203,26 @@ function listen(server: Server, port: number): Promise<number> {
   })
 }
 
+/**
+ * Do `work` with the dashboard's port held, before the dashboard listens on it: a port taken fails
+ * as the dashboard's start would, and an OpenAgent started meanwhile finds it taken. A page that
+ * asks meanwhile is hung up on, as while OpenAgent is off.
+ */
+export async function holdingPort(port: number, work: () => Promise<void>): Promise<void> {
+  const server = createServer()
+  server.on('connection', socket => socket.destroy())
+  await listen(server, port)
+  try {
+    await work()
+  } finally {
+    await new Promise<void>(resolvePromise => server.close(() => resolvePromise()))
+  }
+}
+
 async function closeServer(server: Server): Promise<void> {
   const closed = new Promise<void>(resolvePromise => server.close(() => resolvePromise()))
   await changesAnswered()
-  // Force-close keep-alive + streaming sockets (an open /_rpc/changes body) so close() resolves instead of waiting on them.
+  // Force-close keep-alive + streaming sockets (a session's events) so close() resolves instead of waiting on them.
   server.closeAllConnections()
   await closed
 }

@@ -2,7 +2,7 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import { homedir } from 'node:os'
 import { dirname } from 'node:path'
-import { workedIn, type AnyDiaryLine, type RunCard } from '@openagt/sessions'
+import { workedIn, type AnyDiaryLine, type SessionCard } from '@openagt/sessions'
 import type { InboxLine } from '@openagt/agent-driver'
 import { COMMENT_MARK, type GhRunner } from '@openagt/github'
 import { ADDRESSED_TO_OTHERS, MAYBE_NOT_FOR_YOU, REPLY, agentSigned, discussionLine, eyesArgs, named, nodes, prose, readDiscussion, seenArgs, takenElsewhere, toSomeoneElse, unseenArgs } from './replies.js'
@@ -12,13 +12,13 @@ import { allHere, openedBy, openerOf, sessionsLinked } from './opener.js'
 import { owe, readOwed, updateOwed } from './owed.js'
 
 /**
- * What people write to OpenAgent's agent accounts on a repository no project of this machine reads,
+ * What people write to OpenAgent's agent accounts on a repository no project of this computer reads,
  * heard as a person hears it, by the account's own GitHub notifications: a ping (#2758: brillout's
  * `@brillout-agent make a PR` on nitedani/slopzero#2, a repository created that day, and nothing
- * happened), and every word on a thread a session of this machine is on (#2770: brillout's line
+ * happened), and every word on a thread a session of this computer is on (#2770: brillout's line
  * comment "Wrong place" on release-me#59, which a vike-app session opened). The reply check
  * (`replies.ts`) reads only the repository of each project the plugin is on in; this watcher reads,
- * for each agent account this machine holds, as that account, the threads it takes part in that
+ * for each agent account this computer holds, as that account, the threads it takes part in that
  * changed since its last look (`GET /notifications?participating=true`: the ones it was pinged on,
  * opened or commented in), and leaves those on a project's repository to that check.
  *
@@ -29,28 +29,28 @@ import { owe, readOwed, updateOwed } from './owed.js'
  * trusts: anyone else's ping gets nothing, no 👀 and no comment, or a stranger could make the
  * account post anywhere.
  *
- * A call on a thread no session of this machine is on, as that account, gets the account's 👀 and
+ * A call on a thread no session of this computer is on, as that account, gets the account's 👀 and
  * starts a session with no project for the thread (`for`: its address), whoever called's, as the
  * account: it clones the repository into its own folder, pushing to the account's fork when it
  * cannot write there (`github fork`). Not when that account's 👀 is on the call already: another
- * machine holding the account took it. A session that cannot start now (its coding agent not
- * ready), or whose run did not take it (its process refused it), leaves the call unheard, its 👀
+ * computer holding the account took it. A session that cannot start now (its coding agent not
+ * ready), or whose session did not take it (its process refused it), leaves the call unheard, its 👀
  * taken back, and the next look tries again. On a thread the account opened itself, every word of
  * OpenAgent's people starts one, a call or not, so none is dropped for want of its session (#3035);
- * not when a session of another machine is linked there: its own machine hands it them. So it is on
+ * not when a session of another computer is linked there: its own computer hands it them. So it is on
  * a thread the account only wrote on, while it is open (#3037).
  *
- * A thread's session is a run of this machine, in any project or none, that works as the account:
+ * A thread's session is a session of this computer, in any project or none, that works as the account:
  * the newest one started for the thread, or whose pull request it is (its record's, its copies'),
  * or whose link the account's pull request or a comment of its there carries (`github open`,
  * `github comment`), or, for a thread the account opened that none of these names, the one whose
  * log names it first as it was opened (`opener.ts`; #3033: `gh pr create` from a clone in `/tmp` is
  * on no record). Every word of
- * OpenAgent's people there reaches it, as `replies.ts` hands a project's run its callers' next words:
+ * OpenAgent's people there reaches it, as `replies.ts` hands a project's session its callers' next words:
  * at once while it works, whatever command its agent waits on (#3056), a resume once it ended, in its own project, going on with this plugin
  * wherever that is switched off. Each gets the account's 👀 once the session has it, and is owed:
  * the 👀 says an agent was prompted, and whether to answer is the agent's (#2770). Words that do not
- * call it may be people talking to each other: the run is told it may leave them, clearing them.
+ * call it may be people talking to each other: the session is told it may leave them, clearing them.
  * Those that begin with @ and a person are for that person, as `replies.ts` has it: context for the
  * session, owed nothing, though they get their 👀. They resume no ended one, but are kept for what does.
  *
@@ -112,9 +112,9 @@ interface Read {
   own: () => Promise<Own[]>
 }
 
-/** A session to start for a thread: the run's words, and whose it is. */
+/** A session to start for a thread: the session's words, and whose it is. */
 export interface UnheardStart {
-  /** The thread's address: the run is started for it. */
+  /** The thread's address: the session is started for it. */
   for: string
   /** The account the call named, the one the session works as. */
   account: string
@@ -138,44 +138,44 @@ interface KeptAccount {
   context?: Record<string, Word[]>
 }
 
-/** A run of this machine with where it is kept: its project's folder, or the sessions home. */
-export interface PlacedRun {
-  card: RunCard
+/** A session of this computer with where it is kept: its project's folder, or the sessions home. */
+export interface PlacedSession {
+  card: SessionCard
   home: string
 }
 
-/** The watcher's hands: GitHub as each account, this machine's runs, and starting and waking them. */
+/** The watcher's hands: GitHub as each account, this computer's sessions, and starting and waking them. */
 export interface UnheardDeps {
-  /** OpenAgent's accounts this machine holds, by login: one of its people's own among them is a person's, and is left. */
+  /** OpenAgent's accounts this computer holds, by login: one of its people's own among them is a person's, and is left. */
   agents: () => readonly string[]
   /** The logins of this OpenAgent's people: only their words count. */
   people: () => Promise<readonly string[]>
-  /** The repositories, `owner/name`, that a project of this machine reads for replies: left to that check. */
+  /** The repositories, `owner/name`, that a project of this computer reads for replies: left to that check. */
   covered: () => Promise<readonly string[]>
   /** `gh` as the account `login`. */
   ghAs: (login: string) => Promise<GhRunner>
   /** The account the call of `writer` naming `named` works as, on a team the caller's to call; none when it is not theirs. */
   calledAs: (writer: string, named: string) => Promise<string | undefined>
-  /** Every run of this machine, of every project and none, as its record stands. */
-  runs: () => Promise<PlacedRun[]>
-  /** The account runs use, which a run whose record names none worked as. */
+  /** Every session of this computer, of every project and none, as its record stands. */
+  sessions: () => Promise<PlacedSession[]>
+  /** The account sessions use, which a session whose record names none worked as. */
   runsAs?: () => string | undefined | Promise<string | undefined>
-  /** A run's log as it stands, every line. */
-  diary: (run: PlacedRun) => Promise<readonly AnyDiaryLine[]>
-  /** Where this machine's dashboard is, as a link to one of its sessions opens. */
+  /** A session's log as it stands, every line. */
+  diary: (session: PlacedSession) => Promise<readonly AnyDiaryLine[]>
+  /** Where this computer's dashboard is, as a link to one of its sessions opens. */
   dashboard: () => Promise<string>
-  /** This machine's name, as a run's record names where it ran. */
+  /** This computer's name, as a session's record names where it ran. */
   host: string
   /** Why a session as `account` cannot start now, in words; nothing when it can. */
   notReady: (account: string) => Promise<string | undefined>
-  /** Start the session: resolves once its run took it, throws when it did not. */
+  /** Start the session: resolves once its session took it, throws when it did not. */
   start: (start: UnheardStart) => Promise<void>
-  /** Hand a message to a run while it works, to be read `now` or once the command its agent waits on ended: whether it has it. */
-  hand: (run: PlacedRun, message: Extract<InboxLine, { kind: 'message' }> & { id: string }, now: boolean) => Promise<boolean>
-  /** Resume an ended run where it is kept with `text`, for `by`: whether its run took it (a run still held by a process does not); throws when its process refused it. */
-  resume: (run: PlacedRun, text: string, by: string | undefined) => Promise<boolean>
-  /** Where a run keeps what it owes; and where what a run started for a thread, as an account, will owe waits. */
-  owed: (run: PlacedRun) => string
+  /** Hand a message to a session while it works, to be read `now` or once the command its agent waits on ended: whether it has it. */
+  hand: (session: PlacedSession, message: Extract<InboxLine, { kind: 'message' }> & { id: string }, now: boolean) => Promise<boolean>
+  /** Resume an ended session where it is kept with `text`, for `by`: whether its session took it (a session still held by a process does not); throws when its process refused it. */
+  resume: (session: PlacedSession, text: string, by: string | undefined) => Promise<boolean>
+  /** Where a session keeps what it owes; and where what a session started for a thread, as an account, will owe waits. */
+  owed: (session: PlacedSession) => string
   owedFor: (thread: string, account: string) => string
   /** Where the watcher keeps what it heard. */
   keptAt: string
@@ -223,23 +223,23 @@ export function unheardPrompt(heard: Pick<Heard, 'repo' | 'number' | 'url' | 'ki
 /** Where on the thread a word is, for a line comment: its file and line. */
 const onLine = (word: Word): string => (word.line !== undefined ? `${word.line.path}${word.line.line !== undefined ? ` line ${word.line.line}` : ''}` : '')
 
-/** A word as a run is told it: who, where, and what. */
+/** A word as a session is told it: who, where, and what. */
 const wordLine = (word: Word, heard: Heard): string => {
   const what = word.opened ? 'opened' : word.review ? 'reviewed' : word.line !== undefined ? `commented on ${onLine(word)} of` : 'commented on'
   return `- @${word.by} ${what} ${heard.repo}#${heard.number} (${word.url}):\n${word.body}`
 }
 
-/** A word on one line, as a run's owed list shows it. */
+/** A word on one line, as a session's owed list shows it. */
 const said = (word: Word, heard: Heard): string => `@${word.by} on ${heard.repo}#${heard.number}${word.line !== undefined ? `, ${onLine(word)}` : ''}: ${word.body.replace(/\s+/g, ' ').trim()}`
 
-/** The pull requests a run's record names as its own: the one it opened, the ones before it, its copies'. */
-const prsOf = (card: RunCard): string[] => {
+/** The pull requests a session's record names as its own: the one it opened, the ones before it, its copies'. */
+const prsOf = (card: SessionCard): string[] => {
   const urls = (value: unknown): string[] => (Array.isArray(value) ? value.flatMap(pr => (typeof pr?.url === 'string' ? [pr.url as string] : [])) : [])
   return [...(card.pr !== undefined ? [card.pr.url] : []), ...urls(card.caller?.['earlierPrs']), ...urls(card.caller?.['copyPrs'])].map(url => url.toLowerCase())
 }
 
-/** Whether a run was started for the thread at `url`, or its pull request is it. */
-const isFor = (card: RunCard, url: string): boolean => (typeof card.caller?.['for'] === 'string' && card.caller['for'].toLowerCase() === url.toLowerCase()) || prsOf(card).includes(url.toLowerCase())
+/** Whether a session was started for the thread at `url`, or its pull request is it. */
+const isFor = (card: SessionCard, url: string): boolean => (typeof card.caller?.['for'] === 'string' && card.caller['for'].toLowerCase() === url.toLowerCase()) || prsOf(card).includes(url.toLowerCase())
 
 const sameLogin = (a: unknown, b: unknown): boolean => typeof a === 'string' && typeof b === 'string' && a.toLowerCase() === b.toLowerCase()
 
@@ -346,7 +346,7 @@ async function writeKept(path: string, kept: Kept): Promise<void> {
 }
 
 /**
- * One look: for each agent account, the threads off this machine's projects that changed since its
+ * One look: for each agent account, the threads off this computer's projects that changed since its
  * look before, or have a word still to be settled, and what OpenAgent's people wrote there, heard ({@link hear}). An
  * account looked at for the first time hears nothing before this look. One account's failure (a
  * token GitHub refuses) leaves the others' look as it is; it is said in the log.
@@ -381,7 +381,7 @@ interface Look {
   log: (line: string) => void
 }
 
-/** The threads of `account`'s notifications since `since`, off this machine's projects, each with when it last changed. */
+/** The threads of `account`'s notifications since `since`, off this computer's projects, each with when it last changed. */
 async function threadsSince(gh: GhRunner, since: string, covered: ReadonlySet<string>): Promise<Map<string, Subject & { updatedAt?: string }>> {
   const threads = new Map<string, Subject & { updatedAt?: string }>()
   for (let page = 1; ; page++) {
@@ -433,12 +433,12 @@ async function lookAs(account: string, was: KeptAccount, { deps, now, people, co
   const listed = await threadsSince(gh, since, covered)
   const wanted = new Map<string, Subject & { updatedAt?: string }>([...listed].filter(([key, { updatedAt }]) => updatedAt === undefined || was.threads[key] !== updatedAt))
   for (const row of inbox.unsettled()) {
-    const subject = row.run === undefined ? subjectAt(row.on) : undefined
+    const subject = row.session === undefined ? subjectAt(row.on) : undefined
     if (subject !== undefined && !wanted.has(keyOf(subject))) wanted.set(keyOf(subject), listed.get(keyOf(subject)) ?? subject)
   }
   const threads = Object.fromEntries([...listed].flatMap(([key]) => (was.threads[key] !== undefined ? [[key, was.threads[key]]] : [])))
   const context = { ...was.context }
-  const cards = wanted.size > 0 ? await deps.runs() : []
+  const cards = wanted.size > 0 ? await deps.sessions() : []
   const unread: { on: string; why: string }[] = []
   for (const [key, subject] of wanted) {
     const read = await readAs(gh, account, subject, since).catch((err: unknown) => {
@@ -451,11 +451,11 @@ async function lookAs(account: string, was: KeptAccount, { deps, now, people, co
     if (unread.some(({ on }) => subjectAt(on)?.repo === subject.repo && subjectAt(on)?.number === subject.number)) continue
     if (subject.updatedAt !== undefined) threads[key] = subject.updatedAt
     const all = read !== undefined ? wordsOf(read, account, people, since) : []
-    for (const row of inbox.unsettled()) if (row.run === undefined && subjectAt(row.on) !== undefined && keyOf(subjectAt(row.on)!) === key && !all.some(word => word.id === row.key)) inbox.drop(row.key)
+    for (const row of inbox.unsettled()) if (row.session === undefined && subjectAt(row.on) !== undefined && keyOf(subjectAt(row.on)!) === key && !all.some(word => word.id === row.key)) inbox.drop(row.key)
     if (read === undefined) continue
     const { on } = read
     for (const word of all) inbox.add(word.id, { id: word.id, at: word.at, url: word.url, by: word.by, on: on.url }, now)
-    const words = all.filter(word => inbox.unsettled().some(row => row.key === word.id && row.run === undefined))
+    const words = all.filter(word => inbox.unsettled().some(row => row.key === word.id && row.session === undefined))
     if (words.length === 0) continue
     const heard = await sessionOf(read, account, cards, deps).then(
       found => hear(account, gh, on, words, context[on.url] ?? [], found, deps, log, eyes),
@@ -471,7 +471,7 @@ async function lookAs(account: string, was: KeptAccount, { deps, now, people, co
     for (const word of words) {
       if (nobodys.has(word)) inbox.leave(word.id, nobodys.get(word)!, log)
       else if (heard.left.includes(word)) inbox.hold(word.id, heard.why ?? 'No session has it')
-      else if (heard.run !== undefined) inbox.give([word.id], heard.run)
+      else if (heard.session !== undefined) inbox.give([word.id], heard.session)
       else inbox.leave(word.id, heard.none ?? 'it is written to a person', log)
     }
   }
@@ -488,7 +488,7 @@ interface HeardAs {
   left: Word[]
   kept: Word[]
   why?: string
-  run?: string
+  session?: string
   none?: string
   nobodys?: [Word, string][]
 }
@@ -528,13 +528,13 @@ async function hear(account: string, gh: GhRunner, on: Heard, words: Word[], bef
   if (session === undefined) {
     const started = await startFor(account, gh, on, its, { prompt: unheardPrompt(on, its[0]!.by, account, lost), attached: lines.join('\n') }, deps, log, eyes)
     if (started.left.length > 0) return { ...started, left: words, kept: before }
-    if (started.run !== undefined) await eyes.put(words.map(word => word.id))
+    if (started.session !== undefined) await eyes.put(words.map(word => word.id))
     return { ...started, kept: [] }
   }
   const text = [`On ${on.repo}#${on.number} (${on.url}):`, ...lines].join('\n')
   const whose = its.length > 0 ? its : words
   const by = whose.every(word => sameLogin(word.by, whose[0]!.by)) ? whose[0]!.by : undefined
-  const message = { kind: 'message' as const, text, id: `github-${randomUUID()}`, by: { openagent: 'scheduler' as const, row: REPLY, ...(by !== undefined ? { for: by } : {}) } }
+  const message = { kind: 'message' as const, text, id: `github-${randomUUID()}`, by: { openagent: 'scheduler' as const, automation: REPLY, ...(by !== undefined ? { for: by } : {}) } }
   const went = await (session.card.status === 'running' ? deps.hand(session, message, its.length > 0) : deps.resume(session, text, by)).catch((err: unknown) => {
     log(`[github-auto-reply] the words on ${on.url} did not reach session ${session.card.id} as @${account}: ${err instanceof Error ? err.message : String(err)}`)
     return false
@@ -543,19 +543,18 @@ async function hear(account: string, gh: GhRunner, on: Heard, words: Word[], bef
   // Only now, the session has them: the 👀 says so, on every word, those kept before have theirs. Each is owed, but those
   // written to a person. Whether to answer is the agent's (#2770).
   await eyes.put(words.map(word => word.id))
-  const run = session.card.id
-  if (its.length === 0) return { left: [], kept: [], run }
+  if (its.length === 0) return { left: [], kept: [], session: session.card.id }
   const handed = new Date().toISOString()
   await updateOwed(deps.owed(session), lines => owe(lines, its.map(word => ({ url: word.url, said: said(word, on), id: word.id, handed }))))
-  return { left: [], kept: [], run }
+  return { left: [], kept: [], session: session.card.id }
 }
 
 /**
  * A session started for `words` of `on` as `account`, whoever wrote the first one's, which owes them
- * from its start. Answers the words left with no session, for the next look, and why: none once its run took them, or
- * when another machine holding the account has.
+ * from its start. Answers the words left with no session, for the next look, and why: none once its session took them, or
+ * when another computer holding the account has.
  */
-async function startFor(account: string, gh: GhRunner, on: Heard, words: Word[], ask: Pick<UnheardStart, 'prompt' | 'attached'>, deps: UnheardDeps, log: (line: string) => void, eyes: Eyes): Promise<Pick<HeardAs, 'left' | 'why' | 'run' | 'none'>> {
+async function startFor(account: string, gh: GhRunner, on: Heard, words: Word[], ask: Pick<UnheardStart, 'prompt' | 'attached'>, deps: UnheardDeps, log: (line: string) => void, eyes: Eyes): Promise<Pick<HeardAs, 'left' | 'why' | 'session' | 'none'>> {
   const ids = words.map(word => word.id)
   const taken = await gh(eyesArgs(ids), homedir()).then(answered => takenElsewhere(JSON.parse(answered) as unknown), (): string[] => [])
   if (ids.some(id => taken.includes(`${id} ${account.toLowerCase()}`))) return { left: [], none: 'an agent of another computer took it' }
@@ -566,7 +565,7 @@ async function startFor(account: string, gh: GhRunner, on: Heard, words: Word[],
     refused(why)
     return { left: words, why: `No session could be started for it: ${why}` }
   }
-  // The 👀 first: another machine holding the account then leaves them.
+  // The 👀 first: another computer holding the account then leaves them.
   const put = await gh(seenArgs(ids), homedir()).then(() => true, () => false)
   const handed = new Date().toISOString()
   const owedFor = deps.owedFor(on.url, account)
@@ -576,9 +575,9 @@ async function startFor(account: string, gh: GhRunner, on: Heard, words: Word[],
     await deps.start({ for: on.url, account, by, ...ask })
     if (put) eyes.had(ids)
     else await eyes.put(ids)
-    return { left: [], run: `for ${on.url}` }
+    return { left: [], session: `for ${on.url}` }
   } catch (err) {
-    // Heard only once a run took them: their 👀 and what it would owe go, and the next look tries again.
+    // Heard only once a session took them: their 👀 and what it would owe go, and the next look tries again.
     const why = err instanceof Error ? err.message : String(err)
     refused(why)
     await gh(unseenArgs(ids), homedir()).catch(() => undefined)
@@ -587,36 +586,36 @@ async function startFor(account: string, gh: GhRunner, on: Heard, words: Word[],
   }
 }
 
-/** Whose a thread is: its session here, or `lost`, one the account opened, or wrote on and still open, whose session is neither here nor on another machine; else why no session is to hear it. */
+/** Whose a thread is: its session here, or `lost`, one the account opened, or wrote on and still open, whose session is neither here nor on another computer; else why no session is to hear it. */
 interface Found {
-  session?: PlacedRun
+  session?: PlacedSession
   lost?: Lost
   why?: string
 }
 
-/** The runs of this machine among `cards` that work as `account`. */
-async function ofAccount(account: string, cards: readonly PlacedRun[], deps: UnheardDeps): Promise<PlacedRun[]> {
+/** The sessions of this computer among `cards` that work as `account`. */
+async function ofAccount(account: string, cards: readonly PlacedSession[], deps: UnheardDeps): Promise<PlacedSession[]> {
   const runsAs = await deps.runsAs?.()
   // A session in a project's own folder is never woken nor handed to from GitHub (#2963), as `replies.ts` has it: the thread gets a session of its own.
   return cards.filter(({ card }) => card.caller?.['host'] === deps.host && sameLogin(card.caller?.['gitAccount'] ?? runsAs, account) && workedIn(card) !== 'folder')
 }
 
 /**
- * The thread's session as `account`, a run of this machine in any project or none: the newest one
+ * The thread's session as `account`, a session of this computer in any project or none: the newest one
  * started for the thread, or whose pull request it is, else the newest one the account's text or
  * comments there name as their writer (read only then), else the one that opened it by its log
  * ({@link openerOf}). With none, a thread the account opened is `lost`, and so is one it wrote on
- * that is still open (#3037), unless one of those links opens on another machine's dashboard: the
- * session is that machine's.
+ * that is still open (#3037), unless one of those links opens on another computer's dashboard: the
+ * session is that computer's.
  */
-async function sessionOf({ on, own, opened, over }: Read, account: string, cards: readonly PlacedRun[], deps: UnheardDeps): Promise<Found> {
+async function sessionOf({ on, own, opened, over }: Read, account: string, cards: readonly PlacedSession[], deps: UnheardDeps): Promise<Found> {
   const mine = await ofAccount(account, cards, deps)
-  const newest = (of: PlacedRun[]): PlacedRun | undefined => [...of].sort((a, b) => b.card.startedAt.localeCompare(a.card.startedAt))[0]
+  const newest = (of: PlacedSession[]): PlacedSession | undefined => [...of].sort((a, b) => b.card.startedAt.localeCompare(a.card.startedAt))[0]
   const its = newest(mine.filter(({ card }) => isFor(card, on.url)))
   if (its !== undefined) return { session: its }
   const texts = await own()
   const links = texts.flatMap(({ body }) => sessionsLinked(body))
-  const session = newest(mine.filter(({ card }) => links.some(link => link.run === card.id))) ?? (opened !== undefined ? await openerOf(opened.addresses, opened.at, mine, deps.diary) : undefined)
+  const session = newest(mine.filter(({ card }) => links.some(link => link.session === card.id))) ?? (opened !== undefined ? await openerOf(opened.addresses, opened.at, mine, deps.diary) : undefined)
   if (session !== undefined) return { session }
   if (opened === undefined && texts.length === 0) return { why: `@${account} wrote nothing there, and it does not call it` }
   if (!allHere(links, await deps.dashboard())) return { why: 'a session of another computer has the thread' }

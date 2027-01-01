@@ -47,7 +47,7 @@ describe('PersonMenu', () => {
     expect(screen.getByText('AL')).toBeTruthy()
   })
 
-  test('with no picture, the two letters the person’s runs are marked with: a one-word name is its first two', async () => {
+  test('with no picture, the two letters the person’s sessions are marked with: a one-word name is its first two', async () => {
     onPerson.mockResolvedValue({ name: 'Demo' })
     render(<PersonMenu />)
     await screen.findByRole('button', { name: 'Demo: your menu' })

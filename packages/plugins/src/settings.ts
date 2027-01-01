@@ -21,8 +21,8 @@ export interface Setting<T> {
   /** A saved value read back; none for one that is not valid, and the default applies then. */
   parse(value: unknown): T | undefined
   /**
-   * A pick each person makes for themselves (the coding agent of their next session): on a machine
-   * shared by a team, a teammate's is kept apart from the machine's, which stays its first owner's.
+   * A pick each person makes for themselves (the coding agent of their next session): on a computer
+   * shared by a team, a teammate's is kept apart from the computer's, which stays its first owner's.
    */
   readonly perPerson?: true
 }
@@ -83,20 +83,20 @@ export function settingsIn(store: Store): Settings {
 
 /**
  * The key a setting is saved under: its own, or for a pick kept per person, a teammate's on a
- * machine shared by a team, `<key>@<their GitHub username>`, beside the first owner's.
+ * computer shared by a team, `<key>@<their GitHub username>`, beside the first owner's.
  */
 function keyOf(setting: Setting<unknown>): string {
   return setting.perPerson ? personKey(setting.key, callerNow()) : setting.key
 }
 
-/** `key` as `caller` keeps it: a teammate's `<key>@<their GitHub username>`, the first owner's, a guest's and the machine's `key`. */
+/** `key` as `caller` keeps it: a teammate's `<key>@<their GitHub username>`, the first owner's, a guest's and the computer's `key`. */
 function personKey(key: string, caller: TeamCaller | undefined): string {
   return caller && !caller.first && !caller.guest ? `${key}@${caller.login.toLowerCase()}` : key
 }
 
 /**
  * `settings` as `caller` has them, whoever this process acts for: their own picks, the rest as
- * they are. What a process acting for nobody, a scheduler, reads for a run it starts for a teammate.
+ * they are. What a process acting for nobody, a scheduler, reads for a session it starts for a teammate.
  */
 export function settingsAs(settings: Settings, caller: TeamCaller): Settings {
   const as = <T>(setting: Setting<T>): Setting<T> => {
@@ -147,7 +147,7 @@ export function enabledSetting(module: string, scope: Exclude<SettingScope, 'pro
   return defineSetting({ key: `${module}.enabled`, scope, default: on, parse: value => (typeof value === 'boolean' ? value : undefined) })
 }
 
-/** A plugin's own row in one project: none, and the project follows every project's ({@link enabledSetting}). Saved as none, it is taken out of the project's settings. */
+/** A plugin's own row in one project: none, and the project follows every project's ({@link enabledSetting}). Saved as none, it is removed from the project's settings. */
 export function ownEnabledSetting(module: string): Setting<boolean | undefined> {
   return defineSetting({ key: `${module}.enabled`, scope: 'project', default: undefined, parse: value => (typeof value === 'boolean' ? value : undefined) })
 }

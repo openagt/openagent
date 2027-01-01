@@ -44,7 +44,7 @@ export interface AcpAgent {
   /** What starts its ACP server on stdio. */
   readonly args: readonly string[]
   /** What a person does when it has no login for the model, as the end of a sentence. */
-  readonly logIn: string
+  readonly signIn: string
   /** What this client says it takes of what the agent adds to ACP (`clientCapabilities._meta`). */
   readonly clientMeta?: Json
   /** The environment it runs in: `env`, with what gives it the folders of skills in `skillsFolder` and keeps out the parts of the person's setup that are off. */

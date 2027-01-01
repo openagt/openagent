@@ -1,5 +1,5 @@
-import { QUOTA_WEEK_MS, type DriverQuotaWindow, type UsageWindow } from '@openagt/agent-driver/browser'
-import { QUOTA_UNREAD, quotaBoundaryStatus, quotaHeadroom } from './quota-boundary.js'
+import { USAGE_WEEK_MS, type DriverAccountUsageWindow, type UsageWindow } from '@openagt/agent-driver/browser'
+import { USAGE_UNREAD, usageBoundaryStatus, usageHeadroom } from './usage-boundary.js'
 
 // One account against the line, by its windows as its agent reads them now.
 
@@ -7,10 +7,10 @@ import { QUOTA_UNREAD, quotaBoundaryStatus, quotaHeadroom } from './quota-bounda
 const LASTS: Record<string, number> = { five_hour: 5 * 60 * 60_000, thirty_day: 30 * 24 * 60 * 60_000 }
 
 /** An account's windows as the boundary reads them; one whose reset has passed is empty again, until its next. */
-export function accountWindows(windows: readonly UsageWindow[], now: number): DriverQuotaWindow[] {
+export function accountWindows(windows: readonly UsageWindow[], now: number): DriverAccountUsageWindow[] {
   return windows.map(({ window, percentUsed, resetsAt }) => {
     if (resetsAt === undefined) return { ...labelled(window), percentUsed }
-    const lasts = LASTS[window] ?? QUOTA_WEEK_MS
+    const lasts = LASTS[window] ?? USAGE_WEEK_MS
     let next = resetsAt
     while (next <= now) next += lasts
     return { ...labelled(window), percentUsed: next === resetsAt ? percentUsed : 0, resetsAt: next }
@@ -22,7 +22,7 @@ export function accountWindows(windows: readonly UsageWindow[], now: number): Dr
  * Codex's 30-day window is no week: the boundary paces a week's allowance over its seven days, and
  * a month measured against it would stand down three weeks in four. It is gated only when full.
  */
-function labelled(window: string): Pick<DriverQuotaWindow, 'label' | 'kind'> {
+function labelled(window: string): Pick<DriverAccountUsageWindow, 'label' | 'kind'> {
   if (window === 'five_hour') return { label: 'Current session', kind: 'session' }
   if (window === 'seven_day') return { label: 'Current week (all models)', kind: 'week' }
   if (window === 'thirty_day') return { label: 'Current month', kind: 'unknown' }
@@ -37,13 +37,13 @@ function labelled(window: string): Pick<DriverQuotaWindow, 'label' | 'kind'> {
  * week (a plan with only a month) has room until a window is full.
  */
 export function whyNotOn(windows: readonly UsageWindow[] | undefined, { now, model, offset }: { now: number; model?: string; offset: number }): string | undefined {
-  if (windows === undefined) return QUOTA_UNREAD
+  if (windows === undefined) return USAGE_UNREAD
   const current = accountWindows(windows, now)
   if (!current.some(w => w.kind === 'week')) {
     const full = current.find(w => w.kind !== 'week-model' && w.percentUsed >= 100)
     return full && `${full.label} is used up`
   }
-  const headroom = quotaHeadroom(quotaBoundaryStatus({ windows: current, now, ...(model !== undefined ? { model } : {}), limitOffset: offset }))
+  const headroom = usageHeadroom(usageBoundaryStatus({ windows: current, now, ...(model !== undefined ? { model } : {}), limitOffset: offset }))
   return headroom.start ? undefined : headroom.reason
 }
 
@@ -69,7 +69,7 @@ export function standingOn(windows: readonly UsageWindow[] | undefined, { now, o
   const full = week === undefined ? current.find(w => w.kind !== 'week-model' && w.percentUsed >= 100) : week.percentUsed >= 100 ? week : undefined
   if (full) return { state: 'used-up', ...(full.resetsAt !== undefined ? { resetsAt: full.resetsAt } : {}) }
   if (week === undefined) return { state: 'open' }
-  const status = quotaBoundaryStatus({ windows: current, now, limitOffset: offset })
+  const status = usageBoundaryStatus({ windows: current, now, limitOffset: offset })
   if (status === undefined) return { state: 'unread' }
   const { boundary, limit, reached } = status
   const stopsAt = 100 - limit.percent
@@ -77,5 +77,5 @@ export function standingOn(windows: readonly UsageWindow[] | undefined, { now, o
   // The line gets there once an even pace has spent as much as is used, less the line's offset; past the week's end, in the next one, with nothing used.
   const even = week.percentUsed - offset
   const [from, share] = even < 100 ? [boundary.startsAt, even] : [boundary.resetsAt, -offset]
-  return { state: 'waits', stopsAt, until: from + (share / 100) * QUOTA_WEEK_MS }
+  return { state: 'waits', stopsAt, until: from + (share / 100) * USAGE_WEEK_MS }
 }

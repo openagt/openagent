@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { UserRound } from 'lucide-react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import type { AgentDriverOptions, ProfileAgentOptions, RunOptions } from '../src/run-options.js'
+import type { AgentDriverOptions, ProfileAgentOptions, SessionOptions } from '../src/session-options.js'
 import { forgetRemembered, type ModuleCallResult } from '@openagt/ui/module'
 import { fakeHost, openMenu, renderWithHost } from '@openagt/ui/module/testing'
 import { SetupRows, type UiComposerControlProps, type UiComposerIn } from '@openagt/sessions/parts'
@@ -63,8 +63,8 @@ function hostFor(over: Record<string, unknown> = {}) {
 }
 
 /** The control in a box, holding the options it changes, as the shell does. */
-function Box({ box, start = {}, defaults = {}, seen, say = () => {}, codingAccount }: { box: UiComposerIn; start?: RunOptions; /** What the session's profile has, Default's in a profile's editor. */ defaults?: RunOptions | undefined; seen?: (options: RunOptions) => void; say?: UiComposerControlProps['say']; codingAccount?: string }) {
-  const [options, setOptions] = useState<RunOptions>(start)
+function Box({ box, start = {}, defaults = {}, seen, say = () => {}, codingAccount }: { box: UiComposerIn; start?: SessionOptions; /** What the session's profile has, Default's in a profile's editor. */ defaults?: SessionOptions | undefined; seen?: (options: SessionOptions) => void; say?: UiComposerControlProps['say']; codingAccount?: string }) {
+  const [options, setOptions] = useState<SessionOptions>(start)
   const control = (
     <AgentControl
       in={box}
@@ -86,10 +86,10 @@ function Box({ box, start = {}, defaults = {}, seen, say = () => {}, codingAccou
 }
 
 /** A profile's options of the coding agents, as the box hands them to its controls. */
-const profile = (slice: ProfileAgentOptions): RunOptions => ({ 'agent-driver': slice })
+const profile = (slice: ProfileAgentOptions): SessionOptions => ({ 'agent-driver': slice })
 
 /** A profile whose sessions start on one coding agent, at a model and an effort. */
-const on = ({ driver, model, effort, context }: { driver: string } & Pick<AgentDriverOptions, 'model' | 'effort' | 'context'>): RunOptions =>
+const on = ({ driver, model, effort, context }: { driver: string } & Pick<AgentDriverOptions, 'model' | 'effort' | 'context'>): SessionOptions =>
   profile({ driver, ...(context !== undefined ? { context } : {}), agents: { [driver]: { ...(model !== undefined ? { model } : {}), ...(effort !== undefined ? { effort } : {}) } } })
 
 /** The control while what its session's profile has is still being read. */
@@ -120,7 +120,7 @@ describe('the control under the message box', () => {
     await waitFor(() => expect([pickedIn('Model'), pickedIn('Effort')]).toEqual(['Opus 5.5', 'Low']))
     // Nobody picked the model: the agent's default, said as such, which a new version of the agent may change.
     expect(say).toHaveBeenLastCalledWith({ words: "Coding agent: Claude Code · Model: Opus 5.5 (Claude Code's default) · Effort: Low · Account: Ada, 78% left", short: entries('Opus 5.5 Low', 'Ada', 22) })
-    // The model's own levels, each real; a level picked goes with the run's options with the model in force, which is
+    // The model's own levels, each real; a level picked goes with the session's options with the model in force, which is
     // then picked: a new version of the agent with another default leaves it as it is.
     expect(within(segments('Effort')).getAllByRole('radio').map(radio => radio.textContent)).toEqual(['Low', 'High'])
     // A level's hover says what the agent says of it, and nothing for one it does not describe.
@@ -144,7 +144,7 @@ describe('the control under the message box', () => {
     expect(say).not.toHaveBeenCalledWith(expect.objectContaining({ words: expect.any(String) }))
   })
 
-  test('a model the agent does not list is said by its id, since the run is still given it, and no segment is lit; an agent that could not list its models says why in their place (#1143)', async () => {
+  test('a model the agent does not list is said by its id, since the session is still given it, and no segment is lit; an agent that could not list its models says why in their place (#1143)', async () => {
     const { host } = hostFor()
     const say = vi.fn()
     renderWithHost(<Box box="launcher" defaults={on({ driver: 'claude-code', model: 'fable' })} say={say} />, host)
@@ -221,7 +221,7 @@ describe('the control under the message box', () => {
     expect(seen).toHaveBeenLastCalledWith({ 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'high', context: 500_000 } })
     expect(await screen.findByText('From your next message on')).toBeTruthy()
     cleanup()
-    // A run from before sessions were capped holds the model's full window.
+    // A session from before sessions were capped holds the model's full window.
     renderWithHost(<Box box="session" start={{ 'agent-driver': { driver: 'claude-code', model: 'opus' } }} />, host)
     await waitFor(() => expect(pickedIn('Context')).toBe('Full window'))
   })
@@ -423,7 +423,7 @@ describe('the control under the message box', () => {
     expect(callComputer).toHaveBeenCalledWith('agents', { driver: 'codex', account: 'Pro' })
   })
 
-  test("the launcher's Account row asks again whether one said limited still is as it is picked: its agent says, and the row shows what it found (#3229); while a limit keeps the first out, the line and `Automatic` name the one with room the run takes (#2762)", async () => {
+  test("the launcher's Account row asks again whether one said limited still is as it is picked: its agent says, and the row shows what it found (#3229); while a limit keeps the first out, the line and `Automatic` name the one with room the session takes (#2762)", async () => {
     let limited = true
     const { host: base } = hostFor()
     const listed = () => ({ ...LISTED, claude: [{ ...LISTED.claude[0], ...(limited ? { limitedUntil: Date.now() + 2 * 60 * 60_000 } : {}) }, LISTED.claude[1]] })
@@ -449,7 +449,7 @@ describe('the control under the message box', () => {
     expect(say.mock.lastCall?.[0]?.words).toContain('Account: Ada, 78% left')
   })
 
-  test("the launcher's line names the account its run takes, with how full it is, one account too (#2776)", async () => {
+  test("the launcher's line names the account its session takes, with how full it is, one account too (#2776)", async () => {
     const { host } = hostFor()
     const say = vi.fn()
     renderWithHost(<Box box="launcher" say={say} />, host)
@@ -465,7 +465,7 @@ describe('the control under the message box', () => {
 
   test("the launcher's line comes in whole: the account with the model from the first word, not added seconds later while how full each account is still being read", async () => {
     const { host: base } = hostFor()
-    // How full each account is takes seconds to read, each account's quota asked: here it never answers.
+    // How full each account is takes seconds to read, each account's usage asked: here it never answers.
     const callComputer = vi.fn((name: string, input: object): Promise<ModuleCallResult> => (name === 'usage' ? new Promise(() => {}) : base.callComputer(name, input)))
     const say = vi.fn()
     renderWithHost(<Box box="launcher" say={say} />, { ...base, callComputer })
@@ -567,7 +567,7 @@ describe('the control under the message box', () => {
     const { host } = hostFor({ list: { ...LISTED, claude: [LISTED.claude[0], { ...LISTED.claude[1], limitedUntil: Date.now() + hour }, { name: 'Rom', own: false, limitedUntil: Date.now() + 5 * hour, refused: 'Your plan has ended' }] } })
     const seen = vi.fn()
     const say = vi.fn()
-    const start: RunOptions = { 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'high', account: 'This computer' } }
+    const start: SessionOptions = { 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'high', account: 'This computer' } }
     renderWithHost(<Box box="session" codingAccount="This computer" seen={seen} say={say} start={start} />, host)
     await waitFor(() => expect(pickedIn('Account')).toBe('Ada, 78% left'))
     expect(within(segments('Account')).getAllByRole('radio').map(radio => radio.textContent)).toEqual(['Ada, 78% left', 'Dani, limited', 'Rom, refused'])
@@ -654,7 +654,7 @@ describe('the control under the message box', () => {
     expect(seen).toHaveBeenLastCalledWith(profile({ driver: 'codex', agents, claude: [] }))
   })
 
-  test("this computer's own login, logged out, is offered to a profile only while it is picked, and says so", async () => {
+  test("this computer's own login, signed out, is offered to a profile only while it is picked, and says so", async () => {
     const { host } = hostFor({ list: { claude: [{ name: 'This computer', own: true, signedOut: true }, { name: 'Dani', own: false }], codex: [], notInstalled: [] } })
     renderWithHost(<Box box="profile" />, host)
     await openMenu(await screen.findByRole('button', { name: 'Claude Code accounts' }))

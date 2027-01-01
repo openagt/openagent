@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select.js'
 import { cn } from '../lib/utils.js'
 import { inPlace } from '../lib/in-place.js'
-import { DaemonDown } from '../lib/use-daemon-health.js'
+import { OpenAgentDownContext } from '../lib/use-openagent-health.js'
 import { Skeleton } from './ui/skeleton.js'
 import { SavedMark, useSaved, type SaveOutcome } from './ui/saved.js'
 import { Switch } from './ui/switch.js'
@@ -233,7 +233,7 @@ export function SettingsSelectRow({
   options: SettingsOption[]
   onChange: (next: string) => Promise<SaveOutcome>
 }) {
-  const down = useContext(DaemonDown)
+  const down = useContext(OpenAgentDownContext)
   const { saved, confirm } = useSaved()
   if (options.length === 0) return null
   // A saved value the list does not hold (an editor that is no longer found, a list not read yet) is still what is saved: it gets a line of its own, by its text.
@@ -287,7 +287,7 @@ export function ToggleRow({
   /** In a project's row: how every project has it. Where the project differs, the row says so, with Reset. */
   everywhere?: boolean
   onChange: (next: boolean) => Promise<SaveOutcome>
-  /** A capability the daemon or browser withholds, e.g. notifications the browser has blocked. */
+  /** A capability OpenAgent or the browser withholds, e.g. notifications the browser has blocked. */
   disabled?: boolean
   /** Greyed while what it needs is off, and still to be switched. */
   dimmed?: boolean

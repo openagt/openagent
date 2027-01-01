@@ -1,7 +1,7 @@
 import type { AgentCalls } from '@openagt/agent-driver'
 
 /**
- * How Codex's tool calls read in the chat (`RunAgent.calls`): its `action` events are labelled by
+ * How Codex's tool calls read in the chat (`CodingAgent.calls`): its `action` events are labelled by
  * the kind of the item (commandExecution, fileChange), and a change names every file it made,
  * joined by `, `. An image it viewed (`imageView`) is said by its file. An item of another kind is
  * said by its kind, as words.

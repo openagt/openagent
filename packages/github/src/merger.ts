@@ -4,7 +4,7 @@ import { homeUrlFor } from './home.js'
 import { cliAnswer, githubAccounts } from './host-accounts.js'
 import { accountsFor } from './team.js'
 
-// Which of OpenAgent's GitHub accounts on this machine merges a pull request of a repository: a
+// Which of OpenAgent's GitHub accounts on this computer merges a pull request of a repository: a
 // merge needs write access, and no ruleset that forbids it (`may-merge.ts`). An account that can
 // only read (an agent account working through its fork), or that a ruleset keeps out, is refused by
 // GitHub with a line no person should have to read. The bar asks before it offers Merge PR: it names
@@ -39,8 +39,8 @@ async function mayMerge(home: string, login: string, base: string | undefined, c
 }
 
 /**
- * Who merges a pull request into `base` (default: the default branch) of the repository at `cwd`: the account runs use (the caller's own, on a
- * machine shared by a team) where it may, else the first other one that may; none where no account
+ * Who merges a pull request into `base` (default: the default branch) of the repository at `cwd`: the account sessions use (the caller's own, on a
+ * computer shared by a team) where it may, else the first other one that may; none where no account
  * here may. Unknown (undefined) for a repository not on GitHub, with no account, or where GitHub did
  * not say of an account that it may and did not say of every one that it may not.
  */
@@ -48,7 +48,7 @@ export async function mergerOf(cwd: string, base: string | undefined, caller: Te
   const home = await homeUrlFor(cwd)
   if (home === undefined) return undefined
   const accounts = accountsFor(await githubAccounts(), caller).accounts.filter(account => account.ok)
-  const logins = [...accounts.filter(account => account.runs), ...accounts.filter(account => !account.runs)].map(account => account.login)
+  const logins = [...accounts.filter(account => account.forSessions), ...accounts.filter(account => !account.forSessions)].map(account => account.login)
   if (logins.length === 0) return undefined
   let repo = home.slice('https://github.com/'.length)
   let unknown = false

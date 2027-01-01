@@ -20,7 +20,7 @@ export type MergeLookup = { pending: true } | { pending: false; commit?: string;
 export type PushedAs = { ok: true; fork?: string } | { ok: false; error: string }
 
 /** The account a session works as at a git host: its login, and what the session's environment gets for it. */
-export interface RunAccount {
+export interface SessionAccount {
   ok: true
   login: string
   env: Record<string, string>
@@ -56,7 +56,7 @@ export interface AccountAccess {
    * project, whose folder is on no host and which may reach the module's all the same. None for a
    * repository the module does not answer for.
    */
-  runAs?(dir: string | undefined, login?: string): Promise<RunAccount | { ok: false; error: string } | undefined>
+  runAs?(dir: string | undefined, login?: string): Promise<SessionAccount | { ok: false; error: string } | undefined>
   /** The people behind these commit emails of the repository at `dir`, as its host knows them; none for a repository the module does not answer for. */
   people?(dir: string, emails: readonly string[]): Promise<HostPerson[] | undefined>
   /**
@@ -90,7 +90,7 @@ export interface GitAccounts {
    * no project), the first module that gives the account, else the first one's refusal; none when
    * no module answers.
    */
-  runAs(dir: string | undefined, login?: string): Promise<RunAccount | { ok: false; error: string } | undefined>
+  runAs(dir: string | undefined, login?: string): Promise<SessionAccount | { ok: false; error: string } | undefined>
   /** The people behind these commit emails of the repository at `dir`, as the first module answering for it says; nobody where none does. */
   people(dir: string, emails: readonly string[]): Promise<HostPerson[]>
   /** Push `branch` of the repository at `dir` as the first module answering for it does, its account's fork made ready where it pushes there; none where no module does. */

@@ -1,28 +1,28 @@
 import { readBranchStates, readHandoff, workAt, type Handoff, type HandoffCommit, type WorkAt } from '@openagt/git-branches'
 import { nodeGitRunner, type GitRunner } from '@openagt/git'
-import type { RunSummary } from '@openagt/sessions'
+import type { SessionSummary } from '@openagt/sessions'
 import { homeUrlFor } from './home.js'
-import { cachedPrStates, cachedPrsForBranch, forgetBranchPrs, forgetPr, linkedPrOf, pickAgentPr, prsForBranchOrThrow, projectGitHost, readNamed, requestAt, type GitHostFor, type LinkedPr } from './pulls.js'
+import { cachedPrStates, cachedPrsForBranch, forgetBranchPrs, forgetPr, linkedPrOf, pickSessionPr, prsForBranchOrThrow, projectGitHost, readNamed, requestAt, type GitHostFor, type LinkedPr } from './pulls.js'
 
-// The pull request of an ended run's work (#799), in the bar above its message box: which of its
-// branch's requests is the run's, and what the bar offers for it. The branch's own facts are
+// The pull request of an ended session's work (#799), in the bar above its message box: which of its
+// branch's requests is the session's, and what the bar offers for it. The branch's own facts are
 // git-branches' (`readHandoff`); the requests are GitHub's, read here. What this decides is about
-// the run: when an existing request is the answer and when a new one is, and what a new one says.
+// the session: when an existing request is the answer and when a new one is, and what a new one says.
 //
 // Once a request exists it is not offered again: the bar names it, and what waits on the person
 // lists it. What is offered is what it still needs: the push of commits it does not have, and its
 // merge. Work committed after it merged or closed is offered the next one.
 
-/** What the bar offers for a run's pull request now; nothing of it when nothing is to be done with one. */
+/** What the bar offers for a session's pull request now; nothing of it when nothing is to be done with one. */
 export interface PrHandoff {
-  /** The run's request, when it has one this read could tell. */
+  /** The session's request, when it has one this read could tell. */
   pr?: LinkedPr
   /** A request can be opened for the branch: it has work no request has, on GitHub, all of it committed. */
   open?: {
     /** The branch is on origin as it is here: opening it pushes nothing. */
     pushed: boolean
     branch: string
-    /** What a request into the default branch would carry beyond the run's own work: a run started from another branch rides on that branch's work. */
+    /** What a request into the default branch would carry beyond the session's own work: a session started from another branch rides on that branch's work. */
     carries?: Carries
   }
   /** The request is open, and the branch has commits it does not: they are pushed first. */
@@ -44,7 +44,7 @@ export interface PrHandoff {
   fix?: { conflictsWith?: string; failed: number }
 }
 
-/** What a pull request against the default branch would carry, beyond the run's own work. */
+/** What a pull request against the default branch would carry, beyond the session's own work. */
 export interface Carries {
   base: string
   commits: number
@@ -53,7 +53,7 @@ export interface Carries {
   deletions: number
 }
 
-/** What is read for a run's request: where its work is, what its branch holds, its request, and whether the branch kept going past a merged or closed one. */
+/** What is read for a session's request: where its work is, what its branch holds, its request, and whether the branch kept going past a merged or closed one. */
 export interface PrRead {
   at: WorkAt
   handoff: Handoff
@@ -77,29 +77,29 @@ export interface PrDeps {
 }
 
 /**
- * The run's request and what its branch holds, in the project at `root` or in its copy `repo`.
- * The run's own request first: the one its record names (read live for its state, among its
+ * The session's request and what its branch holds, in the project at `root` or in its copy `repo`.
+ * The session's own request first: the one its record names (read live for its state, among its
  * branch's requests, else among the project's: {@link requestElsewhere}), else the first
- * of its branch's requests a run that started when it did opened ({@link pickAgentPr}); whether
+ * of its branch's requests a session that started when it did opened ({@link pickSessionPr}); whether
  * the branch kept going is asked of the latest, the one that last saw it. A branch with none of
  * its own name may carry a request under the name it pushes to ({@link requestCarrying}). None for
- * a run with neither a branch nor a landed commit.
+ * a session with neither a branch nor a landed commit.
  */
-export async function readRunPr(root: string, agentId: string, run: RunSummary | undefined, repo: string | undefined, deps: PrDeps = {}): Promise<PrRead | undefined> {
-  const at = await workAt(root, agentId, run, repo)
+export async function readSessionPr(root: string, sessionId: string, session: SessionSummary | undefined, repo: string | undefined, deps: PrDeps = {}): Promise<PrRead | undefined> {
+  const at = await workAt(root, sessionId, session, repo)
   if (!at) return undefined
   const handoff = await (deps.branch ?? readHandoff)(at).catch(() => undefined)
   if (!handoff) return undefined
   const onGithub = await (deps.onGithub ?? (async cwd => (await homeUrlFor(cwd).catch(() => undefined)) !== undefined))(at.cwd)
   const branch = at.branch
-  const asked = onGithub && branch !== undefined ? await requestsOf(at.cwd, branch, run?.endedAt, deps) : []
+  const asked = onGithub && branch !== undefined ? await requestsOf(at.cwd, branch, session?.endedAt, deps) : []
   const listed = asked ?? []
   // A copy's request is on no record: the one its branch has is the copy's.
-  const recorded = repo === undefined ? run?.pr : undefined
+  const recorded = repo === undefined ? session?.pr : undefined
   const live = recorded ? (listed.find(pr => pr.number === recorded.number) ?? (onGithub ? await requestElsewhere(at.cwd, recorded.url, deps.gitHost ?? projectGitHost) : undefined)) : undefined
-  const carried = !recorded && asked?.length === 0 && branch !== undefined ? await requestCarrying(at.cwd, branch, handoff.commits, run?.endedAt, deps) : undefined
-  const pr = recorded ? (live ?? { ...recorded, state: 'UNKNOWN', title: '' }) : (pickAgentPr(listed, run?.startedAt) ?? carried)
-  const latest = pickAgentPr(listed, run?.startedAt, 'latest') ?? pr
+  const carried = !recorded && asked?.length === 0 && branch !== undefined ? await requestCarrying(at.cwd, branch, handoff.commits, session?.endedAt, deps) : undefined
+  const pr = recorded ? (live ?? { ...recorded, state: 'UNKNOWN', title: '' }) : (pickSessionPr(listed, session?.startedAt) ?? carried)
+  const latest = pickSessionPr(listed, session?.startedAt, 'latest') ?? pr
   const movedPast = await commitsPast(at.cwd, latest, handoff.commits, deps.git)
   return { at, handoff, ...(pr ? { pr } : {}), movedPast, onGithub, ...(asked === undefined ? { unread: true as const } : {}) }
 }
@@ -111,8 +111,8 @@ async function readUnread(cwd: string, url: string, gitHost: GitHostFor): Promis
 }
 
 /**
- * A request the run's record names that is not one of its branch's, as the project's latest read of its requests says
- * it: the one the run was called on, a contributor's from their fork, which it pushed to (#2982). None for one not read.
+ * A request the session's record names that is not one of its branch's, as the project's latest read of its requests says
+ * it: the one the session was called on, a contributor's from their fork, which it pushed to (#2982). None for one not read.
  */
 async function requestElsewhere(cwd: string, url: string, gitHost: GitHostFor): Promise<LinkedPr | undefined> {
   await readUnread(cwd, url, gitHost)
@@ -120,7 +120,7 @@ async function requestElsewhere(cwd: string, url: string, gitHost: GitHostFor): 
   return known ? linkedPrOf(known) : undefined
 }
 
-/** One of a run's earlier requests, as {@link readEarlierPr} reads it: the request, where it is (the project, or the copy it is of), and the branch it is from where it is known. */
+/** One of a session's earlier requests, as {@link readEarlierPr} reads it: the request, where it is (the project, or the copy it is of), and the branch it is from where it is known. */
 export interface EarlierPrRead {
   pr: LinkedPr
   cwd: string
@@ -128,15 +128,15 @@ export interface EarlierPrRead {
 }
 
 /**
- * One of the requests of the project the run opened before its last (its record's `earlierPrs`), by
+ * One of the requests of the project the session opened before its last (its record's `earlierPrs`), by
  * its number, or one of a copy's other than the one of the branch the copy is on (`copy`: its
  * name, and where it is, among the record's `copyPrs`: a copy may have several, #2577), as GitHub
- * says it now: read with its branch's requests, so a request this machine just merged or closed is
+ * says it now: read with its branch's requests, so a request this computer just merged or closed is
  * said so while GitHub's lists lag (`holdRequest`). None for a number that is not one of them; its
  * state unknown where GitHub has not listed it.
  */
-export async function readEarlierPr(root: string, run: RunSummary | undefined, number: number, gitHost: GitHostFor = projectGitHost, copy?: { repo: string; cwd: string }): Promise<EarlierPrRead | undefined> {
-  const named = copy !== undefined ? run?.copyPrs?.find(pr => pr.repo === copy.repo && pr.number === number) : run?.earlierPrs?.find(pr => pr.number === number && pr.url !== run.pr?.url)
+export async function readEarlierPr(root: string, session: SessionSummary | undefined, number: number, gitHost: GitHostFor = projectGitHost, copy?: { repo: string; cwd: string }): Promise<EarlierPrRead | undefined> {
+  const named = copy !== undefined ? session?.copyPrs?.find(pr => pr.repo === copy.repo && pr.number === number) : session?.earlierPrs?.find(pr => pr.number === number && pr.url !== session.pr?.url)
   if (!named) return undefined
   const cwd = copy?.cwd ?? root
   // Its read names its branch: what the request is read again by.
@@ -148,7 +148,7 @@ export async function readEarlierPr(root: string, run: RunSummary | undefined, n
   return { pr, cwd, ...(branch !== undefined ? { branch } : {}) }
 }
 
-/** What the bar offers for one of a run's earlier requests: its merge while it is open, nothing to push or open, since the branch's work is its last request's. */
+/** What the bar offers for one of a session's earlier requests: its merge while it is open, nothing to push or open, since the branch's work is its last request's. */
 export function earlierPrHandoff(read: EarlierPrRead | undefined): PrHandoff {
   if (!read) return {}
   const { pr } = read
@@ -158,7 +158,7 @@ export function earlierPrHandoff(read: EarlierPrRead | undefined): PrHandoff {
 
 /**
  * The request a branch carries on under another name: a pull request checked out with `gh pr
- * checkout` is a branch of a name of its own (`pr-3832`) that pushes to the contributor's branch
+ * copy` is a branch of a name of its own (`pr-3832`) that pushes to the contributor's branch
  * (`codex/literal-hash-fragment-links`) at their fork, by its address, and GitHub knows the
  * request by that one. Whoever opened it, and whenever: it is the branch's when its head is one of
  * the branch's commits. None for a branch that goes to origin, whose name is its name on GitHub.
@@ -174,8 +174,8 @@ async function requestCarrying(cwd: string, branch: string, commits: HandoffComm
 
 /**
  * The branch's requests, through the cache (`cache.ts`): an answer still out is waited for, since
- * acting on "not known yet" is how a second request gets opened, and one read before the run ended
- * is read again, since it cannot know of a request the run opened on its way out. None when GitHub
+ * acting on "not known yet" is how a second request gets opened, and one read before the session ended
+ * is read again, since it cannot know of a request the session opened on its way out. None when GitHub
  * did not answer: "could not tell" is never "no requests".
  */
 async function requestsOf(cwd: string, branch: string, endedAt: string | undefined, deps: PrDeps): Promise<LinkedPr[] | undefined> {
@@ -207,8 +207,8 @@ async function commitsPast(cwd: string, pr: LinkedPr | undefined, commits: Hando
 }
 
 /**
- * What the bar offers for the run's request, from what was read. Work left uncommitted comes
- * first, git-branches' Commit: a push or a request would be refused while the checkout is unclean.
+ * What the bar offers for the session's request, from what was read. Work left uncommitted comes
+ * first, git-branches' Commit: a push or a request would be refused while the copy is unclean.
  * A branch with no diff, gone, already merged, with no remote, or not on GitHub has no request to
  * open; what is said of each is git-branches'. Nor has one whose requests GitHub did not list.
  */
@@ -232,8 +232,8 @@ export async function prHandoffOf(read: PrRead | undefined, carriesOf: (read: Pr
 }
 
 /**
- * What a request for the branch would carry beyond the run's own work: the branch measured against
- * the default branch, for a run started from another one (its work is measured from the commit it
+ * What a request for the branch would carry beyond the session's own work: the branch measured against
+ * the default branch, for a session started from another one (its work is measured from the commit it
  * began at). Nothing when both measures agree, or the branch cannot be measured.
  */
 async function carriedToDefault({ at, handoff }: PrRead): Promise<Carries | undefined> {
@@ -256,16 +256,16 @@ export function forgetRequests(cwd: string, branch: string | undefined): void {
 const TITLE_MAX = 72
 
 /**
- * The title and body of a request a person opens for a run, saying what the request does rather
- * than what the run was asked: a scheduled run is asked `/work-queue`, which a reviewer cannot read
- * anything from. Its title is the session's name, as the lists of runs show it, else the name its
- * branch was given (never the run's id, which an unnamed branch carries), else its one commit's
+ * The title and body of a request a person opens for a session, saying what the request does rather
+ * than what the session was asked: a scheduled session is asked `/work-queue`, which a reviewer cannot read
+ * anything from. Its title is the session's name, as the lists of sessions show it, else the name its
+ * branch was given (never the session's id, which an unnamed branch carries), else its one commit's
  * subject or its branch, cut short. Its body says what changed, one commit or several: their
  * subjects, oldest first, what one commit's message says past its subject (the `Closes …` lines the
  * agent wrote), and how many files changed by how much. A message git cannot read says nothing more.
  */
-export async function requestText(cwd: string, agentId: string, handoff: Handoff, session: { title?: string | undefined } = {}, git: GitRunner = nodeGitRunner()): Promise<{ title: string; body: string }> {
-  const footer = `Opened from OpenAgent session \`${agentId}\`.`
+export async function requestText(cwd: string, sessionId: string, handoff: Handoff, session: { title?: string | undefined } = {}, git: GitRunner = nodeGitRunner()): Promise<{ title: string; body: string }> {
+  const footer = `Opened from OpenAgent session \`${sessionId}\`.`
   const commits = [...handoff.commits].reverse()
   const only = commits.length === 1 ? commits[0]! : undefined
   // Past the subject, less the co-author lines: the request names its author itself.
@@ -276,7 +276,7 @@ export async function requestText(cwd: string, agentId: string, handoff: Handoff
     .filter(line => !/^co-authored-by:/i.test(line))
     .join('\n')
     .trim()
-  const named = handoff.name !== undefined && handoff.name !== agentId ? handoff.name : undefined
+  const named = handoff.name !== undefined && handoff.name !== sessionId ? handoff.name : undefined
   const title = shortTitle(session.title?.trim() || named || only?.subject || handoff.branch)
   const files = handoff.files.length
   const changed = files > 0 ? `${files} file${files === 1 ? '' : 's'} changed, +${handoff.insertions} −${handoff.deletions}.` : undefined

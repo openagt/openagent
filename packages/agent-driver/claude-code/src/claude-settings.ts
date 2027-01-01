@@ -4,7 +4,7 @@ import type { AgentSaved } from '@openagt/agent-driver'
 
 /**
  * What Claude Code's settings name: the model (`model`), and the effort, a model's own
- * (`modelSettings`) before the one for every model (`effortLevel`). Read off the checkout's local
+ * (`modelSettings`) before the one for every model (`effortLevel`). Read off the copy's local
  * settings, its project settings, then the person's own (`user`), which `skills` off leaves out
  * (`--setting-sources project,local`): the first file that says one is the one.
  */

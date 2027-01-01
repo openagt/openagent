@@ -40,7 +40,7 @@ test('a folder on this disk is no address', () => {
   }
 })
 
-test('a remote\'s spelling keeps the letters it was written with: what another machine is given to clone from', () => {
+test('a remote\'s spelling keeps the letters it was written with: what another computer is given to clone from', () => {
   assert.equal(spellingOfRemote('git@github.com:Acme/Shop.git'), 'github.com/Acme/Shop')
   assert.equal(spellingOfRemote('https://GitHub.com/Acme/Shop/'), 'GitHub.com/Acme/Shop')
   assert.equal(addressOfRemote('https://GitHub.com/Acme/Shop/'), 'github.com/acme/shop')
@@ -56,7 +56,7 @@ test('the host of a remote: scp-like, ssh and https addresses; none for a folder
   assert.equal(remoteHostOf('file:///Users/me/a.git'), undefined)
 })
 
-test("a repository's address as a person types it gives what git is given, the one address every machine knows it by, and its name; a search word gives none", () => {
+test("a repository's address as a person types it gives what git is given, the one address every computer knows it by, and its name; a search word gives none", () => {
   assert.deepEqual(typedRepository('github.com/ada/shop'), { url: 'https://github.com/ada/shop', address: 'github.com/ada/shop', name: 'shop' })
   for (const www of ['https://www.github.com/ada/shop', 'www.github.com/ada/shop/pull/3', 'git clone https://WWW.GitHub.com/ada/shop'])
     assert.equal(typedRepository(www)?.address, 'github.com/ada/shop', www)

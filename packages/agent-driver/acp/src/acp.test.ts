@@ -10,7 +10,7 @@ import type { Json } from './rpc.js'
 
 // The driver of an ACP agent, its process a scripted one.
 
-const AGENT: AcpAgent = { id: 'opencode', label: 'The agent', bin: 'agent', args: ['acp'], logIn: 'log in.', clientMeta: { more: true } }
+const AGENT: AcpAgent = { id: 'opencode', label: 'The agent', bin: 'agent', args: ['acp'], signIn: 'log in.', clientMeta: { more: true } }
 
 /** The levels of effort of each model of the scripted agent. */
 const MODELS: Record<string, string[]> = { 'a/big': ['default', 'low', 'high'], 'b/small': [] }
@@ -90,14 +90,14 @@ async function prompted(prompt: DriverPromptOptions = {}, start: Partial<DriverS
 }
 
 test('a prompt opens a conversation in the workspace, and its answer ends the turn', async () => {
-  const { runs, events, turn, asked } = await prompted({}, { env: { GH_TOKEN: 'the-run' } }, {}, { env: { GH_TOKEN: 'the-person', KEEP: 'yes' } })
+  const { runs, events, turn, asked } = await prompted({}, { env: { GH_TOKEN: 'the-session' } }, {}, { env: { GH_TOKEN: 'the-person', KEEP: 'yes' } })
   assert.deepEqual(runs[0]!.args, ['acp'])
-  assert.deepEqual([runs[0]!.env['GH_TOKEN'], runs[0]!.env['KEEP']], ['the-run', 'yes'])
+  assert.deepEqual([runs[0]!.env['GH_TOKEN'], runs[0]!.env['KEEP']], ['the-session', 'yes'])
   assert.deepEqual(asked('initialize')[0]!['clientCapabilities'], { _meta: { more: true } })
   assert.deepEqual(asked('session/new'), [{ cwd: '/ws', mcpServers: [] }])
   assert.deepEqual(asked('session/prompt'), [{ sessionId: 's1', prompt: [{ type: 'text', text: 'go' }] }])
-  assert.deepEqual([turn.text, turn.sessionId], ['Done', 's1'])
-  assert.deepEqual(events.slice(0, 3), [{ type: 'start', prompt: 'go' }, { type: 'session', sessionId: 's1' }, { type: 'model', model: 'a/big' }])
+  assert.deepEqual([turn.text, turn.codingAgentSessionId], ['Done', 's1'])
+  assert.deepEqual(events.slice(0, 3), [{ type: 'start', prompt: 'go' }, { type: 'coding-agent-session', codingAgentSessionId: 's1' }, { type: 'model', model: 'a/big' }])
 })
 
 test("the model is set, then the effort, a level of that model's; what the conversation is on already is not set again", async () => {
@@ -124,9 +124,9 @@ test('the framing goes before the first prompt, for the agent alone; a continued
 })
 
 test('a session started to resume a conversation goes on with it; one the agent does not have is gone, not failed', async () => {
-  const resumed = await prompted({ resume: true }, { resumeSessionId: 'old' })
-  assert.deepEqual([resumed.asked('session/resume')[0]!['sessionId'], resumed.turn.sessionId], ['old', 'old'])
-  await assert.rejects(prompted({ resume: true }, { resumeSessionId: 'old' }, { refuse: { method: 'session/resume', message: 'Session not found: old' } }), ConversationGoneError)
+  const resumed = await prompted({ resume: true }, { resumeCodingAgentSessionId: 'old' })
+  assert.deepEqual([resumed.asked('session/resume')[0]!['sessionId'], resumed.turn.codingAgentSessionId], ['old', 'old'])
+  await assert.rejects(prompted({ resume: true }, { resumeCodingAgentSessionId: 'old' }, { refuse: { method: 'session/resume', message: 'Session not found: old' } }), ConversationGoneError)
 })
 
 test('a turn that failed leaves its conversation to go on with', async () => {

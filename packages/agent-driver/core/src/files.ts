@@ -9,9 +9,9 @@ import { FILE_MAX_BYTES, FILE_MAX_SIZE, FILES_PER_MESSAGE } from './file-bounds.
 
 // The files a person's messages go with, of any kind (a PDF, a Zip), kept on this computer only, as
 // the images are (`images.ts`): one folder of the user's, `$XDG_CONFIG_HOME/openagent-files` or
-// `~/.openagent-files`, readable by that user only. Not in a run's checkout, which its work is
+// `~/.openagent-files`, readable by that user only. Not in a session's copy, which its work is
 // pushed from. A file is kept under its content's hash, a folder, and its own name in it:
-// `<sha256>/<name>`, which is the name a message, a run's record and every hop between name it by.
+// `<sha256>/<name>`, which is the name a message, a session's record and every hop between name it by.
 // The agent is told each one's path after the prompt, and reads it, copies it or unpacks it there.
 
 const NAME = /^[0-9a-f]{64}\/[^/\\\u0000-\u001f\u007f]{1,200}$/

@@ -1,11 +1,11 @@
 import { describe, expect, test } from 'vitest'
 import { restartedPrompt } from '../../../src/browser.js'
-import type { RunEvent } from '../../../src/log/run-event.js'
+import type { SessionEvent } from '../../../src/log/session-event.js'
 import { sentMessages } from './sent-messages.js'
 
-const start = (prompt: string): RunEvent => ({ kind: 'driver', event: { type: 'start', prompt } })
-const steered = (text: string): RunEvent => ({ kind: 'driver', event: { type: 'steered', text } })
-const said = (text: string): RunEvent => ({ kind: 'driver', event: { type: 'text', text } })
+const start = (prompt: string): SessionEvent => ({ kind: 'driver', event: { type: 'start', prompt } })
+const steered = (text: string): SessionEvent => ({ kind: 'driver', event: { type: 'steered', text } })
+const said = (text: string): SessionEvent => ({ kind: 'driver', event: { type: 'text', text } })
 
 describe('the messages a session was sent (#2503)', () => {
   test("are its prompts and the messages read between two steps, oldest first, each as sent: never the agent's words, nor the same one twice in a row", () => {

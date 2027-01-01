@@ -48,28 +48,28 @@ import { statusTone, writingBoard } from './lib/words.js'
 /** How often the session's designs are read again: often, so each board shows as it is written. */
 const READ_EVERY_MS = 2_000
 
-export function DesignsPane({ projectId, agentId, activity }: UiPaneProps) {
+export function DesignsPane({ projectId, sessionId, activity }: UiPaneProps) {
   const host = useModuleHost()
-  if (agentId === undefined)
+  if (sessionId === undefined)
     return (
       <PaneNote action={<ButtonLink variant="outline" size="sm" href={host.pageHref('designs', [], projectId)} onGo={() => host.openPage('designs', [], projectId)}>Open Designs</ButtonLink>}>
         A session’s designs show here as its agent writes them.
       </PaneNote>
     )
-  return <SessionDesigns projectId={projectId} agentId={agentId} activity={activity} />
+  return <SessionDesigns projectId={projectId} sessionId={sessionId} activity={activity} />
 }
 
-function SessionDesigns({ projectId, agentId, activity }: { projectId: string; agentId: string; activity: number | undefined }) {
+function SessionDesigns({ projectId, sessionId, activity }: { projectId: string; sessionId: string; activity: number | undefined }) {
   const host = useModuleHost()
-  const working = useWorking(host, projectId, agentId)
+  const working = useWorking(host, projectId, sessionId)
   const { value: designs, state, reload } = usePolled<DesignRead[]>(
-    () => designsClient(host).session(projectId, { agentId }),
+    () => designsClient(host).session(projectId, { sessionId }),
     [],
     working ? READ_EVERY_MS : 15_000,
-    [projectId, agentId, activity],
-    { remember: `designs:pane:${projectId}:${agentId}` },
+    [projectId, sessionId, activity],
+    { remember: `designs:pane:${projectId}:${sessionId}` },
   )
-  const picked = useShownDesign(projectId, agentId)
+  const picked = useShownDesign(projectId, sessionId)
   const shown = designs.find(design => design.folder === picked) ?? designs[0]
 
   if (state === 'unknown') return <Waiting shape={<RowShapes rows={2} />} />
@@ -79,7 +79,7 @@ function SessionDesigns({ projectId, agentId, activity }: { projectId: string; a
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <PaneTitle>
-        <DesignPicker designs={designs} shown={shown} onPick={folder => showDesign(projectId, agentId, folder)} />
+        <DesignPicker designs={designs} shown={shown} onPick={folder => showDesign(projectId, sessionId, folder)} />
       </PaneTitle>
       <PaneActions>
         <a

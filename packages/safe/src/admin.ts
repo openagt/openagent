@@ -8,7 +8,7 @@ import { succeeds } from '@openagt/install'
 /** The password was not taken: the person types it again. */
 export class WrongPassword extends Error {
   constructor() {
-    super('The password was not accepted. Use the one you log in to this computer with.')
+    super('The password was not accepted. Use the one you sign in to this computer with.')
   }
 }
 

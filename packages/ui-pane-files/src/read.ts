@@ -1,9 +1,9 @@
 import { lstat, readlink, realpath } from 'node:fs/promises'
 import { basename, dirname, join, resolve, sep } from 'node:path'
-import { cutToPreview, readConfinedFile, safeRepoPath } from '@openagt/ui/checkout-file'
+import { cutToPreview, readConfinedFile, safeRepoPath } from '@openagt/ui/repo-file'
 import { imageDataUrl } from '@openagt/ui/image-file'
 
-// One file of a checkout, as the Files pane shows it (#828).
+// One file of a copy, as the Files pane shows it (#828).
 
 /** One file's contents for the Files pane (#828). */
 export interface FileContent {
@@ -17,7 +17,7 @@ export interface FileContent {
   binary: boolean
   /** An image file, as a `data:` address the pane draws it from; an SVG has its text as well. Absent for one too large to send. */
   image?: string
-  /** It is a link that leads to no file of the checkout's (a folder, a file elsewhere, nothing): where it points, as git keeps it. */
+  /** It is a link that leads to no file of the copy's (a folder, a file elsewhere, nothing): where it points, as git keeps it. */
   link?: string
   /** It is a folder git has as one path: a submodule, or a repository of its own. */
   repository?: boolean
@@ -38,8 +38,8 @@ export function fileContent(path: string, raw: Buffer): FileContent {
 }
 
 /**
- * One file's contents (#828). Null when the path is unsafe, outside the checkout, or unreadable.
- * Read from the resolved checkout, so a session's pane shows its worktree's copy rather than the
+ * One file's contents (#828). Null when the path is unsafe, outside the copy, or unreadable.
+ * Read from the resolved copy, so a session's pane shows its own version rather than the
  * project root's (#815).
  */
 export async function readFileContent(cwd: string, path: string): Promise<FileContent | null> {
@@ -51,7 +51,7 @@ export async function readFileContent(cwd: string, path: string): Promise<FileCo
   return folder ? { path, text: '', truncated: false, binary: false, repository: true } : null
 }
 
-/** Where the link at `path` in the checkout points, as it is written; none when there is no link there. What it leads to is never read. */
+/** Where the link at `path` in the copy points, as it is written; none when there is no link there. What it leads to is never read. */
 async function linkAt(cwd: string, path: string): Promise<string | undefined> {
   if (!safeRepoPath(path)) return undefined
   try {

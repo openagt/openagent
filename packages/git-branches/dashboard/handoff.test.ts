@@ -4,7 +4,7 @@ import { fakeHost } from '@openagt/ui/module/testing'
 import type { Handoff } from '../src/handoff.js'
 import { handoffActions, nextSteps } from './handoff.js'
 
-// The next steps of an ended run's work (`chat.handoff`): what each is offered as, for what the
+// The next steps of an ended session's work (`chat.handoff`): what each is offered as, for what the
 // branch holds, and what a press asks of the module's server part.
 
 /** A branch that holds one commit, on a repo with a remote, not pushed yet. */
@@ -63,7 +63,7 @@ describe('nextSteps', () => {
     expect(nextSteps({ ...worked, pendingFiles: ['a.ts'] }).discard?.confirm?.description).toBe('a.ts is reset to the last commit, and new files are deleted. This cannot be undone.')
   })
 
-  test('what is left to say with nothing to press: landed, merged, a branch gone, commits that cancel out; a run that changed nothing says nothing', () => {
+  test('what is left to say with nothing to press: landed, merged, a branch gone, commits that cancel out; a session that changed nothing says nothing', () => {
     expect(nextSteps({ ...worked, landed: true })).toEqual({ merge: { noteOnly: true, note: 'Merged into the main branch.' } })
     expect(nextSteps({ ...worked, merged: true })).toEqual({ merge: { noteOnly: true, note: 'Merged into main.' } })
     expect(nextSteps({ ...worked, merged: true, base: 'b'.repeat(40) }).merge?.note).toBe('Merged into the main branch.')
@@ -99,41 +99,41 @@ describe('the presses', () => {
     return { host: fakeHost('@openagt/git-branches', { call }), asked }
   }
 
-  test('each press asks the server part its step, of the run or of the copy it is on', async () => {
+  test('each press asks the server part its step, of the session or of the copy it is on', async () => {
     const { host, asked } = pressing()
-    const run = { projectId: 'p1', agentId: 'r1' }
-    const copy = { ...run, repo: 'app' }
-    await action('commit').run!(host, run)
-    await action('merge').run!(host, run)
+    const session = { projectId: 'p1', sessionId: 'r1' }
+    const copy = { ...session, repo: 'app' }
+    await action('commit').run!(host, session)
+    await action('merge').run!(host, session)
     await action('merge').run!(host, copy)
     await action('only-add').run!(host, copy)
     await action('push').run!(host, copy)
-    await action('discard').run!(host, run)
-    await action('set-aside').run!(host, run)
+    await action('discard').run!(host, session)
+    await action('set-aside').run!(host, session)
     await action('set-aside').run!(host, copy)
     expect(asked).toEqual([
-      ['commit', { agentId: 'r1' }],
-      ['merge', { agentId: 'r1' }],
-      ['bring', { agentId: 'r1', repo: 'app', merge: true }],
-      ['bring', { agentId: 'r1', repo: 'app' }],
-      ['push', { agentId: 'r1', repo: 'app' }],
-      ['discard', { agentId: 'r1' }],
-      ['setAside', { agentId: 'r1' }],
-      ['setAside', { agentId: 'r1', repo: 'app' }],
+      ['commit', { sessionId: 'r1' }],
+      ['merge', { sessionId: 'r1' }],
+      ['bring', { sessionId: 'r1', repo: 'app', merge: true }],
+      ['bring', { sessionId: 'r1', repo: 'app' }],
+      ['push', { sessionId: 'r1', repo: 'app' }],
+      ['discard', { sessionId: 'r1' }],
+      ['setAside', { sessionId: 'r1' }],
+      ['setAside', { sessionId: 'r1', repo: 'app' }],
     ])
   })
 
   test('each is offered as the branch read now says, one read answering them all', async () => {
     const { host, asked } = pressing()
-    const on = { projectId: 'p1', agentId: 'r-offers' }
+    const on = { projectId: 'p1', sessionId: 'r-offers' }
     const offers = await Promise.all(handoffActions.map(each => each.offer!(host, on)))
     expect(offers.map(offer => offer !== undefined)).toEqual(handoffActions.map(each => each.id === 'push' || each.id === 'set-aside'))
-    expect(asked).toEqual([['handoff', { agentId: 'r-offers' }]])
+    expect(asked).toEqual([['handoff', { sessionId: 'r-offers' }]])
   })
 
   test("an earlier pull request's row is offered none of the branch's steps, nor is the branch read for it: they are the last request's row's", async () => {
     const { host, asked } = pressing()
-    const offers = await Promise.all(handoffActions.map(each => each.offer!(host, { projectId: 'p1', agentId: 'r-earlier', pr: 2515 })))
+    const offers = await Promise.all(handoffActions.map(each => each.offer!(host, { projectId: 'p1', sessionId: 'r-earlier', pr: 2515 })))
     expect(offers.every(offer => offer === undefined)).toBe(true)
     expect(asked).toEqual([])
   })

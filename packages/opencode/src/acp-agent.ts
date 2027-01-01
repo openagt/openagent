@@ -20,7 +20,7 @@ export const OPENCODE: AcpAgent = {
   label: 'OpenCode',
   bin: 'opencode',
   args: ['acp'],
-  logIn: 'run `opencode auth login` in a terminal, then start again.',
+  signIn: 'run `opencode auth login` in a terminal, then start again.',
   clientMeta: { [CHILD_UPDATES]: true },
   environment: opencodeEnvironment,
   argument: call => text(call.input[ARGUMENTS[call.name] ?? '']),

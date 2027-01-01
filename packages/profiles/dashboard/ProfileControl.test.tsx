@@ -77,7 +77,7 @@ describe("the launcher's Profile line", () => {
 
 describe("a session's Profile line, said and not offered", () => {
   test('the profile its record names, by its name, a line that opens no list, with what its hover says', async () => {
-    draw({ in: 'session', agentId: 'a1', options: { profiles: { profile: 'reviewer' } } })
+    draw({ in: 'session', sessionId: 'a1', options: { profiles: { profile: 'reviewer' } } })
     const line = await setupLine('Agent profile')
     expect(line.querySelector('button')).toBeNull()
     expect(line.textContent).toBe('Agent profile: Reviewer. This session uses the settings of the agent profile Reviewer')
@@ -87,9 +87,9 @@ describe("a session's Profile line, said and not offered", () => {
   })
 
   test('a record that names no profile is on Default; one this computer lacks, by its id', async () => {
-    const { rerender } = draw({ in: 'session', agentId: 'a1', options: {} })
+    const { rerender } = draw({ in: 'session', sessionId: 'a1', options: {} })
     expect((await setupLine('Agent profile')).textContent).toMatch(/^Agent profile: Default\./)
-    rerender(<GearMenu lines={<ProfileControl in="session" agentId="a1" options={{ profiles: { profile: 'elsewhere-made' } }} onChange={() => {}} busy={false} say={say} />} />)
+    rerender(<GearMenu lines={<ProfileControl in="session" sessionId="a1" options={{ profiles: { profile: 'elsewhere-made' } }} onChange={() => {}} busy={false} say={say} />} />)
     expect((await setupLine('Agent profile')).textContent).toMatch(/^Agent profile: elsewhere-made\./)
   })
 })

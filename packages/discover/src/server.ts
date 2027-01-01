@@ -2,7 +2,7 @@ import { act, read, type RpcComputerHost } from '@openagt/ui/rpc'
 import { isTip, OPENED, VISITED, type Seen, type TipId } from './seen.js'
 
 // discover's server part (`@openagt/ui/rpc`): what the person has seen of the tips, read and
-// saved in no project, each person's apart on a machine shared by a team. What a caller sends is
+// saved in no project, each person's apart on a computer shared by a team. What a caller sends is
 // checked here, whatever its type says: it comes from a page.
 
 export type { Seen, TipId } from './seen.js'

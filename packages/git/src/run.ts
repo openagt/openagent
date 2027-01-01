@@ -20,10 +20,16 @@ export const GIT_READ_TIMEOUT_MS = 10_000
 export const GIT_WRITE_TIMEOUT_MS = 30_000
 
 /**
- * The network, or a whole checkout. `git worktree add` writes every tracked file and `git push`
- * uploads a packfile; on a large repo both routinely pass 10s, which is what #997 is about.
+ * The network, or a whole checkout. `git worktree add` writes every tracked file and `git fetch`
+ * downloads a packfile; on a large repo both routinely pass 10s, which is what #997 is about.
  */
 export const GIT_SLOW_TIMEOUT_MS = 120_000
+
+/**
+ * A push: the network, and first the hook the repository runs before one (`pre-push`, which often
+ * runs its tests). Stopped in it, work that was ready never left the computer, at each try again.
+ */
+export const GIT_PUSH_TIMEOUT_MS = 10 * 60_000
 
 /** Subcommands that only read. Everything unlisted is treated as a mutation. */
 const GIT_READ_OPS = new Set([
@@ -44,10 +50,10 @@ const GIT_READ_OPS = new Set([
 ])
 
 /**
- * Subcommands bounded by the network rather than by this machine; and `merge`, by the hook the repository runs after one
+ * Subcommands bounded by the network rather than by this computer; and `merge`, by the hook the repository runs after one
  * (`post-merge`, which often installs its packages): stopped in it, a merge that was done read as one that failed.
  */
-const GIT_SLOW_OPS = new Set(['clone', 'fetch', 'merge', 'pull', 'push', 'ls-remote'])
+const GIT_SLOW_OPS = new Set(['clone', 'fetch', 'merge', 'pull', 'ls-remote'])
 
 /** `git branch` flags that only list or query; any other `branch` invocation writes a ref. */
 const GIT_BRANCH_READ_FLAGS = new Set(['--list', '-l', '--contains', '--no-contains', '--merged', '--no-merged', '--points-at', '--show-current', '-r', '--remotes', '-a', '--all', '-v', '-vv', '--verbose'])
@@ -78,12 +84,13 @@ function gitCommand(args: string[]): string[] {
 /**
  * The timeout for one git invocation, chosen by subcommand (#997). One flat 10s budget once
  * covered every call site, so the slowest two ran under what is really a read's budget: a
- * SIGTERM'd `worktree add` drops an agent into the user's main checkout, a SIGTERM'd `push` may
+ * SIGTERM'd `worktree add` drops an agent into the project's own folder, a SIGTERM'd `push` may
  * have half-landed.
  */
 export function gitTimeoutMs(args: string[]): number {
   const words = gitWords(args)
   const op = words[0] ?? ''
+  if (op === 'push') return GIT_PUSH_TIMEOUT_MS
   if (GIT_SLOW_OPS.has(op)) return GIT_SLOW_TIMEOUT_MS
   if (op === 'worktree') {
     // `add` writes a checkout and `remove` deletes one, its installed packages too: stopped part way, it leaves a folder git no longer knows. `list` is a read.
@@ -128,7 +135,7 @@ export function isGitTimeout(err: unknown): err is GitTimeoutError {
  * {@link GitTimeoutError} when the operation outran its {@link gitTimeoutMs} budget.
  *
  * The buffer is raised well past the default because a repo crawl (`git ls-files`) prints a
- * line per file, and a large checkout overruns it.
+ * line per file, and a large copy overruns it.
  *
  * `env` is added to the process's own environment for each call: an account's, for a talk with a
  * remote as that account.
@@ -148,7 +155,7 @@ export function nodeGitRunner(env?: Record<string, string>): GitRunner {
 
 let plainGit: GitRunner | undefined
 
-/** What a git call of OpenAgent's runs with: no lock it can do without, so none is in the way of a git command of the agent's or the person's; and its words in English, the ones read here (`fatal:`), whatever language the computer is in. */
+/** What a git call of OpenAgent's sessions with: no lock it can do without, so none is in the way of a git command of the agent's or the person's; and its words in English, the ones read here (`fatal:`), whatever language the computer is in. */
 const GIT_ENV = { GIT_OPTIONAL_LOCKS: '0', LANGUAGE: 'C' } as const
 
 /**
@@ -239,7 +246,7 @@ export async function originDefaultBranch(repo: string, git: GitRunner = nodeGit
   return undefined
 }
 
-/** The root of the checkout `cwd` is in — an agent's own, from anywhere under it. Rejects outside a repo. */
+/** The root of the copy `cwd` is in — an agent's own, from anywhere under it. Rejects outside a repo. */
 export async function checkoutRoot(cwd: string, git: GitRunner = nodeGitRunner()): Promise<string> {
   // A checkout's own top folder, kept while its `.git` stays (`keptGit`): every list of what waits asks it of each project.
   return (await keptGit(git, ['rev-parse', '--show-toplevel'], cwd, () => [])).trim()

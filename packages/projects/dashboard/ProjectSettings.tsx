@@ -47,7 +47,7 @@ import { REPOS_SHOWN, useWhere } from './ProjectPicker.js'
 // (Rom: "1 project can have multiple repos"): the project's own folder first, where the agent
 // starts, then the repos added beside it, a copy of each in every session of the project, as a
 // repo ticked under the launcher's box. Each change is saved as it is made, which its row then says, and the shell's list
-// of projects is read again, so the sidebar shows it at once. On a machine shared by a team only
+// of projects is read again, so the sidebar shows it at once. On a computer shared by a team only
 // an owner changes it; a teammate sees it.
 
 /** The longest side of a picture, as it is kept: the browser draws the picked file this big before it is sent. */
@@ -433,7 +433,7 @@ function ProjectIdentityForm({ project: listed }: { project: ProjectSummary }) {
         {pictureError && <p role="alert" className="mt-2 text-xs text-danger"><CodeWords text={pictureError} /></p>}
         {found && !finding.error && <p className="mt-2 text-xs text-faint-foreground">{found.startsWith('github.com/') ? `Found its owner’s picture on GitHub (${found.slice('github.com/'.length)}).` : `Found ${found} in the project’s folder.`}</p>}
       </div>
-      {/* A repo taken off or added hands the keyboard to the presses here, not to the page's first tab. */}
+      {/* A repo removed or added hands the keyboard to the presses here, not to the page's first tab. */}
       <FocusHome>
       <Section title="Repos" className="relative">
         <p className="max-w-md text-xs text-faint-foreground">Every session of the project gets a copy of each of these repos.</p>

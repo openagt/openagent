@@ -1,6 +1,6 @@
 // The world behind the backend E2E story tests (see README.md): the dashboard's calls,
-// without its server (`@openagt/ui/testing`), against throwaway state, on the scripted host (`fake-runs.ts`),
-// so a Start goes the whole production way (the RPC, the sessions, a detached run writing the files
+// without its server (`@openagt/ui/testing`), against throwaway state, on the scripted host (`fake-sessions.ts`),
+// so a Start goes the whole production way (the RPC, the sessions, a detached session writing the files
 // the dashboard reads) offline.
 import { mkdtempSync } from 'node:fs'
 import { readFile, rm, writeFile } from 'node:fs/promises'
@@ -8,16 +8,16 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { DISTRIBUTION_ENV, loadHandedDown, projectId } from '@openagt/plugins'
-import { type AgentMeta, type AgentStatus, type RunEvent, type LogWindow, findRun } from '@openagt/sessions'
-import type { ActivityRead, Done, ModuleAgent, SessionStart, SessionStarted } from '@openagt/sessions/server'
-import { worktreePath } from '@openagt/sessions/folder'
+import { type SessionMeta, type SessionMetaStatus, type SessionEvent, type LogWindow, findSession } from '@openagt/sessions'
+import type { ActivityRead, Done, ModuleSession, SessionStart, SessionStarted } from '@openagt/sessions/server'
+import { copyPath } from '@openagt/sessions/folder'
 import { dashboardCalls, type DashboardCalls } from '@openagt/ui/testing'
 import { FIXTURE_PLUGINS, makeFixtureRepo } from './fixture.js'
-import { scriptedSessions, STARTS_FILE_ENV, type HostCall } from './fake-runs.js'
+import { scriptedSessions, STARTS_FILE_ENV, type HostCall } from './fake-sessions.js'
 
 export { git } from './fixture.js'
 
-// Re-home the process-global config home FIRST: the registry, preferences, and daemon state all
+// Re-home the process-global config home FIRST: the registry, preferences, and OpenAgent's state all
 // resolve through $XDG_CONFIG_HOME at call time, and scripts/test-node.mjs gives the whole suite ONE
 // shared throwaway home — so without this, story files running as sibling processes would see
 // each other's registered projects in every cross-project rollup (onProjects, onWorking).
@@ -27,24 +27,24 @@ process.env.XDG_CONFIG_HOME = mkdtempSync(join(tmpdir(), 'openagent-e2e-config-'
 export interface StoryProject {
   /** The registry id every dashboard RPC keys by. */
   id: string
-  /** The repo's checkout path on disk. */
+  /** The repo's folder path on disk. */
   cwd: string
 }
 
 /** A live tail of one agent's event log: the same source the session's page follows. */
-export interface AgentTail {
+export interface SessionTail {
   /** Every event seen so far, in arrival order. Poll with {@link waitFor}. */
-  events: RunEvent[]
+  events: SessionEvent[]
   stop(): void
 }
 
 /**
  * Everything one story test stands up: the dashboard's calls on a temp home, and factories for
  * registered projects. `close()` is the
- * whole teardown — it stops the runs still working, then removes the state.
+ * whole teardown — it stops the sessions still working, then removes the state.
  */
 export interface StoryWorld {
-  /** The daemon's home workspace (a plain temp dir, not a registered project). */
+  /** OpenAgent's home workspace (a plain temp dir, not a registered project). */
   home: string
   /** The dashboard's calls, as its page makes them, on this world's sessions. */
   rpc: DashboardCalls
@@ -52,7 +52,7 @@ export interface StoryWorld {
    * Call function `name` of sessions' own server part, as the pages of sessions do: `start`,
    * `message`, `stop`, `remove`. What it answers, or why the call was refused.
    */
-  sessions<T = Done>(projectId: string, name: string, input?: object): Promise<T | { ok: false; error: string }>
+  callSessions<T = Done>(projectId: string, name: string, input?: object): Promise<T | { ok: false; error: string }>
   /** What every start and resume of this world was handed, oldest first. */
   hostCalls(): Promise<HostCall[]>
   /**
@@ -60,36 +60,36 @@ export interface StoryWorld {
    * `projects` (`addProject`) the dashboard's Add-project dialog calls.
    */
   addProject(files?: Record<string, string>): Promise<StoryProject>
-  /** Start an agent through the same function the launcher calls (sessions' `start`), on a branch of its own unless `picks` say it works in the project's folder; returns the agent id. */
-  startAgent(project: StoryProject, prompt: string, picks?: Omit<SessionStart, 'prompt'>): Promise<string>
+  /** Start an agent through the same function the launcher calls (sessions' `start`), on a branch of its own unless `picks` say it works in the project's folder; returns the session id. */
+  startSession(project: StoryProject, prompt: string, picks?: Omit<SessionStart, 'prompt'>): Promise<string>
   /** The project's sessions, as a module lists them. */
-  agents(project: StoryProject): Promise<ModuleAgent[]>
+  sessions(project: StoryProject): Promise<ModuleSession[]>
   /** What started or ended lately in every project. */
   activity(): Promise<ActivityRead>
   /** A session as its page shows it; none for one that is not there. */
-  run(project: StoryProject, agentId: string): Promise<AgentMeta | undefined>
-  /** Poll {@link run} until the agent reports one of `until`, failing after `timeoutMs`. */
-  waitAgent(project: StoryProject, agentId: string, until: AgentStatus | AgentStatus[], timeoutMs?: number): Promise<AgentMeta>
+  session(project: StoryProject, sessionId: string): Promise<SessionMeta | undefined>
+  /** Poll {@link session} until the agent reports one of `until`, failing after `timeoutMs`. */
+  waitSession(project: StoryProject, sessionId: string, until: SessionMetaStatus | SessionMetaStatus[], timeoutMs?: number): Promise<SessionMeta>
   /**
-   * Wait until the run's tool has reclaimed the run's checkout. A run's card says `done` before
-   * its tool records it and reclaims the checkout, and acting on the run in that window races
-   * the tool's own git commits. The stories that act on a finished run wait here first, which is
+   * Wait until the session's tool has reclaimed the session's copy. A session's card says `done` before
+   * its tool records it and reclaims the copy, and acting on the session in that window races
+   * the tool's own git commits. The stories that act on a finished session wait here first, which is
    * also the honest reading of "finished".
    */
-  waitRetired(project: StoryProject, agentId: string, timeoutMs?: number): Promise<void>
+  waitRetired(project: StoryProject, sessionId: string, timeoutMs?: number): Promise<void>
   /**
-   * Wait until the run's tool has recorded the run. A run's card says how it
-   * ended a moment before its record lands there, and for a run that keeps its checkout (one
+   * Wait until the session's tool has recorded the session. A session's card says how it
+   * ended a moment before its record lands there, and for a session that keeps its copy (one
    * waiting on a question) that moment is the only window in which neither copy is readable — so
-   * a story that acts on such a run waits here rather than on the card alone.
+   * a story that acts on such a session waits here rather than on the card alone.
    */
-  waitRecorded(project: StoryProject, agentId: string, timeoutMs?: number): Promise<void>
+  waitRecorded(project: StoryProject, sessionId: string, timeoutMs?: number): Promise<void>
   /** Follow an agent's event log live (replays what is already on disk first). */
-  tailAgent(project: StoryProject, agentId: string): Promise<AgentTail>
-  /** A run's events, as its page opens on them. */
-  log(project: StoryProject, agentId: string): Promise<RunEvent[]>
-  /** The folder a run's work is in while it is there, or null. */
-  folder(project: StoryProject, agentId: string): Promise<string | null>
+  tailSession(project: StoryProject, sessionId: string): Promise<SessionTail>
+  /** A session's events, as its page opens on them. */
+  log(project: StoryProject, sessionId: string): Promise<SessionEvent[]>
+  /** The folder a session's work is in while it is there, or null. */
+  folder(project: StoryProject, sessionId: string): Promise<string | null>
   close(): Promise<void>
 }
 
@@ -108,9 +108,9 @@ export async function waitFor<T>(
   }
 }
 
-/** Let a run whose prompt said "hold" go on to its first turn. */
-export async function release(project: StoryProject, agentId: string): Promise<void> {
-  await writeFile(join(worktreePath(project.cwd, agentId), '.openagent', 'go'), '')
+/** Let a session whose prompt said "hold" go on to its first turn. */
+export async function release(project: StoryProject, sessionId: string): Promise<void> {
+  await writeFile(join(copyPath(project.cwd, sessionId), '.openagent', 'go'), '')
 }
 
 /**
@@ -127,14 +127,14 @@ export async function makeWorld(): Promise<StoryWorld> {
   const sessions = scriptedSessions((await loadHandedDown())!)
 
   const repos: string[] = []
-  const tails: AgentTail[] = []
-  const started: Array<{ project: StoryProject; agentId: string }> = []
+  const tails: SessionTail[] = []
+  const started: Array<{ project: StoryProject; sessionId: string }> = []
 
   const world: StoryWorld = {
     home,
     rpc,
 
-    async sessions<T>(project: string, name: string, input: object = {}) {
+    async callSessions<T>(project: string, name: string, input: object = {}) {
       const called = await rpc.callModule(project, '@openagt/sessions', name, input)
       return called.ok ? (called.output as T) : called
     },
@@ -162,16 +162,16 @@ export async function makeWorld(): Promise<StoryWorld> {
       return { id, cwd }
     },
 
-    async startAgent(project, prompt, picks = {}) {
+    async startSession(project, prompt, picks = {}) {
       const branches = { worksIn: 'branch' as const, ...picks.options?.['git-branches'] }
-      const result = await world.sessions<SessionStarted>(project.id, 'start', { ...picks, prompt, options: { ...picks.options, 'git-branches': branches } })
+      const result = await world.callSessions<SessionStarted>(project.id, 'start', { ...picks, prompt, options: { ...picks.options, 'git-branches': branches } })
       if (!result.ok) throw new Error(`start refused: ${result.error}`)
-      started.push({ project, agentId: result.agentId })
-      return result.agentId
+      started.push({ project, sessionId: result.sessionId })
+      return result.sessionId
     },
 
-    async agents(project) {
-      const read = await world.sessions<ModuleAgent[]>(project.id, 'listed')
+    async sessions(project) {
+      const read = await world.callSessions<ModuleSession[]>(project.id, 'listed')
       if ('error' in read) throw new Error(`the sessions of ${project.id} were not read: ${read.error}`)
       return read
     },
@@ -182,80 +182,80 @@ export async function makeWorld(): Promise<StoryWorld> {
       return called.output as ActivityRead
     },
 
-    async run(project, agentId) {
-      const read = await world.sessions<AgentMeta | null>(project.id, 'session', { agentId })
-      if (read && 'error' in read) throw new Error(`run ${agentId} was not read: ${read.error}`)
+    async session(project, sessionId) {
+      const read = await world.callSessions<SessionMeta | null>(project.id, 'session', { sessionId })
+      if (read && 'error' in read) throw new Error(`session ${sessionId} was not read: ${read.error}`)
       return read ?? undefined
     },
 
-    async waitAgent(project, agentId, until, timeoutMs = 30_000) {
+    async waitSession(project, sessionId, until, timeoutMs = 30_000) {
       const wanted = Array.isArray(until) ? until : [until]
-      let last: AgentMeta | undefined
+      let last: SessionMeta | undefined
       return waitFor(
         async () => {
-          last = await world.run(project, agentId)
+          last = await world.session(project, sessionId)
           return last && wanted.includes(last.status) ? last : undefined
         },
-        `run ${agentId} to be ${wanted.join('/')} (last seen: ${JSON.stringify(last?.status)})`,
+        `session ${sessionId} to be ${wanted.join('/')} (last seen: ${JSON.stringify(last?.status)})`,
         timeoutMs,
       )
     },
 
-    async waitRetired(project, agentId, timeoutMs = 30_000) {
-      // Through the product's own read of the run's checkout: what a story
+    async waitRetired(project, sessionId, timeoutMs = 30_000) {
+      // Through the product's own read of the session's copy: what a story
       // asserts or acts on next reads the same, so "retired" means gone from there.
       await waitFor(
-        async () => ((await world.folder(project, agentId)) === null ? true : undefined),
-        `run ${agentId}'s worktree to be retired`,
+        async () => ((await world.folder(project, sessionId)) === null ? true : undefined),
+        `session ${sessionId}'s copy to be retired`,
         timeoutMs,
       )
     },
 
-    async waitRecorded(project, agentId, timeoutMs = 30_000) {
+    async waitRecorded(project, sessionId, timeoutMs = 30_000) {
       await waitFor(
-        async () => ((await findRun(project.cwd, agentId).catch(() => undefined)) ? true : undefined),
-        `run ${agentId} to be recorded`,
+        async () => ((await findSession(project.cwd, sessionId).catch(() => undefined)) ? true : undefined),
+        `session ${sessionId} to be recorded`,
         timeoutMs,
       )
     },
 
-    async tailAgent(project, agentId) {
-      const events: RunEvent[] = []
+    async tailSession(project, sessionId) {
+      const events: SessionEvent[] = []
       // The stream a session's page follows: across the
-      // run's records and the reclaim of its checkout, so the feed keeps the final lines even when
+      // session's records and the reclaim of its copy, so the feed keeps the final lines even when
       // their fs.watch signal was lost.
       const stop = new AbortController()
       void (async () => {
-        for await (const event of sessions.events({ id: agentId, project: { id: project.id, dir: project.cwd } }, stop.signal)) if (event.kind !== 'stream-sync' && event.kind !== 'partial') events.push(event)
+        for await (const event of sessions.events({ id: sessionId, project: { id: project.id, dir: project.cwd } }, stop.signal)) if (event.kind !== 'stream-sync' && event.kind !== 'partial') events.push(event)
       })()
       const tail = { events, stop: () => stop.abort() }
       tails.push(tail)
       return tail
     },
 
-    async log(project, agentId) {
-      const read = await world.sessions<LogWindow>(project.id, 'log', { agentId })
+    async log(project, sessionId) {
+      const read = await world.callSessions<LogWindow>(project.id, 'log', { sessionId })
       if ('error' in read) throw new Error(`the log was not read: ${read.error}`)
       return read.events
     },
 
-    async folder(project, agentId) {
-      const read = await world.sessions<string | null>(project.id, 'folder', { agentId })
+    async folder(project, sessionId) {
+      const read = await world.callSessions<string | null>(project.id, 'folder', { sessionId })
       if (read !== null && typeof read === 'object') throw new Error(`the folder was not read: ${read.error}`)
       return read
     },
 
     async close() {
       for (const tail of tails) tail.stop()
-      // A run is its own process and outlives the story: one still working is stopped the way
+      // A session is its own process and outlives the story: one still working is stopped the way
       // the Stop button stops it, and waited out, so no git of its own runs under the `rm` below.
-      for (const { project, agentId } of started) {
-        const working = async () => (await world.run(project, agentId))?.status === 'running'
+      for (const { project, sessionId } of started) {
+        const working = async () => (await world.session(project, sessionId))?.status === 'running'
         if (!(await working())) continue
-        await world.sessions(project.id, 'stop', { agentId })
+        await world.callSessions(project.id, 'stop', { sessionId })
         await waitFor(
           async () => ((await working()) ? undefined : true),
-          `run ${agentId} to end`,
+          `session ${sessionId} to end`,
           10_000,
         ).catch(() => {})
       }

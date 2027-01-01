@@ -1,8 +1,8 @@
 {
-  "sessions/dashboard/pages/components/AgentDetails.tsx": {
+  "sessions/dashboard/pages/components/SessionDetails.tsx": {
     "text-muted-foreground/70": 4
   },
-  "sessions/dashboard/pages/components/AgentView.tsx": {
+  "sessions/dashboard/pages/components/SessionView.tsx": {
     "py-2.5": 1
   },
   "sessions/dashboard/pages/components/prompt-editor/SuggestionList.tsx": {

@@ -42,7 +42,7 @@ test("with no folder added, the section's own press opens the folder browser, as
   expect(screen.queryByRole('dialog', { name: 'Search another folder' })).toBeNull()
 })
 
-test('a folder added to search in can be taken off', async () => {
+test('a folder added to search in can be removed', async () => {
   const host = shown(['/work/clients'])
   expect(await screen.findByTitle('/work/clients')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Remove /work/clients' }))

@@ -8,9 +8,9 @@ import type { ProjectRef } from './project-ref.js'
 export interface ProjectsLifecycle {
   /** `project` was added to the list: the modules on in it are told (`projectAdded`), and of each plugin on in it (`pluginSwitchedOn`). */
   added(project: ProjectRef): Promise<void>
-  /** Why `project` may not be taken off the list now, in words, as the first module that refuses says it (`removalRefused`): an agent is at work in it; nothing when it may. */
+  /** Why `project` may not be removed from the list now, in words, as the first module that refuses says it (`removalRefused`): an agent is at work in it; nothing when it may. */
   refusal(project: ProjectRef): Promise<string | undefined>
-  /** `project` was taken off the list: every module is told, each cleaning up its own data (`projectRemoved`), and what they removed and kept is answered. */
+  /** `project` was removed from the list: every module is told, each cleaning up its own data (`projectRemoved`), and what they removed and kept is answered. */
   removed(project: ProjectRef, removal: ProjectRemoval): Promise<CleanupReport>
 }
 

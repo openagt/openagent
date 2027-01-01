@@ -1,12 +1,12 @@
 import { createContext, useContext, useEffect, useSyncExternalStore } from 'react'
 import type { Preferences } from '../../src/index.js'
-import { onPreferences, patchPreferences, pinSession } from '../rpc/preferences.js'
+import { onPreferences, patchPreferences, pinSession as sendPin } from '../rpc/preferences.js'
 
-// The dashboard's Global options (#410), owned by the daemon and persisted in the same
+// The dashboard's Global options (#410), owned by OpenAgent and persisted in the same
 // `openagent.json` as the project list — no more localStorage. Loaded once over its RPC
 // and cached in this module so every component (the Start form's toggles,
 // Settings) reads one shared value and stays in lockstep: an update writes through to the
-// cache, notifies subscribers, and persists daemon-side. Prerender has no daemon, so the
+// cache, notifies subscribers, and has OpenAgent keep them. Prerender has no OpenAgent, so the
 // server snapshot is the empty default and the real values load on the client.
 //
 // A write sends only the keys it changed (#1148) and adopts what comes back. Sending the whole
@@ -19,7 +19,7 @@ const EMPTY: Preferences = {}
 let cache: Preferences | null = null
 let loading: Promise<void> | null = null
 /**
- * Write bookkeeping per tier (#1148), so nothing the daemon answers can replace the value the
+ * Write bookkeeping per tier (#1148), so nothing OpenAgent answers can replace the value the
  * user just chose: `writes` orders one write's reply against a newer write's, and `pending`
  * (still in flight, so its keys are not stored yet) tells a refresh to keep its hands off.
  */
@@ -70,10 +70,10 @@ if (typeof window !== 'undefined') {
 }
 
 /**
- * Merge a patch into the shared preferences, persist it daemon-side, and notify every
+ * Merge a patch into the shared preferences, have OpenAgent keep it, and notify every
  * subscriber so the Start form and the choice gate stay in lockstep. The write-through keeps
  * the UI responsive; the save round-trip is best-effort (a failed save is not worth surfacing
- * over a checkbox toggle). It answers whether the daemon stored it, for Settings to confirm.
+ * over a checkbox toggle). It answers whether OpenAgent stored it, for Settings to confirm.
  *
  * One destination: everything writable here is yours.
  */
@@ -82,22 +82,22 @@ export function updatePreferences(patch: Partial<Preferences>): Promise<{ ok: bo
 }
 
 /**
- * Pin a session, or take its pin off. Shown at once on this tab's copy of the pins; what is sent is
+ * Pin a session, or remove its pin. Shown at once on this tab's copy of the pins; what is sent is
  * the one pin, never the list, since this tab's copy may lack what another tab pinned since.
  */
-export function pinRun(id: string, pinned: boolean): void {
-  const others = (cache?.pinnedRuns ?? []).filter(run => run !== id)
-  void write({ pinnedRuns: pinned ? [...others, id] : others }, pinSession(id, pinned))
+export function pinSession(id: string, pinned: boolean): void {
+  const others = (cache?.pinnedSessions ?? []).filter(session => session !== id)
+  void write({ pinnedSessions: pinned ? [...others, id] : others }, sendPin(id, pinned))
 }
 
-/** Show `patch` at once, and adopt what the daemon answers it stored for it; answers whether it did. */
+/** Show `patch` at once, and adopt what OpenAgent answers it stored for it; answers whether it did. */
 function write(patch: Partial<Preferences>, saved: ReturnType<typeof patchPreferences>): Promise<{ ok: boolean }> {
   cache = { ...(cache ?? {}), ...patch }
   const seq = ++globalWrites
   globalPending++
   const stored = saved
     .then(result => {
-      // Adopt what the daemon now stores, so this tab stops being stale about anything another
+      // Adopt what OpenAgent now stores, so this tab stops being stale about anything another
       // tab changed. Skipped when a newer write has since gone out: that answer is the more
       // recent truth, and it is about to arrive.
       if (result.ok && seq === globalWrites) {
@@ -118,7 +118,7 @@ function write(patch: Partial<Preferences>, saved: ReturnType<typeof patchPrefer
  * write them back.
  *
  * Skipped while a write is in flight, whether it went out before this read or after it: until the
- * daemon has stored those keys, no read can answer with them, and the write's own reply carries
+ * OpenAgent has stored those keys, no read can answer with them, and the write's own reply carries
  * the merged truth anyway.
  */
 export function refreshPreferences(): void {
@@ -137,7 +137,7 @@ export function useActiveProjectId(): string | null {
   return useContext(OpenProjectContext)
 }
 
-/** The user preferences in force: loaded once from the daemon and kept in sync across components. */
+/** The user preferences in force: loaded once from OpenAgent and kept in sync across components. */
 export function usePreferences(): Preferences {
   const preferences = useSyncExternalStore(
     subscribe,

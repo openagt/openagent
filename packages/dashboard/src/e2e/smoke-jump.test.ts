@@ -7,7 +7,7 @@ import { needsChrome, smoke } from './smoke.js'
 // The jump (⌘K / Ctrl+K) in a real browser (smoke.ts): jsdom lays nothing out, so only a browser
 // scrolls its columns.
 
-const { flow, start: startRun, runIn } = smoke()
+const { flow, start: startSession, runIn } = smoke()
 
 /** The jump's list. */
 const jump = (page: Page) => page.getByRole('dialog', { name: 'Jump to' })
@@ -26,7 +26,7 @@ const placesScroll = (page: Page) => jump(page).locator('[data-column="places"]'
  */
 async function jumpAcross(page: Page, prompt: string): Promise<string> {
   await page.getByLabel('Prompt').waitFor()
-  await startRun(page, prompt)
+  await startSession(page, prompt)
   await runIn(prompt, ['done'])
   await page.keyboard.press('ControlOrMeta+k')
   await page.getByRole('combobox', { name: 'Jump to' }).waitFor()

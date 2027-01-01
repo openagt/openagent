@@ -1,5 +1,5 @@
 import { useCallback, useSyncExternalStore } from 'react'
-import type { RunOptions } from '../../../src/run-options.js'
+import type { SessionOptions } from '../../../src/session-options.js'
 import type { PublishPick } from '../../../src/in-dashboard/publish-levels.js'
 
 // What was picked under the launcher's box for the session about to start, over what its profile
@@ -9,7 +9,7 @@ import type { PublishPick } from '../../../src/in-dashboard/publish-levels.js'
 /** What the session about to start was picked. */
 export interface LauncherPicks {
   /** The modules' options, as their controls wrote them. */
-  options: RunOptions
+  options: SessionOptions
   /** How far its work goes when it finishes. */
   publish?: PublishPick
 }
@@ -26,7 +26,7 @@ function subscribe(listener: () => void): () => void {
 }
 
 /** The options as another project's session takes them: what names a branch or a skill of the project they were picked in stays behind. */
-function inAnotherProject(options: RunOptions): RunOptions {
+function inAnotherProject(options: SessionOptions): SessionOptions {
   const { github, 'git-branches': branches, skills, ...rest } = options
   const { prBase: _prBase, ...account } = github ?? {}
   const { base: _base, branch: _branch, ...repos } = branches ?? {}

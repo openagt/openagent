@@ -17,8 +17,8 @@ const read = (over: Partial<AccountsRead> = {}): AccountsRead => ({
   installed: true,
   install: 'brew install gh',
   accounts: [
-    { login: 'octo', runs: true, ok: true, avatar: '' },
-    { login: 'octo-agent', runs: false, ok: true, avatar: '' },
+    { login: 'octo', forSessions: true, ok: true, avatar: '' },
+    { login: 'octo-agent', forSessions: false, ok: true, avatar: '' },
   ],
   projects: ['site'],
   ...over,
@@ -65,7 +65,7 @@ describe('Git host accounts', () => {
     // The press that adds one is at the part's title, and none in the card.
     expect(screen.getByRole('button', { name: 'Add a GitHub account' }).textContent).toBe('Add')
     expect(within(card).queryByRole('button', { name: /Add/ })).toBeNull()
-    expect(card.textContent).not.toMatch(/runs use/i)
+    expect(card.textContent).not.toMatch(/sessions use/i)
     await openMenu(within(card).getByRole('button', { name: 'More for @octo-agent' }))
     expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Remove'])
   })
@@ -73,8 +73,8 @@ describe('Git host accounts', () => {
   test('an account whose token lacks the workflow scope says so in a quiet line, its command behind Show command and a copy press; the others say nothing of it', async () => {
     accounts = read({
       accounts: [
-        { login: 'octo', runs: true, ok: true, avatar: '', addWorkflowScope: 'GH_CONFIG_DIR=/home/me/.openagent-github/octo gh auth refresh -h github.com -s workflow --insecure-storage' },
-        { login: 'octo-agent', runs: false, ok: true, avatar: '' },
+        { login: 'octo', forSessions: true, ok: true, avatar: '', addWorkflowScope: 'GH_CONFIG_DIR=/home/me/.openagent-github/octo gh auth refresh -h github.com -s workflow --insecure-storage' },
+        { login: 'octo-agent', forSessions: false, ok: true, avatar: '' },
       ],
     })
     draw()
@@ -96,7 +96,7 @@ describe('Git host accounts', () => {
   })
 
   test('each account has its picture on GitHub, as gh said it; its first letter with none', async () => {
-    accounts = read({ accounts: [{ login: 'octo', runs: true, ok: true, avatar: 'https://github.com/octo.png?size=64' }, { login: 'octo-agent', runs: false, ok: true, avatar: '' }] })
+    accounts = read({ accounts: [{ login: 'octo', forSessions: true, ok: true, avatar: 'https://github.com/octo.png?size=64' }, { login: 'octo-agent', forSessions: false, ok: true, avatar: '' }] })
     draw()
     const card = await screen.findByRole('region', { name: 'GitHub' })
     expect(within(card).getByRole('listitem', { name: '@octo' }).querySelector('img')?.getAttribute('src')).toBe('https://github.com/octo.png?size=64')
@@ -137,7 +137,7 @@ describe('Git host accounts', () => {
 
     cleanup()
     forgetRemembered()
-    accounts = read({ accounts: [{ login: 'octo', runs: true, ok: true, avatar: '' }] })
+    accounts = read({ accounts: [{ login: 'octo', forSessions: true, ok: true, avatar: '' }] })
     draw()
     const only = await screen.findByRole('region', { name: 'GitHub' })
     await openMenu(within(only).getByRole('button', { name: 'More for @octo' }))

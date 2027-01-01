@@ -1,11 +1,11 @@
 import { execFile } from 'node:child_process'
-import type { RunAgent } from '@openagt/agent-driver'
+import type { CodingAgent } from '@openagt/agent-driver'
 import type { PackagePlugins } from '@openagt/plugins'
 import { codingAgents } from '../agents.js'
 import { agentModels } from '../models.js'
 
 // The version of each coding agent on this computer, and whether it is behind its newest: the
-// version its program says, against the one npm's `latest` names for its package (`RunAgent.program`). Each agent
+// version its program says, against the one npm's `latest` names for its package (`CodingAgent.program`). Each agent
 // updates itself by its own `update` command, which takes the way it was installed (its own
 // installer, npm, a package manager), so nothing here guesses that.
 
@@ -43,7 +43,7 @@ export type RunProgram = (bin: string, args: string[], timeoutMs: number) => Pro
 
 export interface AgentUpdatesOptions {
   /** The coding agents; an agent updated is asked for its models again, since a new version can offer others. */
-  agents: () => Promise<readonly RunAgent[]>
+  agents: () => Promise<readonly CodingAgent[]>
   run?: RunProgram
   /** The version npm's `latest` names for `pkg`. */
   latest?: (pkg: string) => Promise<string>
@@ -106,7 +106,7 @@ export function agentUpdates(opts: AgentUpdatesOptions): AgentUpdates {
   let kept: { until: number; reading: Promise<AgentUpdate[]> } | undefined
   const updating = new Set<string>()
 
-  const readOne = async (agent: RunAgent): Promise<AgentUpdate | undefined> => {
+  const readOne = async (agent: CodingAgent): Promise<AgentUpdate | undefined> => {
     if (!agent.program) return undefined
     const { bin, npm } = agent.program
     const [installed, newest] = await Promise.all([run(bin, ['--version'], 15_000).then(versionIn, () => undefined), latest(npm).then(versionIn, () => undefined)])

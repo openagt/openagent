@@ -1,15 +1,15 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import type { ReactElement, ReactNode } from 'react'
 import { act, cleanup, fireEvent, render as rendered, screen } from '@testing-library/react'
-import { CallRun, Checkout, LiveRow, ModuleMessage, OpenChange, OpenFile, RunCalls, Seconds, thoughtLine, ToolCalls } from './ToolCalls.js'
+import { CallSession, CopyPath, LiveRow, ModuleMessage, OpenChange, OpenFile, SessionCalls, Seconds, thoughtLine, ToolCalls } from './ToolCalls.js'
 import { ModulesContext, mountedOf } from '@openagt/ui/module/testing'
 import type { ToolStep } from '../lib/tool-calls.js'
 import { updatePreferences } from '../../../../ui/dashboard/lib/preferences.js'
 import { SAMPLE_CALLS } from '../../test-utils.js'
 import type { UiCallProps, UiMessageProps } from '@openagt/sessions/parts'
 
-// Every chat here is a run's on a coding agent that words its calls.
-const render = (ui: ReactElement) => rendered(ui, { wrapper: ({ children }: { children: ReactNode }) => <RunCalls.Provider value={SAMPLE_CALLS}>{children}</RunCalls.Provider> })
+// Every chat here is a session's on a coding agent that words its calls.
+const render = (ui: ReactElement) => rendered(ui, { wrapper: ({ children }: { children: ReactNode }) => <SessionCalls.Provider value={SAMPLE_CALLS}>{children}</SessionCalls.Provider> })
 
 afterEach(() => {
   cleanup()
@@ -28,19 +28,19 @@ describe('ToolCalls', () => {
     expect(screen.queryByText(/1 file/)).toBeNull()
   })
 
-  test("a read's row says a file of the session's checkout by its path in the project, one outside whole, its folders cut before its name", () => {
+  test("a read's row says a file of the session's copy by its path in the project, one outside whole, its folders cut before its name", () => {
     const outside = '/home/someone/.claude/projects/a-very-long-folder-name/memory/MEMORY-of-the-session.md'
     render(
-      <Checkout.Provider value="/home/me/shop/.branches/agent-1">
+      <CopyPath.Provider value="/home/me/shop/.branches/agent-1">
         <ToolCalls steps={[{ type: 'action', label: 'Read', detail: '/home/me/shop/.branches/agent-1/src/app.ts' }]} />
-      </Checkout.Provider>,
+      </CopyPath.Provider>,
     )
     expect(screen.getByRole('button', { name: 'Read app.ts' }).parentElement!.textContent).toBe('Read src/app.ts')
     cleanup()
     render(
-      <Checkout.Provider value="/home/me/shop/.branches/agent-1">
+      <CopyPath.Provider value="/home/me/shop/.branches/agent-1">
         <ToolCalls steps={[{ type: 'action', label: 'Read', detail: outside }]} />
-      </Checkout.Provider>,
+      </CopyPath.Provider>,
     )
     const path = screen.getByTitle(outside)
     const [folders, name] = Array.from(path.children) as HTMLElement[]
@@ -384,14 +384,14 @@ describe('ToolCalls, edits whose files are known', () => {
   const made = { path: '/ws/docs/DESCRIPTION.md', added: 11, removed: 0, created: true as const }
   const write: ToolStep = { type: 'action', label: 'Write', detail: made.path, id: 'w1', output: { text: 'ok', changed: [made] } }
 
-  test("in a session's checkout, an opened edit says its file by its path in the project, and \"Open diff\" asks for that path", () => {
+  test("in a session's copy, an opened edit says its file by its path in the project, and \"Open diff\" asks for that path", () => {
     const openChange = vi.fn()
     render(
-      <Checkout.Provider value="/ws">
+      <CopyPath.Provider value="/ws">
         <OpenChange.Provider value={openChange}>
           <ToolCalls steps={[write]} />
         </OpenChange.Provider>
-      </Checkout.Provider>,
+      </CopyPath.Provider>,
     )
     fireEvent.click(screen.getByRole('button', { name: 'Created DESCRIPTION.md' }))
     expect(screen.getByTitle('docs/DESCRIPTION.md')).toBeTruthy()
@@ -400,12 +400,12 @@ describe('ToolCalls, edits whose files are known', () => {
     expect(openChange.mock.calls).toEqual([['docs/DESCRIPTION.md']])
   })
 
-  test('a file outside the checkout keeps its whole path; a long one gives up its folders first and keeps its name whole', () => {
+  test('a file outside the copy keeps its whole path; a long one gives up its folders first and keeps its name whole', () => {
     const outside = { path: '/home/someone/notes/a-very-long-folder-name/and-another-one/PLAN-for-the-login-page.md', added: 3, removed: 0 }
     render(
-      <Checkout.Provider value="/ws">
+      <CopyPath.Provider value="/ws">
         <ToolCalls steps={[{ type: 'action', label: 'Write', detail: outside.path, id: 'w3', output: { text: 'ok', changed: [outside] } }]} />
-      </Checkout.Provider>,
+      </CopyPath.Provider>,
     )
     fireEvent.click(screen.getByRole('button', { name: 'Updated PLAN-for-the-login-page.md' }))
     const line = screen.getByTitle(outside.path)
@@ -417,14 +417,14 @@ describe('ToolCalls, edits whose files are known', () => {
     expect(line.querySelector('[aria-hidden] > .shrink-0')!.textContent).toBe('in-page.md')
   })
 
-  test("a read in the session's checkout says its file by its path in the project, and still opens it by the path the agent named", () => {
+  test("a read in the session's copy says its file by its path in the project, and still opens it by the path the agent named", () => {
     const opened: string[] = []
     render(
-      <Checkout.Provider value="/ws">
+      <CopyPath.Provider value="/ws">
         <OpenFile.Provider value={path => opened.push(path)}>
           <ToolCalls steps={[{ type: 'action', label: 'Read', detail: '/ws/src/app.ts', id: 'r1', output: { text: '1\tconst a = 1' } }]} />
         </OpenFile.Provider>
-      </Checkout.Provider>,
+      </CopyPath.Provider>,
     )
     fireEvent.click(screen.getByRole('button', { name: 'Read app.ts' }))
     fireEvent.click(screen.getByTitle('Open src/app.ts'))
@@ -542,7 +542,7 @@ test('a command that writes a file inline keeps the words the agent gave it: its
 })
 
 describe("a module's card under a row of steps (`chat.call`)", () => {
-  const Card = ({ agentId, working, calls }: UiCallProps) => <p>{`${agentId} ${working ? 'working' : 'idle'}: ${calls.map(call => `${call.at.slice(17, 19)}-${call.ended.slice(17, 19)}`).join(' | ')}`}</p>
+  const Card = ({ sessionId, working, calls }: UiCallProps) => <p>{`${sessionId} ${working ? 'working' : 'idle'}: ${calls.map(call => `${call.at.slice(17, 19)}-${call.ended.slice(17, 19)}`).join(' | ')}`}</p>
   const modules = mountedOf({ views: { 'chat.call': [{ place: 'chat.call', id: 'designs', View: Card, package: '@openagt/designs', projects: ['p1'] }] } })
   const second = (n: number) => `2026-12-13T10:00:${String(n).padStart(2, '0')}.000Z`
   const steps: ToolStep[] = [
@@ -554,38 +554,38 @@ describe("a module's card under a row of steps (`chat.call`)", () => {
     { type: 'action', label: 'Bash', detail: 'sleep 60', at: second(30) },
   ]
 
-  test('is drawn under the row, given the run and when each step of the row that gave back ran', () => {
+  test('is drawn under the row, given the session and when each step of the row that gave back ran', () => {
     render(
       <ModulesContext.Provider value={modules}>
-        <CallRun.Provider value={{ projectId: 'p1', agentId: 'run-1', working: true }}>
+        <CallSession.Provider value={{ projectId: 'p1', sessionId: 'session-1', working: true }}>
           <ToolCalls steps={steps} />
-        </CallRun.Provider>
+        </CallSession.Provider>
       </ModulesContext.Provider>,
     )
-    expect(screen.getByText('run-1 working: 10-15 | 16-17 | 20-25')).toBeTruthy()
+    expect(screen.getByText('session-1 working: 10-15 | 16-17 | 20-25')).toBeTruthy()
   })
 
-  test("is not drawn outside a run's chat, nor under a row no step of which gave back", () => {
+  test("is not drawn outside a session's chat, nor under a row no step of which gave back", () => {
     render(
       <ModulesContext.Provider value={modules}>
         <ToolCalls steps={steps} />
       </ModulesContext.Provider>,
     )
-    expect(screen.queryByText(/run-1/)).toBeNull()
+    expect(screen.queryByText(/session-1/)).toBeNull()
     cleanup()
     render(
       <ModulesContext.Provider value={modules}>
-        <CallRun.Provider value={{ projectId: 'p1', agentId: 'run-1', working: false }}>
+        <CallSession.Provider value={{ projectId: 'p1', sessionId: 'session-1', working: false }}>
           <ToolCalls steps={[bash('ls designs'), bash('designs put x')]} />
-        </CallRun.Provider>
+        </CallSession.Provider>
       </ModulesContext.Provider>,
     )
-    expect(screen.queryByText(/run-1/)).toBeNull()
+    expect(screen.queryByText(/session-1/)).toBeNull()
   })
 })
 
 describe("a message a module sent for the person, drawn the module's way (`chat.message`)", () => {
-  const Row = ({ agentId, text, at }: UiMessageProps) => <p>{`${agentId} asked in a design: ${text.split('\n')[2]} (${at ?? 'no time'})`}</p>
+  const Row = ({ sessionId, text, at }: UiMessageProps) => <p>{`${sessionId} asked in a design: ${text.split('\n')[2]} (${at ?? 'no time'})`}</p>
   const sent = (text: string) => {
     if (text === 'broken') throw new Error('the module fails to say')
     return text.startsWith('Ana commented on the design')
@@ -593,21 +593,21 @@ describe("a message a module sent for the person, drawn the module's way (`chat.
   const modules = mountedOf({ views: { 'chat.message': [{ place: 'chat.message', id: 'designs', sent, View: Row, package: '@openagt/designs', projects: ['p1'] }] } })
   const message = (text: string, projectId = 'p1', at?: string) => (
     <ModulesContext.Provider value={modules}>
-      <CallRun.Provider value={{ projectId, agentId: 'run-1', working: false }}>
+      <CallSession.Provider value={{ projectId, sessionId: 'session-1', working: false }}>
         <ModuleMessage text={text} at={at}>
           <p>as every message: {text}</p>
         </ModuleMessage>
-      </CallRun.Provider>
+      </CallSession.Provider>
     </ModulesContext.Provider>
   )
 
-  test('a message the module says is its own is drawn by it, in place of the message as sent, given the run, the text and when', () => {
+  test('a message the module says is its own is drawn by it, in place of the message as sent, given the session, the text and when', () => {
     render(message('Ana commented on the design "Cart" (2026-12-11_cart):\n\n> Bolder\n\nBoard: A', 'p1', '2026-12-12T10:00:00.000Z'))
-    expect(screen.getByText('run-1 asked in a design: > Bolder (2026-12-12T10:00:00.000Z)')).toBeTruthy()
+    expect(screen.getByText('session-1 asked in a design: > Bolder (2026-12-12T10:00:00.000Z)')).toBeTruthy()
     expect(screen.queryByText(/as every message/)).toBeNull()
   })
 
-  test('any other message is drawn as every message is: one not the module\'s, one in a project the module is not on, one it fails on, and one outside a run', () => {
+  test('any other message is drawn as every message is: one not the module\'s, one in a project the module is not on, one it fails on, and one outside a session', () => {
     render(message('Make the cart page'))
     expect(screen.getByText('as every message: Make the cart page')).toBeTruthy()
     cleanup()
@@ -620,10 +620,10 @@ describe("a message a module sent for the person, drawn the module's way (`chat.
     render(
       <ModulesContext.Provider value={modules}>
         <ModuleMessage text="Ana commented on the design">
-          <p>no run known</p>
+          <p>no session known</p>
         </ModuleMessage>
       </ModulesContext.Provider>,
     )
-    expect(screen.getByText('no run known')).toBeTruthy()
+    expect(screen.getByText('no session known')).toBeTruthy()
   })
 })

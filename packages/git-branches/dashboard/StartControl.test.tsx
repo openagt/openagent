@@ -4,14 +4,14 @@ import { forgetRemembered, type ModuleCallResult } from '@openagt/ui/module'
 import { fakeHost, hoverTooltip, openMenu, renderWithHost } from '@openagt/ui/module/testing'
 import type { UiComposerControlProps } from '@openagt/sessions/parts'
 import { loadingLines } from '@openagt/sessions/parts/testing'
-import type { RunOptions } from '@openagt/sessions'
+import type { SessionOptions } from '@openagt/sessions'
 import type { StartFrom } from '../src/start-from.js'
 import { Unreachable } from '../../ui/dashboard/lib/rpc.js'
 import { StartControl } from './StartControl.js'
 
-// The branch a run starts from, in the row under the message box (`composer.control` at
+// The branch a session starts from, in the row under the message box (`composer.control` at
 // `context`), its module's calls as a test answers them: in the launcher, the menu that picks it for
-// every next run of the project, "Branches" with a row per repo once the session copies repos; in a
+// every next session of the project, "Branches" with a row per repo once the session copies repos; in a
 // session, the branch its record says it started from.
 
 const LOCAL = { kind: 'local' } as const
@@ -147,7 +147,7 @@ describe("the launcher's start", () => {
     expect(names().slice(0, 2)).toEqual(['main', 'My local branch main'])
   })
 
-  test('picking a row saves it for every next run of the project, and the chip reads it; the main branch is no pick', async () => {
+  test('picking a row saves it for every next session of the project, and the chip reads it; the main branch is no pick', async () => {
     await renderMenu()
     await openMenu(trigger())
     places = { main: 'main', local: 'my/work', pick: LOCAL }
@@ -246,11 +246,11 @@ describe("the launcher's start", () => {
 
 describe("a session's start", () => {
   test('the branch it started from, said, with the one it works on in the hover; nothing in a profile, which is for any project', async () => {
-    const props: UiComposerControlProps = { in: 'session', projectId: 'p1', agentId: 'run1', options: {}, onChange: () => {}, busy: false, say: () => {} }
+    const props: UiComposerControlProps = { in: 'session', projectId: 'p1', sessionId: 'session1', options: {}, onChange: () => {}, busy: false, say: () => {} }
     renderWithHost(<StartControl {...props} />, host)
     expect(loadingLines()).toEqual(['Started from'])
     const said = await screen.findByText('main')
-    expect(call).toHaveBeenCalledWith('p1', 'startedFrom', { agentId: 'run1' })
+    expect(call).toHaveBeenCalledWith('p1', 'startedFrom', { sessionId: 'session1' })
     expect(said.closest('[data-setup-line]')!.getAttribute('data-setup-line')).toBe('Started from')
     expect((await hoverTooltip(said)).textContent).toBe('Started from main, works on agent-fix-it')
     cleanup()
@@ -267,7 +267,7 @@ describe('Branches, with repos copied into the session', () => {
 
   test("a row per repo, the project's first, each with the branch it starts from; a copy's pick goes with the Start, and its main branch picked again drops it", async () => {
     const onChange = vi.fn()
-    const options: RunOptions = { publish: 'commit', 'git-branches': { repos: [{ name: 'notes', from: '/home/me/notes' }] } }
+    const options: SessionOptions = { publish: 'commit', 'git-branches': { repos: [{ name: 'notes', from: '/home/me/notes' }] } }
     renderWithHost(<StartControl in="launcher" projectId="p1" options={options} onChange={onChange} busy={false} say={() => {}} />, host)
     const button = await screen.findByRole('button', { name: 'Branches each repo starts from' })
     // A row of the box's menu, "Branches", its pick saying how many repos start somewhere.

@@ -6,7 +6,7 @@ import { hostname, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { setTimeout as wait } from 'node:timers/promises'
-import { AGENT_ID_ENV } from '@openagt/sessions/folder'
+import { SESSION_ID_ENV } from '@openagt/sessions/folder'
 import { pluginsWithSessions } from '@openagt/sessions/testing'
 import { computerRpcHost, fakeApp } from '@openagt/ui/testing'
 import { rpcKind } from '@openagt/ui/rpc'
@@ -42,7 +42,7 @@ test('on, it measures: a session at work is named, one this dashboard does not k
   const plugins = pluginsWithSessions({
     list: async (of, wanted) => (of?.id === 'p1' && (wanted?.ids?.includes(known) ?? true) ? [{ id: known, status: 'working', startedAt: '2026-12-30T10:00:00.000Z', prompt: 'spin', title: 'Spin', computer: hostname() }] : []),
   })
-  const spinning = [known, unknown].map(id => spawn(process.execPath, ['-e', 'while (true);'], { env: { ...process.env, [AGENT_ID_ENV]: id }, stdio: 'ignore' }))
+  const spinning = [known, unknown].map(id => spawn(process.execPath, ['-e', 'while (true);'], { env: { ...process.env, [SESSION_ID_ENV]: id }, stdio: 'ignore' }))
   const stop = new AbortController()
   const app = fakeApp({ projects: async () => [project], plugins, signal: stop.signal })
   const life = measuring({ earlierAfterMs: 0 })

@@ -3,7 +3,7 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { createPlugins, defineModule } from '@openagt/plugins'
 import { createApp, type App } from '../app.js'
-import type { AttentionItem, AttentionRun, UiPlugin } from '../plugin.js'
+import type { AttentionItem, AttentionSession, UiPlugin } from '../plugin.js'
 import { buildWaiting, waitingKey, type Waiting } from './waiting.js'
 import type { ProjectSummary } from './projects.js'
 
@@ -15,24 +15,24 @@ interface OpenPr {
   title: string
   url: string
   createdAt?: string
-  /** The run that opened it. */
-  run?: string
+  /** The session that opened it. */
+  session?: string
 }
 
-/** What the modules of a test say of a project, by its folder, or of the runs with no project, at {@link SESSIONS}. */
+/** What the modules of a test say of a project, by its folder, or of the sessions with no project, at {@link SESSIONS}. */
 interface Said {
   /** Its open pull requests, as a git host's module: each waits on the person. Which ones really do is that module's own to test. */
   prs?: (cwd: string) => Promise<OpenPr[]>
   /** The items of another module, `other`. */
   items?: (cwd: string) => AttentionItem[] | Promise<AttentionItem[]>
-  /** The runs a module knows there. */
-  runs?: (cwd: string) => Promise<Record<string, AttentionRun>>
+  /** The sessions a module knows there. */
+  sessions?: (cwd: string) => Promise<Record<string, AttentionSession>>
 }
 
-/** Where the runs with no project are, in these tests. */
+/** Where the sessions with no project are, in these tests. */
 const SESSIONS = '/sessions'
 
-const appOf = ({ prs, items, runs }: Said): App => {
+const appOf = ({ prs, items, sessions }: Said): App => {
   const module = (name: string, ui: UiPlugin['ui']) => ({ module: defineModule<UiPlugin>({ name, ui }) })
   return createApp(
     createPlugins(
@@ -42,7 +42,7 @@ const appOf = ({ prs, items, runs }: Said): App => {
           attention: async ({ project }) =>
             (project ? ((await prs?.(project.dir)) ?? []) : []).map((pr): AttentionItem => ({
               kind: 'waiting',
-              ...(pr.run !== undefined ? { scope: 'run', run: pr.run } : { scope: 'project' }),
+              ...(pr.session !== undefined ? { scope: 'session', session: pr.session } : { scope: 'project' }),
               id: pr.url,
               words: 'Needs merge',
               title: pr.title,
@@ -52,7 +52,7 @@ const appOf = ({ prs, items, runs }: Said): App => {
               fix: { label: `Open PR #${pr.number}`, href: pr.url },
             })),
         }),
-        module('sessions', { runs: async project => new Map(Object.entries((await runs?.(project?.dir ?? SESSIONS)) ?? {})) }),
+        module('sessions', { sessions: async project => new Map(Object.entries((await sessions?.(project?.dir ?? SESSIONS)) ?? {})) }),
       ],
       { onError: () => {} },
     ),
@@ -62,8 +62,8 @@ const appOf = ({ prs, items, runs }: Said): App => {
 /** What waits on the person in `projects`, and the projects read whole, as the modules of `said` say. */
 const build = (projects: ProjectSummary[], said: Said = {}) => buildWaiting(projects, appOf(said))
 
-/** A run's question, as the module that asks says it. */
-const asks = (run: string, since = '2026-07-16T00:00:00Z'): AttentionItem => ({ kind: 'waiting', scope: 'run', run, id: `${run}:gate-1`, words: 'Needs answer', title: run, mark: 'question', since })
+/** A session's question, as the module that asks says it. */
+const asks = (session: string, since = '2026-07-16T00:00:00Z'): AttentionItem => ({ kind: 'waiting', scope: 'session', session, id: `${session}:gate-1`, words: 'Needs answer', title: session, mark: 'question', since })
 
 test('build rolls up open PRs across projects, newest first', async () => {
   const prsByPath: Record<string, OpenPr[]> = {
@@ -83,7 +83,7 @@ test('build rolls up open PRs across projects, newest first', async () => {
       { project: 'a', detail: '#7', title: 'add cart' },
     ],
   )
-  // Each is github's, about its project (no run here opened it): it needs merging, and its page on the git host fixes it.
+  // Each is github's, about its project (no session here opened it): it needs merging, and its page on the git host fixes it.
   assert.deepEqual(items[0], { kind: 'waiting', module: 'github', scope: 'project', id: 'u3', words: 'Needs merge', title: 'fix login', detail: '#3', mark: 'pull-request', since: '2026-07-15T00:00:00Z', fix: { label: 'Open PR #3', href: 'u3' }, projectId: 'b', projectName: 'b' })
 })
 
@@ -120,11 +120,11 @@ test('build dedupes a PR shared by two registered projects (same repo), keeping 
 test("an item's key is its project, its module, and its own id there, else what it is about", () => {
   const item = (over: Partial<Waiting>): Waiting => ({ kind: 'waiting', module: 'github', scope: 'project', words: 'Needs merge', projectId: 'a', projectName: 'a', ...over })
   assert.equal(waitingKey(item({ id: 'https://gh/pr/1' })), 'a:github:https://gh/pr/1')
-  assert.equal(waitingKey(item({ module: 'tickets', scope: 'run', run: 'r1' })), 'a:tickets:run:r1')
-  // A question with no time of its own has the id `question` in every run, so two agents parked in one project would share
-  // an identity without the run in the question's id — and the dedupe would announce only one of them.
-  const parked = item({ module: 'ask', scope: 'run' })
-  assert.notEqual(waitingKey({ ...parked, run: 'r1', id: 'r1:question' }), waitingKey({ ...parked, run: 'r2', id: 'r2:question' }))
+  assert.equal(waitingKey(item({ module: 'tickets', scope: 'session', session: 'r1' })), 'a:tickets:session:r1')
+  // A question with no time of its own has the id `question` in every session, so two agents parked in one project would share
+  // an identity without the session in the question's id — and the dedupe would announce only one of them.
+  const parked = item({ module: 'ask', scope: 'session' })
+  assert.notEqual(waitingKey({ ...parked, session: 'r1', id: 'r1:question' }), waitingKey({ ...parked, session: 'r2', id: 'r2:question' }))
 })
 
 test('the projects are read at once, not one after the other', async () => {
@@ -142,21 +142,21 @@ test('the projects are read at once, not one after the other', async () => {
   assert.equal(started, 2)
 })
 
-test('a project whose runs cannot be read lists nothing, and is not called read (#1623)', async () => {
-  const runs = async (cwd: string) => (cwd === '/a' ? Promise.reject(new Error('store unreadable')) : {})
-  const { items, whole } = await build([project('a', '/a')], { prs: async () => [{ number: 7, title: 'open', url: 'u7' }], runs })
+test('a project whose sessions cannot be read lists nothing, and is not called read (#1623)', async () => {
+  const sessions = async (cwd: string) => (cwd === '/a' ? Promise.reject(new Error('store unreadable')) : {})
+  const { items, whole } = await build([project('a', '/a')], { prs: async () => [{ number: 7, title: 'open', url: 'u7' }], sessions })
   // What the modules did say is still shown, but the project is not a baseline.
   assert.deepEqual(items.map(i => i.detail), ['#7'])
   assert.deepEqual(whole, ['session'])
 })
 
-test("a request said of a run and by its own project with none is the run's: its row opens the session", async () => {
+test("a request said of a session and by its own project with none is the session's: its row opens the session", async () => {
   const url = 'https://github.com/me/oa-newuser/pull/11'
-  const prs = async (cwd: string): Promise<OpenPr[]> => [{ number: 11, title: 'Add a line', url, createdAt: '2026-11-26T16:00:00Z', ...(cwd === '/tp' ? { run: 'r1' } : {}) }]
+  const prs = async (cwd: string): Promise<OpenPr[]> => [{ number: 11, title: 'Add a line', url, createdAt: '2026-11-26T16:00:00Z', ...(cwd === '/tp' ? { session: 'r1' } : {}) }]
   const both = [project('oa-newuser', '/oa'), project('test-project', '/tp')]
-  // Either order of the projects: the run's is kept.
+  // Either order of the projects: the session's is kept.
   for (const projects of [both, [...both].reverse()]) {
-    assert.deepEqual((await build(projects, { prs })).items.map(item => [item.scope, item.run, item.projectId]), [['run', 'r1', 'test-project']])
+    assert.deepEqual((await build(projects, { prs })).items.map(item => [item.scope, item.session, item.projectId]), [['session', 'r1', 'test-project']])
   }
 })
 
@@ -177,36 +177,36 @@ test('a module that cannot say what waits leaves its project not read whole, and
   assert.deepEqual(read.whole, ['session'], 'so the notifier does not take its silence for a baseline')
 })
 
-test('a run with no project that waits is in the list too, and in the list of each project it is under', async () => {
-  const { items } = await build([project('a', '/a')], { items: cwd => (cwd === SESSIONS ? [asks('s1'), asks('s2')] : []), runs: async cwd => (cwd === SESSIONS ? { s1: { under: ['a'] }, s2: {} } : {}) })
-  assert.deepEqual(items.map(item => [item.run, item.projectId, item.projectName, item.under]), [['s1', 'session', '', ['a']], ['s2', 'session', '', undefined]])
+test('a session with no project that waits is in the list too, and in the list of each project it is under', async () => {
+  const { items } = await build([project('a', '/a')], { items: cwd => (cwd === SESSIONS ? [asks('s1'), asks('s2')] : []), sessions: async cwd => (cwd === SESSIONS ? { s1: { under: ['a'] }, s2: {} } : {}) })
+  assert.deepEqual(items.map(item => [item.session, item.projectId, item.projectName, item.under]), [['s1', 'session', '', ['a']], ['s2', 'session', '', undefined]])
 })
 
-test('two checkouts of one repository list what waits on a run once, and what waits on each project in each (#1554, #2394)', async () => {
-  // They share the records, so a module that reads them finds the same run in both.
-  const items = (cwd: string): AttentionItem[] => (cwd === SESSIONS ? [] : [asks('run-web', '2026-11-19T10:00:00Z'), { kind: 'waiting', scope: 'project', id: 'triage', words: 'Needs triage', title: `New tickets in ${cwd}`, since: '2026-11-19T09:00:00Z' }])
+test('two clones of one repository list what waits on a session once, and what waits on each project in each (#1554, #2394)', async () => {
+  // They share the records, so a module that reads them finds the same session in both.
+  const items = (cwd: string): AttentionItem[] => (cwd === SESSIONS ? [] : [asks('session-web', '2026-11-19T10:00:00Z'), { kind: 'waiting', scope: 'project', id: 'triage', words: 'Needs triage', title: `New tickets in ${cwd}`, since: '2026-11-19T09:00:00Z' }])
   assert.deepEqual(
     (await build([project('p1', '/one'), project('p2', '/two')], { items })).items.map(i => [i.title, i.projectId]),
     [
-      ['run-web', 'p1'],
+      ['session-web', 'p1'],
       ['New tickets in /one', 'p1'],
       ['New tickets in /two', 'p2'],
     ],
   )
 })
 
-test('a run waits by its next step alone: its question first, then its push, then its merge; and on nobody while it works', async () => {
-  const push: AttentionItem = { kind: 'waiting', scope: 'run', run: 'r1', id: 'unpushed:r1', words: 'Needs push', detail: '1 commit', mark: 'branch' }
-  const prs = async (): Promise<OpenPr[]> => [{ number: 4, title: 'Seats', url: 'u4', run: 'r1' }]
-  const words = async (items: AttentionItem[], run: AttentionRun = {}) => (await build([project('a', '/a')], { prs, items: cwd => (cwd === '/a' ? items : []), runs: async () => ({ r1: run }) })).items.map(i => i.words)
+test('a session waits by its next step alone: its question first, then its push, then its merge; and on nobody while it works', async () => {
+  const push: AttentionItem = { kind: 'waiting', scope: 'session', session: 'r1', id: 'unpushed:r1', words: 'Needs push', detail: '1 commit', mark: 'branch' }
+  const prs = async (): Promise<OpenPr[]> => [{ number: 4, title: 'Seats', url: 'u4', session: 'r1' }]
+  const words = async (items: AttentionItem[], session: AttentionSession = {}) => (await build([project('a', '/a')], { prs, items: cwd => (cwd === '/a' ? items : []), sessions: async () => ({ r1: session }) })).items.map(i => i.words)
   assert.deepEqual(await words([push, asks('r1')]), ['Needs answer'])
   assert.deepEqual(await words([push]), ['Needs push'])
   assert.deepEqual(await words([]), ['Needs merge'])
   assert.deepEqual(await words([push], { working: true }), [], 'what it pushed or opened mid-turn is listed once its agent has stopped')
 })
 
-test("an item about someone else's run says whose it is before its words; what is of no run is as it was", async () => {
-  const prs = async (): Promise<OpenPr[]> => [{ number: 1, title: 'theirs', url: 'u1', run: 'r1' }, { number: 2, title: 'mine', url: 'u2', run: 'r2' }, { number: 3, title: 'no run', url: 'u3' }]
-  const { items } = await build([project('a', '/a')], { prs, runs: async () => ({ r1: { whose: 'Rom' }, r2: {} }) })
+test("an item about someone else's session says whose it is before its words; what is of no session is as it was", async () => {
+  const prs = async (): Promise<OpenPr[]> => [{ number: 1, title: 'theirs', url: 'u1', session: 'r1' }, { number: 2, title: 'mine', url: 'u2', session: 'r2' }, { number: 3, title: 'no session', url: 'u3' }]
+  const { items } = await build([project('a', '/a')], { prs, sessions: async () => ({ r1: { whose: 'Rom' }, r2: {} }) })
   assert.deepEqual(items.map(i => i.words), ['Rom · Needs merge', 'Needs merge', 'Needs merge'])
 })

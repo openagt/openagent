@@ -17,7 +17,7 @@ export interface Drawing {
   mark: Mark
   /** When it was drawn: the later ones are drawn over the earlier. */
   at: number
-  /** Who drew it, by login: on a machine shared by a team. */
+  /** Who drew it, by login: on a computer shared by a team. */
   by?: string
   /** The comment it went with, by its id. */
   asked?: string

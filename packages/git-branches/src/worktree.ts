@@ -1,19 +1,19 @@
 import { execFile } from 'node:child_process'
-import { basename, dirname } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { stat } from 'node:fs/promises'
-import { nodeGitRunner, gitReason, originDefaultBranch, publishedBranch, remoteNames, worktreeBranch, type GitRunner } from '@openagt/git'
-import { BRANCHES_DIR, isSafeAgentId, worktreeDirEntries, worktreePath } from '@openagt/sessions/folder'
+import { isGitTimeout, nodeGitRunner, gitReason, originDefaultBranch, publishedBranch, remoteNames, worktreeBranch, type GitRunner } from '@openagt/git'
+import { BRANCHES_DIR, isSafeSessionId, projectCopies, copyPath } from '@openagt/sessions/folder'
 
 /**
  * Git-worktree lifecycle for concurrent agents (#453/#735): give each agent its own
- * checkout so N agents on one repo never fight over the working tree. Pure plumbing
+ * copy so N agents on one repo never fight over the working tree. Pure plumbing
  * over the {@link GitRunner} seam: this module only knows how to add, list, remove,
  * and prune worktrees, and to read what a retention decision needs.
  */
 
 /** One entry parsed from `git worktree list --porcelain`. */
 export interface WorktreeInfo {
-  /** Absolute worktree path (the main checkout included). */
+  /** Absolute worktree path (the project's own folder included). */
   path: string
   /** The checked-out commit. */
   head: string
@@ -23,17 +23,17 @@ export interface WorktreeInfo {
 
 /** Inputs to {@link addWorktree}. The caller owns branch naming (#736). */
 export interface AddWorktreeOptions {
-  agentId: string
+  sessionId: string
   /** The branch to create for the agent. */
   branch: string
   /** Base ref to branch from; defaults to origin's default branch ({@link freshStart}). A `publishedBase` is fetched first ({@link fetchedBase}). */
   base?: string
-  /** Paths from the checkout's root that stay out of it ({@link leaveOut}), asked of the checkout once it is there: what it holds is what the answer is about. */
+  /** Paths from the copy's root that stay out of it ({@link leaveOut}), asked of the copy once it is there: what it holds is what the answer is about. */
   without?: LeaveOut
 }
 
-/** What a checkout leaves out, asked of it once it is there: paths from its root. */
-export type LeaveOut = (checkout: string) => Promise<readonly string[]>
+/** What a copy leaves out, asked of it once it is there: paths from its root. */
+export type LeaveOut = (copy: string) => Promise<readonly string[]>
 
 /** The worktree {@link addWorktree} created. */
 export interface AddedWorktree {
@@ -91,29 +91,42 @@ async function fetchedBase(repo: string, base: string, git: GitRunner): Promise<
  * Create a worktree for an agent on a fresh branch: `git worktree add --no-track -b <branch>
  * <path> <base>`, the base origin's default branch unless the caller names one. No upstream:
  * tracking writes the repository's shared `.git/config`, whose lock a running agent's own git
- * command in another checkout may hold. Git makes the leaf dir (and any missing parents) itself. The
- * `agentId` is validated as path-safe first so a caller can never traverse out of
+ * command in another copy may hold. Git makes the leaf dir (and any missing parents) itself. The
+ * `sessionId` is validated as path-safe first so a caller can never traverse out of
  * `.branches/`. Rejects on any git failure (a caller that wants a
- * run needs its checkout, so failure must surface, not be swallowed).
+ * session needs its copy, so failure must surface, not be swallowed).
  */
 export async function addWorktree(
   repo: string,
   opts: AddWorktreeOptions,
   git: GitRunner = nodeGitRunner(),
 ): Promise<AddedWorktree> {
-  if (!isSafeAgentId(opts.agentId)) throw new Error(`unsafe agent id: ${opts.agentId}`)
-  const path = worktreePath(repo, opts.agentId)
+  if (!isSafeSessionId(opts.sessionId)) throw new Error(`unsafe session id: ${opts.sessionId}`)
+  const path = copyPath(repo, opts.sessionId)
   const base = opts.base !== undefined ? await fetchedBase(repo, opts.base, git) : await freshStart(repo, git)
-  await git(['worktree', 'add', '--no-track', '-b', opts.branch, path, ...(base ? [base] : [])], repo)
+  await addCheckout(repo, path, ['--no-track', '-b', opts.branch, path, ...(base ? [base] : [])], git)
   await leaveOut(path, opts.without, git)
   return { path, branch: opts.branch }
 }
 
 /**
- * Leave what `without` answers out of the checkout at `path`: git's sparse checkout, with
+ * `git worktree add`. The project's `post-checkout` hook runs once the copy is whole, and git fails where the hook
+ * does (Git LFS's, with no `git-lfs` on this computer): the copy is as good as without the hook. Where git itself
+ * fails, it leaves none.
+ */
+async function addCheckout(repo: string, path: string, args: string[], git: GitRunner): Promise<void> {
+  const there = () => stat(join(path, '.git')).then(() => true, () => false)
+  const before = await there()
+  await git(['worktree', 'add', ...args], repo).catch(async (err: unknown) => {
+    if (before || isGitTimeout(err) || !(await there())) throw err
+  })
+}
+
+/**
+ * Leave what `without` answers out of the copy at `path`: git's sparse checkout, with
  * everything else in, so the files are not on disk there while the index keeps them, and nothing
- * is committed about it. A checkout's own setting: the project's other checkouts have all their
- * files. Nothing asked, or none answered, leaves the checkout as it is: a full one stays full.
+ * is committed about it. A copy's own setting: the project's other copies have all their
+ * files. Nothing asked, or none answered, leaves the copy as it is: a full one stays full.
  */
 export async function leaveOut(path: string, without: LeaveOut | undefined, git: GitRunner = nodeGitRunner()): Promise<void> {
   const paths = without ? await without(path) : []
@@ -132,20 +145,20 @@ export async function leaveOut(path: string, without: LeaveOut | undefined, git:
  * answer then says the branch was made again. Every
  * branch the package deletes held no commit of its own, so nothing of the agent's is lost.
  * Anything git refuses — the branch checked out elsewhere, say —
- * rejects, like {@link addWorktree}: a continued agent needs its checkout.
+ * rejects, like {@link addWorktree}: a continued agent needs its copy.
  */
 export async function attachWorktree(
   repo: string,
-  opts: { agentId: string; branch: string; base?: string; without?: LeaveOut },
+  opts: { sessionId: string; branch: string; base?: string; without?: LeaveOut },
   git: GitRunner = nodeGitRunner(),
 ): Promise<AddedWorktree> {
-  if (!isSafeAgentId(opts.agentId)) throw new Error(`unsafe agent id: ${opts.agentId}`)
-  const path = worktreePath(repo, opts.agentId)
+  if (!isSafeSessionId(opts.sessionId)) throw new Error(`unsafe session id: ${opts.sessionId}`)
+  const path = copyPath(repo, opts.sessionId)
   const has = (ref: string) => git(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], repo).then(out => out.trim() !== '', () => false)
-  // A checkout deleted by hand is still registered, and git makes no other in its place: that one alone is forgotten.
+  // A copy deleted by hand is still registered, and git makes no other in its place: that one alone is forgotten.
   if (!(await stat(path).then(() => true, () => false))) await git(['worktree', 'remove', '--force', path], repo).catch(() => {})
   if (await has(`refs/heads/${opts.branch}`)) {
-    await git(['worktree', 'add', path, opts.branch], repo)
+    await addCheckout(repo, path, [path, opts.branch], git)
     await leaveOut(path, opts.without, git)
     return { path, branch: opts.branch }
   }
@@ -157,13 +170,13 @@ export async function attachWorktree(
   for (const ref of starts) if (start === undefined && (await has(ref))) start = ref
   const again = start !== theirs
   start ??= await freshStart(repo, git)
-  await git(['worktree', 'add', '--no-track', '-b', opts.branch, path, ...(start ? [start] : [])], repo)
+  await addCheckout(repo, path, ['--no-track', '-b', opts.branch, path, ...(start ? [start] : [])], git)
   await leaveOut(path, opts.without, git)
   return { path, branch: opts.branch, ...(again ? { again: true } : {}) }
 }
 
 /**
- * Every worktree registered for the repo (the main checkout included). Forgiving:
+ * Every worktree registered for the repo (the project's own folder included). Forgiving:
  * a non-repo / git failure yields `[]` so a reconcile scan never throws.
  */
 export async function listWorktrees(repo: string, git: GitRunner = nodeGitRunner()): Promise<WorktreeInfo[]> {
@@ -197,23 +210,23 @@ export function parseWorktreeList(porcelain: string): WorktreeInfo[] {
 }
 
 /**
- * The checkouts under `.branches/`, by the branch each is on: one `git worktree list`. The
+ * The copies under `.branches/`, by the branch each is on: one `git worktree list`. The
  * project's own folder is not one of them, whatever it has out. Forgiving, like
- * {@link listWorktrees}: a git that cannot answer reads as no checkout.
+ * {@link listWorktrees}: a git that cannot answer reads as no copy.
  */
 export async function checkoutsByBranch(repo: string, git: GitRunner = nodeGitRunner()): Promise<Map<string, string>> {
-  const checkouts = new Map<string, string>()
+  const copies = new Map<string, string>()
   for (const { path, branch } of await listWorktrees(repo, git)) {
-    if (branch && basename(dirname(path)) === BRANCHES_DIR && !checkouts.has(branch)) checkouts.set(branch, path)
+    if (branch && basename(dirname(path)) === BRANCHES_DIR && !copies.has(branch)) copies.set(branch, path)
   }
-  return checkouts
+  return copies
 }
 
 /**
  * Remove an agent's worktree. Tolerant of an already-gone / never-registered path so
  * teardown stays idempotent (a caller may run it twice).
  *
- * Plain removal first: it refuses a checkout git considers unclean, which after the
+ * Plain removal first: it refuses a copy git considers unclean, which after the
  * caller's {@link worktreeClean} check means a state we did not anticipate. Falling back to
  * `--force` keeps teardown working (an ignored build artifact must not strand a
  * worktree forever), but it says so, because forcing past unknown state is exactly
@@ -231,7 +244,7 @@ export async function removeWorktree(repo: string, path: string, git: GitRunner 
     // stderr: on a CLI run stdout carries the JSON result, and this line would corrupt it.
     console.error(`[branches] forced removal of worktree ${path} (git called it unclean)`)
   } catch (err) {
-    // Already removed, or never registered: nothing to do. A checkout still on disk is another
+    // Already removed, or never registered: nothing to do. A copy still on disk is another
     // matter (#1757): a caller told "removed" while it stands would drop its branch next.
     if (await stat(path).then(() => true, () => false)) throw err
   }
@@ -240,7 +253,7 @@ export async function removeWorktree(repo: string, path: string, git: GitRunner 
 /**
  * Delete a branch that holds nothing (#1650). `-D`, because "merged" in git's eyes is the wrong
  * test: the caller proved the branch holds no commit of its own, which is the fact that counts.
- * Forgiving: the checkout is already gone by the time this runs, and a branch that would not
+ * Forgiving: the copy is already gone by the time this runs, and a branch that would not
  * delete is a leftover name, not lost work. Says whether it went, so a caller names only the
  * branches that are actually gone (#1757).
  */
@@ -252,11 +265,11 @@ export async function deleteBranch(repo: string, branch: string, git: GitRunner 
 }
 
 /**
- * The agent's checkout under `.branches/` that is on `branch`, when one still is: a command that
- * acts on a branch by name holds it to that checkout's rules.
+ * The session's copy under `.branches/` that is on `branch`, when one still is: a command that
+ * acts on a branch by name holds it to that copy's rules.
  */
 export async function checkoutOn(repo: string, branch: string, git: GitRunner = nodeGitRunner()): Promise<string | undefined> {
-  for (const entry of await worktreeDirEntries(repo)) if ((await worktreeBranch(entry.path, git)) === branch) return entry.path
+  for (const entry of await projectCopies(repo)) if ((await worktreeBranch(entry.path, git)) === branch) return entry.path
   return undefined
 }
 
@@ -329,9 +342,9 @@ export async function branchPushed(
 }
 
 /**
- * Whether the checkout has nothing uncommitted. A read, never a commit (#1638): the package
- * commits nothing on an agent's behalf, so a checkout holding uncommitted work is one the caller
- * keeps. Throws when git cannot answer, so the caller keeps the checkout rather than guessing.
+ * Whether the copy has nothing uncommitted. A read, never a commit (#1638): the package
+ * commits nothing on an agent's behalf, so a copy holding uncommitted work is one the caller
+ * keeps. Throws when git cannot answer, so the caller keeps the copy rather than guessing.
  */
 export async function worktreeClean(path: string, git: GitRunner = nodeGitRunner()): Promise<boolean> {
   return !(await git(['status', '--porcelain'], path)).trim()

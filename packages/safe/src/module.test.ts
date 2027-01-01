@@ -4,7 +4,7 @@ import { beforeEach, test } from 'node:test'
 import { existsSync } from 'node:fs'
 import { changeSafety, safetyPath } from './safety.js'
 import { fakeApp } from '@openagt/ui/testing'
-import { fakeRun } from '@openagt/sessions/testing'
+import { fakeSession } from '@openagt/sessions/testing'
 import { VM_LINKS, module, uninstallRefusal } from './module.js'
 
 beforeEach(() => changeSafety({ safeMode: false, vm: undefined, seen: undefined }))
@@ -16,14 +16,14 @@ test('safe is a beta plugin kept per computer, named Safe', () => {
 })
 
 test("it holds no automation: it says, in Settings › Safe, to switch them off while the VM is on", () => {
-  assert.equal('scheduled-agents' in module, false)
+  assert.equal('automations' in module, false)
 })
 
 test('`openagent vm` is its word of the openagent command', () => {
   assert.deepEqual(module.ui.commands?.map(command => command.name), ['vm'])
 })
 
-test('`openagent --uninstall` waits while the computer has a VM, then takes off its safety file', async () => {
+test('`openagent --uninstall` waits while the computer has a VM, then removes its safety file', async () => {
   assert.equal(uninstallRefusal({}), undefined)
   assert.equal(uninstallRefusal({ vm: 'deleted' }), undefined)
   for (const vm of ['on', 'off'] as const) assert.match(uninstallRefusal({ vm })!, /Delete it first: `openagent vm delete`/)
@@ -35,9 +35,9 @@ test('`openagent --uninstall` waits while the computer has a VM, then takes off 
   assert.equal(existsSync(safetyPath()), false)
 })
 
-test("in the VM, each run's agent is told the address the person opens what it runs at; elsewhere, nothing", async () => {
+test("in the VM, each session's agent is told the address the person opens what it runs at; elsewhere, nothing", async () => {
   const told = async () => {
-    const ctx = fakeRun()
+    const ctx = fakeSession()
     await module.sessions.beforeAgent!(ctx)
     return ctx.context.map(part => part.text)
   }

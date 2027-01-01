@@ -2,7 +2,7 @@ import { hostname } from 'node:os'
 import { resolve } from 'node:path'
 import { worksInFolder } from '@openagt/sessions/folder'
 import type { ProjectRef } from '@openagt/plugins'
-import type { RunSummary, RunsWanted, SessionPullRequest } from '@openagt/sessions'
+import type { SessionSummary, SessionsWanted, SessionPullRequest } from '@openagt/sessions'
 
 // The sessions the sidebar's Log and the Logs page list, and the search finds: the sessions package's of one project,
 // or of every one, each with its pull requests as its git host's module last read them.
@@ -10,7 +10,7 @@ import type { RunSummary, RunsWanted, SessionPullRequest } from '@openagt/sessio
 /** A session, as a row of a list says it. */
 export interface SessionRow {
   id: string
-  status: 'running' | Exclude<RunSummary['status'], 'working'>
+  status: 'running' | Exclude<SessionSummary['status'], 'working'>
   startedAt: string
   /** When its agent was last prompted, whoever or whatever sent it: the order of the lists. */
   promptedAt: string
@@ -40,7 +40,7 @@ export interface SessionRow {
   base?: string
   /** Working, since when it waits, idle, on commands it runs in the background. */
   backgroundSince?: string
-  /** It works in the project's own folder, with no checkout of its own. */
+  /** It works in the project's own folder, with no copy of its own. */
   inFolder?: true
   /** It ended, and its record is still being saved. */
   saving?: true
@@ -56,7 +56,7 @@ export interface SessionRow {
 export interface ListedSession {
   projectId: string
   projectName: string
-  agent: SessionRow
+  session: SessionRow
 }
 
 /** Which sessions a list asks for. */
@@ -85,9 +85,9 @@ export interface SessionsDeps {
   /** The registered projects. */
   projects: () => Promise<ProjectRef[]>
   /** A project's sessions, or with none the ones with no project; throws where they cannot be read. */
-  sessions: (project: ProjectRef | undefined, wanted?: RunsWanted) => Promise<RunSummary[]>
+  sessions: (project: ProjectRef | undefined, wanted?: SessionsWanted) => Promise<SessionSummary[]>
   /** Their pull requests, by session. */
-  requests: (sessions: readonly RunSummary[]) => Map<string, SessionPullRequest[]>
+  requests: (sessions: readonly SessionSummary[]) => Map<string, SessionPullRequest[]>
   /** This computer's name. */
   here?: string
 }
@@ -95,7 +95,7 @@ export interface SessionsDeps {
 /** A session as read: the project it is in (none: no project), its pull requests, and with no project the projects it has a copy of. */
 export interface Read {
   project: ProjectRef | undefined
-  session: RunSummary
+  session: SessionSummary
   prs: SessionPullRequest[]
   under: { id: string; name: string }[]
 }
@@ -113,9 +113,9 @@ async function readIn(one: ProjectRef | undefined, projects: readonly ProjectRef
 
 const orNone = (read: Promise<Read[]>): Promise<Read[]> => read.catch(() => [])
 
-const promptedAt = (session: RunSummary): string => session.promptedAt ?? session.startedAt
+const promptedAt = (session: SessionSummary): string => session.promptedAt ?? session.startedAt
 
-/** `read` with the last prompted first. Two checkouts of one repository share their records: the first project to list a session keeps it. */
+/** `read` with the last prompted first. Two clones of one repository share their records: the first project to list a session keeps it. */
 function newestFirst(read: readonly Read[]): Read[] {
   const seen = new Set<string>()
   return read.filter(({ session }) => !seen.has(session.id) && seen.add(session.id)).sort((a, b) => promptedAt(b.session).localeCompare(promptedAt(a.session)))
@@ -137,7 +137,7 @@ export async function readSessions({ everywhere = false, limit, kept = [] }: Ses
   const all = newestFirst(read)
   const wanted = new Set(kept)
   const listed = all.filter(({ session }, at) => at < limit || session.status === 'working' || session.status === 'waiting' || wanted.has(session.id))
-  return { sessions: listed.map(({ project, ...one }) => ({ projectId: project?.id ?? NO_PROJECT, projectName: project?.name ?? '', agent: rowOf(one, here) })), whole: all.length <= limit }
+  return { sessions: listed.map(({ project, ...one }) => ({ projectId: project?.id ?? NO_PROJECT, projectName: project?.name ?? '', session: rowOf(one, here) })), whole: all.length <= limit }
 }
 
 /** A session as the search finds it. */
@@ -195,7 +195,7 @@ export async function findSessions(projectIds: readonly string[], deps: Sessions
 }
 
 /** A session's status as the dashboard's words for it know it. */
-const statusOf = ({ status }: RunSummary): SessionRow['status'] => (status === 'working' ? 'running' : status)
+const statusOf = ({ status }: SessionSummary): SessionRow['status'] => (status === 'working' ? 'running' : status)
 
 /** A session as a list's row, `here` this computer's name. */
 function rowOf({ session, prs, under }: Omit<Read, 'project'>, here: string): SessionRow {

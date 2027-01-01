@@ -2,12 +2,12 @@ import { execFile } from 'node:child_process'
 import type { DriverFix, DriverReadiness } from './agent.js'
 
 /**
- * Whether a coding agent's CLI can start a session at all, asked before a run spends a checkout
- * on it: the CLI is installed, and it is logged in. Installed is not the same as usable: a CLI
- * that resolves fine and is logged out starts, and every session dies before its first turn.
+ * Whether a coding agent's CLI can start a session at all, asked before a session spends a copy
+ * on it: the CLI is installed, and it is signed in. Installed is not the same as usable: a CLI
+ * that resolves fine and is signed out starts, and every session dies before its first turn.
  *
  * Only a CLI that says no out loud is a problem. An answer this module cannot read is "could not
- * say" and passes: a wrong "you are logged out" blocks a setup that works, which is worse than
+ * say" and passes: a wrong "you are signed out" blocks a setup that works, which is worse than
  * the dead session this exists to prevent.
  */
 
@@ -22,15 +22,15 @@ export interface CliSpec {
   bin: string
   /** The fix when the CLI is missing, after "`<bin>` not found — ". */
   install: string
-  /** The arguments that ask the CLI whether it is logged in. */
+  /** The arguments that ask the CLI whether it is signed in. */
   authArgs: readonly string[]
   /** Reads the CLI's answer to its login question. `undefined` when it could not say. */
-  loggedIn: (result: { ok: boolean; output: string }) => boolean | undefined
+  signedIn: (result: { ok: boolean; output: string }) => boolean | undefined
   /** The command that logs the CLI in. */
   login: string
   /**
    * The commands a press may run for the person, each with no terminal and no admin: one that
-   * installs the CLI where it is found again (a folder on the PATH runs get), one that logs it in
+   * installs the CLI where it is found again (a folder on the PATH sessions get), one that logs it in
    * in this computer's browser. A CLI with none is fixed by hand, as its line says.
    */
   fixes?: { install?: string; login?: string }
@@ -46,7 +46,7 @@ export interface DriverReadyOptions {
   /** The user `sudo` recorded, named in the root warning. Default `SUDO_USER`. */
   sudoUser?: string | undefined
   /**
-   * Whether the person added an account beside the CLI's own login: one is a login runs use, so the
+   * Whether the person added an account beside the CLI's own login: one is a login sessions use, so the
    * CLI's own is not needed. Unsaid, only the CLI's own login counts.
    */
   addedAccount?: boolean
@@ -66,7 +66,7 @@ export async function checkCliReady(spec: CliSpec, opts: DriverReadyOptions = {}
   const problems: string[] = []
   const warnings: string[] = []
   let fix: DriverFix | undefined
-  let ownLoggedOut = false
+  let ownSignedOut = false
 
   const version = await probe(bin, ['--version'])
   if (!version.ok) {
@@ -76,12 +76,12 @@ export async function checkCliReady(spec: CliSpec, opts: DriverReadyOptions = {}
     const problem = said ? `\`${bin}\` is installed but does not start: ${said}` : `\`${bin}\` not found — ${spec.install}`
     problems.push(problem)
     if (spec.fixes?.install !== undefined) fix = { kind: 'install', command: spec.fixes.install, problem }
-  } else if (spec.loggedIn(await probe(bin, spec.authArgs)) === false) {
-    if (opts.addedAccount) ownLoggedOut = true
+  } else if (spec.signedIn(await probe(bin, spec.authArgs)) === false) {
+    if (opts.addedAccount) ownSignedOut = true
     else {
       const problem = `\`${bin}\` is not signed in. Run \`${spec.login}\`, then start again.`
       problems.push(problem)
-      if (spec.fixes?.login !== undefined) fix = { kind: 'log-in', command: spec.fixes.login, problem }
+      if (spec.fixes?.login !== undefined) fix = { kind: 'sign-in', command: spec.fixes.login, problem }
     }
   }
 
@@ -91,7 +91,7 @@ export async function checkCliReady(spec: CliSpec, opts: DriverReadyOptions = {}
       `OpenAgent runs as root, so the coding agent looks for your login in root's home folder and will not find it. Run OpenAgent as ${sudoUser ? `\`${sudoUser}\`` : 'your own user'}, without \`sudo\`.`,
     )
   }
-  return { problems, warnings, ...(fix ? { fix } : {}), ...(ownLoggedOut ? { ownLoggedOut: true as const } : {}) }
+  return { problems, warnings, ...(fix ? { fix } : {}), ...(ownSignedOut ? { ownSignedOut: true as const } : {}) }
 }
 
 /** The real probe: the binary on `PATH`, ten seconds at most. One still busy then (a slow disk, a computer at its limit) is there, and could not say. */

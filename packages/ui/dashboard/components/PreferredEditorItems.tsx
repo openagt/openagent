@@ -7,12 +7,12 @@ import { OptionLabel } from './ui/option-label.js'
 import { DropdownMenuGroup, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem } from './ui/dropdown-menu.js'
 
 // The "Preferred editor" picker (#727), as one group both menus that offer it render: the project
-// home's ⋮ menu and a session's own menu (AgentActionsMenu). They showed the
+// home's ⋮ menu and a session's own menu (SessionActionsMenu). They showed the
 // same rows from the same two reads, written out twice — so a row added to one silently did not
 // appear in the other.
 
 /**
- * The editors to offer: the ones detected on the daemon's machine, plus the stored one when it is
+ * The editors to offer: the ones detected on the computer OpenAgent runs on, plus the stored one when it is
  * not among them (a hand-set `$OPENAGENT_EDITOR`), so the current choice always has a row.
  */
 function useEditorRows(editor: string | undefined): EditorInfo[] {

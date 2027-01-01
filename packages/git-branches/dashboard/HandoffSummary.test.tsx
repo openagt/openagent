@@ -44,7 +44,7 @@ describe('HandoffSummary', () => {
     expect(screen.getByTitle('1 commit · 1 file · pushed')).toBeTruthy()
   })
 
-  test('a count of none is not drawn: a run that only added lines says what it added', () => {
+  test('a count of none is not drawn: a session that only added lines says what it added', () => {
     render(<HandoffSummary handoff={{ ...worked, files: [{ path: 'src/login.ts', insertions: 1, deletions: 0, binary: false }], insertions: 1, deletions: 0 }} />)
     expect(screen.getByText('+1')).toBeTruthy()
     expect(screen.queryByText('−0')).toBeNull()

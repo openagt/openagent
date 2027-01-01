@@ -77,7 +77,7 @@ export async function originMainRefreshing(cwd: string, deps: FolderBehindDeps =
   return ref
 }
 
-/** How far the project's main checkout is behind its remote's main branch. */
+/** How far the project's own folder is behind its remote's main branch. */
 export async function readFolderBehind(cwd: string, deps: FolderBehindDeps = {}): Promise<FolderBehind | undefined> {
   const git = deps.git ?? nodeGitRunner()
   const main = await mainOf(cwd, git)
@@ -92,7 +92,7 @@ export async function readFolderBehind(cwd: string, deps: FolderBehindDeps = {})
 type Blocked = FolderBehind & { reason: string }
 const updating = new Map<string, Promise<Blocked | undefined>>()
 
-/** Keep concurrent launcher reads and starts from racing to update the same checkout. */
+/** Keep concurrent launcher reads and starts from racing to update the same folder. */
 export async function syncProjectFolder(cwd: string, deps: FolderBehindDeps = {}): Promise<Blocked | undefined> {
   const active = updating.get(cwd)
   if (active) return active

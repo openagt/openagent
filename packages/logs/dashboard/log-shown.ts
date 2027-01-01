@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
 
-/** How many runs the sidebar's Log shows at first, and how many more each time it is scrolled to its end (#2980). */
+/** How many sessions the sidebar's Log shows at first, and how many more each time it is scrolled to its end (#2980). */
 export const LOG_PAGE = 25
 
 /**
- * How many of the Log's rows are drawn: a page, and another at each `more`. `list` says whose runs
- * they are: another list starts from a page again. The run open on the page, at `openAt` in the
+ * How many of the Log's rows are drawn: a page, and another at each `more`. `list` says whose sessions
+ * they are: another list starts from a page again. The session open on the page, at `openAt` in the
  * order shown (-1 when not listed), is always drawn, in its place: the list grows by whole pages to
  * reach it, and keeps what it grew to.
  */

@@ -28,7 +28,7 @@ export interface Request {
   mergeCommit?: string
   /** GitHub will merge it by itself once its checks pass: auto-merge is on for it. */
   armed?: true
-  /** The lines it adds and takes out, as GitHub counts its diff: its own `+N −N`, apart from the session's other requests. */
+  /** The lines it adds and removes, as GitHub counts its diff: its own `+N −N`, apart from the session's other requests. */
   additions?: number
   deletions?: number
 }
@@ -115,7 +115,7 @@ export function sinceFilter(requests: Request[], query: RequestsQuery): Request[
 
 /**
  * The requests matching `query`, newest first as gh lists them. Throws when gh cannot answer
- * (not installed, not logged in, no remote): "none" and "could not tell" must not look alike to a
+ * (not installed, not signed in, no remote): "none" and "could not tell" must not look alike to a
  * caller about to open a request, or keeping a baseline of what it announced. A branch's are this
  * clone's own ({@link ofThisClone}).
  */

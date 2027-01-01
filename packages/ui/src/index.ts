@@ -1,5 +1,5 @@
 /**
- * The types the dashboard reads the daemon's answers as.
+ * The types the dashboard reads OpenAgent's answers as.
  *
  * Not a library API: nothing imports this package by name, and the browser gets its *values* from
  * `client.ts` (the node-free entry) and its data over `POST /_rpc/<name>`. What is left here is the

@@ -1,24 +1,24 @@
 import { nodeGitRunner, worktreeBranch, type GitRunner } from '@openagt/git'
 import { sessionsHome } from '@openagt/local-data'
-import { agentBranchName, worksInFolder, worktreePath, type GitBranchesFacts } from '@openagt/sessions/folder'
-import type { RunContext, SessionPlugin } from '@openagt/sessions/plugin'
+import { agentBranchName, worksInFolder, copyPath, type GitBranchesFacts } from '@openagt/sessions/folder'
+import type { SessionContext, SessionPlugin } from '@openagt/sessions/plugin'
 import { pathWithCommands } from './command-link.js'
-import { copiesLine, copyRepos, makeCheckout, projectsToAdd, release } from './in-run.js'
+import { copiesLine, copyRepos, makeCopy, projectsToAdd, release } from './session-steps.js'
 import { discardWorktree } from './reclaim.js'
 import { addSessionRepos, checkedRepos, foundCopies, moreRepos, sessionRepos } from './session-folder.js'
 import { OWN_SKILL } from './skill-links.js'
 
 /** The agent is told `line` with its first prompt. */
-function tell(ctx: RunContext, line: string | undefined): void {
+function tell(ctx: SessionContext, line: string | undefined): void {
   if (line !== undefined) ctx.context.push({ text: line })
 }
 
 /** What was found out, over what was known. */
-function found(ctx: RunContext, facts: GitBranchesFacts | undefined): void {
+function found(ctx: SessionContext, facts: GitBranchesFacts | undefined): void {
   if (facts !== undefined) ctx.facts['git-branches'] = { ...ctx.facts['git-branches'], ...facts }
 }
 
-/** git-branches' part of a session: the session's checkout and its copies of repos, what its agent is told of them, and the branch it left its work on. `git`, for a test. */
+/** git-branches' part of a session: the session's copy and its copies of repos, what its agent is told of them, and the branch it left its work on. `git`, for a test. */
 export function inSession(git?: GitRunner): SessionPlugin['sessions'] {
   return {
     folder: {
@@ -26,12 +26,12 @@ export function inSession(git?: GitRunner): SessionPlugin['sessions'] {
         const { id, project, settings } = ctx
         const run = git ?? nodeGitRunner(ctx.env)
         const options = ctx.options['git-branches']
-        // The repos are named by whoever wrote the options: a name that is no folder's, or a folder that is no repository's, refuses the run, before anything is made.
+        // The repos are named by whoever wrote the options: a name that is no folder's, or a folder that is no repository's, refuses the session, before anything is made.
         await checkedRepos(options?.repos ?? [], run)
         if (project && !worksInFolder(ctx.options)) {
-          const checkout = await makeCheckout({ id, project, options, ...(ctx.resume ? { resumed: { branch: ctx.facts['git-branches']?.branch } } : {}), settings }, run)
-          ctx.workspace = checkout.workspace
-          found(ctx, checkout.facts)
+          const copy = await makeCopy({ id, project, options, ...(ctx.resume ? { resumed: { branch: ctx.facts['git-branches']?.branch } } : {}), settings }, run)
+          ctx.workspace = copy.workspace
+          found(ctx, copy.facts)
         }
         const copied = await copyRepos(id, { repos: options?.repos, beside: ctx.repos }, run)
         // A session with no project starts in the folder that holds its copies: only a resume given more has new ones to say.
@@ -45,9 +45,9 @@ export function inSession(git?: GitRunner): SessionPlugin['sessions'] {
       foundRepos: ({ id, repos }) => foundCopies(sessionsHome(), id, repos, git),
       release: session => release(session, git),
       async remove({ dir }, id) {
-        const checkout = worktreePath(dir, id)
-        const dropped = await discardWorktree(dir, checkout, git ? { git } : {})
-        if (!dropped.ok) throw new Error(`its folder ${checkout} is not a git worktree; left alone`)
+        const copy = copyPath(dir, id)
+        const dropped = await discardWorktree(dir, copy, git ? { git } : {})
+        if (!dropped.ok) throw new Error(`its folder ${copy} is not a git worktree; left alone`)
       },
     },
     /**
@@ -62,7 +62,7 @@ export function inSession(git?: GitRunner): SessionPlugin['sessions'] {
       if (copies && copies.made.length > 0 && (ctx.project || ctx.resume)) tell(ctx, copiesLine(copies))
       const { projects: picked, repos } = ctx.options['git-branches'] ?? {}
       // The person's projects it may bring in (Any projects): the ones its options name, else the ones a module says.
-      const added = projectsToAdd(ctx.id, { inProject: ctx.project !== undefined, projects: picked ?? ctx.projects, repos, resumed: ctx.resume !== undefined })
+      const added = projectsToAdd({ inProject: ctx.project !== undefined, projects: picked ?? ctx.projects, repos, resumed: ctx.resume !== undefined })
       Object.assign(ctx.env, added.env)
       tell(ctx, added.tell)
     },

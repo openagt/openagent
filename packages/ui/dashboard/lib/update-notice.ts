@@ -15,7 +15,7 @@ import { useSettingsParts, type MountedModules } from './use-modules.js'
 // until Settings › Updates is opened. The session's chat says nothing of it. "After" is this
 // browser's: the commit (or version) it last saw in Settings › Updates is kept here, and one that
 // runs since is an update not seen yet, whenever and however it came (an update pressed elsewhere,
-// the machine updating automatically). A page that runs another build than OpenAgent serves
+// the computer updating automatically). A page that runs another build than OpenAgent serves
 // (`build-watch.ts`) is one too, until it loads the new one.
 // The gear is the one place for every update (his pick, 2026-12-10): a module's update of something
 // on this computer (a coding agent's newer version, `ui.attention`'s note that is an `update`) is its

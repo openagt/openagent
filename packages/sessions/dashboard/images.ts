@@ -15,7 +15,7 @@ async function base64(image: Blob): Promise<string> {
 
 /**
  * Where the images a message goes with are kept: this computer's store, which a
- * run here is handed them from. The message box keeps each through the server part as it comes in,
+ * session here is handed them from. The message box keeps each through the server part as it comes in,
  * and shows a kept one from the package's route.
  */
 export const images = {

@@ -1,18 +1,18 @@
-import type { ChoiceRequest } from '../../../src/log/run-event.js'
+import type { ChoiceRequest } from '../../../src/log/session-event.js'
 import type { GivenItem, KeptImage, QuestionAnswered } from '@openagt/agent-driver/browser'
 import type { By } from '../../../src/browser.js'
 import { createContext, Fragment, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { CalendarClock, Check, CircleX, Copy, PencilLine, TriangleAlert } from 'lucide-react'
 import { CodeWords, Linked, capitalized, cn, Code, Dialog, InlineMarkdown, inPlace, Markdown, pathsIn, useFileNames } from '@openagt/ui/module'
 import type { UiPromptCard, UiPromptCards } from '@openagt/sessions/parts'
-import { DaemonDown, formatClock, ImageTiles } from '@openagt/ui/module/sessions'
+import { OpenAgentDownContext, formatClock, ImageTiles } from '@openagt/ui/module/sessions'
 import { byOpenAgent, whoWords } from '../../../src/in-dashboard/log/by-words.js'
 import { files } from '../../files.js'
 import { images as keptImages } from '../../images.js'
 import { isKeptFile, keptFileName } from '../lib/attachments.js'
 import type { Changed, ContextChange, LoadedEvent, SentPrompt } from '../lib/sent-context.js'
 import { AskedQuestion } from './AskedQuestion.js'
-import { CallRun, Caret, Dots, OpenChevron } from './ToolCalls.js'
+import { CallSession, Caret, Dots, OpenChevron } from './ToolCalls.js'
 import { projectSessions } from '../../parts/server.js'
 
 // The chat's messages: the person's (sent, or waiting for the agent to read it), what else they did
@@ -32,7 +32,7 @@ export function Writing({ text }: { text: string }) {
 }
 
 /**
- * The agent's reply, whole, as Markdown, in the page's own font rather than the log's. The image files it names that the run's log kept (`images`) are drawn from this
+ * The agent's reply, whole, as Markdown, in the page's own font rather than the log's. The image files it names that the session's log kept (`images`) are drawn from this
  * computer's copies, each by its address as the message wrote it.
  */
 export function Reply({ text, images }: { text: string; images?: readonly KeptImage[] | undefined }) {
@@ -142,11 +142,11 @@ function MessageAttachments({ attachments }: { attachments: string[] | undefined
   return <ImageTiles tiles={tiles} className="mb-2 max-w-[80%] justify-end" />
 }
 
-/** The question an answer is to, as the log has it, and the run that asked it. */
+/** The question an answer is to, as the log has it, and the session that asked it. */
 export interface AnsweredIn {
   choice: ChoiceRequest
   projectId: string
-  agentId: string
+  sessionId: string
 }
 
 // A question and the answer the person gave it, in place of the sentence the agent was resumed
@@ -186,7 +186,7 @@ export function Answer({ question, answer, next = [], asked, sent, from }: Quest
   return (
     <AskedQuestion
       projectId={asked.projectId}
-      agentId={asked.agentId}
+      sessionId={asked.sessionId}
       question={asked.choice}
       answered={[answer, ...next.map(each => each.answer)]}
       otherwise={bubble}
@@ -231,7 +231,7 @@ export function ActBubble({ words, at, from }: { words: string; at?: string | un
 // queued for after the turn (⌘Enter) is not in the chat: the bar over the message box keeps it
 // (`QueuedBar.tsx`).
 export function WaitingPrompt({ text, waiting, attachments }: { text: string; waiting: Waiting; attachments?: string[] | undefined }) {
-  const down = useContext(DaemonDown)
+  const down = useContext(OpenAgentDownContext)
   return (
     <div className="group/prompt flex min-w-0 flex-1 flex-col items-end font-sans text-foreground bubble-in">
       <MessageAttachments attachments={attachments} />
@@ -297,11 +297,11 @@ export interface Waiting {
   onSendNow?: (() => void) | undefined
   /** Send now is on its way. */
   sendingNow?: boolean | undefined
-  /** Why the run refused the last Send now. */
+  /** Why the session refused the last Send now. */
   refused?: string | undefined
   /** Cancel and edit: it goes back into the box. */
   onEdit?: (() => void) | undefined
-  /** The turn ended before the agent read it: it is the prompt the run goes on with, as one queued for after the turn is. */
+  /** The turn ended before the agent read it: it is the prompt the session goes on with, as one queued for after the turn is. */
   next?: boolean | undefined
 }
 
@@ -538,19 +538,19 @@ function Given({ item: { name, note, text, kept, items }, how }: { item: GivenIt
   )
 }
 
-/** The text the run's log kept as `kept`, that of the thing `name`, whole, as it was for the run: the page is sent it only now that it is opened. */
+/** The text the session's log kept as `kept`, that of the thing `name`, whole, as it was for the session: the page is sent it only now that it is opened. */
 function KeptText({ name, kept }: { name: string; kept: string }) {
-  const { projectId, agentId } = useContext(CallRun) ?? {}
+  const { projectId, sessionId } = useContext(CallSession) ?? {}
   const [read, setRead] = useState<{ text: string | null } | 'failed'>()
   useEffect(() => {
-    if (projectId === undefined || agentId === undefined) return
+    if (projectId === undefined || sessionId === undefined) return
     let gone = false
-    projectSessions.kept(projectId, { agentId, name: kept }).then(
+    projectSessions.kept(projectId, { sessionId, name: kept }).then(
       text => void (gone || setRead({ text })),
       () => void (gone || setRead('failed')),
     )
     return () => void (gone = true)
-  }, [projectId, agentId, kept])
+  }, [projectId, sessionId, kept])
   if (read === undefined) {
     return (
       <div role="status" aria-label={`Loading ${name}`} className="flex h-5 items-center">

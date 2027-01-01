@@ -8,7 +8,7 @@ import { HOST } from './reach.js'
 import { changeSafety, readSafety } from './safety.js'
 
 // The person's own GitHub logins that agents can use on this computer: their `gh`, what git keeps
-// for github.com, their SSH keys; and the browsers signed in to GitHub. A run works as an account
+// for github.com, their SSH keys; and the browsers signed in to GitHub. A session works as an account
 // of OpenAgent's, but its agent runs as the person's own user, so what their terminal can reach an
 // agent can too. Each is asked the way a program of the person's would ask it, and no secret is
 // printed, kept or sent anywhere but to GitHub, whose it is.
@@ -78,7 +78,7 @@ export async function ghLogins({ ask }: Pick<OwnLoginsDeps, 'ask'> = ownLoginsDe
  * Log the person's `gh` out of `login` on GitHub: it forgets its token (a recent `gh` revokes it
  * too), and keeps the other accounts. Throws what `gh` said when it still keeps it.
  */
-export async function ghLogout(login: string, deps: Pick<OwnLoginsDeps, 'ask'> = ownLoginsDeps): Promise<void> {
+export async function ghSignOut(login: string, deps: Pick<OwnLoginsDeps, 'ask'> = ownLoginsDeps): Promise<void> {
   // Named as `gh` keeps it: GitHub's logins have no case, `gh`'s names of them have.
   const kept = (await ghLogins(deps)).find(one => sameLogin(one, login))
   if (kept === undefined) throw new Error(`\`gh\` is not signed in to @${login} on this computer.`)

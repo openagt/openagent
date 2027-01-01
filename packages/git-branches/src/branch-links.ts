@@ -1,17 +1,17 @@
 import { lstat, mkdir, readdir, readlink, symlink, unlink } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { nodeGitRunner, type GitRunner, worktreeBranch } from '@openagt/git'
-import { BRANCHES_DIR, isAgentBranch, worktreeDirEntries, type WorktreeDirEntry } from '@openagt/sessions/folder'
+import { BRANCHES_DIR, isAgentBranch, projectCopies, type CopyEntry } from '@openagt/sessions/folder'
 
-// The branches view (#1580): every checkout under `.branches/` is a directory named as the branch
+// The branches view (#1580): every copy under `.branches/` is a directory named as the branch
 // it was created on (`agent-<id>`), and this pass keeps the *current* names reachable beside them —
-// a symlink named as the branch a checkout is on now, whenever that differs from the dir's own
+// a symlink named as the branch a copy is on now, whenever that differs from the dir's own
 // name (the agent names its session early). So `cd .branches/<name>` reaches any session's
-// checkout by its name, and a rename costs a link, never moving a checkout under a live agent
+// copy by its name, and a rename costs a link, never moving a copy under a live agent
 // (the #1589 review's call).
 //
-// Reconciled after each checkout is made and after each change through the command line: derive
-// the wanted links from the checkouts on disk, add what is missing, drop only our own stale links.
+// Reconciled after each copy is made and after each change through the command line: derive
+// the wanted links from the copies on disk, add what is missing, drop only our own stale links.
 
 /** The filesystem the reconcile needs; `node:fs/promises` in production. */
 export interface LinksFs {
@@ -43,45 +43,45 @@ const nodeLinksFs: LinksFs = {
 export interface BranchLinksDeps {
   git?: GitRunner
   fs?: LinksFs
-  /** The checkouts on disk (default {@link worktreeDirEntries}). */
-  worktrees?: (cwd: string) => Promise<WorktreeDirEntry[]>
-  /** The branch a worktree is on, or none when the path is not a worktree root (default {@link worktreeBranch}). */
+  /** The copies on disk (default {@link projectCopies}). */
+  copies?: (cwd: string) => Promise<CopyEntry[]>
+  /** The branch a copy is on, or none when the path is not a copy root (default {@link worktreeBranch}). */
   branchOf?: (path: string) => Promise<string | undefined>
 }
 
 /**
- * Bring one project's `.branches/` links in line with its worktrees: one link per worktree, named
- * as the branch the worktree is on right now. Renames are covered by the same rule — the old name
+ * Bring one project's `.branches/` links in line with its copies: one link per copy, named
+ * as the branch the copy is on right now. Renames are covered by the same rule — the old name
  * stops being wanted and is dropped, the new one is created.
  *
  * Touches only what is provably ours: a link is created, replaced, or removed only when it points
- * (or would point) at a sibling checkout; anything else at those paths — a user's own file, dir,
+ * (or would point) at a sibling copy; anything else at those paths — a user's own file, dir,
  * or symlink — is left alone. Never throws.
  */
 export async function reconcileBranchLinks(cwd: string, deps: BranchLinksDeps = {}): Promise<void> {
   const git = deps.git ?? nodeGitRunner()
   const fs = deps.fs ?? nodeLinksFs
-  const worktrees = deps.worktrees ?? worktreeDirEntries
-  // A `.branches/` directory that is not a worktree root reads as no branch (#1654): otherwise
+  const copies = deps.copies ?? projectCopies
+  // A `.branches/` directory that is not a copy root reads as no branch (#1654): otherwise
   // it reads as the enclosing repo's, and a link named after the user's own branch appears.
   const branchOf = deps.branchOf ?? ((path: string) => worktreeBranch(path, git))
 
   const linksDir = join(cwd, BRANCHES_DIR)
   /** Link name -> relative target, derived from what is actually checked out. */
   const wanted = new Map<string, string>()
-  for (const entry of await worktrees(cwd).catch((): WorktreeDirEntry[] => [])) {
+  for (const entry of await copies(cwd).catch((): CopyEntry[] => [])) {
     const branch = await branchOf(entry.path).catch(() => undefined)
-    // A detached worktree has no name to link; a slashed name cannot be a
+    // A detached copy has no name to link; a slashed name cannot be a
     // link name at all — both simply get no link.
     if (!branch || branch.includes('/')) continue
-    // The link is a sibling of the checkout. A dir already carrying the branch's name needs none.
+    // The link is a sibling of the copy. A dir already carrying the branch's name needs none.
     const target = basename(entry.path)
     if (branch === target) continue
     wanted.set(branch, target)
   }
 
-  // Drop our stale links: entries that are symlinks to a sibling checkout but no longer wanted,
-  // or wanted with a different target (a reused branch name now belongs to a newer worktree).
+  // Drop our stale links: entries that are symlinks to a sibling copy but no longer wanted,
+  // or wanted with a different target (a reused branch name now belongs to a newer copy).
   for (const name of await fs.readdir(linksDir)) {
     const path = join(linksDir, name)
     const target = await fs.readlink(path)

@@ -2,7 +2,7 @@ import type { DriverReadiness } from '@openagt/agent-driver'
 import { MODULE_NAME } from '@openagt/plugins'
 import { PROFILES } from '../profiles-setting.js'
 import type { ProfileOptions } from '../profiles.js'
-import type { RunOptions } from '../run-options.js'
+import type { SessionOptions } from '../session-options.js'
 import { profileOptions } from '../profile-options.js'
 import type { LocalSessions } from '../engine/host.js'
 import { worksInFolder, type WorksIn } from '../folder/branches-options.js'
@@ -23,7 +23,7 @@ export interface SessionStart {
    * slice per module, each read by its module's steps, which refuse a slice that is not what they
    * take. What is picked here goes over the picks below.
    */
-  options?: RunOptions
+  options?: SessionOptions
   /** The images the prompt goes with, by the names they were kept under: the agent looks at them with it. */
   images?: string[]
   /** The files the prompt goes with, by the names they were kept under: the agent is told where each is. */
@@ -38,9 +38,9 @@ export interface SessionStart {
 }
 
 /** What a start came to: the id of the session it began, or why there is none. */
-export type SessionStarted = { ok: true; agentId: string } | { ok: false; error: string }
+export type SessionStarted = { ok: true; sessionId: string } | { ok: false; error: string }
 
-/** What is read of the call that starts a session: its project, the settings, and whose it is on a machine shared by a team. */
+/** What is read of the call that starts a session: its project, the settings, and whose it is on a computer shared by a team. */
 type StartHost = Pick<RpcHost, 'project' | 'settings' | 'caller'>
 
 /**
@@ -56,8 +56,8 @@ export async function startSession(sessions: Pick<LocalSessions, 'start'>, host:
   const prompt = typeof start.prompt === 'string' ? start.prompt.trim() : ''
   // The images and the files are taken by their names, or refused, by the sessions themselves.
   if (prompt === '' && images.length + files.length === 0) return { ok: false, error: 'a prompt, an image or a file is required' }
-  if (options !== undefined && !isRunOptions(options)) return { ok: false, error: 'The run options are one object per module.' }
-  if (title !== undefined && (typeof title !== 'string' || title.trim() === '')) return { ok: false, error: 'A run is named in words.' }
+  if (options !== undefined && !isSessionOptions(options)) return { ok: false, error: 'The session options are one object per module.' }
+  if (title !== undefined && (typeof title !== 'string' || title.trim() === '')) return { ok: false, error: 'A session is named in words.' }
   const project = await host.project()
   const picked = isPublishPick(publish) ? publish : (await profileStart(host, options?.profiles?.profile)).publish
   const place = (project ? await worksInOf(options ?? {}, picked, host) : undefined)?.place ?? 'branch'
@@ -70,7 +70,7 @@ export async function startSession(sessions: Pick<LocalSessions, 'start'>, host:
       ...(title !== undefined ? { title: Promise.resolve(title.trim()) } : {}),
       options: startOptions(options ?? {}, pickWhere(picked, place), place, host),
     })
-    return { ok: true, agentId: id }
+    return { ok: true, sessionId: id }
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) }
   }
@@ -79,9 +79,9 @@ export async function startSession(sessions: Pick<LocalSessions, 'start'>, host:
 /**
  * A start's picks as the session's options: one slice per module that acts on them (#2394), with the
  * level and the place the start decided. Who the session is for is the signed-in caller's, never a
- * page's word: on a machine shared by a team, their logins and the shared ones are the ones it takes.
+ * page's word: on a computer shared by a team, their logins and the shared ones are the ones it takes.
  */
-function startOptions(picked: RunOptions, pick: PublishPick, place: WorksIn, { caller }: Pick<RpcHost, 'caller'>): RunOptions {
+function startOptions(picked: SessionOptions, pick: PublishPick, place: WorksIn, { caller }: Pick<RpcHost, 'caller'>): SessionOptions {
   const { caller: _said, 'git-branches': branches, ...others } = picked
   // The place is named only for a session in the project's folder: one told nothing gets a branch of its own.
   const { worksIn: _place, ...onBranch } = branches ?? {}
@@ -100,14 +100,14 @@ function startOptions(picked: RunOptions, pick: PublishPick, place: WorksIn, { c
  * beside the pick every session has, a word: how far it takes its work. What a slice holds is its
  * module's to check: its steps refuse what they do not take.
  */
-export function isRunOptions(value: unknown): value is RunOptions {
+export function isSessionOptions(value: unknown): value is SessionOptions {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
   return Object.entries(value).every(([key, slice]) =>
     key === 'publish' ? typeof slice === 'string' : MODULE_NAME.test(key) && typeof slice === 'object' && slice !== null && !Array.isArray(slice),
   )
 }
 
-/** What a session on the profile `id` starts with, Default where none is named: on a machine shared by a team, off the profiles of whoever asks. */
+/** What a session on the profile `id` starts with, Default where none is named: on a computer shared by a team, off the profiles of whoever asks. */
 export async function profileStart({ settings }: Pick<RpcComputerHost, 'settings'>, id: string | undefined): Promise<ProfileOptions> {
   return profileOptions(await settings.get(PROFILES), id)
 }
@@ -120,13 +120,13 @@ export interface StartPlace extends WorkPlace {
 
 /**
  * Where a session these picks start would work, as the start decides it (`works-in.ts`): `null` where
- * there is nothing to say of it, a session with no project, or on a machine shared by a team.
+ * there is nothing to say of it, a session with no project, or on a computer shared by a team.
  */
-export async function startPlace(sessions: Pick<LocalSessions, 'list'>, host: StartHost, { options, publish }: { options?: RunOptions; publish?: PublishPick }): Promise<StartPlace | null> {
+export async function startPlace(sessions: Pick<LocalSessions, 'list'>, host: StartHost, { options, publish }: { options?: SessionOptions; publish?: PublishPick }): Promise<StartPlace | null> {
   const project = await host.project()
   if (!project) return null
   const [place, listed] = await Promise.all([
-    worksInOf(isRunOptions(options) ? options : {}, isPublishPick(publish) ? publish : undefined, host),
+    worksInOf(isSessionOptions(options) ? options : {}, isPublishPick(publish) ? publish : undefined, host),
     sessions.list(project).catch(() => []),
   ])
   const others = listed.filter(session => session.status === 'working' && worksInFolder(session.options)).length
@@ -134,16 +134,16 @@ export async function startPlace(sessions: Pick<LocalSessions, 'list'>, host: St
 }
 
 /**
- * What would stop a session in the call's project before it spends a checkout, said in the launcher
- * before the start, given the launcher's picks for it. A missing CLI or a logged-out one is a problem
+ * What would stop a session in the call's project before it spends a copy, said in the launcher
+ * before the start, given the launcher's picks for it. A missing CLI or a signed-out one is a problem
  * the session itself would refuse on; a warning is said and blocks nothing. A check that fails is said
  * as a warning: it is a broken check, not a reason to stop.
  */
-export async function startCheck(sessions: Pick<LocalSessions, 'check'>, host: Pick<RpcHost, 'project'>, { options }: { options?: RunOptions }): Promise<Pick<DriverReadiness, 'problems' | 'warnings' | 'fix'>> {
+export async function startCheck(sessions: Pick<LocalSessions, 'check'>, host: Pick<RpcHost, 'project'>, { options }: { options?: SessionOptions }): Promise<Pick<DriverReadiness, 'problems' | 'warnings' | 'fix'>> {
   const project = await host.project()
   try {
     // Asked as the launcher opens and at each change of its picks: a start is near, on these picks, and what that session will want first may be readied.
-    const { problems, warnings, fix } = await sessions.check({ ...(project ? { project } : {}), options: isRunOptions(options) ? options : {} })
+    const { problems, warnings, fix } = await sessions.check({ ...(project ? { project } : {}), options: isSessionOptions(options) ? options : {} })
     return { problems, warnings, ...(fix ? { fix } : {}) }
   } catch (err) {
     return { problems: [], warnings: [err instanceof Error ? err.message : String(err)] }

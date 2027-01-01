@@ -8,12 +8,12 @@ import { GitHubMark } from './GitHubMark.js'
 import { useSignIn, type TeamState } from '../lib/team.js'
 
 // Signing in with GitHub (Team mode, src/team/team-gate.ts): the page a browser not signed in gets
-// on a shared machine (his pick 1A: a page of its own, nothing of the dashboard behind it), and
+// on a shared computer (his pick 1A: a page of its own, nothing of the dashboard behind it), and
 // the same steps where its first owner turns Team mode on (Settings › Team). GitHub's device sign-in: a
 // press asks for a code and copies it, and it is pasted on GitHub's page; this page goes on by
 // itself once GitHub says yes.
 
-/** The page of a shared machine for a browser not signed in. */
+/** The page of a shared computer for a browser not signed in. */
 export function TeamSignInPage({ team }: { team: Extract<TeamState, { on: true }> }) {
   const done = useCallback(() => location.reload(), [])
   return (

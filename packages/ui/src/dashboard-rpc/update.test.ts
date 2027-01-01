@@ -7,7 +7,7 @@ import { handDownTestDistribution } from '../test-distribution.js'
 import { asCaller } from '../team/caller.js'
 import type { Updater, UpdateStep } from '../update/updater.js'
 
-// The update's RPCs (#2452): read by anyone who may see the dashboard, started by the machine's owner alone.
+// The update's RPCs (#2452): read by anyone who may see the dashboard, started by the computer's owner alone.
 
 handDownTestDistribution()
 
@@ -63,7 +63,7 @@ test('anyone who may see the dashboard looks for an update: it only looks, and a
   assert.equal(openAgentUpdate.asked, 0, 'nothing is built')
 })
 
-test('an owner, or anyone on a machine with no team, starts the update; a teammate is refused and nothing starts', async () => {
+test('an owner, or anyone on a computer with no team, starts the update; a teammate is refused and nothing starts', async () => {
   const openAgentUpdate = updater()
   const ctx = testDashboardContext({ openAgentUpdate })
   const teammate = { login: 'rom', owner: false, owners: ['dan', 'kim'] }
@@ -99,7 +99,7 @@ test('updating automatically: on until the owner switches it off, null with noth
   await assert.rejects(asCaller(teammate, () => setUpdateAutomatically(ctx, false)), /Only @dan or @kim can update OpenAgent on this computer/)
   assert.equal(await onUpdateAutomatically(ctx), true)
   await asCaller({ login: 'dan', owner: true, first: true, owners: ['dan'] }, () => setUpdateAutomatically(ctx, false))
-  assert.equal(await asCaller(teammate, () => onUpdateAutomatically(ctx)), false, "the machine's, the same for all")
+  assert.equal(await asCaller(teammate, () => onUpdateAutomatically(ctx)), false, "the computer's, the same for all")
   await setUpdateAutomatically(ctx, true)
   assert.equal(await onUpdateAutomatically(ctx), true)
 })

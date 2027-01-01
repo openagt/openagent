@@ -29,9 +29,9 @@ export function paceName(days: number): string {
 
 /**
  * Where automations stop on every account of this computer: how far from an even pace through an
- * account's week a run an automation starts by itself may still start on it, in percentage points,
+ * account's week a session an automation starts by itself may still start on it, in percentage points,
  * a whole number of half days within {@link MAX_DAYS} either way; half a day ahead until it is
- * moved. One line for the computer, whoever's account it is and whoever the run is for. A number
+ * moved. One line for the computer, whoever's account it is and whoever the session is for. A number
  * that is not one reads as unset.
  */
 export const LINE = defineSetting<number>({

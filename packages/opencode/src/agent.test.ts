@@ -21,7 +21,7 @@ test('the plugin gives sessions OpenCode, and is kept per computer, as the progr
   assert.deepEqual(module.sessions?.agents?.map(agent => [agent.id, agent.label]), [['opencode', 'OpenCode']])
 })
 
-test("a run's driver is OpenCode over ACP, with no list of accounts: it runs on the logins OpenCode has", () => {
+test("a session's driver is OpenCode over ACP, with no list of accounts: it runs on the logins OpenCode has", () => {
   const agent = opencodeAgent()
   const driver = agent.driver({ env: {}, personal })
   assert.ok(driver instanceof AcpDriver)

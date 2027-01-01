@@ -1,29 +1,29 @@
-import { startOfId, readCard, runIdsOf, type RecordsReader } from '@openagt/sessions/record'
+import { startOfId, readCard, sessionIdsOf, type RecordsReader } from '@openagt/sessions/record'
 
-// Who works in a project: whoever started runs there, as its records tell it (each run is kept
+// Who works in a project: whoever started sessions there, as its records tell it (each session is kept
 // under the person who started it, so the people are the records' own folders), and whoever
-// committed to its main branch. For each, in the last days, their runs (how many, what they cost,
+// committed to its main branch. For each, in the last days, their sessions (how many, what they cost,
 // how many are going now) and their commits, when they last did either, and the name git knows
-// them by. Only the runs of those days are read: an id says when its run started, so the rest are
+// them by. Only the sessions of those days are read: an id says when its session started, so the rest are
 // passed over unread.
 
 /** What a person did in the project, as `logs people` says it. */
 export interface PersonActivity {
-  /** Their email: the folder their runs are kept in, and what their commits are signed with. */
+  /** Their email: the folder their sessions are kept in, and what their commits are signed with. */
   person: string
   /** The name their commits carry, when git knows one. */
   name?: string
-  /** Runs they started in the days asked for. */
-  runs: number
+  /** Sessions they started in the days asked for. */
+  sessions: number
   /** Of those, how many are going now. */
   running: number
   /** Of those, how many wait on an answer to go on. */
   waiting: number
-  /** What those runs cost, in US dollars. */
+  /** What those sessions cost, in US dollars. */
   cost: number
   /** Commits of theirs on the main branch in those days. */
   commits: number
-  /** When they last started a run or made a commit, ISO. */
+  /** When they last started a session or made a commit, ISO. */
   lastAt: string
   /** It is the person at this computer, by its git email. */
   you?: true
@@ -51,9 +51,9 @@ const NO_PERSON = /noreply|no-reply|\[bot\]/i
 /** GitHub's own address for a person's account, what a server's git signs with: it says no-reply, and is theirs. A bot's has `[bot]` in it. */
 const PERSONS_OWN_ADDRESS = /^[^[\]]+@users\.noreply\.github\.com$/i
 
-/** The busiest first: the most runs and commits together, then the most lately active. */
+/** The busiest first: the most sessions and commits together, then the most lately active. */
 function busiestFirst(a: PersonActivity, b: PersonActivity): number {
-  return b.runs + b.commits - (a.runs + a.commits) || b.lastAt.localeCompare(a.lastAt)
+  return b.sessions + b.commits - (a.sessions + a.commits) || b.lastAt.localeCompare(a.lastAt)
 }
 
 /** A sum of US dollars, to the cent. */
@@ -62,8 +62,8 @@ function toCents(usd: number): number {
 }
 
 /**
- * Each person who started runs under `dir` or made commits among `commits`, the busiest first:
- * their runs and commits since `since`, when they last did either, and their name from the commits;
+ * Each person who started sessions under `dir` or made commits among `commits`, the busiest first:
+ * their sessions and commits since `since`, when they last did either, and their name from the commits;
  * the person at this computer, `me` by git's email, by git's name when no commit gives one.
  */
 export async function peopleOf(reader: RecordsReader, dir: string, since: number, me: { email: string; name?: string } | undefined, commits: CommitLine[] = []): Promise<PersonActivity[]> {
@@ -72,19 +72,19 @@ export async function peopleOf(reader: RecordsReader, dir: string, since: number
   const entry = (email: string, at: number): PersonActivity => {
     const key = email.toLowerCase()
     let person = byEmail.get(key)
-    if (!person) byEmail.set(key, (person = { person: email, runs: 0, running: 0, waiting: 0, cost: 0, commits: 0, lastAt: new Date(at).toISOString(), ...(isMe(email) ? { you: true as const } : {}) }))
+    if (!person) byEmail.set(key, (person = { person: email, sessions: 0, running: 0, waiting: 0, cost: 0, commits: 0, lastAt: new Date(at).toISOString(), ...(isMe(email) ? { you: true as const } : {}) }))
     if (new Date(at).toISOString() > person.lastAt) person.lastAt = new Date(at).toISOString()
     return person
   }
   for (const folder of await reader.list(dir)) {
-    const ids = await runIdsOf(reader, dir, folder)
+    const ids = await sessionIdsOf(reader, dir, folder)
     if (ids.length === 0) continue
     const person = entry(folder, startOfId(ids[0]!))
     for (const id of ids) {
       if (!(startOfId(id) >= since)) break
       const card = await readCard(reader, dir, { person: folder, id })
       if (!card) continue
-      person.runs++
+      person.sessions++
       if (card.status === 'running') person.running++
       if (card.status === 'waiting') person.waiting++
       person.cost += card.cost ?? 0

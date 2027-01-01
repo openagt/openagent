@@ -4,11 +4,11 @@ import { forgetRemembered, type ModuleCallResult } from '@openagt/ui/module'
 import { fakeHost, openMenu, renderWithHost } from '@openagt/ui/module/testing'
 import type { UiComposerControlProps, UiControlSaid } from '@openagt/sessions/parts'
 import { GearMenu, gear, linePress, loadingLines, openSetupLine, setupLine } from '@openagt/sessions/parts/testing'
-import type { RunOptions } from '@openagt/sessions'
+import type { SessionOptions } from '@openagt/sessions'
 import type { AccountsRead } from './calls.js'
 import { AccountControl } from './AccountControl.js'
 
-// The GitHub account a run works as, a line of the gear's menu under the message box
+// The GitHub account a session works as, a line of the gear's menu under the message box
 // (`composer.control` at `setup`), its module's calls as a test answers them: in the launcher the
 // account this session works as, in a session the one its record keeps, in a profile's editor the
 // profile's.
@@ -21,8 +21,8 @@ const ACCOUNTS: AccountsRead = {
   tool: 'gh',
   installed: true,
   accounts: [
-    { login: 'octo', runs: true, ok: true, avatar: 'https://avatars.example/octo' },
-    { login: 'octo-agent', runs: false, ok: true, avatar: '' },
+    { login: 'octo', forSessions: true, ok: true, avatar: 'https://avatars.example/octo' },
+    { login: 'octo-agent', forSessions: false, ok: true, avatar: '' },
   ],
   projects: ['shop'],
 }
@@ -126,19 +126,19 @@ describe("the launcher's account", () => {
 
 describe("a session's account", () => {
   test('the account its record keeps, said and not offered; a record that kept none says so', async () => {
-    const { told, unmount } = renderControl({ in: 'session', agentId: 'run-1', options: { github: { account: 'octo-agent' } } })
+    const { told, unmount } = renderControl({ in: 'session', sessionId: 'session-1', options: { github: { account: 'octo-agent' } } })
     expect(heard(await setupLine('GitHub account'))).toBe('GitHub account: @octo-agent. This session works as @octo-agent on GitHub')
     expect(told.said).toEqual({ words: '@octo-agent' })
     unmount()
-    const none = renderControl({ in: 'session', agentId: 'run-1', options: {} })
+    const none = renderControl({ in: 'session', sessionId: 'session-1', options: {} })
     expect(heard(await setupLine('GitHub account'))).toBe('GitHub account: Not recorded. This project is on GitHub')
     expect(none.told.said).toBeUndefined()
   })
 })
 
 describe("a profile's account", () => {
-  test("not picked until one is, saying whose holds meanwhile; a pick is the profile's, not picked takes it out again; one the computer no longer has stays named", async () => {
-    const onChange = vi.fn<(options: RunOptions) => void>()
+  test("not picked until one is, saying whose holds meanwhile; a pick is the profile's, not picked removes it again; one the computer no longer has stays named", async () => {
+    const onChange = vi.fn<(options: SessionOptions) => void>()
     const { told, rerender, props } = renderControl({ in: 'profile', defaults: { github: { account: 'octo-agent' } }, onChange })
     expect(heard(await openSetupLine('GitHub account'))).toBe('GitHub account: @octo-agent')
     expect(told.said).toEqual({ words: '@octo-agent' })

@@ -43,7 +43,7 @@ test("an account's token is asked of gh once while the file gh keeps it in stays
     assert.equal(await tokenOf('acme-agent', dir, '/', gh), 'first')
     assert.equal(await tokenOf('acme-agent', dir, '/', gh), 'first')
     assert.equal(asked.length, 1)
-    // gh logs in again: a new token, written to its file anew.
+    // gh signs in again: a new token, written to its file anew.
     token = 'second'
     keepVerified(dir, 'second', 'acme-agent')
     await rm(join(dir, 'hosts.yml'))

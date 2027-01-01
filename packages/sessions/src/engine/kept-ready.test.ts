@@ -30,9 +30,9 @@ test("the launcher's check that passed is not asked again for the same place; an
 })
 
 test("a check that found a problem is asked again, so the fix the person just made is seen at once", async () => {
-  const loggedOut: DriverReadiness = { problems: ['Claude Code is not logged in.'], warnings: [] }
-  const { check, asked } = counted([loggedOut, { problems: [], warnings: [] }])
-  assert.deepEqual(await check('/w/shop'), loggedOut)
+  const signedOut: DriverReadiness = { problems: ['Claude Code is not signed in.'], warnings: [] }
+  const { check, asked } = counted([signedOut, { problems: [], warnings: [] }])
+  assert.deepEqual(await check('/w/shop'), signedOut)
   assert.deepEqual(await check('/w/shop'), { problems: [], warnings: [] })
   await check('/w/shop')
   assert.equal(asked(), 2)

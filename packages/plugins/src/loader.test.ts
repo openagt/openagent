@@ -5,7 +5,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Store } from '@openagt/local-data'
-import { createPlugins, DISTRIBUTION_ENV, loadHandedDown, type DistributionEntry, type PluginError, type RunPlugins } from './loader.js'
+import { createPlugins, DISTRIBUTION_ENV, loadHandedDown, type DistributionEntry, type PluginError, type SessionPlugins } from './loader.js'
 import { defineModule, isComputers, type ModuleDefinition } from './module.js'
 import type { ProjectRef } from './project-ref.js'
 import { memoryStore } from '@openagt/local-data/testing'
@@ -125,10 +125,10 @@ test("a question of every module's rows reads each scope's settings once", async
   assert.deepEqual(reads.sort(), ['computer settings.json', 'person settings.json', 'project settings.json'])
 })
 
-test('a run goes without the plugins its options name; a module with no switch named there stays on', async () => {
+test('a session goes without the plugins its options name; a module with no switch named there stays on', async () => {
   const plugins = hooksOf([{ module: defineModule({ name: 'github' }) }, { module: defineModule({ name: 'browser', plugin: { scope: 'project' } }) }])
   await plugins.setEnabled('browser', true, P1)
-  const names = async (project: ProjectRef, options: RunPlugins) => (await plugins.on(project, options)).map(module => module.name)
+  const names = async (project: ProjectRef, options: SessionPlugins) => (await plugins.on(project, options)).map(module => module.name)
   assert.deepEqual(await names(P1, {}), ['github', 'browser'])
   assert.deepEqual(await names(P1, { plugins: { without: ['browser', 'github'] } }), ['github'])
   assert.deepEqual(await names(P2, {}), ['github'], 'the browser is off in p2')
@@ -145,7 +145,7 @@ test("a leg goes with the plugins its options name, switched off where it runs: 
   ])
   const off = { project: P1, options: {} }
   const going = { project: P1, options: { plugins: { with: ['replies'] } } }
-  const names = async (options: RunPlugins) => (await plugins.on(P1, options)).map(module => module.name)
+  const names = async (options: SessionPlugins) => (await plugins.on(P1, options)).map(module => module.name)
   assert.deepEqual(await names(off.options), [], 'off in p1')
   assert.deepEqual(await names(going.options), ['replies'])
   assert.deepEqual(await names({ plugins: { with: ['replies'], without: ['replies'] } }), [])
@@ -174,9 +174,9 @@ const names = async (load: () => ReturnType<typeof loadHandedDown>) => (await lo
 test("a distribution handed down is loaded from its file, each package's ./module resolved from the file's own place, and a module it lists as it is", async () => {
   await installed(
     { '@openagt/thing': { module: { name: 'thing' } }, '@openagt/tickets': { module: { name: 'tickets', plugin: { scope: 'project' } } } },
-    "[{ package: '@openagt/thing' }, { package: '@openagt/tickets', on: true }, { module: { name: 'fake-runs' } }]",
+    "[{ package: '@openagt/thing' }, { package: '@openagt/tickets', on: true }, { module: { name: 'fake-sessions' } }]",
     async load => {
-      assert.deepEqual(await names(load), ['thing', 'tickets', 'fake-runs'])
+      assert.deepEqual(await names(load), ['thing', 'tickets', 'fake-sessions'])
       const plugins = (await load())!
       assert.equal(await plugins.enabled('tickets', P1), true)
       assert.equal(plugins.ofPackage('@openagt/tickets')?.name, 'tickets', 'a package is known by the module it is')

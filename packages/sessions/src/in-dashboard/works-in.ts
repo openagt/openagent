@@ -1,15 +1,15 @@
 import { PROFILES } from '../profiles-setting.js'
-import type { RunOptions } from '../run-options.js'
+import type { SessionOptions } from '../session-options.js'
 import { profileOptions } from '../profile-options.js'
 import type { Settings } from '@openagt/plugins'
 import type { WorksIn } from '../folder/branches-options.js'
 import type { RpcHost } from '@openagt/ui/rpc'
 import { takesBranch, type PublishPick } from './publish-levels.js'
 
-/** Where the run a launcher's picks start would work. */
+/** Where the session a launcher's picks start would work. */
 export interface WorkPlace {
   place: WorksIn
-  /** Why the run gets a branch of its own whatever is picked, in words for the person: the project's folder is not offered then. */
+  /** Why the session gets a branch of its own whatever is picked, in words for the person: the project's folder is not offered then. */
   why?: string
 }
 
@@ -21,10 +21,10 @@ export interface WorkPlace {
  * elsewhere (the scheduler, a call on the git host, a command line) names no place, and gets a
  * branch: it runs unattended, several at once.
  *
- * Nothing to say, and a branch, for a session several people's machine runs (Team mode): the
+ * Nothing to say, and a branch, for a session several people's computer runs (Team mode): the
  * project's folder there is nobody's own.
  */
-export async function worksInOf(options: RunOptions, publish: PublishPick | undefined, { settings, caller }: Pick<RpcHost, 'settings' | 'caller'>): Promise<WorkPlace | undefined> {
+export async function worksInOf(options: SessionOptions, publish: PublishPick | undefined, { settings, caller }: Pick<RpcHost, 'settings' | 'caller'>): Promise<WorkPlace | undefined> {
   if (caller !== undefined) return undefined
   const branches = options['git-branches'] ?? {}
   if (branches.base !== undefined || branches.branch !== undefined) return { place: 'branch', why: '“Project’s folder” isn’t available because you picked a branch.' }
@@ -32,8 +32,8 @@ export async function worksInOf(options: RunOptions, publish: PublishPick | unde
   return { place: branches.worksIn ?? (takesBranch(publish) ? 'branch' : 'folder') }
 }
 
-/** Whether the session goes without some of the project's own skills, by its own pick or its profile's: they are taken out of a checkout, never out of the person's folder. */
-async function leavesSkillsOut(options: RunOptions, settings: Pick<Settings, 'get'>): Promise<boolean> {
+/** Whether the session goes without some of the project's own skills, by its own pick or its profile's: they are removed from a copy, never from the person's folder. */
+async function leavesSkillsOut(options: SessionOptions, settings: Pick<Settings, 'get'>): Promise<boolean> {
   const own = options.skills?.project
   if (own !== undefined) return own !== 'all'
   const kept = profileOptions(await settings.get(PROFILES).catch(() => []), options.profiles?.profile).skills?.project

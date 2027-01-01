@@ -200,7 +200,7 @@ test('with every Codex account at its limit the turn ends, saying which frees fi
     assert.equal(readAccounts(accountsPath('codex', otherEnv)).some(a => a.limitedUntil !== undefined), false)
   }))
 
-test('Codex\'s models are asked from the home a turn on the account a session starts on runs from: Codex fetches them for each login', () =>
+test('Codex\'s models are asked from the home a turn on the account a session starts on sessions from: Codex fetches them for each login', () =>
   inDir(async dir => {
     const env = { HOME: join(dir, 'home'), XDG_CONFIG_HOME: join(dir, 'config'), XDG_STATE_HOME: join(dir, 'state') }
     const path = accountsPath('codex', env)

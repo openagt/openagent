@@ -5,12 +5,12 @@ import { lstat, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:f
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { excludeFromGit, nodeGitRunner } from '@openagt/git'
-import { createCheckout } from '@openagt/git-branches'
+import { createCopy } from '@openagt/git-branches'
 import { memoryStore } from '@openagt/local-data/testing'
 import { createPlugins } from '@openagt/plugins'
-import { fakeRun } from '@openagt/sessions/testing'
+import { fakeSession } from '@openagt/sessions/testing'
 import skills from './module.js'
-import type { RunSkills } from './plugin.js'
+import type { SessionSkills } from './plugin.js'
 
 // skills' part of a session: what the modules on for it give, linked where it works, and the rules hiding the links taken back.
 
@@ -22,7 +22,7 @@ test("a session gets the skills of the modules on for it, asked for its agent, l
     await mkdir(repo)
     await git(['init', '-q', '-b', 'main'], repo)
     await git(['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'init'], repo)
-    const giving = (name: string, plugin: boolean, asks: RunSkills) => ({ module: { name, ...(plugin ? { plugin: { scope: 'project' as const } } : {}), skills: { runSkills: asks } } })
+    const giving = (name: string, plugin: boolean, asks: SessionSkills) => ({ module: { name, ...(plugin ? { plugin: { scope: 'project' as const } } : {}), skills: { sessionSkills: asks } } })
     const dir = async (name: string): Promise<string> => {
       const folder = join(base, name)
       await mkdir(folder)
@@ -36,8 +36,8 @@ test("a session gets the skills of the modules on for it, asked for its agent, l
     )
     const project = { id: 'shop', name: 'shop', dir: repo }
     const linked = async (id: string, agent: { id: string; ownQuestionTool?: boolean }) => {
-      const { path: workspace } = await createCheckout(repo, { agentId: id })
-      const ctx = fakeRun({ id, project, workspace, agent, plugins })
+      const { path: workspace } = await createCopy(repo, { sessionId: id })
+      const ctx = fakeSession({ id, project, workspace, agent, plugins })
       await skills.sessions.afterFolder!(ctx)
       assert.equal(ctx.env['PATH'], process.env['PATH'], 'skills that teach no command add none to its PATH')
       const there = (name: string) => lstat(join(workspace, '.claude', 'skills', name)).then(() => true, () => false)

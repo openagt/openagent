@@ -6,12 +6,12 @@ import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createPlugins, type ProjectRef } from '@openagt/plugins'
 import type { PullRequest } from '@openagt/sessions'
-import type { RunOutcome } from '@openagt/sessions/plugin'
+import type { SessionOutcome } from '@openagt/sessions/plugin'
 import { memoryStore } from '@openagt/local-data/testing'
-import { fakeRun } from '@openagt/sessions/testing'
+import { fakeSession } from '@openagt/sessions/testing'
 import { NOTIFY_COMMAND, notificationsCommand } from './module.js'
 
-// The plugin's two steps, as a run goes through them: the pull request noted as the run starts,
+// The plugin's two steps, as a session goes through them: the pull request noted as the session starts,
 // the person's command at its end.
 
 const PR = { number: 12, url: 'https://x/pull/12' }
@@ -25,13 +25,13 @@ test('a plugin kept per computer, off until a person switches it on', async () =
   assert.deepEqual(await createPlugins([{ module, on: true }], { store }).on(), [module])
 })
 
-/** A run through the plugin's steps, from the pull request it starts with to how it ends; what the command wrote. */
-async function run(end: { outcome: RunOutcome; before?: PullRequest; after?: PullRequest; command?: string; project?: false }): Promise<string> {
+/** A session through the plugin's steps, from the pull request it starts with to how it ends; what the command wrote. */
+async function run(end: { outcome: SessionOutcome; before?: PullRequest; after?: PullRequest; command?: string; project?: false }): Promise<string> {
   const dir = await realpath(await mkdtemp(join(tmpdir(), 'notifications-command-')))
   const out = join(dir, 'out.txt')
   try {
     const project: ProjectRef = { id: 'p1', name: 'shop', dir }
-    const ctx = fakeRun({ prompt: '/work-queue', ...(end.project === false ? {} : { project }), facts: end.before ? { github: { pr: end.before } } : {} })
+    const ctx = fakeSession({ prompt: '/work-queue', ...(end.project === false ? {} : { project }), facts: end.before ? { github: { pr: end.before } } : {} })
     await ctx.settings.set(NOTIFY_COMMAND, end.command ?? `printf '%s|%s|%s|%s' "$PWD" "$STATUS" "$PR_URL" "$MESSAGE" > '${out}'`)
     const { start, end: notify } = notificationsCommand().sessions
     await start!(ctx)
@@ -44,15 +44,15 @@ async function run(end: { outcome: RunOutcome; before?: PullRequest; after?: Pul
   }
 }
 
-test("a run that ends waiting runs the command in the project's folder, saying what it asks", async () => {
+test("a session that ends waiting sessions the command in the project's folder, saying what it asks", async () => {
   assert.equal(await run({ outcome: { status: 'waiting', question: 'Ship it?' } }), '<project>|waiting||shop: "/work-queue" is waiting for you: Ship it?')
 })
 
-test('a run that ends done runs it only with a pull request it did not start with', async () => {
+test('a session that ends done runs it only with a pull request it did not start with', async () => {
   assert.equal(await run({ outcome: { status: 'done' }, after: PR }), '<project>|done|https://x/pull/12|shop: "/work-queue" opened a pull request: https://x/pull/12')
   assert.equal(await run({ outcome: { status: 'done' }, before: PR, after: PR }), '', 'the one it started with is no news')
   assert.equal(await run({ outcome: { status: 'done' } }), '')
-  assert.equal(await run({ outcome: { status: 'failed', error: 'boom' }, after: PR }), '', 'a failed run is left to whoever looks at the runs')
+  assert.equal(await run({ outcome: { status: 'failed', error: 'boom' }, after: PR }), '', 'a failed session is left to whoever looks at the sessions')
 })
 
 test('no command saved, nothing runs', async () => {
@@ -70,6 +70,6 @@ test("a session with no project runs it in the person's home folder, named a ses
   }
 })
 
-test('a command that fails throws, for the run to say on its log', async () => {
+test('a command that fails throws, for the session to say on its log', async () => {
   await assert.rejects(run({ outcome: { status: 'waiting', question: 'Ship it?' }, command: 'exit 4' }), { message: 'it exited 4' })
 })

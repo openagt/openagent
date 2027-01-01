@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react'
 import { Check, ClipboardPlus, ListPlus, Play } from 'lucide-react'
 import { CodeWords, Button, Tooltip, TooltipContent, TooltipTrigger, cn } from '@openagt/ui/module'
 import { useAddToQueue } from './queue/AddToQueue.js'
-import { StartAgentButton, type StartMenuItem } from './StartAgentButton.js'
-import { planLink, planTicketPrompt, ticketLink, ticketRunName, workOnTicketPrompt } from '../src/module.js'
+import { StartSessionButton, type StartMenuItem } from './StartSessionButton.js'
+import { planLink, planTicketPrompt, ticketLink, ticketSessionName, workOnTicketPrompt } from '../src/module.js'
 
 /**
  * A ticket's next step, now or later, wherever the ticket is shown: with no plan yet, its plan is
@@ -28,7 +28,7 @@ export function TicketStartActions({
   busy: boolean
   /** The prompt whose start is in flight, if any: only that ask's button spins. */
   starting?: string | null | undefined
-  /** Start an agent with the ask; `failure` is what to say when it cannot start, `title` the run's name when the ask's own words make a poor one. */
+  /** Start an agent with the ask; `failure` is what to say when it cannot start, `title` the session's name when the ask's own words make a poor one. */
   onStart: (prompt: string, failure: string, title?: string) => void
   /** The launcher, prefilled with the ask. */
   onConfigure: (prompt: string) => void
@@ -88,7 +88,7 @@ export function TicketStartActions({
         </span>
       )}
       {/* The page's one primary press; on a list's row, one of the many rows' own. */}
-      <StartAgentButton
+      <StartSessionButton
         variant={compact ? 'secondary' : 'default'}
         size={compact ? 'sm' : 'default'}
         icon={<step.Icon className="size-4" aria-hidden />}
@@ -123,10 +123,10 @@ export function TicketStartActions({
 
 /**
  * Starting the work on a planned ticket: its ask, what is said when no agent could be started, and
- * the run's name, the ticket's title ({@link ticketRunName}). Its Start press's, and a board's drop into Claimed.
+ * the session's name, the ticket's title ({@link ticketSessionName}). Its Start press's, and a board's drop into Claimed.
  */
 export function workStart(ticket: { file: string; title: string }): { prompt: string; failure: string; title: string } {
-  return { prompt: workOnTicketPrompt(ticket.file), failure: 'Could not start an agent.', title: ticketRunName(ticket.title) }
+  return { prompt: workOnTicketPrompt(ticket.file), failure: 'Could not start an agent.', title: ticketSessionName(ticket.title) }
 }
 
 /** A ticket's next step on the queue: its plan's ask with no plan, the ticket itself with one. */

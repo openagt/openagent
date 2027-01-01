@@ -57,7 +57,7 @@ export async function installProject(cwd: string, deps: InstallDeps = {}): Promi
   try {
     // Auto-initialize a repo when the folder isn't one yet: OpenAgent treats
     // git as the source of truth, so `git init` it for the user rather than erroring. Its branch
-    // is main, whatever this machine's `init.defaultBranch` says: what agents and CI expect.
+    // is main, whatever this computer's `init.defaultBranch` says: what agents and CI expect.
     const insideRepo = await isGitRepo(cwd, git)
     if (!insideRepo) await git(['init', '-b', 'main'], cwd)
 
@@ -75,7 +75,7 @@ export async function installProject(cwd: string, deps: InstallDeps = {}): Promi
     }
 
     await fs.mkdir(join(cwd, OPENAGENT_DIR))
-    // Keep what lives under `.openagent/` (a run's live files) out of git
+    // Keep what lives under `.openagent/` (a session's live files) out of git
     // (#313). The early return above established the file is absent.
     await fs.write(gitignorePath(cwd), openagentGitignore())
     return insideRepo ? { ok: true } : { ok: true, initialized: true }

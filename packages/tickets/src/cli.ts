@@ -13,12 +13,12 @@ import { assignedAtWork } from './assigned.js'
 import { withLinks } from './links.js'
 
 /**
- * The command line over the package: the same operations a daemon calls, for an agent (and a
+ * The command line over the package: the same operations OpenAgent calls, for an agent (and a
  * person) in a shell, in any clone of the repository. It answers as every OpenAgent command does
  * (`runCommandLine`); a refusal here is a rule saying no: the ticket is someone else's, there is
  * no such ticket.
  *
- * It reads and writes the project's data on this machine. One flag is a person's, never an agent's:
+ * It reads and writes the project's data on this computer. One flag is a person's, never an agent's:
  * `--force` on `release` lifts whoever's claim, the answer to a dead agent. The package's own module
  * changes the tickets through this command, and reads them through its server part.
  */
@@ -32,14 +32,14 @@ ${helpRows([
   ['put <file>', 'write one file under tickets/ from stdin (a ticket, a plan, meta.json)'],
   ['close <file> [--pr <url>]', `close a ticket: it goes to ${TICKETS_DIR}/${CLOSED_DIR}/ with its plan, its lock lifted (not while someone else holds it); --pr: the pull request that closed it`],
   ['close-merged', 'close the tickets whose pull request merged while a session held them, once that session ended: { closed }; what the update-tickets check runs'],
-  ['assigned', "the issues an agent at work is assigned to, as the project's plugins say: [{ issue, agents }], each agent a run of the project still at work; what the update-tickets check runs"],
+  ['assigned', "the issues an agent at work is assigned to, as the project's plugins say: [{ issue, agents }], each agent a session of the project still at work; what the update-tickets check runs"],
   ['claim <file>', 'claim a ticket before planning or working it; names who claimed it before'],
   ['release <file> [--force]', `lift your own claim, which closes a ticket whose pull request merged meanwhile; --force lifts anyone's (a person's act)`],
 ])}
 
 ${helpText('JSON on stdout. Exit code 1 for a refusal or a git failure (the reason on stderr), 2 for a usage error.')}`
 
-/** The streams and the working directory a run of the CLI sees. */
+/** The streams and the working directory a session of the CLI sees. */
 export interface CliIo {
   cwd: string
   /** Everything on standard input, for `put`. */
@@ -157,10 +157,10 @@ function holdsTicket(dir: string, file: string, fs: DataFiles): Promise<boolean>
   return fs.read(join(dir, TICKETS_DIR, file)).then(() => true, () => false)
 }
 
-/** Who this command claims as; a checkout on no branch has no identity to claim with. */
+/** Who this command claims as; a copy on no branch has no identity to claim with. */
 async function identity(cwd: string, git: GitRunner): Promise<string> {
   const holder = await inRepo(() => holderOf(cwd, git))
-  if (!holder.ok) throw new Refused({ ok: false, reason: holder.reason }, 'this checkout is on no branch, so there is nothing to claim as')
+  if (!holder.ok) throw new Refused({ ok: false, reason: holder.reason }, 'this copy is on no branch, so there is nothing to claim as')
   return holder.holder
 }
 

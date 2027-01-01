@@ -3,19 +3,19 @@ import { addAccount, nameRefused, OWN_NAME, readAccounts, removeAccount, replace
 import type { LoginWiring } from './wiring.js'
 import type { AgentAccount, AgentLogins, LoginWho, SignInSaid } from '@openagt/agent-driver'
 
-// Adding an account and taking one off: a name first, then the person signs in to the account being
-// added. How is the agent's own (`RunAgent.accounts`): Claude Code makes a login that lasts a year;
+// Adding an account and removing one: a name first, then the person signs in to the account being
+// added. How is the agent's own (`CodingAgent.accounts`): Claude Code makes a login that lasts a year;
 // Codex keeps the account's login in a folder of its own, where it renews it.
 
 /**
- * Log the person's own login out, with the agent's own logout: their terminal is logged out with it.
+ * Sign the person's own login out, with the agent's own logout: their terminal is signed out with it.
  * Why not, when it did not go through.
  */
-export async function logOut(logins: AgentLogins, wiring: LoginWiring): Promise<string | undefined> {
+export async function signOut(logins: AgentLogins, wiring: LoginWiring): Promise<string | undefined> {
   const given = logins.envLogins.find(name => wiring.env[name])
   if (given !== undefined) return `This login comes from the environment variable ${given}. Remove that variable to sign out.`
   try {
-    await logins.logOut(wiring.env)
+    await logins.signOut(wiring.env)
   } catch (err) {
     return `Could not sign out: ${err instanceof Error ? err.message : String(err)}`
   }
@@ -79,7 +79,7 @@ export async function signIn(logins: AgentLogins, name: string, wiring: LoginWir
 }
 
 /**
- * Take an added account off the list, and say which it was: none when no added account has the
+ * Remove an added account from the list, and say which it was: none when no added account has the
  * name. What the agent keeps of it beside the list goes with it ({@link AgentLogins.forget}).
  */
 export async function removeAdded(logins: AgentLogins, name: string, wiring: LoginWiring): Promise<AgentAccount | undefined> {

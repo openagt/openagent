@@ -12,7 +12,7 @@ import { REQUESTS_LIMIT, type Request, type RequestsQuery } from './requests.js'
 
 /**
  * The pull requests the dashboard reads (#1820), in one place, each asked of GitHub with this
- * package's own `requests`, as the account runs use: a branch's request, a branch's whole request
+ * package's own `requests`, as the account sessions use: a branch's request, a branch's whole request
  * history, and the project's open requests. Reads only: opening and landing are github's (`handoff.ts`). A
  * repository that is not on GitHub has no pull requests here, and every read answers "none" for it.
  *
@@ -63,7 +63,7 @@ export const projectGitHost: GitHostFor = async cwd => {
 
 /**
  * The requests of the GitHub repository `owner/name` (`slug`), wherever it is asked from, as the
- * account runs use: a repository with no folder here, the one a run's agent cloned outside its
+ * account sessions use: a repository with no folder here, the one a session's agent cloned outside its
  * session and opened a request from (#2664).
  */
 export function repositoryGitHost(slug: string, cwd?: string): GitHostSource {
@@ -146,7 +146,7 @@ async function readRequests(source: GitHostSource, query: Parameters<GitHostSour
 
 /**
  * How every request read here stands, as the newest read of each says, with its checks and its
- * conflict while it is open: what the lists of runs mark each run's requests by.
+ * conflict while it is open: what the lists of sessions mark each session's requests by.
  * Checks of a commit that is no longer its head are none, never the old ones: a push started new ones.
  */
 export function requestsRead(): PullRequestRead[] {
@@ -177,7 +177,7 @@ interface ChecksKept {
 /** Every open request's checks read here, by its address, as the newest read of its repository's said them. */
 const checksAt = new Map<string, ChecksKept>()
 
-/** A head commit a push this machine saw put on a branch, by the repository's key and the branch, and when: its request's checks are the old commit's until a read says that head. */
+/** A head commit a push this computer saw put on a branch, by the repository's key and the branch, and when: its request's checks are the old commit's until a read says that head. */
 const awaited = new Map<string, Map<string, { head: string; at: number }>>()
 
 /** How long a head a push put on a branch is waited for: GitHub says it within seconds; one it never says (a branch of the same name elsewhere) is let go. */
@@ -189,7 +189,7 @@ function awaitedHead(key: string, branch: string | undefined, now: number = Date
   return pushed !== undefined && now - pushed.at < AWAIT_HEAD_MS ? pushed.head : undefined
 }
 
-/** Whether the checks kept of a request are of a commit that is not its head any more: a push this machine saw, or a newer read of the request, says another. */
+/** Whether the checks kept of a request are of a commit that is not its head any more: a push this computer saw, or a newer read of the request, says another. */
 function staleChecks(url: string, kept: ChecksKept): boolean {
   const pushed = awaitedHead(kept.key, kept.branch)
   if (pushed !== undefined && pushed !== kept.head) return true
@@ -221,20 +221,20 @@ export const CHECKS_ENDED_MS = 20_000
 /** Whether the last read of each repository's checks found one going, or a head it waits for, by its key. */
 const checksGoingAt = new Map<string, boolean>()
 
-/** The branches of each repository's origin as this machine's remote-tracking refs said them at its last ask, by its key. */
+/** The branches of each repository's origin as this computer's remote-tracking refs said them at its last ask, by its key. */
 const originRefsAt = new Map<string, Map<string, string>>()
 
 /** Where a repository's open requests' checks are read: the one at `cwd`, or `repo` (`owner/name`) from there. */
 export type ChecksSource = (cwd: string, repo: string | undefined) => Promise<RequestChecks[]>
 
-/** The checks read with `github checks` in this process, as the account runs use. */
+/** The checks read with `github checks` in this process, as the account sessions use. */
 export const cliChecks: ChecksSource = async (cwd, repo) => {
   const said = await cliAnswer(['checks', ...(repo !== undefined ? [`--repo=${repo}`] : [])], cwd)
   if (!said.ok) throw new Error(said.error)
   return Array.isArray(said.output) ? (said.output as RequestChecks[]) : []
 }
 
-/** The branches of origin as the remote-tracking refs of the repository at `cwd` say them, by name: what a push to origin from any of its checkouts moves. */
+/** The branches of origin as the remote-tracking refs of the repository at `cwd` say them, by name: what a push to origin from any of its copies moves. */
 export type OriginRefs = (cwd: string) => Promise<Map<string, string>>
 
 /** Read with one `git for-each-ref`: no network. */
@@ -253,7 +253,7 @@ async function checksKey(cwd: string, repo: string | undefined): Promise<string 
 }
 
 /**
- * A push this machine made put `head` on `branch` of the repository at `cwd`: the request of the
+ * A push this computer made put `head` on `branch` of the repository at `cwd`: the request of the
  * branch has no checks until a read says that head, and its checks are read again at the next ask.
  * What a press that pushes says (Open PR, a push into the request); a push to origin from a session
  * moves origin's remote-tracking ref, which every ask reads itself.
@@ -276,7 +276,7 @@ export interface ChecksOptions {
 /**
  * Read the checks of the open requests of the repository at `cwd`, or of the GitHub repository
  * `repo` (`owner/name`), with their conflicts, in one read of GitHub. Again at each ask while a push
- * this machine saw waits for GitHub to say its head (origin's remote-tracking ref moved since the
+ * this computer saw waits for GitHub to say its head (origin's remote-tracking ref moved since the
  * last ask, or {@link pushedHead}), once the last read is {@link CHECKS_GOING_MS} old while a check
  * was going, and {@link CHECKS_ENDED_MS} once all had ended. Each is kept as the newest word on its
  * request ({@link requestsRead}); a read that changed one, in the background too, tells whoever listens for a
@@ -286,7 +286,7 @@ export async function cachedChecks(cwd: string, repo?: string, options: ChecksOp
   const { read = cliChecks, refs = originRefs, now = Date.now } = options
   const key = await checksKey(cwd, repo)
   if (key === undefined) return
-  // A branch of origin this machine moved since the last ask: a push from one of its checkouts.
+  // A branch of origin this computer moved since the last ask: a push from one of its copies.
   let pushedNow = false
   if (repo === undefined) {
     const heads = await refs(cwd).catch(() => undefined)
@@ -329,9 +329,9 @@ export async function cachedChecks(cwd: string, repo?: string, options: ChecksOp
 }
 
 /**
- * Whether a request opened on a branch a run's checkout left is the run's: one its account (`account`, a login)
+ * Whether a request opened on a branch a session's copy left is the session's: one its account (`account`, a login)
  * opened. A session that checks out a contributor's request to review it moves through that request's branch, and
- * the request is the contributor's. Any is, for a run whose account is not known.
+ * the request is the contributor's. Any is, for a session whose account is not known.
  */
 export function openedByAccount(author: string | undefined, account: string | undefined): boolean {
   return account === undefined || (author !== undefined && sameLogin(author, account))
@@ -339,8 +339,8 @@ export function openedByAccount(author: string | undefined, account: string | un
 
 /**
  * The requests of the repository at `cwd` read here that were opened from any of `branches` at or
- * after `since`, by `account` when one is given ({@link openedByAccount}), oldest first: what a working run opened on
- * the branches its checkout left, which its record names only once it ends. None for a repository that is not on GitHub.
+ * after `since`, by `account` when one is given ({@link openedByAccount}), oldest first: what a working session opened on
+ * the branches its copy left, which its record names only once it ends. None for a repository that is not on GitHub.
  */
 export async function requestsReadOn(cwd: string, branches: readonly string[], since: string, account?: string): Promise<{ number: number; url: string; branch: string }[]> {
   if (branches.length === 0) return []
@@ -403,26 +403,26 @@ export interface OpenPr {
   /** The branch the PR is from, so a session's own PR can be recognised as ours (#1102). */
   headRefName?: string
   createdAt?: string
-  /** Who opened it, by GitHub login: a request of no run waits on the person only when it is one of theirs. */
+  /** Who opened it, by GitHub login: a request of no session waits on the person only when it is one of theirs. */
   author?: string
   /** The git host will merge it by itself once its checks pass: it waits on no one (#2614). */
   armed?: true
 }
 
 /**
- * A best-effort PR lookup, for a named branch or for the checkout's current branch. One type for
+ * A best-effort PR lookup, for a named branch or for the copy's current branch. One type for
  * both: the named-branch form is the general one, and "the current branch" is just omitting it.
  */
 export type PrLookup = (cwd: string, branch?: string) => Promise<LinkedPr | undefined>
 
 /**
  * The branch-addressed form, for a caller that always names one (#799): a finished session's
- * worktree may be gone, so "the current branch" would silently be the project's, not the
+ * copy may be gone, so "the current branch" would silently be the project's, not the
  * session's. Narrower than {@link PrLookup} on purpose, so that invariant is in the type.
  */
 export type BranchPrLookup = (cwd: string, branch: string) => Promise<LinkedPr | undefined>
 
-/** Lists a checkout's open PRs; rejects when the git host could not answer. */
+/** Lists a copy's open PRs; rejects when the git host could not answer. */
 export type PrLister = (cwd: string) => Promise<OpenPr[]>
 
 /** A provider's request as OpenAgent keeps it: the state upper-cased, the head as the request's commit. */
@@ -459,7 +459,7 @@ export function openPrOf(request: GitHostRequest): OpenPr {
  *
  * The newest request for a head *in any state* is what a single view would answer, so a session
  * whose prompt pins its branch name (`openagent/triage-quick`) inherits a predecessor's
- * merged PR as its own. The list form keeps the whole history so {@link pickAgentPr} can decide
+ * merged PR as its own. The list form keeps the whole history so {@link pickSessionPr} can decide
  * which entry, if any, belongs to the agent asking. Resolves `[]` when the project has no git host or
  * the git host could not answer — indistinguishable from "no PRs", which is what every caller would do
  * with a failure anyway.
@@ -491,8 +491,8 @@ export async function prView(cwd: string, branch: string, gitHost: GitHostFor = 
  * The cached form of {@link prView} (#1028), and what the dashboard's panels use.
  *
  * A PR lookup costs a process where the git reads beside it cost ten milliseconds, and the answer
- * changes about as often as someone opens a PR. Cached per checkout and branch, shared between
- * the worktree bar and the handoff summary, and refreshed behind whoever asks. `pending` says the
+ * changes about as often as someone opens a PR. Cached per copy and branch, shared between
+ * the copy bar and the handoff summary, and refreshed behind whoever asks. `pending` says the
  * answer is not known yet rather than that there is no PR — the difference matters to a caller
  * deciding whether to offer "Open PR". A read with no branch to ask about answers nothing at once.
  * The request is as the newest read of it says, whichever read that was.
@@ -510,7 +510,7 @@ export function forgetPr(cwd: string, branch?: string): void {
   invalidate(openPrsCacheKey(cwd))
 }
 
-/** How a run's pull request stands, as its row in the list of runs shows it. */
+/** How a session's pull request stands, as its row in the list of sessions shows it. */
 export type PrState = 'open' | 'draft' | 'merged' | 'closed'
 
 /** A pull request as the project's listing has it: how it stands, and its title. */
@@ -531,8 +531,8 @@ export interface PrStates {
 
 /**
  * How each of a project's newest pull requests stands, and its title, by its address: what the list
- * of runs marks each run's PR with. One listing of the project's requests, whatever their state,
- * rather than one per run; a request older than what the git host lists is read by {@link readNamed}. A
+ * of sessions marks each session's PR with. One listing of the project's requests, whatever their state,
+ * rather than one per session; a request older than what the git host lists is read by {@link readNamed}. A
  * listing the git host cannot answer throws.
  */
 export async function prStates(cwd: string, gitHost: GitHostFor = projectGitHost): Promise<Map<string, ListedPr>> {
@@ -544,7 +544,7 @@ export async function prStates(cwd: string, gitHost: GitHostFor = projectGitHost
 }
 
 /**
- * The cached form of {@link prStates} (#1028): the list of runs is polled every few seconds, and a
+ * The cached form of {@link prStates} (#1028): the list of sessions is polled every few seconds, and a
  * PR's state changes far less often. Each request stands as the newest read of it says, the
  * listing's or a branch's, so a row says "merged" with its session's header and not a minute after.
  * A listing that fails is kept like an answer, so a git host that cannot answer is asked again a
@@ -576,7 +576,7 @@ function listedOf(cwd: string, gitHost: GitHostFor, options: { wait?: true } = {
 
 /**
  * How the requests of the GitHub repository `owner/name` (`slug`) stand, read as {@link cachedPrStates}
- * reads a project's, once a minute at most: a repository with no folder here, whose requests a run
+ * reads a project's, once a minute at most: a repository with no folder here, whose requests a session
  * opened from a clone it made outside its session (#2664). Each read is kept as the newest word on
  * its requests ({@link requestsRead}).
  */
@@ -687,14 +687,14 @@ export async function cachedPrsForBranch(cwd: string, branch: string, gitHost: G
   return read.value ? { ...read, value: withHeld(cwd, branch, read.value.map(newestOf)) } : read
 }
 
-/** How long a request this machine just acted on is known as it left it, over GitHub's lists: they lag a few seconds behind an open or a close. */
+/** How long a request this computer just acted on is known as it left it, over GitHub's lists: they lag a few seconds behind an open or a close. */
 export const HELD_MS = 30_000
 
-/** The requests this machine just opened, closed or merged, by checkout and branch, until when each is held. */
+/** The requests this computer just opened, closed or merged, by copy and branch, until when each is held. */
 const held = new Map<string, { pr: LinkedPr; until: number }>()
 
 /**
- * A request this machine just opened, closed or merged: the branch's requests say it so for
+ * A request this computer just opened, closed or merged: the branch's requests say it so for
  * {@link HELD_MS}, whatever GitHub lists meanwhile, which may not have the new one yet, or may
  * still say open the one just closed.
  */
@@ -702,7 +702,7 @@ export function holdRequest(cwd: string, branch: string, pr: LinkedPr, now: numb
   held.set(branchPrsCacheKey(cwd, branch), { pr, until: now + HELD_MS })
 }
 
-/** The branch's requests with the one this machine holds, in its place, or first. */
+/** The branch's requests with the one this computer holds, in its place, or first. */
 function withHeld(cwd: string, branch: string, listed: LinkedPr[], now: number = Date.now()): LinkedPr[] {
   const key = branchPrsCacheKey(cwd, branch)
   const hold = held.get(key)
@@ -753,7 +753,7 @@ function branchPrsCacheKey(cwd: string, branch: string): string {
  * The PR that belongs to an agent, out of every PR its branch name has had (#1251/#1255).
  *
  * An OPEN PR always counts: a git host allows one open PR per head branch, so whatever is open on the
- * run's branch is where its pushed commits land. A closed one counts only when it was created
+ * session's branch is where its pushed commits land. A closed one counts only when it was created
  * after the agent started (`since`, the agent's `startedAt`) — the oldest such entry, which is the one
  * this agent's handoff opened. Anything older is a previous agent's PR wearing the same branch name,
  * which is exactly what showed a merged two-day-old PR as a fresh session's own. Without `since`
@@ -765,7 +765,7 @@ function branchPrsCacheKey(cwd: string, branch: string): string {
  * past it" is readable off that PR's `headRefOid`; there the oldest entry would call work that a
  * second PR already landed unlanded.
  */
-export function pickAgentPr(prs: LinkedPr[], since?: string, order: 'first' | 'latest' = 'first'): LinkedPr | undefined {
+export function pickSessionPr(prs: LinkedPr[], since?: string, order: 'first' | 'latest' = 'first'): LinkedPr | undefined {
   const open = prs.find(pr => pr.state === 'OPEN')
   if (open) return open
   if (!since) return undefined
@@ -777,7 +777,7 @@ export function pickAgentPr(prs: LinkedPr[], since?: string, order: 'first' | 'l
 
 /**
  * A project's open PRs, through its git host. Unlike the other reads here it *rejects* when the git host
- * could not answer — no remote, not logged in, the git host unreachable — instead of resolving `[]`.
+ * could not answer — no remote, not signed in, the git host unreachable — instead of resolving `[]`.
  *
  * "No PRs are open" and "I could not look" are different answers, and its caller keeps a baseline
  * of what it has already announced (#1623): taking the second for the first makes the next
@@ -836,35 +836,35 @@ export async function cachedOpenPrs(cwd: string, read: (cwd: string) => Promise<
   })
 }
 
-/** How long after its run ended a request its record names, which no read here has yet, is read by its branch. */
-const RUN_REQUEST_RECENT_MS = 10 * 60_000
+/** How long after its session ended a request its record names, which no read here has yet, is read by its branch. */
+const SESSION_REQUEST_RECENT_MS = 10 * 60_000
 
-/** How soon a run's request its branch's read did not have yet is asked again: GitHub lists a new one a few seconds after it is opened. */
-const RUN_REQUEST_AGAIN_MS = 5_000
+/** How soon a session's request its branch's read did not have yet is asked again: GitHub lists a new one a few seconds after it is opened. */
+const SESSION_REQUEST_AGAIN_MS = 5_000
 
-/** When each run's request no read had yet was last asked by its branch, by its address. */
-const runRequestAsked = new Map<string, number>()
+/** When each session's request no read had yet was last asked by its branch, by its address. */
+const sessionRequestAsked = new Map<string, number>()
 
 /**
- * The open requests the project's runs' records name that its listing of open ones (`listed`) does
+ * The open requests the project's sessions' records name that its listing of open ones (`listed`) does
  * not have yet, as the newest read of each says: a request a session opened is on its record, and
  * its page reads it by its branch, at once, while the listing is read again only once it is 20 s
  * old, and GitHub lists a new request a few seconds late. So "Waiting on human" says it the moment
- * the session's page does. A request no read has yet, of a run working or ended in the last
- * {@link RUN_REQUEST_RECENT_MS}, is read by its branch now.
+ * the session's page does. A request no read has yet, of a session working or ended in the last
+ * {@link SESSION_REQUEST_RECENT_MS}, is read by its branch now.
  */
-export async function runRequestsOpen(cwd: string, runs: readonly SessionWithRequests[], listed: readonly OpenPr[], gitHost: GitHostFor = projectGitHost, now: number = Date.now()): Promise<OpenPr[]> {
+export async function sessionRequestsOpen(cwd: string, sessions: readonly SessionWithRequests[], listed: readonly OpenPr[], gitHost: GitHostFor = projectGitHost, now: number = Date.now()): Promise<OpenPr[]> {
   const have = new Set(listed.map(pr => pr.url))
-  const recent = (run: SessionWithRequests) => run.status === 'working' || (run.endedAt !== undefined && now - Date.parse(run.endedAt) < RUN_REQUEST_RECENT_MS)
+  const recent = (session: SessionWithRequests) => session.status === 'working' || (session.endedAt !== undefined && now - Date.parse(session.endedAt) < SESSION_REQUEST_RECENT_MS)
   const found = await Promise.all(
-    runs.map(async (run): Promise<OpenPr[]> => {
-      const url = run.pr?.url
+    sessions.map(async (session): Promise<OpenPr[]> => {
+      const url = session.pr?.url
       if (url === undefined || have.has(url)) return []
-      const asked = runRequestAsked.get(url)
-      if (!newest.has(url) && run.branch !== undefined && recent(run) && (asked === undefined || now - asked >= RUN_REQUEST_AGAIN_MS)) {
-        runRequestAsked.set(url, now)
-        forgetBranchPrs(cwd, run.branch)
-        await cachedPrsForBranch(cwd, run.branch, gitHost, { wait: true }).catch(() => undefined)
+      const asked = sessionRequestAsked.get(url)
+      if (!newest.has(url) && session.branch !== undefined && recent(session) && (asked === undefined || now - asked >= SESSION_REQUEST_AGAIN_MS)) {
+        sessionRequestAsked.set(url, now)
+        forgetBranchPrs(cwd, session.branch)
+        await cachedPrsForBranch(cwd, session.branch, gitHost, { wait: true }).catch(() => undefined)
       }
       const known = newest.get(url)?.request
       return known?.state === 'open' ? [openPrOf(known)] : []

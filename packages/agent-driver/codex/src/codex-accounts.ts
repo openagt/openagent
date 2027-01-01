@@ -6,7 +6,7 @@ import { askCodex, askOnce, type AskOptions } from './codex-ask.js'
 import { driverStateDir, inCodexHome, prepareCodexHome } from './codex-home.js'
 import type { AgentAccount, DriverRateWindow } from '@openagt/agent-driver'
 
-// The Codex accounts runs may use (`@openagt/agent-driver` keeps the list): the person's
+// The Codex accounts sessions may use (`@openagt/agent-driver` keeps the list): the person's
 // own login, in their own Codex home, and the ones added beside it. Codex keeps a login and the
 // conversations in one home, so an added account is a folder of OpenAgent's own holding that
 // account's login, where Codex renews it, and a turn on it runs from a home that has that login and
@@ -26,14 +26,14 @@ export function accountFolder(account: AgentAccount, env: NodeJS.ProcessEnv = pr
 
 /** What a home shares with the one the person's own login runs from: the conversations, always. Never Codex's databases: their journals would land beside the link. */
 const CONVERSATIONS = ['sessions', 'archived_sessions']
-/** And, when the run loads the person's own setup, that setup. */
+/** And, when the session loads the person's own setup, that setup. */
 const SETUP = ['config.toml', 'AGENTS.md', 'AGENTS.override.md', 'skills', 'rules', 'prompts']
 
 /**
  * The Codex home a turn on an added account runs from: the account's login, and links to what
  * `base` has: its conversations, and with `setup`, the person's own setup too. `base` is the home
  * the person's own login runs from, so a conversation goes on whichever account takes the turn. A
- * home of each kind per account, so two runs on one account never undo each other's links.
+ * home of each kind per account, so two sessions on one account never undo each other's links.
  */
 export async function accountHome(folder: string, base: string, setup: boolean): Promise<string> {
   const home = join(folder, setup ? 'home' : 'plain')
@@ -69,7 +69,7 @@ export async function accountEnv(account: AgentAccount, env: NodeJS.ProcessEnv, 
   return inCodexHome(await accountHome(accountFolder(account, env), base, setup), env)
 }
 
-/** Who a Codex home is logged in as, as its login says: a name to show, and what tells two logins apart. */
+/** Who a Codex home is signed in as, as its login says: a name to show, and what tells two logins apart. */
 export interface CodexWho {
   /** The person's name. */
   name?: string
@@ -131,13 +131,13 @@ export function codexWindows(snapshot: unknown): DriverRateWindow[] {
   return windows
 }
 
-/** How full the account logged in at `home` is, now: one short-lived app server, asked once. */
+/** How full the account signed in at `home` is, now: one short-lived app server, asked once. */
 export async function readCodexUsage(opts: AskOptions & { timeoutMs?: number }): Promise<DriverRateWindow[]> {
   const answer = await askOnce(opts, 'account/rateLimits/read', null)
   return codexWindows(answer['rateLimits'])
 }
 
-/** How an account is logged in: the browser asked, the person says yes, the login is kept. */
+/** How an account is signed in: the browser asked, the person says yes, the login is kept. */
 export interface CodexLoginOptions {
   /** Where the account's folder is made. Default {@link codexAccountsDir}. */
   dir?: string

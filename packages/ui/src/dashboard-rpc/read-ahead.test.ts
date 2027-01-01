@@ -41,7 +41,7 @@ test("a page's first reads are asked ahead for each person in turn, as their pag
     forgetKept()
     await readAhead(ctx, [OWNER, MATE])
     assert.deepEqual(askedFor, ['nitedani', 'suleimansh'])
-    // On a machine no team shares, as nobody.
+    // On a computer no team shares, as nobody.
     await readAhead(ctx, [undefined])
     assert.deepEqual(askedFor, ['nitedani', 'suleimansh', undefined])
     assert.equal((await onProjects(ctx)).length, 1)

@@ -3,15 +3,15 @@ import { SKILLS_DIRS } from './project-skills.js'
 import { nodeGitRunner, type GitRunner } from '@openagt/git'
 import type { SkillsOptions } from '@openagt/sessions'
 
-/** Which of the project's own skills a run keeps: every one, none, or the ones named. */
+/** Which of the project's own skills a session keeps: every one, none, or the ones named. */
 export type ProjectSkillsPick = NonNullable<SkillsOptions['project']>
 
 /**
- * The project's own skills a run leaves out (Rom's design, the session's picks): the texts a
+ * The project's own skills a session leaves out (Rom's design, the session's picks): the texts a
  * project tracks under `.agents/skills/<name>/`, and Claude Code's `.claude/skills/<name>` links to
  * them, as the project commits them or `npx skills add` adds them. A session that leaves some out
- * has them out of its checkout alone (`git-branches`' `leaveOut`): the index keeps them, nothing
- * is committed about it, and the project's other checkouts have them.
+ * has them out of its copy alone (`git-branches`' `leaveOut`): the index keeps them, nothing
+ * is committed about it, and the project's other copies have them.
  */
 
 /** The names of the project's own skills: every entry git tracks right under either folder. */
@@ -27,18 +27,18 @@ export async function projectSkillNames(repo: string, git: GitRunner = nodeGitRu
 }
 
 /**
- * The paths a run's checkout leaves out for the session's pick of the project's skills: the folder
- * of every one not picked, under both dirs; none for every skill. Asked of the checkout itself,
+ * The paths a session's copy leaves out for the session's pick of the project's skills: the folder
+ * of every one not picked, under both dirs; none for every skill. Asked of the copy itself,
  * once it is there: it starts from origin's branch, and what that holds is what the pick is about,
  * not what the project's folder happens to hold.
  */
-export async function leftOutSkillPaths(checkout: string, pick: ProjectSkillsPick | undefined, git: GitRunner = nodeGitRunner()): Promise<string[]> {
+export async function leftOutSkillPaths(copy: string, pick: ProjectSkillsPick | undefined, git: GitRunner = nodeGitRunner()): Promise<string[]> {
   if (pick === undefined || pick === 'all') return []
   const kept = new Set(pick === 'none' ? [] : pick)
-  return (await projectSkillNames(checkout, git)).filter(name => !kept.has(name)).flatMap(name => SKILLS_DIRS.map(dir => `${dir}/${name}`))
+  return (await projectSkillNames(copy, git)).filter(name => !kept.has(name)).flatMap(name => SKILLS_DIRS.map(dir => `${dir}/${name}`))
 }
 
-/** What a run's checkout leaves out, for `git-branches` to ask of it: {@link leftOutSkillPaths} for the session's pick. */
-export function leavingOut(pick: ProjectSkillsPick | undefined, git: GitRunner = nodeGitRunner()): (checkout: string) => Promise<string[]> {
-  return checkout => leftOutSkillPaths(checkout, pick, git)
+/** What a session's copy leaves out, for `git-branches` to ask of it: {@link leftOutSkillPaths} for the session's pick. */
+export function leavingOut(pick: ProjectSkillsPick | undefined, git: GitRunner = nodeGitRunner()): (copy: string) => Promise<string[]> {
+  return copy => leftOutSkillPaths(copy, pick, git)
 }

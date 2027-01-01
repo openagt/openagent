@@ -1,12 +1,12 @@
-import { readAgents, type ModuleAgent } from '@openagt/sessions/parts'
-import { isUnreachable, pathsIn, rpcClient, runsAgain, useFileNames, usePolled, useModuleHost, type FileNames, type UiProject, type ReadState } from '@openagt/ui/module'
+import { readSessions, type ModuleSession } from '@openagt/sessions/parts'
+import { isUnreachable, pathsIn, rpcClient, sessionsAgain, useFileNames, usePolled, useModuleHost, type FileNames, type UiProject, type ReadState } from '@openagt/ui/module'
 
 /** One project's open entries as read, or why they could not be, and its agents at work. */
 export interface ProjectRead {
   project: UiProject
   entries: string[]
   /** The project's agents that are working now or waiting on the person: an entry one of them was asked is being worked on. */
-  working: ModuleAgent[]
+  working: ModuleSession[]
   error?: string
 }
 
@@ -25,7 +25,7 @@ export function useQueueReads(projects: UiProject[]): { reads: ProjectRead[]; st
     () =>
       Promise.all(
         projects.map(async (project): Promise<ProjectRead> => {
-          const [read, agents] = await Promise.all([
+          const [read, sessions] = await Promise.all([
             server.queueEntries(project.id, {}).then(
               placed => ({ entries: placed.map(each => each.entry) }),
               (err: unknown) => {
@@ -34,9 +34,9 @@ export function useQueueReads(projects: UiProject[]): { reads: ProjectRead[]; st
                 return { error: err instanceof Error ? err.message : String(err) }
               },
             ),
-            readAgents(project.id).catch(() => []),
+            readSessions(project.id).catch(() => []),
           ])
-          const working = agents.filter(agent => agent.status === 'running' || agent.status === 'waiting')
+          const working = sessions.filter(session => session.status === 'running' || session.status === 'waiting')
           return 'error' in read ? { project, entries: [], working, error: read.error } : { project, entries: read.entries, working }
         }),
       ),
@@ -45,7 +45,7 @@ export function useQueueReads(projects: UiProject[]): { reads: ProjectRead[]; st
     [key],
     // One read for the tile and the card, kept for the next visit: the page opens with the last count.
     { remember: `queue:queue:${key}`, stored: true },
-    runsAgain(undefined),
+    sessionsAgain(undefined),
   )
   const names = useFileNames(
     reads.map(read => ({ projectId: read.project.id, paths: read.entries.flatMap(pathsIn) })),

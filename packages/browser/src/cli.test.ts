@@ -9,14 +9,14 @@ import { join } from 'node:path'
 import { resolveChromePath } from '@openagt/util-chrome'
 import { launchChrome } from './chrome.js'
 import { runCli, stateFile } from './cli.js'
-import { AFTER_RUN_MS, shortAddress } from './host.js'
+import { AFTER_SESSION_MS, shortAddress } from './host.js'
 import type { CdpSession } from './cdp.js'
 import { absoluteUrl, press } from './page.js'
 import { inputCalls } from './screen.js'
 import { CONSOLE, FRAME, jpegSize, readConsoleLine, readState, STATE, streamReader, type ConsoleLine } from './stream.js'
 
 const chrome = resolveChromePath()
-const needsChrome = chrome ? {} : { skip: 'no Chrome on this machine' }
+const needsChrome = chrome ? {} : { skip: 'no Chrome on this computer' }
 
 const PAGES: Record<string, string> = {
   '/': `<!doctype html><title>Form</title>
@@ -61,7 +61,7 @@ async function site(): Promise<{ url: string; server: Server }> {
   return { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, server }
 }
 
-/** A run of the command in a fresh project, with a diary the way a run's tool hands it over. */
+/** A run of the command in a fresh project, with a diary the way a session's tool hands it over. */
 async function project(): Promise<{ cwd: string; diary: string; cli: (...argv: string[]) => Promise<{ code: number; out: string; err: string }> }> {
   const cwd = await mkdtemp(join(tmpdir(), 'skill-browser-test-'))
   const diary = join(cwd, 'diary.jsonl')
@@ -199,26 +199,26 @@ test('Chrome starts under a long temporary folder too, as a session has under a 
   }
 })
 
-test('the browser outlives its run, for the person, and the diary says how long for', needsChrome, async () => {
+test('the browser outlives its session, for the person, and the diary says how long for', needsChrome, async () => {
   const { url, server } = await site()
   const { cwd, diary, cli } = await project()
   try {
     assert.equal((await cli('open', url)).code, 0)
-    // A run that stops on a question keeps its browser for the answer.
+    // A session that stops on a question keeps its browser for the answer.
     await appendFile(diary, JSON.stringify({ kind: 'ended', status: 'waiting' }) + '\n')
     await new Promise(r => setTimeout(r, 2500))
-    assert.equal((await cli('read')).code, 0, 'still open while the run waits')
-    assert.ok(!(await lines(diary)).some(line => line['until'] !== undefined), 'a run that only waits says nothing about keeping it')
+    assert.equal((await cli('read')).code, 0, 'still open while the session waits')
+    assert.ok(!(await lines(diary)).some(line => line['until'] !== undefined), 'a session that only waits says nothing about keeping it')
     // The line arrives in two writes, the way a check can catch a writer halfway.
     const ended = JSON.stringify({ kind: 'ended', status: 'done' }) + '\n'
     await appendFile(diary, ended.slice(0, 9))
     await new Promise(r => setTimeout(r, 2500))
     await appendFile(diary, ended.slice(9))
     const kept = async () => (await lines(diary)).find(line => line['kind'] === 'screen' && line['until'] !== undefined)
-    assert.ok(await until(async () => (await kept()) !== undefined), 'the run ending, the browser says it stays for the person')
+    assert.ok(await until(async () => (await kept()) !== undefined), 'the session ending, the browser says it stays for the person')
     const stays = Date.parse(String((await kept())!['until']) ) - Date.now()
-    assert.ok(stays > AFTER_RUN_MS - 60_000 && stays <= AFTER_RUN_MS, `it stays about as long as it says, not ${stays}ms`)
-    assert.equal((await cli('read')).code, 0, 'the run ending does not take the page from the person')
+    assert.ok(stays > AFTER_SESSION_MS - 60_000 && stays <= AFTER_SESSION_MS, `it stays about as long as it says, not ${stays}ms`)
+    assert.equal((await cli('read')).code, 0, 'the session ending does not take the page from the person')
     // Closed by hand, the diary says so, so nobody is shown a browser that is gone.
     assert.equal((await cli('close')).code, 0)
     assert.ok(await until(() => gone(stateFile(cwd))), 'the state file goes with the browser')
@@ -436,7 +436,7 @@ test('a command before open refuses, close has nothing to do; a wrong command li
 })
 
 test('the address a screen says it shows is one line of a chat, whatever the page did to it', () => {
-  // The address of the page Google sends a headless browser to, as it came back from a real run:
+  // The address of the page Google sends a headless browser to, as it came back from a real session:
   // three hundred characters, which wrapped over five lines of the chat.
   const captcha =
     'https://www.google.com/sorry/index?continue=https://www.google.com/search%3Fq%3Dlatest%2BAI%2Bnews%26hl%3Den%26sei%3DwSPSasefGLriwN4Pk7WC0Ak&hl=en&q=EhAqAKBBJWUFACXp5c-MNL9gGMHHyNYGIjBZF4lzX3wO83Egus-ALJqWj9cN7nQvyPi1BXOQGyV2V2ROxo9kYWnq0mHOJTmB35cyAVJaAUNgrKSTkYP6v6Ic'

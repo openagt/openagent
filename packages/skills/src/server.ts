@@ -20,7 +20,7 @@ import { standingOf, type SkillStanding } from './standing.js'
 export type { SkillStanding } from './standing.js'
 
 /**
- * The names of the project's own skills, as a run started now gets them: the ones on the branch runs
+ * The names of the project's own skills, as a session started now gets them: the ones on the branch sessions
  * start from, as this clone has it. Settings › Skills asks it of every project at once, for the
  * installed skills a project's own take the place of, so it waits on no network.
  */
@@ -32,23 +32,23 @@ export interface PluginChoice {
   name: string
   /** Its name as a person reads it. */
   label: string
-  /** The skills it gives the project's runs, by name; none for one that gives them steps alone. */
+  /** The skills it gives the project's sessions, by name; none for one that gives them steps alone. */
   skills: string[]
 }
 
-/** An installed skill, as the Skills line picks from it: its name, and whether the project's runs get it by default. */
+/** An installed skill, as the Skills line picks from it: its name, and whether the project's sessions get it by default. */
 export interface InstalledChoice {
   name: string
   on: boolean
 }
 
-/** What the Skills line picks from, and what a run gets where it picks nothing. */
+/** What the Skills line picks from, and what a session gets where it picks nothing. */
 export interface SkillChoices {
-  /** The skills the project's runs get from its modules with no switch, which no session goes without: github's, on GitHub. */
+  /** The skills the project's sessions get from its modules with no switch, which no session goes without: github's, on GitHub. */
   always: string[]
-  /** The plugins on in the project that give its runs a skill or a step, in the distribution's order. */
+  /** The plugins on in the project that give its sessions a skill or a step, in the distribution's order. */
   plugins: PluginChoice[]
-  /** The project's own skills, by name, as a run's checkout has them; none with no project. */
+  /** The project's own skills, by name, as a session's copy has them; none with no project. */
   project: string[]
   /** The skills installed on the computer, each with its default in the project. */
   installed: InstalledChoice[]
@@ -67,9 +67,9 @@ async function launcherMain(host: RpcHost): Promise<string | undefined> {
 
 /**
  * What a session in the project picks from in the Skills line: the plugins on there that give its
- * runs something, the skills of its modules with no switch, and the project's own skills; with no project (a
+ * sessions something, the skills of its modules with no switch, and the project's own skills; with no project (a
  * session with none), the plugins every project has; with `every` (a profile's
- * editor, for any project), every plugin that gives runs something, off or on.
+ * editor, for any project), every plugin that gives sessions something, off or on.
  */
 export const skillChoices = read(async (host: RpcHost, input: { every?: boolean }): Promise<SkillChoices> => {
   const project = await host.project()
@@ -115,7 +115,7 @@ export const installedSkills = read(async (host: RpcHost, _input: object): Promi
 /** The skills installed on the computer as the project the call is in has them: what its Skills tab lists. */
 export const projectInstalled = read(async (host: RpcHost, _input: object): Promise<{ skills: ProjectInstalledSkill[] }> => ({ skills: await installedIn(await host.project(), host.settings) }))
 
-/** The names no installed skill takes: every module's skill, on or off, and the branches skill every checkout has. */
+/** The names no installed skill takes: every module's skill, on or off, and the branches skill every copy has. */
 async function reservedNames(host: RpcHost): Promise<string[]> {
   return [OWN_SKILL.name, ...(await skillsOf(host.plugins, {}, { every: true })).map(skill => skill.name)]
 }
@@ -153,7 +153,7 @@ const MAX_PASTED = 256 * 1024
 
 /**
  * Install a skill on the computer, from the address of its `SKILL.md` or its folder on GitHub, or
- * its `SKILL.md` pasted, every run getting it by default or none (`on`), as the person answered.
+ * its `SKILL.md` pasted, every session getting it by default or none (`on`), as the person answered.
  */
 export const installSkill = act(
   async (host: RpcHost, input: { address?: unknown; text?: unknown; on?: unknown }): Promise<Installed> => {
@@ -179,13 +179,13 @@ export const removeSkill = act(async (host: RpcHost, { name }: { name?: unknown 
   return { ok: true }
 })
 
-/** Switch whether runs get an installed skill by default: those of the project the call is in, or with none, of every project that has no switch of its own. */
+/** Switch whether sessions get an installed skill by default: those of the project the call is in, or with none, of every project that has no switch of its own. */
 export const switchSkill = act(async (host: RpcHost, { name, on }: { name?: unknown; on?: unknown }): Promise<{ ok: true } | { ok: false; error: string }> => {
   if (!isSkillName(name) || typeof on !== 'boolean') return { ok: false, error: 'Name an installed skill, and say on or off.' }
   return switchOn(name, on, host.settings, await host.project())
 })
 
-/** A project's command skill: what is typed after the slash, what it does, and the branch it has yet to reach when a run started now would not have it. */
+/** A project's command skill: what is typed after the slash, what it does, and the branch it has yet to reach when a session started now would not have it. */
 export interface ProjectCommand {
   name: string
   description?: string

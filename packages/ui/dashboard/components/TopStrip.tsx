@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { cn } from '../lib/utils.js'
 
 /**
- * A line across the window's top, one line high (`--top-banner`): the daemon's banner, the new
+ * A line across the window's top, one line high (`--top-banner`): OpenAgent's banner, the new
  * version's. Over an opaque ground, so the strip's tint shows nothing under it. On a page that
  * scrolls as a page (`pinned`) it is fixed to the window, as the sidebar is, over the room it keeps
  * at the page's top: a sticky one went with the page as the browser bounced it at either end, up out

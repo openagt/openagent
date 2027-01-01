@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import { forgetRemembered, type ModuleCallResult } from '@openagt/ui/module'
-import type { UiChatPartProps, UiRunProps } from '@openagt/sessions/parts'
+import type { UiChatPartProps, UiSessionProps } from '@openagt/sessions/parts'
 import { fakeHost, hoverTooltip, mountedOf, renderWithHost, type MountedAction, type MountedView } from '@openagt/ui/module/testing'
 import type { Handoff } from '../src/handoff.js'
-import type { Worktree } from './calls.js'
+import type { WorkPlace } from './calls.js'
 import { ProjectRow } from './ProjectRow.js'
 
 // The project's row in the panel of a session's work above its message box (`chat.part` at `work`): when it
@@ -25,10 +25,10 @@ const PUSHED: Handoff = {
 }
 const NOTHING = { commits: [], files: [], insertions: 0, deletions: 0, empty: true }
 
-let worktree: Worktree | null
+let copy: WorkPlace | null
 let handoff: Handoff | null | Promise<Handoff | null>
 const call = vi.fn(async (_projectId: string, name: string): Promise<ModuleCallResult> => {
-  if (name === 'worktree') return { ok: true, output: worktree }
+  if (name === 'workPlace') return { ok: true, output: copy }
   if (name === 'handoff') return { ok: true, output: await handoff }
   if (name === 'committing') return { ok: true, output: false }
   return { ok: false, error: `no ${name} here` }
@@ -36,26 +36,26 @@ const call = vi.fn(async (_projectId: string, name: string): Promise<ModuleCallR
 const host = fakeHost('@openagt/git-branches', { call: call as never })
 const reads = (name: string) => call.mock.calls.filter(([, called]) => called === name)
 
-/** A module's next step for the run's work (`chat.handoff`), offered whenever it is asked. */
+/** A module's next step for the session's work (`chat.handoff`), offered whenever it is asked. */
 const step: MountedAction<'chat.handoff'> = { place: 'chat.handoff', id: 'step', label: 'Next step', run: async () => ({ ok: true }), package: '@me/steps', module: 'steps', projects: ['p1'] }
-/** Another module's words in the row while the run works (`chat.part` at `summary`). */
-const Summary = ({ agentId, working }: UiRunProps) => <span>summary {agentId} {String(working)}</span>
+/** Another module's words in the row while the session works (`chat.part` at `summary`). */
+const Summary = ({ sessionId, working }: UiSessionProps) => <span>summary {sessionId} {String(working)}</span>
 const summary = (projects: string[]): MountedView<'chat.part'> => ({ place: 'chat.part', at: 'summary', id: 'changes', View: Summary, package: '@me/changes', projects })
 const modules = mountedOf({ actions: { 'chat.handoff': [step] }, views: { 'chat.part': [summary(['p1'])] } })
 
 const ENDED = { working: false, ended: true, saving: false }
 const WORKING = { working: true, ended: false, saving: false }
-// Each test's own run: what was read of one run's branch answers every place that asks within a second.
-let runs = 0
+// Each test's own session: what was read of one session's branch answers every place that asks within a second.
+let sessions = 0
 let id = ''
-const props = (over: Partial<UiChatPartProps> = {}): UiChatPartProps => ({ projectId: 'p1', agentId: id, ...ENDED, ...over })
+const props = (over: Partial<UiChatPartProps> = {}): UiChatPartProps => ({ projectId: 'p1', sessionId: id, ...ENDED, ...over })
 const draw = (over: Partial<UiChatPartProps> = {}) => renderWithHost(<ProjectRow {...props(over)} />, host, modules)
 const row = () => screen.queryByRole('group', { name: /: its work$/ })
 const settle = () => new Promise(resolve => setTimeout(resolve, 30))
 
 beforeEach(() => {
-  id = `run-${++runs}`
-  worktree = { branch: 'agent-x' }
+  id = `session-${++sessions}`
+  copy = { branch: 'agent-x' }
   handoff = null
 })
 afterEach(() => {
@@ -65,27 +65,27 @@ afterEach(() => {
 })
 
 describe('while the agent works', () => {
-  test('the row comes once its checkout holds changes, and stays once it committed: its checkout is clean again', async () => {
-    worktree = { branch: 'agent-x', checkout: { path: '/w', dirty: false } }
+  test('the row comes once its copy holds changes, and stays once it committed: its copy is clean again', async () => {
+    copy = { branch: 'agent-x', copy: { path: '/w', dirty: false } }
     const first = draw(WORKING)
-    await waitFor(() => expect(reads('worktree')).toHaveLength(1))
+    await waitFor(() => expect(reads('workPlace')).toHaveLength(1))
     await settle()
     expect(row()).toBeNull()
     first.unmount()
-    worktree = { branch: 'agent-y', checkout: { path: '/w', dirty: true } }
-    const { rerender } = draw({ ...WORKING, agentId: `${id}-b`, projectName: 'shop' })
+    copy = { branch: 'agent-y', copy: { path: '/w', dirty: true } }
+    const { rerender } = draw({ ...WORKING, sessionId: `${id}-b`, projectName: 'shop' })
     await waitFor(() => expect(row()).toBeTruthy())
     expect(row()!.getAttribute('aria-label')).toBe('shop: its work')
     expect((await hoverTooltip(within(row()!).getByText(/^This project|^shop/))).textContent).toContain('agent-y')
-    expect(call).toHaveBeenCalledWith('p1', 'worktree', { agentId: `${id}-b` })
-    worktree = { branch: 'agent-y', checkout: { path: '/w', dirty: false } }
-    rerender(<ProjectRow {...props({ ...WORKING, agentId: `${id}-b` })} />)
+    expect(call).toHaveBeenCalledWith('p1', 'workPlace', { sessionId: `${id}-b` })
+    copy = { branch: 'agent-y', copy: { path: '/w', dirty: false } }
+    rerender(<ProjectRow {...props({ ...WORKING, sessionId: `${id}-b` })} />)
     await settle()
     expect(row()).toBeTruthy()
   })
 
-  test('the row comes once it pushed commits, its checkout clean and no pull request yet, saying what they hold; commits not pushed bring none', async () => {
-    worktree = { branch: 'agent-add-hello2', checkout: { path: '/w', dirty: false } }
+  test('the row comes once it pushed commits, its copy clean and no pull request yet, saying what they hold; commits not pushed bring none', async () => {
+    copy = { branch: 'agent-add-hello2', copy: { path: '/w', dirty: false } }
     handoff = { ...PUSHED, pushed: false }
     const first = draw(WORKING)
     await waitFor(() => expect(reads('handoff')).toHaveLength(1))
@@ -93,33 +93,33 @@ describe('while the agent works', () => {
     expect(row()).toBeNull()
     first.unmount()
     handoff = PUSHED
-    draw({ ...WORKING, agentId: `${id}-b` })
+    draw({ ...WORKING, sessionId: `${id}-b` })
     await waitFor(() => expect(row()).toBeTruthy())
     expect(within(row()!).getByLabelText('1 commit · 1 file · pushed')).toBeTruthy()
     expect(within(row()!).queryByRole('button', { name: 'Next step' })).toBeNull()
   })
 
-  test('a checkout read that comes back with no branch, as one taken while the checkout is removed, leaves the row the branch it said', async () => {
-    worktree = { branch: 'agent-y', checkout: { path: '/w', dirty: true } }
+  test('a copy read that comes back with no branch, as one taken while the copy is removed, leaves the row the branch it said', async () => {
+    copy = { branch: 'agent-y', copy: { path: '/w', dirty: true } }
     const { rerender } = draw(WORKING)
     await waitFor(() => expect(row()).toBeTruthy())
-    worktree = null
+    copy = null
     rerender(<ProjectRow {...props({ working: false, ended: false })} />)
-    await waitFor(() => expect(reads('worktree')).toHaveLength(2))
+    await waitFor(() => expect(reads('workPlace')).toHaveLength(2))
     await settle()
     expect((await hoverTooltip(within(row()!).getByText(/^This project|^shop/))).textContent).toContain('agent-y')
   })
 
-  test('its checkout is read again the moment its turn ends, not at the next poll', async () => {
-    worktree = { branch: 'agent-x', checkout: { path: '/w', dirty: false } }
+  test('its copy is read again the moment its turn ends, not at the next poll', async () => {
+    copy = { branch: 'agent-x', copy: { path: '/w', dirty: false } }
     const { rerender } = draw(WORKING)
-    await waitFor(() => expect(reads('worktree')).toHaveLength(1))
-    worktree = { branch: 'agent-x', checkout: { path: '/w', dirty: true } }
+    await waitFor(() => expect(reads('workPlace')).toHaveLength(1))
+    copy = { branch: 'agent-x', copy: { path: '/w', dirty: true } }
     rerender(<ProjectRow {...props({ working: false, ended: false })} />)
-    await waitFor(() => expect(reads('worktree')).toHaveLength(2))
+    await waitFor(() => expect(reads('workPlace')).toHaveLength(2))
   })
 
-  test("a run with a pull request has its row, the request in it; the modules' words are said in it, and not the branch's", async () => {
+  test("a session with a pull request has its row, the request in it; the modules' words are said in it, and not the branch's", async () => {
     draw({ ...WORKING, pr: { number: 4, url: 'https://x/pull/4', state: 'open', title: 'T' } })
     await waitFor(() => expect(row()).toBeTruthy())
     expect(within(row()!).getByRole('link', { name: 'This project #4' }).getAttribute('href')).toBe('https://x/pull/4')
@@ -135,28 +135,28 @@ describe('while the agent works', () => {
 })
 
 describe('once the agent has ended', () => {
-  test('a run that changed nothing has no row; one with a pull request has it', async () => {
+  test('a session that changed nothing has no row; one with a pull request has it', async () => {
     handoff = { ...PUSHED, ...NOTHING }
     const first = draw()
     await waitFor(() => expect(reads('handoff')).toHaveLength(1))
     await settle()
     expect(row()).toBeNull()
     first.unmount()
-    draw({ agentId: `${id}-b`, pr: { number: 3, url: 'https://x/pull/3', state: 'open' } })
+    draw({ sessionId: `${id}-b`, pr: { number: 3, url: 'https://x/pull/3', state: 'open' } })
     await waitFor(() => expect(row()).toBeTruthy())
   })
 
   test('a session in the project’s folder has its row while something is uncommitted there, and none once all is committed', async () => {
     const inFolder: Handoff = { ...PUSHED, ...NOTHING, branch: 'my/work', hasRemote: false, pushed: false, inFolder: true }
-    worktree = { branch: 'my/work', checkout: { path: '/shop', dirty: true } }
+    copy = { branch: 'my/work', copy: { path: '/shop', dirty: true } }
     handoff = { ...inFolder, pendingFiles: ['a.ts'] }
     const first = draw()
     await waitFor(() => expect(row()).toBeTruthy())
     first.unmount()
-    worktree = { branch: 'my/work', checkout: { path: '/shop', dirty: false } }
+    copy = { branch: 'my/work', copy: { path: '/shop', dirty: false } }
     handoff = { ...inFolder, pendingFiles: [] }
     call.mockClear()
-    draw({ agentId: `${id}-b` })
+    draw({ sessionId: `${id}-b` })
     await waitFor(() => expect(reads('handoff')).toHaveLength(1))
     await settle()
     expect(row()).toBeNull()
@@ -168,7 +168,7 @@ describe('once the agent has ended', () => {
     expect(await screen.findByRole('button', { name: 'Next step' })).toBeTruthy()
     expect(within(row()!).getByLabelText('1 commit · 1 file · pushed')).toBeTruthy()
     expect(screen.queryByText(/^summary/)).toBeNull()
-    expect(call).toHaveBeenCalledWith('p1', 'handoff', { agentId: id })
+    expect(call).toHaveBeenCalledWith('p1', 'handoff', { sessionId: id })
   })
 
   test("beside the requests the session opened before, the row says its own request's lines, not the branch's, which would count theirs too; its step is still offered", async () => {
@@ -193,15 +193,15 @@ describe('once the agent has ended', () => {
     expect(within(row()!).queryByText(/merged|no changes/i)).toBeNull()
     first.unmount()
     // Its lines not read yet: nothing is said in their place.
-    draw({ agentId: `${id}-b`, pr: draft })
+    draw({ sessionId: `${id}-b`, pr: draft })
     await waitFor(() => expect(row()).toBeTruthy())
     expect(within(row()!).queryByText(/merged|no changes/i)).toBeNull()
   })
 
-  test('a run whose pull request is merged or closed keeps its row, as a copy keeps its own', async () => {
+  test('a session whose pull request is merged or closed keeps its row, as a copy keeps its own', async () => {
     for (const state of ['merged', 'closed'] as const) {
       handoff = { ...PUSHED, merged: state === 'merged' }
-      id = `run-${++runs}`
+      id = `session-${++sessions}`
       draw({ pr: { number: 3, url: 'https://x/pull/3', state } })
       await waitFor(() => expect(row()).toBeTruthy())
       cleanup()
@@ -210,7 +210,7 @@ describe('once the agent has ended', () => {
     }
   })
 
-  test('while what an ended run changed is still read, the panel is told so, and no longer once it is', async () => {
+  test('while what an ended session changed is still read, the panel is told so, and no longer once it is', async () => {
     let answer = (_: Handoff | null) => {}
     handoff = new Promise(resolve => (answer = resolve))
     draw()
@@ -221,13 +221,13 @@ describe('once the agent has ended', () => {
   })
 
   test('as the agent ends, the row stays while its branch is read, then says what the branch holds', async () => {
-    worktree = { branch: 'agent-x', checkout: { path: '/w', dirty: true } }
+    copy = { branch: 'agent-x', copy: { path: '/w', dirty: true } }
     let answer: (read: Handoff) => void = () => {}
     handoff = new Promise(resolve => (answer = resolve))
     const { rerender } = draw(WORKING)
     await waitFor(() => expect(row()).toBeTruthy())
-    // Ended: its checkout is gone, its branch not read yet.
-    worktree = { branch: 'agent-x' }
+    // Ended: its copy is gone, its branch not read yet.
+    copy = { branch: 'agent-x' }
     rerender(<ProjectRow {...props()} />)
     await settle()
     expect(row()).toBeTruthy()
@@ -235,14 +235,14 @@ describe('once the agent has ended', () => {
     expect(await screen.findByRole('button', { name: 'Next step' })).toBeTruthy()
   })
 
-  test("a branch read taken before the run's own last commit never takes the row away again, and the next read comes within seconds", async () => {
-    // The blink: a clean run commits what it was holding as it cleans up, after its turn has
-    // ended, so the read taken the moment the run ends answers for a branch with nothing on it.
-    worktree = { branch: 'agent-x', checkout: { path: '/w', dirty: true } }
+  test("a branch read taken before the session's own last commit never takes the row away again, and the next read comes within seconds", async () => {
+    // The blink: a clean session commits what it was holding as it cleans up, after its turn has
+    // ended, so the read taken the moment the session ends answers for a branch with nothing on it.
+    copy = { branch: 'agent-x', copy: { path: '/w', dirty: true } }
     handoff = { ...PUSHED, ...NOTHING }
     const { rerender } = draw(WORKING)
     await waitFor(() => expect(row()).toBeTruthy())
-    worktree = { branch: 'agent-x' }
+    copy = { branch: 'agent-x' }
     rerender(<ProjectRow {...props()} />)
     await waitFor(() => expect(reads('handoff')).toHaveLength(1))
     await settle()
@@ -254,7 +254,7 @@ describe('once the agent has ended', () => {
   })
 
   test('while its clean-up is going an empty branch is not offered, and the branch is read again once it is done', async () => {
-    // The checkout is cleaned up then, and an empty branch is deleted with it: a publish offered
+    // The copy is cleaned up then, and an empty branch is deleted with it: a publish offered
     // in that window turned into "Branch gone" moments later.
     handoff = { ...PUSHED, ...NOTHING, pushed: false }
     const { rerender } = draw({ saving: true })
@@ -276,7 +276,7 @@ describe('once the agent has ended', () => {
   test('work landed with no pull request, or a branch merged with none, has no row: there is no step left and no request to name', async () => {
     for (const handoffNow of [{ ...PUSHED, hasRemote: false, pushed: false, landed: true }, { ...PUSHED, merged: true }]) {
       handoff = handoffNow
-      id = `run-${++runs}`
+      id = `session-${++sessions}`
       draw()
       await waitFor(() => expect(reads('handoff')).toHaveLength(1))
       await settle()
@@ -293,8 +293,8 @@ describe('once the agent has ended', () => {
     await waitFor(() => expect(row()).toBeTruthy())
   })
 
-  test("a checkout read with no branch, as one taken while the checkout is removed, leaves the row the branch read's branch", async () => {
-    worktree = {}
+  test("a copy read with no branch, as one taken while the copy is removed, leaves the row the branch read's branch", async () => {
+    copy = {}
     handoff = PUSHED
     draw({ pr: { number: 7, url: 'https://x/pull/7', state: 'open' } })
     await waitFor(() => expect(row()).toBeTruthy())
@@ -302,7 +302,7 @@ describe('once the agent has ended', () => {
     expect(row()!.getAttribute('aria-label')).toBe('This project #7: its work')
   })
 
-  test('a message sent to the ended agent takes the next step out of the row at once; its end offers it again', async () => {
+  test('a message sent to the ended agent removes the next step from the row at once; its end offers it again', async () => {
     handoff = { ...PUSHED, hasRemote: false, pushed: false }
     const { rerender } = draw()
     expect(await screen.findByRole('button', { name: 'Next step' })).toBeTruthy()

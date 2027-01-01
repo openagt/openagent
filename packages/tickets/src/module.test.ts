@@ -1,7 +1,7 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { unlistedOf, claimState, heldBack, holderAgent, hotLane, isHighPriority, linkPriority, namesOf, planAgentFor, planBody, planLink, planPath, planTicketPrompt, routeOf, RUN_NAME_MAX, ticketLink, ticketRunName, workAgentFor, workOnTicketPrompt } from './module.js'
+import { unlistedOf, claimState, heldBack, holderSession, hotLane, isHighPriority, linkPriority, namesOf, planSessionFor, planBody, planLink, planPath, planTicketPrompt, routeOf, SESSION_NAME_MAX, ticketLink, ticketSessionName, workSessionFor, workOnTicketPrompt } from './module.js'
 
 const FILE = '2026-08-30_login-page.md'
 
@@ -12,29 +12,29 @@ test('the prompts and paths are one wording each, made from the ticket\'s filena
 })
 
 test("a session on a ticket goes by the ticket's title, cut after its first clauses when too long for a row", () => {
-  assert.equal(ticketRunName('Login page'), 'Login page')
-  assert.equal(ticketRunName('  Fix the  login page.\n'), 'Fix the login page')
-  assert.equal(ticketRunName('Sessions leave processes and files behind, and nothing shows them'), 'Sessions leave processes and files behind')
+  assert.equal(ticketSessionName('Login page'), 'Login page')
+  assert.equal(ticketSessionName('  Fix the  login page.\n'), 'Fix the login page')
+  assert.equal(ticketSessionName('Sessions leave processes and files behind, and nothing shows them'), 'Sessions leave processes and files behind')
   // The longest first clauses that fit, a dash between words ending one as a comma does.
-  assert.equal(ticketRunName('Queue rows: the start press moves - and the menu under it shifts left on hover'), 'Queue rows: the start press moves')
+  assert.equal(ticketSessionName('Queue rows: the start press moves - and the menu under it shifts left on hover'), 'Queue rows: the start press moves')
   // No clause of three words fits: cut after a word, and said to go on.
-  const cut = ticketRunName('Fix: an answered question keeps its card in Waiting on you until the page is reloaded')
+  const cut = ticketSessionName('Fix: an answered question keeps its card in Waiting on you until the page is reloaded')
   assert.equal(cut, 'Fix: an answered question keeps its card in Waiting on you…')
-  assert.ok(cut.length <= RUN_NAME_MAX)
+  assert.ok(cut.length <= SESSION_NAME_MAX)
 })
 
-test('planAgentFor picks the newest run whose ask names the plan; holderAgent the run the lock names', () => {
-  const agents = [
+test('planSessionFor picks the newest session whose ask names the plan; holderSession the session the lock names', () => {
+  const sessions = [
     { id: 'a1', ask: 'Create tickets/2026-08-30_login-page.plan.md', status: 'done', startedAt: '2026-09-01T00:00:00Z' },
     { id: 'a2', ask: 'Plan it: Create tickets/2026-08-30_login-page.plan.md please', status: 'running', startedAt: '2026-09-02T00:00:00Z' },
     { id: 'a3', ask: 'Work on tickets/2026-08-30_login-page.md. Do not start any other ticket.', status: 'done', startedAt: '2026-09-03T00:00:00Z' },
     { id: 'a4', status: 'done', startedAt: '2026-09-04T00:00:00Z' },
   ]
-  assert.equal(planAgentFor(agents, FILE)?.id, 'a2')
-  assert.equal(planAgentFor(agents, '2026-01-01_other.md'), undefined)
-  assert.equal(holderAgent(agents, 'a3')?.id, 'a3')
-  assert.equal(holderAgent(agents, 'feature/x'), undefined)
-  assert.equal(holderAgent(agents, undefined), undefined)
+  assert.equal(planSessionFor(sessions, FILE)?.id, 'a2')
+  assert.equal(planSessionFor(sessions, '2026-01-01_other.md'), undefined)
+  assert.equal(holderSession(sessions, 'a3')?.id, 'a3')
+  assert.equal(holderSession(sessions, 'feature/x'), undefined)
+  assert.equal(holderSession(sessions, undefined), undefined)
 })
 
 test('routeOf reads the list, a new ticket, a ticket, its plan, and nothing else', () => {
@@ -96,11 +96,11 @@ test('hotLane: a claimed ticket is in the claimed lane whatever its priority, an
   assert.equal(isHighPriority(undefined), false)
 })
 
-test('claimState: a claim is worked while its run runs or waits on an answer, and held for nobody otherwise', () => {
+test('claimState: a claim is worked while its session runs or waits on an answer, and held for nobody otherwise', () => {
   assert.equal(claimState('running'), 'working')
   assert.equal(claimState('waiting'), 'working')
   for (const ended of ['done', 'stopped', 'failed']) assert.equal(claimState(ended), 'stale', ended)
-  assert.equal(claimState(undefined), 'stale', 'no run of the project holds it')
+  assert.equal(claimState(undefined), 'stale', 'no session of the project holds it')
 })
 
 test('a path under tickets/ is called what its ticket is called: a ticket by its title, a plan as the plan of its ticket, which it opens', () => {
@@ -123,17 +123,17 @@ test('a plan its ticket already has is done, unless it is outdated: the ask to w
   assert.deepEqual(namesOf([plan], [{ file: FILE, title: 'Login page', planned: true, outdated: true }]), { [plan]: { title: 'Plan: Login page', href: `tickets/${FILE}` } })
 })
 
-test('the work on a ticket is the newest run asked about its file, never one asked for its plan', () => {
-  const runs = [
+test('the work on a ticket is the newest session asked about its file, never one asked for its plan', () => {
+  const sessions = [
     { id: 'plan', ask: planTicketPrompt(FILE), startedAt: '2026-08-31T00:00:00.000Z', status: 'done' },
     { id: 'old', ask: workOnTicketPrompt(FILE), startedAt: '2026-09-01T00:00:00.000Z', status: 'done' },
     { id: 'queued', ask: `[Login page](tickets/${FILE})`, startedAt: '2026-09-02T00:00:00.000Z', status: 'done' },
     { id: 'other', ask: 'Work on tickets/2026-08-30_login-page.md.bak', startedAt: '2026-09-03T00:00:00.000Z', status: 'done' },
     { id: 'drain', ask: '/work-queue', startedAt: '2026-09-04T00:00:00.000Z', status: 'done' },
   ]
-  assert.equal(workAgentFor(runs, FILE)?.id, 'queued')
-  assert.equal(workAgentFor(runs.slice(0, 2), FILE)?.id, 'old', 'the start column\'s ask ends its sentence right after the file')
-  assert.equal(workAgentFor(runs.slice(0, 1), FILE), undefined, 'the plan\'s run did no work')
+  assert.equal(workSessionFor(sessions, FILE)?.id, 'queued')
+  assert.equal(workSessionFor(sessions.slice(0, 2), FILE)?.id, 'old', 'the start column\'s ask ends its sentence right after the file')
+  assert.equal(workSessionFor(sessions.slice(0, 1), FILE), undefined, 'the plan\'s session did no work')
 })
 
 test('a plan shows under its page\'s heading without its preamble and its title', () => {

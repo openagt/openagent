@@ -158,7 +158,7 @@ function ProjectWords({ project, label, address }: { project: ProjectSummary; la
           {e.title}
         </span>
       ))}
-      {/* Nothing wrong: what the modules note under its name (why its data stays on this machine). */}
+      {/* Nothing wrong: what the modules note under its name (why its data stays on this computer). */}
       {!project.errors?.length &&
         project.notes?.map(note => (
           <span key={note.id} data-line2 className="block truncate text-xs leading-4 text-muted-foreground">
@@ -514,8 +514,8 @@ const asDialog = (groups: readonly Group[]): DialogGroup[] => groups.map(group =
 /**
  * "Add a project", over the page, as the mock he and Rom picked (2026-11-27) and T3 Code's: a search
  * of the repos that could be a project, or a GitHub address pasted, over "Start from": a GitHub
- * repository, a Git URL, a folder on this machine, or a new project from a name. Each repo picked is
- * made a project at once (#2848), and the dialog closes on it. "Folder on this machine" is
+ * repository, a Git URL, a folder on this computer, or a new project from a name. Each repo picked is
+ * made a project at once (#2848), and the dialog closes on it. "Folder on this computer" is
  * the dashboard's own folder browser (#2818), at the home folder, a press on a folder with a repo
  * picking it; the repos the crawl found here are a search away on the first page. The arrows move,
  * Enter picks, Escape steps back, then closes.

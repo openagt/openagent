@@ -13,7 +13,7 @@ import { checked, choices, pick, showing } from '../test-controls.js'
 // The reads Settings makes, answered as an empty computer: no editors detected, no stored
 // preferences.
 const prefsRead = vi.hoisted(() => vi.fn(async (): Promise<Record<string, unknown>> => ({})))
-// What the page saves, one call per pick with the keys it changed. Answered as a daemon that could
+// What the page saves, one call per pick with the keys it changed. Answered as an OpenAgent that could
 // not store it: the page then keeps showing the pick it was given, which is what the tests read.
 const prefsSaved = vi.hoisted(() => vi.fn(async (_patch: Record<string, unknown>): Promise<{ ok: true; preferences: Record<string, unknown> } | { ok: false; error: string }> => ({ ok: false, error: 'failed to save preferences' })))
 vi.mock('../rpc/preferences.js', async importOriginal => ({
@@ -104,7 +104,7 @@ describe('Settings dropdowns (#1172)', () => {
     await usable(['Font', 'Code font', 'File preview font', 'Editor'])
   })
 
-  test('an editor list the daemon could not fill still leaves a usable Editor row', async () => {
+  test('an editor list OpenAgent could not fill still leaves a usable Editor row', async () => {
     // Its options are the one list on the page assembled at run time. Default is a real
     // choice rather than a placeholder, so the row stays operable with nothing detected.
     open('appearance')
@@ -249,7 +249,7 @@ describe('the Settings list', () => {
       projects: ['p1', 'p2', 'p3'],
     },
     { place: 'settings.section', id: 'tickets', title: 'Tickets', icon: Ticket, View: Given, package: '@openagt/tickets', projects: ['p1', 'p2', 'gone'] },
-    { place: 'settings.section', id: 'scheduler', title: 'Scheduler', icon: CalendarClock, View: Broken, package: '@openagt/scheduled-agents', projects: ['p2'] },
+    { place: 'settings.section', id: 'scheduler', title: 'Scheduler', icon: CalendarClock, View: Broken, package: '@openagt/automations', projects: ['p2'] },
     { place: 'settings.section', id: 'skills', title: 'Skills', icon: GraduationCap, order: 10, View: Ticks, package: '@openagt/skills', projects: ['p1', 'p2', 'p3'] },
     { place: 'settings.section', id: 'list', title: 'List', icon: Puzzle, order: 60, View: Given, package: '@openagt/list', projects: ['p1', 'p2'] },
     { place: 'settings.section', id: 'github', title: 'GitHub', icon: Globe, person: true, View: ({ projects }) => <p>{`github for: ${projects.map(p => p.name).join(', ') || 'no project'}`}</p>, package: '@openagt/github', projects: ['p1'] },

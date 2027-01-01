@@ -1,5 +1,5 @@
 // What the source of a page in Markdown holds that is no text of it: its comments, and the addresses of its links given
-// apart from them. Taken out, and put where they belong, before the page is drawn line by line.
+// apart from them. Removed, and put where they belong, before the page is drawn line by line.
 
 /** The marks a line opens a fenced block with; undefined for any other line. */
 const opensFence = (line: string): string | undefined => /^\s*(`{3,}(?!.*`)|~{3,})/.exec(line)?.[1]

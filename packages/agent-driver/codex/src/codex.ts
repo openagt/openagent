@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path'
 import { accountEnv, accountFolder, accountHome } from './codex-accounts.js'
 import { CODEX_LATER_FILES, CodexAppServerParser, type CodexSandbox } from './codex-app-server.js'
 import { defaultCodexHome, inCodexHome, personalCodexHome, prepareCodexHome } from './codex-home.js'
-import { accountTurn, readyPrompt, runCliSession, continuingTurn, finishTurn, agentEnv, attachLog, loadedEvents, combineFraming, combineSignals, makeEmit, promptExtras, promptSent, readWorkspaceFile, oneLine, checkCliReady, type CliSpec, type DriverReadyOptions, type SpawnLike, steeredMessage, type AccountRotation, type ReadyPrompt, type DriverReadiness, type PersonalSetup, type SessionLog, type Driver, type DriverEffort, type DriverEvent, type DriverModel, type DriverPromptOptions, type DriverSession, type DriverStartOptions, type DriverTurn } from '@openagt/agent-driver'
+import { accountTurn, readyPrompt, runCodingAgentTurn, continuingTurn, finishTurn, agentEnv, attachLog, loadedEvents, combineFraming, combineSignals, makeEmit, promptExtras, promptSent, readWorkspaceFile, oneLine, checkCliReady, type CliSpec, type DriverReadyOptions, type SpawnLike, steeredMessage, type AccountRotation, type ReadyPrompt, type DriverReadiness, type PersonalSetup, type SessionLog, type Driver, type DriverEffort, type DriverEvent, type DriverModel, type DriverPromptOptions, type CodingAgentSession, type DriverStartOptions, type DriverTurn } from '@openagt/agent-driver'
 
 /** Options for {@link CodexDriver}. */
 export interface CodexDriverOptions {
@@ -28,7 +28,7 @@ export interface CodexDriverOptions {
    */
   personal?: PersonalSetup
   /**
-   * The Codex home a run with `skills` off uses in place of the person's own: a folder that starts
+   * The Codex home a session with `skills` off uses in place of the person's own: a folder that starts
    * with only a link to their login, so their `AGENTS.md`, skills and `config.toml` stay out. Kept,
    * not temporary: Codex saves its conversations there, and a resume must find them. Default
    * {@link defaultCodexHome}.
@@ -60,7 +60,7 @@ export interface CodexDriverOptions {
  * - **Tokens, no price.** Codex reports token counts but never a price, so usage
  *   carries the counts and omits `costUsd` rather than claim a turn cost `$0`,
  *   which would read as free (#540).
- * - **No quota read.** No `readQuota`, for the same reason: the seam is optional
+ * - **No usage read.** No `readAccountUsage`, for the same reason: the seam is optional
  *   precisely so an agent that can't report one simply doesn't.
  */
 export class CodexDriver implements Driver {
@@ -68,12 +68,12 @@ export class CodexDriver implements Driver {
   // No `ownQuestionTool`, though the agent has request_user_input: without the `ask` skill most
   // models ask in plain words instead (6 of 20 used the tool, measured on codex-cli 0.166.0 across
   // its 8 models), and with it they use the tool (15 of 20) or the skill's block (3).
-  /** Its smallest, quickest model: a run's short name is asked of it. */
+  /** Its smallest, quickest model: a session's short name is asked of it. */
   readonly namingModel = 'gpt-5.6-luna'
   constructor(private readonly opts: CodexDriverOptions = {}) {}
 
-  async start(opts: DriverStartOptions): Promise<DriverSession> {
-    // The run's own variables go over the driver's environment, for this session alone.
+  async start(opts: DriverStartOptions): Promise<CodingAgentSession> {
+    // The session's own variables go over the driver's environment, for this session alone.
     const env = opts.env !== undefined ? { ...(this.opts.env ?? process.env), ...opts.env } : (this.opts.env ?? process.env)
     const personal = this.opts.personal
     const args: string[] = []
@@ -93,7 +93,7 @@ export class CodexDriver implements Driver {
    * The models Codex's own picker offers: `codex debug models`, the catalog for the person's
    * login, cut to the entries it lists (`visibility: list`) in its own order (`priority`). Asked
    * from the person's own Codex home, where their login is; on accounts, from the home a turn on
-   * the account runs take first runs from, since Codex fetches the catalog for each login. The
+   * the account sessions take first runs from, since Codex fetches the catalog for each login. The
    * catalog is Codex's word, not a guarantee: a listed model can still be refused when a turn runs.
    */
   async listModels(opts: { signal?: AbortSignal } = {}): Promise<DriverModel[]> {
@@ -198,7 +198,7 @@ export function parseCodexModels(stdout: string): { models: DriverModel[] } | { 
 
 /**
  * The home a turn on an added account links to, the one its own login would run from: the
- * person's own, else, with `skills` off, the one kept here for such runs ({@link CodexDriverOptions.codexHome}).
+ * person's own, else, with `skills` off, the one kept here for such sessions ({@link CodexDriverOptions.codexHome}).
  */
 function baseHome(opts: CodexDriverOptions, env: NodeJS.ProcessEnv): string {
   return opts.personal?.skills !== false ? personalCodexHome(env) : resolve(opts.codexHome ?? defaultCodexHome(env))
@@ -211,7 +211,7 @@ let sessionCounter = 0
  * for one turn: on a fresh conversation, or, for a `resume` prompt, on the session's conversation
  * continued.
  */
-export class CodexSession implements DriverSession {
+export class CodexSession implements CodingAgentSession {
   readonly id: string
   readonly cwd: string
   readonly log?: SessionLog
@@ -221,7 +221,7 @@ export class CodexSession implements DriverSession {
    * then the one the last turn reported. Codex keeps the id across a resume, so consecutive
    * messages chain.
    */
-  private lastSessionId: string | undefined
+  private lastCodingAgentSessionId: string | undefined
   /** Codex's model list, read once for the session the first time it is needed. */
   private listed: Promise<DriverModel[]> | undefined
   /** The Codex account the session is on, by name, when it runs on accounts: kept until its limit moves it on. */
@@ -238,14 +238,14 @@ export class CodexSession implements DriverSession {
     if (attached.log) this.log = attached.log
     this.cwd = startOpts.cwd
     this.id = `codex-${++sessionCounter}`
-    this.lastSessionId = startOpts.resumeSessionId
+    this.lastCodingAgentSessionId = startOpts.resumeCodingAgentSessionId
   }
 
   async prompt(text: string, opts: DriverPromptOptions = {}): Promise<DriverTurn> {
     const env = this.config.env ?? process.env
     const told = makeEmit(event => {
       // Known as the turn starts: one that fails has a conversation to go on with too.
-      if (event.type === 'session') this.lastSessionId = event.sessionId
+      if (event.type === 'coding-agent-session') this.lastCodingAgentSessionId = event.codingAgentSessionId
       this.startOpts.onEvent?.(event)
     }, 'codex')
     const emit = this.withDefaultEffort(told, opts.effort)
@@ -258,7 +258,7 @@ export class CodexSession implements DriverSession {
           emit,
           stopped: () => this.startOpts.signal?.aborted === true || this.startOpts.stop?.aborted === true || opts.signal?.aborted === true,
           continueFrom: id => {
-            this.lastSessionId = id
+            this.lastCodingAgentSessionId = id
           },
           run: async (account, said, sent) => {
             const turnEnv = await accountEnv(account, env, this.config.personal?.skills !== false, baseHome(this.config, env))
@@ -267,7 +267,7 @@ export class CodexSession implements DriverSession {
           },
         })
       : await this.turnOn(text, opts, this.parser(text, opts), env, emit)
-    if (turn.sessionId) this.lastSessionId = turn.sessionId
+    if (turn.codingAgentSessionId) this.lastCodingAgentSessionId = turn.codingAgentSessionId
     return finishTurn(this, turn, opts, emit)
   }
 
@@ -288,7 +288,7 @@ export class CodexSession implements DriverSession {
 
   /** The reader of one turn: on the session's conversation for a `resume` prompt, else a fresh one with the framing. Words still to come are sent once the conversation is open. */
   private parser(text: string | Promise<string>, opts: DriverPromptOptions): CodexAppServerParser {
-    const resumeId = opts.resume ? this.lastSessionId : undefined
+    const resumeId = opts.resume ? this.lastCodingAgentSessionId : undefined
     // A resumed conversation already carries its framing; sending it again only repeats it.
     const framing = resumeId === undefined ? combineFraming(this.startOpts.system, opts.system) : ''
     return new CodexAppServerParser({
@@ -302,7 +302,7 @@ export class CodexSession implements DriverSession {
       // The prompt's model: a resumed conversation goes on with another as well as with its own.
       ...(opts.model ? { model: opts.model } : {}),
       ...(resumeId !== undefined ? { resumeId } : {}),
-      // For the session's log: one that keeps none (naming a run) is not asked.
+      // For the session's log: one that keeps none (naming a session) is not asked.
       ...(this.log ? { sayLoaded: loadedEvents({ cwd: this.cwd, system: this.startOpts.system, later: CODEX_LATER_FILES }) } : {}),
     })
   }
@@ -314,7 +314,7 @@ export class CodexSession implements DriverSession {
     const gitDir = await gitCommonDir(this.cwd)
     const cap = await this.capInForce(opts.contextCap, opts.model)
     const agent = (emitFn: (event: DriverEvent) => void): Promise<DriverTurn> =>
-      runCliSession({
+      runCodingAgentTurn({
         bin: this.config.bin ?? 'codex',
         args: this.buildArgs(gitDir, cap, opts.effort),
         cwd: this.cwd,
@@ -329,7 +329,7 @@ export class CodexSession implements DriverSession {
         ...(this.startOpts.stop ? { stop: this.startOpts.stop } : {}),
         ...(opts.inbox !== undefined ? { inbox: opts.inbox, steered: line => steeredMessage(line, opts), ...(opts.ownTurn ? { ownTurn: opts.ownTurn } : {}) } : {}),
       })
-    // A conversation Codex no longer has (its rollout deleted, or never written on this machine) is
+    // A conversation Codex no longer has (its rollout deleted, or never written on this computer) is
     // refused before the turn starts: the caller's to go on without.
     return resumeId === undefined ? agent(emit) : continuingTurn('codex', resumeId, emit, isConversationGone, agent)
   }
@@ -380,7 +380,7 @@ export class CodexSession implements DriverSession {
   private buildArgs(gitDir: string | undefined, cap: number | undefined, effort: string | undefined): string[] {
     const args = ['app-server']
     // `workspace-write` keeps a `.git/` directory at the workspace root read-only,
-    // so in a plain checkout (not a worktree) the agent's commit fails on
+    // so in a plain checkout (not a copy) the agent's commit fails on
     // `.git/index.lock` (verified on codex-cli 0.144.4, #1747). The git dir is made
     // writable: committing is the agent's job, and a worktree's git dir already is.
     // The `-c` value is TOML; a JSON string array is a valid TOML array.
@@ -416,7 +416,7 @@ const ASK_FEATURE = 'default_mode_request_user_input'
  * same — so this is as small as such a turn gets, where Claude Code's gets to a sixth.
  *
  * A name this list has and Codex no longer does is ignored by it, silently and without failing
- * (checked), so the list ageing costs the saving and never the run.
+ * (checked), so the list ageing costs the saving and never the session.
  */
 const SPARE_FEATURES = [
   'shell_tool',
@@ -459,14 +459,14 @@ const CODEX_CLI: CliSpec = {
   authArgs: ['login', 'status'],
   // A sentence, not JSON: "Logged in using ChatGPT", or "Not logged in". The negative first,
   // since it contains the positive.
-  loggedIn: ({ output }) => (/not logged in/i.test(output) ? false : /logged in/i.test(output) ? true : undefined),
+  signedIn: ({ output }) => (/not logged in/i.test(output) ? false : /logged in/i.test(output) ? true : undefined),
   login: 'codex login',
   // Codex's own installer puts `codex` in ~/.local/bin, and its login opens the browser and waits on
   // this computer for the sign-in: neither needs a terminal.
   fixes: { install: 'curl -fsSL https://chatgpt.com/codex/install.sh | sh', login: 'codex login' },
 }
 
-/** What {@link codexReady} takes: the CLI questions, and the setup parts a run turns off. */
+/** What {@link codexReady} takes: the CLI questions, and the setup parts a session turns off. */
 export interface CodexReadyOptions extends DriverReadyOptions {
   personal?: PersonalSetup
   /** The folder of skills Codex loads from the person's home whatever its own home is. Default `~/.agents/skills`. */
@@ -474,10 +474,10 @@ export interface CodexReadyOptions extends DriverReadyOptions {
 }
 
 /**
- * Whether a Codex session can start here: the CLI installed and logged in. With `skills` off, a
+ * Whether a Codex session can start here: the CLI installed and signed in. With `skills` off, a
  * `~/.agents/skills` that holds skills is a warning: Codex reads that folder from the person's
  * home whatever its own home is, and no switch keeps it out. With `skills` off, `memory` on is a
- * warning too: Codex keeps its memories in the person's own home, which the run does not use.
+ * warning too: Codex keeps its memories in the person's own home, which the session does not use.
  */
 export async function codexReady(opts: CodexReadyOptions = {}): Promise<DriverReadiness> {
   const ready = await checkCliReady(CODEX_CLI, opts)

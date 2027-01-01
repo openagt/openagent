@@ -24,7 +24,7 @@ test("a project's errors are what the modules on in it say needs setting up, its
         return [
           { kind: 'setup', scope: 'project', id: 'unreachable', words: 'The remote is unreachable', detail: 'origin refused the push', since: '2026-11-20T10:00:00.000Z' },
           { kind: 'setup', scope: 'computer', words: 'No account to push as' },
-          { kind: 'waiting', scope: 'run', run: 'r1', words: 'Needs answer' },
+          { kind: 'waiting', scope: 'session', session: 'r1', words: 'Needs answer' },
           { kind: 'note', scope: 'project', id: 'not-activated', words: 'Not activated' },
         ]
       }),
@@ -43,7 +43,7 @@ test("a project's errors are what the modules on in it say needs setting up, its
   assert.deepEqual(broken, { errors: [], notes: [] })
 })
 
-test("the daemon's reader answers from what it read last, and reads again in the background once that is half a minute old", async () => {
+test("OpenAgent's reader answers from what it read last, and reads again in the background once that is half a minute old", async () => {
   clearCache()
   let reads = 0
   let words = 'The remote is unreachable'

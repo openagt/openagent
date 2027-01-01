@@ -33,6 +33,6 @@ export interface Platform {
   dashboardInstalled(env: NodeJS.ProcessEnv): boolean
   /** The folders the install made. */
   folders(env: NodeJS.ProcessEnv): string[]
-  /** What an earlier install set up for `openagent.build`, to take off. */
+  /** What an earlier install set up for `openagent.build`, to remove. */
   forwarding: OldForwarding
 }

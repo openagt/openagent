@@ -1,28 +1,28 @@
-import type { RunEvent } from '@openagt/sessions'
+import type { SessionEvent } from '@openagt/sessions'
 import { expect, test } from 'vitest'
 import { ListTodo } from 'lucide-react'
 import { GitHubMark } from '@openagt/ui/module'
 import type { UiPrompt, UiPromptCard } from '@openagt/sessions/parts'
 import { ticketsCards } from './prompt-cards.js'
 
-// The scheduler's texts as runs' logs have them, after the scheduler's opening sentence, which the dashboard takes off
+// The scheduler's texts as sessions' logs have them, after the scheduler's opening sentence, which the dashboard removes
 // before the module shows the output as cards (`chat.promptCards`), as `news` does here.
-const FOUND = 'The scheduler starts this command because its check printed what is below. It says why this run started; what the work is, the command says.'
-const scheduler = { openagent: 'scheduler' as const, row: 'reply', for: 'suleimansh' }
-const driver = (event: Extract<RunEvent, { kind: 'driver' }>['event']): RunEvent => ({ kind: 'driver', event })
+const FOUND = 'The scheduler starts this command because its check printed what is below. It says why this session started; what the work is, the command says.'
+const scheduler = { openagent: 'scheduler' as const, automation: 'reply', for: 'suleimansh' }
+const driver = (event: Extract<SessionEvent, { kind: 'driver' }>['event']): SessionEvent => ({ kind: 'driver', event })
 const OPENING = /^The scheduler (?:starts|continues) this .*$/m
 const CUT = /\n\(cut: the check printed .*\)$/
 
 /** What the scheduler's message `e` brought, as the dashboard has the module read it. */
-function news(e: RunEvent): { items: UiPromptCard[] } | undefined {
+function news(e: SessionEvent): { items: UiPromptCard[] } | undefined {
   if (e.kind !== 'driver' || (e.event.type !== 'start' && e.event.type !== 'steered')) return undefined
   const sent = e.event.type === 'steered' ? e.event.text : (e.event.found ?? e.event.prompt)
   const opening = OPENING.exec(sent)
   const printed = opening ? sent.slice(opening.index + opening[0].length) : sent
   const by = e.event.by
-  const row = by !== undefined && 'openagent' in by ? (by as { row: string }).row : ''
+  const automation = by !== undefined && 'openagent' in by ? (by as { automation: string }).automation : ''
   const cut = CUT.test(printed)
-  const prompt: UiPrompt = { automation: row, text: cut ? printed.replace(CUT, '') : printed, ...(cut ? { shortened: true as const } : {}) }
+  const prompt: UiPrompt = { automation, text: cut ? printed.replace(CUT, '') : printed, ...(cut ? { shortened: true as const } : {}) }
   const items = ticketsCards(prompt)?.cards
   return items !== undefined ? { items } : undefined
 }
@@ -36,15 +36,15 @@ test("update-tickets' check: an issue that changed, a pull request that merged, 
     'A pull request merged: #2652, "By a bot" (https://github.com/o/r/pull/2652).',
     '- It closes the ticket "2026-12-01_gone.md" (tickets/2026-12-01_gone.md).',
   ].join('\n')
-  expect(news(driver({ type: 'start', prompt: '/update-tickets', found, by: { openagent: 'scheduler', row: 'update-tickets' } }))?.items).toEqual([
+  expect(news(driver({ type: 'start', prompt: '/update-tickets', found, by: { openagent: 'scheduler', automation: 'update-tickets' } }))?.items).toEqual([
     { icon: GitHubMark, heading: 'Changed on GitHub ·', place: { label: 'issue #2637', url: 'https://github.com/o/r/issues/2637' }, body: 'Frontend deploy sync' },
     { image: 'https://github.com/suleimansh.png?size=32', heading: '@suleimansh merged', place: { label: 'PR #2650', url: 'https://github.com/o/r/pull/2650' }, body: 'An open page stays put', note: 'Closes the ticket Frontend deploy sync' },
     { icon: GitHubMark, heading: 'Merged on GitHub ·', place: { label: 'PR #2652', url: 'https://github.com/o/r/pull/2652' }, body: 'By a bot', note: 'Closes the ticket 2026-12-01_gone.md' },
   ])
 })
 
-test("another automation's check that prints a list of texts: what the list is, by its row, then every entry; a list cut short says so", () => {
-  const of = (printed: string, row: string) => news(driver({ type: 'start', prompt: `/${row}`, found: `${FOUND}\n${printed}`, by: { openagent: 'scheduler', row } }))?.items
+test("another automation's check that prints a list of texts: what the list is, by its automation, then every entry; a list cut short says so", () => {
+  const of = (printed: string, automation: string) => news(driver({ type: 'start', prompt: `/${automation}`, found: `${FOUND}\n${printed}`, by: { openagent: 'scheduler', automation } }))?.items
   expect(of('[\n  "tickets/2026-12-20_safe-repo-list-emojis.md"\n]', 'plan-tickets')).toEqual([{ icon: ListTodo, heading: 'Tickets that need a plan', entries: ['tickets/2026-12-20_safe-repo-list-emojis.md'] }])
   expect(of('["tickets/a.md", "tickets/b.md"]', 'triage quick')).toEqual([{ icon: ListTodo, heading: 'Tickets to queue', entries: ['tickets/a.md', 'tickets/b.md'] }])
   expect(of('["tickets/a.md"]', 'triage consensual')).toEqual([{ icon: ListTodo, heading: 'Tickets to queue', entries: ['tickets/a.md'] }])

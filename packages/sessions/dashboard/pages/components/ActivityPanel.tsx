@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Button, cn, formatResetMoment, HoverDetails, Popover, PopoverContent, PopoverTrigger, quotaLeft, Tooltip, TooltipContent, TooltipTrigger, useIsMobile } from '@openagt/ui/module'
+import { Button, cn, formatResetMoment, HoverDetails, Popover, PopoverContent, PopoverTrigger, usageLeft, Tooltip, TooltipContent, TooltipTrigger, useIsMobile } from '@openagt/ui/module'
 import { ActivityPart as Part, ChatParts, EnvironmentRow, repoPath, type UiChatPartProps } from '@openagt/sessions/parts'
 import { Sheet, SheetContent, SheetTitle, useNow } from '@openagt/ui/module/sessions'
 import { setActivityShown, useActivityAsked, useActivityShown } from '../lib/panes.js'
@@ -14,12 +14,12 @@ import { ContextSize, pickWords, type ContextChoice } from './ContextCaps.js'
 import { usePanesShown } from './Panes.js'
 
 // A session's Activity panel, as Claude Code on the web has its details: where the session runs
-// and with what (its Environment: the machine, the project, the copied repos, the branch), how full
+// and with what (its Environment: the computer, the project, the copied repos, the branch), how full
 // its context is, what it does in the background while it does, the modules' parts (`chat.part` at `activity`:
 // what it owes on GitHub), and its changes, a row per repo
 // with its next step (the modules' rows, `chat.part` at `work`). It stands beside the chat while the side
 // panel is closed; with the side panel open it is a pop-over from the top bar's list icon, and on a
-// phone a sheet (AgentView).
+// phone a sheet (SessionView).
 
 /** A subagent working now, as the panel lists it. */
 export interface WorkingSubagent {
@@ -36,12 +36,12 @@ export function ActivityPanel({
   branch,
   context,
   contextChoice,
-  quota,
+  usageLimit,
   background,
   finished = 0,
   subagents,
   onOpenSubagent,
-  run,
+  session,
   className,
 }: {
   /** The computer the session runs on. */
@@ -54,8 +54,8 @@ export function ActivityPanel({
   context?: { used: number; size: number } | undefined
   /** How much conversation the session holds, as a pick for its next message (#2598): none where it takes no message from here. */
   contextChoice?: ContextChoice | undefined
-  /** The account's quota as the newest reading of the session says it: what the chat says once, when it changes. */
-  quota?: { window: string; status: string; percentUsed?: number; resetsAt: number } | undefined
+  /** The account's usage limit as the newest reading of the session says it: what the chat says once, when it changes. */
+  usageLimit?: { window: string; status: string; percentUsed?: number; resetsAt: number } | undefined
   /** What the agent waits on in the background now. */
   background: readonly BackgroundTask[]
   /** How many of the commands it ran in the background have finished meanwhile. */
@@ -64,7 +64,7 @@ export function ActivityPanel({
   subagents: readonly WorkingSubagent[]
   onOpenSubagent?: ((key: string) => void) | undefined
   /** The session's run, as the modules' parts of its page are told it. */
-  run: UiChatPartProps
+  session: UiChatPartProps
   className?: string
 }) {
   const now = useNow(background.length > 0 || subagents.length > 0)
@@ -81,7 +81,7 @@ export function ActivityPanel({
             {project.address ? repoPath(project.address) : project.name}
           </EnvironmentRow>
         )}
-        <ChatParts at="environment" run={run} />
+        <ChatParts at="environment" session={session} />
         {branch && (
           <EnvironmentRow icon={GitBranch} title={`Branch\n${branch}`}>
             {branch}
@@ -107,17 +107,17 @@ export function ActivityPanel({
             <div className={cn('h-full rounded-full', part >= NEARLY_FULL ? 'bg-danger' : part >= 0.75 ? 'bg-warning' : 'bg-primary')} style={{ width: `${part * 100}%` }} />
           </div>
           {/* Nearly full, what happens next: the agent does not stop, it summarizes and goes on. While it works, the reading follows it. */}
-          <p className="text-xs text-muted-foreground">{part >= NEARLY_FULL ? WHEN_FULL : run.working ? 'Updates as the agent works.' : 'As of the last turn.'}</p>
+          <p className="text-xs text-muted-foreground">{part >= NEARLY_FULL ? WHEN_FULL : session.working ? 'Updates as the agent works.' : 'As of the last turn.'}</p>
           {/* A pick made for the next message: the session holds the one its record keeps until then. */}
           {contextChoice?.pending !== undefined && contextChoice.pending !== contextChoice.pick && (
             <p className="text-xs text-muted-foreground">{`${pickWords(contextChoice.pending, contextChoice.window)} from your next message`}</p>
           )}
         </Part>
       )}
-      {quota && (quota.status !== 'allowed' || quota.percentUsed !== undefined) && (
+      {usageLimit && (usageLimit.status !== 'allowed' || usageLimit.percentUsed !== undefined) && (
         <Part name="Usage limit">
-          <p className={cn(quota.status === 'rejected' && 'text-danger')}>{quotaWords(quota)}</p>
-          <p className="text-xs text-muted-foreground">{`Resets ${formatResetMoment(quota.resetsAt)}.`}</p>
+          <p className={cn(usageLimit.status === 'rejected' && 'text-danger')}>{usageLimitWords(usageLimit)}</p>
+          <p className="text-xs text-muted-foreground">{`Resets ${formatResetMoment(usageLimit.resetsAt)}.`}</p>
         </Part>
       )}
       {(background.length > 0 || subagents.length > 0 || finished > 0) && (
@@ -129,7 +129,7 @@ export function ActivityPanel({
               end={
                 <>
                   {one.since !== undefined && <span className="shrink-0 text-xs text-muted-foreground">{lasted(now - Date.parse(one.since))}</span>}
-                  {one.task !== undefined && <StopTask projectId={run.projectId} agentId={run.agentId} task={one.task} name={one.name} />}
+                  {one.task !== undefined && <StopTask projectId={session.projectId} sessionId={session.sessionId} task={one.task} name={one.name} />}
                 </>
               }
             >
@@ -148,7 +148,7 @@ export function ActivityPanel({
                 end={
                   <>
                     <span className="shrink-0 text-xs text-muted-foreground">{lasted(now - Date.parse(task.since))}</span>
-                    <StopTask projectId={run.projectId} agentId={run.agentId} task={task.id} name={name} />
+                    <StopTask projectId={session.projectId} sessionId={session.sessionId} task={task.id} name={name} />
                   </>
                 }
               >
@@ -159,9 +159,9 @@ export function ActivityPanel({
           {finished > 0 && <p className="text-xs text-muted-foreground">{`${finished} finished`}</p>}
         </Part>
       )}
-      <ChatParts at="activity" run={run} />
+      <ChatParts at="activity" session={session} />
       <Part name="Changes">
-        <ChangesRows run={run} />
+        <ChangesRows session={session} />
         {/* No row says anything, and none is still to be read: the session has no work to hand off. */}
         <p className="hidden text-xs text-muted-foreground [section:not(:has([data-work-row],[data-work-unread]))>&]:block">No changes yet.</p>
         <p className="hidden text-xs text-muted-foreground [section:has([data-work-unread]):not(:has([data-work-row]))>&]:block">Loading changes…</p>
@@ -254,10 +254,10 @@ export function ActivityButton({ children }: { children: ReactNode }) {
 }
 
 /** The usage limit as it stands, in a line: its window, how much is left, and that it is almost reached or reached. */
-function quotaWords(quota: { window: string; status: string; percentUsed?: number }): string {
-  const window = limitWindowWords(quota.window)
-  const left = quota.percentUsed !== undefined ? `${quotaLeft(quota.percentUsed)}% left` : undefined
-  if (quota.status === 'allowed') return `The ${window} limit: ${left ?? 'not reached'}.`
-  const state = quota.status === 'rejected' ? 'reached' : 'almost reached'
+function usageLimitWords(usageLimit: { window: string; status: string; percentUsed?: number }): string {
+  const window = limitWindowWords(usageLimit.window)
+  const left = usageLimit.percentUsed !== undefined ? `${usageLeft(usageLimit.percentUsed)}% left` : undefined
+  if (usageLimit.status === 'allowed') return `The ${window} limit: ${left ?? 'not reached'}.`
+  const state = usageLimit.status === 'rejected' ? 'reached' : 'almost reached'
   return `The ${window} limit is ${state}${left ? `: ${left}` : ''}.`
 }

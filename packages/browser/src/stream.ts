@@ -1,7 +1,7 @@
 /**
  * What the screen's stream carries, and how: one message after the other, each its kind (one
  * byte), its length (four bytes, big-endian) and its bytes. A picture is a whole JPEG; what the
- * address bar says, and a line of the page's console, are JSON. Nothing here is the machine's
+ * address bar says, and a line of the page's console, are JSON. Nothing here is the computer's
  * own: the browser's process writes the stream, and the page that shows it, on whatever computer,
  * reads it.
  */

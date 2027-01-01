@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import type { RunEvent } from '../../../src/log/run-event.js'
+import type { SessionEvent } from '../../../src/log/session-event.js'
 import { stoppedWork, turnFolds, turnParts, turnWork, type FoldRow } from './turn-fold.js'
 
 // Rows by a letter: P a prompt, s a run of steps, r a reply, k a reply the fold keeps, a a reply that says again what was answered elsewhere, x a failure, m a message sent mid-turn; '@2' after it: in the turn's part 2.
@@ -56,7 +56,7 @@ describe('a turn the agent was woken in again', () => {
   })
 
   test('the parts of a log: one more after each end of the turn, from 0 again at a prompt', () => {
-    const driver = (event: Extract<RunEvent, { kind: 'driver' }>['event']): RunEvent => ({ kind: 'driver', event })
+    const driver = (event: Extract<SessionEvent, { kind: 'driver' }>['event']): SessionEvent => ({ kind: 'driver', event })
     const events = [driver({ type: 'start', prompt: 'go' }), driver({ type: 'text', text: 'a' }), driver({ type: 'result', text: '' }), driver({ type: 'text', text: 'b' }), driver({ type: 'start', prompt: 'more' }), driver({ type: 'text', text: 'c' })]
     const { partOf, live } = turnParts(events)
     expect(events.map(e => partOf.get(e))).toEqual([0, 0, 0, 1, 0, 0])
@@ -67,7 +67,7 @@ describe('a turn the agent was woken in again', () => {
 
 describe('turnWork', () => {
   const at = (seconds: number): string => new Date(Date.UTC(2026, 0, 1, 10, 0, seconds)).toISOString()
-  const driver = (event: Extract<RunEvent, { kind: 'driver' }>['event'], seconds: number): RunEvent => ({ kind: 'driver', event, at: at(seconds) })
+  const driver = (event: Extract<SessionEvent, { kind: 'driver' }>['event'], seconds: number): SessionEvent => ({ kind: 'driver', event, at: at(seconds) })
 
   test('each part of a turn is counted on its own, from the prompt or the wake to its end; the idle time between is no one\'s', () => {
     const first = driver({ type: 'start', prompt: 'go' }, 0)
@@ -89,12 +89,12 @@ describe('turnWork', () => {
 })
 
 test('the part the person stopped is every event since its prompt, and no other turn', () => {
-  const d = (event: Extract<RunEvent, { kind: 'driver' }>['event']): RunEvent => ({ kind: 'driver', event })
-  const done = [d({ type: 'start', prompt: 'one' }), d({ type: 'text', text: 'Did it.' }), d({ type: 'result', text: 'Did it.' }), { kind: 'end', ok: true } as RunEvent]
-  // The turn's own end comes before the run's: a stop is of the part that end closed.
+  const d = (event: Extract<SessionEvent, { kind: 'driver' }>['event']): SessionEvent => ({ kind: 'driver', event })
+  const done = [d({ type: 'start', prompt: 'one' }), d({ type: 'text', text: 'Did it.' }), d({ type: 'result', text: 'Did it.' }), { kind: 'end', ok: true } as SessionEvent]
+  // The turn's own end comes before the session's: a stop is of the part that end closed.
   const cut = [d({ type: 'start', prompt: 'two' }), d({ type: 'text', text: 'Starting.' }), d({ type: 'action', label: 'Bash', detail: 'sleep 9', id: 'a' }), d({ type: 'result', text: 'Starting.' })]
   // What it spent is counted after that end, and is no work of a part it was woken for.
-  const cost: RunEvent = { kind: 'usage', costUsd: 0.01 }
-  const stopped = stoppedWork([...done, ...cut, cost, { kind: 'end', ok: false, stopped: true } as RunEvent])
+  const cost: SessionEvent = { kind: 'usage', costUsd: 0.01 }
+  const stopped = stoppedWork([...done, ...cut, cost, { kind: 'end', ok: false, stopped: true } as SessionEvent])
   expect([...stopped]).toEqual([...cut, cost])
 })

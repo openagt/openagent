@@ -3,15 +3,15 @@
 import { fakePlugins, memorySettings } from '@openagt/plugins/testing'
 import type { Plugins } from '@openagt/plugins'
 import type { LocalSessions } from './engine/host.js'
-import type { RunContext, SessionPlugin } from './plugin.js'
-import type { RunSummary } from './run-summary.js'
+import type { SessionContext, SessionPlugin } from './plugin.js'
+import type { SessionSummary } from './session-summary.js'
 
 export { git, removeRepo, testRepo } from './engine/test-repo.js'
 
 /** What a session hands a plugin: what is not given is empty, and the settings are kept in memory. */
-export function fakeRun(given: Partial<RunContext> = {}): RunContext {
+export function fakeSession(given: Partial<SessionContext> = {}): SessionContext {
   return {
-    id: 'run-1',
+    id: 'session-1',
     prompt: '',
     options: {},
     agent: { id: 'claude-code' },
@@ -27,9 +27,9 @@ export function fakeRun(given: Partial<RunContext> = {}): RunContext {
   }
 }
 
-/** A run as a list has it, for a test: one that ended well, but for what `given` says of it. */
-export function runSummary(given: Partial<RunSummary> = {}): RunSummary {
-  return { id: 'run-1', status: 'done', startedAt: '2026-01-01T00:00:00.000Z', prompt: '', ...given }
+/** A session as a list has it, for a test: one that ended well, but for what `given` says of it. */
+export function sessionSummary(given: Partial<SessionSummary> = {}): SessionSummary {
+  return { id: 'session-1', status: 'done', startedAt: '2026-01-01T00:00:00.000Z', prompt: '', ...given }
 }
 
 /** This computer's sessions, for a test of what they are handed to: none here, what is said to one or written about it going nowhere, and a start refused, unless `given` says otherwise. */

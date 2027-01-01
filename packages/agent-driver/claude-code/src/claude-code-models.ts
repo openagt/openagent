@@ -117,7 +117,7 @@ export function readClaudeModels(opts: ReadClaudeModelsOptions = {}): Promise<Dr
  *
  * The CLI's first entry, `default`, is not a model: it is "no pick". It is left out, so every entry
  * names one model, and the model it runs is the recommended one. An alias carries the full id
- * it runs today (`claude-opus-5-5` for `opus`), the id a run on it names.
+ * it runs today (`claude-opus-5-5` for `opus`), the id a session on it names.
  */
 export function parseInitializeLine(line: string): { models: DriverModel[] } | { error: string } | undefined {
   let message: unknown
@@ -184,7 +184,7 @@ function effortOf(id: string): DriverEffort {
 }
 
 /**
- * How much conversation a Claude model holds, until a run on it says (the CLI tells it in each
+ * How much conversation a Claude model holds, until a session on it says (the CLI tells it in each
  * turn's result, `contextWindowIn`, but not in its model list): the number that turns tokens into
  * "how full is this session". Only what the CLI was seen to say of each model (2.1.318 and 2.1.356, 2026-12):
  * a model this does not know shows no fullness until its first turn says it, which is honest.

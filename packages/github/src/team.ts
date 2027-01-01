@@ -7,7 +7,7 @@ import { HOST, accountLogins, accountsRoot, changeTeamPicks, isGithubLogin, ownA
 import { nodeGhRunner, type GhRunner } from './gh.js'
 import type { GithubAccount, GithubAccounts } from './cli.js'
 
-// OpenAgent's GitHub accounts on a machine shared by a team (Team mode): each is its adder's (one
+// OpenAgent's GitHub accounts on a computer shared by a team (Team mode): each is its adder's (one
 // from before, every owner's), its owner shares it with the team or not, and each person's Default
 // profile names the one their sessions use. What a person sees, picks and works as is theirs and the shared ones.
 
@@ -17,7 +17,7 @@ function owned(team: TeamPicks, login: string): { owner?: string; shared?: boole
   return { ...(owner !== undefined ? { owner } : {}), ...(team.shared.includes(login) ? { shared: true } : {}) }
 }
 
-/** The logins `caller` may work as, in the order their runs take them: theirs, then the shared ones. */
+/** The logins `caller` may work as, in the order their sessions take them: theirs, then the shared ones. */
 export function loginsFor(caller: TeamCaller, logins: readonly string[], path: string = picksPath()): string[] {
   const team = readTeamPicks(path)
   return inTurnFor(caller, logins, login => owned(team, login))
@@ -30,9 +30,9 @@ export function ownLoginsFor(caller: TeamCaller | undefined, logins: readonly st
 }
 
 /**
- * The login a run of `caller`'s works as: `wanted` (the session's pick, or their Default profile's),
+ * The login a session of `caller`'s works as: `wanted` (the session's pick, or their Default profile's),
  * when it is theirs or shared, else the first of theirs, else a shared one. Refused when `wanted` is
- * someone else's: a run never goes as an account its person may not use.
+ * someone else's: a session never goes as an account its person may not use.
  */
 export function teamLogin(caller: TeamCaller, wanted: string | undefined, logins: readonly string[], path: string = picksPath()): string | undefined {
   const usable = loginsFor(caller, logins, path)
@@ -45,13 +45,13 @@ export function teamLogin(caller: TeamCaller, wanted: string | undefined, logins
 }
 
 /**
- * The account a run works as that `writer`, a GitHub user who can write to the project, called for
+ * The account a session works as that `writer`, a GitHub user who can write to the project, called for
  * on a thread (`/agent`, or `@` and the login of one of OpenAgent's accounts, `named`), whoever's
- * session it is: the caller's. On a machine shared by a team: the account they named when it is a
+ * session it is: the caller's. On a computer shared by a team: the account they named when it is a
  * teammate's, theirs or another's (brillout's `@suleimansh-agent` works as suleimansh-agent, and is
  * brillout's session all the same), else the agent account they added in Settings › Accounts, the
  * one their Default profile names (`picked`) when they added several, else none: the project's
- * agent, the account runs use. Someone not on the team has no account of their own here. While Team mode is
+ * agent, the account sessions use. Someone not on the team has no account of their own here. While Team mode is
  * off, the account they named; none when they named none: the project's agent.
  */
 export async function calledAs(writer: string, where: { named?: string; picked?: (caller: TeamCaller) => Promise<string | undefined>; team?: string; root?: string; picks?: string } = {}): Promise<string | undefined> {
@@ -70,7 +70,7 @@ export async function calledAs(writer: string, where: { named?: string; picked?:
 }
 
 /**
- * The GitHub logins of this OpenAgent's people: on a machine shared by a team, its owners' and its
+ * The GitHub logins of this OpenAgent's people: on a computer shared by a team, its owners' and its
  * members'; else this computer's person's, as their own `gh` is signed in, read from its config
  * (no call to GitHub). One of OpenAgent's accounts that is among them is a person's own account,
  * signed in here as them: an `@` of it names that person, never calls the agent (#2665).
@@ -85,7 +85,7 @@ export async function peopleLogins(where: { team?: string; gh?: GhRunner } = {})
 
 /**
  * Whose the work is that OpenAgent's account `login` started, nobody asking (a session for an issue
- * it opened): on a machine shared by a team, the teammate who added the account in Settings ›
+ * it opened): on a computer shared by a team, the teammate who added the account in Settings ›
  * Accounts; else this computer's own person, with no `person` to name. None when the team knows
  * nobody: an account from before Team mode, or of someone no longer on the team.
  */
@@ -103,12 +103,12 @@ export function accountsFor(read: GithubAccounts, caller: TeamCaller | undefined
   const team = readTeamPicks(path)
   const logins = read.accounts.map(account => account.login)
   const usable = loginsFor(caller, logins, path)
-  const runs = usable[0]
+  const forSessions = usable[0]
   const accounts = usable.flatMap((login): GithubAccount[] => {
     const account = read.accounts.find(one => one.login === login)
     if (!account) return []
     const own = owned(team, login)
-    return [{ ...account, runs: login === runs, of: whoseIs(caller, own), mine: ownsIt(caller, own), ...(own.shared ? { shared: true } : {}) }]
+    return [{ ...account, forSessions: login === forSessions, of: whoseIs(caller, own), mine: ownsIt(caller, own), ...(own.shared ? { shared: true } : {}) }]
   })
   return { ...read, accounts }
 }
@@ -133,7 +133,7 @@ export function addingFor(caller: TeamCaller | undefined, path: string = picksPa
 }
 
 /**
- * Where a teammate's own things are kept on a machine shared by a team: beside the machine's
+ * Where a teammate's own things are kept on a computer shared by a team: beside the computer's
  * person folder, which is the first owner's, never in it. The dashboard's
  * preferences of theirs are there too (ui's team/preferences.ts).
  */
@@ -157,7 +157,7 @@ export async function writeTeammateOwners(login: string, owners: readonly string
   await writeFile(join(dir, REPO_OWNERS_FILE), `${JSON.stringify({ owners: [...new Set(owners.filter(isRepoOwner))] }, null, 2)}\n`, { mode: 0o600 })
 }
 
-/** Whether `caller` is a teammate with things of their own here: on a machine shared by a team, and not its first owner, whose are the machine's. */
+/** Whether `caller` is a teammate with things of their own here: on a computer shared by a team, and not its first owner, whose are the computer's. */
 export function isTeammate(caller: TeamCaller | undefined): caller is TeamCaller {
   return caller !== undefined && !caller.first && !caller.guest
 }

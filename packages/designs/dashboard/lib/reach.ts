@@ -1,10 +1,10 @@
-import type { ModuleAgent } from '@openagt/sessions/parts'
+import type { ModuleSession } from '@openagt/sessions/parts'
 import type { ModuleHost } from '@openagt/ui/module'
 import type { Design } from '../../src/design.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { asksOf, owed, type Comment } from '../../src/thread.js'
 import type { Reach } from '../CommentBox.js'
-import { sessionName, useAgent } from './list.js'
+import { sessionName, useSession } from './list.js'
 
 // The session a design's asks go to, as the server picks it (`send` in `../../src/server.ts`): the
 // last one an ask went to, else the one that made the design; and what an ask does to it, in words.
@@ -19,12 +19,12 @@ export function askedSession(design: Pick<Design, 'session'> | undefined, commen
 }
 
 /** What sending an ask does to its session, by how it stands: none known, or gone, starts one. */
-export function reachWords(agent: Pick<ModuleAgent, 'status' | 'title' | 'name' | 'ask'> | undefined | null): Reach {
-  if (!agent) return { name: 'a new session', words: 'It starts when you send this.' }
+export function reachWords(session: Pick<ModuleSession, 'status' | 'title' | 'name' | 'ask'> | undefined | null): Reach {
+  if (!session) return { name: 'a new session', words: 'It starts when you send this.' }
   // Quoted: a session is often named by what it was asked, which would read on as part of the sentence.
-  const name = `the session “${sessionName(agent)}”`
-  if (agent.status === 'running') return { name, words: 'This session is working, and reads this at its next step.' }
-  if (agent.status === 'waiting') return { name, words: 'This session is waiting for an answer, and gets this instead.' }
+  const name = `the session “${sessionName(session)}”`
+  if (session.status === 'running') return { name, words: 'This session is working, and reads this at its next step.' }
+  if (session.status === 'waiting') return { name, words: 'This session is waiting for an answer, and gets this instead.' }
   return { name, words: 'This session is not running: sending this resumes it.' }
 }
 
@@ -81,11 +81,11 @@ function useWithin(at: string | undefined, ms: number): boolean {
  * seconds then, so the canvas stops saying "Thinking…" soon after the answer. A session not seen at
  * work {@link WAKING_MS} after the ask, or stopped before it was, is not at work on it.
  */
-export function useReach(host: ModuleHost, projectId: string, design: Design | undefined, comments: readonly Comment[]): { session: string | undefined; agent: ModuleAgent | null | undefined; reach: Reach; work: AskWork | undefined } {
-  const session = askedSession(design, comments)
+export function useReach(host: ModuleHost, projectId: string, design: Design | undefined, comments: readonly Comment[]): { sessionId: string | undefined; session: ModuleSession | null | undefined; reach: Reach; work: AskWork | undefined } {
+  const sessionId = askedSession(design, comments)
   const asked = lastOwed(comments)
-  const agent = useAgent(host, projectId, session, asked !== undefined ? 2_000 : 15_000)
-  const running = agent?.status === 'running'
+  const session = useSession(host, projectId, sessionId, asked !== undefined ? 2_000 : 15_000)
+  const running = session?.status === 'running'
   // The ask its session was seen at work on, or was stopped before it was: that one is on its way no more.
   const [taken, setTaken] = useState<string | undefined>(undefined)
   useEffect(() => {
@@ -93,12 +93,12 @@ export function useReach(host: ModuleHost, projectId: string, design: Design | u
   }, [running, asked])
   const fresh = useWithin(asked, WAKING_MS)
   const waking = asked !== undefined && !running && fresh && taken !== asked
-  const now = useRef({ session, asked, waking })
-  now.current = { session, asked, waking }
+  const now = useRef({ sessionId, asked, waking })
+  now.current = { sessionId, asked, waking }
   // A page left has nothing on its way.
   useEffect(() => () => void (now.current = { ...now.current, waking: false }), [])
   const stop = useCallback(async (): Promise<{ ok: true } | { ok: false; error: string }> => {
-    const stopNow = async (): Promise<{ ok: true } | { ok: false; error: string }> => (now.current.session === undefined ? { ok: false, error: 'Could not stop the agent: its session has not started yet.' } : host.stopRun(projectId, now.current.session))
+    const stopNow = async (): Promise<{ ok: true } | { ok: false; error: string }> => (now.current.sessionId === undefined ? { ok: false, error: 'Could not stop the agent: its session has not started yet.' } : host.stopSession(projectId, now.current.sessionId))
     const { asked, waking } = now.current
     let done = await stopNow()
     if (!done.ok && waking) {
@@ -110,7 +110,7 @@ export function useReach(host: ModuleHost, projectId: string, design: Design | u
     if (done.ok) setTaken(asked)
     return done
   }, [host, projectId])
-  const name = asked === undefined || !(running || waking) ? undefined : agent ? sessionName(agent) : AN_AGENT
+  const name = asked === undefined || !(running || waking) ? undefined : session ? sessionName(session) : AN_AGENT
   const work = useMemo((): AskWork | undefined => (name === undefined ? undefined : { name, ...(waking ? { waking: true as const } : {}), stop }), [name, waking, stop])
-  return { session, agent, reach: agent === undefined && session !== undefined ? undefined : reachWords(agent), work }
+  return { sessionId, session, reach: session === undefined && sessionId !== undefined ? undefined : reachWords(session), work }
 }

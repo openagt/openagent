@@ -1,6 +1,6 @@
 import { spawn as nodeSpawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
-import { agentEnv, attachLog, combineFraming, combineSignals, continuingTurn, finishTurn, makeEmit, oneLine, promptExtras, promptSent, readWorkspaceFile, runCliSession, steeredMessage, type Driver, type DriverEvent, type DriverModel, type DriverPromptOptions, type DriverSession, type DriverStartOptions, type DriverTurn, type PersonalSetup, type SessionLog, type SpawnLike } from '@openagt/agent-driver'
+import { agentEnv, attachLog, combineFraming, combineSignals, continuingTurn, finishTurn, makeEmit, oneLine, promptExtras, promptSent, readWorkspaceFile, runCodingAgentTurn, steeredMessage, type Driver, type DriverEvent, type DriverModel, type DriverPromptOptions, type CodingAgentSession, type DriverStartOptions, type DriverTurn, type PersonalSetup, type SessionLog, type SpawnLike } from '@openagt/agent-driver'
 import type { AcpAgent } from './acp-agent.js'
 import { AcpTurnParser, DEFAULT_EFFORT, effortOption, initializeParams, modelOption, refusal, type BackgroundWaits } from './acp-turn.js'
 import { RpcClient, text, type Json } from './rpc.js'
@@ -21,7 +21,7 @@ export interface AcpDriverOptions {
  * permission the agent asks for is given.
  *
  * What ACP has no word for, this driver does not do: a cap on the conversation, a session with no
- * tools, a quota.
+ * tools, an account's usage.
  */
 export class AcpDriver implements Driver {
   readonly id: AcpAgent['id']
@@ -34,7 +34,7 @@ export class AcpDriver implements Driver {
     this.id = agent.id
   }
 
-  async start(opts: DriverStartOptions): Promise<DriverSession> {
+  async start(opts: DriverStartOptions): Promise<CodingAgentSession> {
     const env = { ...(this.opts.env ?? process.env), ...opts.env }
     return new AcpSession(this.agent, { ...this.opts, env: await environmentOf(this.agent, env, opts.cwd, this.opts.personal, opts.skillsFolder) }, opts)
   }
@@ -103,13 +103,13 @@ async function environmentOf(agent: AcpAgent, env: NodeJS.ProcessEnv, cwd: strin
 let sessionCounter = 0
 
 /** One workspace-bound session: every `prompt` is its own process of the agent's, on a fresh conversation or, for a `resume` prompt, on the session's continued. */
-class AcpSession implements DriverSession {
+class AcpSession implements CodingAgentSession {
   readonly id: string
   readonly cwd: string
   readonly log?: SessionLog
   private readonly startOpts: DriverStartOptions
   /** The conversation a `resume` prompt continues: the one the session was started to resume, then the last turn's. */
-  private lastSessionId: string | undefined
+  private lastCodingAgentSessionId: string | undefined
 
   constructor(
     private readonly agent: AcpAgent,
@@ -121,16 +121,16 @@ class AcpSession implements DriverSession {
     if (attached.log) this.log = attached.log
     this.cwd = startOpts.cwd
     this.id = `${agent.id}-${++sessionCounter}`
-    this.lastSessionId = startOpts.resumeSessionId
+    this.lastCodingAgentSessionId = startOpts.resumeCodingAgentSessionId
   }
 
   async prompt(words: string, opts: DriverPromptOptions = {}): Promise<DriverTurn> {
     const emit = makeEmit(event => {
       // Known as the turn starts: one that fails has a conversation to go on with too.
-      if (event.type === 'session') this.lastSessionId = event.sessionId
+      if (event.type === 'coding-agent-session') this.lastCodingAgentSessionId = event.codingAgentSessionId
       this.startOpts.onEvent?.(event)
     }, this.agent.id)
-    const resumeId = opts.resume ? this.lastSessionId : undefined
+    const resumeId = opts.resume ? this.lastCodingAgentSessionId : undefined
     const turnOn = (emitFn: (event: DriverEvent) => void): Promise<DriverTurn> => this.turnOn(words, opts, resumeId, emitFn)
     const turn = resumeId === undefined ? await turnOn(emit) : await continuingTurn(this.agent.id, resumeId, emit, isConversationGone, turnOn)
     return finishTurn(this, turn, opts, emit)
@@ -152,7 +152,7 @@ class AcpSession implements DriverSession {
       },
       this.config.waits,
     )
-    return runCliSession({
+    return runCodingAgentTurn({
       bin: this.agent.bin,
       args: [...this.agent.args],
       cwd: this.cwd,

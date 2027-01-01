@@ -1,5 +1,5 @@
 import { nodeGitRunner, gitFoldersOf, keptGit, originDefaultBranch, refFiles, remoteNames, repositoryStamp, type GitRunner, parsePorcelain } from '@openagt/git'
-import { agentIdFromWorktreeDir } from '@openagt/sessions/folder'
+import { sessionIdFromFolder } from '@openagt/sessions/folder'
 import { readdir, stat } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { sessionNameOf } from './branch-names.js'
@@ -8,11 +8,11 @@ import { copiedFrom } from './session-folder.js'
 
 /**
  * What a branch holds and where it stands (#1774): the caller's read of a finished agent's
- * work, for the run page's handoff and the "never pushed" queue. Git facts only, read from the
- * project's repository, so the answer is the same whether or not the agent's checkout still
+ * work, for the session page's handoff and the "never pushed" queue. Git facts only, read from the
+ * project's repository, so the answer is the same whether or not the session's copy still
  * exists: the commits the branch has beyond the project's default branch, the files they
  * changed, whether the remote has the tip, whether the default branch already contains it, and
- * the uncommitted paths of the checkout that is on the branch, when one is. The pull request is
+ * the uncommitted paths of the copy that is on the branch, when one is. The pull request is
  * the caller's own question, asked of the git host, never here.
  *
  * A caller that knows the commit a branch was made at names it (`from`), and the commits and the
@@ -44,7 +44,7 @@ export interface BranchFile {
 
 export interface BranchState {
   branch: string
-  /** The name the agent gave its work: the branch minus this package's prefix. Absent for a branch the package did not mint, and for a checkout still on the branch it was created on. */
+  /** The name the agent gave its work: the branch minus this package's prefix. Absent for a branch the package did not mint, and for a copy still on the branch it was created on. */
   name?: string
   /** The branch exists in the repository. Gone: every list below is empty. */
   exists: boolean
@@ -60,7 +60,7 @@ export interface BranchState {
   pushed: boolean
   /** The base already contains the branch. */
   merged: boolean
-  /** The uncommitted paths of the checkout under `.branches/` that is on this branch; absent when no checkout is. */
+  /** The uncommitted paths of the copy under `.branches/` that is on this branch; absent when no copy is. */
   pendingFiles?: string[]
   /**
    * A session's copy of a repo with no remote: the folder it was copied from, where its work goes
@@ -73,24 +73,24 @@ export interface BranchState {
 const SEP = String.fromCharCode(31)
 
 /**
- * The state of each branch named, in that order. One read of the checkouts serves them all.
- * `from` is the commit they were made at, when the caller knows it; one this machine does not
+ * The state of each branch named, in that order. One read of the copies serves them all.
+ * `from` is the commit they were made at, when the caller knows it; one this computer does not
  * have is no base, and the default branch is.
  *
- * A run's page asks its branch for two of its parts a moment apart (its handoff, its pull
- * request), and each read starts a dozen gits, every one of which holds the daemon while it
+ * A session's page asks its branch for two of its parts a moment apart (its handoff, its pull
+ * request), and each read starts a dozen gits, every one of which holds OpenAgent while it
  * forks. So an answer stands while the repository's refs, HEAD, index and config stay as they are
- * (`repositoryStamp`), and its checkouts with what each has out ({@link checkoutsStamp}): a commit,
+ * (`repositoryStamp`), and its copies with what each has out ({@link copiesStamp}): a commit,
  * a push or a merge writes a ref, and is read at once. What no
- * stamp sees is at most {@link KEPT_MS} old: the uncommitted files of a checkout a branch is out
- * in, and what an address a branch pushes to answered. A session that ended has no checkout, and
+ * stamp sees is at most {@link KEPT_MS} old: the uncommitted files of a copy a branch is out
+ * in, and what an address a branch pushes to answered. A session that ended has no copy, and
  * a switch to it starts no git while nothing moved. A copy with no remote is read each time: what
  * it says of the folder it was copied from is that folder's.
  */
 export async function readBranchStates(repo: string, branches: readonly string[], git: GitRunner = nodeGitRunner(), from?: string): Promise<BranchState[]> {
   const [refs, hasRemote] = await Promise.all([repositoryStamp(repo), repoHasRemote(repo, git)])
   if (refs === undefined || !hasRemote) return readNow(repo, branches, git, from, { beyondStamp: false })
-  const stamp = `${refs}\n${await checkoutsStamp(repo)}`
+  const stamp = `${refs}\n${await copiesStamp(repo)}`
   let answers = kept.get(git)
   if (!answers) kept.set(git, (answers = new Map()))
   const now = Date.now()
@@ -115,10 +115,10 @@ export async function readBranchStates(repo: string, branches: readonly string[]
 }
 
 /**
- * The repository's checkouts as they stand: which there are, and the branch each has out (its
- * `HEAD`). Not what a checkout's index or files hold: an agent at work writes those all the time.
+ * The repository's copies as they stand: which there are, and the branch each has out (its
+ * `HEAD`). Not what a copy's index or files hold: an agent at work writes those all the time.
  */
-async function checkoutsStamp(repo: string): Promise<string> {
+async function copiesStamp(repo: string): Promise<string> {
   const folders = await gitFoldersOf(repo)
   if (!folders) return ''
   const dir = join(folders.common, 'worktrees')
@@ -127,12 +127,12 @@ async function checkoutsStamp(repo: string): Promise<string> {
 }
 
 /**
- * The checkout at `path` as it stands by itself: its HEAD, its index, and the log of where its HEAD
+ * The copy at `path` as it stands by itself: its HEAD, its index, and the log of where its HEAD
  * was, which a commit made in it adds to. Not the refs, which it shares with the repository's other
- * checkouts (`repositoryStamp`), nor a file changed and not yet staged. None for a folder with no
+ * copies (`repositoryStamp`), nor a file changed and not yet staged. None for a folder with no
  * `.git` of its own.
  */
-export async function checkoutStamp(path: string): Promise<string | undefined> {
+export async function copyStamp(path: string): Promise<string | undefined> {
   const folders = await gitFoldersOf(path)
   return folders && stampOf([join(path, '.git'), join(folders.own, 'HEAD'), join(folders.own, 'index'), join(folders.own, 'logs', 'HEAD')])
 }
@@ -158,12 +158,12 @@ const kept = new WeakMap<GitRunner, Map<string, KeptStates>>()
 
 async function readNow(repo: string, branches: readonly string[], git: GitRunner, from: string | undefined, read: Reads['read']): Promise<BranchState[]> {
   const ask = soft(git, repo)
-  const [hasRemote, base, checkouts, start] = await Promise.all([repoHasRemote(repo, git), detectBase(git, repo), checkoutsByBranch(repo, git), from !== undefined ? commitOf(ask, from) : undefined])
+  const [hasRemote, base, copies, start] = await Promise.all([repoHasRemote(repo, git), detectBase(git, repo), checkoutsByBranch(repo, git), from !== undefined ? commitOf(ask, from) : undefined])
   // Only a copy with nowhere to push has its folder to answer for: one with a remote goes back by a pull request.
   const folder = hasRemote ? undefined : await copiedFrom(repo, git)
   const states: BranchState[] = []
   for (const branch of branches) {
-    const state = await readOne(repo, branch, { git, ask, hasRemote, base, from: start, checkouts, read })
+    const state = await readOne(repo, branch, { git, ask, hasRemote, base, from: start, copies, read })
     if (folder === undefined || !state.exists) states.push(state)
     else states.push({ ...state, copiedFrom: { path: folder, hasBranch: (await commitOf(soft(git, folder), `refs/heads/${branch}`)) !== undefined } })
   }
@@ -176,17 +176,17 @@ interface Reads {
   hasRemote: boolean
   /** The project's default branch. */
   base: string | undefined
-  /** The commit the caller says the branches started from, when this machine has it. */
+  /** The commit the caller says the branches started from, when this computer has it. */
   from: string | undefined
-  checkouts: Map<string, string>
-  /** Whether the read took in what the repository's stamp does not see: a checkout's uncommitted files, an address's answer. */
+  copies: Map<string, string>
+  /** Whether the read took in what the repository's stamp does not see: a copy's uncommitted files, an address's answer. */
   read: { beyondStamp: boolean }
 }
 
 /** A full commit id: what a caller asks in place of a branch that is gone. */
 const COMMIT_ID = /^[0-9a-f]{40}$/
 
-/** The commit `rev` names, when this machine has it. */
+/** The commit `rev` names, when this computer has it. */
 export async function commitOf(ask: (args: string[]) => Promise<string>, rev: string): Promise<string | undefined> {
   return (await ask(['rev-parse', '--verify', '--quiet', `${rev}^{commit}`])).trim() || undefined
 }
@@ -196,10 +196,10 @@ async function readOne(repo: string, branch: string, reads: Reads): Promise<Bran
   const tip = (await commitOf(ask, `refs/heads/${branch}`)) ?? (COMMIT_ID.test(branch) ? await commitOf(ask, branch) : undefined)
   // Whether it is merged is always the default branch's answer; what its own commits and files
   // are measured from is decided below, once the tip is known.
-  const checkout = reads.checkouts.get(branch)
-  if (checkout) reads.read.beyondStamp = true
-  const pending = checkout ? await pendingFiles(reads.git, checkout) : {}
-  const name = sessionNameOf(branch, checkout ? agentIdFromWorktreeDir(basename(checkout)) : undefined)
+  const copy = reads.copies.get(branch)
+  if (copy) reads.read.beyondStamp = true
+  const pending = copy ? await pendingFiles(reads.git, copy) : {}
+  const name = sessionNameOf(branch, copy ? sessionIdFromFolder(basename(copy)) : undefined)
   const named = name ? { name } : {}
   if (!tip) return { branch, ...named, exists: false, commits: [], files: [], hasRemote, pushed: false, merged: false, ...pending }
   const from = await measuredFrom(ask, tip, reads.from, base)
@@ -261,12 +261,12 @@ const ADDRESS_KEPT_MS = 30_000
 /** What the addresses answered lately, per runner (a test's own is never answered with another's), by repository, address, ref and the tip asked about. */
 const addressAnswers = new WeakMap<GitRunner, Map<string, { at: number; tip: Promise<string | undefined> }>>()
 
-/** When this machine last pushed: an answer kept from before it is no answer. */
+/** When this computer last pushed: an answer kept from before it is no answer. */
 let pushedAt = -Infinity
 
 /**
- * Forget what every address answered: a push from this machine just changed what one of them may
- * have, and the next read asks again. Every one, since a push goes from a session's checkout and
+ * Forget what every address answered: a push from this computer just changed what one of them may
+ * have, and the next read asks again. Every one, since a push goes from a session's copy and
  * its branch is read from the project's folder; pushes are few, and an ask is one `ls-remote`.
  */
 export function forgetAddressTips(): void {
@@ -276,7 +276,7 @@ export function forgetAddressTips(): void {
 /**
  * The commit the repository at `url` has for `ref`, asked with no login and no prompt; none where it
  * did not answer in time. Kept for {@link ADDRESS_KEPT_MS} per repository, address, ref and the
- * branch's tip, unless this machine pushed since ({@link forgetAddressTips}); asks made while one is going share it.
+ * branch's tip, unless this computer pushed since ({@link forgetAddressTips}); asks made while one is going share it.
  */
 async function addressTip(git: GitRunner, repo: string, url: string, ref: string, branchTip: string): Promise<string | undefined> {
   let answers = addressAnswers.get(git)
@@ -330,7 +330,7 @@ export function soft(git: GitRunner, cwd: string): (args: string[]) => Promise<s
 
 /**
  * The project's default branch: origin's ({@link originDefaultBranch}), which a session's branch
- * starts from, else the first local conventional one. Read again only once the refs it is read from changed (`keptGit`): a run's page reads its
+ * starts from, else the first local conventional one. Read again only once the refs it is read from changed (`keptGit`): a session's page reads its
  * branch for two of its parts at once.
  */
 export async function detectBase(git: GitRunner, repo: string): Promise<string | undefined> {
@@ -343,9 +343,9 @@ export async function detectBase(git: GitRunner, repo: string): Promise<string |
   return undefined
 }
 
-/** The uncommitted paths of a checkout, as a spreadable field; absent when git could not answer. */
-async function pendingFiles(git: GitRunner, checkout: string): Promise<{ pendingFiles?: string[] }> {
-  const status = await git(['status', '--porcelain'], checkout).catch(() => undefined)
+/** The uncommitted paths of a copy, as a spreadable field; absent when git could not answer. */
+async function pendingFiles(git: GitRunner, copy: string): Promise<{ pendingFiles?: string[] }> {
+  const status = await git(['status', '--porcelain'], copy).catch(() => undefined)
   return status === undefined ? {} : { pendingFiles: parsePorcelain(status) }
 }
 

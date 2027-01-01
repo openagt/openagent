@@ -8,7 +8,7 @@ import type { CodexLoginOptions } from './codex-accounts.js'
 import { accountFolder, codexAccountsDir } from './codex-accounts.js'
 import { codexLogins } from './logins.js'
 
-// Codex's accounts (`RunAgent.accounts`): its own login and who it is, a new one signed in in a
+// Codex's accounts (`CodingAgent.accounts`): its own login and who it is, a new one signed in in a
 // folder of its own, one already on the list not kept twice, how full each login is, and its logout.
 // Never the real `codex`: it would log this computer's person out.
 
@@ -70,7 +70,7 @@ test('an account on the list already is not kept twice: which one is said, and n
     assert.deepEqual(await logins.signIn([OWN], { onUrl: () => {} }, env), { ok: true, login: 'codex-new' }, 'only the list it is added to')
   }))
 
-test("a sign-in that did not go through says why; taking an added account off takes its folder, its login in it, and the person's own is never touched", () =>
+test("a sign-in that did not go through says why; removing an added account takes its folder, its login in it, and the person's own is never touched", () =>
   inDir(async env => {
     const logins = codexLogins({ login: () => Promise.resolve({ ok: false, error: 'Nobody signed in in time.' }) })
     assert.deepEqual(await logins.signIn([], {}, env), { ok: false, error: 'Nobody signed in in time.' })
@@ -108,6 +108,6 @@ test("logout is Codex's own, of the person's own home, in the user's environment
     const home = join(dir, 'codex-home')
     // A stand-in: never the real command, which would log this computer's person out.
     await writeFile(join(bin, 'codex'), `#!/bin/sh\necho "codex $* home=$CODEX_HOME" >> "${calls}"\nexit 0\n`, { mode: 0o755 })
-    await codexLogins().logOut({ ...env, PATH: `${bin}:${process.env['PATH']}`, CODEX_HOME: home })
+    await codexLogins().signOut({ ...env, PATH: `${bin}:${process.env['PATH']}`, CODEX_HOME: home })
     assert.deepEqual((await readFile(calls, 'utf8')).trim().split('\n'), [`codex logout home=${home}`])
   }))

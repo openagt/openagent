@@ -1,5 +1,5 @@
 import type { ComponentType, CSSProperties } from 'react'
-import { cn, quotaTone } from '@openagt/ui/module'
+import { cn, usageTone } from '@openagt/ui/module'
 import { leftOf, paceFor, type Advice, type CountedAccount, type Pace } from './advice.js'
 import { timeUntil } from './accounts.js'
 
@@ -109,7 +109,7 @@ export function UsedTogether({
   const { advice, leftOnPace, within } = paceFor(accounts, now)
   const until = outUntil(accounts, now)
   const shown = Math.round(leftOf(accounts))
-  const none = quotaTone(0)
+  const none = usageTone(0)
   return (
     // What it is drawn on, for the gap around the flag: an agent's is on the gray `AccountsCard.tsx` gives it.
     // The speed of each agent has the same width, so that their bars are as long; its name stays close to its bar where the speed is taller than both.

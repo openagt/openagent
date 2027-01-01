@@ -1,4 +1,4 @@
-import type { ModuleAgent } from '@openagt/sessions/parts'
+import type { ModuleSession } from '@openagt/sessions/parts'
 import { Tooltip, TooltipContent, TooltipTrigger, cn, formatDuration, inPlace, pathsIn, useModuleHost, type FileNames } from '@openagt/ui/module'
 import { entryLabel } from '../../src/queue/module.js'
 
@@ -63,17 +63,17 @@ export function EntryTitle({ view, entry, className }: { view: EntryView; entry:
  * card alike. An agent at work in the working colour, one waiting on the person's answer in the
  * colour of what waits on you, each with how long it has been on it.
  */
-export function AgentOnEntry({ projectId, agent }: { projectId: string; agent: ModuleAgent }) {
+export function SessionOnEntry({ projectId, session }: { projectId: string; session: ModuleSession }) {
   const host = useModuleHost()
-  const asking = agent.status === 'waiting'
-  const since = Date.parse(agent.startedAt)
+  const asking = session.status === 'waiting'
+  const since = Date.parse(session.startedAt)
   return (
     <Tooltip>
       <TooltipTrigger
         render={
           <a
-            href={host.agentHref(projectId, agent.id)}
-            onClick={inPlace(() => host.openAgent(projectId, agent.id))}
+            href={host.sessionHref(projectId, session.id)}
+            onClick={inPlace(() => host.openSession(projectId, session.id))}
             className={cn('focus-ring relative z-10 inline-flex shrink-0 items-center rounded-sm font-medium hover:underline', asking ? 'text-warning' : 'text-info')}
           />
         }

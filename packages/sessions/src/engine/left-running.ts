@@ -5,20 +5,20 @@ import { join } from 'node:path'
 import { logDiaryFile, type BackgroundTask } from '@openagt/agent-driver'
 import { byGivenName } from '../given-name.js'
 import { parseDiary, type AnyDiaryLine, type CardStatus } from '../record.js'
-import { findRun } from '../record-store.js'
+import { findSession } from '../record-store.js'
 import { liveDir } from './live-card.js'
-import { cardOf, checkoutOf, processOf } from './host.js'
+import { cardOf, ownFolderOf, processOf } from './host.js'
 
 /**
  * What the sessions of this computer leave running (#2608), by session: the processes its agent
- * started that live on outside its run's own (`leftovers.ts`), and, while its agent only waits on
+ * started that live on outside its session's own (`leftovers.ts`), and, while its agent only waits on
  * work in the background, that work (a `sleep 2400; … github open` retry keeps its session
  * working for as long). Shown on the session's page and the Overview; stopped by a person, or with
  * the session when it is deleted, never at a turn's end.
  */
 
-/** A place runs are kept: a project's folder, or the sessions home for those with no project (`projectId` absent). */
-export interface RunPlace {
+/** A place sessions are kept: a project's folder, or the sessions home for those with no project (`projectId` absent). */
+export interface SessionPlace {
   dir: string
   projectId?: string
 }
@@ -47,16 +47,16 @@ export interface LeftProcess {
 }
 
 /** A session with something left running. */
-export interface LeftRun {
-  runId: string
-  /** Where its runs are kept: its project, or `noProject` for a session with no project. */
+export interface LeftSession {
+  sessionId: string
+  /** Where its sessions are kept: its project, or `noProject` for a session with no project. */
   projectId?: string
   noProject?: true
   /** Its name, as its list shows it. */
   title?: string
   status: CardStatus
   endedAt?: string
-  /** What it left running outside its run's own process. */
+  /** What it left running outside its session's own process. */
   processes: LeftProcess[]
   /** The work in the background its agent waits on, while it works and waits on nothing else. */
   waiting: BackgroundTask[]
@@ -152,7 +152,7 @@ export function leftTrees(left: readonly SeenProcess[]): LeftProcess[] {
 }
 
 /**
- * The work in the background a working run's agent waits on, as its diary says it last: the set
+ * The work in the background a working session's agent waits on, as its diary says it last: the set
  * its driver says each time the agent goes idle on it (an empty set as it wakes). Its subagents
  * aside: their rows say them.
  */
@@ -167,21 +167,21 @@ export function waitingIn(diary: readonly AnyDiaryLine[]): BackgroundTask[] {
   return []
 }
 
-/** What a run is, as its card in one of the places says it: where it is kept, its process, how it stands. */
-interface RunFound {
-  place?: RunPlace
+/** What a session is, as its card in one of the places says it: where it is kept, its process, how it stands. */
+interface SessionFound {
+  place?: SessionPlace
   pid?: number
   title?: string
   status?: CardStatus
   endedAt?: string
 }
 
-async function findRunIn(places: readonly RunPlace[], id: string, here: string): Promise<RunFound> {
+async function findSessionIn(places: readonly SessionPlace[], id: string, here: string): Promise<SessionFound> {
   for (const place of places) {
     const card = await cardOf(place.dir, id).catch(() => undefined)
     if (!card) continue
     const { pid, host } = processOf(card)
-    const named = byGivenName(card, await findRun(place.dir, id).catch(() => undefined))
+    const named = byGivenName(card, await findSession(place.dir, id).catch(() => undefined))
     const title = named.title ?? (named.intent || undefined)
     return {
       place,
@@ -197,57 +197,57 @@ async function findRunIn(places: readonly RunPlace[], id: string, here: string):
 
 export interface LeftRunningDeps {
   scan?: () => Promise<SeenProcess[]>
-  /** This computer's name, as the cards of its runs say it. */
+  /** This computer's name, as the cards of its sessions say it. */
   host?: string
 }
 
 /**
  * What one read says is left running: each session with something left, and the sessions it could
  * not read this time though processes they started still run. Such a session's card or diary was
- * not there to read, as when its run ends and its record is written; or it is another
+ * not there to read, as when its session ends and its record is written; or it is another
  * dashboard's. What was shown of it stands until a read says it is gone.
  */
 export interface LeftRead {
-  runs: LeftRun[]
+  sessions: LeftSession[]
   /** The sessions, by id, with processes running that this read could not place or read. */
   unread: string[]
 }
 
-/** A working run's diary, or `undefined` when it cannot be read now. */
-async function diaryOf(checkout: string, id: string): Promise<AnyDiaryLine[] | undefined> {
-  const raw = await readFile(join(liveDir(checkout), logDiaryFile(id)), 'utf8').catch(() => undefined)
+/** A working session's diary, or `undefined` when it cannot be read now. */
+async function diaryOf(copy: string, id: string): Promise<AnyDiaryLine[] | undefined> {
+  const raw = await readFile(join(liveDir(copy), logDiaryFile(id)), 'utf8').catch(() => undefined)
   return raw === undefined ? undefined : parseDiary(raw)
 }
 
 /**
  * Every session of `places` with something left running, newest first; with `only`, that session
- * alone. A process marked with a run none of the places knows is never listed: it may be a run of
+ * alone. A process marked with a session none of the places knows is never listed: it may be a session of
  * another dashboard's on this computer (a demo's, a second install's) at work, whose own process
- * is not known here, and stopping it would stop that run. It is said `unread`, as one whose card
+ * is not known here, and stopping it would stop that session. It is said `unread`, as one whose card
  * cannot be read right now is.
  */
-export async function leftRunning(places: readonly RunPlace[], only?: string, deps: LeftRunningDeps = {}): Promise<LeftRead> {
+export async function leftRunning(places: readonly SessionPlace[], only?: string, deps: LeftRunningDeps = {}): Promise<LeftRead> {
   const seen = await (deps.scan ?? scanProcesses)()
-  const ids = [...new Set(seen.flatMap(one => (one.runId !== undefined && (only === undefined || one.runId === only) ? [one.runId] : [])))]
+  const ids = [...new Set(seen.flatMap(one => (one.sessionId !== undefined && (only === undefined || one.sessionId === only) ? [one.sessionId] : [])))]
   const here = deps.host ?? hostname()
   const unread: string[] = []
-  const runs = await Promise.all(
-    ids.map(async (runId): Promise<LeftRun | undefined> => {
-      const found = await findRunIn(places, runId, here)
+  const sessions = await Promise.all(
+    ids.map(async (sessionId): Promise<LeftSession | undefined> => {
+      const found = await findSessionIn(places, sessionId, here)
       if (found.place === undefined) {
-        unread.push(runId)
+        unread.push(sessionId)
         return undefined
       }
-      const processes = leftTrees(leftOf(seen, { id: runId, ...(found.pid !== undefined ? { pid: found.pid } : {}), working: found.status === 'running' }))
-      const diary = found.status === 'running' ? await diaryOf(await checkoutOf(found.place.dir, runId), runId) : []
+      const processes = leftTrees(leftOf(seen, { id: sessionId, ...(found.pid !== undefined ? { pid: found.pid } : {}), working: found.status === 'running' }))
+      const diary = found.status === 'running' ? await diaryOf(await ownFolderOf(found.place.dir, sessionId), sessionId) : []
       if (diary === undefined) {
-        unread.push(runId)
+        unread.push(sessionId)
         return undefined
       }
       const waiting = waitingIn(diary)
       if (processes.length === 0 && waiting.length === 0) return undefined
       return {
-        runId,
+        sessionId,
         ...(found.place.projectId !== undefined ? { projectId: found.place.projectId } : { noProject: true as const }),
         ...(found.title !== undefined ? { title: found.title } : {}),
         status: found.status!,
@@ -257,28 +257,28 @@ export async function leftRunning(places: readonly RunPlace[], only?: string, de
       }
     }),
   )
-  return { runs: runs.filter(run => run !== undefined).sort((a, b) => (a.runId < b.runId ? 1 : a.runId > b.runId ? -1 : 0)), unread: unread.sort() }
+  return { sessions: sessions.filter(session => session !== undefined).sort((a, b) => (a.sessionId < b.sessionId ? 1 : a.sessionId > b.sessionId ? -1 : 0)), unread: unread.sort() }
 }
 
 export interface StopLeftDeps extends LeftRunningDeps, StopDeps {}
 
 /**
- * Stop what the session `runId` left running: every such process, or the one `target` names, by its
- * pid and start time. What is stopped is looked up again now, by the run's mark: a pid named that
+ * Stop what the session `sessionId` left running: every such process, or the one `target` names, by its
+ * pid and start time. What is stopped is looked up again now, by the session's mark: a pid named that
  * no longer is one of the session's left processes (it ended, or another process took the pid, or
- * it is the run's own at work) is never signalled, nor anything of a run the places do not know. How many processes were told to stop.
+ * it is the session's own at work) is never signalled, nor anything of a session the places do not know. How many processes were told to stop.
  */
-export async function stopLeft(places: readonly RunPlace[], runId: string, target?: { pid: number; startTicks: number }, deps: StopLeftDeps = {}): Promise<number> {
+export async function stopLeft(places: readonly SessionPlace[], sessionId: string, target?: { pid: number; startTicks: number }, deps: StopLeftDeps = {}): Promise<number> {
   const scan = deps.scan ?? scanProcesses
   const seen = await scan()
-  const found = await findRunIn(places, runId, deps.host ?? hostname())
-  // A run none of the places knows may be another dashboard's at work: nothing of it is stopped.
+  const found = await findSessionIn(places, sessionId, deps.host ?? hostname())
+  // A session none of the places knows may be another dashboard's at work: nothing of it is stopped.
   if (found.place === undefined) return 0
-  const runLeft = leftOf(seen, { id: runId, ...(found.pid !== undefined ? { pid: found.pid } : {}), working: found.status === 'running' })
-  const named = target === undefined ? undefined : runLeft.find(one => one.pid === target.pid && one.startTicks === target.startTicks)
+  const sessionLeft = leftOf(seen, { id: sessionId, ...(found.pid !== undefined ? { pid: found.pid } : {}), working: found.status === 'running' })
+  const named = target === undefined ? undefined : sessionLeft.find(one => one.pid === target.pid && one.startTicks === target.startTicks)
   if (target !== undefined && named === undefined) return 0
   // A process named is stopped with what runs under it, and with its group when it leads one.
-  const left = named === undefined ? runLeft : [named, ...underOf(named, runLeft), ...runLeft.filter(one => one !== named && named.pgid === named.pid && one.pgid === named.pid)].filter((one, at, all) => all.indexOf(one) === at)
+  const left = named === undefined ? sessionLeft : [named, ...underOf(named, sessionLeft), ...sessionLeft.filter(one => one !== named && named.pgid === named.pid && one.pgid === named.pid)].filter((one, at, all) => all.indexOf(one) === at)
   if (left.length === 0) return 0
   await stopProcesses(left, scan, seen, deps)
   return left.length

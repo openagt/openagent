@@ -1,7 +1,7 @@
 // `@openagt/ui/plugin`: what a plugin gives the dashboard and the `openagent` command (#3194). Types only,
 // so a plugin's module loads nothing of ui.
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import type { Plugins, ProjectRef, RunPlugins, Settings, ProjectCleanup, ProjectRemoval, ProjectsLifecycle, GivenFolder } from '@openagt/plugins'
+import type { Plugins, ProjectRef, SessionPlugins, Settings, ProjectCleanup, ProjectRemoval, ProjectsLifecycle, GivenFolder } from '@openagt/plugins'
 
 /**
  * What a plugin gives ui (#3220): `defineModule<UiPlugin>({ ..., ui: { attention } })`. The dashboard calls
@@ -15,8 +15,8 @@ export interface UiPlugin {
     lifecycle?: AppLifecycle
     /** What it says needs the person. */
     attention?: AppAttention
-    /** What it says of the runs items are about. */
-    runs?: AppRuns
+    /** What it says of the sessions items are about. */
+    sessions?: AppSessions
     /** Where something of it works now. */
     working?: AppWorking
     /** What it watches while a page is open. */
@@ -54,10 +54,10 @@ export interface AppContext {
 }
 
 /**
- * What changed that pages show: the runs of a project, by its id (`SESSIONS_ID` for those with none), or how a
- * pull request stands (opened, merged, closed), which the rows of the runs and a run's own page show.
+ * What changed that pages show: the sessions of a project, by its id (`SESSIONS_ID` for those with none), or how a
+ * pull request stands (opened, merged, closed), which the rows of the sessions and a session's own page show.
  */
-export type AppChange = { kind: 'runs'; projectId: string } | { kind: 'prs' }
+export type AppChange = { kind: 'sessions'; projectId: string } | { kind: 'prs' }
 
 /** How the app stops. */
 export interface AppStopping {
@@ -95,7 +95,7 @@ export interface AppLifecycle {
   /**
    * A project was removed: called for every module, each cleaning up its own data, and, with
    * `removal.files`, what it left in the project's folder, answering what it removed and kept
-   * there. One that may not clean up now (a run of its own is alive there) throws why, in words.
+   * there. One that may not clean up now (a session of its own is alive there) throws why, in words.
    */
   projectRemoved?(project: ProjectRef, app: AppContext, removal: ProjectRemoval): void | ProjectCleanup | Promise<void | ProjectCleanup>
 }
@@ -132,33 +132,33 @@ export type AttentionMark = 'question' | 'pull-request' | 'branch' | 'changes'
 /**
  * Something that needs the person: something to set up, or something waiting on them. A list
  * shows it as a row: what is needed, what it is about, then the rest; a row of an item about a
- * run opens the run, else what fixes it. A `note` needs nothing of them: it says how a project
+ * session opens the session, else what fixes it. A `note` needs nothing of them: it says how a project
  * stands where nothing is wrong with it ("Not set up: add its folder again"), and the shell draws the
  * project's notes under its name.
  */
 export interface AttentionItem {
   kind: 'setup' | 'waiting' | 'note'
   /**
-   * What it is about: this computer, the project asked about, or a run: one of its runs (`run`),
-   * or, with no `run`, the run the options asked with would start, which it stops. The shell draws
+   * What it is about: this computer, the project asked about, or a session: one of its sessions (`session`),
+   * or, with no `session`, the session the options asked with would start, which it stops. The shell draws
    * the `setup` items about this computer in its onboarding card, those about the project on the
-   * project's pages, and those about the run to start above the message box that would start it;
+   * project's pages, and those about the session to start above the message box that would start it;
    * the `note`s about this computer that are an `update`, on the Settings gear.
    */
-  scope: 'computer' | 'project' | 'run'
-  /** The run it is about, for an item about one of the project's runs. */
-  run?: string
+  scope: 'computer' | 'project' | 'session'
+  /** The session it is about, for an item about one of the project's sessions. */
+  session?: string
   /**
    * Which of the module's items about the project this is: the same thing said again keeps its
    * id, so it is new only once (a notification of it is not said twice), and a list keys its row
-   * on it. Its scope and run when unsaid.
+   * on it. Its scope and session when unsaid.
    */
   id?: string
-  /** What the person reads first, in a few words: "Needs answer", "Claude Code is logged out". */
+  /** What the person reads first, in a few words: "Needs answer", "Claude Code is signed out". */
   words: string
-  /** What it is about, as every list names it: the run's name, a pull request's title. */
+  /** What it is about, as every list names it: the session's name, a pull request's title. */
   title?: string
-  /** What it adds after that: the question the run asks, "2 files", "#12". */
+  /** What it adds after that: the question the session asks, "2 files", "#12". */
   detail?: string
   /** Since when it waits, ISO: a list shows the newest first. */
   since?: string
@@ -166,13 +166,13 @@ export interface AttentionItem {
   mark?: AttentionMark
   fix?: AttentionFix
   /**
-   * An item about the run to start that says, with its press, a line of the launcher's check
+   * An item about the session to start that says, with its press, a line of the launcher's check
    * (`DriverReadiness.problems`) in its own words: that line, which the box then leaves out.
    */
   problem?: string
   /**
-   * An item about the run to start that is a step of this computer's too: the id of the module's
-   * `setup` item about this computer that says it (GitHub's "Connect GitHub" before a run is
+   * An item about the session to start that is a step of this computer's too: the id of the module's
+   * `setup` item about this computer that says it (GitHub's "Connect GitHub" before a session is
    * the card's "Connect GitHub"). Where the onboarding card shows that step, the box under it leaves this out.
    */
   step?: string
@@ -186,16 +186,16 @@ export interface AttentionItem {
 }
 
 /**
- * What a module is asked what needs the person with: the project shown, and the run options picked
+ * What a module is asked what needs the person with: the project shown, and the session options picked
  * when there are some.
  */
 export interface AttentionArgs {
   project?: ProjectRef
   /**
    * The options picked in a launcher, whole. The app reads of them which plugins the session has; a module reads
-   * its own slice as the package that keeps the sessions types them (`RunOptions` of `@openagt/sessions`).
+   * its own slice as the package that keeps the sessions types them (`SessionOptions` of `@openagt/sessions`).
    */
-  options?: RunPlugins
+  options?: SessionPlugins
   /** The `waiting` items are listed: without it, a module may leave out the ones that take long to read. */
   waiting?: true
 }
@@ -208,21 +208,21 @@ export interface AttentionArgs {
  */
 export type AppAttention = (args: AttentionArgs, app: AppContext) => AttentionItem[] | Promise<AttentionItem[]>
 
-/** What the list of what waits on the person has to know of a run, to list the items about it. */
-export interface AttentionRun {
+/** What the list of what waits on the person has to know of a session, to list the items about it. */
+export interface AttentionSession {
   /** It works now, so nothing of it waits on the person yet: its items are left out until it stops. */
   working?: true
   /** Whose it is, on a computer shared by a team, where it is not the reader's: said before its items' words ("Rom · Needs merge"). */
   whose?: string
-  /** A run with no project: the projects it is listed under too, by id. */
+  /** A session with no project: the projects it is listed under too, by id. */
   under?: string[]
 }
 
 /**
- * The project's runs the module knows, by id, or with none the ones with no project: those the list
- * of what waits on the person has something to know of ({@link AttentionRun}). Throws when they cannot be read.
+ * The project's sessions the module knows, by id, or with none the ones with no project: those the list
+ * of what waits on the person has something to know of ({@link AttentionSession}). Throws when they cannot be read.
  */
-export type AppRuns = (project: ProjectRef | undefined, app: AppContext) => Promise<ReadonlyMap<string, AttentionRun>>
+export type AppSessions = (project: ProjectRef | undefined, app: AppContext) => Promise<ReadonlyMap<string, AttentionSession>>
 
 /**
  * The projects something of the module works in now, by id (`SESSIONS_ID` for work in none): the dashboard
@@ -255,17 +255,17 @@ export interface CliCommand {
   run(argv: string[]): Promise<number>
 }
 
-/** A module's part in `openagent --uninstall`, which takes OpenAgent off this computer. */
+/** A module's part in `openagent --uninstall`, which removes OpenAgent from this computer. */
 export interface AppUninstall {
   /**
-   * Why OpenAgent may not be taken off yet, in words for a terminal that say what to do first; none
+   * Why OpenAgent may not be removed yet, in words for a terminal that say what to do first; none
    * when it may. Every module is asked before anything is touched.
    */
   check?(): Promise<string | undefined>
   /**
-   * Take off what the module put on this computer, once every module said OpenAgent may go, before
-   * the install takes off OpenAgent itself. Throwing stops the uninstall there, with OpenAgent still
-   * on the computer, so that it can run again: what was taken off stays off.
+   * Remove what the module put on this computer, once every module said OpenAgent may go, before
+   * the install removes OpenAgent itself. Throwing stops the uninstall there, with OpenAgent still
+   * on the computer, so that it can run again: what was removed stays off.
    */
   remove?(): Promise<void>
   /** What the module keeps of the person's on this computer. The uninstall names it, and deletes it only once the person says so (#3453). */

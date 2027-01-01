@@ -6,11 +6,11 @@ import { QUEUE_FILE } from '../names.js'
 import { appendQueueEntry, insertQueueEntry, parseQueueEntries, removeQueueEntry } from './queue.js'
 
 /**
- * The command line over the package: the same operations a daemon calls, for an agent (and a
+ * The command line over the package: the same operations OpenAgent calls, for an agent (and a
  * person) in a shell, in any clone of the repository. It answers as every OpenAgent command does
  * (`runCommandLine`); a refusal here is a rule saying no: there is no such entry.
  *
- * It reads and writes the project's data on this machine. The package's own module changes the
+ * It reads and writes the project's data on this computer. The package's own module changes the
  * queue through this command, as an agent does, and reads it through its server part.
  */
 
@@ -19,12 +19,12 @@ export const USAGE = `usage: queue [command]
 ${helpRows([
   ['(no command)', `the queue's open entries, in order of work`],
   ['add <text> [--priority N]', 'put an entry on the queue, in its priority section'],
-  ['done <text>', 'take an entry off the queue'],
+  ['done <text>', 'remove an entry from the queue'],
 ])}
 
 ${helpText('JSON on stdout. Exit code 1 for a refusal or a git failure (the reason on stderr), 2 for a usage error.')}`
 
-/** The streams and the working directory a run of the CLI sees. */
+/** The streams and the working directory a session of the CLI sees. */
 export interface CliIo {
   cwd: string
   stdout: (line: string) => void

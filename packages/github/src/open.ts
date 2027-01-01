@@ -1,4 +1,4 @@
-import { latestRefusalLine, mergeLatest, pushCheckout, pushRefusalLine } from '@openagt/git-branches'
+import { latestRefusalLine, mergeLatest, pushCopy, pushRefusalLine } from '@openagt/git-branches'
 import { checkoutRoot, errorMessage, nodeGitRunner, type GitRunner } from '@openagt/git'
 import { nodeGhRunner, type GhRunner } from './gh.js'
 import { armMerge, type MergeArming, type MergeRefusal, type WatchStarter } from './merge.js'
@@ -12,18 +12,18 @@ import { pushFork } from './home.js'
  * package's, this package asks GitHub. A branch pushed to a fork, where origin's push address is
  * one, is opened from that fork.
  *
- * Opened from the checkout on its branch, as an agent opens its own, or answered as open already
+ * Opened from the copy on its branch, as an agent opens its own, or answered as open already
  * after it pushed more, the branch first has the latest of the branch it goes into merged in, and
  * is pushed again, as the branches package's push does: a request is never born conflicting
  * (#2885), whether the agent pushed with it or with git. One that conflicts is opened nowhere.
- * A branch pushed by address to a fork the checkout does not push to (`fork`) is opened as it is
- * there: the checkout's own push would go to the project, which refuses it (#3121).
+ * A branch pushed by address to a fork the copy does not push to (`fork`) is opened as it is
+ * there: the copy's own push would go to the project, which refuses it (#3121).
  */
 
 export interface OpenOptions {
   /** The branch; the working directory's current branch when absent. */
   branch?: string
-  /** The fork the branch was pushed to, as `owner/repo`, where the checkout's push address does not say it. */
+  /** The fork the branch was pushed to, as `owner/repo`, where the copy's push address does not say it. */
   fork?: string
   /** One line naming what the change does. */
   title: string
@@ -35,7 +35,7 @@ export interface OpenOptions {
   draft?: boolean
   /** Arm the merge: the request lands on its own once its checks pass. */
   merge?: boolean
-  /** A person asks, outside any agent's run: the merge is armed whoever opened the issues the request closes. */
+  /** A person asks, outside any agent's session: the merge is armed whoever opened the issues the request closes. */
   byPerson?: boolean
   git?: GitRunner
   gh?: GhRunner
@@ -70,7 +70,7 @@ export async function currentBranch(cwd: string, git: GitRunner): Promise<string
 /**
  * The branch with the latest of `base` (origin's default branch when none is named) merged in, and
  * pushed when that brought anything or origin lacks its last commit (a branch never pushed, #3093),
- * when `cwd` is a clean checkout on it: what went wrong, else nothing. A checkout with uncommitted
+ * when `cwd` is a clean copy on it: what went wrong, else nothing. A copy with uncommitted
  * work, or on another branch, is left as it is.
  */
 async function withLatest(cwd: string, branch: string, base: string | undefined, git: GitRunner): Promise<(OpenOutcome & { ok: false }) | undefined> {
@@ -82,7 +82,7 @@ async function withLatest(cwd: string, branch: string, base: string | undefined,
   const tip = (ref: string): Promise<string> => git(['rev-parse', '--verify', '--quiet', ref], root).then(out => out.trim(), () => '')
   // Nothing merged: pushed only when origin was reached and lacks the branch's last commit.
   if (!latest.merged && (!('base' in latest) || (await tip(`refs/remotes/origin/${branch}`)) === (await tip('HEAD')))) return undefined
-  const pushed = await pushCheckout(root, git)
+  const pushed = await pushCopy(root, git)
   return pushed.ok ? undefined : { ok: false, reason: 'not-pushed', branch, detail: pushRefusalLine(branch, pushed) }
 }
 
@@ -118,7 +118,7 @@ export async function openRequest(cwd: string, opts: OpenOptions): Promise<OpenO
       if (!request) return { ok: false, reason: 'open-failed', branch, detail: 'gh printed no pull request URL' }
     } catch (err) {
       const said = errorMessage(err)
-      // GitHub's words for a branch it does not have: one never pushed, as from a checkout with uncommitted work, which is not pushed here.
+      // GitHub's words for a branch it does not have: one never pushed, as from a copy with uncommitted work, which is not pushed here.
       return { ok: false, reason: 'open-failed', branch, detail: /Head ref must be a branch/i.test(said) ? 'GitHub does not have the branch: commit your work, push it with `branches push`, then open it again' : said }
     }
   }

@@ -3,7 +3,7 @@ import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { forgetRemembered, type ModuleCallResult } from '@openagt/ui/module'
 import { fakeHost, renderWithHost } from '@openagt/ui/module/testing'
 import { standingWords } from './AgentAccounts.js'
-import { accountRows, accountUse, firstAccount, runAccounts, timeUntil } from './accounts.js'
+import { accountRows, accountUse, firstAccount, sessionAccounts, timeUntil } from './accounts.js'
 import { InstallAgent } from './setup.js'
 
 const HOUR = 60 * 60_000
@@ -37,7 +37,7 @@ describe('Agent accounts', () => {
     expect(screen.getByRole('link', { name: 'https://claude.ai/status' }).getAttribute('href')).toBe('https://claude.ai/status')
     expect(screen.getByRole('alert').textContent).toBe('See https://claude.ai/status\ncurl: (6) Could not resolve host')
     // An agent that is here, or whose fix is its log-in, has no install press: never a command of the computer's CLI run from the page.
-    rerender(<InstallAgent state={{ ...missing, fix: { kind: 'log-in', command: 'claude auth login', problem: '`claude` is not logged in.' } }} onChanged={onChanged} />)
+    rerender(<InstallAgent state={{ ...missing, fix: { kind: 'sign-in', command: 'claude auth login', problem: '`claude` is not signed in.' } }} onChanged={onChanged} />)
     expect(screen.queryByRole('button')).toBeNull()
   })
 
@@ -51,7 +51,7 @@ describe('Agent accounts', () => {
       [{ name: 'Dani', windows: [{ window: 'five_hour', percentUsed: 3 }, { window: 'seven_day', percentUsed: 20 }] }],
       NOW,
     )
-    // Who shares it: a teammate, never for the caller's own, nor on a machine of one person, where the list says nothing of it.
+    // Who shares it: a teammate, never for the caller's own, nor on a computer of one person, where the list says nothing of it.
     expect(rows.map(row => [row.name, row.state, row.limitedUntil, row.sharedBy])).toEqual([
       ['Suleiman', 'limited', NOW + 2 * HOUR, undefined],
       ['Dani', 'next', undefined, undefined],
@@ -83,14 +83,14 @@ describe('Agent accounts', () => {
 
   test('the agent menu offers no login the agent does not have, and names the one runs really take; alone it stays', () => {
     const row = (name: string, own: boolean, more: object = {}) => ({ id: name, name, own, windows: [], ...more })
-    const view = { now: 0, accounts: [row('Claude login on VPS', true, { loggedOut: true }), row('test', false), row('Suleiman', false)] }
-    expect(runAccounts(view).map(account => account.name)).toEqual(['test', 'Suleiman'])
+    const view = { now: 0, accounts: [row('Claude login on VPS', true, { signedOut: true }), row('test', false), row('Suleiman', false)] }
+    expect(sessionAccounts(view).map(account => account.name)).toEqual(['test', 'Suleiman'])
     expect(firstAccount(view)?.name).toBe('test')
-    const alone = { now: 0, accounts: [row('Claude login on VPS', true, { loggedOut: true })] }
-    expect(runAccounts(alone).map(account => account.name)).toEqual(['Claude login on VPS'])
+    const alone = { now: 0, accounts: [row('Claude login on VPS', true, { signedOut: true })] }
+    expect(sessionAccounts(alone).map(account => account.name)).toEqual(['Claude login on VPS'])
   })
 
-  test('the account runs take is the first with room, a limited first one passed over as the rotation does (#2762); the first, said limited, when every one is', () => {
+  test('the account sessions take is the first with room, a limited first one passed over as the rotation does (#2762); the first, said limited, when every one is', () => {
     const listed = (limited: string[]) => accountRows(['Rom', 'Dani', 'Dani_4'].map(name => ({ name, own: false, ...(limited.includes(name) ? { limitedUntil: NOW + HOUR } : {}) })), [{ name: 'Dani_4', windows: [{ window: 'seven_day', percentUsed: 41 }] }], NOW)
     expect(firstAccount({ now: NOW, accounts: listed(['Rom', 'Dani']) })).toEqual({ name: 'Dani_4', left: '59% left', share: 41 })
     expect(firstAccount({ now: NOW, accounts: listed(['Rom', 'Dani', 'Dani_4']) })).toEqual({ name: 'Rom', left: 'limited', share: 100 })

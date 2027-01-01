@@ -7,7 +7,7 @@ import { StringDecoder } from 'node:string_decoder'
  * is written. Reads only the bytes appended since the last {@link pull},
  * buffering a torn trailing line until its newline arrives. A file that shrinks
  * (a fresh agent truncated the log) resets to the start so the new content is
- * picked up. The generic base behind the daemon's event tail and the agent's
+ * picked up. The generic base behind OpenAgent's event tail and the agent's
  * control tail (#344) — one tailer, two directions.
  */
 export class JsonlTailer<T> {
@@ -27,8 +27,8 @@ export class JsonlTailer<T> {
 
   /**
    * Point the tailer at the log's new home, keeping the read offset. For a log that is
-   * *relocated with its content intact* — a run's diary is copied verbatim into the project's data
-   * when the run ends and its checkout is reclaimed — the bytes already consumed are a prefix of
+   * *relocated with its content intact* — a session's diary is copied verbatim into the project's data
+   * when the session ends and its copy is reclaimed — the bytes already consumed are a prefix of
    * the new file, so the next {@link pull} delivers exactly the lines the move would otherwise
    * have swallowed, without replaying what was already delivered.
    *
@@ -52,7 +52,7 @@ export class JsonlTailer<T> {
     }
     try {
       const { size, mtimeMs } = await fd.stat()
-      // A fresh agent truncates the log in place (same inode). Detect it two ways: the
+      // A fresh agent truncates the sign in place (same inode). Detect it two ways: the
       // file shrank below what we consumed, or it was rewritten to the same length
       // (size unchanged but mtime advanced). Either way, re-read from the top.
       // Suspended for the first read after a retarget, whose newer mtime is the copy's, not a rewrite's.

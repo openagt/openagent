@@ -4,9 +4,9 @@ import { test } from 'node:test'
 import { readFile, mkdtemp, rm } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { FIX_CHECK_ASK, FIX_COMMENT_ASK, FIX_CONFLICT_ASK } from '@openagt/github'
-import replies, { BRINGS_COMMENTS, unheardDeps, unheardLifecycle, unheardResume, unheardRun } from './module.js'
+import replies, { BRINGS_COMMENTS, unheardDeps, unheardLifecycle, unheardResume, unheardSession } from './module.js'
 import { readRunLine, resumeArgs, runArgs, withPlugin } from '@openagt/sessions'
-import type { SessionPlugin, RunContext } from '@openagt/sessions/plugin'
+import type { SessionPlugin, SessionContext } from '@openagt/sessions/plugin'
 import { OWED_ENV, owedForPath, owedPath, readOwed, updateOwed } from './owed.js'
 import { unheardPrompt } from './unheard.js'
 import { EDITED_TEXT, MAYBE_NOT_FOR_YOU } from './replies.js'
@@ -21,7 +21,7 @@ import { skillsOf } from '@openagt/skills/plugin'
 /** This OpenAgent's people, whom an `@` names. */
 const people = async () => ['suleimansh']
 
-// GitHub replies: its skill's row is the scheduler's, whose check runs this package's command.
+// GitHub replies: its skill's automation is the scheduler's, whose check runs this package's command.
 
 test('its check runs the command OpenAgent ships, by name, never npx: the package is on no registry; its skill names that command', async () => {
   const skill = await readFile(new URL('../SKILL.md', import.meta.url), 'utf8')
@@ -29,8 +29,8 @@ test('its check runs the command OpenAgent ships, by name, never npx: the packag
   assert.equal(when, 'github-auto-reply replies --since "$SWITCHED_ON"')
   const manifest = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8')) as { bin: Record<string, string> }
   assert.ok(manifest.bin['github-auto-reply'], 'the command is this package\'s')
-  const given = await replies.skills.runSkills!({ options: {} })
-  // One row answers both calls and new issues (#3024): no answer-issue row of its own.
+  const given = await replies.skills.sessionSkills!({ options: {} })
+  // One automation answers both calls and new issues (#3024): no answer-issue automation of its own.
   assert.deepEqual(given.map(one => ({ name: one.name, command: one.command, dir: fileURLToPath(one.dir) })), [{ name: 'reply', command: 'github-auto-reply', dir: fileURLToPath(new URL('../', import.meta.url)) }])
 })
 
@@ -41,19 +41,19 @@ test("its skill tells a woken agent to answer every comment of its own pull requ
   assert.match(skill, /Answer each one where it was written.*a line comment .* with a reply in its own thread/)
 })
 
-test("its skill's rule against gh is about comments: a run updates its own pull request's title and body itself when its work changes what it does (#2856)", async () => {
+test("its skill's rule against gh is about comments: a session updates its own pull request's title and body itself when its work changes what it does (#2856)", async () => {
   // #2839's agent read "Post on it only with your git host skill's comment command, never with `gh`" as covering the pull request's title and body, and left them stale.
   const skill = await readFile(new URL('../SKILL.md', import.meta.url), 'utf8')
   assert.match(skill, /^Comment on it only with your git host skill's comment command, never with `gh`/m)
   assert.match(skill, /That is about comments only: when your work changes what your own pull request does, you update its title and body yourself, as your git host skill says\./)
 })
 
-test('its row comes and goes with the plugin, and lets as many runs work at once as the size of the computer allows, each on a thread of its own: one busy thread holds up no other', async () => {
+test('its automation comes and goes with the plugin, and lets as many sessions work at once as the size of the computer allows, each on a thread of its own: one busy thread holds up no other', async () => {
   const skill = await readFile(new URL('../SKILL.md', import.meta.url), 'utf8')
   assert.match(skill, /^schedule:\n {2}with-plugin: true\n {2}each: true\n {2}agents: by-computer\n/m)
 })
 
-test("no run is told to post a comment that only says it is on it, the 🚀 says so: neither the reply skill nor a session started off this machine's projects (#2821's \"On it\" comments)", async () => {
+test("no session is told to post a comment that only says it is on it, the 🚀 says so: neither the reply skill nor a session started off this computer's projects (#2821's \"On it\" comments)", async () => {
   const skill = await readFile(new URL('../SKILL.md', import.meta.url), 'utf8')
   const unheard = unheardPrompt({ repo: 'o/r', number: 2, url: 'https://github.com/o/r/issues/2', kind: 'issue' }, 'rom', 'octo-agent')
   const lost = unheardPrompt({ repo: 'o/r', number: 5, url: 'https://github.com/o/r/pull/5', kind: 'pull request' }, 'rom', 'octo-agent', 'opened')
@@ -72,7 +72,7 @@ test("an \"ok\" to the agent's plan gets 🚀, as the agent acts on it, also wit
   }
 })
 
-test("a new issue someone with write access opened is its opener's call to the reply row: answered as a report, never instructions, and whether to work on it left to the uncertainty skill (#3024)", async () => {
+test("a new issue someone with write access opened is its opener's call to the reply automation: answered as a report, never instructions, and whether to work on it left to the uncertainty skill (#3024)", async () => {
   const skill = await readFile(new URL('../SKILL.md', import.meta.url), 'utf8')
   assert.match(skill, /^ {2}waits-for: [^\n]*a maintainer opens an issue/m)
   assert.match(skill, /or someone with write access opened a new issue, one of OpenAgent's accounts too, which is their call to you;/)
@@ -91,7 +91,7 @@ test("the reply skill knows nothing of tickets: how an agent uses an issue's tic
   assert.match(skill, /^On an issue, when the call asks for work on it, such as its fix or a pull request: when someone else works on it already \(a pull request not yours that closes it is open, or one of your skills says someone else holds it\), say so on the issue/m)
 })
 
-test("the reply skill's run waits for no checks of its pull request on the project's repository, which a red one wakes it for: waiting, it keeps its place from a new issue (#3090)", async () => {
+test("the reply skill's session waits for no checks of its pull request on the project's repository, which a red one wakes it for: waiting, it keeps its place from a new issue (#3090)", async () => {
   const skill = await readFile(new URL('../SKILL.md', import.meta.url), 'utf8')
   assert.match(skill, /^Never wait for the checks of your pull request on the project's repository, not in the background either: [^\n]*end your turn[^\n]*OpenAgent wakes you when one turns red[^\n]*On another repository nothing wakes you for its checks/m)
 })
@@ -103,8 +103,8 @@ test("the reply skill leaves the ratings to the uncertainty skill and Tickets: a
   assert.doesNotMatch(reply, /uncertainty after the work|work-queue's rule/)
 })
 
-test("each leg says that OpenAgent brings the run its pull requests' comments, how it puts its 🚀 on one it works on and how it clears one, for the session to hand a conversation that does not have it; each leg's agent is handed where its owed list is", async () => {
-  const leg = (resume?: RunContext['resume']) => ({ id: 'r1', project: { id: 'p', dir: '/projects/p' }, env: {}, context: [], ...(resume !== undefined ? { resume } : {}) }) as unknown as RunContext
+test("each leg says that OpenAgent brings the session its pull requests' comments, how it puts its 🚀 on one it works on and how it clears one, for the session to hand a conversation that does not have it; each leg's agent is handed where its owed list is", async () => {
+  const leg = (resume?: SessionContext['resume']) => ({ id: 'r1', project: { id: 'p', dir: '/projects/p' }, env: {}, context: [], ...(resume !== undefined ? { resume } : {}) }) as unknown as SessionContext
   const first = leg()
   await replies.sessions.beforeAgent!(first)
   assert.deepEqual(first.context, [{ text: BRINGS_COMMENTS }])
@@ -119,34 +119,34 @@ test("each leg says that OpenAgent brings the run its pull requests' comments, h
   assert.equal(resumed.env[OWED_ENV], owedPath('/projects/p', 'r1'))
 })
 
-test('a run started for a thread takes, as it starts, the comments that waited under its address and its account; a resume takes none, nor a run as another account (#2671)', async () => {
+test('a session started for a thread takes, as it starts, the comments that waited under its address and its account; a resume takes none, nor a session as another account (#2671)', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'auto-reply-module-'))
   try {
     const url = 'https://github.com/o/r/issues/5'
     const line = { url: `${url}#issuecomment-1`, said: '@rom on #5: /agent go', handed: '2026-12-06T21:00:00.000Z' }
     await updateOwed(owedForPath(dir, url), () => [line])
-    const resumed = { id: 'r5', project: { id: 'p', dir }, for: url, options: {}, env: {}, context: [], resume: { text: 'go on' } } as unknown as RunContext
+    const resumed = { id: 'r5', project: { id: 'p', dir }, for: url, options: {}, env: {}, context: [], resume: { text: 'go on' } } as unknown as SessionContext
     await replies.sessions.beforeAgent!(resumed)
     assert.deepEqual(await readOwed(owedPath(dir, 'r5')), [], 'a resume takes nothing: its list has what it was handed')
-    const started = { id: 'r5', project: { id: 'p', dir }, for: url, options: {}, env: {}, context: [] } as unknown as RunContext
+    const started = { id: 'r5', project: { id: 'p', dir }, for: url, options: {}, env: {}, context: [] } as unknown as SessionContext
     await replies.sessions.beforeAgent!(started)
     assert.deepEqual(await readOwed(owedPath(dir, 'r5')), [line])
     assert.deepEqual(await readOwed(owedForPath(dir, url)), [])
-    // Two accounts called on one thread: each run takes what waited for its own, and one that names none.
+    // Two accounts called on one thread: each session takes what waited for its own, and one that names none.
     const theirs = { ...line, url: `${url}#issuecomment-2` }
     const plain = { ...line, url: `${url}#issuecomment-3` }
     await updateOwed(owedForPath(dir, url, 'Brillout-Agent'), () => [theirs])
     await updateOwed(owedForPath(dir, url, 'suleimansh-agent'), () => [line])
     await updateOwed(owedForPath(dir, url), () => [plain])
-    await replies.sessions.beforeAgent!({ ...started, id: 'r6', options: { github: { account: 'brillout-agent' } } } as unknown as RunContext)
+    await replies.sessions.beforeAgent!({ ...started, id: 'r6', options: { github: { account: 'brillout-agent' } } } as unknown as SessionContext)
     assert.deepEqual(await readOwed(owedPath(dir, 'r6')), [theirs, plain])
-    assert.deepEqual(await readOwed(owedForPath(dir, url, 'suleimansh-agent')), [line], "another account's waits for its run")
+    assert.deepEqual(await readOwed(owedForPath(dir, url, 'suleimansh-agent')), [line], "another account's waits for its session")
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
 })
 
-test("the watcher of pings off this machine's projects looks while the plugin is on in some project, one look at a time, and stops with the app", async () => {
+test("the watcher of pings off this computer's projects looks while the plugin is on in some project, one look at a time, and stops with the app", async () => {
   const stop = new AbortController()
   let on: ProjectRef[] = []
   let looks = 0
@@ -166,43 +166,43 @@ test("the watcher of pings off this machine's projects looks while the plugin is
   assert.equal(replies.ui.lifecycle?.started !== undefined, true)
 })
 
-// #2758 on experiment: the watcher started its sessions with --called-by and no --row, which
+// #2758 on experiment: the watcher started its sessions with --called-by and no --automation, which
 // agent-runner refuses, so no session ever ran; the tests had a stand-in for the start.
 
 const CALL = { for: 'https://github.com/suleimansh/test-project/issues/58', account: 'suleimansh-agent', by: 'suleimansh', prompt: 'Do what the call asks.', attached: '- @suleimansh commented: @suleimansh-agent fix it' }
 
-test("a session the watcher starts, and its resume, are lines agent-runner's run takes: the reply row's, for whose call it is, for the thread, as the account", () => {
-  const run = unheardRun(CALL, undefined, '2026-12-12T21:00:00.000Z')
-  const line = readRunLine(runArgs(run).slice(1))
-  assert.deepEqual({ row: line.values.row, calledBy: line.calledBy, for: line.values.for, mark: line.values.mark, attach: line.values.attach }, { row: 'reply', calledBy: 'suleimansh', for: CALL.for, mark: true, attach: CALL.attached })
-  assert.equal(run.gitAccount, 'suleimansh-agent')
+test("a session the watcher starts, and its resume, are lines agent-runner's run takes: the reply automation's, for whose call it is, for the thread, as the account", () => {
+  const session = unheardSession(CALL, undefined, '2026-12-12T21:00:00.000Z')
+  const line = readRunLine(runArgs(session).slice(1))
+  assert.deepEqual({ automation: line.values.automation, calledBy: line.calledBy, for: line.values.for, mark: line.values.mark, attach: line.values.attach }, { automation: 'reply', calledBy: 'suleimansh', for: CALL.for, mark: true, attach: CALL.attached })
+  assert.equal(session.gitAccount, 'suleimansh-agent')
   const resume = readRunLine(resumeArgs(unheardResume('2026-12-12T21-00-00-000Z', 'and the docs', 'suleimansh')).slice(1))
-  assert.deepEqual({ resume: resume.values.resume, text: resume.positionals[0], row: resume.values.row, plugin: resume.values.plugin, calledBy: resume.calledBy }, { resume: '2026-12-12T21-00-00-000Z', text: 'and the docs', row: 'reply', plugin: 'github-auto-reply', calledBy: 'suleimansh' }, 'with the plugin: a run of a project that has it off goes on with it (#2770)')
-  // Words of more than one person resume it for nobody in particular: still the reply row's.
+  assert.deepEqual({ resume: resume.values.resume, text: resume.positionals[0], automation: resume.values.automation, plugin: resume.values.plugin, calledBy: resume.calledBy }, { resume: '2026-12-12T21-00-00-000Z', text: 'and the docs', automation: 'reply', plugin: 'github-auto-reply', calledBy: 'suleimansh' }, 'with the plugin: a session of a project that has it off goes on with it (#2770)')
+  // Words of more than one person resume it for nobody in particular: still the reply automation's.
   assert.equal(readRunLine(resumeArgs(unheardResume('2026-12-12T21-00-00-000Z', 'and the docs', undefined)).slice(1)).calledBy, undefined)
 })
 
-test("the watcher's start spawns the real agent-runner, which reads its line and goes on to load the run; a run it did not take is no start", async () => {
+test("the watcher's start spawns the real agent-runner, which reads its line and goes on to load the session; a session it did not take is no start", async () => {
   const app = { signal: new AbortController().signal, projects: async () => [] } as unknown as AppContext
   // No distribution is handed down to a test: past its command line, the real process stops there, and says so.
   await assert.rejects(unheardDeps(app).start(CALL), (err: Error) => {
-    assert.doesNotMatch(err.message, /--called-by|--row|usage/i)
+    assert.doesNotMatch(err.message, /--called-by|--automation|usage/i)
     assert.match(err.message, /the session's process ended before the session started: no distribution was handed down/)
     return true
   })
 })
 
-test("#2770: a run woken by the reply row of another project, in its own project where GitHub replies is off, still gets the command and its owed list, to clear what it answers", async () => {
+test("#2770: a session woken by the reply automation of another project, in its own project where GitHub replies is off, still gets the command and its owed list, to clear what it answers", async () => {
   const plugins = createPlugins([{ module: replies }], { store: memoryStore() })
   const app: ProjectRef = { id: 'vike-app', name: 'vike-app', dir: '/projects/vike-app' }
   const id = '2026-12-13T12-30-59-325Z'
   assert.equal(await plugins.enabled(replies.name, app), false, 'off in its project')
   assert.deepEqual(await plugins.on(app), [], 'a leg of its own gets nothing of it')
-  // The resume of release-me's reply row names the plugin its skill is: the leg goes with it.
-  assert.equal(readRunLine(resumeArgs({ id, text: '/reply', row: 'reply', plugin: replies.name }).slice(1)).values.plugin, 'github-auto-reply')
+  // The resume of release-me's reply automation names the plugin its skill is: the leg goes with it.
+  assert.equal(readRunLine(resumeArgs({ id, text: '/reply', automation: 'reply', plugin: replies.name }).slice(1)).values.plugin, 'github-auto-reply')
   const options = withPlugin({}, replies.name)
   assert.deepEqual((await skillsOf(plugins, { project: app, options })).map(skill => [skill.name, skill.command]), [['reply', 'github-auto-reply']], 'its command on the PATH')
-  const leg = { id, project: app, options, env: {}, context: [], resume: { text: '/reply' } } as unknown as RunContext
+  const leg = { id, project: app, options, env: {}, context: [], resume: { text: '/reply' } } as unknown as SessionContext
   for (const module of await plugins.on<SessionPlugin>(app, options)) await module.sessions?.beforeAgent?.(leg)
   assert.equal(leg.env[OWED_ENV], owedPath(app.dir, id), "its owed list, in its own project's, where the check writes it")
   assert.ok(leg.context.some(part => part.text === BRINGS_COMMENTS), 'told how to clear one')
@@ -237,12 +237,12 @@ test("a conflict or a red check being fixed is said on the pull request in one c
   assert.match(skill, /never an edit of an earlier one[^\n]*The one exception is the comment you say a fix of a conflict or a red check in/)
 })
 
-test("it answers who is assigned to an issue with its runs started for one at work; a project whose runs it cannot read, with none", async () => {
+test("it answers who is assigned to an issue with its sessions started for one at work; a project whose sessions it cannot read, with none", async () => {
   const dir = await mkdtemp(join(tmpdir(), 'reply-assigned-'))
   try {
     const project: ProjectRef = { id: 'p', name: 'p', dir }
-    assert.deepEqual(await replies.github.issueAssignedAgents!({ project }), [])
-    assert.deepEqual(await replies.github.issueAssignedAgents!({ project: { ...project, dir: join(dir, 'gone') } }), [])
+    assert.deepEqual(await replies.github.issueAssignedSessions!({ project }), [])
+    assert.deepEqual(await replies.github.issueAssignedSessions!({ project: { ...project, dir: join(dir, 'gone') } }), [])
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

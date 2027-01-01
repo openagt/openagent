@@ -33,7 +33,7 @@ import { designIn, pickBoard, writeDesignFile } from './write.js'
 // project's data on this computer. What a caller sends is checked here, whatever its type says: it
 // comes from a page.
 
-const isAgentId = (value: unknown): value is string => typeof value === 'string' && /^[\w.-]+$/.test(value) && !value.startsWith('.')
+const isSessionId = (value: unknown): value is string => typeof value === 'string' && /^[\w.-]+$/.test(value) && !value.startsWith('.')
 
 /** The project's data: its directory in the person's folder. */
 const dataOf = async (host: RpcHost): Promise<string> => dataDir(await dataScopeAt(host.root, nodeGitRunner()))
@@ -44,16 +44,16 @@ export const people = read(async (host, { emails }: { emails: string[] }): Promi
 /** Every design of the project, the newest first. */
 export const list = read(async (host): Promise<DesignRead[]> => readDesigns(await dataOf(host)))
 
-/** The designs session `agentId` made, and those of another session it put a file of: what its Designs tab shows. */
-export const session = read(async (host, input: { agentId: string }): Promise<DesignRead[]> => {
-  if (!isAgentId(input.agentId)) return []
+/** The designs session `sessionId` made, and those of another session it put a file of: what its Designs tab shows. */
+export const session = read(async (host, input: { sessionId: string }): Promise<DesignRead[]> => {
+  if (!isSessionId(input.sessionId)) return []
   const data = await dataOf(host)
-  const put = new Set((await sessionPuts(data, input.agentId)).map(each => each.folder))
-  return (await readDesigns(data)).filter(design => design.design?.session === input.agentId || put.has(design.folder))
+  const put = new Set((await sessionPuts(data, input.sessionId)).map(each => each.folder))
+  return (await readDesigns(data)).filter(design => design.design?.session === input.sessionId || put.has(design.folder))
 })
 
-/** The files of the project's designs session `agentId` put, and when, the oldest first: what its chat draws a design's card by, under the step that ran then. */
-export const puts = read(async (host, input: { agentId: string }): Promise<SessionPut[]> => (isAgentId(input.agentId) ? sessionPuts(await dataOf(host), input.agentId) : []))
+/** The files of the project's designs session `sessionId` put, and when, the oldest first: what its chat draws a design's card by, under the step that ran then. */
+export const puts = read(async (host, input: { sessionId: string }): Promise<SessionPut[]> => (isSessionId(input.sessionId) ? sessionPuts(await dataOf(host), input.sessionId) : []))
 
 /** The file a design's live room is kept in (`room`): what its pages share, beside its boards. */
 export const LIVE_FILE = 'live.yjs'
@@ -242,7 +242,7 @@ async function change<T>(host: RpcHost, op: (data: string) => Promise<T>): Promi
   return refused !== undefined ? { ok: false, error: refused } : { ok: true, value: value as T }
 }
 
-/** Who writes: the caller on a machine shared by a team, else the person's own name and email in git. */
+/** Who writes: the caller on a computer shared by a team, else the person's own name and email in git. */
 async function writerOf(host: RpcHost): Promise<Writer> {
   if (host.caller) return { name: host.caller.name ?? host.caller.login, login: host.caller.login, ...(host.caller.avatar !== undefined ? { avatar: host.caller.avatar } : {}) }
   const git = nodeGitRunner()
@@ -272,7 +272,7 @@ async function send(host: RpcHost, design: Design, comments: readonly Comment[],
     .sort((a, b) => b.at.localeCompare(a.at))
     .map(each => each.session)
   for (const session of [...new Set([...sent, ...(design.session !== undefined ? [design.session] : [])])]) {
-    if ((await projectSessions(host).runs({ ids: [session] }).catch(() => [])).length === 0) continue
+    if ((await projectSessions(host).sessions({ ids: [session] }).catch(() => [])).length === 0) continue
     try {
       await projectSessions(host).say(session, { kind: 'message', text, ...(images.length > 0 ? { images } : {}) })
       return { sent: session }
@@ -284,8 +284,8 @@ async function send(host: RpcHost, design: Design, comments: readonly Comment[],
 }
 
 /**
- * Whether the caller wrote a comment. On a machine shared by a team, by their login; what was
- * written before the team was, by no login, is every owner's. On a machine of one person, every
+ * Whether the caller wrote a comment. On a computer shared by a team, by their login; what was
+ * written before the team was, by no login, is every owner's. On a computer of one person, every
  * comment is theirs.
  */
 const wrote = (host: RpcHost, comment: Comment): boolean => (host.caller ? (comment.by.login !== undefined ? comment.by.login === host.caller.login : host.caller.owner) : true)
@@ -420,7 +420,7 @@ async function keptBefore(data: string, folder: string, id: string): Promise<str
 
 /** Note that a comment went to the session the page started for it, the one that made the design being gone. */
 export const started = act(async (host, input: { folder: string; id: string; session: string }): Promise<{ ok: true; comment: Comment } | { ok: false; error: string }> => {
-  if (typeof input.folder !== 'string' || !isDesignFolder(input.folder) || typeof input.id !== 'string' || !isAgentId(input.session)) return { ok: false, error: 'No such comment.' }
+  if (typeof input.folder !== 'string' || !isDesignFolder(input.folder) || typeof input.id !== 'string' || !isSessionId(input.session)) return { ok: false, error: 'No such comment.' }
   const written = await change(host, data => changeComment(data, input.folder, input.id, sentTo(input.session)))
   return written.ok ? { ok: true, comment: written.value } : written
 })
@@ -469,7 +469,7 @@ export const remove = act(async (host, input: { folder: string; id: string }): P
 })
 
 /**
- * Undo an answer: take its change back out of the boards as they are now, and only its own: what
+ * Undo an answer: remove its change from the boards as they are now, and only its own: what
  * was changed since, by a later answer or by hand, stays. The answer says it is undone.
  */
 async function undoIn(data: string, folder: string, id: string, replyAt: number, by: Writer): Promise<void> {

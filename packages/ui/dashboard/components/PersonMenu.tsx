@@ -10,13 +10,13 @@ import { cn } from '../lib/utils.js'
 
 // The foot of the projects' rail: the person at this dashboard, their picture, which opens their
 // menu: their whole name, the theme, and on a
-// machine shared by a team, Sign out; nothing more (his pick, 2026-12-10): Settings is the gear right
+// computer shared by a team, Sign out; nothing more (his pick, 2026-12-10): Settings is the gear right
 // above it, every update is said there, and what needs setting up on this computer is the Overview's
-// checklist. The accounts a run takes are picked where the run is started, beside the message box,
+// checklist. The accounts a session takes are picked where the session is started, beside the message box,
 // for the computer it goes to. The name and the picture are the person's own, set in Settings › Profile
-// (`onPerson`); with no picture, the two letters their runs are marked with.
+// (`onPerson`); with no picture, the two letters their sessions are marked with.
 
-/** A person's picture, or the letters of their mark beside their runs. */
+/** A person's picture, or the letters of their mark beside their sessions. */
 export function Avatar({ person, size = 'size-5 text-xs', className }: { person: Person | null; size?: string; className?: string }) {
   // A picture that does not load leaves the letters, never a broken image.
   const [broken, setBroken] = useState(false)
@@ -32,7 +32,7 @@ export function Avatar({ person, size = 'size-5 text-xs', className }: { person:
 
 /** The person's picture at the foot of the projects' rail, their menu to its right. */
 export function PersonMenu() {
-  // On a machine shared by a team, the person is who signed in with GitHub (`onPerson`), and the menu signs them out.
+  // On a computer shared by a team, the person is who signed in with GitHub (`onPerson`), and the menu signs them out.
   const { person } = usePerson()
   const { team } = useTeam()
   const signedIn = team.on ? team.person : undefined

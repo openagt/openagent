@@ -1103,7 +1103,7 @@ export function DesignCanvas({
     drawings.remove(id)
     setSelectedMark(was => (was === id ? null : was))
   }
-  /** Whether a drawing is this page's person's: all are on a machine of one person. */
+  /** Whether a drawing is this page's person's: all are on a computer of one person. */
   const isMine = (drawing: Drawing) => room?.login === undefined || drawing.by === undefined || drawing.by === room.login
   /** Whether a drawing shows on its board as the board is shown now; one on the canvas, while the canvas is. */
   const shows = (drawing: Drawing) => {

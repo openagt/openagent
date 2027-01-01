@@ -113,8 +113,8 @@ export const effortOption = (result: Json) => sessionOption(result, EFFORT)
 export const DEFAULT_EFFORT = 'default'
 
 /** Why the agent refused, in words a person acts on. */
-export function refusal(agent: Pick<AcpAgent, 'label' | 'logIn'>, { code, message }: RpcError): string {
-  return code === AUTH_REQUIRED ? `${agent.label} has no login for this model: ${agent.logIn}` : message
+export function refusal(agent: Pick<AcpAgent, 'label' | 'signIn'>, { code, message }: RpcError): string {
+  return code === AUTH_REQUIRED ? `${agent.label} has no login for this model: ${agent.signIn}` : message
 }
 
 /** What opens every connection: who this client is, and what it takes of the agent. It reads and writes no file and runs no command for it: the agent does, itself. */
@@ -264,7 +264,7 @@ export class AcpTurnParser implements AgentCliParser {
   result(): DriverTurn {
     return {
       text: this.answer,
-      ...(this.sessionId !== undefined ? { sessionId: this.sessionId } : {}),
+      ...(this.sessionId !== undefined ? { codingAgentSessionId: this.sessionId } : {}),
       ...(this.usage ? { usage: this.usage } : {}),
       ...(this.interrupted ? { stopped: true as const } : {}),
     }
@@ -274,7 +274,7 @@ export class AcpTurnParser implements AgentCliParser {
     if (sessionId === undefined) return this.fail(`${this.agent.label} opened no conversation`)
     this.sessionId = sessionId
     // Announced at once: a turn that is stopped or fails must not take the id, which a later resume needs, with it.
-    return [{ type: 'session', sessionId }, ...this.pickModel(sessionId, result)]
+    return [{ type: 'coding-agent-session', codingAgentSessionId: sessionId }, ...this.pickModel(sessionId, result)]
   }
 
   /** The model picked, then the effort: the levels are the model's own. */

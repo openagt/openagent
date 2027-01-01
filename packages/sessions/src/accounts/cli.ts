@@ -1,7 +1,7 @@
 import { readAccounts, renameAccount, shareAccount, shownAccounts } from './accounts.js'
 import { callerFromEnv, ownsIt, whoseIs } from '@openagt/team'
 import { addingNow, beginAdding, bringCode, cancelAdding, runAdding } from './adding.js'
-import { logOut, removeAdded } from './login.js'
+import { signOut, removeAdded } from './login.js'
 import { addingAll, listed, listing } from './reads.js'
 import { loginWiring, type LoginWiring } from './wiring.js'
 import { readUsage } from './usage.js'
@@ -19,16 +19,16 @@ import { renameInProfiles } from '../profile-agent.js'
 export const USAGE = `usage: account-rotation <command>
 
 ${helpRows([
-  ['list', `the accounts of each coding agent's list in the order runs try them, never a login, and the lists whose agent is not installed`],
+  ['list', `the accounts of each coding agent's list in the order sessions try them, never a login, and the lists whose agent is not installed`],
   ['usage', 'how full each account is, read now where it can be'],
   ['add <claude|codex> <name>', 'start adding a new account under <name>: the person signs in, and this answers at once'],
   ['adding', 'how adding stands for each list: where to sign in, and why the last one did not go through'],
   ['add-code <claude|codex>', 'hand the sign-in the code its page showed, on standard input'],
   ['add-cancel <claude|codex>', 'stop adding'],
-  ['remove <claude|codex> <name>', 'take an added account off the list'],
-  ['logout <claude|codex>', `log the person's own login out, their terminal too`],
+  ['remove <claude|codex> <name>', 'remove an added account from the list'],
+  ['sign-out <claude|codex>', `log the person's own login out, their terminal too`],
   ['rename <claude|codex> <name> <new name>', 'call the account <new name> from now on: an added one, or your own login'],
-  ['share <claude|codex> <name> <on|off>', "on a machine shared by a team, let everyone's runs use your account, or stop"],
+  ['share <claude|codex> <name> <on|off>', "on a computer shared by a team, let everyone's sessions use your account, or stop"],
 ])}`
 
 /** What the command asks of the distribution's plugins. */
@@ -55,7 +55,7 @@ async function readStdin(): Promise<string> {
 }
 
 /** Every command, `add`'s own sign-in process included. */
-const COMMANDS = new Set(['list', 'usage', 'add', 'adding', 'add-code', 'add-cancel', 'remove', 'logout', 'rename', 'share', 'add-worker'])
+const COMMANDS = new Set(['list', 'usage', 'add', 'adding', 'add-code', 'add-cancel', 'remove', 'sign-out', 'rename', 'share', 'add-worker'])
 
 export async function runCli(argv: readonly string[], io: CliIo): Promise<number> {
   const env = io.env ?? process.env
@@ -87,7 +87,7 @@ export async function runCli(argv: readonly string[], io: CliIo): Promise<number
   const logins = agent === undefined || !COMMANDS.has(command ?? '') ? undefined : (await wiring.logins()).find(one => one.list === agent)
   if (!logins) return misread()
   const list = logins.list
-  // On a machine shared by a team, the command runs for one person: it changes only what is theirs.
+  // On a computer shared by a team, the command runs for one person: it changes only what is theirs.
   const caller = callerFromEnv(env)
   const theirs = (named: string | undefined): boolean => {
     const account = readAccounts(wiring.path(list)).find(a => (named === undefined ? a.login === undefined : a.name === named))
@@ -95,7 +95,7 @@ export async function runCli(argv: readonly string[], io: CliIo): Promise<number
   }
   const notTheirs = (named: string | undefined): number => refuse(`That ${logins.service} account is ${named === undefined && caller ? whoseIs(caller, {}) : 'someone else’s'}: only they can change it.`)
   if (command === 'share' && argv.length === 4 && name !== undefined && (argv[3] === 'on' || argv[3] === 'off')) {
-    if (!caller) return refuse('Sharing is for a machine shared by a team.')
+    if (!caller) return refuse('Sharing is for a computer shared by a team.')
     try {
       return answer(shownAccounts(shareAccount(name, argv[3] === 'on', caller, wiring.path(list)), caller))
     } catch (err) {
@@ -123,9 +123,9 @@ export async function runCli(argv: readonly string[], io: CliIo): Promise<number
     cancelAdding(list, wiring)
     return answer(addingNow(list, wiring))
   }
-  if (command === 'logout' && argv.length === 2) {
+  if (command === 'sign-out' && argv.length === 2) {
     if (!theirs(undefined)) return notTheirs(undefined)
-    const failed = await logOut(logins, wiring)
+    const failed = await signOut(logins, wiring)
     return failed === undefined ? answer(await listed(logins, wiring)) : refuse(failed)
   }
   if (name === undefined || argv.length !== 3) return misread()

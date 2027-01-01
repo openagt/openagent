@@ -27,7 +27,7 @@ export const newProject = (host: Pick<ModuleHost, 'callComputer'>, name: string)
 /** Clone the repository at `address` and add it as a project, however long the clone takes. */
 export const addFromAddress = (host: Pick<ModuleHost, 'callComputer'>, address: string) => untilAnswered(() => server(host).addFromAddress({ address }))
 
-/** Take a project off the list; with `files`, what OpenAgent left in its folder too. */
+/** Remove a project from the list; with `files`, what OpenAgent left in its folder too. */
 export const removeProject = (host: Pick<ModuleHost, 'callComputer'>, projectId: string, files: boolean) => server(host).removeProject({ projectId, files })
 
 /** The folders in a folder of this computer (`~` the home folder), for the folder browser. */
@@ -42,10 +42,10 @@ export const removeFolderToSearch = (host: Pick<ModuleHost, 'callComputer'>, fol
 /** What each project is, as its own folder says (its README, else its manifest), by id: those whose folder says nothing are left out. */
 export const readAbout = (host: Pick<ModuleHost, 'callComputer'>, projectIds: string[]) => server(host).about({ projectIds })
 
-/** Whether the person may change a project's name, description, logo and repos: the machine's owner, or anyone with Team mode off. */
+/** Whether the person may change a project's name, description, logo and repos: the computer's owner, or anyone with Team mode off. */
 export const readIdentityRights = (host: Pick<ModuleHost, 'callComputer'>) => server(host).identityRights({})
 
-/** Change a project's name, description, colour, picture or repos: each part named changes, `null` takes it off. */
+/** Change a project's name, description, colour, picture or repos: each part named changes, `null` removes it. */
 export const changeIdentity = (host: Pick<ModuleHost, 'callComputer'>, projectId: string, change: ProjectIdentity) => server(host).changeIdentity({ projectId, ...change })
 
 /** The pictures that may be a project's mark, best first: its own icons, then its GitHub owner's picture. */
@@ -54,5 +54,5 @@ export const findPictures = (host: Pick<ModuleHost, 'callComputer'>, projectId: 
 /** The folders the person added to look for repos in. */
 export const readRepoFolders = (host: Pick<ModuleHost, 'callComputer'>) => server(host).repoFolders({})
 
-/** How many checkouts each project has, and the disk they take, by its id. */
-export const readCheckouts = (host: Pick<ModuleHost, 'callComputer'>, projectIds: string[]) => server(host).checkouts({ projectIds })
+/** How many copies the sessions of each project have, and the disk they take, by its id. */
+export const readCopies = (host: Pick<ModuleHost, 'callComputer'>, projectIds: string[]) => server(host).copies({ projectIds })

@@ -60,9 +60,9 @@
       "types": "./dist/person-info.d.ts",
       "default": "./dist/person-info.js"
     },
-    "./checkout-file": {
-      "types": "./dist/checkout-file.d.ts",
-      "default": "./dist/checkout-file.js"
+    "./repo-file": {
+      "types": "./dist/repo-file.d.ts",
+      "default": "./dist/repo-file.js"
     },
     "./image-file": {
       "types": "./dist/image-file.d.ts",
@@ -75,7 +75,7 @@
     "prepack": "node -e \"if(!process.env.npm_config_user_agent?.startsWith('pnpm/')){console.error('Pack and publish with pnpm: it replaces workspace:* with the real version, npm does not');process.exit(1)}\"",
     "dev": "tsc -p tsconfig.build.json --watch",
     "dev:dashboard": "cd dashboard && vite",
-    "dev:daemon": "cd dashboard && OPENAGENT_DEV_DAEMON=1 vite",
+    "dev:openagent": "cd dashboard && OPENAGENT_IN_DEV_SERVER=1 vite",
     "design:build": "tsx --tsconfig dashboard/tsconfig.json dashboard/design/build.mts",
     "typecheck": "tsc --noEmit && tsc --noEmit -p dashboard/tsconfig.json",
     "test": "pnpm test:node && pnpm test:dashboard",

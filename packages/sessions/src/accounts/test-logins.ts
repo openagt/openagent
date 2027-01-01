@@ -1,7 +1,7 @@
 import type { AgentLogins } from '@openagt/agent-driver'
 
 /**
- * A coding agent's accounts for tests (`RunAgent.accounts`), its list named `list`: installed, its
+ * A coding agent's accounts for tests (`CodingAgent.accounts`), its list named `list`: installed, its
  * own login there, every part swappable. A sign-in nothing swapped refuses.
  */
 export function testLogins(list: string, more: Partial<AgentLogins> = {}): AgentLogins {
@@ -12,7 +12,7 @@ export function testLogins(list: string, more: Partial<AgentLogins> = {}): Agent
     installed: () => Promise.resolve(true),
     ownLoginThere: () => true,
     whoIs: () => Promise.resolve({}),
-    logOut: () => Promise.resolve(),
+    signOut: () => Promise.resolve(),
     signIn: () => Promise.resolve({ ok: false, error: 'This test signs nobody in.' }),
     isSignInCode: code => /^[\w-]{8,}$/.test(code),
     forget: () => Promise.resolve(),

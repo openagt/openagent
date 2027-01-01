@@ -10,7 +10,7 @@ afterEach(cleanup)
 
 test('what runs in the background, each with how long it has gone on, then the subagents', () => {
   const since = new Date(Date.now() - 72_000).toISOString()
-  render(<BackgroundTasksPane projectId="p1" agentId="r1" background={[{ id: 't1', description: 'Run the tests', command: 'pnpm test', since }]} subagents={<p>the subagents</p>} />)
+  render(<BackgroundTasksPane projectId="p1" sessionId="r1" background={[{ id: 't1', description: 'Run the tests', command: 'pnpm test', since }]} subagents={<p>the subagents</p>} />)
   const commands = screen.getByRole('region', { name: 'Background commands' })
   expect(within(commands).getByText('Running 1')).toBeTruthy()
   expect(within(commands).getByText('Run the tests')).toBeTruthy()
@@ -20,7 +20,7 @@ test('what runs in the background, each with how long it has gone on, then the s
 })
 
 test('with nothing in the background, only the subagents', () => {
-  render(<BackgroundTasksPane projectId="p1" agentId="r1" background={[]} subagents={<p>the subagents</p>} />)
+  render(<BackgroundTasksPane projectId="p1" sessionId="r1" background={[]} subagents={<p>the subagents</p>} />)
   expect(screen.queryByRole('region', { name: 'Background commands' })).toBeNull()
 })
 
@@ -29,8 +29,8 @@ test('a time said short: seconds, minutes and seconds, hours and minutes', () =>
 })
 
 test("each command's ■ stops that one, and spins until the command is gone", async () => {
-  render(<BackgroundTasksPane projectId="p1" agentId="r1" background={[{ id: 'b6pgvzpj0', description: 'Run the dev server', command: 'pnpm dev', since: new Date().toISOString() }]} />)
+  render(<BackgroundTasksPane projectId="p1" sessionId="r1" background={[{ id: 'b6pgvzpj0', description: 'Run the dev server', command: 'pnpm dev', since: new Date().toISOString() }]} />)
   fireEvent.click(screen.getByRole('button', { name: 'Stop Run the dev server' }))
-  expect(stopTask).toHaveBeenCalledWith('p1', { agentId: 'r1', task: 'b6pgvzpj0' })
+  expect(stopTask).toHaveBeenCalledWith('p1', { sessionId: 'r1', task: 'b6pgvzpj0' })
   expect(await screen.findByRole('button', { name: 'Stopping Run the dev server' })).toBeTruthy()
 })

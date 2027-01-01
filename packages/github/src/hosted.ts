@@ -14,7 +14,7 @@ import { isTeammate, loginsFor, readTeammateOwners, teammateFolder, writeTeammat
 // accounts lists its own, as itself, private ones too; the person's own (human) GitHub account
 // lists its public ones, read with no login (#2500: OpenAgent's access is the agent's access, and it
 // has no token of the person's); and each user or organization the person named (Settings ›
-// GitHub) is listed as the account runs use (`github repos`). The lists are read in the background
+// GitHub) is listed as the account sessions use (`github repos`). The lists are read in the background
 // and kept, so the picker never waits on GitHub but the first time.
 
 /** A repository on GitHub, not looked for on this computer. */
@@ -43,7 +43,7 @@ export interface HostedRead {
   /** A host did not answer the last time it was asked: its repositories are missing from the lists. */
   unreached?: true
   /**
-   * On a machine shared by a team, the person has no account of OpenAgent's to list repositories
+   * On a computer shared by a team, the person has no account of OpenAgent's to list repositories
    * as: signing in reads only who they are, so of their own account only the public repositories
    * are listed, and their agent's once they add its account in Accounts (or the owner shares one).
    */
@@ -55,7 +55,7 @@ export const hostedWiring = {
   run: (_host: string, args: string[]) => cliAnswer(args),
   hosts: () => hostAccounts(),
   owners: () => readRepoOwners(),
-  /** On a machine shared by a team, the owners each teammate named: listed beside the machine's, each shown to whoever named it. */
+  /** On a computer shared by a team, the owners each teammate named: listed beside the computer's, each shown to whoever named it. */
   teammatesOwners: () => everyTeammatesOwners(),
   /** The people whose own GitHub accounts' public repositories are listed, by login. */
   people: () => peopleListed(),
@@ -65,7 +65,7 @@ export const hostedWiring = {
 }
 
 /**
- * Whose own GitHub accounts' public repositories are listed: on a machine shared by a team, each
+ * Whose own GitHub accounts' public repositories are listed: on a computer shared by a team, each
  * person who signed in there, by the login their sign-in told (each is shown their own); else this
  * computer's person, by their own `gh`'s login. Reading that login is the one thing OpenAgent asks
  * of the person's own `gh`, and only outside Team mode: OpenAgent runs on their computer then, and
@@ -85,7 +85,7 @@ async function ownGhLogin(): Promise<string | undefined> {
   return isGithubLogin(login) ? login : undefined
 }
 
-/** The owners every teammate named, by their folders beside the machine's. */
+/** The owners every teammate named, by their folders beside the computer's. */
 async function everyTeammatesOwners(): Promise<string[]> {
   const root = dirname(teammateFolder('x'))
   const logins = await readdir(root).catch((): string[] => [])
@@ -94,13 +94,13 @@ async function everyTeammatesOwners(): Promise<string[]> {
 
 /** Every repository the hosts list now: each account's own, the people's own public ones, then each named owner's, each row saying where it was listed from. */
 async function listHosted(): Promise<Listed> {
-  const [hosts, machineOwners, teammatesOwners, people] = await Promise.all([
+  const [hosts, computerOwners, teammatesOwners, people] = await Promise.all([
     hostedWiring.hosts(),
     hostedWiring.owners().catch((): string[] => []),
     hostedWiring.teammatesOwners().catch((): string[] => []),
     hostedWiring.people().catch((): string[] => []),
   ])
-  const owners = [...new Set([...machineOwners, ...teammatesOwners])]
+  const owners = [...new Set([...computerOwners, ...teammatesOwners])]
   const accounts = hosts.flatMap(row => row.logins)
   const asked = (host: string, args: string[]) => async () => {
     const said = await hostedWiring.run(host, args)
@@ -140,9 +140,9 @@ async function listHosted(): Promise<Listed> {
 
 /**
  * The rows `caller` is shown, one address once, in the order listed. With no caller, all of
- * them. On a machine shared by a team: what their own accounts and the shared ones list, the
+ * them. On a computer shared by a team: what their own accounts and the shared ones list, the
  * public repositories of their own GitHub account, and the owners they named; a teammate's owners
- * are asked as the machine's account, so of those a teammate is shown only the public repositories.
+ * are asked as the computer's account, so of those a teammate is shown only the public repositories.
  */
 async function shownTo(rows: readonly HostedRepo[], caller: TeamCaller | undefined): Promise<Pick<HostedRead, 'repos' | 'noAccount'>> {
   let shown: readonly HostedRepo[] = rows
@@ -202,7 +202,7 @@ export function forgetHosted(): void {
   running = undefined
 }
 
-/** The owners `caller` named: the machine's person's, kept in their own folder; a teammate's, in theirs. */
+/** The owners `caller` named: the computer's person's, kept in their own folder; a teammate's, in theirs. */
 function ownersOf(caller: TeamCaller | undefined): Promise<string[]> {
   return isTeammate(caller) ? readTeammateOwners(caller.login) : hostedWiring.owners()
 }

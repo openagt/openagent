@@ -1,16 +1,16 @@
 import '../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { ANONYMOUS_DIR, agentLines, formatDiary, formatRunCard, isRunId, newestFirst, parseDiary, parseRunCard, personDir, publicCard, runIdFrom, runIdOfFile, startOfId } from './record.js'
+import { ANONYMOUS_DIR, agentLines, formatDiary, formatSessionCard, isSessionId, newestFirst, parseDiary, parseSessionCard, personDir, publicCard, sessionIdFrom, sessionIdOfFile, startOfId } from './record.js'
 
-test('a run id is letters, digits, dashes and underscores; a card file is named after one', () => {
-  assert.equal(isRunId('2026-09-08T18-14-30-111Z'), true)
-  assert.equal(isRunId('hand_picked'), true)
-  for (const bad of ['', '../escape', 'a/b', '.', '..', 'with space', 'dot.json']) assert.equal(isRunId(bad), false, bad)
-  assert.equal(runIdOfFile('2026-09-08T18-14-30-111Z.json'), '2026-09-08T18-14-30-111Z')
-  assert.equal(runIdOfFile('2026-09-08T18-14-30-111Z.jsonl'), undefined, 'a diary is not a card')
-  assert.equal(runIdOfFile('.hidden.json'), undefined)
-  assert.equal(runIdOfFile('notes.md'), undefined)
+test('a session id is letters, digits, dashes and underscores; a card file is named after one', () => {
+  assert.equal(isSessionId('2026-09-08T18-14-30-111Z'), true)
+  assert.equal(isSessionId('hand_picked'), true)
+  for (const bad of ['', '../escape', 'a/b', '.', '..', 'with space', 'dot.json']) assert.equal(isSessionId(bad), false, bad)
+  assert.equal(sessionIdOfFile('2026-09-08T18-14-30-111Z.json'), '2026-09-08T18-14-30-111Z')
+  assert.equal(sessionIdOfFile('2026-09-08T18-14-30-111Z.jsonl'), undefined, 'a diary is not a card')
+  assert.equal(sessionIdOfFile('.hidden.json'), undefined)
+  assert.equal(sessionIdOfFile('notes.md'), undefined)
 })
 
 test('a person is filed under their git email, made safe; no identity is still filed', () => {
@@ -45,7 +45,7 @@ test('a card reads back with the package\'s fields and the writer\'s under calle
     stray: 'ignored',
     model_extra: 1,
   })
-  const card = parseRunCard(json)!
+  const card = parseSessionCard(json)!
   assert.deepEqual(card, {
     id: 'r1',
     startedAt: '2026-09-08T18:14:30.651Z',
@@ -66,44 +66,44 @@ test('a card reads back with the package\'s fields and the writer\'s under calle
   assert.ok(!('caller' in publicCard(card)), 'the command prints everything but the writer\'s own key')
   assert.equal((publicCard(card) as Record<string, unknown>)['ticket'], 'tickets/2026-09-01_fix.md')
   // A field of the wrong shape is dropped, not kept: the card is the package's contract.
-  const odd = parseRunCard(JSON.stringify({ id: 'r2', startedAt: 'now', status: 'failed', pr: { number: '7' }, cost: '1', caller: [] }))!
+  const odd = parseSessionCard(JSON.stringify({ id: 'r2', startedAt: 'now', status: 'failed', pr: { number: '7' }, cost: '1', caller: [] }))!
   assert.deepEqual(odd, { id: 'r2', startedAt: 'now', status: 'failed' })
 })
 
 test('a card a writer put its own fields on keeps them through the reads and writes of a continuation', () => {
-  // A run that ends, is continued, and ends again is read and written three times over, each time
-  // by whatever version is running — the run's own process, a resume, a tool landing a subagent's
+  // A session that ends, is continued, and ends again is read and written three times over, each time
+  // by whatever version is running — the session's own process, a resume, a tool landing a subagent's
   // work. `ticket` stands for any field this version does not know: it must come out as it went in.
   const started = '{"id":"r1","startedAt":"t","status":"done","intent":"split it","ticket":"tickets/2026-09-01_fix.md","caller":{"pid":1}}'
 
-  const read = parseRunCard(started)!
+  const read = parseSessionCard(started)!
   assert.equal((read as unknown as Record<string, unknown>)['ticket'], 'tickets/2026-09-01_fix.md', 'a read keeps what it does not know')
 
-  const continued = parseRunCard(formatRunCard({ ...read, status: 'running' }))!
-  const ended = parseRunCard(formatRunCard({ ...continued, status: 'done', endedAt: 'u' }))!
+  const continued = parseSessionCard(formatSessionCard({ ...read, status: 'running' }))!
+  const ended = parseSessionCard(formatSessionCard({ ...continued, status: 'done', endedAt: 'u' }))!
   assert.equal((ended as unknown as Record<string, unknown>)['ticket'], 'tickets/2026-09-01_fix.md', 'and so does every write after it')
   assert.equal(ended.intent, 'split it')
   assert.equal(ended.status, 'done')
 })
 
 test('what is not a card reads as none', () => {
-  assert.equal(parseRunCard('not json'), undefined)
-  assert.equal(parseRunCard('[]'), undefined)
-  assert.equal(parseRunCard(JSON.stringify({ id: 'r1', startedAt: 'now' })), undefined, 'no status')
-  assert.equal(parseRunCard(JSON.stringify({ id: 'r1', startedAt: 'now', status: 'sleeping' })), undefined, 'not a status')
-  assert.equal(parseRunCard(JSON.stringify({ id: '../x', startedAt: 'now', status: 'done' })), undefined, 'not an id')
+  assert.equal(parseSessionCard('not json'), undefined)
+  assert.equal(parseSessionCard('[]'), undefined)
+  assert.equal(parseSessionCard(JSON.stringify({ id: 'r1', startedAt: 'now' })), undefined, 'no status')
+  assert.equal(parseSessionCard(JSON.stringify({ id: 'r1', startedAt: 'now', status: 'sleeping' })), undefined, 'not a status')
+  assert.equal(parseSessionCard(JSON.stringify({ id: '../x', startedAt: 'now', status: 'done' })), undefined, 'not an id')
 })
 
 test('a card is written with the package\'s fields first, the writer\'s next, caller last, and reads back the same', () => {
   const card = { id: 'r1', startedAt: 't', status: 'running' as const, caller: { pid: 1 }, intent: 'x' }
-  const text = formatRunCard(card)
+  const text = formatSessionCard(card)
   assert.ok(text.endsWith('\n'))
   assert.deepEqual(Object.keys(JSON.parse(text)), ['id', 'startedAt', 'status', 'intent', 'caller'], 'absent fields are not written')
-  assert.deepEqual(parseRunCard(text), card)
+  assert.deepEqual(parseSessionCard(text), card)
 
   const theirs = { ...card, ticket: 'tickets/2026-09-01_fix.md' }
-  assert.deepEqual(Object.keys(JSON.parse(formatRunCard(theirs))), ['id', 'startedAt', 'status', 'intent', 'ticket', 'caller'])
-  assert.deepEqual(parseRunCard(formatRunCard(theirs)), theirs)
+  assert.deepEqual(Object.keys(JSON.parse(formatSessionCard(theirs))), ['id', 'startedAt', 'status', 'intent', 'ticket', 'caller'])
+  assert.deepEqual(parseSessionCard(formatSessionCard(theirs)), theirs)
 })
 
 test('a diary is JSON lines; the agent\'s are four kinds, everything else is the writer\'s', () => {
@@ -114,7 +114,7 @@ test('a diary is JSON lines; the agent\'s are four kinds, everything else is the
       '{"kind":"action","label":"Bash"}',
       '"a bare string"',
       '{"no":"kind"}',
-      '{"kind":"result","text":"Done.","sessionId":"s1"}',
+      '{"kind":"result","text":"Done.","codingAgentSessionId":"s1"}',
       '{"kind":"cost","usd":0.5,"inputTokens":28}',
       '{"kind":"cost"}',
       '{"kind":"ended","status":"failed","detail":"API 500"}',
@@ -124,7 +124,7 @@ test('a diary is JSON lines; the agent\'s are four kinds, everything else is the
   assert.equal(lines.length, 7, 'a line without a kind, and a non-object, are not lines')
   assert.deepEqual(agentLines(lines), [
     { kind: 'said', text: 'Reading the ticket.' },
-    { kind: 'result', text: 'Done.', sessionId: 's1' },
+    { kind: 'result', text: 'Done.', codingAgentSessionId: 's1' },
     { kind: 'cost', usd: 0.5, inputTokens: 28 },
     { kind: 'cost' },
     { kind: 'ended', status: 'failed', detail: 'API 500' },
@@ -146,8 +146,8 @@ test('newest first is the id order reversed', () => {
   ])
 })
 
-test('a run id says when its run started, and an id of another shape says no time (#1251)', () => {
+test('a session id says when its session started, and an id of another shape says no time (#1251)', () => {
   const startedAt = '2026-07-26T21:17:39.507Z'
-  assert.equal(startOfId(runIdFrom(startedAt)), Date.parse(startedAt))
-  for (const other of ['not-a-run-id', '', '2026', '2026-07-26']) assert.equal(startOfId(other), NaN, other)
+  assert.equal(startOfId(sessionIdFrom(startedAt)), Date.parse(startedAt))
+  for (const other of ['not-a-session-id', '', '2026', '2026-07-26']) assert.equal(startOfId(other), NaN, other)
 })

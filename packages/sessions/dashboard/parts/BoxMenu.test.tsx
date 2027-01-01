@@ -105,8 +105,8 @@ describe('the one button under the box', () => {
     await waitFor(() => expect(button().getAttribute('aria-label')).toBe('Session setup: shop · Opus 5.5 Low · Dani, 14% left'))
     const entry = [...button().querySelectorAll('[data-said-entry]')].at(-1)!
     expect(entry.querySelector('.lucide-user-round')).toBeNull()
-    const ring = entry.querySelector('[data-quota-left]')!
-    expect(ring.getAttribute('data-quota-left')).toBe('14')
+    const ring = entry.querySelector('[data-usage-left]')!
+    expect(ring.getAttribute('data-usage-left')).toBe('14')
     const fill = ring.querySelectorAll('circle')[1]!
     expect(fill.getAttribute('class')).toContain('stroke-warning')
     expect(Number(fill.getAttribute('stroke-dasharray')!.split(' ')[0])).toBeCloseTo(2 * Math.PI * 5 * 0.14)
@@ -120,11 +120,11 @@ describe('the one button under the box', () => {
   })
 
   test('in a session with no project, the project it has a copy of, by its logo and its name; with none, no project at all', async () => {
-    renderMenu({ box: { in: 'session', agentId: 'a1', projectId: SESSIONS_ID, under: ['blog-2'], pickProject: undefined } })
+    renderMenu({ box: { in: 'session', sessionId: 'a1', projectId: SESSIONS_ID, under: ['blog-2'], pickProject: undefined } })
     await waitFor(() => expect(button().textContent).toBe('My blogOpus 5.5 LowAda'))
     expect(button().querySelector('img')!.getAttribute('src')).toBe(LOGO.logo)
     cleanup()
-    renderMenu({ box: { in: 'session', agentId: 'a1', projectId: SESSIONS_ID, pickProject: undefined } })
+    renderMenu({ box: { in: 'session', sessionId: 'a1', projectId: SESSIONS_ID, pickProject: undefined } })
     await waitFor(() => expect(button().textContent).toBe('Opus 5.5 LowAda'))
     expect(button().querySelector('[data-project-mark]')).toBeNull()
   })
@@ -218,7 +218,7 @@ describe('the one button under the box', () => {
   })
 
   test('in a session: no project list, the menu the right column alone, and over the box', async () => {
-    renderMenu({ box: { in: 'session', agentId: 'a1', pickProject: undefined } })
+    renderMenu({ box: { in: 'session', sessionId: 'a1', pickProject: undefined } })
     await openMenu(button())
     expect(screen.queryByRole('button', { name: 'pick shop' })).toBeNull()
     expect(popup().className).toContain('w-[28rem]')

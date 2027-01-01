@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest'
 
-const start = vi.hoisted(() => vi.fn(async (..._args: unknown[]) => ({ ok: true as const, agentId: 'r1' })))
+const start = vi.hoisted(() => vi.fn(async (..._args: unknown[]) => ({ ok: true as const, sessionId: 'r1' })))
 vi.mock('./parts/server.js', async importOriginal => ({ ...(await importOriginal<object>()), projectSessions: { start } }))
 
 const { default: definition } = await import('./index.js')

@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { FakeDriver } from './fake.js'
 import { appendInbox, finishTurn, steeredMessage, takeInbox } from './inbox.js'
-import type { Question, DriverEvent, DriverSession } from './agent.js'
+import type { Question, DriverEvent, CodingAgentSession } from './agent.js'
 
 // The transport and the log, through the fake driver: what reaches a running agent, what the
 // driver reports when a turn ends on a question, and the two files the session keeps.
@@ -28,7 +28,7 @@ test('the inbox: lines appended are taken once, in order, and a torn line is ski
     assert.deepEqual(await takeInbox(path), [], 'no inbox is no lines')
     await appendInbox(path, { kind: 'message', text: 'first' })
     await appendInbox(path, { kind: 'answer', question: 'Ship it?', answer: 'Approve' })
-    // A message may say how far the run takes its work from here on, for the tool that runs it.
+    // A message may say how far the session takes its work from here on, for the tool that runs it.
     await appendInbox(path, { kind: 'message', text: 'ship it', publish: 'pr' })
     // A task's ■ names the task it stops.
     await appendInbox(path, { kind: 'stop-task', task: 'b6pgvzpj0' })
@@ -74,7 +74,7 @@ test('what waits when a turn ends goes in the order it came, one prompt at a tim
   try {
     const inbox = join(dir, 'inbox.jsonl')
     const line = (value: unknown) => appendFileSync(inbox, JSON.stringify(value) + '\n')
-    // While B runs, the person queues E and takes C back to edit it: the run's reading of the inbox puts the line
+    // While B runs, the person queues E and takes C back to edit it: the session's reading of the inbox puts the line
     // that takes it back where the drain reads it, as the CLI session does.
     const driver = new FakeDriver({
       respond: text => {
@@ -105,7 +105,7 @@ test('what waits behind a message whose turn fails waits on, before what comes s
         await appendInbox(inbox, { kind: 'message', text: 'four' })
         throw new Error('API Error: 529')
       },
-    } as unknown as DriverSession
+    } as unknown as CodingAgentSession
     await assert.rejects(finishTurn(session, { text: 'done' }, { inbox }, () => {}), /529/)
     assert.deepEqual((await takeInbox(inbox)).map(line => line.kind === 'message' && line.text), ['two', 'three', 'four'])
   } finally {
@@ -275,7 +275,7 @@ test('the log: a card and a diary in the record shape, current as the turn strea
   const dir = await scratch()
   try {
     const driver = new FakeDriver({ turns: [{ text: 'Working.', actions: ['Bash'], usage: { costUsd: 0.5, inputTokens: 10, outputTokens: 5, cacheReadTokens: 0, cacheCreationTokens: 0 } }, { text: QUESTION }] })
-    const session = await driver.start({ cwd: dir, log: { dir: join(dir, 'log'), card: { id: 'run-1', intent: '/work-queue', driver: 'fake', caller: { pid: 42 } } } })
+    const session = await driver.start({ cwd: dir, log: { dir: join(dir, 'log'), card: { id: 'session-1', intent: '/work-queue', driver: 'fake', caller: { pid: 42 } } } })
     assert.ok(session.log)
     await session.prompt('/work-queue')
     await session.log.patch({ branch: 'agent-fix-it', caller: { host: 'box' } })
@@ -283,20 +283,20 @@ test('the log: a card and a diary in the record shape, current as the turn strea
     await session.log.end('done')
     await session.log.settled()
 
-    const card = JSON.parse(await readFile(join(dir, 'log', 'run-1.json'), 'utf8'))
+    const card = JSON.parse(await readFile(join(dir, 'log', 'session-1.json'), 'utf8'))
     assert.equal(card.status, 'done')
     assert.equal(card.intent, '/work-queue')
     assert.equal(card.branch, 'agent-fix-it')
     assert.equal(card.cost, 0.5)
-    assert.deepEqual(card.caller, { pid: 42, sessionId: 'fake-session', host: 'box' })
+    assert.deepEqual(card.caller, { pid: 42, codingAgentSessionId: 'fake-session', host: 'box' })
     assert.ok(card.startedAt && card.endedAt)
 
-    const lines = (await readFile(join(dir, 'log', 'run-1.jsonl'), 'utf8')).trim().split('\n').map(l => JSON.parse(l))
+    const lines = (await readFile(join(dir, 'log', 'session-1.jsonl'), 'utf8')).trim().split('\n').map(l => JSON.parse(l))
     // Every line says when it was written; the rest of each line is the event.
     for (const line of lines) assert.equal(new Date(line.at).toISOString(), line.at, `a time on ${line.kind}`)
     assert.equal(lines.at(-1).at, card.endedAt, 'the ended line and the card agree on the end')
     const diary = lines.map(({ at: _at, ...line }) => line)
-    assert.deepEqual(diary.map(l => l.kind), ['start', 'session', 'action', 'said', 'result', 'cost', 'start', 'session', 'said', 'result', 'question', 'ended'])
+    assert.deepEqual(diary.map(l => l.kind), ['start', 'coding-agent-session', 'action', 'said', 'result', 'cost', 'start', 'coding-agent-session', 'said', 'result', 'question', 'ended'])
     assert.deepEqual(diary[3], { kind: 'said', text: 'Working.' })
     assert.deepEqual(diary[5], { kind: 'cost', usd: 0.5 })
     assert.equal(diary[10].title, 'Ship it?')

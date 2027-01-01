@@ -13,7 +13,7 @@ import { addTextArgs, doneArgs } from './module.js'
 const git = nodeGitRunner()
 const RETRIED_RM = { recursive: true, force: true, maxRetries: 10 } as const
 
-/** A project whose data holds `queue` when given, plus N worktrees of it acting as agents. */
+/** A project whose data holds `queue` when given, plus N copies of it acting as agents. */
 async function rig(agentCount: number, queue?: string) {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'queue-cli-')))
   await git(['init', '-q', '-b', 'main'], root)
@@ -62,14 +62,14 @@ test('an entry of several lines is kept whole, on one: a line of its own would b
   try {
     assert.deepEqual((await run(agents[0]!, ['add', task])).json, { ok: true, entry: 'Fix the login: - the cookie - the redirect' })
     assert.equal(await file(), '- Fix the login: - the cookie - the redirect\n')
-    assert.equal((await run(agents[0]!, ['done', task])).code, 0, 'the same words take it off')
+    assert.equal((await run(agents[0]!, ['done', task])).code, 0, 'the same words remove it')
     assert.deepEqual((await run(agents[0]!, [])).json, [])
   } finally {
     await cleanup()
   }
 })
 
-test('the bare command reads the queue from any checkout; add places an entry by priority; done deletes the line', async () => {
+test('the bare command reads the queue from any copy; add places an entry by priority; done deletes the line', async () => {
   const { root, agents, file, cleanup } = await rig(2, '## Priority 5\n\n- [Do B](tickets/2026-08-29_b.md)\n')
   const [a, b] = agents
   try {
@@ -82,7 +82,7 @@ test('the bare command reads the queue from any checkout; add places an entry by
     const plain = await run(a!, ['add', 'Last, unranked'])
     assert.deepEqual(plain.json, { ok: true, entry: 'Last, unranked' })
     assert.equal(await file(), '## Priority 8\n\n- [Do A](tickets/2026-08-30_a.md)\n\n## Priority 5\n\n- [Do B](tickets/2026-08-29_b.md)\n\n## Priority 3\n\n- Tidy the loader\n- Last, unranked\n')
-    assert.equal((await git(['status', '--porcelain'], a!)).trim(), '', 'nothing lands in the agent\'s checkout')
+    assert.equal((await git(['status', '--porcelain'], a!)).trim(), '', 'nothing lands in the agent\'s copy')
     assert.deepEqual((await git(['for-each-ref', '--format=%(refname:short)'], root)).trim().split('\n'), ['agent-a0', 'agent-a1', 'main'], 'nor on a branch')
     // Another agent reads every write.
     assert.deepEqual((await run(b!, [])).json, ['[Do A](tickets/2026-08-30_a.md)', '[Do B](tickets/2026-08-29_b.md)', 'Tidy the loader', 'Last, unranked'])

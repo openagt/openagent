@@ -7,13 +7,13 @@ afterEach(cleanup)
 describe('Empty', () => {
   test('says what is missing and what fills it in one paragraph, its press under them', () => {
     render(
-      <Empty title="No runs yet." action={<button type="button">New agent session</button>}>
-        A run shows here from the moment an agent starts.
+      <Empty title="No sessions yet." action={<button type="button">New agent session</button>}>
+        A session shows here from the moment an agent starts.
       </Empty>,
     )
-    const words = screen.getByText(/^No runs yet\./)
+    const words = screen.getByText(/^No sessions yet\./)
     expect(words.tagName).toBe('P')
-    expect(words.textContent).toBe('No runs yet. A run shows here from the moment an agent starts.')
+    expect(words.textContent).toBe('No sessions yet. A session shows here from the moment an agent starts.')
     // The page's own words on the column's edge: not centred, not set apart as a heading.
     expect(words.closest('.text-center')).toBeNull()
     expect(words.className).toBe('text-sm text-muted-foreground')

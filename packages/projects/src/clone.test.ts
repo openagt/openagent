@@ -24,7 +24,7 @@ test('an address is read as a person types it, and goes to the projects folder u
   // The kind of address is written as git spells it, whatever the person's capitals.
   assert.deepEqual(cloneTarget('SSH://git@github.com/ada/shop.git', HOME), { url: 'ssh://git@github.com/ada/shop.git', ...shop })
   assert.deepEqual(cloneTarget('HTTPS://github.com/ada/shop', HOME), { url: 'https://github.com/ada/shop', ...shop })
-  // The folder keeps the name's letters as typed; the address is the one every machine knows the project by.
+  // The folder keeps the name's letters as typed; the address is the one every computer knows the project by.
   assert.deepEqual(cloneTarget('gitlab.example.com/Team/Sub/My.App', HOME), { url: 'https://gitlab.example.com/Team/Sub/My.App', address: 'gitlab.example.com/team/sub/my.app', paths: ['My.App', 'Sub-My.App', 'Team-Sub-My.App', 'gitlab.example.com-Team-Sub-My.App'].map(folder => `/home/ada/projects/${folder}`) })
 })
 

@@ -65,7 +65,7 @@ export function ClockedPersonMark({ said, ...person }: Omit<Parameters<typeof Pe
   )
 }
 
-/** The scheduler's mark where a person's would be, for a run it started on its own, nobody asking: its clock, in the round a person's picture fills. Decoration: whatever is around it says what it is. */
+/** The scheduler's mark where a person's would be, for a session it started on its own, nobody asking: its clock, in the round a person's picture fills. Decoration: whatever is around it says what it is. */
 export function SchedulerMark({ className }: { className?: string | undefined }) {
   return (
     <span aria-hidden className={cn('relative flex size-7 shrink-0 items-center justify-center rounded-full bg-muted-foreground/15 text-muted-foreground', className)}>

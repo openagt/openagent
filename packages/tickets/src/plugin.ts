@@ -13,7 +13,7 @@ const COMMANDS = ['plan', 'plan-tickets', 'triage', 'update-tickets', 'suggest-t
 /**
  * tickets, a plugin kept per project (#2394): the project's tickets, and the agent queue they are
  * worked from (#3149). Where its Enabled row is on, the project shows its Tickets and Queue pages,
- * and its runs get the skill of each, the command each skill teaches, and the commands about them.
+ * and its sessions get the skill of each, the command each skill teaches, and the commands about them.
  * Its switch leaves its automations off (#3284): wanting tickets is not wanting agents
  * at work on them unasked. While none of its projects has a ticket, it says so as a first step of this
  * computer's (`attention.ts`); an empty queue is no setup to ask for (#2715): agents empty it as
@@ -26,11 +26,11 @@ export default defineModule<GithubPlugin & SkillsPlugin & UiPlugin>({
   plugin: { scope: 'project', label: 'Tickets', about: 'Tickets with their plans, and the queue of what agents work on next. Adds the Tickets and Queue pages.' },
   ui: { attention: ticketsAttention() },
   github: {
-    issueAssignedAgents: ({ project }) => projectIssueClaims(project.dir, nodeGitRunner()),
+    issueAssignedSessions: ({ project }) => projectIssueClaims(project.dir, nodeGitRunner()),
     pullRequestMerged: ({ project, pullRequest, openedBy }) => closeMergedTickets(project.dir, pullRequest, nodeGitRunner(), openedBy),
   },
   skills: {
-    runSkills: () => [
+    sessionSkills: () => [
       { name: 'tickets', dir: new URL('../', import.meta.url), command: 'tickets' },
       { name: 'queue', dir: new URL('../skills/queue/', import.meta.url), command: 'queue' },
       ...COMMANDS.map(name => ({ name, dir: new URL(`../commands/${name}/`, import.meta.url) })),

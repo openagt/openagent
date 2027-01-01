@@ -3,7 +3,7 @@ import { ticketsChanged } from './list.js'
 
 /**
  * Lift a ticket's claim, whoever holds it (`tickets release <file> --force`): a person's answer to
- * a claim no agent works on any more. Nothing times a claim out, so a stopped run's stands until
+ * a claim no agent works on any more. Nothing times a claim out, so a stopped session's stands until
  * someone lifts it. An act, so the dashboard reads the lifted claim back at once, and no list asked
  * before it is the next read's answer.
  */

@@ -2,8 +2,8 @@ import { randomUUID } from 'node:crypto'
 import { mkdir, open, readFile, stat, unlink } from 'node:fs/promises'
 import { dirname } from 'node:path'
 
-// A lock every process on this computer takes before it changes what others change too: a daemon, a
-// scheduler, each run and a command are separate processes. A file created exclusively, holding the
+// A lock every process on this computer takes before it changes what others change too: OpenAgent, a
+// scheduler, each session and a command are separate processes. A file created exclusively, holding the
 // holder's pid; a holder that died is taken over, a live one is waited for. Within one process the
 // tasks that ask for the same lock take it in the order they asked.
 
@@ -18,7 +18,7 @@ export interface LockFileDeps {
   isAlive?: (pid: number) => boolean
 }
 
-/** Whether a process with this pid is running on this machine. */
+/** Whether a process with this pid is running on this computer. */
 function isPidAlive(pid: number): boolean {
   try {
     process.kill(pid, 0)

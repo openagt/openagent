@@ -31,7 +31,7 @@ const render = () => {
   return renderWithHost(<TicketsPage projects={groups.map(g => ({ id: g.projectId, name: g.projectName, remote: 'github.com/me/project' }))} />, host)
 }
 /** The starts the host was asked for: `[projectId, prompt]` each. */
-const started = () => host.startRun.mock.calls.map(([projectId, prompt]) => [projectId, prompt])
+const started = () => host.startSession.mock.calls.map(([projectId, prompt]) => [projectId, prompt])
 
 const ticket = (over: Record<string, unknown> = {}) => ({
   file: 't.md',
@@ -93,13 +93,13 @@ describe('TicketsPage (#1144)', () => {
     expect(presses.slice(-3)).toEqual(['Update tickets', 'Other ways to update the tickets', 'New ticket'])
   })
 
-  test("Update tickets' menu sets the run up before it starts: Configure first opens the launcher with the update", async () => {
+  test("Update tickets' menu sets the session up before it starts: Configure first opens the launcher with the update", async () => {
     onAllTickets.mockResolvedValue([{ projectId: 'p1', projectName: 'Alpha', tickets: [ticket({ title: 'Do the thing' })] }])
     render()
     await screen.findByText('Do the thing')
     await configureFirst('Other ways to update the tickets')
-    await waitFor(() => expect(host.configureRun).toHaveBeenCalledWith('p1', '/update-tickets'))
-    expect(host.startRun).not.toHaveBeenCalled()
+    await waitFor(() => expect(host.configureSession).toHaveBeenCalledWith('p1', '/update-tickets'))
+    expect(host.startSession).not.toHaveBeenCalled()
   })
 
   test("reads every project's tickets and lists each under its own project heading", async () => {
@@ -198,13 +198,13 @@ describe('TicketsPage (#1144)', () => {
     expect(within(screen.getByRole('region', { name: 'Beta' })).getByRole('alert').textContent).toMatch(/Could not read the tickets: no answer for p2/)
   })
 
-  test("a claim naming one of the project's runs reads as its session name and opens the run (#1748)", async () => {
-    const run = { id: '2026-08-30T10-00-00-000Z', name: 'login-page', status: 'running' as const, startedAt: '2026-08-30T10:00:00.000Z' }
-    host = fakeHost({ p1: { list: [ticket({ locked: true, lockedBy: run.id })], meta: {} } }, { p1: [run] })
+  test("a claim naming one of the project's sessions reads as its session name and opens the session (#1748)", async () => {
+    const session = { id: '2026-08-30T10-00-00-000Z', name: 'login-page', status: 'running' as const, startedAt: '2026-08-30T10:00:00.000Z' }
+    host = fakeHost({ p1: { list: [ticket({ locked: true, lockedBy: session.id })], meta: {} } }, { p1: [session] })
     renderWithHost(<TicketsPage projects={[{ id: 'p1', name: 'Alpha', remote: 'github.com/me/project' }]} />, host)
-    // Named as its run, and how that run stands.
+    // Named as its session, and how that session stands.
     fireEvent.click(await screen.findByRole('link', { name: 'Claimed by login-page: working' }))
-    expect(host.openAgent).toHaveBeenCalledWith('p1', run.id)
+    expect(host.openSession).toHaveBeenCalledWith('p1', session.id)
   })
 })
 
@@ -316,7 +316,7 @@ describe('TicketsPage filters (#1144)', () => {
     // Its Start starts the work, as a row's does.
     fireEvent.click(within(planned).getByRole('button', { name: 'Start' }))
     await waitFor(() => expect(started()).toEqual([['p1', workOnTicketPrompt('lock.md')]]))
-    expect(host.startRun.mock.calls[0]?.[2]).toEqual({ title: 'Improve the lock' })
+    expect(host.startSession.mock.calls[0]?.[2]).toEqual({ title: 'Improve the lock' })
   })
 
   test('searching narrows the rows and writes q= to the URL', async () => {
@@ -403,8 +403,8 @@ describe('TicketsPage grouping (#1144)', () => {
     render()
     await configureFirst('Other ways to work on Beta ticket')
     // The row's own project, not the first one the page happens to list.
-    await waitFor(() => expect(host.configureRun).toHaveBeenCalledWith('p2', workOnTicketPrompt('b.md')))
-    expect(host.startRun).not.toHaveBeenCalled()
+    await waitFor(() => expect(host.configureSession).toHaveBeenCalledWith('p2', workOnTicketPrompt('b.md')))
+    expect(host.startSession).not.toHaveBeenCalled()
   })
 })
 
@@ -440,7 +440,7 @@ describe("TicketsPage queues the selection", () => {
     // Queued as the ticket's page queues (#1164): title as the entry, the ticket named so the entry links back.
     await waitFor(() => expect(addToQueue).toHaveBeenCalledTimes(1))
     expect(handed('p1')).toEqual([[link('First', 'a.md'), link('Second', 'b.md')]])
-    expect(host.startRun).not.toHaveBeenCalled()
+    expect(host.startSession).not.toHaveBeenCalled()
     const queued = await screen.findByRole('button', { name: 'Queued: 2 tickets' })
     expect(queued.getAttribute('aria-disabled')).toBe('true')
     // Changing the selection is a new set: the press arms again, counting it.
@@ -520,7 +520,7 @@ describe("TicketsPage queues the selection", () => {
     // One plan ask per ticket; neither an implementation entry nor an agent comes of it.
     await waitFor(() => expect(addToQueue).toHaveBeenCalledTimes(1))
     expect(handed('p1')).toEqual([[plan('a.md'), plan('b.md')]])
-    expect(host.startRun).not.toHaveBeenCalled()
+    expect(host.startSession).not.toHaveBeenCalled()
     expect((await screen.findByRole('button', { name: 'Queued: 2 plans' })).getAttribute('aria-disabled')).toBe('true')
   })
 

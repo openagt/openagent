@@ -15,7 +15,7 @@ const AGENT: AcpAgent = {
   label: 'The agent',
   bin: 'agent',
   args: ['acp'],
-  logIn: 'log in.',
+  signIn: 'log in.',
   argument: call => text(call.input['command']),
   exitCode: call => (typeof call.output['exit'] === 'number' ? call.output['exit'] : undefined),
   leftRunning: call => (typeof call.output['pid'] === 'number' ? { id: 'shell-1', pid: call.output['pid'], command: 'sleep 9' } : undefined),
@@ -87,7 +87,7 @@ test("a turn's messages, thoughts and tool calls are said in their order, and it
   ])
   assert.equal(turn.isOver(), true, 'stdin is closed, which ends the agent')
   assert.equal(turn.parser.failure(), undefined)
-  assert.deepEqual(turn.parser.result(), { text: 'There is a.ts.', sessionId: 's1' })
+  assert.deepEqual(turn.parser.result(), { text: 'There is a.ts.', codingAgentSessionId: 's1' })
 })
 
 test('a call that failed says so with what it printed, and an edit says the lines of each file it changed', () => {
@@ -123,12 +123,12 @@ test('a turn counts its tokens, how full the conversation is, and what it cost w
 
 test("a refusal fails the turn with the agent's reason; one for want of a login says what to do", () => {
   const turn = turnOf().opened()
-  turn.refuse('session/prompt', -32003, 'You are out of quota')
-  assert.deepEqual([turn.parser.failure(), turn.isOver()], ['You are out of quota', true])
+  turn.refuse('session/prompt', -32003, 'You are out of credits')
+  assert.deepEqual([turn.parser.failure(), turn.isOver()], ['You are out of credits', true])
 
-  const loggedOut = turnOf().opened()
-  loggedOut.refuse('session/prompt', -32000, 'Authentication required')
-  assert.equal(loggedOut.parser.failure(), 'The agent has no login for this model: log in.')
+  const signedOut = turnOf().opened()
+  signedOut.refuse('session/prompt', -32000, 'Authentication required')
+  assert.equal(signedOut.parser.failure(), 'The agent has no login for this model: log in.')
 
   for (const [stopReason, why] of [['refusal', 'The model refused to answer'], ['cancelled', "The agent's turn was cancelled"]] as const) {
     const stopped = turnOf().opened()

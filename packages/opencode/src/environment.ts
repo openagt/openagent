@@ -4,10 +4,10 @@ import { join } from 'node:path'
 import type { PersonalSetup } from '@openagt/agent-driver'
 
 // What OpenCode is told through its environment, the one way in that changes nothing of the
-// person's own: a folder of skills beside the ones it finds, and the parts of their setup a run
+// person's own: a folder of skills beside the ones it finds, and the parts of their setup a session
 // leaves out.
 
-/** The configuration folder a run with `skills` off has in place of the person's own (`~/.config/opencode`): `$XDG_STATE_HOME/agent-driver/opencode-config`, or under `~/.local/state`. */
+/** The configuration folder a session with `skills` off has in place of the person's own (`~/.config/opencode`): `$XDG_STATE_HOME/agent-driver/opencode-config`, or under `~/.local/state`. */
 function emptyConfigDir(env: NodeJS.ProcessEnv): string {
   return join(env['XDG_STATE_HOME'] || join(env['HOME'] || homedir(), '.local', 'state'), 'agent-driver', 'opencode-config')
 }
@@ -28,7 +28,7 @@ export async function opencodeEnvironment(env: NodeJS.ProcessEnv, { cwd, skillsF
   if (personal?.skills === false) {
     const dir = emptyConfigDir(env)
     await mkdir(dir, { recursive: true })
-    await writeFile(join(dir, 'AGENTS.md'), '<!-- No personal instructions: kept by OpenAgent for runs with `skills` off. -->\n')
+    await writeFile(join(dir, 'AGENTS.md'), '<!-- No personal instructions: kept by OpenAgent for sessions with `skills` off. -->\n')
     next['OPENCODE_CONFIG_DIR'] = dir
     next['OPENCODE_DISABLE_CLAUDE_CODE_SKILLS'] = '1'
     skills.unshift(join(cwd, '.claude', 'skills'))

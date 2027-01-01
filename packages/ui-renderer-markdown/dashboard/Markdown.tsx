@@ -984,7 +984,7 @@ interface PictureProps {
 
 /**
  * An image in the text. In what a person typed, the words they typed. One this computer kept (an
- * agent's chart in its checkout) is the image itself; one of OpenAgent's own marks is the mark, from
+ * agent's chart in its copy) is the image itself; one of OpenAgent's own marks is the mark, from
  * the module's own file; one on the web is a chip, as Claude Code on the web shows one, not loaded,
  * which would tell whatever server it names that the page was read, until a click loads it in
  * place. Any other is a chip that opens its file where files open.

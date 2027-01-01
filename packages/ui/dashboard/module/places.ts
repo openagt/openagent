@@ -108,7 +108,7 @@ export interface UiCardEntry {
   needsYou?: true
   /**
    * On the Overview with no project selected, it is given every project, those its plugin is off in
-   * too: a card of what the dashboard knows of each project (its runs), not only of what its
+   * too: a card of what the dashboard knows of each project (its sessions), not only of what its
    * package keeps. With a project selected, it is drawn as any card: not where its plugin is off.
    */
   showProjectsWithPluginOff?: true
@@ -332,7 +332,7 @@ export interface UiOffer {
   label?: string
   /** What its hover says. */
   title?: string
-  /** A few words said beside it: in the bar under a run, "not in the PR yet"; at a menu item's right, "1.2 GB". */
+  /** A few words said beside it: in the bar under a session, "not in the PR yet"; at a menu item's right, "1.2 GB". */
   note?: string
   /** Only the note is said: there is nothing to press now ("Merged into main."). */
   noteOnly?: true
@@ -344,7 +344,7 @@ export interface UiOffer {
   danger?: true
   /** It cannot be pressed now: drawn greyed, its `title` says why ("Can't merge: conflicts with main"). */
   disabled?: true
-  /** Its place among the place's offers, lower first; the action's `order`, else 50, when unsaid. In the bar under a run the first is its press, the others are under its arrow. */
+  /** Its place among the place's offers, lower first; the action's `order`, else 50, when unsaid. In the bar under a session the first is its press, the others are under its arrow. */
   rank?: number
 }
 
@@ -531,11 +531,11 @@ export interface UiQuestion {
   next?: readonly Omit<UiQuestion, 'id' | 'next'>[]
 }
 
-/** What a question's card is given: the question, the run that asks it, and how the chat it is in takes the answer. */
+/** What a question's card is given: the question, the session that asks it, and how the chat it is in takes the answer. */
 export interface UiQuestionProps {
-  /** The project the run is in: where the card's answer is called. */
+  /** The project the session is in: where the card's answer is called. */
   projectId: string
-  agentId: string
+  sessionId: string
   question: UiQuestion
   /** The one question the keys answer: the number keys pick, ⌘ or Ctrl + Enter submits. */
   active?: boolean
@@ -585,7 +585,7 @@ export interface UiMarkdownProps {
 
 /** The kinds of content drawn from props of their own rather than from a text, by kind: what each one's `Render` is given. */
 export interface RenderKinds {
-  /** A question a run stopped on, asked in the chat under what the agent said. */
+  /** A question a session stopped on, asked in the chat under what the agent said. */
   question: UiQuestionProps
   /** A text in markdown, wherever the dashboard shows one: drawn as written where no module draws it. */
   markdown: UiMarkdownProps

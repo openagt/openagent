@@ -1,8 +1,8 @@
-// The reads a page asks at the same moment go to the daemon as one request, `POST /_rpc/_batch`
-// (dashboard/lib/rpc.ts), sent `[[name, args], ...]`; the daemon asks them all at once and answers
+// The reads a page asks at the same moment go to OpenAgent as one request, `POST /_rpc/_batch`
+// (dashboard/lib/rpc.ts), sent `[[name, args], ...]`; OpenAgent asks them all at once and answers
 // each on a line of its own the moment it is ready (dashboard/rpc-serve.ts), so a slow read keeps
-// none of the others waiting. Each line says how long the daemon took over its call, so a page far
-// from the daemon tells the daemon's time from the network's. Shared by both sides, so it holds
+// none of the others waiting. Each line says how long OpenAgent took over its call, so a page far
+// from OpenAgent tells OpenAgent's time from the network's. Shared by both sides, so it holds
 // nothing of Node's.
 
 /** Where the reads asked together go, past the RPC prefix. No RPC is named so: their names start with a letter. */
@@ -18,8 +18,8 @@ export interface BatchAnswer {
   /** The status it would have had as a request of its own. */
   status: number
   /**
-   * How long the daemon took to answer it, in whole milliseconds from the moment the batch's calls
-   * were asked, all at once: what the call cost on the daemon, apart from the network on either side.
+   * How long OpenAgent took to answer it, in whole milliseconds from the moment the batch's calls
+   * were asked, all at once: what the call cost on OpenAgent, apart from the network on either side.
    */
   ms: number
   /** Its body, JSON as such a request's (`{ ret }` or `{ error }`). */

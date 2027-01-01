@@ -16,7 +16,7 @@ import { screenWatchers } from './watchers.js'
  * and the screen, and takes the agent's commands over loopback HTTP. Two tokens, and anything
  * that carries neither is refused: the one the state file holds, which the command reads, runs
  * the agent's commands; the one the screen's address holds lets a person watch (`/stream`) and
- * click and type (`/input`), and nothing else, so whoever reads a run's diary never holds what
+ * click and type (`/input`), and nothing else, so whoever reads a session's diary never holds what
  * runs a command.
  *
  * The screen is a stream of pictures and of what the address bar says (stream.ts), made only
@@ -31,9 +31,9 @@ import { screenWatchers } from './watchers.js'
  * another address.
  *
  * It ends, closing Chrome, on the first of: `browser close`; the diary's file going away (the
- * run's checkout reclaimed); nothing using it for `idleMs`; Chrome exiting. The run it belongs to
- * ending does not end it: a browser is a page a person looks at and clicks in, and the run
- * finishing is when they want it most, so it stays {@link AFTER_RUN_MS} longer, and longer than
+ * session's copy reclaimed); nothing using it for `idleMs`; Chrome exiting. The session it belongs to
+ * ending does not end it: a browser is a page a person looks at and clicks in, and the session
+ * finishing is when they want it most, so it stays {@link AFTER_SESSION_MS} longer, and longer than
  * that while someone still watches. Using it is a command, a person's click, and a person
  * watching: a browser on someone's screen is not unused.
  */
@@ -48,7 +48,7 @@ export interface HostState {
 export interface HostOptions {
   chromePath: string
   stateFile: string
-  /** The run's diary, from `AGENT_DIARY`; absent outside a run, and then no screen line is written. */
+  /** The session's diary, from `AGENT_DIARY`; absent outside a session, and then no screen line is written. */
   diary?: string
   idleMs: number
 }
@@ -64,7 +64,7 @@ export type HostAnswer = { ok: true; output: string; png?: string } | { ok: fals
 /**
  * The screen line a diary gets: where the live view is, and what it showed then. Written with
  * `at`, its time, as every diary line is. `ended` says the browser has closed; `until` says it
- * outlives its run, up to that time, so whoever reads the diary keeps showing the live view that
+ * outlives its session, up to that time, so whoever reads the diary keeps showing the live view that
  * long. A reader shows no row for either.
  */
 export interface ScreenLine {
@@ -108,8 +108,8 @@ const FRAME_GAP_MS = 80
 const PULSE_EVERY_S = 20
 /** How often the page is asked what its cursor is where the person's pointer is. */
 const CURSOR_EVERY_MS = 100
-/** How long the browser stays after its run ended, unused, for the person to look at the page and click in it. */
-export const AFTER_RUN_MS = 10 * 60 * 1000
+/** How long the browser stays after its session ended, unused, for the person to look at the page and click in it. */
+export const AFTER_SESSION_MS = 10 * 60 * 1000
 
 /** The commands whose answer is the page, printed: where the agent is told of errors the page logged. */
 const PRINTS_THE_PAGE = new Set<HostCommand['name']>(['open', 'read', 'click', 'type', 'press'])
@@ -149,7 +149,7 @@ export async function runHost(opts: HostOptions): Promise<void> {
 
   /** Dialogs the page opened since the last command answered, each accepted as it opened. */
   let dialogs: string[] = []
-  /** Until when the diary says the browser stays past its run's end; 0 until it says so. */
+  /** Until when the diary says the browser stays past its session's end; 0 until it says so. */
   let keptUntil = 0
 
   /** The console's lines, and the number of the newest one the agent was told the errors up to. */
@@ -353,7 +353,7 @@ export async function runHost(opts: HostOptions): Promise<void> {
         screenLabel = `browser · ${shortAddress(url)}`
         await writeScreen({ kind: 'screen', url: screenUrl, label: screenLabel })
         screenShown = true
-        // A browser opened again in a run that had ended keeps nothing from before it.
+        // A browser opened again in a session that had ended keeps nothing from before it.
         keptUntil = 0
         return { ok: true, output }
       }
@@ -462,41 +462,41 @@ export async function runHost(opts: HostOptions): Promise<void> {
   const telling = setInterval(() => void tell().catch(() => {}), 1000)
 
   const diary = opts.diary ? await followDiary(opts.diary) : undefined
-  let runEnded = false
+  let sessionEnded = false
 
   /**
-   * The browser outlives its run: the diary says until when, so whoever reads it keeps showing
+   * The browser outlives its session: the diary says until when, so whoever reads it keeps showing
    * the live view until then. Said again while the browser is still being used, each time for the
    * whole window from that use, so a person reading the page keeps it as long as they are there;
-   * at most one line per half a window, so a run's diary never fills with them.
+   * at most one line per half a window, so a session's diary never fills with them.
    */
-  const keepAfterRun = async (): Promise<void> => {
-    const until = lastUse + AFTER_RUN_MS
-    if (!screenShown || until - keptUntil < AFTER_RUN_MS / 2) return
+  const keepAfterSession = async (): Promise<void> => {
+    const until = lastUse + AFTER_SESSION_MS
+    if (!screenShown || until - keptUntil < AFTER_SESSION_MS / 2) return
     keptUntil = until
     await writeScreen({ kind: 'screen', url: screenUrl, label: screenLabel, until: new Date(until).toISOString() })
   }
 
   const timer = setInterval(() => {
     void (async () => {
-      // Once the run has ended the browser is the person's alone: it goes sooner when they leave it.
-      if (Date.now() - lastUse > (runEnded ? AFTER_RUN_MS : opts.idleMs)) return end()
+      // Once the session has ended the browser is the person's alone: it goes sooner when they leave it.
+      if (Date.now() - lastUse > (sessionEnded ? AFTER_SESSION_MS : opts.idleMs)) return end()
       if (!diary) return
       const lines = await diary()
-      // The run's checkout is reclaimed: there is nowhere left to say what the browser shows.
+      // The session's copy is reclaimed: there is nowhere left to say what the browser shows.
       if (lines === undefined) return end()
       for (const line of lines) {
-        // A run that stops on a question ends `waiting`, and its browser is for the answer: it
-        // stays while the person is there, as a run still going does.
-        if (line['kind'] === 'ended' && line['status'] !== 'waiting') runEnded = true
-        // The run goes again, on an answer or on more work: anything but its own end and this
-        // browser's own lines says so, and the browser is the run's again, not the person's alone.
+        // A session that stops on a question ends `waiting`, and its browser is for the answer: it
+        // stays while the person is there, as a session still going does.
+        if (line['kind'] === 'ended' && line['status'] !== 'waiting') sessionEnded = true
+        // The session goes again, on an answer or on more work: anything but its own end and this
+        // browser's own lines says so, and the browser is the session's again, not the person's alone.
         else if (line['kind'] !== 'screen' && line['kind'] !== 'ended') {
-          runEnded = false
+          sessionEnded = false
           keptUntil = 0
         }
       }
-      if (runEnded) await keepAfterRun()
+      if (sessionEnded) await keepAfterSession()
     })()
   }, 2000)
 
@@ -518,10 +518,10 @@ function sameToken(said: string | string[] | null | undefined, token: string): b
 }
 
 /**
- * Follow the run's diary at `path` from where it stands now: each call answers the lines written
+ * Follow the session's diary at `path` from where it stands now: each call answers the lines written
  * since the call before, parsed, or `undefined` once the file is gone. An `ended` line is then
- * this run ending, not an earlier one. Only whole lines are read: a line still being written is
- * read again, complete, next time. A diary written back shorter (a run resumed from its record) is
+ * this session ending, not an earlier one. Only whole lines are read: a line still being written is
+ * read again, complete, next time. A diary written back shorter (a session resumed from its record) is
  * followed from its end.
  */
 async function followDiary(path: string): Promise<() => Promise<Record<string, unknown>[] | undefined>> {

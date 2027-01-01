@@ -1,6 +1,6 @@
 import { cn } from '../lib/utils.js'
 
-// A change's size as the `+12 −3` pair, the one way the dashboard says it: in a run's handoff and,
+// A change's size as the `+12 −3` pair, the one way the dashboard says it: in a session's handoff and,
 // through `@openagt/ui/module`, wherever a module shows a change.
 
 /**

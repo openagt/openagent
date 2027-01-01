@@ -10,7 +10,7 @@ import { memorySettings } from '@openagt/plugins/testing'
 import { addFolder } from './add.js'
 import { removeListed } from './remove.js'
 
-// A project taken off the list, with what the app says of it: whether it may go, and what each
+// A project removed from the list, with what the app says of it: whether it may go, and what each
 // module cleaned up. The modules are stand-ins; the folder is a real one.
 
 for (const [key, value] of Object.entries({ GIT_AUTHOR_NAME: 'Test', GIT_AUTHOR_EMAIL: 'test@example.com', GIT_COMMITTER_NAME: 'Test', GIT_COMMITTER_EMAIL: 'test@example.com' })) process.env[key] = value
@@ -34,7 +34,7 @@ async function listed(settings = memorySettings()) {
   return { dir, settings, id: record!.id }
 }
 
-test('removing a project takes it off the list, tells every module, and deletes nothing in its folder; an id not on the list is refused', async () => {
+test('removing a project removes it from the list, tells every module, and deletes nothing in its folder; an id not on the list is refused', async () => {
   const { dir, settings, id } = await listed()
   const { asked, lifecycle } = app()
   try {

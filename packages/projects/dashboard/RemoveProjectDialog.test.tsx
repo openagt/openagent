@@ -78,7 +78,7 @@ test('"Project removed" stays until Done, which tells the shell the project is g
 })
 
 test('with the box ticked, the report says what each module deleted, kept, and could not clean', async () => {
-  const cleanup = { removed: ['.branches', '.openagent'], kept: [{ path: '.agent-runner/config.yml', reason: 'your settings for agent-runner' }], failed: ['scheduled-agents: the scheduler is running here'] }
+  const cleanup = { removed: ['.branches', '.openagent'], kept: [{ path: '.agent-runner/config.yml', reason: 'your settings for agent-runner' }], failed: ['automations: the scheduler is running here'] }
   const { host, stop } = opened({ ok: true, cleanup })
   try {
     fireEvent.click(screen.getByRole('checkbox'))
@@ -87,7 +87,7 @@ test('with the box ticked, the report says what each module deleted, kept, and c
     await waitFor(() => expect(screen.getByText('Deleted')).toBeTruthy())
     expect(host.callComputer).toHaveBeenCalledWith('removeProject', { projectId: 'p1', files: true })
     expect(screen.getByText('.agent-runner/config.yml: your settings for agent-runner')).toBeTruthy()
-    expect(screen.getByText('scheduled-agents: the scheduler is running here')).toBeTruthy()
+    expect(screen.getByText('automations: the scheduler is running here')).toBeTruthy()
   } finally {
     stop()
   }

@@ -1,5 +1,5 @@
-import type { RunOptions } from '../../../src/run-options.js'
-import { nextRunAgain, usePolled } from '@openagt/ui/module'
+import type { SessionOptions } from '../../../src/session-options.js'
+import { nextSessionAgain, usePolled } from '@openagt/ui/module'
 import type { PublishPick } from '../../../src/in-dashboard/publish-levels.js'
 import type { StartPlace } from '../../../src/in-dashboard/server.js'
 import { projectSessions } from '../../parts/server.js'
@@ -12,8 +12,8 @@ const EVERY_MS = 15_000
  * them ("When it finishes" among them). `undefined` until read; `null` where there is nothing to say
  * of it, and for no project.
  */
-export function useWorksIn(projectId: string | null, options: RunOptions, publish: PublishPick | undefined): StartPlace | null | undefined {
+export function useWorksIn(projectId: string | null, options: SessionOptions, publish: PublishPick | undefined): StartPlace | null | undefined {
   const key = JSON.stringify([projectId, options['git-branches'] ?? null, options.skills ?? null, options.profiles ?? null, publish ?? null])
-  const { value: read } = usePolled<StartPlace | null | undefined>(projectId !== null ? () => projectSessions.worksIn(projectId, { options, ...(publish !== undefined ? { publish } : {}) }).catch(() => null) : null, undefined, EVERY_MS, [key], { remember: `works-in:${key}` }, nextRunAgain)
+  const { value: read } = usePolled<StartPlace | null | undefined>(projectId !== null ? () => projectSessions.worksIn(projectId, { options, ...(publish !== undefined ? { publish } : {}) }).catch(() => null) : null, undefined, EVERY_MS, [key], { remember: `works-in:${key}` }, nextSessionAgain)
   return projectId === null ? null : read
 }

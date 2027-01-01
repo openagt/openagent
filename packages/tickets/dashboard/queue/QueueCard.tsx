@@ -1,6 +1,6 @@
 import { FastForward, ListTodo, Play } from 'lucide-react'
 import { CodeWords, PageLink, Panel, PanelGroup, PanelNote, PanelRow, PartDescription, Slot, useModuleHost, WordsShape, type FileNames, type UiCardProps } from '@openagt/ui/module'
-import { StartAgentButton } from '../StartAgentButton.js'
+import { StartSessionButton } from '../StartSessionButton.js'
 import { fanOutLabel, fanOutPress, unclaimedEntries, workOnEntryPrompt } from '../../src/queue/module.js'
 import { EntryTitle, entryView } from './entry.js'
 import { useQueueStarts, type QueueStarts } from './starts.js'
@@ -15,7 +15,7 @@ import { useQueueReads, type ProjectRead } from './reads.js'
 // ticket's title).
 //
 // Two ways to act, and they are different acts. The play button beside an entry STARTS it: one
-// agent, on that entry alone, and the dashboard lands on the run. The project's batch act, at the
+// agent, on that entry alone, and the dashboard lands on the session. The project's batch act, at the
 // card's foot (at the project's name with several), is a fan-out that starts one agent per top
 // entry, as many as the count beside it says, each pinned to its own entry, without leaving the
 // Overview. Both are split buttons: the chevron beside each hands its prompt to the project's
@@ -101,7 +101,7 @@ export function QueueCard({ projects }: UiCardProps) {
                                 !view.done && (
                                   // Pulled out by its chevron's own padding, so the glyph ends on the row's inset.
                                   <span className="-mr-1.5 flex">
-                                    <StartAgentButton
+                                    <StartSessionButton
                                       variant="ghost"
                                       size="icon-sm"
                                       icon={<Play className="h-3.5 w-3.5" aria-hidden />}
@@ -111,7 +111,7 @@ export function QueueCard({ projects }: UiCardProps) {
                                       busy={inFlight}
                                       starting={starts.starting(project.id, entry)}
                                       onStart={() => void starts.startEntry(project.id, entry)}
-                                      onConfigure={() => host.configureRun(project.id, workOnEntryPrompt(entry))}
+                                      onConfigure={() => host.configureSession(project.id, workOnEntryPrompt(entry))}
                                       className="text-muted-foreground hover:text-foreground"
                                     />
                                   </span>
@@ -153,7 +153,7 @@ function BatchStart({ read, names, starts }: { read: ProjectRead; names: FileNam
   return (
     <>
       <BatchCount count={count} max={free.length} onChange={next => starts.setCount(project.id, next)} className="h-7" />
-      <StartAgentButton
+      <StartSessionButton
         icon={<FastForward className="h-3.5 w-3.5" aria-hidden />}
         label={fanOutPress(count)}
         menuAriaLabel={`Other ways to start agents on ${project.name}'s queue`}
@@ -161,7 +161,7 @@ function BatchStart({ read, names, starts }: { read: ProjectRead; names: FileNam
         busy={starts.inFlight}
         starting={starts.fanningOut(project.id)}
         onStart={() => void starts.fanOutProject(project.id, free)}
-        onConfigure={() => host.configureRun(project.id, workOnEntryPrompt(free[0]!))}
+        onConfigure={() => host.configureSession(project.id, workOnEntryPrompt(free[0]!))}
         configureDescription="Opens a new session with the top entry's prompt filled in: one agent only. It starts when you send it."
       />
     </>

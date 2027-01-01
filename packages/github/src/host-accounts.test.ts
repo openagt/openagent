@@ -19,7 +19,7 @@ test('the accounts are read again at most once a minute, and at once after a pre
   accountsWiring.read = async () => {
     reads++
     await new Promise(resolve => setTimeout(resolve, 20))
-    return { accounts: [{ login: 'octo', ok: true, runs: true }] } as unknown as GithubAccounts
+    return { accounts: [{ login: 'octo', ok: true, forSessions: true }] } as unknown as GithubAccounts
   }
   try {
     accountsChanged()
@@ -38,14 +38,14 @@ test('the accounts are read again at most once a minute, and at once after a pre
   }
 })
 
-test('on a machine shared by a team, a person has their accounts and the shared ones, and no other', async () => {
+test('on a computer shared by a team, a person has their accounts and the shared ones, and no other', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'host-accounts-team-'))
   const env = process.env['XDG_CONFIG_HOME']
   process.env['XDG_CONFIG_HOME'] = dir
   const real = accountsWiring.read
-  accountsWiring.read = async () => ({ accounts: [{ login: 'owner-bot', ok: true, runs: true }, { login: 'rom-bot', ok: true, runs: false }] }) as unknown as GithubAccounts
+  accountsWiring.read = async () => ({ accounts: [{ login: 'owner-bot', ok: true, forSessions: true }, { login: 'rom-bot', ok: true, forSessions: false }] }) as unknown as GithubAccounts
   accountsChanged()
-  writeFileSync(join(dir, 'openagent-github.json'), JSON.stringify({ runs: {}, team: { owners: { 'rom-bot': 'brillout' }, shared: [] } }))
+  writeFileSync(join(dir, 'openagent-github.json'), JSON.stringify({ forSessions: {}, team: { owners: { 'rom-bot': 'brillout' }, shared: [] } }))
   try {
     readCallersWith(() => ({ login: 'brillout', owner: false, owners: ['suleimansh'] }))
     assert.deepEqual((await hostAccounts())[0]?.logins, ['rom-bot'])

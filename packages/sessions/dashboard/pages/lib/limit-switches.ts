@@ -1,9 +1,9 @@
 import { limitGoOn, limitWindowWords, switchedOf, isPrompt } from '../../../src/browser.js'
-import type { RunEvent } from '../../../src/log/run-event.js'
+import type { SessionEvent } from '../../../src/log/session-event.js'
 import type { RowWords } from './row-words.js'
 
 // A turn its account's usage limit stopped, where OpenAgent went on at once on another account of
-// the person's (`rotation.ts`), wrote four rows in a row: the quota reading that the window was
+// the person's (`rotation.ts`), wrote four rows in a row: the usage reading that the window was
 // used up, the agent's own "You've hit your weekly limit", the same words again in a red box as
 // "The agent reported an error", and the switch's notice; then the prompt the next account went on
 // with. Nothing stopped: the session went on by itself. So the chat says it once, calmly, where the
@@ -14,25 +14,25 @@ import type { RowWords } from './row-words.js'
 
 /** The rows a switch of accounts folds into one line: the ones it hides, and the line, on the row that says it. */
 export interface LimitSwitches {
-  hidden: Set<RunEvent>
-  words: Map<RunEvent, RowWords>
+  hidden: Set<SessionEvent>
+  words: Map<SessionEvent, RowWords>
 }
 
 /** Whether an event is the agent's own work, which a limit's rows never reach back past. */
-function isWork(e: RunEvent): boolean {
-  if (e.kind !== 'driver') return !(e.kind === 'usage' || e.kind === 'session-update' || e.kind === 'title')
+function isWork(e: SessionEvent): boolean {
+  if (e.kind !== 'driver') return !(e.kind === 'usage' || e.kind === 'coding-agent-session' || e.kind === 'title')
   return ['start', 'steered', 'action', 'thought', 'output', 'subagent', 'notice'].includes(e.event.type)
 }
 
 /**
  * Each switch of accounts in the log, with the limit's rows before it in its turn: the used-up
- * quota reading, the error the agent reported, and the message of the agent's that said the same.
+ * usage reading, the error the agent reported, and the message of the agent's that said the same.
  * The line is on the prompt the next account went on with, OpenAgent's note; on the switch's notice
  * until that prompt is there.
  */
-export function limitSwitches(events: readonly RunEvent[]): LimitSwitches {
-  const hidden = new Set<RunEvent>()
-  const words = new Map<RunEvent, RowWords>()
+export function limitSwitches(events: readonly SessionEvent[]): LimitSwitches {
+  const hidden = new Set<SessionEvent>()
+  const words = new Map<SessionEvent, RowWords>()
   events.forEach((notice, at) => {
     if (notice.kind !== 'driver' || notice.event.type !== 'notice') return
     const change = switchedOf(notice.event.message)

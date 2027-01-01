@@ -5,7 +5,7 @@ import type { Point } from './annotate.js'
 // A design's live room (the server's `room`): every page open on the design is in it. Its document
 // holds what is drawn on the boards (`drawings.ts`). In Team mode each page says where its pointer
 // is, which the others draw as a cursor with the person's name, and the design's header shows who is
-// there; on a machine of one person nobody is said to be there.
+// there; on a computer of one person nobody is said to be there.
 
 /** Where a pointer is: on a board, in its own pixels; or on the canvas beside the boards, in the canvas's. */
 export interface Pointer {

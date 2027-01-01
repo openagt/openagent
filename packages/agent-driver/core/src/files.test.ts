@@ -10,7 +10,7 @@ import { fileNameOf, filesDir, filesPart, hasFile, isFileName, keepFile, keptFil
 import { promptSent, startEvent } from './session-support.js'
 
 // The file store: the files of any kind a person's messages go with, kept on this computer outside
-// any checkout, readable by that user only, under their content's hash and their own name.
+// any copy, readable by that user only, under their content's hash and their own name.
 
 async function home(): Promise<{ env: NodeJS.ProcessEnv; dir: string }> {
   const dir = await mkdtemp(join(tmpdir(), 'agent-driver-files-'))

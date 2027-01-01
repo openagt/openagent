@@ -5,7 +5,7 @@ import { accountsPath } from './accounts.js'
 import { addingPath, startAddingProcess } from './adding.js'
 
 // Everything adding, removing and reading the accounts reach for beyond the list itself, in one
-// place: the coding agents' own part of their accounts (`RunAgent.accounts`, the distribution's),
+// place: the coding agents' own part of their accounts (`CodingAgent.accounts`, the distribution's),
 // the files beside the accounts, and the processes a sign-in runs in. The modules that use it take
 // it as a value, so a test hands them its own; only this one knows the real ones.
 

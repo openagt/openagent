@@ -2,8 +2,8 @@
 // and how a reader of the session's log knows them again. Node-free: the page reads them.
 
 /**
- * What a run paused for an OpenAgent restart (#2452) is resumed with, before anything the person
- * said to it that its agent had not read: OpenAgent's words to the agent, never the person's. A reader of the run's prompts (the chat) knows it by these
+ * What a session paused for an OpenAgent restart (#2452) is resumed with, before anything the person
+ * said to it that its agent had not read: OpenAgent's words to the agent, never the person's. A reader of the session's prompts (the chat) knows it by these
  * words and shows it as OpenAgent's note ({@link restartOf}).
  */
 function restartedLine(updated = false): string {
@@ -35,7 +35,7 @@ export function restartOf(prompt: string): { updated: boolean; cutOff: string[] 
 
 // A turn its coding agent's usage limit stopped goes on with OpenAgent's words to the agent, never
 // the person's: on another account at once (`rotation.ts`), or on the same one once it has room
-// again (`limit-stop.ts`). A reader of the run's prompts (the chat) knows them by these words and
+// again (`limit-stop.ts`). A reader of the session's prompts (the chat) knows them by these words and
 // shows them as OpenAgent's note, as it does a {@link restartedPrompt}.
 
 /** What the next account is told after a usage limit switched the session to it, or the agent refused the account it was on: the prompt is in the conversation already. */
@@ -43,7 +43,7 @@ export function switchedAccountPrompt(agent: string, refused = false): string {
   return `${refused ? `${agent} refused the account you ran on` : 'A usage limit stopped you'}. The work goes on now on another ${agent} account: continue where you stopped.`
 }
 
-/** What a run its usage limit stopped is told when it goes on once there is room again: the conversation is there, the turn is not finished. */
+/** What a session its usage limit stopped is told when it goes on once there is room again: the conversation is there, the turn is not finished. */
 export const ROOM_AGAIN_PROMPT = 'A usage limit stopped your last turn before it was done. There is room again now: continue from where you stopped.'
 
 /** A session's switch to another account after a usage limit stopped the one it was on, or its agent refused it: the accounts by name, and the agent's service as a person reads it ("Claude"). */

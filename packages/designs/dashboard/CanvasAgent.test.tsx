@@ -99,8 +99,8 @@ describe("the agent's answers", () => {
     by: { name: 'Ana Lee' },
     made: '2026-12-12T10:00:00.000Z',
     text: 'Make it green',
-    sessions: ['run-1'],
-    replies: [{ by: { name: 'Agent', session: 'run-1' }, at: '2026-12-12T10:02:00.000Z', text: 'Today is green now, and A · Side kept its blue.', agent: true, changed: ['today.html'] }],
+    sessions: ['session-1'],
+    replies: [{ by: { name: 'Agent', session: 'session-1' }, at: '2026-12-12T10:02:00.000Z', text: 'Today is green now, and A · Side kept its blue.', agent: true, changed: ['today.html'] }],
   }
 
   test('in a thread, each board an answer names is a link that goes to it', async () => {

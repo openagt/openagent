@@ -19,7 +19,7 @@ export function useShellSettings({ route, addresses, addressesRead, scope, navig
   // The project picked where it was opened is the one a project's entry opens on when it is given none.
   const [settingsOver, setSettingsOver] = useState<string | null>(null)
   const showSettings = (entry = '', item?: string) => {
-    const next: Route = { projectId: null, agentId: null, settings: entry, ...(item ? { settingsItem: item } : {}) }
+    const next: Route = { projectId: null, sessionId: null, settings: entry, ...(item ? { settingsItem: item } : {}) }
     if (route.settings !== undefined) return adjust(next, '', { move: true })
     setSettingsOver(scope)
     navigate(next)

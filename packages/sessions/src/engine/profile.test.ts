@@ -12,10 +12,10 @@ import { createPlugins, defineModule, settingsIn } from '@openagt/plugins'
 import { memorySettings } from '@openagt/plugins/testing'
 import { memoryStore } from '@openagt/local-data/testing'
 import { accountsPath, addAccount } from '../accounts/accounts.js'
-import { anyPick, installedSkillsWords, profileNamed, runProfile, sessionPicksNamed } from './profile.js'
+import { anyPick, installedSkillsWords, profileNamed, sessionProfile, sessionPicksNamed } from './profile.js'
 import { accountsOn, missingAccounts, profileLoginFor } from './runner.js'
 import { gitHostEnv } from './git-host.js'
-import { testLogins } from './run-test-support.js'
+import { testLogins } from './session-test-support.js'
 import { git, removeRepo, testRepo } from './test-repo.js'
 
 /** A git host's module with no account: it answers for the repositories on github.com, and for a session with no project. */
@@ -28,7 +28,7 @@ const host = defineModule<GitPlugin>({
   },
 })
 
-test('the profile a run is on is read off the environment by its id; Default is none; a word that is no id is refused', () => {
+test('the profile a session is on is read off the environment by its id; Default is none; a word that is no id is refused', () => {
   assert.equal(profileNamed({}), undefined)
   assert.equal(profileNamed({ [PROFILE_ENV]: '' }), undefined)
   assert.equal(profileNamed({ [PROFILE_ENV]: 'default' }), undefined)
@@ -63,16 +63,16 @@ test('the profile named is read through the store; one this computer does not ha
   await settings.set(PROFILES, [reviewer])
   const said: string[] = []
   const log = (line: string): void => void said.push(line)
-  assert.deepEqual(await runProfile('reviewer', settings, log), reviewer)
-  assert.deepEqual(await runProfile(undefined, settings, log), { id: 'default', name: 'Default', options: {} })
+  assert.deepEqual(await sessionProfile('reviewer', settings, log), reviewer)
+  assert.deepEqual(await sessionProfile(undefined, settings, log), { id: 'default', name: 'Default', options: {} })
   assert.deepEqual(said, [])
-  assert.deepEqual(await runProfile('gone', settings, log), { id: 'default', name: 'Default', options: {} })
-  assert.match(said[0]!, /no agent profile gone on this computer: the run is on Default/)
+  assert.deepEqual(await sessionProfile('gone', settings, log), { id: 'default', name: 'Default', options: {} })
+  assert.match(said[0]!, /no agent profile gone on this computer: the session is on Default/)
   const unreadable = { ...memoryStore(), read: () => Promise.reject(new Error('EACCES')) }
-  assert.deepEqual(await runProfile('reviewer', settingsIn(unreadable), log), { id: 'default', name: 'Default', options: {} })
+  assert.deepEqual(await sessionProfile('reviewer', settingsIn(unreadable), log), { id: 'default', name: 'Default', options: {} })
 })
 
-test("a profile's Claude and Codex accounts are the ones its runs take; none ticked is every account of the computer's; with none of the ticked ones here, a run does not start, and why names them", async () => {
+test("a profile's Claude and Codex accounts are the ones its sessions take; none ticked is every account of the computer's; with none of the ticked ones here, a session does not start, and why names them", async () => {
   const dir = await mkdtemp(join(tmpdir(), 'oa-agent-accounts-'))
   const env = { XDG_CONFIG_HOME: dir }
   try {
@@ -96,7 +96,7 @@ test("a profile's Claude and Codex accounts are the ones its runs take; none tic
   }
 })
 
-test("a profile's GitHub account applies where the project has a git host, and in a session with no project; in a project on another host, or a folder that is neither, the run goes as no account", async () => {
+test("a profile's GitHub account applies where the project has a git host, and in a session with no project; in a project on another host, or a folder that is neither, the session goes as no account", async () => {
   const repo = await testRepo()
   const home = await mkdtemp(join(tmpdir(), 'oa-sessions-'))
   const plugins = createPlugins([{ module: host }])

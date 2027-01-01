@@ -54,7 +54,7 @@ export interface RowsProps {
   onConfigure: (row: ListedTicket, prompt: string) => void
   /** Adds a row's topic to the filters (#1144). */
   onTopic?: ((topic: string) => void) | undefined
-  /** Narrows the list to claimed tickets: a claim by none of the project's runs (#1144). */
+  /** Narrows the list to claimed tickets: a claim by none of the project's sessions (#1144). */
   onClaimed?: (() => void) | undefined
 }
 
@@ -91,19 +91,19 @@ function TicketRow({ listed, showStage, busy, starting, isSelected, onToggleSele
   // A ticket in review, waiting or claimed is not handed to an agent: its row offers no next step, only what is queued for it.
   const offered = !heldBack(ticket) && !ticket.locked
   const stage = <StageWord ticket={ticket} standing />
-  const holder = ticket.lockedByAgent?.name ?? ticket.lockedBy
+  const holder = ticket.lockedBySession?.name ?? ticket.lockedBy
   // Its next step on the queue: said beside a held row's stage, and on a phone, where no row offers its menu, on every row.
   const queued = useQueuedAsk(projectId, ticket)
   const said = claimSaid(ticket)
-  // A claim by one of the project's runs opens that run (#1748), a link to it; any other narrows the list to claimed (#1144).
-  const run = ticket.lockedByAgent
+  // A claim by one of the project's sessions opens that session (#1748), a link to it; any other narrows the list to claimed (#1144).
+  const session = ticket.lockedBySession
   const claimLabel = holder ? `Claimed by ${holder}${said !== holder ? `: ${said.toLowerCase()}` : ''}` : 'Claimed'
-  const stagePress = ticket.locked && run ? (
+  const stagePress = ticket.locked && session ? (
     <a
-      href={host.agentHref(projectId, run.id)}
+      href={host.sessionHref(projectId, session.id)}
       aria-label={claimLabel}
       title={`Claimed by ${holder}: open the session`}
-      onClick={inPlace(() => host.openAgent(projectId, run.id))}
+      onClick={inPlace(() => host.openSession(projectId, session.id))}
       className={cn(QUIET_PRESS, '-mx-1 min-w-0 px-1')}
     >
       {stage}
@@ -238,7 +238,7 @@ export function useTicketsMeta(projectId: string | null): TicketsMeta | undefine
 
 /**
  * A project's presses at a head's right: when its tickets were last updated, then "Update tickets", the one
- * button every surface that offers the update draws, its menu setting the run up before it starts; then a
+ * button every surface that offers the update draws, its menu setting the session up before it starts; then a
  * new ticket.
  */
 export function ProjectTicketsPresses({ projectId, primary = true }: { projectId: string; /** New ticket is the head's primary. */ primary?: boolean }) {
@@ -248,7 +248,7 @@ export function ProjectTicketsPresses({ projectId, primary = true }: { projectId
   const [starting, setStarting] = useState(false)
   const update = async () => {
     setStarting(true)
-    await run(() => host.startRun(projectId, UPDATE_TICKETS_PROMPT), 'Could not start an agent.')
+    await run(() => host.startSession(projectId, UPDATE_TICKETS_PROMPT), 'Could not start an agent.')
     setStarting(false)
   }
   return (
@@ -268,7 +268,7 @@ export function ProjectTicketsPresses({ projectId, primary = true }: { projectId
         variant="secondary"
         busy={busy || starting}
         onStart={() => void update()}
-        onConfigure={() => host.configureRun(projectId, UPDATE_TICKETS_PROMPT)}
+        onConfigure={() => host.configureSession(projectId, UPDATE_TICKETS_PROMPT)}
         lastImportedAt={meta?.lastImportedAt}
       />
       <ButtonLink variant={primary ? 'default' : 'secondary'} href={host.pageHref('tickets', [NEW_TICKET], projectId)} onGo={() => host.openPage('tickets', [NEW_TICKET], projectId)}>

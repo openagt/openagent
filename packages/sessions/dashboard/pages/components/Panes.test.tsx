@@ -30,7 +30,7 @@ const CHANGES: MountedPanel = { place: 'chat.pane', id: 'changes', label: 'Chang
 const BROWSER: MountedPanel = { place: 'chat.pane', id: 'browser', label: 'Browser', icon: Icon, screen: true, View: () => <div>the browser</div>, package: '@openagt/browser', projects: ['p1'] }
 const mounted = (panes: MountedPanel[]): MountedModules => mountedOf({ views: { 'chat.pane': panes } })
 
-const base = { projectId: 'p1', agentId: 'r1', enabled: true, files: [] as string[], context: new Set<string>(), toggleContext: () => {} }
+const base = { projectId: 'p1', sessionId: 'r1', enabled: true, files: [] as string[], context: new Set<string>(), toggleContext: () => {} }
 
 /** A page as the shell draws one: its top bar with the panes' menu and icons, and the page beside its panes. */
 function Page(props: Partial<ComponentProps<typeof PanesProvider>>) {
@@ -202,9 +202,9 @@ describe('tabs', () => {
   test('each page has its own: what is open on one agent\'s page is not on the next one\'s, nor on the "New agent session" page', () => {
     const { rerender } = render(<Page />)
     openTab('Files')
-    rerender(<Page agentId="r2" />)
+    rerender(<Page sessionId="r2" />)
     expect(panel()).toBeNull()
-    rerender(<Page agentId={null} />)
+    rerender(<Page sessionId={null} />)
     expect(panel()).toBeNull()
     rerender(<Page />)
     expect(tabs()).toEqual(['Files'])
@@ -217,7 +217,7 @@ describe('tabs', () => {
     expect(screen.getByRole('list', { name: 'What the panel can show' })).toBeTruthy()
   })
 
-  test('a module\'s pane on one of the run\'s copied repos is a tab of its own, named for the repo, and is given the repo', () => {
+  test('a module\'s pane on one of the session\'s copied repos is a tab of its own, named for the repo, and is given the repo', () => {
     render(<Page />)
     act(() => setPaneOpen('p1/r1', `@openagt/ui-pane-files/files#${'oa-newuser'}`, true))
     expect(tabs()).toEqual(['Files · oa-newuser'])
@@ -239,23 +239,23 @@ describe('tabs', () => {
 })
 
 describe('what a module\'s pane is given', () => {
-  test('the project, the run, how far its feed is, and the Context\'s files alone', () => {
+  test('the project, the session, how far its feed is, and the Context\'s files alone', () => {
     render(<Page files={['a.ts', 'b.ts']} context={new Set(['a.ts', '/some/project'])} activity={7} />)
     openTab('Files')
     const props = shown.mock.lastCall![0] as UiPaneProps
     expect(props.projectId).toBe('p1')
-    expect(props.agentId).toBe('r1')
+    expect(props.sessionId).toBe('r1')
     expect(props.activity).toBe(7)
     expect(props.repo).toBeUndefined()
     // A project path the launcher put in the Context is no file.
     expect([...props.context.files]).toEqual(['a.ts'])
   })
 
-  test('on the "New agent session" page it is given no run', () => {
-    render(<Page agentId={null} activity={7} />)
+  test('on the "New agent session" page it is given no session', () => {
+    render(<Page sessionId={null} activity={7} />)
     openTab('Files')
     const props = shown.mock.lastCall![0] as UiPaneProps
-    expect(props.agentId).toBeUndefined()
+    expect(props.sessionId).toBeUndefined()
     expect(props.activity).toBeUndefined()
   })
 
@@ -319,7 +319,7 @@ describe('how the room is shared', () => {
     expect(share('panes')).toBe('50%')
     laidOut(groups(container)[0]!, { chat: 40, panes: 60 })
     cleanup()
-    render(<Page agentId="r2" />)
+    render(<Page sessionId="r2" />)
     fireEvent.click(opener())
     // An agent never sized starts with the last share set on any.
     expect(share('panes')).toBe('60%')
@@ -347,7 +347,7 @@ describe('asked for from the chat', () => {
     const { rerender } = render(<Page />)
     act(() => revealFile('p1/r1', 'src/a.ts'))
     fireEvent.click(screen.getByRole('button', { name: 'Close Files' }))
-    rerender(<Page agentId="r2" />)
+    rerender(<Page sessionId="r2" />)
     rerender(<Page />)
     expect(tabs()).toEqual([])
   })
@@ -374,8 +374,8 @@ describe('asked for from the chat', () => {
   })
 })
 
-describe("a run's background tasks", () => {
-  test('a run that left something running or started subagents has a Background tasks tab in the panel\'s list, after the modules\' and Docs, saying how many run', async () => {
+describe("a session's background tasks", () => {
+  test('a session that left something running or started subagents has a Background tasks tab in the panel\'s list, after the modules\' and Docs, saying how many session', async () => {
     render(<Page background={<div>the background</div>} counts={{ background: <span>2 running</span> }} />)
     fireEvent.click(opener())
     await waitFor(() => expect(entry('Docs')).toBeTruthy())
@@ -384,7 +384,7 @@ describe("a run's background tasks", () => {
     expect(within(body()!).getByText('the background')).toBeTruthy()
   })
 
-  test('a subagent asked for from the chat opens the tab; an ask on a run with none opens nothing', () => {
+  test('a subagent asked for from the chat opens the tab; an ask on a session with none opens nothing', () => {
     const { rerender } = render(<Page />)
     act(() => revealSubagent('p1/r1', 'call-1'))
     expect(panel()).toBeNull()
@@ -414,7 +414,7 @@ describe('on a phone', () => {
   test('leaving the page closes its panel: no page is found covered on coming back', () => {
     const { rerender } = render(<Page />)
     fireEvent.click(opener())
-    rerender(<Page agentId="r2" />)
+    rerender(<Page sessionId="r2" />)
     rerender(<Page />)
     expect(panel()).toBeNull()
   })

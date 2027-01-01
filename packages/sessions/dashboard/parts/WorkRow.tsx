@@ -32,11 +32,11 @@ export const TitledRows = createContext(false)
 
 /**
  * What a row draws after its pull request's number, before its count: the mark of the request's checks
- * (the modules' `pr.checks`), given by where the rows are drawn, which knows whose run they are.
+ * (the modules' `pr.checks`), given by where the rows are drawn, which knows whose session they are.
  */
 export const PrChecksAt = createContext<((pr: WorkRowPr) => ReactNode) | undefined>(undefined)
 
-/** A row's pull request: its number and address, how it stands, its title, its lines added and taken out, its checks and the branch it conflicts with, as its git host module last read them. */
+/** A row's pull request: its number and address, how it stands, its title, its lines added and removed, its checks and the branch it conflicts with, as its git host module last read them. */
 export type WorkRowPr = { number: number; url: string; state?: string | undefined; title?: string | undefined; diff?: PullRequestDiff | undefined; checks?: readonly PullRequestCheck[] | undefined; conflictsWith?: string | undefined }
 
 /**

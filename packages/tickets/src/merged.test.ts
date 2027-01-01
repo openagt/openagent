@@ -67,20 +67,20 @@ test('the merge closes them in the project\'s data, each with its plan, kept und
 const SESSION = '2026-12-18T14-18-07-017Z'
 const HELD = '2026-12-18_held.md'
 
-/** A project whose one ticket, which pull request 11's body closes, `holder` holds; `card` is the holder's run record, when it is a session. */
+/** A project whose one ticket, which pull request 11's body closes, `holder` holds; `card` is the holder's session record, when it is a session. */
 async function held(holder: string, card?: object) {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'tickets-held-')))
   await git(['init', '-q', '-b', 'main'], root)
   const data = await dataDir(await dataScopeAt(root))
   const tickets = join(data, 'tickets')
-  const record = (card: object) => writeFileWhole(join(data, 'agents', 's@s', `${holder}.json`), JSON.stringify({ id: holder, ...card }))
+  const record = (card: object) => writeFileWhole(join(data, 'sessions', 's@s', `${holder}.json`), JSON.stringify({ id: holder, ...card }))
   await writeFileWhole(join(tickets, HELD), '# Held\n')
   await writeFileWhole(join(tickets, '2026-12-18_held.lock.md'), `CLAIMED: ${holder}\n`)
   if (card) await record(card)
   return {
     root,
     record,
-    merge: (openedBy?: (run: string) => Promise<boolean>) => closeMergedTickets(root, { ...PR, body: `Closes tickets/${HELD}` }, git, openedBy),
+    merge: (openedBy?: (session: string) => Promise<boolean>) => closeMergedTickets(root, { ...PR, body: `Closes tickets/${HELD}` }, git, openedBy),
     /** Whether the ticket closed, with its claim, naming the pull request. */
     closed: async () => {
       const text = await readFile(join(tickets, 'closed', HELD), 'utf8').catch(() => undefined)
@@ -116,7 +116,7 @@ test('a ticket held by the session that opened the pull request closes while it 
   try {
     assert.deepEqual(await recorded.merge(), [HELD])
     assert.equal(await recorded.closed(), true)
-    assert.deepEqual(await noted.merge(async run => run === SESSION), [HELD])
+    assert.deepEqual(await noted.merge(async session => session === SESSION), [HELD])
     assert.equal(await noted.closed(), true)
   } finally {
     await recorded.cleanup()

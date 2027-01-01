@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 
 const RUNNER = fileURLToPath(new URL('./test-node.mjs', import.meta.url))
 
-test("each test file has a config home of its own, so two files' runs of the same id never share a session's folder (#2800)", () => {
+test("each test file has a config home of its own, so two files' sessions of the same id never share a session's folder (#2800)", () => {
   const pkg = mkdtempSync(join(tmpdir(), 'test-node-'))
   try {
     mkdirSync(join(pkg, 'dist-test'))

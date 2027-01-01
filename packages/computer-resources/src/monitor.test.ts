@@ -28,7 +28,7 @@ function computer(start = Date.parse('2026-12-30T15:10:00Z'), store = memoryStor
     now: () => time,
     atWork: async () => second.atWork ?? 0,
     uses: async () => new Map(Object.entries(second.uses ?? {})),
-    machine: { cpu: async () => ({ cpus: 4, busy, total, runnable: second.runnable ?? 0 }), memory: async () => ({ total: 100, used: second.used ?? 10 }) },
+    computer: { cpu: async () => ({ cpus: 4, busy, total, runnable: second.runnable ?? 0 }), memory: async () => ({ total: 100, used: second.used ?? 10 }) },
   })
   return {
     monitor,

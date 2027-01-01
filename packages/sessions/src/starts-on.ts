@@ -1,4 +1,4 @@
-import type { DriverModel, PersonalSetup, RunAgent } from '@openagt/agent-driver'
+import type { DriverModel, PersonalSetup, CodingAgent } from '@openagt/agent-driver'
 import { readPersonal } from './engine/config.js'
 import { inForce, type AgentDefaults, type InForce } from './in-force.js'
 import { agentModels } from './models.js'
@@ -11,9 +11,9 @@ function listed(models: readonly DriverModel[], id: string): DriverModel | undef
 }
 
 /** What `agent` runs where nothing is picked, in the project in `cwd` or in none. */
-export async function agentDefaults(agent: RunAgent, opts: { cwd?: string; personal: PersonalSetup }): Promise<AgentDefaults> {
+export async function agentDefaults(agent: CodingAgent, opts: { cwd?: string; personal: PersonalSetup }): Promise<AgentDefaults> {
   const [models, saved] = await Promise.all([agentModels(agent).catch((): DriverModel[] => []), agent.saved?.(opts).catch(() => undefined)])
-  // A model its settings name that it does not list is still the one its run is given.
+  // A model its settings name that it does not list is still the one its session is given.
   const named = saved?.model !== undefined ? (listed(models, saved.model)?.id ?? saved.model) : undefined
   const model = named ?? (models.find(one => one.recommended) ?? models[0])?.id
   const efforts: Record<string, string> = {}
@@ -30,11 +30,11 @@ export async function agentDefaults(agent: RunAgent, opts: { cwd?: string; perso
 const DEFAULTS_MS = 8_000
 
 /**
- * What a run on `agent` started in `dir` is on: `picked`, and for the part it leaves out, what the
+ * What a session on `agent` started in `dir` is on: `picked`, and for the part it leaves out, what the
  * agent runs where nothing is picked ({@link agentDefaults}). An agent that cannot say within
  * `waitMs` runs on whatever it takes by itself: `picked` as it is.
  */
-export async function startsOn(agent: RunAgent, picked: InForce, dir: string, waitMs = DEFAULTS_MS): Promise<InForce> {
+export async function startsOn(agent: CodingAgent, picked: InForce, dir: string, waitMs = DEFAULTS_MS): Promise<InForce> {
   if (picked.model !== undefined && picked.effort !== undefined) return picked
   let timer: NodeJS.Timeout | undefined
   const late = new Promise<undefined>(resolve => {

@@ -3,14 +3,14 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { memoryStore } from '@openagt/local-data/testing'
 import { createPlugins, defineModule, type DistributionEntry } from '@openagt/plugins'
-import type { RunAgent } from '@openagt/agent-driver'
+import type { CodingAgent } from '@openagt/agent-driver'
 import { codingAgent, codingAgents } from './agents.js'
 import { sessionsWith } from './engine/module.js'
 import type { SessionPlugin } from './plugin.js'
 
-// The coding agents a run can be on: those its distribution's modules bring, by their ids.
+// The coding agents a session can be on: those its distribution's modules bring, by their ids.
 
-const agent = (id: string): RunAgent => ({
+const agent = (id: string): CodingAgent => ({
   id,
   label: id,
   ready: async () => ({ problems: [], warnings: [] }),
@@ -19,10 +19,10 @@ const agent = (id: string): RunAgent => ({
   },
 })
 
-const giving = (name: string, ...agents: RunAgent[]) => ({ module: defineModule<SessionPlugin>({ name, sessions: { agents } }) })
+const giving = (name: string, ...agents: CodingAgent[]) => ({ module: defineModule<SessionPlugin>({ name, sessions: { agents } }) })
 const pluginsOf = (...entries: DistributionEntry[]) => createPlugins(entries, { store: memoryStore() })
 
-test("a run named no coding agent is on its distribution's first; one named, on that one; one the distribution has not is refused, naming the ones it has", async () => {
+test("a session named no coding agent is on its distribution's first; one named, on that one; one the distribution has not is refused, naming the ones it has", async () => {
   const plugins = pluginsOf(giving('test-agents', agent('claude-code'), agent('codex')))
   assert.equal((await codingAgent(plugins, undefined)).id, 'claude-code')
   assert.equal((await codingAgent(plugins, 'codex')).id, 'codex')
@@ -30,7 +30,7 @@ test("a run named no coding agent is on its distribution's first; one named, on 
   await assert.rejects(codingAgent(pluginsOf(), undefined), /No coding agent was handed down to this process/)
 })
 
-test("sessions brings Claude Code and Codex, the first the one a run names none; a module gives another beside them, and a second one of an id is left out", async () => {
+test("sessions brings Claude Code and Codex, the first the one a session names none; a module gives another beside them, and a second one of an id is left out", async () => {
   const claude = agent('claude-code')
   const told = console.error
   const errors: unknown[] = []

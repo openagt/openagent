@@ -2,8 +2,8 @@ import type { PackagePlugins } from '@openagt/plugins'
 import type { SessionFolder, SessionPlugin } from '../plugin.js'
 
 /**
- * What gives a session a checkout of its own and copies of repos (`sessions.folder`): the first module's that
- * has it, on or not, since a checkout it made is its to take back. None in an OpenAgent without one: every
+ * What gives a session a copy of its own and copies of repos (`sessions.folder`): the first module's that
+ * has it, on or not, since a copy it made is its to take back. None in an OpenAgent without one: every
  * session of a project then works in the project's own folder.
  */
 export function folderPart(plugins: Pick<PackagePlugins, 'modules'>): SessionFolder | undefined {

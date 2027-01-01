@@ -3,8 +3,8 @@ import { ChevronRight, X } from 'lucide-react'
 import { Linked, Button, capitalized, cn, Facts, FocusHome, PaneTitle, Tooltip, TooltipContent, TooltipTrigger, useIsMobile } from '@openagt/ui/module'
 import { formatElapsed, navRowClass } from '@openagt/ui/module/sessions'
 import { panesPage } from '../lib/panes.js'
-import { anyModelName, RunMark, runTone, runWord, useAgents } from '@openagt/sessions/parts'
-import type { RunEvent } from '../../../src/log/run-event.js'
+import { anyModelName, SessionMark, sessionTone, sessionWord, useAgents } from '@openagt/sessions/parts'
+import type { SessionEvent } from '../../../src/log/session-event.js'
 import { revealSubagent, useRevealedSubagent } from '../lib/reveal.js'
 import { arrange, subagentRows, subagentTranscript, type SubagentRow } from '../lib/subagents.js'
 import { useCut } from '../lib/use-cut.js'
@@ -14,7 +14,7 @@ import { Seconds } from './ToolCalls.js'
 import { StopTask } from './StopTask.js'
 import { tokenWords } from './ContextCircle.js'
 
-// The pane of a run's subagents, beside its chat: a calm list of them, one line each (its state's
+// The pane of a session's subagents, beside its chat: a calm list of them, one line each (its state's
 // mark, its name, how long it worked), what waits on the person and what failed first; and under
 // the list the one a row opened, here or in the chat, as Claude Code on the web shows a subagent:
 // the whole prompt it was given, what it runs on, what it said and did, and what that came to. A
@@ -29,19 +29,19 @@ const CARD_OFFSET = 6 + 1 + 8
 
 export function SubagentsPanel({
   projectId,
-  agentId,
+  sessionId,
   events,
   live,
 }: {
   projectId: string
   /** The main agent. */
-  agentId: string
+  sessionId: string
   /** The main agent's log. */
-  events: readonly RunEvent[]
+  events: readonly SessionEvent[]
   /** Whether the main agent's process is working. */
   live: boolean
 }) {
-  const page = panesPage(projectId, agentId)
+  const page = panesPage(projectId, sessionId)
   const asked = useRevealedSubagent(page)
   const rows = useMemo(() => subagentRows(events, live), [events, live])
   const shown = rows.find(row => row.key === asked?.key)
@@ -73,7 +73,7 @@ export function SubagentsPanel({
         ref={list}
         fold={fold}
         page={page}
-        run={{ projectId, agentId }}
+        session={{ projectId, sessionId }}
         rows={rows}
         shown={shown?.key}
         onPick={key => revealSubagent(page, key === shown?.key ? undefined : key)}
@@ -93,23 +93,23 @@ function rowOf(list: HTMLElement | null, key: string | undefined): HTMLElement |
   return [...(list?.querySelectorAll<HTMLElement>('[data-key]') ?? [])].find(row => row.dataset['key'] === key) ?? null
 }
 
-/** Whether the person opened the ended ones' fold, by the run's page: theirs once pressed, for the page's life. */
+/** Whether the person opened the ended ones' fold, by the session's page: theirs once pressed, for the page's life. */
 const foldsOpened = new Map<string, boolean>()
 
 /**
- * The run's subagents, by {@link arrange}: what waits on the person, what failed, what works, what
+ * The session's subagents, by {@link arrange}: what waits on the person, what failed, what works, what
  * ended, those past eight rows folded. While the person is in it, it holds still (`useHold`): a row
  * that ends keeps its place, so the row under the pointer stays the one it was, and the fold neither
  * closes nor opens under the hand; the person's own press on it applies at once.
  */
-function SubagentList({ ref, fold, page, run, rows, shown, onPick, className }: {
+function SubagentList({ ref, fold, page, session, rows, shown, onPick, className }: {
   ref: RefObject<HTMLDivElement | null>
   /** The fold's line, while it is drawn. */
   fold: Ref<HTMLButtonElement>
-  /** The run's page, which keeps the person's fold. */
+  /** The session's page, which keeps the person's fold. */
   page: string
-  /** The run, which a working row's ■ stops one subagent of. */
-  run: Run
+  /** The session, which a working row's ■ stops one subagent of. */
+  session: Session
   rows: readonly SubagentRow[]
   shown: string | undefined
   onPick: (key: string) => void
@@ -123,7 +123,7 @@ function SubagentList({ ref, fold, page, run, rows, shown, onPick, className }: 
   // Which rows stand in which part, held while the person is in the list; each row drawn from its newest state.
   const held = useHold(ref, useMemo(() => arrange(rows), [rows]))
   const byKey = new Map(rows.map(row => [row.key, row]))
-  const item = (row: SubagentRow) => <SubagentItem key={row.key} row={row} run={run} open={row.key === shown} onPick={onPick} />
+  const item = (row: SubagentRow) => <SubagentItem key={row.key} row={row} session={session} open={row.key === shown} onPick={onPick} />
   return (
     <div ref={ref} className={cn('min-h-0 overflow-y-auto px-2 pt-2', className)}>
       {held.parts.map(({ name, keys }) => {
@@ -183,15 +183,15 @@ function Span({ row }: { row: SubagentRow }): ReactNode {
 }
 
 
-/** A run, by its project and its id. */
-type Run = { projectId: string; agentId: string }
+/** A session, by its project and its id. */
+type Session = { projectId: string; sessionId: string }
 
 /**
  * One subagent, one line: its state's mark, its name and how long it worked, the compact row of the
  * pane's lists (ui/look/spacing.md 3), and while it works its ■ where its coding agent can stop it
  * alone. One that failed is one line too: nothing says why.
  */
-function SubagentItem({ row, run, open, onPick }: { row: SubagentRow; run: Run; open: boolean; onPick: (key: string) => void }) {
+function SubagentItem({ row, session, open, onPick }: { row: SubagentRow; session: Session; open: boolean; onPick: (key: string) => void }) {
   const models = useAgents()
   const timed = row.working || row.endedAt !== undefined
   const time = useId()
@@ -209,7 +209,7 @@ function SubagentItem({ row, run, open, onPick }: { row: SubagentRow; run: Run; 
               data-key={row.key}
               aria-expanded={open}
               // Its time is what describes it, not its name: a name said again every second floods the ear.
-              aria-label={[row.name, runWord(row.status)].join(' · ')}
+              aria-label={[row.name, sessionWord(row.status)].join(' · ')}
               aria-describedby={timed ? time : undefined}
               onClick={() => onPick(row.key)}
               className={cn(navRowClass(open), 'min-w-0 flex-1')}
@@ -217,7 +217,7 @@ function SubagentItem({ row, run, open, onPick }: { row: SubagentRow; run: Run; 
           }
         >
           <span className="flex h-5 w-4 shrink-0 items-center justify-center">
-            <RunMark status={row.status} />
+            <SessionMark status={row.status} />
           </span>
           <span ref={name} className="min-w-0 flex-1 truncate text-start">
             {row.name}
@@ -234,9 +234,9 @@ function SubagentItem({ row, run, open, onPick }: { row: SubagentRow; run: Run; 
           <span className="flex items-center justify-between gap-4 text-xs text-muted-foreground">
             {model}
             <span className="flex shrink-0 items-center gap-1.5">
-              <RunMark status={row.status} className="size-3" />
-              {capitalized(runWord(row.status))}
-              {/* Its dot stands with its time: the chat's counter says nothing in a run's first two seconds. */}
+              <SessionMark status={row.status} className="size-3" />
+              {capitalized(sessionWord(row.status))}
+              {/* Its dot stands with its time: the chat's counter says nothing in a session's first two seconds. */}
               {timed && (
                 <span className="tabular-nums empty:hidden before:me-1.5 before:content-['·']">
                   {!row.working && 'ran '}
@@ -247,13 +247,13 @@ function SubagentItem({ row, run, open, onPick }: { row: SubagentRow; run: Run; 
           </span>
         </TooltipContent>
       </Tooltip>
-      {row.working && row.call.task !== undefined && <StopTask projectId={run.projectId} agentId={run.agentId} task={row.call.task} name={row.name} />}
+      {row.working && row.call.task !== undefined && <StopTask projectId={session.projectId} sessionId={session.sessionId} task={row.call.task} name={row.name} />}
     </li>
   )
 }
 
 /** The subagent a row opened, under the list: its name over its prompt and what it said and did. */
-function Shown({ row, events, onClose }: { row: SubagentRow; events: readonly RunEvent[]; onClose: () => void }) {
+function Shown({ row, events, onClose }: { row: SubagentRow; events: readonly SessionEvent[]; onClose: () => void }) {
   const phone = useIsMobile()
   // Its transcript is the main agent's events that are its own, shown as plain steps here.
   const callId = row.call.id
@@ -321,7 +321,7 @@ function PaneHead({ row }: { row: SubagentRow }) {
         </section>
       )}
       {(row.model !== undefined || ended) && (
-        <Facts facts={[row.model !== undefined && `Model ${anyModelName(models, row.model)}`, ended && <span className={runTone(row.status)}>{runWord(row.status)}</span>]} className="text-muted-foreground" />
+        <Facts facts={[row.model !== undefined && `Model ${anyModelName(models, row.model)}`, ended && <span className={sessionTone(row.status)}>{sessionWord(row.status)}</span>]} className="text-muted-foreground" />
       )}
     </div>
   )
@@ -343,8 +343,8 @@ function PaneFoot({ row, calls }: { row: SubagentRow; calls: number }) {
 }
 
 /** One of a call's own events without the mark that makes the main agent's chat pass it over. */
-function untagged(e: RunEvent): RunEvent {
+function untagged(e: SessionEvent): SessionEvent {
   if (e.kind !== 'driver' || !('subagent' in e.event)) return e
   const { subagent: _subagent, ...event } = e.event
-  return { ...e, event } as RunEvent
+  return { ...e, event } as SessionEvent
 }

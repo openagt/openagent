@@ -3,7 +3,7 @@ import { homedir } from 'node:os'
 import { isAbsolute, join, relative, resolve } from 'node:path'
 import type { AgentAccount } from '@openagt/agent-driver'
 
-// The Claude accounts runs may use (`@openagt/agent-driver` keeps the list): the person's own
+// The Claude accounts sessions may use (`@openagt/agent-driver` keeps the list): the person's own
 // login, which Claude Code keeps (the Mac's Keychain, else its own login file), and the ones added
 // beside it, each a whole login of Claude Code's own in a folder of OpenAgent's
 // (`CLAUDE_CONFIG_DIR`), signed in with `claude auth login` (his pick, 2026-11-25: such a login
@@ -71,7 +71,7 @@ function isAccountsPath(dir: string, env: NodeJS.ProcessEnv): boolean {
   return path === '' || (!path.startsWith('..') && !isAbsolute(path))
 }
 
-/** What an added account's folder shares with the person's: their conversations, always; their setup, which the run's switches load or leave as for any account. */
+/** What an added account's folder shares with the person's: their conversations, always; their setup, which the session's switches load or leave as for any account. */
 const SHARED = ['projects', 'settings.json', 'CLAUDE.md', 'rules', 'agents', 'commands', 'skills', 'plugins', 'output-styles', 'hooks']
 
 /**
@@ -140,6 +140,22 @@ export function accountEnv(account: AgentAccount, env: NodeJS.ProcessEnv): NodeJ
   return { ...folderEnv(folder, env), ...GOES_ON }
 }
 
+/** The file Claude Code keeps who the person's own login is in, and the MCP servers they set up for themselves. */
+const personalFile = (env: NodeJS.ProcessEnv): string => join(ownEnv(env)['CLAUDE_CONFIG_DIR'] ?? env['HOME'] ?? homedir(), '.claude.json')
+
+/**
+ * The MCP servers the person set up for themselves, for a turn that runs with an added account's folder: an account has a
+ * `.claude.json` of its own, with none in it. Nothing for their own login, which has them.
+ */
+export function personalServers(env: NodeJS.ProcessEnv): Record<string, unknown> {
+  if (!env['CLAUDE_CONFIG_DIR'] || !isAccountsPath(env['CLAUDE_CONFIG_DIR'], env)) return {}
+  try {
+    return { ...(JSON.parse(readFileSync(personalFile(env), 'utf8')) as { mcpServers?: Record<string, unknown> }).mcpServers }
+  } catch {
+    return {}
+  }
+}
+
 /** Who the login kept in a Claude folder is, as Claude Code keeps it after a sign-in; none when it keeps none. */
 export function folderAccountId(folder: string): string | undefined {
   try {
@@ -167,12 +183,12 @@ export function loginEnded(dir: string): boolean {
 
 /**
  * Who the person's own Claude login on this computer is, as Claude Code keeps it after a browser
- * login: what a login this computer makes for another goes with. Nothing when it is logged in to
+ * login: what a login this computer makes for another goes with. Nothing when it is signed in to
  * no account, or keeps no id.
  */
 export function claudeAccountHere(env: NodeJS.ProcessEnv = process.env): string | undefined {
   try {
-    const kept = JSON.parse(readFileSync(join(ownEnv(env)['CLAUDE_CONFIG_DIR'] ?? env['HOME'] ?? homedir(), '.claude.json'), 'utf8')) as { oauthAccount?: { accountUuid?: unknown } }
+    const kept = JSON.parse(readFileSync(personalFile(env), 'utf8')) as { oauthAccount?: { accountUuid?: unknown } }
     const id = kept.oauthAccount?.accountUuid
     return typeof id === 'string' && id.trim() !== '' ? id.trim() : undefined
   } catch {

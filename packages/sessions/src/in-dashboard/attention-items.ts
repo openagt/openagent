@@ -6,12 +6,12 @@ import type { AgentState } from './setup.js'
 /** The item about this computer: no coding agent can run yet. */
 export const CONNECT_ITEM = 'connect'
 
-/** The item about the run to start, for the agent `id`: its id names the agent the fix acts on. */
+/** The item about the session to start, for the agent `id`: its id names the agent the fix acts on. */
 export function agentItem(id: string): string {
   return `agent:${id}`
 }
 
-/** The agent an item about the run to start is for, by {@link agentItem}'s id. */
+/** The agent an item about the session to start is for, by {@link agentItem}'s id. */
 export function agentOfItem(item: string | undefined): string | undefined {
   return item?.startsWith('agent:') ? item.slice('agent:'.length) : undefined
 }
@@ -22,8 +22,8 @@ export function notInstalled(state: AgentState): boolean {
 }
 
 /** Whether what is in the way of the agent is its own login. */
-export function loggedOut(state: AgentState): boolean {
-  return / logged in/.test(state.problem ?? '')
+export function signedOut(state: AgentState): boolean {
+  return / signed in/.test(state.problem ?? '')
 }
 
 /** The note about this computer that the agent `id` has a newer version out. */

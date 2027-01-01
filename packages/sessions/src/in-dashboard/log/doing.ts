@@ -1,13 +1,13 @@
-import type { RunEvent } from '../../log/run-event.js'
+import type { SessionEvent } from '../../log/session-event.js'
 
 /** How long a line saying what a session is doing may be. */
 const DOING_MAX = 140
 
 /**
- * What a working run is doing, as its row of a list of subagents says it: the last thing it did (a
+ * What a working session is doing, as its row of a list of subagents says it: the last thing it did (a
  * tool it used, with what) or said, on one line; the last tool it used; and how many calls it made so far.
  */
-export interface AgentDoing {
+export interface SessionDoing {
   doing?: string
   /**
    * The call it is at, when a call is the last thing it did, in the parts its line in the chat is
@@ -20,10 +20,10 @@ export interface AgentDoing {
   calls: number
 }
 
-/** What a run's events say it is doing; none when they say no step and no word. */
-export function doingOf(events: readonly RunEvent[]): AgentDoing | undefined {
+/** What a session's events say it is doing; none when they say no step and no word. */
+export function doingOf(events: readonly SessionEvent[]): SessionDoing | undefined {
   let doing: string | undefined
-  let step: AgentDoing['step']
+  let step: SessionDoing['step']
   let tool: string | undefined
   let calls = 0
   for (const event of events) {

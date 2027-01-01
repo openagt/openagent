@@ -24,7 +24,7 @@ export const WATCH_EVERY_MS = 60_000
 /** How long a watcher waits at most: a suite still pending after this is left to a person. */
 export const WATCH_FOR_MS = 6 * 60 * 60_000
 
-/** Under `.branches/`: one log per watched pull request. Not a checkout name, so nothing lists it. */
+/** Under `.branches/`: one log per watched pull request. Not a copy name, so nothing lists it. */
 export const WATCH_LOG_DIR = 'merge-on-green'
 
 export type WatchOutcome =
@@ -41,6 +41,8 @@ interface PrView {
   isDraft: boolean
   checks: ChecksState
   failed: string[]
+  /** When something last happened to it, a push too. */
+  updatedAt?: string
 }
 
 /**
@@ -50,18 +52,18 @@ interface PrView {
  * A read gh cannot answer is `pending`: acting on an unreadable status must never merge.
  */
 export async function readPr(repo: string, number: number, gh: GhRunner): Promise<PrView> {
-  let parsed: { state: string; isDraft: boolean; statusCheckRollup?: unknown }
+  let parsed: { state: string; isDraft: boolean; statusCheckRollup?: unknown; updatedAt?: string }
   try {
-    parsed = JSON.parse(await gh(['pr', 'view', String(number), '--json', 'state,isDraft,statusCheckRollup'], repo)) as typeof parsed
+    parsed = JSON.parse(await gh(['pr', 'view', String(number), '--json', 'state,isDraft,statusCheckRollup,updatedAt'], repo)) as typeof parsed
     if (typeof parsed.state !== 'string' || typeof parsed.isDraft !== 'boolean') throw new Error('Missing pull request state')
   } catch {
     return { state: 'OPEN', isDraft: false, checks: 'pending', failed: [] }
   }
-  const { state, isDraft } = parsed
+  const { state, isDraft, updatedAt } = parsed
   // As the mark counts them: a check run again counts as it ran last, not as the run a newer one cancelled.
   const checks = parseChecks([{ url: '', statusCheckRollup: parsed.statusCheckRollup }])[0]?.checks ?? []
   const failed = checks.filter(check => check.state === 'failed').map(check => check.name)
-  return { state, isDraft, checks: checks.length === 0 ? 'none' : failed.length > 0 ? 'failing' : checksGoing(checks) ? 'pending' : 'passing', failed }
+  return { state, isDraft, checks: checks.length === 0 ? 'none' : failed.length > 0 ? 'failing' : checksGoing(checks) ? 'pending' : 'passing', failed, ...(updatedAt !== undefined ? { updatedAt } : {}) }
 }
 
 export interface WatchOptions {

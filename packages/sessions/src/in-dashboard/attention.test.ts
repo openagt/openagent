@@ -11,7 +11,7 @@ import type { AgentState } from './setup.js'
 const NO_UPDATES = async () => []
 
 const CLAUDE: AgentState = { agent: 'claude-code', label: 'Claude Code', list: 'claude', ready: true }
-const CODEX_OUT: AgentState = { agent: 'codex', label: 'Codex', list: 'codex', ready: false, problem: '`codex` is not logged in.' }
+const CODEX_OUT: AgentState = { agent: 'codex', label: 'Codex', list: 'codex', ready: false, problem: '`codex` is not signed in.' }
 const CLAUDE_MISSING: AgentState = { agent: 'claude-code', label: 'Claude Code', list: 'claude', ready: false, problem: '`claude` not found', fix: { kind: 'install', command: 'curl -fsSL https://claude.ai/install.sh | bash', problem: '`claude` not found' } }
 
 test('with no coding agent that can run here, one to connect is about this computer, fixed by the window an account is added in; asked about a project, it is not said', async () => {
@@ -27,28 +27,28 @@ test('with no coding agent that can run here, one to connect is about this compu
     },
   ])
   assert.deepEqual(await agentAttention({}, memorySettings(), async () => [CLAUDE, CODEX_OUT], NO_UPDATES), [], 'one that can run is enough')
-  // A project's pages, asked about it, leave this computer's step to the onboarding card: the run's item says it under the box.
+  // A project's pages, asked about it, leave this computer's step to the onboarding card: the session's item says it under the box.
   assert.deepEqual(await agentAttention({ project: { id: 'p', name: 'p', dir: '/p' } }, memorySettings(), async () => [CLAUDE_MISSING, CODEX_OUT], NO_UPDATES), [])
 })
 
-test("asked with the launcher's picks, what stops the agent they would run on is about the run to start: the one named, else the Default profile's, else the first", async () => {
+test("asked with the launcher's picks, what stops the agent they would run on is about the session to start: the one named, else the Default profile's, else the first", async () => {
   const settings = memorySettings()
   const states = async () => [CLAUDE, CODEX_OUT]
   assert.deepEqual(await agentAttention({ options: {} }, settings, states, NO_UPDATES), [], 'the first can run')
   // Logged out, one step with the press that takes it in the app, not the command the check would have typed.
-  const codex = { kind: 'setup', scope: 'run', id: 'agent:codex', words: 'Connect Codex', detail: 'Sessions run on Codex, with your own account.', fix: { label: 'Connect Codex', action: 'connect' } }
+  const codex = { kind: 'setup', scope: 'session', id: 'agent:codex', words: 'Connect Codex', detail: 'Sessions run on Codex, with your own account.', fix: { label: 'Connect Codex', action: 'connect' } }
   assert.deepEqual(await agentAttention({ options: { 'agent-driver': { driver: 'codex' } } }, settings, states, NO_UPDATES), [codex])
   await settings.set(PROFILES, [{ id: 'default', name: 'Default', options: { 'agent-driver': { driver: 'codex' } } }])
   assert.deepEqual(await agentAttention({ options: {} }, settings, states, NO_UPDATES), [codex])
-  assert.deepEqual(await agentAttention({ options: { 'agent-driver': { driver: 'claude-code' } } }, settings, states, NO_UPDATES), [], 'the run names its own')
+  assert.deepEqual(await agentAttention({ options: { 'agent-driver': { driver: 'claude-code' } } }, settings, states, NO_UPDATES), [], 'the session names its own')
   assert.equal(agentOfItem(codex.id), 'codex')
 })
 
 test("an agent whose program is missing is installed by its package's command, said under its words; while it installs, there is nothing to press", async () => {
   const items = await agentAttention({ options: {} }, memorySettings(), async () => [CLAUDE_MISSING, { ...CODEX_OUT, ready: true }], NO_UPDATES)
-  assert.deepEqual(items, [{ kind: 'setup', scope: 'run', id: 'agent:claude-code', words: 'Claude Code is not installed.', detail: '`curl -fsSL https://claude.ai/install.sh | bash`', fix: { label: 'Install Claude Code', action: 'install' } }])
+  assert.deepEqual(items, [{ kind: 'setup', scope: 'session', id: 'agent:claude-code', words: 'Claude Code is not installed.', detail: '`curl -fsSL https://claude.ai/install.sh | bash`', fix: { label: 'Install Claude Code', action: 'install' } }])
   const installing = await agentAttention({ options: {} }, memorySettings(), async () => [{ ...CLAUDE_MISSING, fixing: 'install' }, { ...CODEX_OUT, ready: true }], NO_UPDATES)
-  assert.deepEqual(installing, [{ kind: 'setup', scope: 'run', id: 'agent:claude-code', words: 'Installing Claude Code…', detail: '`curl -fsSL https://claude.ai/install.sh | bash`' }])
+  assert.deepEqual(installing, [{ kind: 'setup', scope: 'session', id: 'agent:claude-code', words: 'Installing Claude Code…', detail: '`curl -fsSL https://claude.ai/install.sh | bash`' }])
   const failed = await agentAttention({ options: {} }, memorySettings(), async () => [{ ...CLAUDE_MISSING, failed: 'curl: (6) Could not resolve host' }, { ...CODEX_OUT, ready: true }], NO_UPDATES)
   assert.equal(failed[0]?.detail, '`curl -fsSL https://claude.ai/install.sh | bash` curl: (6) Could not resolve host')
 })
@@ -57,11 +57,11 @@ test('an agent whose program is there and does not start is said with why, not a
   const problem = '`codex` is installed but does not start: Error: Missing optional dependency @openai/codex-linux-x64.'
   const broken: AgentState = { agent: 'codex', label: 'Codex', list: 'codex', ready: false, problem, fix: { kind: 'install', command: 'npm install -g @openai/codex', problem } }
   const items = await agentAttention({ options: { 'agent-driver': { driver: 'codex' } } }, memorySettings(), async () => [CLAUDE, broken], NO_UPDATES)
-  assert.deepEqual(items, [{ kind: 'setup', scope: 'run', id: 'agent:codex', words: problem, detail: '`npm install -g @openai/codex`', fix: { label: 'Install Codex', action: 'install' } }])
+  assert.deepEqual(items, [{ kind: 'setup', scope: 'session', id: 'agent:codex', words: problem, detail: '`npm install -g @openai/codex`', fix: { label: 'Install Codex', action: 'install' } }])
 })
 
-test('with no coding agent that can run, the item about the run to start is the step of connecting one, said again: it names that step, which the Overview shows in its card', async () => {
-  const [item] = await agentAttention({ options: {} }, memorySettings(), async () => [CLAUDE_MISSING, CODEX_OUT], NO_UPDATES).then(items => items.filter(each => each.scope === 'run'))
+test('with no coding agent that can run, the item about the session to start is the step of connecting one, said again: it names that step, which the Overview shows in its card', async () => {
+  const [item] = await agentAttention({ options: {} }, memorySettings(), async () => [CLAUDE_MISSING, CODEX_OUT], NO_UPDATES).then(items => items.filter(each => each.scope === 'session'))
   assert.equal(item?.step, 'connect')
   const [alone] = await agentAttention({ options: { 'agent-driver': { driver: 'codex' } } }, memorySettings(), async () => [CLAUDE, CODEX_OUT], NO_UPDATES)
   assert.equal(alone?.step, undefined, 'with another agent that can run, the card has no such step')

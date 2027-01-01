@@ -8,7 +8,7 @@ import { gitignorePath } from './openagent-gitignore.js'
  * `.openagent/.gitignore` that adding it writes (`install.ts`, whose own check reads the same file,
  * #1600), so a `.openagent/` directory something else made never reads as ready while nothing keeps
  * OpenAgent's files out of git. Adding the folder again makes it ready. Said under the project's
- * name in a muted line, as a note: nothing stops its runs.
+ * name in a muted line, as a note: nothing stops its sessions.
  */
 export async function notActivated(project: ProjectRef, exists: (path: string) => Promise<boolean> = isFile): Promise<AttentionItem[]> {
   if (await exists(gitignorePath(project.dir)).catch(() => false)) return []

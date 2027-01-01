@@ -1,7 +1,7 @@
 import '../../../scripts/only-by-test-node.mjs'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { agentBranchName, isAgentBranch, isSafeAgentId } from '@openagt/sessions/folder'
+import { agentBranchName, isAgentBranch, isSafeSessionId } from '@openagt/sessions/folder'
 import { sessionNameOf } from './branch-names.js'
 
 test('sessionNameOf reads the session name off a renamed agent branch (#1725)', () => {
@@ -12,7 +12,7 @@ test('sessionNameOf reads the session name off a renamed agent branch (#1725)', 
   assert.equal(sessionNameOf('agent-agent-smith', 'r1'), 'agent-smith')
 })
 
-test('sessionNameOf: the branch a checkout was created on, a user branch and no branch carry no name (#1725)', () => {
+test('sessionNameOf: the branch a copy was created on, a user branch and no branch carry no name (#1725)', () => {
   assert.equal(sessionNameOf(agentBranchName('r1'), 'r1'), undefined)
   // Another agent's birth branch is a name for this one only by accident; it is still an agent branch.
   assert.equal(sessionNameOf(agentBranchName('r2'), 'r1'), 'r2')
@@ -21,12 +21,12 @@ test('sessionNameOf: the branch a checkout was created on, a user branch and no 
   assert.equal(sessionNameOf(undefined, 'r1'), undefined)
 })
 
-test('an agent branch is the one a checkout was created on or a renamed one; never the user\'s own', () => {
+test('an agent branch is the one a copy was created on or a renamed one; never the user\'s own', () => {
   assert.equal(agentBranchName('r1'), 'agent-r1')
   assert.equal(isAgentBranch(agentBranchName('r1')), true)
   assert.equal(isAgentBranch('agent-add-comments'), true)
   assert.equal(isAgentBranch('main'), false)
   assert.equal(isAgentBranch('data'), false)
-  assert.equal(isSafeAgentId('data-2'), true)
-  assert.equal(isSafeAgentId('../data'), false)
+  assert.equal(isSafeSessionId('data-2'), true)
+  assert.equal(isSafeSessionId('../data'), false)
 })

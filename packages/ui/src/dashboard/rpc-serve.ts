@@ -4,7 +4,6 @@ import { hostnameFromHostHeader, isLoopbackHost } from '../loopback-host.js'
 import { certificateNames } from '@openagt/local-data/secure-address'
 import type { DashboardContext } from '../dashboard-rpc/context.js'
 import { RPC_HANDLERS, callRpc } from '../dashboard-rpc/index.js'
-import { followChanges } from '../dashboard-rpc/changes.js'
 import { callModule } from '../dashboard-rpc/module-calls.js'
 import { errorMessage } from '../error-message.js'
 import { CALL_HEADER } from '../build-header.js'
@@ -16,7 +15,7 @@ import { constants as zlib, createGzip } from 'node:zlib'
  * CSRF guard for the state-changing RPCs. A browser attaches an `Origin`
  * header to every cross-site request, so we reject any POST whose Origin is not this
  * same server — otherwise a page on `evil.com` could `fetch()` the localhost dashboard and start or
- * steer a run, and so could a page another program serves on this computer: an app an agent made,
+ * steer a session, and so could a page another program serves on this computer: an app an agent made,
  * on another port of `localhost` or another address of this computer's. An
  * absent Origin means a non-browser caller (curl, the test suite) with no ambient session to abuse,
  * so it passes. Lives here beside the mount, its only caller.
@@ -88,7 +87,7 @@ export function moduleCallOf(path: string): { pkg: string; name: string } | unde
 }
 
 /**
- * The most a call's body may be, so a bad caller cannot make the daemon buffer without limit: room
+ * The most a call's body may be, so a bad caller cannot make OpenAgent buffer without limit: room
  * for an image a message goes with, sent whole as base64, a third more than its bytes.
  */
 const BODY_LIMIT = 6 * 1024 * 1024
@@ -110,33 +109,6 @@ function sendJson(req: IncomingMessage, res: ServerResponse, status: number, bod
   return sendBody(req, res, status, { 'content-type': 'application/json', 'cache-control': 'no-store' }, JSON.stringify(body))
 }
 
-/**
- * Tell the page each time what it shows changes (changes.ts), as Server-Sent Events,
- * until it goes away: it reads them again at once. A
- * comment line now and then keeps whatever passes the page's request on from taking it for idle.
- */
-function serveChangesStream(ctx: DashboardContext, req: IncomingMessage, res: ServerResponse): void {
-  res.writeHead(200, {
-    'content-type': 'text/event-stream',
-    'cache-control': 'no-store',
-    connection: 'keep-alive',
-    'x-accel-buffering': 'no',
-  })
-  // Said at once: the page knows it is told from here on.
-  res.write(': listening\n\n')
-  const stop = followChanges(ctx.app, change => void res.write(`data: ${JSON.stringify(change)}\n\n`))
-  const alive = setInterval(() => void res.write(': still\n\n'), STREAM_ALIVE_MS)
-  const finish = (): void => {
-    clearInterval(alive)
-    stop()
-  }
-  req.on('close', finish)
-  res.on('close', finish)
-}
-
-/** How often the changes stream says it is still there when it has nothing else to say. */
-const STREAM_ALIVE_MS = 25_000
-
 /** Whether `name` is a call the mount answers: one of the dashboard's RPCs, or a module's function (`<module>/<name>`). */
 function isCall(name: string): boolean {
   return moduleCallOf(name) !== undefined || RPC_HANDLERS[name] !== undefined
@@ -151,7 +123,7 @@ async function answer(ctx: DashboardContext, name: string, args: unknown[]): Pro
     const ret = moduleCall ? await callModule(ctx, args[0] as string | null, moduleCall.pkg, moduleCall.name, args[1]) : await callRpc(ctx, name, args)
     return { status: 200, body: { ret } }
   } catch (err) {
-    // An RPC that throws is a failed call, not a dead daemon: answered, and the daemon stays up.
+    // An RPC that throws is a failed call, not a dead OpenAgent: answered, and OpenAgent stays up.
     return { status: 500, body: { error: errorMessage(err) } }
   }
 }
@@ -229,10 +201,9 @@ async function serveBatch(ctx: DashboardContext, req: IncomingMessage, res: Serv
 }
 
 /**
- * Mount the dashboard's RPC surface (#405) on the daemon's `node:http` server: `POST /_rpc/<name>`
+ * Mount the dashboard's RPC surface (#405) on OpenAgent's `node:http` server: `POST /_rpc/<name>`
  * for the calls, `POST /_rpc/<module>/<name>` for a module's functions (`@openagt/ui/rpc`), sent
- * `[projectId, input]`, `GET /_rpc/changes` for when to
- * read the runs again. It runs in the daemon process, and acts through
+ * `[projectId, input]`. It runs in the process of OpenAgent, and acts through
  * `context`.
  *
  * Cross-origin POSTs are rejected (CSRF: a page on evil.com must not steer or start a session), as
@@ -248,7 +219,7 @@ export function makeRpcMount(context: DashboardContext): (req: IncomingMessage, 
   return async (req, res) => {
     // A fixed base, like every other request parse here: only the path and the query are read,
     // and a request carrying an empty or malformed `Host` made this throw — outside the handler's
-    // own try, so the daemon died of the unhandled rejection rather than answering the request.
+    // own try, so OpenAgent died of the unhandled rejection rather than answering the request.
     const url = new URL(req.url ?? '/', 'http://localhost')
     if (url.pathname !== RPC_PREFIX && !url.pathname.startsWith(`${RPC_PREFIX}/`)) return false
     if (!isSameOriginRequest(req)) {
@@ -264,10 +235,6 @@ export function makeRpcMount(context: DashboardContext): (req: IncomingMessage, 
 
     const name = url.pathname.slice(RPC_PREFIX.length + 1)
     try {
-      if (req.method === 'GET' && name === 'changes') {
-        serveChangesStream(context, req, res)
-        return true
-      }
       if (req.method === 'POST' && name === RPC_BATCH) {
         await serveBatch(context, req, res)
         return true
@@ -292,7 +259,7 @@ export function makeRpcMount(context: DashboardContext): (req: IncomingMessage, 
       if (typeof change === 'string') unanswered.add(sent)
       await sent.finally(() => unanswered.delete(sent))
     } catch (err) {
-      // An RPC that throws is a failed call, not a dead daemon: answer it and stay up. Without
+      // An RPC that throws is a failed call, not a dead OpenAgent: answer it and stay up. Without
       // this a rejected promise inside the mount became an unhandled rejection. A body left
       // unread (one past the bound) ends the connection with the answer: what is left of it is
       // no next request, and a connection kept for one would stay open waiting for it.

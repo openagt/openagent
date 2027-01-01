@@ -5,12 +5,12 @@ import { checkoutsByBranch, repoHasRemote } from './worktree.js'
 
 /**
  * How far each branch is past the base, and whether origin has it: the quick read beside
- * {@link readBranchStates}, for a caller that asks about every run's branch on a poll. It counts
+ * {@link readBranchStates}, for a caller that asks about every session's branch on a poll. It counts
  * commits and lists no file: a branch made before the repository's history was rewritten is
  * thousands of commits and files past the base, and listing its files is what made a read of
  * every branch take seconds. Every branch is answered by one `git for-each-ref`, however many are
- * asked, and the checkouts by one `git worktree list`: only a branch whose checkout is still there
- * costs a `git status` of its own, and a run's checkout stays only while it holds something.
+ * asked, and the copies by one `git worktree list`: only a branch whose copy is still there
+ * costs a `git status` of its own, and a session's copy stays only while it holds something.
  */
 export interface BranchAhead {
   branch: string
@@ -30,7 +30,7 @@ export interface BranchAhead {
   gone: boolean
   /** The default branch already contains it. */
   merged: boolean
-  /** How many paths the checkout under `.branches/` that is on it left uncommitted; 0 with no such checkout. */
+  /** How many paths the copy under `.branches/` that is on it left uncommitted; 0 with no such copy. */
   uncommitted: number
 }
 
@@ -39,14 +39,14 @@ const SEP = String.fromCharCode(31)
 
 /**
  * Each branch named, in that order. `from` is the commit they were made at, when the caller knows
- * it; one this machine does not have counts from the default branch alone. `uncommittedIn` counts
- * what a checkout left uncommitted: a caller that asks often keeps what it answered.
+ * it; one this computer does not have counts from the default branch alone. `uncommittedIn` counts
+ * what a copy left uncommitted: a caller that asks often keeps what it answered.
  */
-export async function readBranchesAhead(repo: string, branches: readonly string[], git: GitRunner = nodeGitRunner(), from?: string, uncommittedIn: UncommittedIn = checkout => uncommittedNow(checkout, git)): Promise<BranchAhead[]> {
+export async function readBranchesAhead(repo: string, branches: readonly string[], git: GitRunner = nodeGitRunner(), from?: string, uncommittedIn: UncommittedIn = copy => uncommittedNow(copy, git)): Promise<BranchAhead[]> {
   const ask = soft(git, repo)
   const [hasRemote, base, start] = await Promise.all([repoHasRemote(repo, git), detectBase(git, repo), from !== undefined ? commitOf(ask, from) : undefined])
   const bases = [base, start].flatMap(rev => (rev === undefined ? [] : [rev]))
-  const [refs, checkouts] = await Promise.all([readRefs(ask, bases), checkoutsByBranch(repo, git)])
+  const [refs, copies] = await Promise.all([readRefs(ask, bases), checkoutsByBranch(repo, git)])
   const asked = [...new Set(branches)]
   // A git older than the `ahead-behind` atom (2.41) refuses it: the branches asked, and only those,
   // are then counted by a `rev-list` each, side by side.
@@ -64,12 +64,12 @@ export async function readBranchesAhead(repo: string, branches: readonly string[
       if (to !== undefined && !pushTips.has(to)) pushTips.set(to, refs.get(to)?.tip ?? (await commitOf(ask, to)))
     }),
   )
-  // Asked only for a branch whose checkout is still there; one that cannot be read counts as nothing left.
+  // Asked only for a branch whose copy is still there; one that cannot be read counts as nothing left.
   const uncommitted = new Map<string, number>()
   await Promise.all(
     asked.map(async branch => {
-      const checkout = checkouts.get(branch)
-      if (checkout !== undefined) uncommitted.set(branch, await uncommittedIn(checkout).catch(() => 0))
+      const copy = copies.get(branch)
+      if (copy !== undefined) uncommitted.set(branch, await uncommittedIn(copy).catch(() => 0))
     }),
   )
   return branches.map(branch => {
@@ -92,12 +92,12 @@ export async function readBranchesAhead(repo: string, branches: readonly string[
   })
 }
 
-/** How many paths the checkout in this folder left uncommitted. */
-export type UncommittedIn = (checkout: string) => Promise<number>
+/** How many paths the copy in this folder left uncommitted. */
+export type UncommittedIn = (copy: string) => Promise<number>
 
 /** {@link UncommittedIn} as git says it now: one `git status`. */
-export async function uncommittedNow(checkout: string, git: GitRunner): Promise<number> {
-  return parsePorcelain(await git(['status', '--porcelain'], checkout)).length
+export async function uncommittedNow(copy: string, git: GitRunner): Promise<number> {
+  return parsePorcelain(await git(['status', '--porcelain'], copy)).length
 }
 
 interface Ref {
@@ -110,7 +110,7 @@ interface Ref {
 }
 
 /**
- * Every local branch and every branch of origin's this machine knows, by its full name: one
+ * Every local branch and every branch of origin's this computer knows, by its full name: one
  * `for-each-ref`, its `ahead-behind` atoms counting from each base. A git that refuses the atom
  * answers the refs alone, uncounted.
  */

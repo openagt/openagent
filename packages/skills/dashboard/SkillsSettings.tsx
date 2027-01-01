@@ -35,13 +35,13 @@ import { inWords } from './in-words.js'
 import { readInstalled, readProjectSkills, readStanding, sendInstall, sendRemove, sendSwitch, sendUpdate, SKILLS_SETTINGS, type ListedSkill, type SkillStanding } from './calls.js'
 
 // Settings › Skills (#2847, in Settings since #2917): the skills installed on this computer, which
-// every run of every project can get. A skill is installed from the address of its `SKILL.md` or its
+// every session of every project can get. A skill is installed from the address of its `SKILL.md` or its
 // folder on GitHub, or pasted; installing asks whether every agent gets it by default, which its
 // row's switch changes after. A project can differ, in its own Skills tab (`ProjectSkillsSettings.tsx`),
 // and the row names the ones that do (#3062). A profile and a session turn each one on or off over
 // that, in the gear's Skills line. A project's own skills are not listed here (#2884): that line
 // lists them, in the project. A row only says which projects have a skill of its name, which their
-// runs get instead.
+// sessions get instead.
 
 /** How often the entry reads again: a skill installed from another device, or a project's own of its name, shows within this. */
 const EVERY_MS = 15_000
@@ -157,7 +157,7 @@ function InstalledList({ skills, projects, again }: { skills: ListedSkill[]; pro
 
 /**
  * `differs`: the projects that have it the other way than its switch says. `own`: the projects whose
- * repository has a skill of this name, by their names: their runs get that one, which neither the
+ * repository has a skill of this name, by their names: their sessions get that one, which neither the
  * switch nor Update changes.
  */
 function InstalledRow({ skill, differs, own, again }: { skill: ListedSkill; differs: readonly UiProject[]; own: readonly string[]; again: () => Promise<void> }) {

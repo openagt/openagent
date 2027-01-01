@@ -10,7 +10,7 @@ import { guestOf, ownedFor, ownsIt, readCallersWith, teamCallerOf, type TeamCall
 // Settings through the store: each scope's own file, the default until something is set, and a
 // file a person broke by hand that never stops a module.
 
-const pace = defineSetting<number>({ key: 'scheduled-agents.pace', scope: 'project', default: 6, parse: value => (typeof value === 'number' && value > 0 ? value : undefined) })
+const pace = defineSetting<number>({ key: 'automations.pace', scope: 'project', default: 6, parse: value => (typeof value === 'number' && value > 0 ? value : undefined) })
 const editor = defineSetting<string>({ key: 'projects.editor', scope: 'computer', default: 'code', parse: value => (typeof value === 'string' ? value : undefined) })
 const name = defineSetting<string>({ key: 'user-info.name', scope: 'person', default: '', parse: value => (typeof value === 'string' ? value : undefined) })
 
@@ -32,7 +32,7 @@ test("a setting is its default until it is set, and each scope keeps its own", a
   assert.equal(await settings.get(pace, P2), 6, 'another project has its own')
   assert.equal(await settings.get(editor), 'zed')
   assert.equal(await settings.get(name), 'Ada')
-  assert.deepEqual(store.files(projectScope(P1)), { [SETTINGS_FILE]: '{\n  "scheduled-agents.pace": 2\n}\n' })
+  assert.deepEqual(store.files(projectScope(P1)), { [SETTINGS_FILE]: '{\n  "automations.pace": 2\n}\n' })
   assert.deepEqual(Object.keys(store.files(COMPUTER)), [SETTINGS_FILE])
   assert.deepEqual(Object.keys(store.files(PERSON)), [SETTINGS_FILE])
   assert.deepEqual(
@@ -43,8 +43,8 @@ test("a setting is its default until it is set, and each scope keeps its own", a
 
 test('a setting kept per project needs its project', async () => {
   const { settings } = fresh()
-  await assert.rejects(settings.get(pace), /scheduled-agents.pace is kept per project/)
-  await assert.rejects(settings.set(pace, 3), /scheduled-agents.pace is kept per project/)
+  await assert.rejects(settings.get(pace), /automations.pace is kept per project/)
+  await assert.rejects(settings.set(pace, 3), /automations.pace is kept per project/)
 })
 
 test('nothing is saved over a file a person left torn, as the settings it holds would be lost: the save says why', async () => {
@@ -59,7 +59,7 @@ test('a value that is not valid reads as the default, and a broken file as no se
   const { settings } = fresh()
   const store = memoryStore()
   const broken = settingsIn(store)
-  await store.save(projectScope(P1), { [SETTINGS_FILE]: '{"scheduled-agents.pace": -1}' })
+  await store.save(projectScope(P1), { [SETTINGS_FILE]: '{"automations.pace": -1}' })
   assert.equal(await broken.get(pace, P1), 6)
   await store.save(projectScope(P1), { [SETTINGS_FILE]: '{ torn' })
   assert.equal(await broken.get(pace, P1), 6)
@@ -106,7 +106,7 @@ test("a plugin's own row in a project is none until it is saved, and none again 
   assert.equal(await settings.get(own, P1), undefined)
 })
 
-test('on a machine shared by a team, a pick kept per person is each teammate’s own; the first owner’s is the machine’s', async () => {
+test('on a computer shared by a team, a pick kept per person is each teammate’s own; the first owner’s is the computer’s', async () => {
   const store = memoryStore()
   const settings = settingsIn(store)
   const agent = defineSetting<string>({ key: 'agent-driver.picked', scope: 'computer', default: 'claude', perPerson: true, parse: value => (typeof value === 'string' ? value : undefined) })
@@ -119,11 +119,11 @@ test('on a machine shared by a team, a pick kept per person is each teammate’s
     caller = { login: 'BrillOut', owner: false, owners: ['suleimansh'] }
     assert.equal(await settings.get(agent), 'claude', 'a teammate starts from the default, not the owner’s pick')
     await settings.set(agent, 'claude-opus')
-    assert.equal(await settings.get(editor), 'zed', 'a setting not kept per person is the machine’s for everyone')
+    assert.equal(await settings.get(editor), 'zed', 'a setting not kept per person is the computer’s for everyone')
     caller = { login: 'BrillOut', owner: true, owners: ['suleimansh', 'BrillOut'] }
     assert.equal(await settings.get(agent), 'claude-opus', 'made an owner, a teammate keeps their own pick')
     caller = undefined
-    assert.equal(await settings.get(agent), 'codex', 'with no team, the machine’s')
+    assert.equal(await settings.get(agent), 'codex', 'with no team, the computer’s')
     assert.deepEqual(JSON.parse((await store.read(COMPUTER, SETTINGS_FILE))!), { 'agent-driver.picked': 'codex', 'agent-driver.picked@brillout': 'claude-opus', 'projects.editor': 'zed' })
   } finally {
     readCallersWith(() => undefined)
@@ -137,13 +137,13 @@ test('a process acting for nobody, a scheduler, reads a pick kept per person as 
   await store.save(COMPUTER, async () => ({ [SETTINGS_FILE]: JSON.stringify({ 'agent-driver.picked': 'opus high', 'agent-driver.picked@brillout': 'opus xhigh', 'projects.editor': 'zed' }) }))
   const rom = settingsAs(settings, { login: 'BrillOut', owner: false, owners: ['suleimansh'] })
   assert.equal(await rom.get(agent), 'opus xhigh')
-  assert.equal(await rom.get(editor), 'zed', 'a setting not kept per person is the machine’s')
-  assert.equal(await settingsAs(settings, { login: 'suleimansh', owner: true, first: true, owners: ['suleimansh'] }).get(agent), 'opus high', 'the owner’s is the machine’s')
-  assert.equal(await settingsAs(settings, guestOf('brillout', ['suleimansh'])).get(agent), 'opus high', 'a guest’s is the machine’s, whatever their login')
+  assert.equal(await rom.get(editor), 'zed', 'a setting not kept per person is the computer’s')
+  assert.equal(await settingsAs(settings, { login: 'suleimansh', owner: true, first: true, owners: ['suleimansh'] }).get(agent), 'opus high', 'the owner’s is the computer’s')
+  assert.equal(await settingsAs(settings, guestOf('brillout', ['suleimansh'])).get(agent), 'opus high', 'a guest’s is the computer’s, whatever their login')
   assert.equal(await settings.get(agent), 'opus high', 'the settings themselves are left as they read')
 })
 
-test("a guest, a collaborator on no team whose words started a run, goes on this computer's things: every account is for them, and they survive the run's environment", () => {
+test("a guest, a collaborator on no team whose words started a session, goes on this computer's things: every account is for them, and they survive the session's environment", () => {
   const guest = guestOf('someone', ['suleimansh'])
   assert.deepEqual(guest, { login: 'someone', owner: false, owners: ['suleimansh'], guest: true })
   assert.equal(ownedFor(guest, { owner: 'brillout' }), true)

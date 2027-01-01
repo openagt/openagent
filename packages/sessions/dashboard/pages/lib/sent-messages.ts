@@ -1,4 +1,4 @@
-import type { RunEvent } from '../../../src/log/run-event.js'
+import type { SessionEvent } from '../../../src/log/session-event.js'
 import type { LogWindow } from '../../../src/log/log-window.js'
 import { answeredQuestion } from '@openagt/agent-driver/browser'
 import { isOpenAgentsPrompt } from './row-words.js'

@@ -1,5 +1,5 @@
-// The answer to a question a run stopped on goes back to its agent as one sentence, the same for
-// every module that answers and every host that resumes: a reader of the run's prompts (the chat)
+// The answer to a question a session stopped on goes back to its agent as one sentence, the same for
+// every module that answers and every host that resumes: a reader of the session's prompts (the chat)
 // reads the question and its answer back off them ({@link answeredQuestion}).
 
 /**

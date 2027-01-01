@@ -60,7 +60,7 @@ const rawRequest = (url: string, hostHeader: string): Promise<string> =>
 test('a request whose Host header is malformed is answered, not thrown past the server', async () => {
   // Node's parser accepts `Host:` (empty — so the `?? 'localhost'` fallback never applied) and
   // `Host: foo bar`; interpolating either into the parse base threw where nothing caught it, so
-  // any local process could end the daemon with one request it never answered.
+  // any local process could end OpenAgent with one request it never answered.
   const server = await mounted()
   try {
     for (const host of ['Host:', 'Host: foo bar']) {
@@ -99,7 +99,7 @@ test("a module's function is called at /_rpc/<module>/<name> with the project an
   const files = `${encodeURIComponent('@openagt/ui-pane-files')}/tree`
   try {
     // A project this computer does not know: the call's own refusal, travelling back.
-    assert.deepEqual(JSON.parse((await call(server.url, files, ['nowhere-1', { agentId: 'run-1' }])).body), { ret: { ok: false, error: 'unknown project' } })
+    assert.deepEqual(JSON.parse((await call(server.url, files, ['nowhere-1', { sessionId: 'session-1' }])).body), { ret: { ok: false, error: 'unknown project' } })
     // The page's own RPCs are reached by their name alone: the call of a module's function is none of them, and a path with a bad escape names no module.
     assert.equal((await call(server.url, 'callModule', ['p1', '@openagt/ui-pane-files', 'tree', {}])).status, 404)
     assert.equal((await call(server.url, '%zz/tree', ['p1', {}])).status, 404)
@@ -182,7 +182,7 @@ test('an inherited Object member is not an RPC', async () => {
   }
 })
 
-test('an RPC that throws answers 500 and the daemon stays up', async () => {
+test('an RPC that throws answers 500 and OpenAgent stays up', async () => {
   // A rejected promise inside the mount used to be an unhandled rejection, which takes the process
   // with it. A failing call is a failing call.
   const server = await mounted({
@@ -232,21 +232,6 @@ test('a request outside the RPC prefix is declined, so the static handler gets i
     const res = await fetch(`${server.url}/assets/app.js`)
     assert.equal(res.status, 404) // the test server's own fallback, i.e. the mount said "not mine"
   } finally {
-    await server.close()
-  }
-})
-
-test('the changes stream answers as Server-Sent Events, and says at once that it listens', async () => {
-  const server = await mounted()
-  const page = new AbortController()
-  try {
-    const res = await fetch(`${server.url}/_rpc/changes`, { signal: page.signal })
-    assert.equal(res.status, 200)
-    assert.match(res.headers.get('content-type') ?? '', /text\/event-stream/)
-    const { value } = await res.body!.getReader().read()
-    assert.equal(new TextDecoder().decode(value), ': listening\n\n')
-  } finally {
-    page.abort()
     await server.close()
   }
 })

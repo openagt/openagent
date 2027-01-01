@@ -4,18 +4,18 @@ import { test } from 'node:test'
 import { createPlugins } from '@openagt/plugins'
 import { memoryStore } from '@openagt/local-data/testing'
 import { sessionsWith } from '../engine/module.js'
-import { fakeSessions, runSummary } from '../testing.js'
+import { fakeSessions, sessionSummary } from '../testing.js'
 import type { SessionPlugin } from '../plugin.js'
 import { sessionRow, sessionRows } from './rows.js'
 
 const SHOP = { id: 'shop-1', name: 'shop', dir: '/w/shop' }
 const url = 'https://example.com/pull/7'
-const IN_SHOP = runSummary({ id: 'a', computer: 'another-box', pr: { number: 7, url } })
-const ALONE = runSummary({ id: 'b', options: { 'git-branches': { repos: [{ name: 'shop', from: '/w/shop' }] } } })
+const IN_SHOP = sessionSummary({ id: 'a', computer: 'another-box', pr: { number: 7, url } })
+const ALONE = sessionSummary({ id: 'b', options: { 'git-branches': { repos: [{ name: 'shop', from: '/w/shop' }] } } })
 
 /** The rows of a project's session and of one with no project, with a git host's module that read the first one's pull request. */
 function from(projects = async () => [SHOP]) {
-  const list = async (project: { id: string } | undefined, wanted?: { ids?: readonly string[] }) => (project ? [IN_SHOP] : [ALONE]).filter(run => !wanted?.ids || wanted.ids.includes(run.id))
+  const list = async (project: { id: string } | undefined, wanted?: { ids?: readonly string[] }) => (project ? [IN_SHOP] : [ALONE]).filter(session => !wanted?.ids || wanted.ids.includes(session.id))
   const host: SessionPlugin = { sessions: { requests: { read: () => [{ url, state: 'merged' }], onMoved: () => () => {} } } }
   return { plugins: createPlugins([{ module: sessionsWith({ open: () => fakeSessions({ list }) }) }, { module: { name: 'host', ...host } }], { store: memoryStore() }), projects }
 }

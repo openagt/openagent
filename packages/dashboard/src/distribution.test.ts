@@ -21,7 +21,7 @@ test("the distribution's modules load from its own install, and sessions gives C
     'skills',
     'sessions',
     'opencode',
-    'scheduled-agents',
+    'automations',
     'ui-pane-changes',
     'ui-pane-files',
     'saved-prompts',
@@ -72,7 +72,7 @@ test('every package the distribution lists is one of its own dependencies, insta
   }
 })
 
-test("openagent --uninstall is the install's: its help says what it takes off, and touches nothing", async () => {
+test("openagent --uninstall is the install's: its help says what it removes, and touches nothing", async () => {
   const { stdout } = await promisify(execFile)(process.execPath, [fileURLToPath(new URL('./bin.js', import.meta.url)), '--uninstall', '--help'])
   assert.match(stdout, /^Usage: openagent --uninstall$/m)
   assert.match(stdout, /the\s+`openagent`\s+command/)

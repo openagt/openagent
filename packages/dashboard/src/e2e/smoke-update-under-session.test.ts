@@ -24,7 +24,7 @@ test('a session page stays put through a restart into a new build, shows the car
     const session = page.url()
     await page.evaluate('window.notReloaded = true')
 
-    // OpenAgent stops, its runs pausing, and starts again into another build: its page is another
+    // OpenAgent stops, its sessions pausing, and starts again into another build: its page is another
     // (the build is its digest, read as OpenAgent starts), put back as it was once OpenAgent is up.
     const index = join(createRequire(import.meta.url).resolve('@openagt/ui/package.json'), '..', 'dist', 'dashboard-bundle', 'index.html')
     const built = await readFile(index, 'utf8')

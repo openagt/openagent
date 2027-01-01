@@ -4,7 +4,7 @@ import { delimiter } from 'node:path'
 
 /**
  * The PATH the person's terminal has now: their login shell, started as a terminal starts it
- * (`-i -l`, so `.zshrc` and `.zprofile` both run), asked for its PATH. OpenAgent runs as a
+ * (`-i -l`, so `.zshrc` and `.zprofile` both session), asked for its PATH. OpenAgent runs as a
  * service with the PATH its install's terminal had, so a coding agent or `gh` installed later, or
  * under another Node version of fnm or nvm, is in no folder of it: the checks said "not installed"
  * of what the terminal runs. Undefined when the shell does not answer in time, or on Windows,

@@ -8,7 +8,7 @@ import { MODELS_FRESH_MS, agentModels, firstAccountOf, keptModels, modelsAccount
 import { OWN_NAME, accountsPath, addAccount, shareAccount } from './accounts/accounts.js'
 import { testLogins } from './accounts/test-logins.js'
 import type { TeamCaller } from '@openagt/team'
-import type { DriverModel, RunAgent } from '@openagt/agent-driver'
+import type { DriverModel, CodingAgent } from '@openagt/agent-driver'
 
 /** An agent's question that answers each ask with the next of `answers`, counting the asks. */
 function asking(...answers: Array<DriverModel[] | Error>) {
@@ -24,7 +24,7 @@ function asking(...answers: Array<DriverModel[] | Error>) {
 }
 
 /** A coding agent whose driver lists `models`; none: one that cannot list them. */
-function agent(models?: () => Promise<DriverModel[]>): RunAgent {
+function agent(models?: () => Promise<DriverModel[]>): CodingAgent {
   return { id: 'codex', label: 'Codex', ready: async () => ({ problems: [], warnings: [] }), driver: () => (models ? { listModels: models } : {}) as never }
 }
 
@@ -66,7 +66,7 @@ test('an old answer still answers at once, and the agent is asked again behind i
   assert.equal(claude.asks, 3)
 })
 
-test('an agent is asked again once its runs take another account first: each account lists what it may use', async () => {
+test('an agent is asked again once its sessions take another account first: each account lists what it may use', async () => {
   const claude = asking([{ id: 'opus', name: 'Opus' }], [{ id: 'opus', name: 'Opus 5.5' }])
   let first = 'This computer'
   const models = keptModels(claude.ask, () => first)
@@ -135,7 +135,7 @@ test("the account a session takes first is read from its agent's list, the one i
   }
 })
 
-test("on a team, the account a caller's sessions take first is the one they picked, else their own, not the machine's first (#2523)", () => {
+test("on a team, the account a caller's sessions take first is the one they picked, else their own, not the computer's first (#2523)", () => {
   const dir = mkdtempSync(join(tmpdir(), 'models-team-'))
   try {
     const env = { XDG_CONFIG_HOME: dir }
@@ -146,7 +146,7 @@ test("on a team, the account a caller's sessions take first is the one they pick
     addAccount('Suleiman', 'codex-free', path)
     addAccount('Rom', 'codex-pro', path, new Date(), undefined, 'brillout')
     shareAccount('Rom', true, ROM, path)
-    assert.equal(firstAccountOf(codex, undefined, env)?.name, OWN_NAME, 'the machine’s order, with nobody calling')
+    assert.equal(firstAccountOf(codex, undefined, env)?.name, OWN_NAME, 'the computer’s order, with nobody calling')
     assert.equal(firstAccountOf(codex, { caller: ROM }, env)?.name, 'Rom')
     assert.equal(firstAccountOf(codex, { caller: SULEIMAN, account: 'Rom' }, env)?.name, 'Rom')
   } finally {
@@ -185,7 +185,7 @@ test("an agent's models are asked of its driver, on a rotation that starts on th
     addAccount('Dani', 'codex-dani', accountsPath('codex'))
     const asked: (string | undefined)[] = []
     let shipped = 0
-    const codex: RunAgent = {
+    const codex: CodingAgent = {
       ...agent(),
       accounts: testLogins('codex'),
       driver: ({ env, accounts }) => ({ listModels: async () => (asked.push(accounts?.first(env)?.name), [{ id: 'gpt-6-luna', name: 'GPT-6-Luna' }]) }) as never,

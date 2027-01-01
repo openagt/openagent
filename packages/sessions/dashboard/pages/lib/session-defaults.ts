@@ -1,6 +1,6 @@
 import { DEFAULT_PROFILE } from '../../../src/browser.js'
 import type { ProfileOptions } from '../../../src/profiles.js'
-import type { RunOptions } from '../../../src/run-options.js'
+import type { SessionOptions } from '../../../src/session-options.js'
 import { usePolled } from '@openagt/ui/module'
 import type { PublishPick } from '../../../src/in-dashboard/publish-levels.js'
 import { sessionsServer } from '../../parts/server.js'
@@ -11,7 +11,7 @@ const DEFAULTS_MS = 30_000
 /** What a session starts with where it picks nothing. */
 export interface SessionDefaults {
   /** Each module's options, as its controls take them. */
-  options: RunOptions
+  options: SessionOptions
   /** How far its work goes when it finishes; none where the profile does not say. */
   publish?: PublishPick
 }

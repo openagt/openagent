@@ -81,8 +81,8 @@ export function outsideVm({ vm }: Pick<Safety, 'vm'>): Warning[] {
   ]
 }
 
-/** GitHub's warnings, each look kept for a while; `loggedOut` says the person's `gh` was logged out of a login here, so its warning goes now. */
-export function githubWarnings(deps: Partial<WarningsDeps> = {}): ((args: WarningsArgs, accounts: GitAccounts) => Promise<Warning[]>) & { loggedOut: (login: string) => void } {
+/** GitHub's warnings, each look kept for a while; `signedOut` says the person's `gh` was signed out of a login here, so its warning goes now. */
+export function githubWarnings(deps: Partial<WarningsDeps> = {}): ((args: WarningsArgs, accounts: GitAccounts) => Promise<Warning[]>) & { signedOut: (login: string) => void } {
   const { logins, own, browsers, reach, now } = { ...realDeps, ...deps }
   const here = keptFor(
     async again => ({ logins: await own(again), browsers: browsers() }),
@@ -108,8 +108,8 @@ export function githubWarnings(deps: Partial<WarningsDeps> = {}): ((args: Warnin
       ...found.browsers.map((name): Warning => ({ id: `browser:${name}`, words: `${name} is signed in to GitHub on this computer.`, detail: 'Agents run as you here, so they could use that browser. In a VM or on a second computer, they can\'t.' })),
     ]
   }
-  const loggedOut = (login: string) => here.change(found => ({ ...found, logins: found.logins.filter(one => one.place !== 'gh' || one.login === undefined || !sameLogin(one.login, login)) }))
-  return Object.assign(look, { loggedOut })
+  const signedOut = (login: string) => here.change(found => ({ ...found, logins: found.logins.filter(one => one.place !== 'gh' || one.login === undefined || !sameLogin(one.login, login)) }))
+  return Object.assign(look, { signedOut })
 }
 
 /** What one agent's account was given, in a line, with the repositories behind it, each with its access; nothing when it was given none. */

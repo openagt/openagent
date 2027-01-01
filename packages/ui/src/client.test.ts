@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url'
 //
 // Walk the real import graph rather than trusting the rule to be remembered. It
 // walks the *compiled* output, not the source: `import type` erases at compile,
-// so source would report type-only edges (run-view -> driver) as false leaks.
+// so source would report type-only edges (session-view -> driver) as false leaks.
 // What ships is what matters.
 const OUT = dirname(fileURLToPath(import.meta.url))
 

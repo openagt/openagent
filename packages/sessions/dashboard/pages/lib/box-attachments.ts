@@ -21,7 +21,7 @@ export interface BoxAttachment {
   file?: { name: string; size?: number } | undefined
   /** The name the dashboard kept it under; absent while it goes, or when it could not be kept. */
   name?: string | undefined
-  /** Why it could not be kept: it stays in the box, said, until it is taken out. */
+  /** Why it could not be kept: it stays in the box, said, until it is removed. */
   error?: string | undefined
 }
 
@@ -60,7 +60,7 @@ export function attachmentsHold(attachments: readonly BoxAttachment[]): string |
 
 /**
  * The images and files of the box `draftKey` names: those it was left with, kept with its draft
- * across a reload; what drops, pastes and picks add, each kept at once; and what takes them out.
+ * across a reload; what drops, pastes and picks add, each kept at once; and what removes them.
  */
 export function useBoxAttachments(draftKey: string | undefined) {
   const [attachments, setAttachments] = useState<BoxAttachment[]>(() => (draftKey !== undefined ? keptDraftAttachments(draftKey).map(keptAttachment) : []))

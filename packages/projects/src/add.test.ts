@@ -26,7 +26,7 @@ function told(): { said: string[]; lifecycle: { added: (project: ProjectRef) => 
   return { said, lifecycle: { added: async project => void said.push(`${project.id} ${project.dir}`) } }
 }
 
-test('a folder is put on the list once, by its path; taken off by its id, and an id not there changes nothing', async () => {
+test('a folder is put on the list once, by its path; removed by its id, and an id not there changes nothing', async () => {
   const settings = memorySettings()
   const first = await listProject(settings, '/repos/a/', '2026-11-01T00:00:00.000Z')
   assert.deepEqual(first, { record: { id: projectId('/repos/a'), path: '/repos/a', addedAt: '2026-11-01T00:00:00.000Z' }, added: true })
@@ -38,7 +38,7 @@ test('a folder is put on the list once, by its path; taken off by its id, and an
   assert.deepEqual((await settings.get(PROJECTS)).map(project => project.path), ['/repos/b', '/repos/c'])
 })
 
-test('the folders searched for repos: each once, by its absolute path, up to the cap; one taken off goes', async () => {
+test('the folders searched for repos: each once, by its absolute path, up to the cap; one removed goes', async () => {
   const settings = memorySettings()
   await addRepoFolder(settings, '/work/clients/')
   await addRepoFolder(settings, '/work/clients')

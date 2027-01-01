@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { createPlugins, type Plugins } from '@openagt/plugins'
 import type { AgentAccount, UsageWindow } from '@openagt/agent-driver'
 import { memoryStore } from '@openagt/local-data/testing'
-import type { AutomationRoom, ScheduledAgentsPlugin } from '@openagt/scheduled-agents/plugin'
+import type { AutomationRoom, AutomationsPlugin } from '@openagt/automations/plugin'
 import { LINE, daysOf, paceName, pointsOf } from './line.js'
 import usageLimitModule from './module.js'
 
@@ -20,12 +20,12 @@ const DANI: AgentAccount = { name: 'Dani', login: 'd', owner: 'dani' }
 /** The plugin in a distribution with a store, on or off. */
 const distribution = (on: boolean): Plugins => createPlugins([{ module: usageLimitModule, on }], { store: memoryStore() })
 
-/** Where a run on one of `accounts` may go, as Automations asks the plugin, each account as full as `used` says, one it does not name unread; and which were read. */
+/** Where a session on one of `accounts` may go, as Automations asks the plugin, each account as full as `used` says, one it does not name unread; and which were read. */
 async function room(plugins: Plugins, accounts: AgentAccount[], used: Record<string, number>): Promise<{ room: AutomationRoom; read: string[] }> {
   const read: string[] = []
   const usage = async ({ name }: AgentAccount) => (read.push(name), used[name] === undefined ? undefined : week(used[name]))
-  const [module] = await plugins.on<ScheduledAgentsPlugin>()
-  return { room: (await module?.['scheduled-agents']?.automationLimit?.({ dir: '/project', agent: 'claude-code', accounts, usage, now: NOW, settings: plugins.settings })) ?? {}, read }
+  const [module] = await plugins.on<AutomationsPlugin>()
+  return { room: (await module?.automations?.automationLimit?.({ dir: '/project', agent: 'claude-code', accounts, usage, now: NOW, settings: plugins.settings })) ?? {}, read }
 }
 
 test('a beta plugin kept per computer, off until a person switches it on: off, automations are not held, wherever an account stands', async () => {
@@ -34,7 +34,7 @@ test('a beta plugin kept per computer, off until a person switches it on: off, a
   assert.deepEqual(await room(distribution(false), [ROM], { 'This computer': 99 }), { room: {}, read: [] })
 })
 
-test("on, a run goes on the first account under the computer's one line, whoever's it is, and waits with every account past it", async () => {
+test("on, a session goes on the first account under the computer's one line, whoever's it is, and waits with every account past it", async () => {
   const plugins = distribution(true)
   const used = { 'This computer': 60, Dani: 45 }
   // Half a day of the week's allowance past the boundary until it is moved: 43% + 7, so 45% has room.
@@ -47,14 +47,14 @@ test("on, a run goes on the first account under the computer's one line, whoever
   assert.deepEqual(await room(plugins, [ROM, DANI], used), { room: { account: 'This computer' }, read: ['This computer'] }, 'the first has room: the next is not read')
 })
 
-test('an added account is held to how full it is now, not to what its last run saw: it may have been used elsewhere since (#3177)', async () => {
+test('an added account is held to how full it is now, not to what its last session saw: it may have been used elsewhere since (#3177)', async () => {
   const added = { ...DANI, windows: [{ window: 'seven_day', percentUsed: 10, resetsAt: NOW + 4 * DAY }], windowsAt: NOW - DAY }
   const { room: none } = await room(distribution(true), [added], { Dani: 90 })
   assert.ok('reason' in none)
   assert.match(none.reason, /Dani: Current week \(all models\) has 10% left/)
 })
 
-test('an account that cannot be read now is passed over, and with no other the run waits', async () => {
+test('an account that cannot be read now is passed over, and with no other the session waits', async () => {
   const plugins = distribution(true)
   assert.deepEqual((await room(plugins, [ROM, DANI], { Dani: 10 })).room, { account: 'Dani' })
   assert.deepEqual((await room(plugins, [ROM], {})).room, { reason: 'automations can use no account now (This computer: its usage could not be read)' })

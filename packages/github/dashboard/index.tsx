@@ -1,10 +1,10 @@
 // github's UI part: the package's `./dashboard` export. OpenAgent's own GitHub accounts, on the
 // Accounts page (`settings.section` in `accounts`), with the dialog that adds one, which also fixes "Connect
-// GitHub" wherever its Node part says it (`attention.fix`); the account a run works as, a line of
+// GitHub" wherever its Node part says it (`attention.fix`); the account a session works as, a line of
 // the gear's menu under the message box (`composer.control` at `setup`), with the levels of the
 // Auto menu that open a pull request (`composer.auto`) and the branch it goes into; the repos its accounts
 // reach and the person's own public ones, in the project picker (`project.repos`), with the users and organizations named in
-// Settings › GitHub (`settings.section`); the pull request presses of an ended run's work, in the
+// Settings › GitHub (`settings.section`); the pull request presses of an ended session's work, in the
 // bar above its message box (`chat.handoff`), the read of its requests at GitHub while its page
 // shows (`chat.part` at `labels`), and each request's checks after its number (`pr.checks`); the project's page on GitHub and a repository created
 // for it, in the project's menu and a session's (`project.menu`, `chat.menu`); and where `#12` in

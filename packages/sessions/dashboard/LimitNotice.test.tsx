@@ -12,7 +12,7 @@ vi.mock('./parts/server.js', () => ({
 }))
 
 function render(working = false) {
-  return rendered(<LimitNotice projectId="p" agentId="2026-12-03T02-38-28-716Z" ended={!working} />)
+  return rendered(<LimitNotice projectId="p" sessionId="2026-12-03T02-38-28-716Z" ended={!working} />)
 }
 
 afterEach(() => {
@@ -36,7 +36,7 @@ test('before the reset it says the limit and when it resets, and offers no press
   })
   expect(screen.getByText(/The limit has reset, so you can continue the session/)).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
-  await waitFor(() => expect(calls.goOn).toHaveBeenCalledWith({ agentId: '2026-12-03T02-38-28-716Z' }))
+  await waitFor(() => expect(calls.goOn).toHaveBeenCalledWith({ sessionId: '2026-12-03T02-38-28-716Z' }))
 })
 
 test('with another account with room, it goes on there at once', async () => {

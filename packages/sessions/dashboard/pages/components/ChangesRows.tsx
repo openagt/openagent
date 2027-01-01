@@ -1,7 +1,7 @@
 import { useLayoutEffect, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { cn } from '@openagt/ui/module'
-import { partPrs, PR_MARKS, RowsOfRun, type UiChatPartProps } from '@openagt/sessions/parts'
+import { partPrs, PR_MARKS, RowsOfSession, type UiChatPartProps } from '@openagt/sessions/parts'
 import { hasManyPrs } from '../lib/labelled-prs.js'
 import { WorkRows } from './EarlierPrRows.js'
 
@@ -18,8 +18,8 @@ const FOLDED = '[data-ended]:not(:has([data-next-step]))'
 /** How many rows are folded: "31 merged", "31 merged, 1 closed". */
 const foldedWords = (merged: number, closed: number): string => [merged > 0 && `${merged} merged`, closed > 0 && `${closed} closed`].filter(Boolean).join(', ')
 
-export function ChangesRows({ run }: { run: UiChatPartProps }) {
-  const many = hasManyPrs(partPrs(run))
+export function ChangesRows({ session }: { session: UiChatPartProps }) {
+  const many = hasManyPrs(partPrs(session))
   const [rows, setRows] = useState<HTMLDivElement | null>(null)
   const [folded, setFolded] = useState('')
   const [open, setOpen] = useState(false)
@@ -42,9 +42,9 @@ export function ChangesRows({ run }: { run: UiChatPartProps }) {
       // The keyboard goes through the rows as they are seen, where the browser can (`reading-flow`).
       className={cn('flex flex-col', many && '[reading-flow:flex-visual] [&>[data-ended]:not(:has([data-next-step]))]:order-2', many && !open && '[&>[data-ended]:not(:has([data-next-step]))]:hidden')}
     >
-      <RowsOfRun run={run} titled={many}>
-        <WorkRows run={run} />
-      </RowsOfRun>
+      <RowsOfSession session={session} titled={many}>
+        <WorkRows session={session} />
+      </RowsOfSession>
       {many && folded !== '' && (
         <button type="button" aria-expanded={open} className="focus-ring order-1 -mx-1.5 flex min-h-8 items-center gap-2 rounded-md px-1.5 text-sm hover:bg-accent" onClick={() => setOpen(!open)}>
           <Icon className={cn('size-4 shrink-0', tone)} aria-hidden />

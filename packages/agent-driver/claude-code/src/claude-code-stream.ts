@@ -210,7 +210,7 @@ function backgroundStopped(tasks: readonly BackgroundTask[], ms: number): string
 export class StreamJsonParser {
   private finalText = ''
   private assistantText = ''
-  private sessionId?: string
+  private codingAgentSessionId?: string
   private usage?: DriverUsage
   /** How full the conversation was at the last model call of this turn: that call's own `usage`. */
   private context?: number
@@ -250,7 +250,7 @@ export class StreamJsonParser {
   /** The CLI's stdin, while the turn is talked to: where its permission requests are answered. */
   private io: CliIo | undefined
   /** What makes an event of what the CLI loaded, once it was asked ({@link askLoaded}). */
-  private sayLoaded: ((loaded: Loaded, sessionId: string | undefined) => DriverEvent) | undefined
+  private sayLoaded: ((loaded: Loaded, codingAgentSessionId: string | undefined) => DriverEvent) | undefined
   /** What the CLI answered it loaded, and its MCP servers. */
   private loaded: Omit<Loaded, 'servers'> | undefined
   private servers: LoadedServer[] = []
@@ -306,14 +306,14 @@ export class StreamJsonParser {
    * makes an event of. One too old to know the request refuses it, and nothing is said. Its MCP servers it is asked
    * for as the model begins to answer: it knows them all only about half a second in, once it fetched the account's.
    */
-  askLoaded(say: (loaded: Loaded, sessionId: string | undefined) => DriverEvent): void {
+  askLoaded(say: (loaded: Loaded, codingAgentSessionId: string | undefined) => DriverEvent): void {
     this.sayLoaded = say
     this.control(LOADED_REQUEST, { subtype: 'get_context_usage', detail: 'summary' })
   }
 
   /** What the CLI loaded: said once its MCP servers are known, and as the turn ends, for what a server slow to connect had to tell the agent. */
   private saidLoaded(): DriverEvent[] {
-    return this.sayLoaded && this.loaded ? [this.sayLoaded({ ...this.loaded, servers: this.servers }, this.sessionId)] : []
+    return this.sayLoaded && this.loaded ? [this.sayLoaded({ ...this.loaded, servers: this.servers }, this.codingAgentSessionId)] : []
   }
 
   /**
@@ -512,7 +512,7 @@ export class StreamJsonParser {
       ...(this.refused !== undefined ? { refused: this.refused } : {}),
       ...(this.rejected?.resetsAt !== undefined ? { resetsAt: this.rejected.resetsAt } : {}),
       ...(this.windows ? { windows: this.windows } : {}),
-      ...(this.sessionId !== undefined ? { sessionId: this.sessionId } : {}),
+      ...(this.codingAgentSessionId !== undefined ? { codingAgentSessionId: this.codingAgentSessionId } : {}),
     }
   }
 
@@ -535,9 +535,9 @@ export class StreamJsonParser {
     // it (#1322). Emitted only when it changes; every subsequent line repeats the same id.
     const announced: DriverEvent[] = this.pending
     this.pending = []
-    if (typeof obj['session_id'] === 'string' && obj['session_id'] !== this.sessionId) {
-      this.sessionId = obj['session_id']
-      announced.push({ type: 'session', sessionId: this.sessionId })
+    if (typeof obj['session_id'] === 'string' && obj['session_id'] !== this.codingAgentSessionId) {
+      this.codingAgentSessionId = obj['session_id']
+      announced.push({ type: 'coding-agent-session', codingAgentSessionId: this.codingAgentSessionId })
     }
     const type = obj['type']
     // The agent writes or is written to: it is awake, and waits on nothing.
@@ -725,7 +725,7 @@ export class StreamJsonParser {
     // over every call it made, which is a different number and a much bigger one.
     const context = within === undefined ? contextOf((message as Record<string, unknown>)['usage']) : undefined
     const events: DriverEvent[] = within !== undefined ? this.subagentModel(within, (message as Record<string, unknown>)['model']) : []
-    // Said as it changes, for the run's context to fill up while the turn goes on: a call's blocks each repeat its usage.
+    // Said as it changes, for the session's context to fill up while the turn goes on: a call's blocks each repeat its usage.
     if (context !== undefined && context !== this.context) events.push({ type: 'context', tokens: context })
     if (context !== undefined) this.context = context
     events.push(...this.turnTokens(message as Record<string, unknown>))
@@ -884,7 +884,7 @@ export class StreamJsonParser {
     const text = this.finalText || this.assistantText
     return {
       text,
-      ...(this.sessionId ? { sessionId: this.sessionId } : {}),
+      ...(this.codingAgentSessionId ? { codingAgentSessionId: this.codingAgentSessionId } : {}),
       ...(this.usage ? { usage: this.usage } : {}),
       ...(this.asked ? { question: this.asked } : {}),
       ...(this.stopping && !this.succeeded && this.asked === undefined ? { stopped: true as const } : {}),
@@ -895,7 +895,7 @@ export class StreamJsonParser {
    * What the CLI asks before a tool call runs (`can_use_tool`), answered on stdin. The agent's
    * question is shown to the person, who answers it in the chat, and the turn is stopped on it
    * as Esc stops Claude Code's: a denied question is asked once more in plain words, a stopped
-   * one is not. A run in this mode has no other call to ask about; one that comes is refused,
+   * one is not. A session in this mode has no other call to ask about; one that comes is refused,
    * as `claude -p` refuses what nobody can approve.
    */
   private handleRequest(obj: Record<string, unknown>): DriverEvent[] {
@@ -970,7 +970,7 @@ export function askedQuestion(input: unknown): Question | undefined {
 }
 
 /**
- * Pull the account's quota standing off a `rate_limit_event` line (#517):
+ * Pull the account's usage off a `rate_limit_event` line (#517):
  * `{status, resetsAt, rateLimitType}`. The agent emits one per turn, so this is
  * free telemetry — no extra call, no polling. Returns undefined when the payload
  * is missing the parts we'd gate on, so a malformed line stays silent rather
@@ -1053,7 +1053,7 @@ function parseUsage(obj: Record<string, unknown>): DriverUsage | undefined {
   // Omit costUsd when there is no price, never 0: a spending limit reads 0 as "free"
   // and undefined as "unknown" (#540), and Codex reports tokens without a price.
   return {
-    // Claude Code's `total_cost_usd` is the session's, resumed or not: 15.67, then 32.47, then 50.22 for three turns of one.
+    // Claude Code's `total_cost_usd` is its own session's, resumed or not: 15.67, then 32.47, then 50.22 for three turns of one.
     ...(typeof cost === 'number' && Number.isFinite(cost) ? { costUsd: cost, costSoFar: true as const } : {}),
     inputTokens: num(usage['input_tokens']),
     outputTokens: num(usage['output_tokens']),

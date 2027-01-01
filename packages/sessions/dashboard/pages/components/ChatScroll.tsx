@@ -70,7 +70,7 @@ export const SCROLL_KEYS = new Set(['ArrowDown', 'ArrowUp', 'End', 'Home', 'Page
  * end, and only the person stops it: a wheel, a touch, a scrolling key, a drag of the scroll bar that
  * leaves the end, or text they select or the middle button taking the page up.
  * Content that grows never does. The scroller's own following rested on
- * the page's state of the run and on which way the last scroll went, and an answer streaming in
+ * the page's state of the session and on which way the last scroll went, and an answer streaming in
  * pieces faster than it caught up stopped it: the page stood still, the rest of the answer below
  * the fold, and its arrow hidden, as the scroller still took itself to be following. Here every
  * growth of the chat while it follows brings its end back into view (gliding, while the agent works).
@@ -85,8 +85,8 @@ export const SCROLL_KEYS = new Set(['ArrowDown', 'ArrowUp', 'End', 'Home', 'Page
  */
 export function KeepFollowing({ viewport, stick, sent, settling = false, question, keyed }: { viewport: RefObject<HTMLDivElement | null>; stick: boolean; sent: number; /** The chat opened at its end and its texts are not drawn yet: it stays at its end until they are. */ settling?: boolean; /** The row of the question the chat waits on, once its card is drawn. */ question?: string | undefined; /** Set to what a scrolling key pressed in the chat tells it (the scroll box's own `onKeyDown`). */ keyed: MutableRefObject<(() => void) | null> }) {
   // A chat that opens following its end follows it, and so does one whose agent goes again; one
-  // opened elsewhere (an ended run's last reply) waits for the person to reach the end. The page's
-  // state of the run going quiet for a moment, mid-answer, stops nothing: only the person does.
+  // opened elsewhere (an ended session's last reply) waits for the person to reach the end. The page's
+  // state of the session going quiet for a moment, mid-answer, stops nothing: only the person does.
   const following = useRef(stick || settling)
   // Where the chat last stood once scrolled: rows that land under its end leave it "at its end".
   const atEnd = useRef(true)
@@ -122,7 +122,7 @@ export function KeepFollowing({ viewport, stick, sent, settling = false, questio
     following.current = false
     scrollToMessage(question, { align: 'start' })
   }, [question, viewport, scrollToMessage])
-  // An ended run's chat opens at its end, and on a slow page before the plugins that draw its
+  // An ended session's chat opens at its end, and on a slow page before the plugins that draw its
   // messages are in: the rows come up with no words, then grow by them, and the chat, which follows
   // nothing, was left short of its end by what they grew. Until they are drawn it stays at its end,
   // unless the person scrolled away; then it follows nothing again.
@@ -183,7 +183,7 @@ export function KeepFollowing({ viewport, stick, sent, settling = false, questio
     const grows = new ResizeObserver(follow)
     grows.observe(view)
     for (const child of view.children) grows.observe(child)
-    // A row added or taken out changes the content's height, which the observer above sees; a new
+    // A row added or removed changes the content's height, which the observer above sees; a new
     // content element (none here) would not be observed, so the list of children is watched too.
     const rows = typeof MutationObserver === 'undefined' ? undefined : new MutationObserver(follow)
     rows?.observe(view, { childList: true, subtree: true, characterData: true })
@@ -251,7 +251,7 @@ const NEAR_TOP_MIN_PX = 2000
 /**
  * Reads the lines before the first one shown as the reader nears it, a few screens ahead, as they scroll up; and
  * while the chat does not fill its view, which no scroll up can reach the top of, once it stands where it opens and
- * each time a batch has landed. Only the reader's own way up reads ahead: a long run's turns are folded to a line
+ * each time a batch has landed. Only the reader's own way up reads ahead: a long session's turns are folded to a line
  * each, so a chat that opened within a few screens of its top read batch after batch, its whole log (1.3 MB, twelve
  * reads in a row) before anyone scrolled. Once they scroll up, each batch that lands with them still near the top
  * reads the next, as a wheel turned at the very top moves nothing and says nothing; rows put above them move their

@@ -58,7 +58,7 @@ const names = (answer: Run, list?: 'claude' | 'codex'): string[] => {
   return (list ? (said as Record<string, { name: string }[]>)[list]! : (said as { name: string }[])).map(a => a.name)
 }
 
-test("list answers each list's accounts in the order runs try them, how full and whether limited, and never a login", () =>
+test("list answers each list's accounts in the order sessions try them, how full and whether limited, and never a login", () =>
   inDir(async env => {
     addAccount('Dani', 'sk-ant-oat01-secret', accountsPath('claude', env))
     markLimited('Dani', Date.now() + 60_000, Date.now(), accountsPath('claude', env))
@@ -221,7 +221,7 @@ test('adding says a computer has no browser on Linux with no display', () =>
     assert.deepEqual(await adding({ ...noScreen, WAYLAND_DISPLAY: 'wayland-0' }), {})
   }))
 
-test("remove takes an added account off, and the agent forgets what it kept of it; the person's own and a name not there are refused", () =>
+test("remove removes an added account, and the agent forgets what it kept of it; the person's own and a name not there are refused", () =>
   inDir(async env => {
     addAccount('Dani', 'codex-dani', accountsPath('codex', env))
     const forgotten: AgentAccount[] = []
@@ -260,21 +260,21 @@ test('list says who the own login is while it goes by no given name', () =>
 test("logout runs the agent's own logout, of the person's own login, in the user's environment, and answers its list with the row out", () =>
   inDir(async env => {
     let there = true
-    const loggedOut: NodeJS.ProcessEnv[] = []
-    const codex = agents({}, { ownLoginThere: () => there, logOut: given => (loggedOut.push(given), (there = false), Promise.resolve()) })
+    const signedOut: NodeJS.ProcessEnv[] = []
+    const codex = agents({}, { ownLoginThere: () => there, signOut: given => (signedOut.push(given), (there = false), Promise.resolve()) })
     assert.equal((JSON.parse((await run(['list'], env, codex)).out[0]!) as Record<string, { signedOut?: true }[]>)['codex']![0]!.signedOut, undefined)
-    const out = await run(['logout', 'codex'], env, codex)
+    const out = await run(['sign-out', 'codex'], env, codex)
     assert.equal(out.code, 0)
     assert.equal((JSON.parse(out.out[0]!) as { signedOut?: true }[])[0]!.signedOut, true)
-    assert.deepEqual(loggedOut, [env])
+    assert.deepEqual(signedOut, [env])
   }))
 
 test("logout says why not: a login from the environment is not the agent's to end, and a logout that fails is said", () =>
   inDir(async env => {
-    const given = await run(['logout', 'claude'], { ...env, CLAUDE_CODE_OAUTH_TOKEN: 'x' }, agents({ envLogins: ['CLAUDE_CODE_OAUTH_TOKEN'], logOut: () => assert.fail('no logout for a login from the environment') }))
+    const given = await run(['sign-out', 'claude'], { ...env, CLAUDE_CODE_OAUTH_TOKEN: 'x' }, agents({ envLogins: ['CLAUDE_CODE_OAUTH_TOKEN'], signOut: () => assert.fail('no logout for a login from the environment') }))
     assert.equal(given.code, 1)
     assert.match(given.err.join('\n'), /environment variable CLAUDE_CODE_OAUTH_TOKEN/)
-    const broke = await run(['logout', 'codex'], env, agents({}, { logOut: () => Promise.reject(new Error('no codex here')) }))
+    const broke = await run(['sign-out', 'codex'], env, agents({}, { signOut: () => Promise.reject(new Error('no codex here')) }))
     assert.equal(broke.code, 1)
     assert.match(broke.err.join('\n'), /Could not sign out: no codex here/)
   }))
@@ -451,7 +451,7 @@ test('a command with no coding agent handed down to it says so: there is no list
     assert.equal((await run(['--help'], env, { logins: () => Promise.resolve([]) })).code, 0)
   }))
 
-test("an added account whose login is gone is listed signed out; add under its name signs in to it again, in its place, and what the agent kept of the old login goes; runs skip it meanwhile", () =>
+test("an added account whose login is gone is listed signed out; add under its name signs in to it again, in its place, and what the agent kept of the old login goes; sessions skip it meanwhile", () =>
   inDir(async env => {
     addAccount('Dani', 'old-login', accountsPath('claude', env))
     addAccount('Rom', 'rom-login', accountsPath('claude', env))

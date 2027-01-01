@@ -15,7 +15,7 @@ const PRESSES = cn('mt-6 flex gap-2', DIALOG_PRESSES_CLASS)
 // shows that the add is on its way, or why it was not made; once the project is there it closes, and
 // whoever opened it shows the project (#3086). Opened with an empty address, it asks for one.
 //
-// The agents' records stay on this machine; the project's Agent data page shares them later.
+// The agents' records stay on this computer; the project's Agent data page shares them later.
 //
 // It behaves like the dialog it claims to be (#948): Esc closes, Tab stays inside, focus
 // returns to the opener on close.

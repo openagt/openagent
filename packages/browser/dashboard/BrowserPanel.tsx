@@ -41,13 +41,13 @@ function NoBrowser() {
  * says how many errors the page has. The stream is held only while the pane is on screen: a
  * closed pane, or a page in the background asks the session's computer for nothing.
  */
-export function BrowserPanel({ projectId, agentId, activity }: UiPaneProps) {
+export function BrowserPanel({ projectId, sessionId, activity }: UiPaneProps) {
   const canvas = useRef<HTMLCanvasElement>(null)
-  const { live, address, setAddress, editing, lines, cursor, agent, picture, selected } = useScreen(projectId, agentId, activity, canvas)
+  const { live, address, setAddress, editing, lines, cursor, agent, picture, selected } = useScreen(projectId, sessionId, activity, canvas)
 
-  if (!agentId) return <PaneNote>Open a session to see its browser.</PaneNote>
+  if (!sessionId) return <PaneNote>Open a session to see its browser.</PaneNote>
 
-  const send = (input: ScreenInput): void => void sendToScreen(projectId, agentId, input)
+  const send = (input: ScreenInput): void => void sendToScreen(projectId, sessionId, input)
   const onKey = (e: KeyboardEvent): void => {
     // Copy and paste are the browser's own events, below; select-all is not, so it is sent as
     // the command it stands for. Every other key with a hold on it belongs to the dashboard.
@@ -146,7 +146,7 @@ export function BrowserPanel({ projectId, agentId, activity }: UiPaneProps) {
  * the picture is, and what the page has selected. A session with no browser is asked again every
  * few seconds, and at once when the agent does something (`activity`).
  */
-function useScreen(projectId: string, agentId: string | undefined, activity: number | undefined, canvas: RefObject<HTMLCanvasElement | null>) {
+function useScreen(projectId: string, sessionId: string | undefined, activity: number | undefined, canvas: RefObject<HTMLCanvasElement | null>) {
   const [live, setLive] = useState(false)
   const [address, setAddress] = useState('')
   const [lines, setLines] = useState<ConsoleLine[]>([])
@@ -165,7 +165,7 @@ function useScreen(projectId: string, agentId: string | undefined, activity: num
   const askNow = useRef<(() => void) | undefined>(undefined)
 
   useEffect(() => {
-    if (!agentId || !visible) return
+    if (!sessionId || !visible) return
     let stopped = false
     let again: ReturnType<typeof setTimeout> | undefined
     const gone = new AbortController()
@@ -179,7 +179,7 @@ function useScreen(projectId: string, agentId: string | undefined, activity: num
     }
     const watch = async (): Promise<void> => {
       askNow.current = undefined
-      const stream = await watchScreen(projectId, agentId, gone.signal)
+      const stream = await watchScreen(projectId, sessionId, gone.signal)
       if (stopped) return
       if (!stream) return later()
       const parts = streamReader()
@@ -249,7 +249,7 @@ function useScreen(projectId: string, agentId: string | undefined, activity: num
       clearTimeout(again)
       gone.abort()
     }
-  }, [projectId, agentId, visible])
+  }, [projectId, sessionId, visible])
 
   // The agent did something: it may have opened its browser just now.
   useEffect(() => askNow.current?.(), [activity])

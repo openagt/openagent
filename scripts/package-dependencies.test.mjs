@@ -30,7 +30,7 @@ const usesOf = pkg =>
   files
     .filter(file => file.startsWith(`${pkg.dir}/`))
     .flatMap(file => {
-      if (file.endsWith('/SKILL.md')) return /^[ -]+with-plugin: true$/m.test(readFileSync(join(root, file), 'utf8')) ? [{ file, from: '@openagt/scheduled-agents' }] : []
+      if (file.endsWith('/SKILL.md')) return /^[ -]+with-plugin: true$/m.test(readFileSync(join(root, file), 'utf8')) ? [{ file, from: '@openagt/automations' }] : []
       if (!/\.(ts|tsx|mts)$/.test(file)) return []
       return [...readFileSync(join(root, file), 'utf8').matchAll(IMPORT)].map(([, ...from]) => ({ file, from: from.find(Boolean) }))
     })

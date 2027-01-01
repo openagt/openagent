@@ -2,7 +2,7 @@ import type { DriverEvent, DriverTurn } from './agent.js'
 
 /**
  * A turn asked to continue a conversation its coding agent no longer has: deleted after the agent
- * keeps them (Claude Code, 30 days by default), never saved, or saved on another machine. Nothing
+ * keeps them (Claude Code, 30 days by default), never saved, or saved on another computer. Nothing
  * of the turn was said: the caller decides how to go on without it.
  */
 export class ConversationGoneError extends Error {
@@ -11,24 +11,24 @@ export class ConversationGoneError extends Error {
     /** The driver's id, e.g. `"codex"`. */
     readonly driver: string,
     /** The conversation it was asked to continue. */
-    readonly sessionId: string,
+    readonly codingAgentSessionId: string,
   ) {
-    super(`${driver} no longer has the conversation ${sessionId}`)
+    super(`${driver} no longer has the conversation ${codingAgentSessionId}`)
   }
 }
 
 /** The events a turn sends before it shows whether the conversation it continues is there. */
-const BEFORE_ANSWER = new Set<DriverEvent['type']>(['start', 'session', 'model', 'error'])
+const BEFORE_ANSWER = new Set<DriverEvent['type']>(['start', 'coding-agent-session', 'model', 'error'])
 
 /**
- * One turn that continues `sessionId`, its first events held back until one shows the conversation
+ * One turn that continues `codingAgentSessionId`, its first events held back until one shows the conversation
  * is there: the agent's CLI says it is gone only after the turn started, with an error. A turn on
  * a gone conversation sends no event and throws {@link ConversationGoneError}; any other turn sends
  * every event, in order. `isGone` reads the driver's failure.
  */
 export async function continuingTurn(
   driver: string,
-  sessionId: string,
+  codingAgentSessionId: string,
   emit: (event: DriverEvent) => void,
   isGone: (err: unknown) => boolean,
   turn: (emit: (event: DriverEvent) => void) => Promise<DriverTurn>,
@@ -49,7 +49,7 @@ export async function continuingTurn(
     release()
     return done
   } catch (err) {
-    if (held !== undefined && isGone(err)) throw new ConversationGoneError(driver, sessionId)
+    if (held !== undefined && isGone(err)) throw new ConversationGoneError(driver, codingAgentSessionId)
     release()
     throw err
   }

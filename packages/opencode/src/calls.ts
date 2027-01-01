@@ -1,7 +1,7 @@
 import type { AgentCalls } from '@openagt/agent-driver'
 
 /**
- * How OpenCode's tool calls read in the chat (`RunAgent.calls`), by its tools' names. A tool of an
+ * How OpenCode's tool calls read in the chat (`CodingAgent.calls`), by its tools' names. A tool of an
  * MCP server is named `<server>_<tool>`, which no rule tells from a tool of OpenCode's own: it is
  * said by its name.
  */

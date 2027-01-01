@@ -71,7 +71,7 @@ test("a project's mark is its picture, or its first letters on a colour that is 
   expect(repoName('github.com/vikejs/vike')).toBe('vikejs/vike')
 })
 
-test("the repos: the project's own first, where the agent starts, then each one beside it with a press that takes it off", async () => {
+test("the repos: the project's own first, where the agent starts, then each one beside it with a press that removes it", async () => {
   shown()
   const rows = (await screen.findByRole('list', { name: 'Repos' })).querySelectorAll('li')
   expect([...rows].map(row => row.textContent)).toEqual(['me/shopagent starts here/home/me/shop', 'vikejs/vikegithub.com/vikejs/vike'])
@@ -128,7 +128,7 @@ test('Add repo says why it lists nothing, and that no repo has a name only once 
   expect(await screen.findByText(/^No repos to list\./)).toBeTruthy()
 })
 
-test('by keyboard: Enter in the name keeps the keyboard there, and a repo taken off leaves it in the repos', async () => {
+test('by keyboard: Enter in the name keeps the keyboard there, and a repo removed leaves it in the repos', async () => {
   shown()
   const name = (await screen.findByLabelText('Name')) as HTMLInputElement
   let answer = (_: { ok: boolean }) => {}
@@ -172,7 +172,7 @@ test("the name is saved trimmed, an empty one gives back its repository's, and t
   expect(within(screen.getByRole('radiogroup', { name: 'Logo colour' }).parentElement!).getByRole('status').textContent).toBe('Saved')
 })
 
-test('a picture picked is drawn into a 96 square, its middle kept, and saved; Remove picture takes it off', async () => {
+test('a picture picked is drawn into a 96 square, its middle kept, and saved; Remove picture removes it', async () => {
   const bitmap = { width: 300, height: 200, close: vi.fn() }
   vi.stubGlobal('createImageBitmap', vi.fn(async () => bitmap))
   const canvas = canvasOf(255)
@@ -286,7 +286,7 @@ test("a teammate sees the project's name, description, logo and repos, and chang
   expect(screen.queryByRole('combobox', { name: 'Add repo' })).toBeNull()
 })
 
-test('Remove project…, last and apart, asks first: Cancel keeps the project and gives the keyboard back; Remove takes it off, and Done tells the shell', async () => {
+test('Remove project…, last and apart, asks first: Cancel keeps the project and gives the keyboard back; Remove removes it, and Done tells the shell', async () => {
   shown()
   const press = await screen.findByRole('button', { name: 'Remove project…' })
   // A press takes the keyboard, as a browser gives it.

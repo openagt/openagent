@@ -1,10 +1,10 @@
 import { useRef, useState } from 'react'
-import { CodeWords, Markdown, Slot, useModuleHost, type ModuleHost } from '@openagt/ui/module'
+import { CodeWords, Markdown, Slot, useKeptDraft, useModuleHost, type ModuleHost } from '@openagt/ui/module'
 import { claimState, ticketBody } from '../src/module.js'
 import { readTicketFile } from '../src/ticket-file.js'
 import { TicketPageShell, TicketPageNote, TicketPageShape } from './TicketPageShell.js'
 import { TicketFacts, TicketHeader, ticketSlug } from './TicketHeader.js'
-import { TicketEditor } from './TicketEditor.js'
+import { TicketEditor, type TypedFields } from './TicketEditor.js'
 import { useTicket } from './lib/use-ticket.js'
 import type { WorkspaceTicketDetail } from './lib/types.js'
 
@@ -38,6 +38,8 @@ export function TicketDetailPage({
     editOnOpen = null
     return true
   })
+  // What is typed in its form is kept in this browser until it is saved or put away with Cancel, as a new ticket's is: a page left, a reload or a closed tab loses none of it.
+  const [typed, setTyped] = useKeptDraft<TypedFields>(`ticket:${projectId}:${slug}`, {})
   // The ticket as last read: a read that fails, or the ticket deleted meanwhile, leaves the form open on it, with what is typed.
   const lastRead = useRef<{ ticket: WorkspaceTicketDetail; holderStatus?: string | undefined } | undefined>(undefined)
   if (ticket && read && 'ticket' in read) lastRead.current = { ticket, holderStatus: read.holderStatus }
@@ -58,11 +60,19 @@ export function TicketDetailPage({
                 projectId={projectId}
                 file={edited.ticket.file}
                 initial={readTicketFile(edited.ticket.content)}
+                typed={typed}
+                onChange={now => setTyped(() => now)}
                 issueLabel={edited.ticket.issue?.label}
-                workedBy={edited.ticket.locked && claimState(edited.holderStatus) === 'working' ? (edited.ticket.lockedByAgent?.name ?? edited.ticket.lockedBy) : undefined}
+                workedBy={edited.ticket.locked && claimState(edited.holderStatus) === 'working' ? (edited.ticket.lockedBySession?.name ?? edited.ticket.lockedBy) : undefined}
                 // The form stays until the ticket is read as saved: closed sooner, it shows the last read.
-                onSaved={() => void reload().then(() => setEditing(false))}
-                onCancel={() => setEditing(false)}
+                onSaved={() => {
+                  setTyped(() => ({}))
+                  void reload().then(() => setEditing(false))
+                }}
+                onCancel={() => {
+                  setTyped(() => ({}))
+                  setEditing(false)
+                }}
               />
             </>
           ) : read && 'error' in read ? (

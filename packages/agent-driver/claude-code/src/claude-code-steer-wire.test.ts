@@ -15,7 +15,7 @@ const ON_SONNET = { model: 'claude-sonnet-5-5' }
 
 // How Claude Code takes a message mid-turn (a stream-json user line it queues and repeats under
 // `--replay-user-messages` once it read it) and the person's Stop (the `interrupt` request) is no
-// documented interface. This runs the `claude` on this machine against a stand-in for Anthropic's
+// documented interface. This runs the `claude` on this computer against a stand-in for Anthropic's
 // API whose model runs one shell command, so a CLI that changes either fails here, and costs
 // nothing. It starts the real `claude`, which the test runner's stand-in first on PATH hands on only
 // when told to: only where a person asks for the tests that reach past this repository,

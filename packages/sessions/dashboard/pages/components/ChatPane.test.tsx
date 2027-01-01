@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import type { RunEvent } from '../../../src/log/run-event.js'
+import type { SessionEvent } from '../../../src/log/session-event.js'
 import { ChatNote, ChatPane } from '../../../../ui/dashboard/components/ChatPane.js'
 import { EventList } from './EventList.js'
 
@@ -134,7 +134,7 @@ describe('ChatPane', () => {
 
 describe('the chat\'s rows and the message box over their end', () => {
   const said = (text: string) => ({ kind: 'driver', event: { type: 'text', text } })
-  const ended = [{ kind: 'driver', event: { type: 'start', prompt: 'Say hi' } }, ...Array.from({ length: 12 }, (_, at) => said(`reply ${at}`)), { kind: 'end', ok: true }] as RunEvent[]
+  const ended = [{ kind: 'driver', event: { type: 'start', prompt: 'Say hi' } }, ...Array.from({ length: 12 }, (_, at) => said(`reply ${at}`)), { kind: 'end', ok: true }] as SessionEvent[]
   const viewport = () => document.querySelector<HTMLElement>('[data-slot="message-scroller-viewport"]')!
   const content = () => document.querySelector<HTMLElement>('[data-slot="message-scroller-content"]')!
   const spacer = () => content().querySelector<HTMLElement>('[data-message-scroller-spacer]')!
@@ -214,7 +214,7 @@ describe('the chat\'s rows and the message box over their end', () => {
       said(text),
       { kind: 'choice', id: 'question', title: 'Go ahead?', options: [{ id: 'opt:0', label: 'Yes' }, { id: 'opt:1', label: 'No' }] },
       { kind: 'end', ok: false, waiting: true },
-    ] as RunEvent[]
+    ] as SessionEvent[]
     const reply = (text: string) => screen.getByText(text).closest<HTMLElement>('[data-message-id]')!
     // As the layout above, but the plan's row is as tall as `tall` says.
     const layOutTall = (tall: string, height: number) => {
@@ -232,13 +232,13 @@ describe('the chat\'s rows and the message box over their end', () => {
 
     test('a plan taller than the view opens at its top, its first line read before the card', () => {
       layOutTall('A long plan', 900)
-      render(<EventList events={plan('A long plan')} projectId="p1" agentId="r1" />)
+      render(<EventList events={plan('A long plan')} projectId="p1" sessionId="r1" />)
       expect(reply('A long plan').getBoundingClientRect().top).toBe(0)
     })
 
     test('a plan that fits opens at the end, the card in view', () => {
       layOutTall('A short plan', 100)
-      render(<EventList events={plan('A short plan')} projectId="p1" agentId="r1" />)
+      render(<EventList events={plan('A short plan')} projectId="p1" sessionId="r1" />)
       expect(screen.getByTestId('log-end-room').getBoundingClientRect().bottom).toBe(500)
     })
   })
@@ -349,7 +349,7 @@ describe('the chat follows what the agent writes until the person scrolls away',
   const working = [
     { kind: 'driver', event: { type: 'start', prompt: 'go' } },
     { kind: 'driver', event: { type: 'text', text: 'On it.' } },
-  ] as RunEvent[]
+  ] as SessionEvent[]
 
   /** The chat's scroll box, laid out by hand: its content `height` tall, `client` of it in view, scrolled to `top`. */
   function laidOut() {
@@ -371,7 +371,7 @@ describe('the chat follows what the agent writes until the person scrolls away',
     return { view, box, grow, scrolled, gap: () => box.height - box.top - box.client }
   }
 
-  test("growth never stops it, nor the page's state of the run going quiet mid-answer; a wheel that leaves the end does, and coming back to the end follows again", () => {
+  test("growth never stops it, nor the page's state of the session going quiet mid-answer; a wheel that leaves the end does, and coming back to the end follows again", () => {
     const { rerender } = render(<EventList events={working} projectId="p1" working stick />)
     const { view, grow, scrolled, gap } = laidOut()
     grow(24)
@@ -380,7 +380,7 @@ describe('the chat follows what the agent writes until the person scrolls away',
     scrolled(1024 - 500 - 32)
     grow(32)
     expect(gap()).toBe(0)
-    // The page's state of the run says it is not going, for a moment, mid-answer.
+    // The page's state of the session says it is not going, for a moment, mid-answer.
     rerender(<EventList events={working} projectId="p1" working={false} stick={false} />)
     for (let piece = 0; piece < 20; piece++) grow(30)
     expect(gap()).toBe(0)

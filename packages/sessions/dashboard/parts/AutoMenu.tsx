@@ -32,7 +32,7 @@ export function useAutoLevels(projectId?: string, project?: UiProject): AutoLeve
   return [OFF, ...modules]
 }
 
-/** The pick in force among `levels` for a run that works in `place`: the one picked, else Commit, else the furthest offered short of the picked one ({@link pickIn}). */
+/** The pick in force among `levels` for a session that works in `place`: the one picked, else Commit, else the furthest offered short of the picked one ({@link pickIn}). */
 export function autoPickIn(picked: PublishPick | undefined, levels: readonly AutoLevel[], place?: WorksIn): PublishPick {
   return pickIn(picked, levels.map(level => level.id), place)
 }

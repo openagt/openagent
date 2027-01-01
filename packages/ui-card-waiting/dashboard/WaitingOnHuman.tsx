@@ -7,7 +7,7 @@ import { WaitingList, holdsBack } from './WaitingList.js'
  * (the picked project's, else every project's and the sessions' with no project, which is what the
  * page's line counts), as the modules say them, a question to answer, a pull request to merge, work never committed or
  * published. One list, newest first as the shell gives them: a row says what is needed first in
- * its line, so the kinds need no heading of their own. A row about a run opens it; a request no run
+ * its line, so the kinds need no heading of their own. A row about a session opens it; a request no session
  * here opened opens on its git host. The rows stand in a card, and when nothing waits the card says so
  * in its middle. Until what waits is read, by this visit or an earlier one, the
  * card waits in a sentence's room, not saying that nothing waits; while it is only an earlier

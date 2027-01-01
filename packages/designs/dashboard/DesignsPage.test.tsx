@@ -12,13 +12,13 @@ afterEach(() => {
 })
 
 const DESIGNS = [
-  listed('2026-12-11_cart', { title: 'Cart page options', asked: 'suleimansh', session: 'run-1', made: new Date(Date.now() - 2 * 3_600_000).toISOString() }),
+  listed('2026-12-11_cart', { title: 'Cart page options', asked: 'suleimansh', session: 'session-1', made: new Date(Date.now() - 2 * 3_600_000).toISOString() }),
   listed('2026-12-10_checkout', { title: 'Checkout page options', status: 'picked', picked: 'a.html', asked: 'Sam Person' }),
   listed('2026-12-09_orders', { title: 'Order history', status: 'built', pr: 'https://github.com/o/r/pull/2727' }),
 ]
 
 function show() {
-  const host = designsHost(name => (name === 'list' ? DESIGNS : null), [{ id: 'run-1', status: 'running', startedAt: new Date().toISOString(), title: 'Cart page design' }])
+  const host = designsHost(name => (name === 'list' ? DESIGNS : null), [{ id: 'session-1', status: 'running', startedAt: new Date().toISOString(), title: 'Cart page design' }])
   renderWithHost(<DesignsPage projects={[{ id: 'p', name: 'shop' }]} />, host)
   return host
 }
@@ -58,7 +58,7 @@ describe('the Designs page', () => {
     renderWithHost(<DesignsPage projects={[{ id: 'p', name: 'shop' }]} />, designsHost(name => (name === 'list' ? DESIGNS : null)))
     const card = (await screen.findByText('Cart page options')).closest('a')!
     expect(within(card).getByText('From a session that is gone')).toBeTruthy()
-    expect(card.textContent).not.toContain('run-1')
+    expect(card.textContent).not.toContain('session-1')
   })
 
   test('the filters say how many stand at each status and keep those; the search finds by title', async () => {

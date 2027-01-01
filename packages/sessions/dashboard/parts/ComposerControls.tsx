@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ComponentType } from 'react'
 import type { WorksIn } from '@openagt/sessions/folder'
-import type { RunOptions } from '../../src/run-options.js'
+import type { SessionOptions } from '../../src/session-options.js'
 import { useViewsAt, type ViewPlaces } from '@openagt/ui/module'
 import { ModuleSlot, SESSIONS_ID } from '@openagt/ui/module/sessions'
 import type { UiComposerControlProps, UiComposerIn, UiControlSaid } from './places.js'
@@ -12,14 +12,14 @@ export interface ControlBox {
   in: UiComposerIn
   /** The project the box is in: {@link SESSIONS_ID} for a session with no project; none in a profile's editor. */
   projectId?: string | undefined
-  agentId?: string | undefined
+  sessionId?: string | undefined
   codingAccount?: string | undefined
-  options: RunOptions
+  options: SessionOptions
   /** What holds where `options` says nothing: the profile's the session is on, Default's in a profile's editor. Undefined until read. */
-  defaults: RunOptions | undefined
+  defaults: SessionOptions | undefined
   /** In a session's box: its options as its record keeps them, which the next message can add to. */
-  recorded?: RunOptions | undefined
-  onChange: (options: RunOptions) => void
+  recorded?: SessionOptions | undefined
+  onChange: (options: SessionOptions) => void
   /** In the launcher: where the session would work, once read; none where it is not known. */
   worksIn?: WorksIn | undefined
   busy: boolean
@@ -46,7 +46,7 @@ export function ComposerControls({ at, box, onSaid }: { at: ViewPlaces['composer
         const props: UiComposerControlProps = {
           in: box.in,
           ...(projectId !== undefined ? { projectId } : {}),
-          ...(box.agentId !== undefined ? { agentId: box.agentId } : {}),
+          ...(box.sessionId !== undefined ? { sessionId: box.sessionId } : {}),
           ...(box.codingAccount !== undefined ? { codingAccount: box.codingAccount } : {}),
           options: box.options,
           ...(box.defaults !== undefined ? { defaults: box.defaults } : {}),

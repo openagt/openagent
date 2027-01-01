@@ -6,7 +6,7 @@ import { designsClient } from './client.js'
 
 // A design's comments as a page reads them, and how one is sent: an ask goes to the session that
 // made the design, which the server wakes; when that session is gone, the page starts a new one
-// with it, as a person's press starts a run, and notes on the comment that it went there. An
+// with it, as a person's press starts a session, and notes on the comment that it went there. An
 // answer of the agent's is undone, or asked again a different way, through the same server; and
 // so is an edit made in a board by hand written into the board's file.
 
@@ -30,10 +30,10 @@ export function useComments(host: ModuleHost, projectId: string, folder: string)
     if (result.sent !== undefined) sent = { ...sent, session: result.sent }
     else if (result.unsent !== undefined) sent = { ...sent, warning: `Saved, but not sent to the agent: ${result.unsent}` }
     else if (result.start !== undefined) {
-      const started = await host.startRun(projectId, result.start.prompt, { land: false, title: result.start.title })
+      const started = await host.startSession(projectId, result.start.prompt, { land: false, title: result.start.title })
       if (started.ok) {
-        const noted = await client.started(projectId, { folder, id: result.comment.id, session: started.agentId })
-        sent = { ok: true, comment: noted.ok ? noted.comment : result.comment, session: started.agentId }
+        const noted = await client.started(projectId, { folder, id: result.comment.id, session: started.sessionId })
+        sent = { ok: true, comment: noted.ok ? noted.comment : result.comment, session: started.sessionId }
       } else sent = { ...sent, warning: `Saved, but could not start a session for it: ${started.error}` }
     }
     await reload()
@@ -70,7 +70,7 @@ export function useComments(host: ModuleHost, projectId: string, folder: string)
     edit: (id: string, text: string): Promise<Changed> => changed(client.edit(projectId, { folder, id, text })),
     /** Delete a comment and its thread. */
     remove: (id: string): Promise<Changed> => changed(client.remove(projectId, { folder, id })),
-    /** Undo the agent's answer at `reply` of a thread's replies: its change, and only it, taken out of the boards. Or take that undo back. */
+    /** Undo the agent's answer at `reply` of a thread's replies: its change, and only it, removed from the boards. Or take that undo back. */
     undo: (id: string, reply: number, undone: boolean): Promise<Changed> => changed(client.undo(projectId, { folder, id, reply, undone })),
     /** Ask the agent for a different try at a thread's last ask. */
     rethink: async (id: string): Promise<Sent> => landed(await client.rethink(projectId, { folder, id })),

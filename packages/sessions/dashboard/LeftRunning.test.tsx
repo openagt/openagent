@@ -2,9 +2,9 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { forgetRemembered, type ModuleCallResult } from '@openagt/ui/module'
 import { fakeHost, renderWithHost, ShellProjectsContext } from '@openagt/ui/module/testing'
-import type { LeftRun } from '../src/engine/left-running.js'
+import type { LeftSession } from '../src/engine/left-running.js'
 import { LeftPart, LeftRunningCard } from './LeftRunning.js'
-import { isOld, keptRuns, openAddress, OLD_MS, shortCommand } from './left-running.js'
+import { isOld, keptSessions, openAddress, OLD_MS, shortCommand } from './left-running.js'
 
 // What sessions left running on this computer (#2608): a session's Activity part, the Overview's
 // card with what an agent waits on in the background too, and their Open and Stop.
@@ -17,18 +17,18 @@ const ago = (ms: number) => new Date(now - ms).toISOString()
 const SERVER = { pid: 500, startTicks: 5000, startedAt: ago(3 * 3_600_000), command: 'python3 -m http.server 8765', cwd: '/work/shop', ports: [{ address: '0.0.0.0', port: 8765 }], ownNetwork: false, under: 0 }
 const OLD_SLEEP = { pid: 600, startTicks: 6000, startedAt: ago(2 * OLD_MS), command: 'sleep 99999', ports: [], ownNetwork: false, under: 0 }
 
-const RUNS: LeftRun[] = [
-  { runId: WORKING, projectId: 'shop', title: 'Test PR adding dated line', status: 'running', processes: [], waiting: [{ id: 'b1', description: 'Retry the PR', command: 'sleep 2400; github open', since: ago(40 * 60_000) }] },
-  { runId: ENDED, projectId: 'shop', title: 'Show the mock', status: 'done', endedAt: ago(3 * 3_600_000), processes: [SERVER, OLD_SLEEP], waiting: [] },
-  { runId: '2026-12-01T00-00-00-000Z', title: 'Elsewhere', projectId: 'site', status: 'done', processes: [{ ...OLD_SLEEP, pid: 700 }], waiting: [] },
+const SESSIONS: LeftSession[] = [
+  { sessionId: WORKING, projectId: 'shop', title: 'Test PR adding dated line', status: 'running', processes: [], waiting: [{ id: 'b1', description: 'Retry the PR', command: 'sleep 2400; github open', since: ago(40 * 60_000) }] },
+  { sessionId: ENDED, projectId: 'shop', title: 'Show the mock', status: 'done', endedAt: ago(3 * 3_600_000), processes: [SERVER, OLD_SLEEP], waiting: [] },
+  { sessionId: '2026-12-01T00-00-00-000Z', title: 'Elsewhere', projectId: 'site', status: 'done', processes: [{ ...OLD_SLEEP, pid: 700 }], waiting: [] },
 ]
 
-function hostWith(runs: LeftRun[]) {
+function hostWith(sessions: LeftSession[]) {
   const stops: object[] = []
   const callComputer = vi.fn(async (name: string, input: object): Promise<ModuleCallResult> => {
     if (name === 'leftRunning') {
-      const only = (input as { agentId?: string }).agentId
-      return { ok: true, output: { runs: runs.filter(run => only === undefined || run.runId === only), unread: [] } }
+      const only = (input as { sessionId?: string }).sessionId
+      return { ok: true, output: { sessions: sessions.filter(session => only === undefined || session.sessionId === only), unread: [] } }
     }
     if (name === 'stopLeftRunning') {
       stops.push(input)
@@ -67,29 +67,29 @@ test('something left is old a day after it started, or a day after its session e
 })
 
 test("a session's part lists what it left running, each with its port, Open and Stop; Stop names the process by its pid and start", async () => {
-  const { host, stops } = hostWith(RUNS)
-  renderWithHost(<LeftPart projectId="shop" agentId={ENDED} working={false} />, host)
+  const { host, stops } = hostWith(SESSIONS)
+  renderWithHost(<LeftPart projectId="shop" sessionId={ENDED} working={false} />, host)
   const part = await screen.findByRole('region', { name: 'Left running' })
   expect(within(part).getByText('python3 -m http.server 8765')).toBeTruthy()
   expect(within(part).getByText('port 8765')).toBeTruthy()
   expect(within(part).getByRole('link', { name: 'Open' }).getAttribute('href')).toBe(`http://${location.hostname}:8765/`)
   fireEvent.click(within(part).getByRole('button', { name: 'Stop python3 -m http.server 8765' }))
-  await waitFor(() => expect(stops).toEqual([{ agentId: ENDED, pid: 500, startTicks: 5000 }]))
+  await waitFor(() => expect(stops).toEqual([{ sessionId: ENDED, pid: 500, startTicks: 5000 }]))
 })
 
 test('a Stop that is refused says so beside it, not by its colour alone', async () => {
-  const { host, callComputer } = hostWith(RUNS)
+  const { host, callComputer } = hostWith(SESSIONS)
   const answers = callComputer.getMockImplementation()!
   callComputer.mockImplementation(async (name, input) => (name === 'stopLeftRunning' ? { ok: true, output: { ok: false, error: 'operation not permitted' } } : answers(name, input)))
-  renderWithHost(<LeftPart projectId="shop" agentId={ENDED} working={false} />, host)
+  renderWithHost(<LeftPart projectId="shop" sessionId={ENDED} working={false} />, host)
   fireEvent.click(await screen.findByRole('button', { name: 'Stop python3 -m http.server 8765' }))
   expect((await screen.findByRole('alert')).textContent).toBe('Not stopped')
   expect(screen.getByRole('button', { name: 'Could not stop python3 -m http.server 8765: operation not permitted' })).toBeTruthy()
 })
 
 test("a process's hover is a card beside its row, not the browser's tooltip: its whole command, then when it started, its folder and its port", async () => {
-  const { host } = hostWith(RUNS)
-  renderWithHost(<LeftPart projectId="shop" agentId={ENDED} working={false} />, host)
+  const { host } = hostWith(SESSIONS)
+  renderWithHost(<LeftPart projectId="shop" sessionId={ENDED} working={false} />, host)
   const part = await screen.findByRole('region', { name: 'Left running' })
   const row = within(part).getByText('python3 -m http.server 8765').closest('div')!
   expect(part.querySelector('[title]')).toBeNull()
@@ -104,14 +104,14 @@ test("a process's hover is a card beside its row, not the browser's tooltip: its
 })
 
 test('a session that left nothing running shows no part', async () => {
-  const { host, callComputer } = hostWith(RUNS)
-  const { container } = renderWithHost(<LeftPart projectId="shop" agentId={WORKING} working />, host)
+  const { host, callComputer } = hostWith(SESSIONS)
+  const { container } = renderWithHost(<LeftPart projectId="shop" sessionId={WORKING} working />, host)
   await waitFor(() => expect(callComputer).toHaveBeenCalled())
   expect(container.textContent).toBe('')
 })
 
 test("the Overview's card lists every session's, the work an agent waits on in the background too; an old one is marked, each row opens its session", async () => {
-  const { host } = hostWith(RUNS)
+  const { host } = hostWith(SESSIONS)
   renderWithHost(
     <ShellProjectsContext.Provider value={[{ id: 'shop', name: 'shop', path: '/work/shop', addedAt: ago(0) }, { id: 'site', name: 'site', path: '/work/site', addedAt: ago(0) }]}>
       <LeftRunningCard projects={[{ id: 'shop', name: 'shop' }, { id: 'site', name: 'site' }]} />
@@ -132,7 +132,7 @@ test("the Overview's card lists every session's, the work an agent waits on in t
 
 test("with a project picked, the card shows that project's sessions alone; with nothing left, nothing", async () => {
   const projects = [{ id: 'shop', name: 'shop', path: '/work/shop', addedAt: ago(0) }, { id: 'site', name: 'site', path: '/work/site', addedAt: ago(0) }]
-  const { host } = hostWith(RUNS)
+  const { host } = hostWith(SESSIONS)
   renderWithHost(
     <ShellProjectsContext.Provider value={projects}>
       <LeftRunningCard projects={[{ id: 'site', name: 'site' }]} />
@@ -149,27 +149,27 @@ test("with a project picked, the card shows that project's sessions alone; with 
 })
 
 test('what was shown stays while a read cannot read its session; it goes once a read says so', () => {
-  const [working, ended] = [RUNS[0]!, RUNS[1]!]
+  const [working, ended] = [SESSIONS[0]!, SESSIONS[1]!]
   const shown = [working, ended]
   // The ended session's record being written: unread this time, kept as it was shown.
-  expect(keptRuns(shown, { runs: [working], unread: [ENDED] })).toEqual([working, ended])
+  expect(keptSessions(shown, { sessions: [working], unread: [ENDED] })).toEqual([working, ended])
   // Read, and nothing left of it; or nothing of it runs any more: gone.
-  expect(keptRuns(shown, { runs: [working], unread: [] })).toEqual([working])
+  expect(keptSessions(shown, { sessions: [working], unread: [] })).toEqual([working])
   // A session never shown is not made up from an unread one.
-  expect(keptRuns([], { runs: [], unread: [ENDED] })).toEqual([])
+  expect(keptSessions([], { sessions: [], unread: [ENDED] })).toEqual([])
   // A read that has the session again says how it stands now.
   const stopped = { ...ended, processes: [SERVER] }
-  expect(keptRuns(shown, { runs: [working, stopped], unread: [] })).toEqual([working, stopped])
+  expect(keptSessions(shown, { sessions: [working, stopped], unread: [] })).toEqual([working, stopped])
 })
 
 test('the card does not flicker: a read that fails, or cannot read a session for a moment, keeps its rows; a read that has it gone takes them away', async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true })
   try {
     const answers: (ModuleCallResult | 'fail')[] = [
-      { ok: true, output: { runs: [RUNS[1]!], unread: [] } },
+      { ok: true, output: { sessions: [SESSIONS[1]!], unread: [] } },
       'fail',
-      { ok: true, output: { runs: [], unread: [ENDED] } },
-      { ok: true, output: { runs: [], unread: [] } },
+      { ok: true, output: { sessions: [], unread: [ENDED] } },
+      { ok: true, output: { sessions: [], unread: [] } },
     ]
     let at = 0
     const callComputer = vi.fn(async (): Promise<ModuleCallResult> => {

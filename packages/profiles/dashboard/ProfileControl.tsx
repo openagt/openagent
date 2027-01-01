@@ -3,7 +3,7 @@ import { ExternalLink, IdCard, Settings2 } from 'lucide-react'
 import { MenuTick, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuLinkItem, DropdownMenuSeparator, isPlainClick, useModuleHost } from '@openagt/ui/module'
 import { SetupLine, SetupLoading, SetupSaid, useBoxMenu, usePickClass, type UiComposerControlProps } from '@openagt/sessions/parts'
 import { DEFAULT_PROFILE } from '@openagt/sessions/browser'
-import type { RunOptions } from '@openagt/sessions'
+import type { SessionOptions } from '@openagt/sessions'
 import { PROFILES_SETTINGS, useProfiles } from './calls.js'
 
 /**
@@ -25,8 +25,8 @@ function Said({ say, name }: Pick<UiComposerControlProps, 'say'> & { name: strin
   return null
 }
 
-/** The run options on the profile `id`; Default's name none. */
-function withProfile(options: RunOptions, id: string): RunOptions {
+/** The session options on the profile `id`; Default's name none. */
+function withProfile(options: SessionOptions, id: string): SessionOptions {
   const { profiles: _was, ...rest } = options
   return id === DEFAULT_PROFILE ? rest : { ...rest, profiles: { profile: id } }
 }

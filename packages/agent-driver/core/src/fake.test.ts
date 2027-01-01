@@ -16,11 +16,11 @@ test('FakeDriver replays scripted turns in order and repeats the last', async ()
 test('a text attached to a prompt: the agent is sent it after the prompt and before the added sentence, the start event names each apart', async () => {
   const events: DriverEvent[] = []
   const session = await new FakeDriver({ turns: [{ text: 'one' }] }).start({ cwd: '/ws', onEvent: e => events.push(e) })
-  await session.prompt('/answer-comments', { attached: [{ text: 'Found:\n[1, 2]', plugin: '@openagt/scheduled-agents' }, { text: 'Your repos.' }], added: 'Commit your work.' })
+  await session.prompt('/answer-comments', { attached: [{ text: 'Found:\n[1, 2]', plugin: '@openagt/automations' }, { text: 'Your repos.' }], added: 'Commit your work.' })
   await session.prompt('/answer-comments', { attached: [{ text: 'Found:\n[3]' }] })
   assert.deepEqual(session.prompts, ['/answer-comments\n\nFound:\n[1, 2]\n\nYour repos.\n\nCommit your work.', '/answer-comments\n\nFound:\n[3]'])
   assert.deepEqual(events.filter(e => e.type === 'start'), [
-    { type: 'start', prompt: '/answer-comments', attached: 'Found:\n[1, 2]\n\nYour repos.', attachedParts: [{ length: 13, plugin: '@openagt/scheduled-agents' }, { length: 11 }], added: 'Commit your work.' },
+    { type: 'start', prompt: '/answer-comments', attached: 'Found:\n[1, 2]\n\nYour repos.', attachedParts: [{ length: 13, plugin: '@openagt/automations' }, { length: 11 }], added: 'Commit your work.' },
     { type: 'start', prompt: '/answer-comments', attached: 'Found:\n[3]', attachedParts: [{ length: 10 }] },
   ])
 })
@@ -46,10 +46,10 @@ test('FakeDriver emits start, actions, text, result events', async () => {
   const driver = new FakeDriver({ turns: [{ text: 'done', actions: ['Write', 'Bash'] }] })
   const session = await driver.start({ cwd: '/ws', onEvent: e => events.push(e) })
   const turn = await session.prompt('go')
-  assert.equal(turn.sessionId, 'fake-session')
+  assert.equal(turn.codingAgentSessionId, 'fake-session')
   assert.deepEqual(
     events.map(e => e.type),
-    ['start', 'session', 'action', 'action', 'text', 'result'],
+    ['start', 'coding-agent-session', 'action', 'action', 'text', 'result'],
   )
 })
 

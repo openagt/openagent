@@ -15,7 +15,7 @@ test("while no project the tickets are on in has one, this computer's step offer
   const app = fakeApp({ projects: async () => [SHOP, APP] })
   const [item, ...more] = await ask({}, app)
   assert.deepEqual({ ...item, detail: undefined }, { kind: 'setup', scope: 'computer', id: item!.id, words: 'Populate the tickets', title: 'shop', detail: undefined, fix: { label: 'Update tickets', action: POPULATE_ACTION } })
-  assert.equal(populatedProject(item!.id), SHOP.id, 'the item names the project its fix starts the run in')
+  assert.equal(populatedProject(item!.id), SHOP.id, 'the item names the project its fix starts the session in')
   assert.deepEqual(more, [])
   filled.add(APP.id)
   assert.deepEqual(await ask({}, app), [], 'one ticket anywhere: populated')

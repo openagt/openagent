@@ -31,21 +31,21 @@ async function cli(env: NodeJS.ProcessEnv, ...argv: string[]): Promise<{ code: n
   return { code, json: out ? JSON.parse(out) : {}, err }
 }
 
-async function machine(): Promise<NodeJS.ProcessEnv> {
+async function computer(): Promise<NodeJS.ProcessEnv> {
   return { XDG_CONFIG_HOME: await mkdtemp(join(tmpdir(), 'skill-discord-')) }
 }
 
 test('setup saves the webhook for this user only, and send posts to it with no pings', async () => {
-  const env = await machine()
+  const env = await computer()
   const { url, bodies, server } = await hook()
   try {
     const saved = await cli(env, 'setup', url)
     assert.equal(saved.code, 0)
     assert.equal((await readFile(webhookFile(env), 'utf8')).trim(), url)
     assert.equal((await stat(webhookFile(env))).mode & 0o777, 0o600)
-    const sent = await cli(env, 'send', 'gemstack: a run is waiting for you')
+    const sent = await cli(env, 'send', 'gemstack: a session is waiting for you')
     assert.deepEqual([sent.code, sent.json], [0, { ok: true, source: 'saved' }])
-    assert.deepEqual(bodies, [{ content: 'gemstack: a run is waiting for you', allowed_mentions: { parse: [] } }])
+    assert.deepEqual(bodies, [{ content: 'gemstack: a session is waiting for you', allowed_mentions: { parse: [] } }])
     assert.deepEqual((await cli(env, 'status')).json, { ok: true, webhook: true, source: 'saved' })
   } finally {
     server.close()
@@ -53,7 +53,7 @@ test('setup saves the webhook for this user only, and send posts to it with no p
 })
 
 test('DISCORD_WEBHOOK wins over the saved webhook', async () => {
-  const env = await machine()
+  const env = await computer()
   const saved = await hook()
   const fromEnv = await hook()
   try {
@@ -70,8 +70,8 @@ test('DISCORD_WEBHOOK wins over the saved webhook', async () => {
   }
 })
 
-test('a machine with no webhook refuses the send and says how to set one', async () => {
-  const sent = await cli(await machine(), 'send', 'hi')
+test('a computer with no webhook refuses the send and says how to set one', async () => {
+  const sent = await cli(await computer(), 'send', 'hi')
   assert.equal(sent.code, 1)
   assert.equal(sent.json['reason'], 'no-webhook')
   assert.match(sent.err, /discord setup/)
@@ -114,7 +114,7 @@ test('a message over the limit is cut, and says so, never inside an emoji', asyn
 })
 
 test('setup refuses what is not a web URL; --clear forgets; a bad command line is a usage error', async () => {
-  const env = await machine()
+  const env = await computer()
   assert.equal((await cli(env, 'setup', 'not a url')).code, 1)
   assert.equal((await cli(env, 'setup', 'ftp://x/y')).code, 1)
   await cli(env, 'setup', 'https://discord.com/api/webhooks/1/x')

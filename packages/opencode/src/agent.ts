@@ -1,7 +1,7 @@
 import { readdir } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { checkCliReady, inFolder, probeCli, type CliSpec, type DriverReadiness, type DriverReadyOptions, type PersonalSetup, type RunAgent } from '@openagt/agent-driver'
+import { checkCliReady, inFolder, probeCli, type CliSpec, type DriverReadiness, type DriverReadyOptions, type PersonalSetup, type CodingAgent } from '@openagt/agent-driver'
 import { AcpDriver } from '@openagt/agent-driver-acp'
 import { OPENCODE } from './acp-agent.js'
 import { OPENCODE_CALLS } from './calls.js'
@@ -15,7 +15,7 @@ const OPENCODE_CLI: CliSpec = {
   install: 'install OpenCode and make sure `opencode` is on your PATH: https://opencode.ai/v2/docs',
   // No login is needed, as it has free models, and asking for its logins starts a server of its own.
   authArgs: ['--version'],
-  loggedIn: () => undefined,
+  signedIn: () => undefined,
   login: 'opencode auth login',
 }
 
@@ -29,7 +29,7 @@ export interface OpencodeChecks extends Pick<DriverReadyOptions, 'probe' | 'isRo
  * OpenCode as a coding agent sessions are on: many providers' models behind one program. It runs on
  * the logins the person gave it (`opencode auth login`), and has no list of accounts of its own.
  */
-export function opencodeAgent(checks: OpencodeChecks = {}): RunAgent {
+export function opencodeAgent(checks: OpencodeChecks = {}): CodingAgent {
   return {
     id: OPENCODE.id,
     label: OPENCODE.label,

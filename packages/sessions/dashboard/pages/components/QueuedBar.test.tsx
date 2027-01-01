@@ -30,9 +30,9 @@ describe('QueuedBar', () => {
   })
 
   test('one message is "1 message queued"; a send now on its way holds the presses, and a refusal is said', () => {
-    render(<QueuedBar messages={[row('a', 'later')]} busy refused="could not reach the run" />)
+    render(<QueuedBar messages={[row('a', 'later')]} busy refused="could not reach the session" />)
     expect(screen.getByText('1 message queued')).toBeTruthy()
     expect((screen.getByRole('button', { name: 'Send now' }) as HTMLButtonElement).disabled).toBe(true)
-    expect(screen.getByRole('alert').textContent).toBe('could not reach the run')
+    expect(screen.getByRole('alert').textContent).toBe('could not reach the session')
   })
 })

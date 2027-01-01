@@ -4,6 +4,9 @@ import { newTicketFile, readTicketFile, topicsIn, writeTicketFile, type TicketFi
 import { listTickets, ticketsChanged } from './lib/list.js'
 import { focusTitleOnceShown } from './TicketHeader.js'
 
+/** The fields of a ticket's form that were changed in it, and what they say. */
+export type TypedFields = Partial<Omit<TicketFields, 'kept'>>
+
 /** What `put` answered, when it refused: its reason. */
 function refusal(output: unknown): string | undefined {
   const said = output as { ok?: unknown; reason?: unknown } | null
@@ -33,6 +36,7 @@ export function TicketEditor({
   projectId,
   file,
   initial,
+  typed = {},
   issueLabel,
   workedBy,
   onChange,
@@ -42,27 +46,38 @@ export function TicketEditor({
   projectId: string
   /** The ticket edited; none for a new one. */
   file?: string | undefined
+  /** The ticket as it is, blank for a new one. */
   initial: TicketFields
+  /** What was typed in it before, when the form was left: its changed fields. */
+  typed?: TypedFields | undefined
   /** The issue the ticket follows: its title and text are rewritten from it when it changes. */
   issueLabel?: string | undefined
-  /** The run at work on the ticket, by its name: it started from the ticket as it was. */
+  /** The session at work on the ticket, by its name: it started from the ticket as it was. */
   workedBy?: string | undefined
-  /** What is typed, as it changes: a new ticket keeps it. */
-  onChange?: ((fields: TicketFields) => void) | undefined
+  /** The fields that differ from the ticket's, as they change: kept until it is saved or cancelled. */
+  onChange: (typed: TypedFields) => void
   onSaved: (file: string) => void
   onCancel: () => void
 }) {
   const host = useModuleHost()
   // The ticket as the form opened on it: a field that still reads so was not changed here.
   const [opened] = useState(initial)
-  const [title, setTitle] = useState(initial.title)
-  const [priority, setPriority] = useState(initial.priority)
-  const [topics, setTopics] = useState(initial.topics.join(', '))
-  const [waiting, setWaiting] = useState(initial.waiting)
-  const [body, setBody] = useState(initial.body)
+  const [title, setTitle] = useState(typed.title ?? initial.title)
+  const [priority, setPriority] = useState(typed.priority ?? initial.priority)
+  const [topics, setTopics] = useState((typed.topics ?? initial.topics).join(', '))
+  const [waiting, setWaiting] = useState(typed.waiting ?? initial.waiting)
+  const [body, setBody] = useState(typed.body ?? initial.body)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  useEffect(() => onChange?.({ ...opened, title, priority, topics: topicsIn(topics), waiting, body }), [title, priority, topics, waiting, body])
+  useEffect(() => {
+    onChange({
+      ...(title !== opened.title && { title }),
+      ...(priority !== opened.priority && { priority }),
+      ...(topics !== opened.topics.join(', ') && { topics: topicsIn(topics) }),
+      ...(waiting !== opened.waiting && { waiting }),
+      ...(body !== opened.body && { body }),
+    })
+  }, [title, priority, topics, waiting, body])
 
   const priorityOk = priority.trim() === '' || (/^\d+$/.test(priority.trim()) && Number(priority) <= 10)
   const untitled = title.trim() === ''

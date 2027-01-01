@@ -2,7 +2,7 @@ import { liftSkillRules, skillLink } from '@openagt/git-branches'
 import { worksInFolder } from '@openagt/sessions/folder'
 import { defineModule } from '@openagt/plugins'
 import type { SessionPlugin } from '@openagt/sessions/plugin'
-import { linkSkills } from './in-run.js'
+import { linkSkills } from './in-session.js'
 import { skillsOf } from './plugin.js'
 
 /** skills, the module: the skills a session gets, linked where it works, and the rules that hid their links taken back when its project is removed. Its server part (`server.ts`) is what Settings › Skills and the message box's Skills line call. */

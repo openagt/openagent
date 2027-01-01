@@ -11,7 +11,7 @@ import { READY_MARK, changeUrl, commitUrl, execLogged, short, type Exec, type Up
 
 /**
  * OpenAgent run from a git checkout of its repository (#2452), rather than installed from npm: the
- * checkout a person cloned and built once, which the `openagent` command and the machine's service
+ * checkout a person cloned and built once, which the `openagent` command and the computer's service
  * start. An update never builds there, nor anywhere the running server serves from: each commit of
  * main is built in a folder of its own, a worktree of the same repository kept in this user's
  * state folder, and the checkout runs the build its pointer names from then on (`launcher.ts`).

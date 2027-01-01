@@ -5,7 +5,7 @@ import { REQUESTS_LIMIT } from './requests.js'
 
 /**
  * The checks of a repository's open pull requests, every one's in one read: what the mark beside a
- * request's number fills, passes or fails by. And the words a red check is told to a run in, the
+ * request's number fills, passes or fails by. And the words a red check is told to a session in, the
  * same from github-auto-reply's `/reply` as from the press that asks the agent to fix it, with a
  * failed GitHub Actions job's log.
  */
@@ -66,7 +66,7 @@ function checkOf(entry: GhCheck): PullRequestCheck | undefined {
   const startedAt = word(entry.startedAt)
   const endedAt = run && state !== 'running' && state !== 'waiting' ? word(entry.completedAt) : undefined
   const url = word(run ? entry.detailsUrl : entry.targetUrl)
-  // A job that never started, skipped, says it started when it ended: its time is no run's.
+  // A job that never started, skipped, says it started when it ended: its time is no session's.
   return { name, state, ...(startedAt !== undefined && !startedAt.startsWith('0001') ? { startedAt } : {}), ...(endedAt !== undefined && !endedAt.startsWith('0001') ? { endedAt } : {}), ...(url !== undefined ? { url } : {}) }
 }
 
@@ -82,7 +82,7 @@ export function parseChecks(output: unknown): RequestChecks[] {
       if (check === undefined) continue
       const key = [word(entry.workflowName) ?? '', check.name].join('\n')
       const had = last.get(key)
-      // One still going wins over one that ended: a run queued again has no start time yet.
+      // One still going wins over one that ended: a session queued again has no start time yet.
       const going = Number(checksGoing([check])) - Number(had !== undefined && checksGoing([had]))
       if (had === undefined || going > 0 || (going === 0 && (check.startedAt ?? '') >= (had.startedAt ?? ''))) last.set(key, check)
     }
@@ -105,7 +105,7 @@ export function checksGoing(checks: readonly PullRequestCheck[]): boolean {
   return checks.some(check => check.state === 'waiting' || check.state === 'running')
 }
 
-/** A red check, as a run is told it: its name and its page. */
+/** A red check, as a session is told it: its name and its page. */
 export interface RedCheck {
   name: string
   url?: string | undefined
@@ -115,7 +115,7 @@ export interface RedCheck {
 export const and = (items: readonly string[]): string => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`)
 
 /**
- * The line a run is told a red check in, or several of one workflow's run: github-auto-reply's
+ * The line a session is told a red check in, or several of one workflow's run: github-auto-reply's
  * `/reply` wakes the agent on its own pull request with it, and the press that asks the agent to fix
  * a failed check says it in the same words.
  */
@@ -124,7 +124,7 @@ export function redChecksLine(red: readonly RedCheck[]): string {
   return red.length === 1 ? `The check ${names} failed (${red[0]!.url ?? 'no link'}).` : `The checks ${and(red.map(r => `"${r.name}" (${r.url ?? 'no link'})`))} failed.`
 }
 
-/** The most characters of a failed job's log a run is handed: Claude Code shows its agent no more than the start of an output of twice as many. */
+/** The most characters of a failed job's log a session is handed: Claude Code shows its agent no more than the start of an output of twice as many. */
 export const LOG_LIMIT = 20_000
 
 /** The GitHub Actions job a check's page is of, by its repository and its id: none for a check of another app, or a commit status. */
@@ -154,20 +154,20 @@ export async function failedLog(url: string | undefined, cwd: string, gh: GhRunn
   return `(Characters left out here: ${from}. The whole log: gh ${command.join(' ')})\n${log.slice(from)}`
 }
 
-/** The line a run is told its pull request's conflict with `base` in: `/reply`'s, and the press's that asks it to fix it. */
+/** The line a session is told its pull request's conflict with `base` in: `/reply`'s, and the press's that asks it to fix it. */
 export function conflictLine(base: string): string {
   return `It conflicts with ${base}, which moved since.`
 }
 
-/** What `/reply`'s skill tells a run woken on a red check to do: the press says it too, for a run with no `/reply`. */
+/** What `/reply`'s skill tells a session woken on a red check to do: the press says it too, for a session with no `/reply`. */
 export const FIX_CHECK_ASK =
   'A red check: your pull request is yours until its checks are green. Read why it failed (`github check-log <its address>`). One your change made red: fix it and push. One that fails for a reason outside your change (a flaky test, the runner): re-run its failed jobs once, `gh run rerun <run id> --failed`, the run id in its address (`…/actions/runs/<run id>/job/…`), and wait for them: `gh run watch <run id> --exit-status`. Green, you are done. Red again: fix its cause and push, or, where you cannot, leave it for a person.'
 
-/** What `/reply`'s skill tells a run woken on a conflict to do, as the press says it too. */
+/** What `/reply`'s skill tells a session woken on a conflict to do, as the press says it too. */
 export const FIX_CONFLICT_ASK = 'A conflict with the base branch: merge the base branch into your branch, resolve it, and push. Never rebase and never force a push. A conflict you cannot resolve with confidence: leave it for a person.'
 
 /**
- * How a run fixing a conflict or a red check says so on its pull request, as `/reply`'s skill and
+ * How a session fixing a conflict or a red check says so on its pull request, as `/reply`'s skill and
  * the press both say it: one comment as it starts, written anew with how it ended (#2887: the
  * reviewer heard of a conflict's fix only from four paragraphs, eleven minutes after it began).
  */
@@ -175,7 +175,7 @@ export const FIX_COMMENT_ASK =
   'Fixing a conflict or a red check: say so on the pull request in one comment, written twice. As you start: `github comment <its number> --body "Fixing the conflict with <the base branch> now."`, or "Fixing the red check now.", or "Fixing the conflict with <the base branch> and the red check now." for both; keep the url it answers. When you are also at work on something asked there, name it in that first comment: "Fixing the conflict with main now, then B." When you are done, write that comment anew with how it ended, in one line: `github comment --edit <its url> --body "Merged main in to fix the conflict; tests pass."`. Only when you had to choose something, such as which side of a conflict to keep, add one line saying what you chose. One you cannot fix: that line says what is stuck and that it is left for a person. Post no other comment about it.'
 
 /**
- * What a run is told to fix its pull request: its conflict with the branch it goes into and each
+ * What a session is told to fix its pull request: its conflict with the branch it goes into and each
  * failed check in `/reply`'s words, each check's log where GitHub has it, what
  * `/reply`'s skill asks of each, and how it says so on the pull request.
  */

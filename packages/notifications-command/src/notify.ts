@@ -1,37 +1,37 @@
 import { spawn } from 'node:child_process'
-import type { RunOutcome } from '@openagt/sessions/plugin'
+import type { SessionOutcome } from '@openagt/sessions/plugin'
 
 /**
- * The person's command, run when a run needs them: when it ends waiting on a question, and when it
+ * The person's command, run when a session needs them: when it ends waiting on a question, and when it
  * ends done with a pull request it did not have when this leg of it started; never on any other
  * end. It is a shell line of the person's: this package names no service it posts to.
  *
  * It runs in the project's folder (a session with no project: the person's home folder) with the
- * run's facts in its environment (`MESSAGE`, one line for a person; `RUN_ID`, `STATUS`, `QUESTION`,
- * `PR_URL`), after the run's record is written. What it prints and how it exits never change the
- * run: a failure is said on the run's log.
+ * session's facts in its environment (`MESSAGE`, one line for a person; `SESSION_ID`, `STATUS`, `QUESTION`,
+ * `PR_URL`), after the session's record is written. What it prints and how it exits never change the
+ * session: a failure is said on the session's log.
  */
 
 /** How long the command may take before it is ended. */
 export const COMMAND_TIMEOUT_MS = 60_000
 
-/** A run's end, as the news is read from it: how it ended, and its pull request. */
-export interface RunEnd {
-  outcome: RunOutcome
+/** A session's end, as the news is read from it: how it ended, and its pull request. */
+export interface SessionEnd {
+  outcome: SessionOutcome
   pr?: { url: string }
-  /** The pull request the run had when this leg of it started. */
+  /** The pull request the session had when this leg of it started. */
   prBefore?: { url: string }
 }
 
-/** Why a run's end is worth a person's attention. */
+/** Why a session's end is worth a person's attention. */
 export type News = { status: 'waiting'; question: string; pr?: { url: string } } | { status: 'done'; pr: { url: string } }
 
 /**
- * Whether a run's end is one the command runs for: it ended waiting, or it ended done with a pull
- * request it did not have when this leg started. A failed or stopped run is left to whoever is
- * looking at the runs.
+ * Whether a session's end is one the command runs for: it ended waiting, or it ended done with a pull
+ * request it did not have when this leg started. A failed or stopped session is left to whoever is
+ * looking at the sessions.
  */
-export function newsOf({ outcome, pr, prBefore }: RunEnd): News | undefined {
+export function newsOf({ outcome, pr, prBefore }: SessionEnd): News | undefined {
   const newPr = pr && pr.url !== prBefore?.url ? { pr: { url: pr.url } } : {}
   if (outcome.status === 'waiting') return { status: 'waiting', question: outcome.question, ...newPr }
   if (outcome.status === 'done' && newPr.pr) return { status: 'done', pr: newPr.pr }
@@ -44,7 +44,7 @@ function promptLabel(prompt: string): string {
   return first.length > 80 ? `${first.slice(0, 79)}…` : first
 }
 
-/** The one line for a person: the project, the run's prompt (none for one of images alone), and what it needs or did. */
+/** The one line for a person: the project, the session's prompt (none for one of images alone), and what it needs or did. */
 export function messageOf(project: string, prompt: string, news: News): string {
   const label = promptLabel(prompt)
   const head = label !== '' ? `${project}: "${label}"` : project
@@ -52,7 +52,7 @@ export function messageOf(project: string, prompt: string, news: News): string {
   return `${head} opened a pull request: ${news.pr.url}`
 }
 
-/** The run the command is run for, and what it is news of. */
+/** The session the command is run for, and what it is news of. */
 export interface Notified {
   id: string
   /** The project's name, as the message names it. */
@@ -62,16 +62,16 @@ export interface Notified {
 }
 
 /**
- * Run the person's command `line` in `cwd` for a run's news, and wait for it, bounded: the run's
+ * Run the person's command `line` in `cwd` for a session's news, and wait for it, bounded: the session's
  * process should not exit while the command posts. Throws why it failed, ran too long or could not
- * start, in words for the run's log.
+ * start, in words for the session's log.
  */
-export async function runCommandFor(line: string, cwd: string, run: Notified, timeoutMs = COMMAND_TIMEOUT_MS): Promise<void> {
-  const { news } = run
+export async function runCommandFor(line: string, cwd: string, session: Notified, timeoutMs = COMMAND_TIMEOUT_MS): Promise<void> {
+  const { news } = session
   const env = {
     ...process.env,
-    MESSAGE: messageOf(run.project, run.prompt, news),
-    RUN_ID: run.id,
+    MESSAGE: messageOf(session.project, session.prompt, news),
+    SESSION_ID: session.id,
     STATUS: news.status,
     QUESTION: news.status === 'waiting' ? news.question : '',
     PR_URL: news.pr?.url ?? '',

@@ -40,12 +40,12 @@
   },
   "dependencies": {
     "@openagt/agent-driver": "workspace:*",
+    "@openagt/automations": "workspace:*",
     "@openagt/command": "workspace:*",
     "@openagt/git": "workspace:*",
     "@openagt/github": "workspace:*",
     "@openagt/local-data": "workspace:*",
     "@openagt/plugins": "workspace:*",
-    "@openagt/scheduled-agents": "workspace:*",
     "@openagt/sessions": "workspace:*",
     "@openagt/skills": "workspace:*",
     "@openagt/team": "workspace:*",

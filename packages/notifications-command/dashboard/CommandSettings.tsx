@@ -9,13 +9,13 @@ type Read = { command: string } | { error: string }
 
 const ABOUT = (
   <>
-    Runs your own command when an agent asks you a question or opens a pull request. Your command can use <code>$MESSAGE</code>, one line that says what happened, and <code>$RUN_ID</code>,{' '}
+    Runs your own command when an agent asks you a question or opens a pull request. Your command can use <code>$MESSAGE</code>, one line that says what happened, and <code>$SESSION_ID</code>,{' '}
     <code>$STATUS</code>, <code>$QUESTION</code> and <code>$PR_URL</code>.
   </>
 )
 
 /**
- * Settings › Notification command: the shell line this computer runs when a run needs the person,
+ * Settings › Notification command: the shell line this computer runs when a session needs the person,
  * typed and saved here, one line, empty for none. What it does is the person's: it may post to a
  * channel (`npx @openagt/discord@0.1 send "$MESSAGE"`), or anything else.
  */

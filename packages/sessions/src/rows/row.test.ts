@@ -1,13 +1,13 @@
 import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import type { RunSummary } from '../run-summary.js'
+import type { SessionSummary } from '../session-summary.js'
 import { metaOf, readRow, readRows } from './row.js'
 
-const summary = (id: string, over: Partial<RunSummary> = {}): RunSummary => ({ id, status: 'done', startedAt: '2026-07-04T00:00:00.000Z', prompt: 'fix it', ...over })
+const summary = (id: string, over: Partial<SessionSummary> = {}): SessionSummary => ({ id, status: 'done', startedAt: '2026-07-04T00:00:00.000Z', prompt: 'fix it', ...over })
 
-test('a run as its sessions say it, in the page shape: where its work is and its options where the pages read them, its agent session\'s command', () => {
-  const run = summary('r1', {
+test('a session as the sessions package says it, in the page shape: where its work is and its options where the pages read them, its agent session\'s command', () => {
+  const session = summary('r1', {
     status: 'working',
     promptedAt: '2026-07-04T00:20:00.000Z',
     endedAt: undefined as never,
@@ -20,7 +20,7 @@ test('a run as its sessions say it, in the page shape: where its work is and its
     pr: { number: 7, url: 'u7' },
     earlierPrs: [{ number: 6, url: 'u6' }],
     facts: { 'git-branches': { baseCommit: 'c0ffee', landed: 'beef' } },
-    session: { id: 's-1', resume: 'claude --resume s-1' },
+    codingAgentSession: { id: 's-1', resume: 'claude --resume s-1' },
     saving: true,
     cost: 0.5,
     contextTokens: 1000,
@@ -28,7 +28,7 @@ test('a run as its sessions say it, in the page shape: where its work is and its
     title: 'Fix the login',
     naming: true,
   })
-  const { endedAt: _, ...working } = run
+  const { endedAt: _, ...working } = session
   assert.deepEqual(metaOf(working), {
     id: 'r1',
     status: 'running',
@@ -43,7 +43,7 @@ test('a run as its sessions say it, in the page shape: where its work is and its
     naming: true,
     base: 'develop',
     publish: 'pr',
-    options: run.options,
+    options: session.options,
     driver: 'claude-code',
     model: 'opus',
     effort: 'high',
@@ -62,10 +62,10 @@ test('a run as its sessions say it, in the page shape: where its work is and its
   assert.deepEqual(metaOf(summary('r2', { endedAt: '2026-07-04T01:00:00.000Z' })), { id: 'r2', status: 'done', startedAt: '2026-07-04T00:00:00.000Z', promptedAt: '2026-07-04T00:00:00.000Z', updatedAt: '2026-07-04T01:00:00.000Z', endedAt: '2026-07-04T01:00:00.000Z', intent: 'fix it' })
 })
 
-test("a project's runs are read as the sessions list them, one of them by its id; none where they cannot be read", async () => {
-  const runs = [summary('2026-07-04T00-00-02-000Z'), summary('2026-07-04T00-00-01-000Z', { prompt: 'first' })]
-  const sessions = { list: async (_project: unknown, wanted: { ids?: readonly string[] } = {}) => runs.filter(run => !wanted.ids || wanted.ids.includes(run.id)) }
-  assert.deepEqual((await readRows(sessions, undefined)).map(run => [run.id, run.intent]), [
+test("a project's sessions are read as the sessions list them, one of them by its id; none where they cannot be read", async () => {
+  const summaries = [summary('2026-07-04T00-00-02-000Z'), summary('2026-07-04T00-00-01-000Z', { prompt: 'first' })]
+  const sessions = { list: async (_project: unknown, wanted: { ids?: readonly string[] } = {}) => summaries.filter(session => !wanted.ids || wanted.ids.includes(session.id)) }
+  assert.deepEqual((await readRows(sessions, undefined)).map(session => [session.id, session.intent]), [
     ['2026-07-04T00-00-02-000Z', 'fix it'],
     ['2026-07-04T00-00-01-000Z', 'first'],
   ])

@@ -3,42 +3,42 @@ import { CallDetails } from '../lib/call-details.js'
 import type { AgentCalls, BackgroundTask, CallKind, KeptImage } from '@openagt/agent-driver/browser'
 import { Brain, ChevronRight, Eye, Globe, GraduationCap, Hammer, Search, SquarePen, Terminal, Wrench, type LucideIcon } from 'lucide-react'
 import { Linked, cn, ColouredLines, CopyButton, ImageViewer, Markdown, PathCut, Pieces, useHighlightedIn, usePreferences, useViewsAt, type Piece } from '@openagt/ui/module'
-import type { UiRunProps } from '@openagt/sessions/parts'
+import type { UiSessionProps } from '@openagt/sessions/parts'
 import { formatClock, formatElapsed, languageOf, ModuleSlot, useNow } from '@openagt/ui/module/sessions'
 import { callOf, callsSummary, summaryWords, writtenWords, type Call, type CallOutput, type ToolCall, type ToolStep } from '../lib/tool-calls.js'
-import { inCheckout, inFilesPane, type ChangedFile } from '../lib/file-edits.js'
+import { inCopy, inFilesPane, type ChangedFile } from '../lib/file-edits.js'
 import { LinesPill } from './LinesPill.js'
 import { images as keptImages } from '../../images.js'
 
 /**
- * What a file named in a step does on a click: opens the pane that shows the run's files, on it.
+ * What a file named in a step does on a click: opens the pane that shows the session's files, on it.
  * Given by the agent's page when a module of its project has such a pane; without it the name is text.
  */
 export const OpenFile = createContext<((path: string) => void) | undefined>(undefined)
 
 /**
- * Where the run's checkout is on disk, given by the page of its run: a step says a file in it by its
+ * Where the session's copy is on disk, given by the page of its session: a step says a file in it by its
  * path inside it (`src/app.ts`), as the project names it, and any other file by its whole path.
  */
-export const Checkout = createContext<string | undefined>(undefined)
+export const CopyPath = createContext<string | undefined>(undefined)
 
 /**
- * What an opened edit's "Open diff" does: opens the pane that lists the run's changes, on that file.
+ * What an opened edit's "Open diff" does: opens the pane that lists the session's changes, on that file.
  * Given by the agent's page when a module of its project has such a pane; without it there is no press.
  */
 export const OpenChange = createContext<((path: string) => void) | undefined>(undefined)
 
 /**
- * The run whose chat the steps are in, given by the page of its run: what a module's card under a
+ * The session whose chat the steps are in, given by the page of its session: what a module's card under a
  * row of steps is about (`chat.call`). Without it, no card is drawn.
  */
-export const CallRun = createContext<UiRunProps | undefined>(undefined)
+export const CallSession = createContext<UiSessionProps | undefined>(undefined)
 
 /**
- * How the run's coding agent says its calls (`RunAgent.calls`), given by the page of its run: what
+ * How the session's coding agent says its calls (`CodingAgent.calls`), given by the page of its session: what
  * the chat words every call with. Without it, a call is said by its label.
  */
-export const RunCalls = createContext<AgentCalls | undefined>(undefined)
+export const SessionCalls = createContext<AgentCalls | undefined>(undefined)
 
 // How long ago `since` was, counted up every second: "9s", then "1m 5s".
 export function Seconds({ since }: { since: string }) {
@@ -91,7 +91,7 @@ const DETAIL = 'mt-0.5 mb-3 ml-0.5 flex flex-col gap-1.5'
 function CallLine({ opened = false, ...call }: Call & { /** It was open as a line of its own, before another step joined it. */ opened?: boolean }) {
   const [open, setOpen] = useState(opened)
   const openFile = useContext(OpenFile)
-  const { words, label, opens, kind } = callWords(call, useContext(RunCalls), openFile, useContext(Checkout))
+  const { words, label, opens, kind } = callWords(call, useContext(SessionCalls), openFile, useContext(CopyPath))
   const icon = <StepIcon icon={KIND_ICONS[kind]} failed={call.output?.failed === true} />
   // Each row 24px tall, as T3 Code's rows in an opened group are, a thought's as well.
   if (!opens) return <div className="flex min-h-6 min-w-0 items-center gap-1.5">{icon}{words}</div>
@@ -151,10 +151,10 @@ function FileName({ name, path, openFile }: { name: string; path: string; openFi
 /**
  * A call's words on its line, once it is done: what the agent wrote about it, else the verb and
  * what it was done to: a change says its file ("Updated notes.txt"), a click on the name opens it.
- * A read says its file by its path in the run's `checkout`, else whole, its folders cut before its
+ * A read says its file by its path in the session's `copy`, else whole, its folders cut before its
  * name. `opens` when there is more to see on a click.
  */
-function callWords(step: Call, calls: AgentCalls | undefined, openFile?: (path: string) => void, checkout?: string): { words: ReactNode; label: string; opens: boolean; kind: CallKind } {
+function callWords(step: Call, calls: AgentCalls | undefined, openFile?: (path: string) => void, copy?: string): { words: ReactNode; label: string; opens: boolean; kind: CallKind } {
   const { detail, whole, summary, output } = step
   const call = callOf(calls, step)
   // What the agent wrote about the call, said as done ("Waited 10 seconds then listed files"): a command's description.
@@ -172,8 +172,8 @@ function callWords(step: Call, calls: AgentCalls | undefined, openFile?: (path: 
       ) : call.kind === 'read' && call.path !== undefined ? (
         <span className="flex min-w-0">
           <span className="shrink-0 whitespace-pre">{call.verb} </span>
-          <span title={inCheckout(call.path, checkout)} className="flex min-w-0">
-            <PathCut path={inCheckout(call.path, checkout)} />
+          <span title={inCopy(call.path, copy)} className="flex min-w-0">
+            <PathCut path={inCopy(call.path, copy)} />
           </span>
         </span>
       ) : (
@@ -221,7 +221,7 @@ function CallDetail(sent: Call) {
 function CallGiven(sent: Call) {
   const { output, reading, failed } = usePrinted(sent)
   const { whole } = sent
-  const call = callOf(useContext(RunCalls), sent)
+  const call = callOf(useContext(SessionCalls), sent)
   const read = call.kind === 'read' && call.path !== undefined && output !== undefined && !reading ? fileLines(output.text) : undefined
   if (read) return <ReadDetail path={call.path!} read={read} />
   if (call.kind === 'edit' && call.files !== undefined && !output?.failed) return <EditDetail files={call.files} />
@@ -314,13 +314,13 @@ function ReadDetail({ path, read }: { path: string; read: FileLines }) {
 }
 
 /**
- * A file's path on a line of its own, in the detail's code font: inside the run's checkout, the path
+ * A file's path on a line of its own, in the detail's code font: inside the session's copy, the path
  * there (`src/app.ts`); else the whole path. Too long for its line, its folders are cut first, then
  * the middle of its name, so the name's ending stays. A click opens the file beside the chat.
  */
 function FilePath({ path, className }: { path: string; className?: string }) {
   const openFile = useContext(OpenFile)
-  const shown = inCheckout(path, useContext(Checkout))
+  const shown = inCopy(path, useContext(CopyPath))
   const look = cn('flex min-w-0 text-left font-mono chat-detail', className)
   return openFile ? (
     <button type="button" title={`Open ${shown}`} onClick={() => openFile(path)} className={cn(look, 'hover:underline hover:underline-offset-2')}>
@@ -339,7 +339,7 @@ function FilePath({ path, className }: { path: string; className?: string }) {
  */
 function EditDetail({ files }: { files: readonly ChangedFile[] }) {
   const openChange = useContext(OpenChange)
-  const checkout = useContext(Checkout)
+  const copy = useContext(CopyPath)
   return (
     <div className={cn(DETAIL, 'gap-1')}>
       {files.map(file => (
@@ -349,7 +349,7 @@ function EditDetail({ files }: { files: readonly ChangedFile[] }) {
         </div>
       ))}
       {openChange && files.length > 0 && (
-        <button type="button" onClick={() => openChange(inCheckout(files[0]!.path, checkout))} className="mt-0.5 flex h-6 w-fit items-center rounded-md border border-input bg-foreground/4 px-[7px] text-xs font-medium text-foreground hover:bg-foreground/8">
+        <button type="button" onClick={() => openChange(inCopy(files[0]!.path, copy))} className="mt-0.5 flex h-6 w-fit items-center rounded-md border border-input bg-foreground/4 px-[7px] text-xs font-medium text-foreground hover:bg-foreground/8">
           Open diff
         </button>
       )}
@@ -468,7 +468,7 @@ export function thoughtLine(text: string): string {
 // `label` says something else in its place: the session being set up.
 export function LiveRow({ step, label }: { step?: ToolStep | undefined; label?: string | undefined }) {
   const [open, setOpen] = useState(false)
-  const calls = useContext(RunCalls)
+  const calls = useContext(SessionCalls)
   const thoughts = usePreferences().showThinking !== false
   if (step?.type === 'thought' && thoughts) {
     return (
@@ -556,8 +556,8 @@ export function ToolCalls({ steps, live = false }: { steps: readonly ToolStep[];
   // The lone step opened: once another joins it, the group's line stands in its place, and what was being read stays open in it.
   const [openedAlone, setOpenedAlone] = useState<string>()
   const openFile = useContext(OpenFile)
-  const agentCalls = useContext(RunCalls)
-  const checkout = useContext(Checkout)
+  const agentCalls = useContext(SessionCalls)
+  const copy = useContext(CopyPath)
   const thinking = usePreferences().showThinking !== false
   const shown = thinking ? steps : steps.filter(step => step.type === 'action')
   const calls = steps.filter(step => step.type === 'action')
@@ -572,7 +572,7 @@ export function ToolCalls({ steps, live = false }: { steps: readonly ToolStep[];
   const callsSaid = calls.map(call => callOf(agentCalls, call))
   const summary = callsSummary(callsSaid)
   const only = shown.length === 1 && shown[0]!.type === 'action' ? shown[0] : undefined
-  const one = only ? callWords(only, agentCalls, openFile, checkout) : undefined
+  const one = only ? callWords(only, agentCalls, openFile, copy) : undefined
   const words = one?.label ?? summaryWords(summary)
   const head = one ? one.words : <span className="min-w-0 truncate text-left">{words}</span>
   const opens = one ? one.opens : true
@@ -622,9 +622,9 @@ export function ToolCalls({ steps, live = false }: { steps: readonly ToolStep[];
  * `live`: the calls are of the turn going on; `answer`: the cards stand under a folded turn's answer.
  */
 export function CallCards({ calls, live = false, answer = false }: { calls: readonly ({ type: 'action' } & Call)[]; live?: boolean; /** Under a folded turn's answer. */ answer?: boolean }) {
-  const run = useContext(CallRun)
-  const views = useViewsAt('chat.call', run?.projectId)
-  if (!run || views.length === 0) return null
+  const session = useContext(CallSession)
+  const views = useViewsAt('chat.call', session?.projectId)
+  if (!session || views.length === 0) return null
   const ran = calls.flatMap(call => (call.at !== undefined && call.output?.at !== undefined ? [{ at: call.at, ended: call.output.at }] : []))
   if (ran.length === 0) return null
   return (
@@ -633,7 +633,7 @@ export function CallCards({ calls, live = false, answer = false }: { calls: read
         const View = view.View
         return (
           <ModuleSlot key={`${view.package}/${view.id}`} package={view.package} label="card in the chat">
-            <View {...run} calls={ran} {...(live ? { live: true as const } : {})} {...(answer ? { answer: true as const } : {})} />
+            <View {...session} calls={ran} {...(live ? { live: true as const } : {})} {...(answer ? { answer: true as const } : {})} />
           </ModuleSlot>
         )
       })}
@@ -644,17 +644,17 @@ export function CallCards({ calls, live = false, answer = false }: { calls: read
 /**
  * A person's message, as the module that sent it for them draws it (`chat.message`): a comment on
  * a design, say, as one short row in place of everything the agent was sent. Any other message,
- * and every one where no run is known, is drawn as every message is (`children`).
+ * and every one where no session is known, is drawn as every message is (`children`).
  */
 export function ModuleMessage({ text, at, children }: { text: string; at?: string | undefined; children: ReactNode }) {
-  const run = useContext(CallRun)
-  const views = useViewsAt('chat.message', run?.projectId)
-  const view = run ? views.find(each => claims(each.sent, text)) : undefined
-  if (!run || !view) return <>{children}</>
+  const session = useContext(CallSession)
+  const views = useViewsAt('chat.message', session?.projectId)
+  const view = session ? views.find(each => claims(each.sent, text)) : undefined
+  if (!session || !view) return <>{children}</>
   const View = view.View
   return (
     <ModuleSlot package={view.package} label="message in the chat">
-      <View {...run} text={text} {...(at !== undefined ? { at } : {})} />
+      <View {...session} text={text} {...(at !== undefined ? { at } : {})} />
     </ModuleSlot>
   )
 }
@@ -682,7 +682,7 @@ function claims(sent: (text: string) => boolean, text: string): boolean {
 
 /**
  * An image a call read or made, as the chat shows it: where the page loads it, its file's name,
- * and what opens its file beside the chat, for a file of the run's checkout where a pane shows those.
+ * and what opens its file beside the chat, for a file of the session's copy where a pane shows those.
  */
 interface StepImage {
   name: string
@@ -697,15 +697,15 @@ interface StepImage {
  */
 function useStepImages(images: readonly KeptImage[]): StepImage[] {
   const openFile = useContext(OpenFile)
-  const checkout = useContext(Checkout)
+  const copy = useContext(CopyPath)
   const seen = new Set<string>()
   return images.flatMap(image => {
     if (seen.has(image.name)) return []
     seen.add(image.name)
     const { path } = image
     const label = path !== undefined ? path.slice(path.lastIndexOf('/') + 1) : 'Image'
-    // A file outside the checkout (a screenshot in /tmp) is none of the files the pane shows.
-    const opens = openFile && path !== undefined && inFilesPane(path, checkout) ? { openFile: () => openFile(path) } : {}
+    // A file outside the copy (a screenshot in /tmp) is none of the files the pane shows.
+    const opens = openFile && path !== undefined && inFilesPane(path, copy) ? { openFile: () => openFile(path) } : {}
     return [{ name: image.name, src: keptImages.src(image.name), label, ...opens }]
   })
 }

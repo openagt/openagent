@@ -5,25 +5,25 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { DISTRIBUTION_ENV } from '@openagt/plugins'
-import type { RunSummary } from '../run-summary.js'
-import { listedRuns } from '../reads/run-reads.js'
+import type { SessionSummary } from '../session-summary.js'
+import { listedSessions } from '../reads/session-reads.js'
 import { runCli } from './cli.js'
 import { markerCard, writeMarker } from './records.js'
 import { runArgs } from './runner.js'
 import { removeRepo, testRepo } from './test-repo.js'
 
-// A run the scheduler starts on its own, nobody asking (/update-tickets), followed the whole way: the marker the tick
-// writes, the command line it spawns the run's process with, that process taking the record over, and the run list a
-// sidebar reads, while the run works and once it ended. The runner writes its record from its own mark: a field only the
+// A session the scheduler starts on its own, nobody asking (/update-tickets), followed the whole way: the marker the tick
+// writes, the command line it spawns the session's process with, that process taking the record over, and the session list a
+// sidebar reads, while the session works and once it ended. The runner writes its record from its own mark: a field only the
 // marker has is lost (2026-12-11T04-05-58-347Z showed its person's face, not the scheduler's clock).
 
 const FAKE = import.meta.resolve('@openagt/agent-driver')
-const SUPPORT = new URL('./run-test-support.js', import.meta.url).href
+const SUPPORT = new URL('./session-test-support.js', import.meta.url).href
 
 /**
- * The run's process finds its modules in the distribution its environment names: the ones every
+ * The session's process finds its modules in the distribution its environment names: the ones every
  * engine test runs with (`testModules`), its coding agent one that answers "Done." at once, after
- * asking `globalThis.duringRun` while its run works.
+ * asking `globalThis.duringRun` while its session works.
  */
 async function distribution(dir: string): Promise<() => void> {
   const file = join(dir, 'distribution.mjs')
@@ -45,7 +45,7 @@ async function distribution(dir: string): Promise<() => void> {
   }
 }
 
-test("a run the scheduler started on its own keeps its command from the tick's marker to the run list, while it works and once it ended", async () => {
+test("a session the scheduler started on its own keeps its command from the tick's marker to the session list, while it works and once it ended", async () => {
   const repo = await testRepo()
   const dir = await mkdtemp(join(tmpdir(), 'scheduled-path-'))
   const handBack = await distribution(dir)
@@ -53,12 +53,12 @@ test("a run the scheduler started on its own keeps its command from the tick's m
   try {
     const id = '2026-12-11T04-05-58-347Z'
     const startedAt = '2026-12-11T04:05:58.347Z'
-    const listed = async (): Promise<RunSummary | undefined> => (await listedRuns(repo, 'p', { ids: [id] }, { here: 'test', isAlive: () => true, agents: async () => [] }))[0]
-    // The tick: its marker, then the run's process, spawned with what the tick hands it.
+    const listed = async (): Promise<SessionSummary | undefined> => (await listedSessions(repo, 'p', { ids: [id] }, { here: 'test', isAlive: () => true, agents: async () => [] }))[0]
+    // The tick: its marker, then the session's process, spawned with what the tick hands it.
     await writeMarker(repo, markerCard({ id, startedAt, prompt: '/update-tickets', driver: 'claude-code', mark: { host: 'this-box', publish: 'commit', scheduled: 'update-tickets' } }))
-    const argv = runArgs({ id, startedAt, prompt: '/update-tickets', driver: 'claude-code', publish: 'commit', row: 'update-tickets', scheduled: 'update-tickets' })
+    const argv = runArgs({ id, startedAt, prompt: '/update-tickets', driver: 'claude-code', publish: 'commit', automation: 'update-tickets', scheduled: 'update-tickets' })
     assert.ok(argv.includes('--scheduled'), 'the command line says nobody asked for it')
-    let working: RunSummary | undefined
+    let working: SessionSummary | undefined
     global.duringRun = async () => {
       working = await listed()
     }
@@ -78,7 +78,7 @@ test("a run the scheduler started on its own keeps its command from the tick's m
   }
 })
 
-test("a run an agent's account started keeps that account from the tick's marker to the run list, while it works and once it ended", async () => {
+test("a session an agent's account started keeps that account from the tick's marker to the session list, while it works and once it ended", async () => {
   const repo = await testRepo()
   const dir = await mkdtemp(join(tmpdir(), 'scheduled-path-'))
   const handBack = await distribution(dir)
@@ -86,12 +86,12 @@ test("a run an agent's account started keeps that account from the tick's marker
   try {
     const id = '2026-12-11T04-05-59-347Z'
     const startedAt = '2026-12-11T04:05:59.347Z'
-    const listed = async (): Promise<RunSummary | undefined> => (await listedRuns(repo, 'p', { ids: [id] }, { here: 'test', isAlive: () => true, agents: async () => [] }))[0]
-    // The tick: its marker, then the run's process, spawned with what the tick hands it.
+    const listed = async (): Promise<SessionSummary | undefined> => (await listedSessions(repo, 'p', { ids: [id] }, { here: 'test', isAlive: () => true, agents: async () => [] }))[0]
+    // The tick: its marker, then the session's process, spawned with what the tick hands it.
     await writeMarker(repo, markerCard({ id, startedAt, prompt: '/update-tickets', driver: 'claude-code', mark: { host: 'this-box', publish: 'commit', startedBy: 'octo-agent' } }))
-    const argv = runArgs({ id, startedAt, prompt: '/update-tickets', driver: 'claude-code', publish: 'commit', row: 'update-tickets', calledBy: 'octo-agent', startedBy: 'octo-agent' })
+    const argv = runArgs({ id, startedAt, prompt: '/update-tickets', driver: 'claude-code', publish: 'commit', automation: 'update-tickets', calledBy: 'octo-agent', startedBy: 'octo-agent' })
     assert.ok(argv.includes('--by-agent'), 'the command line says no person asked for it')
-    let working: RunSummary | undefined
+    let working: SessionSummary | undefined
     global.duringRun = async () => {
       working = await listed()
     }

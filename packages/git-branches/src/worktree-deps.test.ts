@@ -119,13 +119,13 @@ test('linkDependencies leaves the package manager\'s private state out (#1262)',
   assert.deepEqual(fs.links.map(l => l.path).sort(), ['/wt/node_modules/.bin', '/wt/node_modules/dep'])
 })
 
-test('linkDependencies leaves an existing tree alone (a run may have installed its own)', async () => {
+test('linkDependencies leaves an existing tree alone (a session may have installed its own)', async () => {
   const fs = fakeFs(['/repo', '/repo/node_modules', '/repo/node_modules/dep', '/wt', '/wt/node_modules'])
   assert.deepEqual(await linkDependencies('/repo', '/wt', fs), [])
   assert.deepEqual(fs.links, [])
 })
 
-test('linkDependencies swallows a filesystem that refuses the link (a run still starts)', async () => {
+test('linkDependencies swallows a filesystem that refuses the link (a session still starts)', async () => {
   const fs = fakeFs(['/repo', '/repo/node_modules', '/repo/node_modules/dep', '/wt'])
   fs.symlinkDir = async () => {
     throw new Error('EPERM')
