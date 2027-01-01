@@ -268,4 +268,13 @@ export interface AppUninstall {
    * on the computer, so that it can run again: what was taken off stays off.
    */
   remove?(): Promise<void>
+  /** What the module keeps of the person's on this computer. The uninstall names it, and deletes it only once the person says so (#3453). */
+  keeps?(): readonly KeptData[]
+}
+
+/** A file or a folder of OpenAgent's on this computer that holds something of the person's. */
+export interface KeptData {
+  path: string
+  /** What it holds, in words for a terminal: `pictures you sent`. */
+  holds: string
 }

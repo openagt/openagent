@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Avatar, Button, cn, Input, personChanged, SettingsRow, SettingsSection, useAction, useModuleHost, usePerson, useSaved } from '@openagt/ui/module'
+import { CodeWords, Avatar, Button, cn, Input, personChanged, SettingsRow, SettingsSection, useAction, useModuleHost, usePerson, useSaved } from '@openagt/ui/module'
 import { copyFromGitHub, removePicture, saveName } from './calls.js'
 
 /**
@@ -89,7 +89,7 @@ export function ProfileSettings() {
             </div>
           }
         />
-        {saving.error && <p role="alert" className="mt-2 text-xs text-danger">{saving.error}</p>}
+        {saving.error && <p role="alert" className="mt-2 text-xs text-danger"><CodeWords text={saving.error} /></p>}
       </form>
       <div>
         <SettingsRow
@@ -107,7 +107,7 @@ export function ProfileSettings() {
             </div>
           }
         />
-        {removing.error && <p role="alert" className="mt-2 text-xs text-danger">{removing.error}</p>}
+        {removing.error && <p role="alert" className="mt-2 text-xs text-danger"><CodeWords text={removing.error} /></p>}
       </div>
       <form
         onSubmit={event => {
@@ -139,7 +139,7 @@ export function ProfileSettings() {
             </div>
           }
         />
-        {syncing.error && <p role="alert" className="mt-2 text-xs text-danger">{syncing.error}</p>}
+        {syncing.error && <p role="alert" className="mt-2 text-xs text-danger"><CodeWords text={syncing.error} /></p>}
         {synced && (
           <p role="status" className="mt-2 text-xs text-muted-foreground">
             {synced}

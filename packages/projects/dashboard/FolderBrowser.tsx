@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { CornerLeftUp, Folder, FolderGit2, FolderOpen, X } from 'lucide-react'
-import { BACKDROP_CLASS, Button, cn, Combobox, DIALOG_POPUP_CLASS, MENU_ITEM_CLASS, isUnreachable, useAction, useLoaded, useModuleHost } from '@openagt/ui/module'
+import { CodeWords, BACKDROP_CLASS, Button, cn, Combobox, DIALOG_POPUP_CLASS, MENU_ITEM_CLASS, isUnreachable, useAction, useLoaded, useModuleHost } from '@openagt/ui/module'
 import type { Browsed } from '../src/browse-folder.js'
 import { addFolderToSearch, browseFolder } from './calls.js'
 
@@ -193,7 +193,7 @@ export function FolderBrowser({
           {press}
         </Button>
       </div>
-      {problem && <p role={error ? 'alert' : undefined} className={cn('border-b border-hairline px-4 py-2 text-xs', loaded && !loaded.answer.ok ? 'text-danger' : error ? 'text-danger' : 'text-muted-foreground')}>{problem}</p>}
+      {problem && <p role={error ? 'alert' : undefined} className={cn('border-b border-hairline px-4 py-2 text-xs', loaded && !loaded.answer.ok ? 'text-danger' : error ? 'text-danger' : 'text-muted-foreground')}><CodeWords text={problem} /></p>}
       <div className="max-h-[min(24rem,calc(100dvh-14rem))] overflow-y-auto overscroll-contain p-1.5">
         {loaded === null ? (
           <p role="status" className="px-2 py-1.5 text-sm text-muted-foreground">

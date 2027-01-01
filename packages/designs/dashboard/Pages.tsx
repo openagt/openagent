@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, ChevronDown, Ellipsis, Plus, X } from 'lucide-react'
-import {
+import { CodeWords,
   ConfirmDialog,
   DropdownMenu,
   DropdownMenuContent,
@@ -192,7 +192,7 @@ export function PagesMenu({
       </DropdownMenu>
       {error && (
         <span role="alert" className="truncate text-xs text-danger max-md:hidden">
-          {error}
+          <CodeWords text={error} />
         </span>
       )}
       {acts && deleting && (
@@ -226,7 +226,7 @@ export function PageDeleted({ page, onUndo, onGone }: { page: CanvasPage; onUndo
       <span className="min-w-0 truncate">Deleted {page.title}. {withMod('Z')} puts it back.</span>
       <Quiet label="Undo" disabled={busy} onClick={() => void run(onUndo, 'Could not put the page back')} className="shrink-0 font-medium text-background hover:text-background hover:underline" />
       {/* In the note's own colour: red can hardly be read on it. */}
-      {error && <span role="alert" className="shrink-0">{error}</span>}
+      {error && <span role="alert" className="shrink-0"><CodeWords text={error} /></span>}
       <button type="button" aria-label="Close" onClick={onGone} className="focus-ring flex size-5 shrink-0 items-center justify-center rounded-sm text-background opacity-70 hover:opacity-100">
         <X aria-hidden className="size-3.5" />
       </button>

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Check, CircleAlert, Loader2 } from 'lucide-react'
-import { Linked, Button, DIALOG_PRESSES_CLASS, Dialog, Input, Label, cn, isPlainClick, useModuleHost, usePolled } from '@openagt/ui/module'
+import { CodeWords, Button, DIALOG_PRESSES_CLASS, Dialog, Input, Label, cn, isPlainClick, useModuleHost, usePolled } from '@openagt/ui/module'
 import { VM_URL } from '../src/address.js'
 import { sizeAdvice, wrongSize, type VmSize } from '../src/size.js'
 import { server, type Pressed, type SetUpAsks, type Step, type VmRead } from './calls.js'
@@ -41,7 +41,7 @@ function SetUp({ vm, reload, onClose }: { vm: VmRead; reload: () => Promise<void
   if (vm.unable) {
     return (
       <div className="space-y-3 text-sm">
-        <p><Linked text={vm.unable.words} /></p>
+        <p><CodeWords text={vm.unable.words} /></p>
         {close}
       </div>
     )
@@ -124,7 +124,7 @@ function Asks({ vm, reload, onClose, failed }: { vm: VmRead; reload: () => Promi
       {error !== undefined && (
         <p role="alert" className="flex items-start gap-2 text-danger">
           <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
-          <span className="min-w-0"><Linked text={error} /></span>
+          <span className="min-w-0"><CodeWords text={error} /></span>
         </p>
       )}
       <div className={cn('flex justify-end gap-2', DIALOG_PRESSES_CLASS)}>
@@ -135,7 +135,7 @@ function Asks({ vm, reload, onClose, failed }: { vm: VmRead; reload: () => Promi
           Set up the VM
         </Button>
       </div>
-      {wrong !== undefined && <p className="text-xs text-danger">{wrong}</p>}
+      {wrong !== undefined && <p className="text-xs text-danger"><CodeWords text={wrong} /></p>}
     </form>
   )
 }
@@ -182,6 +182,7 @@ export function ResizeVmDialog({ vm, size, reload, onClose }: { vm: VmRead; size
   const [pressed, setPressed] = useState<Pressed>()
   const [busy, setBusy] = useState(false)
   const wrong = vm.room ? wrongSize(picked, vm.room, size) : undefined
+  const problem = wrong ?? (pressed?.ok === false ? pressed.error : undefined)
   const advice = vm.room ? sizeAdvice(picked, vm.room) : undefined
   const resize = async () => {
     setBusy(true)
@@ -197,7 +198,7 @@ export function ResizeVmDialog({ vm, size, reload, onClose }: { vm: VmRead; size
         <SizeFields size={picked} onChange={setPicked} least={{ cpus: 1, memory: 1, disk: size.disk }} />
         {vm.vm === 'on' && <p className="text-muted-foreground">The VM restarts for this: your agents pause, then continue.</p>}
         {advice !== undefined && <p className="text-warning">{advice}</p>}
-        {(wrong ?? (pressed?.ok === false ? pressed.error : undefined)) !== undefined && <p role="alert" className="text-danger">{wrong ?? (pressed?.ok === false ? pressed.error : '')}</p>}
+        {problem !== undefined && <p role="alert" className="text-danger"><CodeWords text={problem} /></p>}
         <div className={cn('flex justify-end gap-2', DIALOG_PRESSES_CLASS)}>
           <Button variant="secondary" onClick={onClose}>
             Cancel
@@ -250,7 +251,7 @@ export function DeleteVmDialog({ reload, onClose }: { reload: () => Promise<void
             </ul>
           </div>
         )}
-        {pressed?.ok === false && <p role="alert" className="text-danger"><Linked text={pressed.error} /></p>}
+        {pressed?.ok === false && <p role="alert" className="text-danger"><CodeWords text={pressed.error} /></p>}
         <div className={cn('flex justify-end gap-2', DIALOG_PRESSES_CLASS)}>
           <Button variant="secondary" onClick={onClose}>
             Cancel

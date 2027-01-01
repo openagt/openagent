@@ -1,7 +1,7 @@
 import { createContext, useContext, type ReactNode } from 'react'
 import { FileDiff, GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft } from 'lucide-react'
 import type { PullRequestCheck, PullRequestDiff, PullRequestState } from '../../src/pull-request.js'
-import { cn, Linked, Tooltip, TooltipContent, TooltipTrigger } from '@openagt/ui/module'
+import { CodeWords, cn, Tooltip, TooltipContent, TooltipTrigger } from '@openagt/ui/module'
 import { prTone } from './EnvironmentRow.js'
 
 // A repo's row in the Changes of a session's Activity panel, drawn by the module whose work it is
@@ -182,7 +182,7 @@ export function WorkRow({
       </div>
       {error && (
         <span role="alert" className="block pb-1 pl-7 text-xs whitespace-pre-line text-danger">
-          <Linked text={error} />
+          <CodeWords text={error} />
         </span>
       )}
     </div>

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Linked } from './Logins.js'
+import { CodeWords } from './Logins.js'
 import type { ProjectSummary } from '../../src/index.js'
 import { PLUGINS_SETTINGS } from '../module/places.js'
 import { onPlugins, onProjectPlugins, sendSwitchPlugin, type PluginRow, type Plugins, type ProjectPluginRow } from '../rpc/plugins.js'
@@ -103,7 +103,7 @@ function PluginGroup<Row extends PluginRow & { everywhere?: boolean }>({ title, 
           const note = children?.(row)
           return <ToggleRow key={row.name} label={row.label} description={row.about} {...(note !== undefined ? { note } : {})} checked={row.on} {...(row.everywhere !== undefined ? { everywhere: row.everywhere } : {})} disabled={busy} onChange={on => pick(row, on)} />
         })}
-        {error && <p role="alert" className="text-xs text-danger"><Linked text={error} /></p>}
+        {error && <p role="alert" className="text-xs text-danger"><CodeWords text={error} /></p>}
       </div>
     </section>
   )

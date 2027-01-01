@@ -27,19 +27,19 @@ const { default: projectsUi } = await import('./index.js')
 const SHOP: ProjectSummary = { id: 'shop-1', path: '/home/me/shop', addedAt: '2026-11-27T00:00:00.000Z', name: 'shop', remote: 'github.com/me/shop', repos: ['github.com/vikejs/vike'] }
 
 /** The modules beside the page: this one's repos on this computer, and GitHub's. */
-function modules(github: UiWhereRepo[]) {
+function modules(github: UiWhereRepo[], unreached?: string) {
   const own = (projectsUi.hooks['ui.option'] ?? []).filter(option => option.place === 'project.repos').map(option => ({ ...option, package: '@openagt/projects', projects: [], computer: true as const }))
-  const hosted = { place: 'project.repos' as const, id: 'github', label: 'On GitHub', order: 10, repos: async () => ({ repos: github }), package: '@openagt/github', projects: [], computer: true as const }
+  const hosted = { place: 'project.repos' as const, id: 'github', label: 'On GitHub', order: 10, repos: async () => ({ repos: github, ...(unreached !== undefined ? { unreached } : {}) }), package: '@openagt/github', projects: [], computer: true as const }
   return mountedOf({ options: { 'project.repos': [...own, hosted] } })
 }
 
-function shown(project: ProjectSummary = SHOP, github: UiWhereRepo[] = []) {
+function shown(project: ProjectSummary = SHOP, github: UiWhereRepo[] = [], unreached?: string) {
   renderWithHost(
     <ShellProjectsContext.Provider value={[project]}>
       <ProjectSettings projects={[{ id: project.id, name: project.name }]} />
     </ShellProjectsContext.Provider>,
     fakeHost('@openagt/projects'),
-    modules(github),
+    modules(github, unreached),
   )
 }
 
@@ -103,6 +103,29 @@ test('Add repo lists the repos here and on GitHub by their addresses, leaves out
   fireEvent.change(screen.getByRole('combobox', { name: 'Search repos' }), { target: { value: 'https://github.com/brillout/telefunc' } })
   fireEvent.click(await screen.findByRole('option', { name: /Add github\.com\/brillout\/telefunc/ }))
   await waitFor(() => expect(changeIdentity).toHaveBeenLastCalledWith('shop-1', { repos: ['github.com/vikejs/vike', 'github.com/me/agent', 'github.com/brillout/telefunc'] }))
+})
+
+test('Add repo says why it lists nothing, and that no repo has a name only once one is typed', async () => {
+  // The one repo on this computer is the project's already.
+  shown({ ...SHOP, repos: ['github.com/me/lib'] }, [], 'GitHub did not answer.')
+  const add = await screen.findByRole('combobox', { name: 'Add repo' })
+  await waitFor(() => {
+    if (add.getAttribute('aria-expanded') !== 'true') fireEvent.click(add)
+    expect(add.getAttribute('aria-expanded')).toBe('true')
+  })
+  expect(await screen.findByText('GitHub did not answer.')).toBeTruthy()
+  expect(screen.queryByText(/No repo by that name/)).toBeNull()
+  fireEvent.change(screen.getByRole('combobox', { name: 'Search repos' }), { target: { value: 'zzz' } })
+  expect(await screen.findByText('No repo by that name. Paste its address to add it.')).toBeTruthy()
+  cleanup()
+  forgetRemembered()
+  shown({ ...SHOP, repos: ['github.com/me/lib'] })
+  const again = await screen.findByRole('combobox', { name: 'Add repo' })
+  await waitFor(() => {
+    if (again.getAttribute('aria-expanded') !== 'true') fireEvent.click(again)
+    expect(again.getAttribute('aria-expanded')).toBe('true')
+  })
+  expect(await screen.findByText(/^No repos to list\./)).toBeTruthy()
 })
 
 test('by keyboard: Enter in the name keeps the keyboard there, and a repo taken off leaves it in the repos', async () => {

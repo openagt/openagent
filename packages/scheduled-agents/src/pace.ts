@@ -7,7 +7,8 @@
  * days and a month 30. The interval is the least time since the command last started, on any
  * machine. A pace in days, weeks or months may also name a time of day, like a calendar event:
  * the command is then due from that time on, on a day at least that many days after the day it
- * last started. The time is the machine's own local time.
+ * last started; one with a check, which may find work on a later day, never starts earlier than
+ * that time on any day. The time is the machine's own local time.
  */
 
 /** An interval's unit, as written: `m`, `h`, `d`, `w`, `mo`. */
@@ -104,17 +105,21 @@ export function paceInForce(pick: PacePick | undefined, skill: { every?: Interva
  * such time after the pick was made, or after the command was last switched on with it: setting
  * "every day at 10:00" at 11:00, or ticking its switch at 11:00, starts nothing until tomorrow's
  * 10:00, like a calendar event. Days are the machine's own local days.
+ *
+ * With a time of day and a check (`checks`), the time is "not before": a check that found no work
+ * on the day it was due is asked again from that time on each day after, never earlier in the day.
  */
-export function dueFrom(pace: Pace, lastStart: Date | undefined, now: Date): Date {
+export function dueFrom(pace: Pace, lastStart: Date | undefined, now: Date, checks: boolean): Date {
   if (!pace.at) return lastStart ? new Date(lastStart.getTime() + pace.every.ms) : new Date(0)
   const { hour, minute } = pace.at
   const atOn = (day: Date, daysLater: number): Date => new Date(day.getFullYear(), day.getMonth(), day.getDate() + daysLater, hour, minute)
   const picked = pace.since !== undefined && !Number.isNaN(Date.parse(pace.since)) ? new Date(pace.since) : undefined
   // The first such time at or after the pick: the same day's when it had not passed yet.
   const firstAfterPick = picked && (atOn(picked, 0).getTime() >= picked.getTime() ? atOn(picked, 0) : atOn(picked, 1))
-  if (!lastStart) return firstAfterPick ?? atOn(now, 0)
-  const afterLast = atOn(lastStart, pace.every.count * UNIT_DAYS[pace.every.unit]!)
-  return firstAfterPick && firstAfterPick.getTime() > afterLast.getTime() ? firstAfterPick : afterLast
+  const afterLast = lastStart && atOn(lastStart, pace.every.count * UNIT_DAYS[pace.every.unit]!)
+  const today = atOn(now, 0)
+  const from = firstAfterPick && afterLast ? (firstAfterPick.getTime() > afterLast.getTime() ? firstAfterPick : afterLast) : (firstAfterPick ?? afterLast ?? today)
+  return checks && from.getTime() <= now.getTime() && now.getTime() < today.getTime() ? today : from
 }
 
 /** A pace as a tick's decision says it: `6h`, `2d at 10:00`. */

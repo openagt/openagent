@@ -3,7 +3,7 @@ import type { GivenItem, KeptImage, QuestionAnswered } from '@openagt/agent-driv
 import type { By } from '../../../src/browser.js'
 import { createContext, Fragment, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { CalendarClock, Check, CircleX, Copy, PencilLine, TriangleAlert } from 'lucide-react'
-import { Linked, capitalized, cn, Code, Dialog, InlineMarkdown, inPlace, Markdown, pathsIn, useFileNames } from '@openagt/ui/module'
+import { CodeWords, Linked, capitalized, cn, Code, Dialog, InlineMarkdown, inPlace, Markdown, pathsIn, useFileNames } from '@openagt/ui/module'
 import type { UiPromptCard, UiPromptCards } from '@openagt/sessions/parts'
 import { DaemonDown, formatClock, ImageTiles } from '@openagt/ui/module/sessions'
 import { byOpenAgent, whoWords } from '../../../src/in-dashboard/log/by-words.js'
@@ -259,7 +259,7 @@ export function WaitingPrompt({ text, waiting, attachments }: { text: string; wa
           )}
         </div>
       </div>
-      {waiting.refused && <p role="alert" className="text-xs text-danger"><Linked text={waiting.refused} /></p>}
+      {waiting.refused && <p role="alert" className="text-xs text-danger"><CodeWords text={waiting.refused} /></p>}
     </div>
   )
 }

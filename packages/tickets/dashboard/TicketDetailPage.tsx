@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { Markdown, Slot, useModuleHost, type ModuleHost } from '@openagt/ui/module'
+import { CodeWords, Markdown, Slot, useModuleHost, type ModuleHost } from '@openagt/ui/module'
 import { claimState, ticketBody } from '../src/module.js'
 import { readTicketFile } from '../src/ticket-file.js'
 import { TicketPageShell, TicketPageNote, TicketPageShape } from './TicketPageShell.js'
@@ -67,7 +67,7 @@ export function TicketDetailPage({
             </>
           ) : read && 'error' in read ? (
             <TicketPageNote>
-              <span role="alert">Could not read the ticket: {read.error}</span>
+              <span role="alert">Could not read the ticket: <CodeWords text={read.error} /></span>
             </TicketPageNote>
           ) : !ticket || !read ? (
             // Deleted by hand, or a stale/hand-typed link: a closed ticket still reads, as closed.

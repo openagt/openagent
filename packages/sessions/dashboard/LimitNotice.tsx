@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Hourglass } from 'lucide-react'
 import { limitWindowWords } from '../src/browser.js'
-import { Linked, Button, formatResetMoment, usePolled } from '@openagt/ui/module'
+import { CodeWords, Button, formatResetMoment, usePolled } from '@openagt/ui/module'
 import type { UiChatPartProps } from '@openagt/sessions/parts'
 import { projectSessions } from './parts/server.js'
 
@@ -66,7 +66,7 @@ function Stopped({ projectId, agentId }: Pick<UiChatPartProps, 'projectId' | 'ag
       <Hourglass className="size-4 shrink-0" aria-hidden />
       <span className="min-w-0 flex-1">
         {said}
-        {error && <span role="alert" className="block text-danger"><Linked text={error} /></span>}
+        {error && <span role="alert" className="block text-danger"><CodeWords text={error} /></span>}
       </span>
       {press && (
         <Button size="sm" disabled={going} onClick={() => void goOn()}>

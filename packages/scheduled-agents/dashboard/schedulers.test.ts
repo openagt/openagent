@@ -149,7 +149,7 @@ describe('a scheduler row, from what status printed', () => {
       unreadable: 'none',
     })
     expect(schedulerRow(GEMSTACK, { on: true, running: true, schedule: 'all' }).commands).toEqual([])
-    expect(odd).toEqual({ project: GEMSTACK, on: false, keepAlive: false, running: false, lastTick: { at: '2026-10-03T10:00:00.000Z', decisions: [], note: 'off' }, commands: [{ command: 'a', on: false, publish: 'pr', ...MADE }], unreadable: [], codingAccounts: {} })
+    expect(odd).toEqual({ project: GEMSTACK, on: false, keepAlive: false, running: false, lastTick: { at: '2026-10-03T10:00:00.000Z', decisions: [] }, commands: [{ command: 'a', on: false, publish: 'pr', ...MADE }], unreadable: [], codingAccounts: {} })
     expect(schedulerRow(GEMSTACK, null).commands).toEqual([])
   })
 })

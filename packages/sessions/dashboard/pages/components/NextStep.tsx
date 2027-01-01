@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { ChevronRight, X } from 'lucide-react'
-import { Linked, cn } from '@openagt/ui/module'
+import { CodeWords, cn } from '@openagt/ui/module'
 import { ChatParts, partPrs, type UiChatPartProps, RowsOfRun, usePressSaid, WorkRowPlace } from '@openagt/sessions/parts'
 import { labelledPrs } from '../lib/labelled-prs.js'
 import { askActivity } from '../lib/panes.js'
@@ -262,7 +262,7 @@ export function useNextStep(run: UiChatPartProps): {
     refused: refused !== undefined && (
       <div className="mx-auto w-full max-w-3xl px-4 pt-2">
         <div role="alert" className="flex items-start gap-2 rounded-lg border border-danger/30 py-2 pr-1 pl-3 text-sm text-danger">
-          <p className="min-w-0 flex-1 break-words whitespace-pre-line"><Linked text={refused} /></p>
+          <p className="min-w-0 flex-1 break-words whitespace-pre-line"><CodeWords text={refused} /></p>
           <button type="button" aria-label="Dismiss" className="grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground" onClick={forget}>
             <X className="size-3.5" aria-hidden />
           </button>

@@ -480,7 +480,7 @@ test('a recording ends by itself when the sharing is stopped from the browser’
   await waitFor(() => expect(attached()).toEqual(['0:00']))
 })
 
-test('an account that cannot write to the repository: Capture is off and the panel says why; a text alone is still posted, and a Post refused for it says the same', async () => {
+test('an account that cannot write to the repository: Capture is off and the panel says why; a text alone is still posted, and a Post refused for it says what to do, not why again', async () => {
   account = { login: 'outsider', cannotAttach: 'no-write-access', version: '0.1.14' }
   mount()
   fireEvent.click(press())
@@ -489,7 +489,7 @@ test('an account that cannot write to the repository: Capture is off and the pan
   outcome = { state: 'failed', error: '@outsider cannot attach pictures or videos: GitHub requires write access to openagt/openagent. Remove them to post the text alone.', cannot: 'no-write-access' }
   write('The Designs tab is empty')
   fireEvent.click(postButton())
-  expect((await within(panel()).findByRole('alert')).textContent).toBe('Posting failed. @outsider cannot attach pictures or videos: GitHub requires write access to openagt/openagent. Remove them to post the text alone.')
+  expect((await within(panel()).findByRole('alert')).textContent).toBe('Posting failed. Remove the pictures and videos to post the text alone.')
   expect(within(panel()).queryByRole('link', { name: 'How to update gh' })).toBeNull()
   outcome = POSTED
   fireEvent.click(postButton())
