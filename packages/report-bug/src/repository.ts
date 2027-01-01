@@ -13,7 +13,7 @@ export const GH_TOO_OLD = 'The GitHub CLI (gh) on this computer is too old to at
  * repository"), and makes no issue.
  */
 export function noWriteAccess(login: string): string {
-  return `@${login} cannot write to ${REPOSITORY}, and GitHub takes a picture or a video only from an account that can: remove them to post the text alone.`
+  return `@${login} cannot attach pictures or videos: GitHub requires write access to ${REPOSITORY}. Remove them to post the text alone.`
 }
 
 /** Where GitHub's own page says how `gh` is installed and updated. */

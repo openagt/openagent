@@ -104,8 +104,5 @@ function isOffline(): boolean {
   return !navigator.onLine && !isLoopbackHost(location.hostname)
 }
 
-/** How an installed OpenAgent starts again, said the same wherever the page asks for a restart. */
-export const INSTALLED_RESTARTS = 'an installed one restarts with the computer or with its installer\u2019s command'
-
 /** OpenAgent is not answering ({@link useDaemonHealth}): what would ask it, Start, Send, Stop, an answer and a run's next step, is off until it does. */
 export const DaemonDown = createContext(false)

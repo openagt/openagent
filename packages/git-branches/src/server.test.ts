@@ -141,7 +141,7 @@ test('the presses refuse a run still going, an id that is no run, and a run with
     for (const press of [removeCheckout, discard, merge]) {
       const refused = await press(going, { agentId: 'run1' })
       assert.equal(refused.ok, false)
-      assert.match(refused.ok === false ? refused.error : '', /still going/)
+      assert.match(refused.ok === false ? refused.error : '', /still working/)
     }
     assert.equal((await checkout(going, { agentId: 'run1' })).kept, false)
     assert.match(await readFile(join(at.worktree, 'index.html'), 'utf8'), /Welcome!/, 'the worktree is untouched')
@@ -185,7 +185,7 @@ test('Discard of commits never pushed keeps them all and writes their last one o
         kept = facts['git-branches']?.setAside ?? kept
       } }) })
     assert.equal((await handoff(host, { agentId: 'run1' }))?.setAside, undefined)
-    assert.deepEqual(await setAside(host, { agentId: 'run1' }), { ok: true, said: 'Discarded: it no longer waits on you. Its branch and commits are kept.' })
+    assert.deepEqual(await setAside(host, { agentId: 'run1' }), { ok: true, said: 'Discarded. The branch is kept.' })
     assert.deepEqual(recorded, [{ 'git-branches': { setAside: [tip] } }])
     // Nothing of it went: the branch is where it was, and its read says it is set aside.
     assert.equal(git(at.dir, 'rev-parse', at.branch).trim(), tip)
@@ -211,7 +211,7 @@ test('Discard is refused for a run still going, and for one with no commits of i
   const recorded: unknown[] = []
   try {
     const going = rpcHost({ root: at.dir, plugins: pluginsWithSessions({ list: async () => [runSummary({ status: 'working', branch: at.branch })], record: async (_run, facts) => void recorded.push(facts) }) })
-    assert.deepEqual(await setAside(going, { agentId: 'run1' }), { ok: false, error: 'That session is still going; stop it first.' })
+    assert.deepEqual(await setAside(going, { agentId: 'run1' }), { ok: false, error: 'This session is still working: stop it first.' })
     const empty = rpcHost({ root: at.dir, plugins: pluginsWithSessions({ list: async () => [runSummary({ branch: at.branch })], record: async (_run, facts) => void recorded.push(facts) }) })
     assert.deepEqual(await setAside(empty, { agentId: 'run1' }), { ok: false, error: 'This session has no commits to discard.' })
     assert.deepEqual(recorded, [])

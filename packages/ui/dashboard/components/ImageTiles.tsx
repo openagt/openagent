@@ -70,7 +70,7 @@ function TileImage({ tile, at, onOpen }: { tile: Tile; at: number; onOpen: () =>
     <button type="button" aria-label={tile.name !== undefined ? `Open ${tile.name}` : `Open image ${at + 1}`} onClick={onOpen} className="focus-ring block size-full cursor-zoom-in rounded-[10px]">
       <img src={tile.src} alt="" onError={() => setBroken(true)} draggable={false} className={cn('size-full object-contain', tile.going && 'opacity-60')} />
       {tile.going && (
-        <span className="absolute inset-0 flex items-center justify-center text-white" aria-label="Keeping the image" role="status">
+        <span className="absolute inset-0 flex items-center justify-center text-white" aria-label="Uploading the image" role="status">
           <Loader2 className="size-5 animate-spin" aria-hidden />
         </span>
       )}
@@ -86,7 +86,7 @@ function TileFile({ tile, file }: { tile: Tile; file: NonNullable<Tile['file']> 
       <span className="line-clamp-3 w-full text-xs leading-tight break-words">{file.name}</span>
       {tile.error !== undefined ? <span className="line-clamp-3 text-xs leading-tight text-muted-foreground">{tile.error}</span> : file.size !== undefined && <span className="text-xs text-muted-foreground">{formatBytes(file.size)}</span>}
       {tile.going && (
-        <span className="absolute inset-0 flex items-center justify-center bg-muted/60" aria-label="Keeping the file" role="status">
+        <span className="absolute inset-0 flex items-center justify-center bg-muted/60" aria-label="Uploading the file" role="status">
           <Loader2 className="size-5 animate-spin" aria-hidden />
         </span>
       )}

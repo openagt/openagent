@@ -44,6 +44,6 @@ export function download(blob: Blob, name: string): void {
 
 /** Put a picture on the clipboard, to paste elsewhere: handed over as a promise, so the browser takes it as the press's own. */
 export async function copyPng(png: Promise<Blob>): Promise<void> {
-  if (typeof ClipboardItem === 'undefined' || !navigator.clipboard?.write) throw new Error('This browser copies no pictures')
+  if (typeof ClipboardItem === 'undefined' || !navigator.clipboard?.write) throw new Error('Could not copy the picture: the browser does not allow it on this page. Download it instead.')
   await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })])
 }

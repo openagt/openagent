@@ -18,7 +18,7 @@ export type RemoveResult = { ok: true; cleanup?: CleanupReport } | { ok: false; 
 export async function removeListed(ctx: { settings: Settings; lifecycle: ProjectsLifecycle }, id: string, files: boolean): Promise<RemoveResult> {
   const listed = await ctx.settings.get(PROJECTS)
   const record = listed.find(project => project.id === id)
-  if (!record) return { ok: false, error: 'no project with that id is on the list' }
+  if (!record) return { ok: false, error: 'This project was already removed.' }
   const here = await isFolder(record.path)
   const project = here ? await projectRefAt(record.id, record.path) : { id: record.id, name: record.path.split('/').at(-1) ?? record.id, dir: record.path }
   const refused = here ? await ctx.lifecycle.refusal(project) : undefined

@@ -46,7 +46,7 @@ test("every account the person's sessions may take, a teammate's shared with the
   }
   expect(await accounts()).toEqual([
     { id: 'claude:This computer', name: 'Suleiman', agent: 'Claude', used: [['five_hour', 3], ['seven_day', 20]] },
-    { id: 'claude:Work', name: 'Work', agent: 'Claude', used: [['seven_day', 32]], out: 'refused, tried again in 5 h' },
+    { id: 'claude:Work', name: 'Work', agent: 'Claude', used: [['seven_day', 32]], out: 'refused, next try in 5 h' },
     { id: 'claude:Rom', name: 'Rom', sharedBy: "@brillout's", agent: 'Claude', used: [['seven_day', 90]], notReadNow: true },
     { id: 'claude:Old', name: 'Old', agent: 'Claude', used: [], out: 'signed out' },
   ])

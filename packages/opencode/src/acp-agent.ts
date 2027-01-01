@@ -45,7 +45,7 @@ export const OPENCODE: AcpAgent = {
   waits(update) {
     const error = object(object(object(update['_meta'])['opencode/retry'])['error'])
     const why = text(error['message'])
-    return why !== undefined ? `The model's provider failed, and OpenCode tries again by itself: ${why}` : undefined
+    return why !== undefined ? `The model's provider failed, and OpenCode is retrying: ${why}` : undefined
   },
   childUpdate(method, params): ChildUpdate | undefined {
     const id = text(params['childSessionId'])

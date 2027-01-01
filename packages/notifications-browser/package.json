@@ -1,6 +1,6 @@
 {
   "name": "@openagt/notifications-browser",
-  "description": "Desktop notifications in your browser while the dashboard is open: when something new waits on you (an agent's question, a pull request to review), and, if you want, when an agent starts or finishes. One Settings entry, Notifications, where this browser is allowed to show them and you pick what they are about.",
+  "description": "Browser notifications when an agent asks you something, a pull request is ready to review, or an agent starts or finishes.",
   "license": "MIT",
   "repository": {
     "type": "git",

@@ -23,7 +23,7 @@ import { readPicks, savePicks } from './picks.js'
  */
 
 /** What the answer names the switches and paces by, among what went. */
-export const SWITCHES_AND_PACES = "this machine's switches and paces of the project's scheduled commands"
+export const SWITCHES_AND_PACES = "this computer's settings of the project's automations"
 
 export type CleanupOutcome =
   | { ok: true; removed: string[]; kept: KeptEntry[] }
@@ -46,6 +46,6 @@ export async function cleanup(repo: string, settings: Settings | undefined, deps
   if (picks.switches || picks.paces) await savePicks(repo, settings, {})
   const outcome = await removeOwnDirectory(repo, STATE_DIR, [STATE_FILE, SCHEDULER_LOG], 'scheduler', deps.git ?? nodeGitRunner())
   // The automations a person keeps on this machine are their own writing and exist nowhere else: kept, and said so.
-  const kept = outcome.kept.map(entry => (entry.path === OWN_AUTOMATIONS_DIR ? { ...entry, reason: 'your own automations, kept on this machine alone: remove the folder by hand to delete them' } : entry))
+  const kept = outcome.kept.map(entry => (entry.path === OWN_AUTOMATIONS_DIR ? { ...entry, reason: 'your own automations, kept only on this computer: delete the folder by hand to delete them forever' } : entry))
   return { ok: true, ...outcome, removed: [...(picks.switches || picks.paces ? [SWITCHES_AND_PACES] : []), ...outcome.removed], kept }
 }

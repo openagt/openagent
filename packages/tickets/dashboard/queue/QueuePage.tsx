@@ -150,7 +150,7 @@ export function QueuePage({ projects }: UiPageProps) {
       {...(phone && onlyProject
         ? {}
         : {
-            description: onlyProject ? taker : 'What agents take next, from the top, one list per project.',
+            description: onlyProject ? taker : 'Tasks waiting for an agent, the next one first.',
             actions: only && <BatchStart read={only} primary names={names} starts={starts} />,
           })}
     >
@@ -227,7 +227,7 @@ function BatchStart({ read, primary, fill = false, names, starts }: { read: Proj
       starting={starts.fanningOut(project.id)}
       onStart={() => void starts.fanOutProject(project.id, free)}
       onConfigure={() => host.configureRun(project.id, workOnEntryPrompt(free[0]!))}
-      configureDescription="Opens the launcher with the top entry's prompt: one agent, not the batch."
+      configureDescription="Opens a new session with the top entry's prompt filled in: one agent only. It starts when you send it."
       fill={fill}
       // On a phone each half reaches a finger's 44, 6 past its top and bottom, as the stepper's steps do.
       className="relative max-md:after:absolute max-md:after:inset-x-0 max-md:after:-inset-y-1.5"
@@ -429,7 +429,7 @@ function EntryRow({ project, placed, names, starts, reload, onRemoved }: { proje
         title="Remove this entry from the queue?"
         body={
           <>
-            <span className="break-words font-medium text-foreground">{name}</span> is deleted from the queue of {project.name}, for everyone who shares it. Nothing else changes: no ticket is closed, and an agent already working on it goes on.
+            <span className="break-words font-medium text-foreground">{name}</span> is removed from the queue of {project.name}. No ticket is closed, and an agent already working on it continues.
             {/* The line as written under a name that stands in for it, as on the row. */}
             {view.renamed && <span className="mt-2 block break-words font-mono text-xs">{entry}</span>}
           </>
@@ -437,7 +437,7 @@ function EntryRow({ project, placed, names, starts, reload, onRemoved }: { proje
         confirmLabel="Remove"
         confirmBusyLabel="Removing…"
         onConfirm={remove}
-        fallbackError="The entry was not removed."
+        fallbackError="Could not remove the entry."
       />
     </>
   )

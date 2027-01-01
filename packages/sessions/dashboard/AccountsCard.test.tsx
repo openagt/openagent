@@ -119,12 +119,12 @@ describe('AccountsCard', () => {
     expect(rowOf('Ada').textContent).not.toMatch(/yours|shared|Mac/i)
     await openRow('Spare')
     const facts = (name: string) => Object.fromEntries([...rowOf(name).querySelectorAll('dl > div')].map(fact => [fact.querySelector('dt')!.textContent, fact.querySelector('dd')!.textContent]))
-    expect(rowOf('Spare').textContent).toContain('Not used yet')
+    expect(rowOf('Spare').textContent).toContain('Usage not known yet')
     expect(facts('Spare')).toMatchObject({ Order: '3rd of 4' })
     expect(screen.queryByRole('button', { name: /first$/ })).toBeNull()
     await openRow('Old')
     // What its last run saw, said with when.
-    expect(facts('Old')).toMatchObject({ Read: expect.stringMatching(/^\d+[smhdwy] ago, by its last run$/) })
+    expect(facts('Old')).toMatchObject({ 'Usage as of': expect.stringMatching(/^\d+[smhdwy] ago, from its last session$/) })
     await openRow('Work')
     expect(facts('Work')).toMatchObject({ From: 'Added', Limit: expect.stringMatching(/^Resets .*, hit 2h ago$/), Order: '1st of 4' })
     await openRow('Ada')
@@ -233,14 +233,14 @@ describe('AccountsCard', () => {
     fireEvent.click(row.getByRole('button', { name: 'Check Dani_4 again' }))
     await waitFor(() => expect(callComputer.mock.calls.filter(([name]) => name === 'recheck')).toHaveLength(2))
     const fact = [...rowOf('Dani_4').querySelectorAll('dl > div')].map(one => [one.querySelector('dt')!.textContent, one.querySelector('dd')!.textContent] as const)
-    expect(fact.find(([name]) => name === 'Refused')?.[1]?.startsWith(`${refused}Kept out until `)).toBe(true)
+    expect(fact.find(([name]) => name === 'Refused')?.[1]?.startsWith(`${refused}Sessions don't use it until `)).toBe(true)
     expect(fact.some(([name]) => name === 'Limit')).toBe(false)
   })
 
   test('an account refused for another reason names no payment', async () => {
     renderCard(listed([{ name: 'Dani', own: false, limitedUntil: Date.now() + 5 * HOUR, refused: 'Your sign-in was refused.' }]))
     await screen.findByRole('button', { name: 'Details of Dani' })
-    expect(within(rowOf('Dani')).getByText('Refused, tried again in 5 h')).toBeTruthy()
+    expect(within(rowOf('Dani')).getByText('Refused, next try in 5 h')).toBeTruthy()
     expect(within(rowOf('Dani')).queryByRole('link')).toBeNull()
   })
 
@@ -297,7 +297,7 @@ describe('AccountsCard', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Add a Codex account' })
     expect(within(dialog).getByRole('textbox', { name: 'Whose account' })).toBeTruthy()
     // The other way is said in the window, not on the page.
-    expect(dialog.textContent).toContain('Or in a terminal: codex login')
+    expect(dialog.textContent).toContain("To add your terminal's own login instead, run codex login in a terminal.")
     expect(codex.textContent).not.toContain('codex login')
   })
 
@@ -381,9 +381,9 @@ describe('AccountsCard', () => {
     })
     const dialog = await add('Claude Code')
     fireEvent.change(within(dialog).getByRole('textbox', { name: 'Whose account' }), { target: { value: 'Dani' } })
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Log in to Claude' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Sign in to Claude' }))
     // The sign-in is followed in the dialog, not in the card behind it.
-    expect(await within(dialog).findByText(/Adding Dani's account: say yes/)).toBeTruthy()
+    expect(await within(dialog).findByText(/sign in to Dani's Claude account and press Authorize/)).toBeTruthy()
     expect(calls.some(call => call.args.join(' ') === 'add claude Dani')).toBe(true)
     const listsBefore = calls.filter(call => call.args[0] === 'list').length
     now = { claude: {}, codex: {} }
@@ -401,8 +401,8 @@ describe('AccountsCard', () => {
     })
     const dialog = await add('Claude Code')
     fireEvent.change(within(dialog).getByRole('textbox', { name: 'Whose account' }), { target: { value: 'Dani' } })
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Log in to Claude' }))
-    expect(await within(dialog).findByText(/Adding Dani's account: say yes/)).toBeTruthy()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Sign in to Claude' }))
+    expect(await within(dialog).findByText(/sign in to Dani's Claude account and press Authorize/)).toBeTruthy()
     const drawn: Node[] = []
     const watch = new MutationObserver(records => drawn.push(...records.flatMap(record => [...record.addedNodes])))
     watch.observe(document.body, { childList: true, subtree: true })
@@ -417,14 +417,14 @@ describe('AccountsCard', () => {
     renderAdding(() => now)
     const dialog = await add('Claude Code')
     fireEvent.change(within(dialog).getByRole('textbox', { name: 'Whose account' }), { target: { value: 'Dani' } })
-    const press = within(dialog).getByRole('button', { name: 'Log in to Claude' }) as HTMLButtonElement
+    const press = within(dialog).getByRole('button', { name: 'Sign in to Claude' }) as HTMLButtonElement
     fireEvent.click(press)
     // The command answered, and the read after it does not show the sign-in yet.
     await waitFor(() => expect(press.disabled).toBe(true))
     await new Promise(resolve => setTimeout(resolve, 100))
     expect(press.disabled).toBe(true)
     now = { claude: { adding: { name: 'Dani' } }, codex: {} }
-    expect(await within(dialog).findByText(/Adding Dani's account/, undefined, { timeout: 5000 })).toBeTruthy()
+    expect(await within(dialog).findByText(/sign in to Dani's Claude account/, undefined, { timeout: 5000 })).toBeTruthy()
   })
 
   test('a sign-in that does not go through keeps the dialog open with why, and asks again; closed, the card does not say it a second time', async () => {
@@ -435,8 +435,8 @@ describe('AccountsCard', () => {
     })
     const dialog = await add('Claude Code')
     fireEvent.change(within(dialog).getByRole('textbox', { name: 'Whose account' }), { target: { value: 'Dani' } })
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Log in to Claude' }))
-    expect(await within(dialog).findByText(/Adding Dani's account/)).toBeTruthy()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Sign in to Claude' }))
+    expect(await within(dialog).findByText(/sign in to Dani's Claude account/)).toBeTruthy()
     now = { claude: { failed: 'Nobody signed in in time.' }, codex: {} }
     expect((await within(dialog).findByRole('alert', undefined, { timeout: 5000 })).textContent).toBe('Nobody signed in in time.')
     expect(within(dialog).getByRole('textbox', { name: 'Whose account' })).toBeTruthy()
@@ -455,7 +455,7 @@ describe('AccountsCard', () => {
     const dialog = await add('Claude Code')
     expect((await within(dialog).findByRole('alert')).textContent).toBe('The sign-in service is not answering.')
     fireEvent.change(within(dialog).getByRole('textbox', { name: 'Whose account' }), { target: { value: 'Dani' } })
-    const press = within(dialog).getByRole('button', { name: 'Log in to Claude' }) as HTMLButtonElement
+    const press = within(dialog).getByRole('button', { name: 'Sign in to Claude' }) as HTMLButtonElement
     fireEvent.click(press)
     await waitFor(() => expect(press.disabled).toBe(true))
     await waitFor(() => expect(press.disabled).toBe(false), { timeout: 5000 })
@@ -486,11 +486,11 @@ describe('AccountsCard', () => {
     renderWithHost(<AccountsCard />, host)
     const dialog = await add('Claude Code')
     fireEvent.change(within(dialog).getByRole('textbox', { name: 'Whose account' }), { target: { value: 'Dani' } })
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Log in to Claude' }))
-    await within(dialog).findByText(/Adding Dani's account/)
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Sign in to Claude' }))
+    await within(dialog).findByText(/sign in to Dani's Claude account/)
     now = { claude: { failed: 'Nobody signed in in time.' }, codex: {} }
     expect((await within(dialog).findByRole('alert', undefined, { timeout: 5000 })).textContent).toBe('Nobody signed in in time.')
-    const press = within(dialog).getByRole('button', { name: 'Log in to Claude' }) as HTMLButtonElement
+    const press = within(dialog).getByRole('button', { name: 'Sign in to Claude' }) as HTMLButtonElement
     fireEvent.click(press)
     await waitFor(() => expect(adds).toBe(2))
     expect(press.disabled).toBe(true)
@@ -507,7 +507,7 @@ describe('AccountsCard', () => {
     renderAdding(() => ({ claude: {}, codex: {} }), () => ({ ok: false, error: 'There is an account named Dani already.' }))
     await add('Claude Code')
     fireEvent.change(screen.getByRole('textbox', { name: 'Whose account' }), { target: { value: 'Dani' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Log in to Claude' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in to Claude' }))
     expect(await screen.findByText('There is an account named Dani already.')).toBeTruthy()
     expect(screen.getByRole('textbox', { name: 'Whose account' })).toBeTruthy()
   })
@@ -535,13 +535,13 @@ describe('AccountsCard', () => {
     forgetRemembered()
     now = { claude: { adding: { name: 'Dani', url: 'https://claude.example/sign-in', paste: true, refused: true } }, codex: {} }
     renderAdding(() => now)
-    expect(await screen.findByText(/Claude didn't take that code/)).toBeTruthy()
+    expect(await screen.findByText(/Claude didn't accept that code/)).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Done' })).toBeTruthy()
   })
 
   test("with a browser here, Claude: the page it opened will do, signed in to the account; else the link goes into a private window (#2756)", async () => {
     renderAdding(() => ({ claude: { adding: { name: 'Dani', url: 'https://claude.example/sign-in', paste: true } }, codex: {} }))
-    expect(await screen.findByText(/^If the page this computer's browser opened is signed in to Dani's Claude account, press Authorize there\. Else: Open the link in a private window/)).toBeTruthy()
+    expect(await screen.findByText(/^If the page that opened in this computer's browser shows Dani's Claude account, press Authorize there\. Otherwise, open the link in a private window/)).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Copy link for a private window' })).toBeTruthy()
     expect(screen.getByRole('textbox', { name: 'Code from Claude' })).toBeTruthy()
   })
@@ -551,7 +551,7 @@ describe('AccountsCard', () => {
     renderAdding(() => ({ claude: { adding: { name: 'Dani', url: 'https://auth.example/device', code: 'ABCD-1234' } }, codex: {} }))
     expect(await screen.findByText('ABCD-1234')).toBeTruthy()
     expect(screen.getByRole('link', { name: 'auth.example/device' })).toBeTruthy()
-    expect(screen.getByText(/in a private window signed in to Dani's ChatGPT account/)).toBeTruthy()
+    expect(screen.getByText(/in a private window, sign in to Dani's ChatGPT account/)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Copy link for a private window' }))
     await waitFor(() => expect(writeText).toHaveBeenCalledWith('https://auth.example/device'))
   })
@@ -559,7 +559,7 @@ describe('AccountsCard', () => {
   test('with no browser here, signing in is said in its own words', async () => {
     renderAdding(() => ({ claude: { noBrowser: true }, codex: { noBrowser: true } }))
     await add('Codex')
-    expect(await screen.findByText(/Gives you a code to type at ChatGPT's page/)).toBeTruthy()
+    expect(await screen.findByText(/Gives you a code to enter on ChatGPT's website/)).toBeTruthy()
   })
 
   test("an open row says who the login is at the agent's service, and renames the account; a teammate's has no field", async () => {
@@ -611,7 +611,7 @@ describe('AccountsCard', () => {
     const run = renderCard(listed([{ name: 'This computer', who: 'Ada', own: true, signedOut: true }, { name: 'Here', own: false }]))
     await openRow('Here')
     fireEvent.click(screen.getByRole('button', { name: "Remove Here's account" }))
-    expect(screen.getAllByText(/its login is taken off this computer/).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/its login is deleted from this computer/).length).toBeGreaterThan(0)
     expect(run).not.toHaveBeenCalledWith(['remove', 'claude', 'Here'])
     fireEvent.click(within(screen.getByRole('group', { name: "Remove Here's account" })).getByRole('button', { name: 'Remove' }))
     await waitFor(() => expect(run).toHaveBeenCalledWith(['remove', 'claude', 'Here']))
@@ -628,18 +628,18 @@ describe('AccountsCard', () => {
     await waitFor(() => expect(document.activeElement?.textContent).toBe('Remove'))
   })
 
-  test('Log out of the person\'s own login first says the terminal goes with it, and only the second press runs it', async () => {
+  test('Sign out of the person\'s own login first says the terminal goes with it, and only the second press runs it', async () => {
     const run = renderCard(listed([{ name: 'This computer', who: 'Ada', own: true, computer: 'Mac' }, { name: 'Spare', own: false }]))
     await openRow('Ada')
-    fireEvent.click(screen.getByRole('button', { name: 'Log out Ada' }))
-    const asked = screen.getByRole('group', { name: 'Log out Ada' })
-    expect(screen.getByText('Logs Claude Code out on Mac, your terminal too.')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out Ada' }))
+    const asked = screen.getByRole('group', { name: 'Sign out Ada' })
+    expect(screen.getByText('Signs you out of Claude Code on Mac, including in your terminal.')).toBeTruthy()
     expect(run).not.toHaveBeenCalledWith(['logout', 'claude'])
     fireEvent.click(within(asked).getByRole('button', { name: 'Cancel' }))
-    expect(screen.queryByRole('group', { name: 'Log out Ada' })).toBeNull()
+    expect(screen.queryByRole('group', { name: 'Sign out Ada' })).toBeNull()
     expect(run).not.toHaveBeenCalledWith(['logout', 'claude'])
-    fireEvent.click(screen.getByRole('button', { name: 'Log out Ada' }))
-    fireEvent.click(within(screen.getByRole('group', { name: 'Log out Ada' })).getByRole('button', { name: 'Log out' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out Ada' }))
+    fireEvent.click(within(screen.getByRole('group', { name: 'Sign out Ada' })).getByRole('button', { name: 'Sign out' }))
     await waitFor(() => expect(run).toHaveBeenCalledWith(['logout', 'claude']))
     expect(screen.queryByRole('button', { name: "Remove Ada's account" })).toBeNull()
   })
@@ -648,7 +648,7 @@ describe('AccountsCard', () => {
     renderCard(listed([{ name: 'Fresh', own: false, added: '2026-12-14T11:00:00.000Z' }, { name: 'Read', own: false }]), { claude: [{ name: 'Fresh', windows: [], unread: true }, { name: 'Read', windows: [] }], codex: [] })
     await screen.findByRole('button', { name: 'Details of Fresh' })
     await waitFor(() => expect(rowOf('Fresh').textContent).toContain('Getting usage…'))
-    expect(rowOf('Read').textContent).toContain('Not used yet')
+    expect(rowOf('Read').textContent).toContain('Usage not known yet')
     expect(screen.queryByRole('meter')).toBeNull()
   })
 
@@ -700,7 +700,7 @@ describe('ConnectAgent', () => {
     fireEvent.click(press)
     const dialog = await screen.findByRole('dialog', { name: 'Add a Claude account' })
     expect((within(dialog).getByRole('textbox', { name: 'Whose account' }) as HTMLInputElement).value).toBe('Ada')
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Log in to Claude' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Sign in to Claude' }))
     await waitFor(() => expect(calls).toContainEqual(['add', 'claude', 'Ada']))
   })
 
@@ -739,8 +739,8 @@ describe('ConnectAgent', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Connect Claude Code' }))
     const dialog = await screen.findByRole('dialog', { name: 'Add a Claude account' })
     fireEvent.change(within(dialog).getByRole('textbox', { name: 'Whose account' }), { target: { value: 'Ada' } })
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Log in to Claude' }))
-    await screen.findByText(/Adding Ada's account/)
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Sign in to Claude' }))
+    await screen.findByText(/sign in to Ada's Claude account/)
     await new Promise(resolve => setTimeout(resolve, 100))
     expect(screen.getAllByRole('dialog')).toHaveLength(1)
   })

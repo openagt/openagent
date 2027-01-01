@@ -177,8 +177,8 @@ const ACCOUNT_STEP = 'no-account'
  */
 export function accountsMissing({ installed, accounts }: Pick<GithubAccounts, 'installed' | 'accounts'>): AttentionItem[] {
   if (installed && accounts.length > 0 && accounts.every(account => account.ok)) return []
-  const words = !installed ? 'gh, the tool for GitHub, is not installed.' : accounts.length === 0 ? 'OpenAgent pushes and opens pull requests with an account of its own, never your own login.' : 'GitHub no longer takes a login: add it again.'
-  const label = !installed ? 'Install gh' : accounts.length === 0 ? 'Add a GitHub account' : 'Add your GitHub account again'
+  const words = !installed ? "gh, GitHub's command-line tool, is not installed." : accounts.length === 0 ? 'OpenAgent pushes and opens pull requests with an account of its own, never your own login.' : 'GitHub no longer accepts a login: add the account again.'
+  const label = !installed ? 'Install gh' : accounts.length === 0 ? 'Add a GitHub account' : 'Add the GitHub account again'
   return [{ kind: 'setup', scope: 'computer', id: ACCOUNT_STEP, words: 'Connect GitHub', detail: words, fix: { label, action: ADD_ACCOUNT } }]
 }
 

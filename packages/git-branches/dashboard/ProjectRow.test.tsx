@@ -183,6 +183,21 @@ describe('once the agent has ended', () => {
     expect(within(row()!).queryByLabelText('1 commit · 1 file · pushed')).toBeNull()
   })
 
+  test("a session that changed nothing on its branch says its pull request's lines, never that it merged: a draft's row said so (#3451)", async () => {
+    // Git says merged of a branch with no commit of its own; the request's commits are on GitHub.
+    handoff = { ...PUSHED, ...NOTHING, pushed: false, merged: true }
+    const draft = { number: 632, url: 'https://x/pull/632', state: 'draft' as const }
+    const first = draw({ pr: { ...draft, diff: { additions: 134, deletions: 59 } } })
+    await waitFor(() => expect(row()).toBeTruthy())
+    expect(within(row()!).getByText('134 lines added, 59 removed')).toBeTruthy()
+    expect(within(row()!).queryByText(/merged|no changes/i)).toBeNull()
+    first.unmount()
+    // Its lines not read yet: nothing is said in their place.
+    draw({ agentId: `${id}-b`, pr: draft })
+    await waitFor(() => expect(row()).toBeTruthy())
+    expect(within(row()!).queryByText(/merged|no changes/i)).toBeNull()
+  })
+
   test('a run whose pull request is merged or closed keeps its row, as a copy keeps its own', async () => {
     for (const state of ['merged', 'closed'] as const) {
       handoff = { ...PUSHED, merged: state === 'merged' }

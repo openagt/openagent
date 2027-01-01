@@ -22,7 +22,7 @@ export interface CodingAgentAccount {
   windows: readonly UsageWindow[]
   /** The windows are what its last session saw: its agent cannot read them now, or has not yet. */
   notReadNow?: true
-  /** Why no session can take it now, in words: "limited, resets in 2 h", "refused, tried again in 1 h", "signed out". */
+  /** Why no session can take it now, in words: "limited, resets in 2 h", "refused, next try in 1 h", "signed out". */
   out?: string
 }
 

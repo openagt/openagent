@@ -21,7 +21,7 @@ function GhLogoutDialog({ login, onDone }: { login: string | undefined; onDone: 
       open
       onOpenChange={open => !open && onDone(done.current ? { ok: true, said: `@${login} is logged out.` } : undefined)}
       title={`Log out @${login}?`}
-      body={<InlineMarkdown text={`\`gh\` on this computer is logged out of @${login}: your agents, and you in a terminal, can no longer use that account through \`gh\`. You can log in again with \`gh auth login\`.`} />}
+      body={<InlineMarkdown text={`Your agents and you can then no longer use @${login} through \`gh\` on this computer. To log in again, run \`gh auth login\`.`} />}
       confirmLabel="Log out"
       confirmBusyLabel="Logging out…"
       onConfirm={async () => {

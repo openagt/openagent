@@ -64,10 +64,10 @@ function Row({ sent, projectId, working, at }: { sent: SentAsk; projectId: strin
       </button>
       <div className="mt-1.5 flex w-full max-w-[80%] flex-col gap-2 rounded-lg bg-(--sent) px-3 py-2 text-left text-foreground">
         {sent.kind !== 'rethink' && <p className={cn('whitespace-pre-wrap break-words', !open && 'line-clamp-3')}>{sent.words}</p>}
-        {sent.kind === 'rethink' && <p className={cn('whitespace-pre-wrap break-words text-muted-foreground', !open && 'line-clamp-3')}>“{sent.words}”, a different way</p>}
+        {sent.kind === 'rethink' && <p className={cn('whitespace-pre-wrap break-words text-muted-foreground', !open && 'line-clamp-3')}>Try this a different way: “{sent.words}”</p>}
         <div data-design-answer className="border-t border-border pt-2">
           <p className={cn('text-xs text-muted-foreground', !answer && comment && working && 'text-shimmer')}>
-            {answer ? (answer.undone ? 'The agent answered, undone since' : 'The agent answered') : comments === undefined ? 'Reading the answer…' : !comment ? 'The comment was deleted' : working ? 'Working…' : 'No answer yet'}
+            {answer ? (answer.undone ? 'The agent answered, and its change was undone' : 'The agent answered') : comments === undefined ? 'Reading the answer…' : !comment ? 'The comment was deleted' : working ? 'Working…' : 'No answer yet'}
           </p>
           {answer && <p className={cn('mt-0.5 whitespace-pre-wrap break-words', !open && 'line-clamp-4')}>{answer.text}</p>}
         </div>

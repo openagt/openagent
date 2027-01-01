@@ -34,19 +34,19 @@ const helpOf = (uninstall: boolean, commands: readonly CliCommand[]): string => 
 
 ${helpRows([
   'Usage:',
-  ['openagent', "Serve the dashboard in the foreground. Ctrl+C stops it; the server logs stream to this terminal. Typed inside a Git repository, it adds that repository to the dashboard's projects and opens its page. With the dashboard running already, it hands the repository to that one."],
+  ['openagent', 'Start the dashboard in this terminal. Ctrl+C stops it, but not the sessions: their agents keep working. In a Git repository, it also adds the repository to your projects and opens its page. If the dashboard is already running, it uses that one.'],
   ...commands.map((command): [string, string] => [`openagent ${command.name}`, command.about]),
   'Options:',
   ['--port <n>', 'Dashboard port (default: 4200).'],
-  ['--update', "Update OpenAgent: a git checkout to GitHub's main, an install from npm to the latest release. Made ready beside the one that runs, which then starts again into it, its working sessions going on by themselves. The dashboard on --port does it when one runs there."],
+  ['--update', "Update OpenAgent to the latest npm release or, when it runs from a git checkout, to the newest commit of GitHub's main (or of the branch it follows). A dashboard running on --port restarts with the update; its sessions keep working."],
   ['-h, --help', 'Show this help.'],
   ['-v, --version', 'Print the version.'],
-  ...(uninstall ? [['--uninstall', 'Take OpenAgent off this computer: everything `npx @openagt/install` put on it.'] as [string, string]] : []),
+  ...(uninstall ? [['--uninstall', 'Uninstall OpenAgent from this computer. Your projects and session logs stay.'] as [string, string]] : []),
 ])}
 
 ${helpText('The dashboard listens on this computer only.')}
 
-${helpText("Everything else is the dashboard: it shows each project's sessions, and starts one on this computer.")}`
+${helpText('Everything else is done in the dashboard, such as starting a session.')}`
 
 /** What the CLI itself accepts: four options, no verbs (D4). */
 export interface CliArgs {
@@ -213,8 +213,8 @@ async function runForegroundDaemonCmd(args: CliArgs, io: CliIO, { updates }: Pic
 /** Why the dashboard did not start, in words where they are plain. */
 function whyNot(err: unknown, port: number): string {
   const { code, syscall, path } = err as NodeJS.ErrnoException
-  if (code === 'EACCES' && syscall === 'listen') return `your user may not use port ${port}. Pass --port <n> with one from 1024 up.`
-  if (code === 'EACCES' && path !== undefined) return `your user may not write ${path}. Give your user its folder, then run this again.`
+  if (code === 'EACCES' && syscall === 'listen') return `your user is not allowed to use port ${port}. Pass --port <n> with a port from 1024 up.`
+  if (code === 'EACCES' && path !== undefined) return `your user is not allowed to write ${path}. Give it write access there, then run this again.`
   return err instanceof Error ? err.message : String(err)
 }
 
@@ -289,7 +289,7 @@ async function uninstall(argv: string[], install: (argv: string[]) => Promise<nu
     await Promise.all(
       all.map(async module => {
         const check = module.ui?.uninstall?.check
-        return check ? check().catch((err: unknown) => `${module.name} could not say whether OpenAgent may go: ${err instanceof Error ? err.message : String(err)}`) : undefined
+        return check ? check().catch((err: unknown) => `${module.name} could not check whether OpenAgent can be uninstalled: ${err instanceof Error ? err.message : String(err)}`) : undefined
       }),
     )
   ).filter(reason => reason !== undefined)
@@ -303,8 +303,8 @@ async function uninstall(argv: string[], install: (argv: string[]) => Promise<nu
       (err: unknown) => (err instanceof Error ? err.message : String(err)),
     )
     if (failed === undefined) continue
-    io.err(`${module.name} could not take off its own: ${failed}`)
-    io.err('OpenAgent is still on this computer: run `openagent --uninstall` again.')
+    io.err(`${module.name} could not remove what it put on this computer: ${failed}`)
+    io.err('OpenAgent is still installed: run `openagent --uninstall` again.')
     return 1
   }
   return install(argv)

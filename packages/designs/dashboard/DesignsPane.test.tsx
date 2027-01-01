@@ -24,7 +24,7 @@ describe('the Designs tab beside a session', () => {
     const waiting = await screen.findByText('Waiting for a design…')
     expect(waiting.getAttribute('role')).toBe('status')
     expect(waiting.className).toContain('text-shimmer')
-    expect(document.querySelector('[data-no-design-yet]')!.textContent).toContain('One shows here board by board, as its agent writes it.')
+    expect(document.querySelector('[data-no-design-yet]')!.textContent).toContain('If this session’s agent makes a design, it appears here board by board.')
     expect(screen.queryByText(/Ask its agent for a mock/)).toBeNull()
   })
 

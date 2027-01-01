@@ -289,7 +289,7 @@ test('work in the background that outlasts the wait is stopped, and the turn end
     assert.deepEqual(parser.result(), { text: 'Still up at http://127.0.0.1:4317.', sessionId: 's1' })
     // The person is told, with the CLI's next line.
     const told = push(parser, { type: 'system', subtype: 'task_updated', task_id: 'b1', patch: { status: 'killed' }, session_id: 's1' })
-    assert.deepEqual(told, [{ type: 'notice', message: "`node dist/bin.js` still ran 1 minute after the agent's last message, so it was stopped and the turn ended there." }])
+    assert.deepEqual(told, [{ type: 'notice', message: "`node dist/bin.js` still ran 1 minute after the agent's last message, so OpenAgent stopped it and ended the turn." }])
   } finally {
     mock.timers.reset()
   }

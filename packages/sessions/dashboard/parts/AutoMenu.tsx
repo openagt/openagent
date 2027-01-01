@@ -12,13 +12,13 @@ export interface AutoLevel {
 }
 
 /** The menu's first line, no module's: no level, so nothing is added to the message. */
-const OFF: AutoLevel = { id: 'nothing', label: 'Off', description: 'Adds nothing to your message. The agent decides, and usually commits.' }
+const OFF: AutoLevel = { id: 'nothing', label: 'Off', description: 'The agent decides what to do with its changes. It usually commits them.' }
 
 /**
  * Off's place where the project's own folder is offered (#2963): no level either, and the session works on the
  * person's files as they are, as a coding agent started there by hand does. Every level after it takes a branch.
  */
-const FOLDER: AutoLevel = { id: 'folder', label: 'Project’s folder', description: 'It works on your files as they are, on the branch you have out, and commits nothing. The picks after this one work on a branch of their own.' }
+const FOLDER: AutoLevel = { id: 'folder', label: 'Project’s folder', description: 'The agent works directly on your files, on your current branch, and commits only if you ask.' }
 
 /**
  * The levels the menu offers in the project `projectId` (`project`, as a place is given it; none
@@ -47,7 +47,7 @@ export const IN_FOLDER: readonly AutoLevel[] = [FOLDER]
 
 /** The level in the words the menu button's hover says: "Off" alone would not say what is off. */
 export function autoSaid(publish: PublishPick, levels: readonly AutoLevel[]): string {
-  return publish === 'nothing' ? 'Auto off' : (levels.find(level => level.id === publish)?.label ?? publish)
+  return publish === 'nothing' ? 'When it finishes: off' : (levels.find(level => level.id === publish)?.label ?? publish)
 }
 
 // The "When it finishes" row of the box's menu, under the session's own lines: how far the agent

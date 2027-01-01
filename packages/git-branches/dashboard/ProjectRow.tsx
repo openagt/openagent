@@ -59,6 +59,11 @@ export function ProjectRow(run: UiChatPartProps) {
   // last said: the checkout's read answers without one for the moment its folder is being removed.
   const branch = checkout?.branch ?? handoff?.branch ?? (same ? last.current.branch : undefined)
   last.current = { agentId, shows, branch }
+  // The request's own count, where the branch's is not it: beside the requests opened before it, the
+  // branch's count would be theirs too, and a branch the session changed nothing on says nothing of a
+  // request whose commits are elsewhere (on GitHub, or on another branch).
+  const unchanged = ended && known && !handoffSays(handoff)
+  const ofRequest = pr !== undefined && (unchanged || (earlierPrs.length > 0 && pr.diff !== undefined))
   // The next step is asked again as what the branch holds or the run's request moves, or conflicts: one that conflicts offers its merge greyed.
   const again = useMemo(() => ({}), [handoff, pr?.url, pr?.state, pr?.conflictsWith, saving])
   // Not read yet, or refused: nothing is known, which the panel does not say as "No changes yet."
@@ -70,9 +75,8 @@ export function ProjectRow(run: UiChatPartProps) {
       branch={branch}
       path={checkout?.checkout?.path}
       summary={
-        // Beside the requests opened before it, the branch's count would be theirs too: the row's request says its own.
-        earlierPrs.length > 0 && pr?.diff ? (
-          <DiffStat added={pr.diff.additions} removed={pr.diff.deletions} className="text-xs font-medium" />
+        ofRequest ? (
+          pr.diff && <DiffStat added={pr.diff.additions} removed={pr.diff.deletions} className="text-xs font-medium" />
         ) : ended && known ? (
           <HandoffSummary handoff={handoff} />
         ) : (

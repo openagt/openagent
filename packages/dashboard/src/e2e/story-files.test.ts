@@ -42,7 +42,7 @@ test('a PDF goes with the start and a Zip with a message to the ended run, and t
     // What names no file the dashboard keeps is refused, and nothing is resumed.
     const calls = (await world.hostCalls()).length
     assert.deepEqual(await world.sessions(project.id, 'message', { agentId, text: 'Look', files: ['/etc/passwd'] }), { ok: false, error: 'Files are named by the names the dashboard kept them under.' })
-    assert.deepEqual(await world.sessions(project.id, 'message', { agentId, text: 'Look', files: [`${'f'.repeat(64)}/gone.pdf`] }), { ok: false, error: 'A file is no longer on this computer. Take it out and add it again.' })
+    assert.deepEqual(await world.sessions(project.id, 'message', { agentId, text: 'Look', files: [`${'f'.repeat(64)}/gone.pdf`] }), { ok: false, error: 'A file is no longer on this computer. Remove it and add it again.' })
     await assert.rejects(world.startAgent(project, 'Look', { files: [`${'f'.repeat(64)}/gone.pdf`] }), /A file is no longer on this computer/)
     assert.equal((await world.hostCalls()).length, calls)
   } finally {

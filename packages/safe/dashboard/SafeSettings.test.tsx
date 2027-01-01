@@ -98,9 +98,9 @@ test('its confirm logs `gh` out of that account, and says so; a refusal stays in
   const Dialog = ghLogoutAction.Dialog!
   const onDone = vi.fn()
   renderWithHost(<Dialog on={{ item: 'gh:ann' }} onDone={onDone} />, fakeHost('@openagt/safe', { callComputer }))
-  callComputer.mockImplementationOnce(async () => ({ ok: true, output: { ok: false, error: 'Only @ann or @cy logs it out.' } }))
+  callComputer.mockImplementationOnce(async () => ({ ok: true, output: { ok: false, error: 'Only @ann or @cy can log it out.' } }))
   fireEvent.click(within(await screen.findByRole('alertdialog', { name: 'Log out @ann?' })).getByRole('button', { name: 'Log out' }))
-  expect(await screen.findByText('Only @ann or @cy logs it out.')).toBeTruthy()
+  expect(await screen.findByText('Only @ann or @cy can log it out.')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Log out' }))
   await waitFor(() => expect(onDone.mock.calls).toEqual([[{ ok: true, said: '@ann is logged out.' }]]))
   expect(calls('ghLogout')).toEqual([{ login: 'ann' }, { login: 'ann' }])
@@ -149,12 +149,12 @@ test('the VM switch opens the set-up: half of the computer, changeable, the pass
   const dialog = await screen.findByRole('dialog', { name: 'Run your agents in a VM' })
   const memory = await within(dialog).findByLabelText('Memory (GB)')
   expect((memory as HTMLInputElement).value).toBe('8')
-  expect(within(dialog).getByText('As the administrator, once, to install QEMU and passt. It is not saved.')).toBeTruthy()
+  expect(within(dialog).getByText('Needed once, as administrator, to install QEMU and passt. It is not saved.')).toBeTruthy()
   const start = within(dialog).getByRole('button', { name: 'Set up the VM' })
   expect(start.hasAttribute('disabled')).toBe(true)
   fireEvent.change(memory, { target: { value: '2' } })
   expect(within(dialog).getByText('We recommend at least 4 GB of memory and 10 GB of free disk.')).toBeTruthy()
-  fireEvent.change(within(dialog).getByLabelText('Your password'), { target: { value: 'hunter2' } })
+  fireEvent.change(within(dialog).getByLabelText('Your password on this computer'), { target: { value: 'hunter2' } })
   fireEvent.click(start)
   await waitFor(() => expect(calls('setUp')).toEqual([{ size: { cpus: 4, memory: 2, disk: 100 }, password: 'hunter2' }]))
 })
@@ -163,7 +163,7 @@ test('a set-up that runs, started in a terminal too, shows its steps in a dialog
   vm = { vm: 'none', answers: false, room, doing: { what: 'set up', step: 'create' } }
   render()
   const dialog = await screen.findByRole('dialog', { name: 'Run your agents in a VM' })
-  expect(within(dialog).getByText('This takes a few minutes. You can close this: it goes on.')).toBeTruthy()
+  expect(within(dialog).getByText('This takes a few minutes. It continues if you close this.')).toBeTruthy()
   // Its own press, as the dialog's corner has one too.
   fireEvent.click(within(dialog).getAllByRole('button', { name: 'Close' }).at(-1)!)
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
@@ -188,6 +188,12 @@ test('a VM has its presses, and deleting it lists first the work in it that is p
   await waitFor(() => expect(calls('remove')).toEqual([{}]))
 })
 
+test('work on the VM that failed is said in its row, with what it was', async () => {
+  vm = { vm: 'on', answers: true, room, size: { cpus: 4, memory: 8, disk: 100 }, failed: { what: 'resize', words: 'the disk is in use' } }
+  render()
+  expect(await screen.findByText('Could not resize the VM: the disk is in use')).toBeTruthy()
+})
+
 test('in the VM, it says agents are in one, with no switch for it', async () => {
   warnings = { items: [], whole: true, safeMode: true, vm: 'inside' }
   render()
@@ -200,8 +206,8 @@ test("while the VM is on, it recommends switching the computer's own automations
   vm = { vm: 'on', answers: true, room, size: { cpus: 4, memory: 8, disk: 100 } }
   const host = fakeHost('@openagt/safe', { callComputer })
   renderWithHost(<SafeSettings />, host)
-  const said = await screen.findByText(/Your automations on this computer still start agents here, outside the VM\. We recommend switching them off on the page/)
-  expect(said.textContent).toBe('Your automations on this computer still start agents here, outside the VM. We recommend switching them off on the page Automations, and setting them up again in the VM.')
+  const said = await screen.findByText(/Your automations on this computer still start agents outside the VM\. We recommend switching them off on the/)
+  expect(said.textContent).toBe('Your automations on this computer still start agents outside the VM. We recommend switching them off on the Automations page and setting them up again in the VM.')
   const link = within(said).getByRole('link', { name: 'Automations' })
   expect(link.getAttribute('href')).toBe('/automations')
   fireEvent.click(link)

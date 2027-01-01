@@ -53,7 +53,7 @@ export function limitSwitches(events: readonly RunEvent[]): LimitSwitches {
         hidden.add(e)
       } else if (isWork(e)) break
     }
-    const line = { said: change.refused ? `${change.agent} refused ${change.from}'s, went on with ${change.to}'s` : `${change.from}'s ${change.agent} hit its ${window !== undefined ? `${limitWindowWords(window)} ` : ''}limit, went on with ${change.to}'s` }
+    const line = { said: change.refused ? `${change.agent} refused ${change.from}'s account. The session continued on ${change.to}'s.` : `${change.from}'s ${change.agent} account hit its ${window !== undefined ? `${limitWindowWords(window)} ` : ''}limit. The session continued on ${change.to}'s.` }
     const next = events.slice(at + 1).find(isPrompt)
     const goesOn = isPrompt(next) && limitGoOn(next.event.prompt)
     if (goesOn && 'switched' in goesOn) {

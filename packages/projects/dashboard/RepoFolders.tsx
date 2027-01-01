@@ -28,7 +28,7 @@ export function RepoFolders() {
           <Folders folders={folders} onChanged={() => setRead(k => k + 1)} />
         ) : (
           <p role="alert" className="text-sm text-danger">
-            Where the picker looks could not be read.
+            Could not read which folders are searched.
           </p>
         )
       }
@@ -44,7 +44,7 @@ function Folders({ folders, onChanged }: { folders: string[]; onChanged: () => v
     if (outcome.ok) onChanged()
     return outcome
   }
-  const removeFolder = (folder: string) => void run(() => removeFolderToSearch(host, folder), 'Could not remove it.').then(again)
+  const removeFolder = (folder: string) => void run(() => removeFolderToSearch(host, folder), 'Could not remove the folder.').then(again)
   // The picker's own "Search another folder…": the folder browser, the folder taken added.
   const [adding, setAdding] = useState(false)
   const opener = useRef<HTMLButtonElement>(null)
@@ -54,7 +54,7 @@ function Folders({ folders, onChanged }: { folders: string[]; onChanged: () => v
       {/* Its press stands at the heading's right on a desktop; on a phone, where both would cut the heading, under the
           heading's line of help, the three one group. */}
       <Section title="Folders searched on this computer" className="relative">
-        <p className="max-w-md text-xs text-faint-foreground">Your home folder, and the folders added here or with &ldquo;Search another folder&hellip;&rdquo; in the picker.</p>
+        <p className="max-w-md text-xs text-faint-foreground">Your home folder, and the folders you add.</p>
         <Button variant="secondary" size="sm" className="max-md:h-11 md:absolute md:-top-0.5 md:right-0" disabled={busy} ref={opener} onClick={() => setAdding(true)}>
           <FolderPlus className="size-4" aria-hidden />
           Search another folder&hellip;

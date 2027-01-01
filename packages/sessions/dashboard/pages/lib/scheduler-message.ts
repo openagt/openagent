@@ -62,7 +62,7 @@ function listed(printed: string, cut: boolean): UiPromptCards | undefined {
   }
   if (!Array.isArray(value) || !value.every(entry => typeof entry === 'string')) return undefined
   const entries = (value as string[]).map(entry => entry.trim()).filter(entry => entry !== '')
-  return entries.length > 0 ? { cards: [{ icon: ListTodo, heading: 'Listed by its check', entries, ...(cut ? { note: 'More were listed' } : {}) }] } : undefined
+  return entries.length > 0 ? { cards: [{ icon: ListTodo, heading: 'Found by the automation', entries, ...(cut ? { note: 'More were listed' } : {}) }] } : undefined
 }
 
 /**

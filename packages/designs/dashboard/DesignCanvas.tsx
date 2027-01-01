@@ -25,7 +25,7 @@ import { AskBar } from './AskBar.js'
 import { designAsks } from './lib/asks.js'
 import { BoardLinksContext, useBoardLinks } from './lib/boardlinks.js'
 import { type BoardActs } from './lib/boards.js'
-import type { AskWork } from './lib/reach.js'
+import { workerNamed, type AskWork } from './lib/reach.js'
 import { boardHtml } from './lib/client.js'
 import { changedBetween } from './lib/css.js'
 import { useDrawings, type Drawing, type Drawings } from './lib/drawings.js'
@@ -1147,7 +1147,7 @@ export function DesignCanvas({
     const about = askAbout()
     // About the whole design, it is kept with one board, which the agent's picture is of: the one shown alone, else the one picked, else the first. No pin shows for it.
     const board = about ? boardOf(about.file) : (pageBoard ?? design.boards.find(each => each.file === design.picked) ?? design.boards[0])
-    if (!onSend || !board) return { ok: false, error: 'The design has no board yet.' }
+    if (!onSend || !board) return { ok: false, error: 'This page has no board yet.' }
     const going = about ? goingWith(board.file) : []
     const marks = going.map(each => each.mark)
     const state = live[board.file] ?? states[board.file]
@@ -1259,7 +1259,7 @@ export function DesignCanvas({
     const file = picked?.file ?? drawings.all.find(each => each.id === selectedMark)?.file
     const board = file !== undefined ? boardOf(file) : undefined
     if (board) setView(fitView(board, size.w, size.h, MAX_SCALE, FIT_ROOM))
-    else setHint(`Select a board first, by its title: then ${withShift('2')} zooms to it.`)
+    else setHint(`Click a board's title to select it, then press ${withShift('2')} to zoom to it.`)
   }
 
   /** Go to a board: on the canvas, the view fits it; shown alone, it is shown in its place. `follow`: the agent's change, which keeps the view following it. */
@@ -1529,7 +1529,7 @@ export function DesignCanvas({
     const rect = onScreen(picked.file, picked.element ? picked.element.rect : { x: 0, y: 0, w: board?.w ?? 0, h: 0 })
     if (!rect) return null
     // Over an element, clear of its handles; over a whole board, clear of its title.
-    if (!picked.element) return <SelectionBar what={`The whole of ${board?.title ?? picked.file}`} style={barOver({ ...rect, y: rect.y - 22 })} onComment={() => commentOnPicked(picked)} />
+    if (!picked.element) return <SelectionBar what={`the whole of ${board?.title ?? picked.file}`} style={barOver({ ...rect, y: rect.y - 22 })} onComment={() => commentOnPicked(picked)} />
     const hand = byHand ? picked.hand : undefined
     // Over the element, clear of its handles.
     return (
@@ -1648,7 +1648,7 @@ export function DesignCanvas({
         <Minus aria-hidden className="size-4" />
       </Press>
       <Tooltip>
-        <TooltipTrigger render={<Button variant="ghost" size="sm" aria-label={`Zoom ${percent(view.scale)}: to 100%`} className="w-14 justify-center tabular-nums" onClick={() => middle(1 / view.scale)} />}>{percent(view.scale)}</TooltipTrigger>
+        <TooltipTrigger render={<Button variant="ghost" size="sm" aria-label={`Zoom ${percent(view.scale)}: reset to 100%`} className="w-14 justify-center tabular-nums" onClick={() => middle(1 / view.scale)} />}>{percent(view.scale)}</TooltipTrigger>
         <TooltipContent>
           Zoom to 100% <kbd className="ml-1 font-sans text-muted-foreground">{withShift('0')}</kbd>
         </TooltipContent>
@@ -1761,7 +1761,7 @@ export function DesignCanvas({
                   {isPicked && <span className="ml-1.5 font-medium text-success">Picked</span>}
                   {typing === where.file ? (
                     <span data-use-hint className="ml-1.5 text-faint-foreground">
-                      · Typing: Enter or Esc keeps it
+                      · Editing text: Enter or Esc saves it
                     </span>
                   ) : inUse ? (
                     <span data-use-hint className="ml-1.5 text-faint-foreground">
@@ -1896,7 +1896,7 @@ export function DesignCanvas({
             type="button"
             data-canvas-tools
             data-pins={group.map(pin => pin.id).join(' ')}
-            aria-label={`${group.length} comments here: zoom in to them`}
+            aria-label={`${group.length} comments here: show them`}
             onClick={() => {
               // Zoomed in on them, they stand apart; on a page, which has no zoom, the first opens.
               if (view && !pageBoard) setView(zoomAt(view, group[0]!.x, group[0]!.y, 2))
@@ -2132,14 +2132,14 @@ function Thinking({ work, onRefused }: { work: AskWork; onRefused: (why: string)
       .finally(() => setStopping(false))
   }
   return (
-    <div data-thinking role="status" aria-label={`${work.name} is working on your ask`} onPointerDown={event => event.stopPropagation()} className="flex items-center gap-2 rounded-full bg-card py-1 pr-1 pl-3 text-xs shadow-md ring-1 ring-hairline">
+    <div data-thinking role="status" aria-label={`${workerNamed(work.name)} is working on a request`} onPointerDown={event => event.stopPropagation()} className="flex items-center gap-2 rounded-full bg-card py-1 pr-1 pl-3 text-xs shadow-md ring-1 ring-hairline">
       <Sparkles aria-hidden className="size-3.5 animate-pulse text-muted-foreground" />
       <span className="text-shimmer">Thinking…</span>
       <Tooltip>
         <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Stop" disabled={stopping} onClick={stop} className="size-6 rounded-full" />}>
           <Square aria-hidden className="size-3 fill-current" />
         </TooltipTrigger>
-        <TooltipContent>Stop {work.name}</TooltipContent>
+        <TooltipContent>Stop the agent</TooltipContent>
       </Tooltip>
     </div>
   )

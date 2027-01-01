@@ -133,7 +133,7 @@ export type AttentionMark = 'question' | 'pull-request' | 'branch' | 'changes'
  * Something that needs the person: something to set up, or something waiting on them. A list
  * shows it as a row: what is needed, what it is about, then the rest; a row of an item about a
  * run opens the run, else what fixes it. A `note` needs nothing of them: it says how a project
- * stands where nothing is wrong with it ("Not activated"), and the shell draws the
+ * stands where nothing is wrong with it ("Not set up: add its folder again"), and the shell draws the
  * project's notes under its name.
  */
 export interface AttentionItem {

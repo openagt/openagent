@@ -89,7 +89,7 @@ async function runFolders(settings: Settings): Promise<string[]> {
  */
 async function removeOwnFiles(project: ProjectRef, app: AppContext): Promise<ProjectCleanup> {
   const outcome = await cleanupRuns(project.dir)
-  if (!outcome.ok) throw new Error(`a run is still working here (${outcome.runs.join(', ')}): stop it first`)
+  if (!outcome.ok) throw new Error(`a session is still working in this project (${outcome.runs.join(', ')}): stop it first`)
   // Where a module makes checkouts, it cleans the folder they are in, the sessions' that have none with them.
   if (folderPart(app.plugins) === undefined) await dropOwnFolders(project.dir)
   for (const module of app.plugins.modules as readonly Partial<SessionPlugin>[]) await module.sessions?.projectCleaned?.(project, app.plugins)

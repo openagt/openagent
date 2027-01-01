@@ -57,7 +57,7 @@ const FAILED_SAID_MS = 60 * 60_000
 /** How often a sign-in looks for a code brought back. */
 const CODE_EVERY_MS = 200
 
-const NOT_WAITING = 'No login waits for a code: start it again.'
+const NOT_WAITING = 'No sign-in is waiting for a code. Start again.'
 
 /** Where a list's sign-in says how it goes: `$XDG_CONFIG_HOME/openagent-<list>-adding.json`, else dotted under the home. */
 export function addingPath(list: string, env: NodeJS.ProcessEnv = process.env): string {
@@ -100,7 +100,7 @@ export function addingNow(list: string, wiring: LoginWiring): AddingNow {
 /** Start adding an account under `name`, and answer as soon as it is started. Refused while one is being added, and for a name that cannot be used. */
 export async function beginAdding(logins: AgentLogins, name: string, wiring: LoginWiring): Promise<{ ok: true } | { ok: false; error: string }> {
   const busy = addingNow(logins.list, wiring).adding
-  if (busy) return { ok: false, error: `${busy.name}'s account is being added: sign in on the page it gave, or wait for it to end.` }
+  if (busy) return { ok: false, error: `${busy.name}'s account is being added. Finish that sign-in first, or cancel it.` }
   const refused = await nameTaken(logins, name, wiring)
   if (refused) return { ok: false, error: refused }
   const said = name.trim()
@@ -119,7 +119,7 @@ export async function beginAdding(logins: AgentLogins, name: string, wiring: Log
 export function bringCode(logins: AgentLogins, code: unknown, wiring: LoginWiring): { ok: true } | { ok: false; error: string } {
   if (!addingNow(logins.list, wiring).adding?.paste) return { ok: false, error: NOT_WAITING }
   const word = typeof code === 'string' ? code.trim() : ''
-  if (!logins.isSignInCode(word)) return { ok: false, error: 'That is not the code the page shows: copy it whole, and paste it here.' }
+  if (!logins.isSignInCode(word)) return { ok: false, error: 'That is not the code from the page. Copy the whole code and paste it here.' }
   writePrivate(`${wiring.addingPath(logins.list)}.code`, word)
   return { ok: true }
 }

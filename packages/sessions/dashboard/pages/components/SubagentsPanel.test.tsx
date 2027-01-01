@@ -264,7 +264,7 @@ describe('the subagent a row opened', () => {
     act(() => revealSubagent('p1/main', 'call:toolu_a'))
     expect(within(screen.getByRole('region', { name: 'Map the pages' })).getByRole('heading').textContent).toBe('Map the pages')
     expect(screen.getByText('Model claude-haiku-5-5')).toBeTruthy()
-    expect(screen.getByRole('region', { name: 'Its prompt' }).textContent).toContain('Read how the pages are served.\nStart at server.ts.')
+    expect(screen.getByRole('region', { name: "The subagent's prompt" }).textContent).toContain('Read how the pages are served.\nStart at server.ts.')
     expect(screen.getByText('The pages are served by server.ts.')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Read server.ts' }).parentElement!.textContent).toMatch(/^Read src\/server\.ts/)
     expect(screen.queryByText('The main agent’s own words.')).toBeNull()
@@ -287,7 +287,7 @@ describe('the subagent a row opened', () => {
     cleanup()
     render(panel({ events: [started, ended] }))
     act(() => revealSubagent('p1/main', 'call:toolu_a'))
-    expect(screen.getByText('It left nothing to show.')).toBeTruthy()
+    expect(screen.getByText('Nothing to show for this subagent.')).toBeTruthy()
   })
 
   test('one at work that has said nothing yet: its log ends on the chat\u2019s moving row, "Thinking", and no note', () => {
@@ -295,7 +295,7 @@ describe('the subagent a row opened', () => {
     act(() => revealSubagent('p1/main', 'call:toolu_a'))
     const log = within(screen.getByRole('region', { name: 'Find colours written by hand' })).getByLabelText('Agent output')
     expect(within(log).getByRole('status').textContent).toContain('Thinking')
-    expect(within(log).queryByText('It left nothing to show.')).toBeNull()
+    expect(within(log).queryByText('Nothing to show for this subagent.')).toBeNull()
   })
 
   test('one at work counts how long it has worked under its prompt from its start, "Working for", before its first words and after them', () => {
@@ -311,7 +311,7 @@ describe('the subagent a row opened', () => {
     expect(within(log()).getByText('Working for 8s')).toBeTruthy()
     // Under its prompt, before anything it did.
     const line = within(log()).getByText('Working for 8s')
-    expect(within(log()).getByRole('region', { name: 'Its prompt' }).compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(within(log()).getByRole('region', { name: "The subagent's prompt" }).compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     act(() => vi.advanceTimersByTime(3000))
     expect(within(log()).getByText('Working for 11s')).toBeTruthy()
     rerender(panel({ events: [...started, { kind: 'driver', event: { type: 'action', label: 'Read', detail: 'src/server.ts', id: 'toolu_b', subagent: 'toolu_a' }, at: '2026-10-01T10:00:09.000Z' }, { kind: 'driver', event: { type: 'text', text: 'The pages are served by server.ts.', subagent: 'toolu_a' }, at: '2026-10-01T10:00:10.000Z' }] }))

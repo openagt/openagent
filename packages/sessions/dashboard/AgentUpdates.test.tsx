@@ -117,7 +117,7 @@ test('each agent on this computer has its version and that it is up to date; one
   const part = await screen.findByRole('region', { name: 'Coding agents' })
   const [codex, claude] = within(part).getAllByRole('listitem')
   expect(codex!.textContent).toBe('Codex0.166.0Up to date')
-  expect(claude!.textContent).toBe('Claude Code2.1.300. npm did not say whether a newer one is out.')
+  expect(claude!.textContent).toBe('Claude Code2.1.300. Could not check npm for a newer version.')
   cleanup()
   calls.updates.mockReset().mockResolvedValue([])
   const { container } = render(<AgentUpdates />)

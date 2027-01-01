@@ -177,7 +177,7 @@ describe('the tickets list', () => {
     expect(asking.className).not.toContain('text-info')
     cleanup()
     render(<Rows tickets={[run('done')]} />)
-    const ended = (await screen.findByText('Run done')).closest('[title]')!
+    const ended = (await screen.findByText('Session done')).closest('[title]')!
     expect(ended.querySelector('[class*="animate"]')).toBeNull()
     expect(ended.querySelector('svg')?.getAttribute('class')).not.toContain('text-info')
     cleanup()
@@ -368,7 +368,7 @@ describe('the tickets list', () => {
   test('an empty tickets/ says so where its rows would stand, and what fills it', async () => {
     render(<Rows tickets={[]} />)
     // One plain paragraph, as the look draws an empty page.
-    expect((await screen.findByText('No tickets yet. Update them from the tracker, or write one.')).tagName).toBe('P')
+    expect((await screen.findByText('No tickets yet. Import your open issues with Update tickets, or write one with New ticket.')).tagName).toBe('P')
   })
 
   test('an empty list with tickets hidden by the filters says so, and clears them from right there (#1144/#1230)', async () => {

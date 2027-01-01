@@ -12,10 +12,10 @@ const EVERY_MS = 5 * 60_000
 
 const NONE: LowDisk[] = []
 
-/** What the notice says of one disk: "The disk holding /home/me/shop is 93% full: 9 GB left. Checkouts: shop 1.7 GB, site 234 MB." */
+/** What the notice says of one disk: "The disk holding /home/me/shop is 93% full: 9 GB left. Session folders: shop 1.7 GB, site 234 MB." */
 export function lowDiskSaid(disk: LowDisk): string {
   const full = Math.round((1 - disk.freeBytes / disk.totalBytes) * 100)
-  const checkouts = disk.checkouts.length > 0 ? ` Checkouts: ${disk.checkouts.map(one => `${one.name} ${formatBytes(one.bytes)}`).join(', ')}.` : ''
+  const checkouts = disk.checkouts.length > 0 ? ` Session folders: ${disk.checkouts.map(one => `${one.name} ${formatBytes(one.bytes)}`).join(', ')}.` : ''
   return `The disk holding ${disk.path} is ${full}% full: ${formatBytes(disk.freeBytes)} left.${checkouts}`
 }
 

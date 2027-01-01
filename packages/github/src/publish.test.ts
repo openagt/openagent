@@ -94,7 +94,7 @@ test("a person's Publish branch asks the module: a repository on GitHub is pushe
     assert.deepEqual(heads('brillout-agent/vike'), ['agent-x'])
     assert.deepEqual(asked, [env], 'the fork made ready as the same account')
     assert.equal(await push(async () => ({ env }))(join(root, 'elsewhere'), 'agent-x'), undefined)
-    assert.deepEqual(await push(async () => undefined)(folder, 'agent-x'), { ok: false, error: 'OpenAgent can use no account to push this branch: add one in Settings › Accounts, or, if one is there, check your connection and try again.' })
+    assert.deepEqual(await push(async () => undefined)(folder, 'agent-x'), { ok: false, error: 'OpenAgent could not use any account to push this branch. Add one in Settings › Accounts or, if there is one, check your connection and try again.' })
   } finally {
     await rm(root, { recursive: true, force: true })
   }

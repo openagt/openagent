@@ -60,9 +60,9 @@ export function duplicated(design: Design, file: string, kept: readonly string[]
 /** A design without one of its boards, and where the board stood. Not its last board, not the one picked, not one its options are shown in. */
 export function without(design: Design, file: string): { design: Design; board: Board; at: number } {
   const board = boardIn(design, file)
-  if (design.boards.length === 1) throw new DesignError('A design keeps one board at least.')
-  if (design.options?.some(option => option.board === file)) throw new DesignError("The design's options are shown in this board: it stays.")
-  if (design.picked === file) throw new DesignError('This board is the one picked: pick another one first.')
+  if (design.boards.length === 1) throw new DesignError('A design needs at least one board.')
+  if (design.options?.some(option => option.board === file)) throw new DesignError("This board shows the design's options: it cannot be deleted.")
+  if (design.picked === file) throw new DesignError('This board is picked: pick another one before you delete it.')
   return { design: { ...design, boards: design.boards.filter(each => each !== board) }, board, at: design.boards.indexOf(board) }
 }
 
@@ -143,6 +143,6 @@ export async function deleteBoard(data: string, folder: string, file: string): P
 export async function restoreBoard(data: string, folder: string, file: string): Promise<Design> {
   const was = await designAt(data, folder)
   const back = was.boards.some(each => each.file === file) ? [] : await takeDeleted(data, folder, [file])
-  if (back.length === 0) throw new DesignError('No such deleted board.')
+  if (back.length === 0) throw new DesignError('Could not find the deleted board.')
   return writeByHand(data, folder, { ...was, boards: withDeleted(was.boards, back) })
 }

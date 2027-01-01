@@ -47,8 +47,8 @@ function Stopped({ projectId, agentId }: Pick<UiChatPartProps, 'projectId' | 'ag
   const limit = `${agent}'s ${limitWindowWords(stop.window)} usage limit`
   const reset = stop.resetsAt <= now
   const said = reset
-    ? `Stopped at ${limit}, which has reset: it can go on from where it stopped.`
-    : `Stopped at ${limit}. It resets ${formatResetMoment(stop.resetsAt)}, in ${inWords(stop.resetsAt, now)}${stop.roomOn !== undefined ? `; ${stop.roomOn} has room now.` : ', and it can go on from where it stopped then.'}`
+    ? `Stopped at ${limit}. The limit has reset, so you can continue the session.`
+    : `Stopped at ${limit}. It resets ${formatResetMoment(stop.resetsAt)}, in ${inWords(stop.resetsAt, now)}. ${stop.roomOn !== undefined ? `${stop.roomOn} has usage left, so you can continue now.` : 'You can continue the session then.'}`
   const press = reset ? 'Continue' : stop.roomOn !== undefined ? `Continue on ${stop.roomOn}` : undefined
 
   const goOn = async () => {

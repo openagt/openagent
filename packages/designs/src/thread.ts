@@ -24,7 +24,7 @@ export const MARK_COLOURS = {
   Blue: '#3b82f6',
   Purple: '#8e4ec6',
   Pink: '#d6409f',
-  Gray: '#a1a1aa',
+  Grey: '#a1a1aa',
   Stone: '#78716c',
 } as const
 

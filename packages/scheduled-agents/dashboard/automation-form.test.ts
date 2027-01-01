@@ -12,20 +12,20 @@ const CHECK = `gh api "repos/{owner}/{repo}/issues/comments?since=$LAST_RUN" --j
 describe('a new automation', () => {
   test('the form opens on a pace of one day and no shell line, and says what is missing, the first thing first', () => {
     expect(EMPTY_DRAFT).toEqual({ name: '', prompt: '', when: '', waitsFor: '', pace: { kind: 'every', count: '1', unit: 'd', at: '' }, onThisMachine: false })
-    expect(draftProblem(EMPTY_DRAFT)).toBe('Give it a name. It becomes the command, like /answer-comments.')
+    expect(draftProblem(EMPTY_DRAFT)).toBe('Give it a name, like answer-comments.')
     // One kept on this machine is no command a person types.
     expect(draftProblem({ ...EMPTY_DRAFT, onThisMachine: true })).toBe('Give it a name, like answer-comments.')
     // A name it cannot have comes next, pointed at: its rule is said under its field.
-    expect(draftProblem(draft({ name: 'Answer comments', prompt: '' }))).toBe("Give it another name: the one above cannot be an automation's.")
-    expect([nameProblem('Answer comments'), nameProblem('a---b')]).toEqual(Array(2).fill('A name is lower-case letters, digits and dashes, never three dashes in a row, like answer-comments.'))
-    expect(draftProblem(draft({ name: 'a'.repeat(65) }))).toBe("Give it another name: the one above cannot be an automation's.")
+    expect(draftProblem(draft({ name: 'Answer comments', prompt: '' }))).toBe('Give it a valid name.')
+    expect([nameProblem('Answer comments'), nameProblem('a---b')]).toEqual(Array(2).fill('Use lower-case letters and digits, with single dashes between them, like answer-comments.'))
+    expect(draftProblem(draft({ name: 'a'.repeat(65) }))).toBe('Give it a valid name.')
     expect(nameProblem('a'.repeat(65))).toBe('A name is 64 characters at most.')
     expect(draftProblem(draft({ name: 'a'.repeat(64) }))).toBeUndefined()
-    expect(draftProblem(draft({ prompt: ' \n' }))).toBe('Write what the agent is told.')
+    expect(draftProblem(draft({ prompt: ' \n' }))).toBe('Write a prompt.')
     expect(draftProblem(draft({ pace: every('') }))).toBe('Type a whole number, from 1 to 9999.')
     expect(draftProblem(draft({ pace: every('1.5') }))).toBe('Type a whole number, from 1 to 9999.')
     expect(draftProblem(draft({ pace: every('0') }))).toBe('Type a whole number, from 1 to 9999.')
-    expect(draftProblem(draft({ pace: WORK }))).toBe('Say when it runs: on a pace, by a shell line, or both.')
+    expect(draftProblem(draft({ pace: WORK }))).toBe('Set how often it runs, or write a shell command.')
     expect(draftProblem(draft({ pace: WORK, when: CHECK }))).toBeUndefined()
     // A time of day goes with days or more, and one left half typed is no pace yet.
     expect(draftProblem(draft({ pace: every('2', 'd', '10:00') }))).toBeUndefined()
@@ -34,9 +34,9 @@ describe('a new automation', () => {
     expect(draftProblem(draft({ name: '  answer-comments  ' }))).toBeUndefined()
     // A text longer than the dashboard hands a command is said before Save, not refused after it.
     expect(draftProblem(draft({ prompt: 'p'.repeat(TEXT_MAX) }))).toBeUndefined()
-    expect(draftProblem(draft({ prompt: 'p'.repeat(TEXT_MAX + 1) }))).toBe('What the agent is told is 4001 characters, and this form takes 4000 at most. Save a shorter one, then write the rest into the file.')
-    expect(draftProblem(draft({ when: 'w'.repeat(TEXT_MAX + 1) }))).toBe('The shell line is 4001 characters, and this form takes 4000 at most.')
-    expect(draftProblem(draft({ when: CHECK, waitsFor: 'x'.repeat(TEXT_MAX + 1) }))).toBe('What the line waits for is 4001 characters, and this form takes 4000 at most.')
+    expect(draftProblem(draft({ prompt: 'p'.repeat(TEXT_MAX + 1) }))).toBe('The prompt is 4001 characters, and this form takes 4000 at most. Save a shorter one, then add the rest in its file.')
+    expect(draftProblem(draft({ when: 'w'.repeat(TEXT_MAX + 1) }))).toBe('The shell command is 4001 characters, and this form takes 4000 at most.')
+    expect(draftProblem(draft({ when: CHECK, waitsFor: 'x'.repeat(TEXT_MAX + 1) }))).toBe('The condition is 4001 characters, and this form takes 4000 at most.')
     expect(addArgs(draft({ prompt: 'p'.repeat(TEXT_MAX) }))!.every(arg => arg.length <= 4096)).toBe(true)
   })
 
@@ -66,15 +66,15 @@ describe('a new automation', () => {
 
   test('when it would run, as its row would say it; nothing while nothing says when', () => {
     expect(draftSentence(draft())).toBe('Every day')
-    expect(draftSentence(draft({ pace: every('15', 'm'), when: CHECK }))).toBe('Every 15 minutes at most, when its shell line prints something')
-    expect(draftSentence(draft({ pace: every('15', 'm'), when: CHECK, waitsFor: 'when someone commented' }))).toBe('Every 15 minutes at most, when someone commented')
+    expect(draftSentence(draft({ pace: every('15', 'm'), when: CHECK }))).toBe('When its shell command prints something, at most every 15 minutes')
+    expect(draftSentence(draft({ pace: every('15', 'm'), when: CHECK, waitsFor: 'when someone commented' }))).toBe('When someone commented, at most every 15 minutes')
     expect(draftSentence(draft({ pace: WORK, when: CHECK, waitsFor: 'when someone commented' }))).toBe('When someone commented')
-    expect(draftSentence(draft({ pace: WORK, when: CHECK }))).toBe('When its shell line prints something')
+    expect(draftSentence(draft({ pace: WORK, when: CHECK }))).toBe('When its shell command prints something')
     expect(draftSentence(draft({ pace: WORK }))).toBeUndefined()
     expect(draftSentence(draft({ pace: every(''), when: CHECK }))).toBeUndefined()
     // With a time of day, which this machine holds: at that time by time alone, from that time beside a shell line.
     expect(draftSentence(draft({ pace: every('2', 'd', '10:00') }))).toBe('Every 2 days at 10:00')
-    expect(draftSentence(draft({ pace: every('1', 'w', '09:30'), when: CHECK, waitsFor: 'when someone commented' }))).toBe('Every week from 09:30, when someone commented')
+    expect(draftSentence(draft({ pace: every('1', 'w', '09:30'), when: CHECK, waitsFor: 'when someone commented' }))).toBe('When someone commented, at most every week, not before 09:30')
     expect(draftRow(draft({ pace: every('2', 'd', '10:00') }))).toEqual({ command: 'answer-comments', on: false, publish: 'pr', every: '2d', pace: { every: '2d', at: '10:00', since: '' }, home: 'claude-code', able: ['claude-code', 'codex', 'opencode'] })
     expect(draftRow(draft({ pace: WORK }))).toBeUndefined()
     // Before a name is typed the sentence is already there: it does not name the command.
@@ -82,12 +82,12 @@ describe('a new automation', () => {
   })
 
   test('what a try answered: an agent would start, nothing to do, or the line failed and why; an answer that is not what the command promises is a failed line', () => {
-    expect(triedLine({ ok: true, lastRun: '2026-10-08T10:00:00Z', ran: true, due: true, printed: '[{"url":"u"}]' })).toEqual({ lastRun: '2026-10-08T10:00:00Z', printed: '[{"url":"u"}]', verdict: 'It printed something: an agent would start now.', tone: 'start' })
-    expect(triedLine({ ok: true, lastRun: '2026-10-08T10:00:00Z', ran: true, due: false, printed: '[]' })).toEqual({ lastRun: '2026-10-08T10:00:00Z', printed: '[]', verdict: 'It printed nothing to do: no agent would start.', tone: 'quiet' })
-    expect(triedLine({ ok: true, lastRun: '2026-10-08T10:00:00Z', ran: false, due: false, printed: 'half', error: 'gh: not found' })).toEqual({ lastRun: '2026-10-08T10:00:00Z', printed: 'half', verdict: 'The line failed: gh: not found', tone: 'failed' })
-    expect(triedLine({ ran: false, error: '' })).toEqual({ printed: '', verdict: 'The line failed.', tone: 'failed' })
-    expect(triedLine(null)).toEqual({ printed: '', verdict: 'The line failed.', tone: 'failed' })
-    expect(triedLine({ ran: 'yes', due: true, printed: 7 })).toEqual({ printed: '', verdict: 'The line failed.', tone: 'failed' })
+    expect(triedLine({ ok: true, lastRun: '2026-10-08T10:00:00Z', ran: true, due: true, printed: '[{"url":"u"}]' })).toEqual({ lastRun: '2026-10-08T10:00:00Z', printed: '[{"url":"u"}]', verdict: 'It found work: an agent would start now.', tone: 'start' })
+    expect(triedLine({ ok: true, lastRun: '2026-10-08T10:00:00Z', ran: true, due: false, printed: '[]' })).toEqual({ lastRun: '2026-10-08T10:00:00Z', printed: '[]', verdict: 'It found no work: no agent would start.', tone: 'quiet' })
+    expect(triedLine({ ok: true, lastRun: '2026-10-08T10:00:00Z', ran: false, due: false, printed: 'half', error: 'gh: not found' })).toEqual({ lastRun: '2026-10-08T10:00:00Z', printed: 'half', verdict: 'The command failed: gh: not found', tone: 'failed' })
+    expect(triedLine({ ran: false, error: '' })).toEqual({ printed: '', verdict: 'The command failed.', tone: 'failed' })
+    expect(triedLine(null)).toEqual({ printed: '', verdict: 'The command failed.', tone: 'failed' })
+    expect(triedLine({ ran: 'yes', due: true, printed: 7 })).toEqual({ printed: '', verdict: 'The command failed.', tone: 'failed' })
   })
 
   test('what a save answered: the file, and where it has to get to before its row can start', () => {
@@ -98,15 +98,12 @@ describe('a new automation', () => {
     expect(savedFile({ ok: true, file: 'f', startsFrom: 'HEAD', version: 7 })).toEqual({ file: 'f', startsFrom: 'HEAD', onThisMachine: false })
     expect(savedFile({ ok: true, file: '.scheduler/automations/x.md', startsFrom: 'origin/main', onThisMachine: true })).toEqual({ file: '.scheduler/automations/x.md', startsFrom: 'origin/main', onThisMachine: true })
     // What the person has to do with it: a shared one is theirs to commit and bring where a checkout starts; one kept here needs nothing.
-    expect(savedWords({ startsFrom: 'origin/main', onThisMachine: false }, true)).toBe('It is a file of yours, in this project, and nothing was committed for you. Its row cannot start before the file is on origin/main: commit it and bring it there.')
-    expect(savedWords({ startsFrom: 'origin/main', onThisMachine: true }, true)).toBe('It is kept on this computer alone: nothing to commit, and nobody else gets the row. Its row can start as soon as you switch it on. Its prompt is in the record of each run, which is shared where this project shares its records.')
-    expect(whereHint(draft(), true)).toBe('Saved as a skill file in this project, which you commit. The row starts switched off.')
-    expect(whereHint(draft({ onThisMachine: true }), true)).toBe('Kept on this computer alone, outside git. The row starts switched off, and can start as soon as you switch it on.')
-    // While the scheduler does not run, switching it on is not enough.
-    expect(savedWords({ startsFrom: 'origin/main', onThisMachine: true }, false)).toContain('Its row can start once you switch it on and the scheduler runs.')
-    expect(whereHint(draft({ onThisMachine: true }), false)).toBe('Kept on this computer alone, outside git. The row starts switched off, and can start once you switch it on and the scheduler runs.')
-    expect(startsWhen('origin/main')).toBe('Its row cannot start before the file is on origin/main: commit it and bring it there.')
-    expect(startsWhen('HEAD')).toBe('Its row cannot start before you commit the file.')
+    expect(savedWords({ startsFrom: 'origin/main', onThisMachine: false })).toBe('It cannot start until the file is committed and on origin/main.')
+    expect(savedWords({ startsFrom: 'origin/main', onThisMachine: true })).toBe('Nothing to commit: it is kept on this computer only.')
+    expect(whereHint(draft())).toBe('It is saved switched off, as a skill file for you to commit.')
+    expect(whereHint(draft({ onThisMachine: true }))).toBe('It is saved switched off, on this computer only.')
+    expect(startsWhen('origin/main')).toBe('It cannot start until the file is committed and on origin/main.')
+    expect(startsWhen('HEAD')).toBe('It cannot start until you commit the file.')
   })
 })
 
@@ -139,7 +136,7 @@ describe('an automation opened from its row', () => {
     expect(editArgs({ ...opened, onThisMachine: true }, FILE)).toEqual(['edit', 'answer-comments', '--prompt=Answer each new comment below.', '--every=15m', `--when=${CHECK}`, '--waits-for=when someone commented'])
     expect(editArgs({ ...opened, prompt: ' ' }, FILE)).toBeUndefined()
     // A text too long for the form is changed in its file, which the form names.
-    expect(draftProblem({ ...opened, prompt: 'p'.repeat(TEXT_MAX + 1) }, FILE)).toBe(`What the agent is told is 4001 characters, and this form takes 4000 at most. Change it in its file, ${FILE}.`)
+    expect(draftProblem({ ...opened, prompt: 'p'.repeat(TEXT_MAX + 1) }, FILE)).toBe(`The prompt is 4001 characters, and this form takes 4000 at most. Change it in its file, ${FILE}.`)
     expect(editArgs({ ...opened, prompt: 'p'.repeat(TEXT_MAX + 1) }, FILE)).toBeUndefined()
 
     expect(saysTheSame(opened, { ...opened })).toBe(true)
@@ -172,32 +169,32 @@ describe('an automation opened from its row', () => {
 
   test('what a saved change is: a shared one is a change to commit, and an agent is told the new words only once it is where a checkout starts', () => {
     expect(editedWords({ startsFrom: 'origin/main' })).toBe(
-      'It is a change to a file of yours, in this project, and nothing was committed for you. An agent is told the new words only once the change is on origin/main: commit it and bring it there. The pace and the shell line are read from your file, so the scheduler uses the new ones from its next look. Its past runs, its switch and your picks for it stay.',
+      'A new schedule applies now. A new prompt applies once the file is committed and on origin/main.',
     )
-    expect(editedWords({ startsFrom: 'HEAD' })).toContain('An agent is told the new words only once you commit the change. ')
-    expect(keptWhereHint(openedAutomation(SHOWN)!)).toBe(`Its words and its pace are in a skill file of this project, ${FILE}: a change to them is yours to commit. The rest is saved on this computer.`)
+    expect(editedWords({ startsFrom: 'HEAD' })).toBe('A new schedule applies now. A new prompt applies once you commit the file.')
+    expect(keptWhereHint(openedAutomation(SHOWN)!)).toBe(`The prompt and the schedule are saved in ${FILE}, for you to commit. A time of day and everything else apply on this computer only.`)
     // A skill's row, or one whose file could not be opened: its picks alone are saved, here.
-    expect(keptWhereHint(undefined)).toBe('Saved for you, in this project, on this computer. No tracked file changes.')
-    expect(keptWhereHint(openedAutomation({ ...SHOWN, file: '.scheduler/automations/answer-comments.md', onThisMachine: true })!)).toBe('Kept on this computer alone, outside git: .scheduler/automations/answer-comments.md.')
+    expect(keptWhereHint(undefined)).toBe('Applies only to this project on this computer.')
+    expect(keptWhereHint(openedAutomation({ ...SHOWN, file: '.scheduler/automations/answer-comments.md', onThisMachine: true })!)).toBe('Saved on this computer only, in .scheduler/automations/answer-comments.md.')
   })
 
   test('removing: the row says first what is deleted and what of it git can bring back, and afterwards what is left for the person to do, by what git still holds of the file', () => {
     expect(removeWarning({})).toBe(
-      'Its skill file is deleted from your files in this project, and nothing is committed for you. Git can bring back only what you committed of it: a file never committed, or your last changes to it, cannot be brought back. Everyone else who has the project keeps the row until your deletion reaches them. Its switch and your picks for it go with it. The records of its past runs stay.',
+      'Its skill file is deleted. Everyone else keeps the automation until you commit and push the deletion. Changes you never committed are lost forever. Its past sessions stay.',
     )
-    expect(removeWarning({ onThisMachine: true })).toBe('Its file is deleted. It is kept on this computer alone, outside git, so it cannot be brought back. Its switch and your picks for it go with it. The records of its past runs stay.')
+    expect(removeWarning({ onThisMachine: true })).toBe('It is deleted forever: it exists only on this computer. Its past sessions stay.')
     // A shared one git never had: nobody else has the row, so nobody else keeps it.
-    expect(removeWarning({ untracked: true })).toBe('Its skill file is deleted from your files in this project. It was never committed, so nobody else has it, and it cannot be brought back. Its switch and your picks for it go with it. The records of its past runs stay.')
+    expect(removeWarning({ untracked: true })).toBe('It is deleted forever: its file was never committed. Its past sessions stay.')
     // In a commit: the deletion is the person's to commit.
-    expect(removedWords('/answer-comments', { ok: true, command: 'answer-comments', file: FILE, git: 'committed', startsFrom: 'origin/main' })).toBe(`Removed /answer-comments: ${FILE} is deleted, and nothing was committed for you. Commit the deletion and bring it to origin/main: until then everyone else who has the project keeps the row.`)
-    expect(removedWords('/answer-comments', { ok: true, file: FILE, git: 'committed', startsFrom: 'HEAD' })).toBe(`Removed /answer-comments: ${FILE} is deleted, and nothing was committed for you. Commit the deletion.`)
+    expect(removedWords('/answer-comments', { ok: true, command: 'answer-comments', file: FILE, git: 'committed', startsFrom: 'origin/main' })).toBe(`Deleted /answer-comments. Everyone else keeps it until the deletion of ${FILE} is committed and on origin/main.`)
+    expect(removedWords('/answer-comments', { ok: true, file: FILE, git: 'committed', startsFrom: 'HEAD' })).toBe(`Deleted /answer-comments. Commit the deletion of ${FILE}.`)
     // Staged and never committed: "commit the deletion" would commit the file.
-    expect(removedWords('/answer-comments', { ok: true, file: FILE, git: 'staged', startsFrom: 'origin/main' })).toBe(`Removed /answer-comments: ${FILE} is deleted. It was staged and never committed, so a commit made now would still add it: take it out of the next commit with "git rm --cached ${FILE}".`)
+    expect(removedWords('/answer-comments', { ok: true, file: FILE, git: 'staged', startsFrom: 'origin/main' })).toBe(`Deleted /answer-comments. Its file is still staged, so your next commit would add it: unstage it with "git rm --cached ${FILE}".`)
     // Git never had it.
-    expect(removedWords('/answer-comments', { ok: true, file: FILE, git: 'nothing', startsFrom: 'origin/main' })).toBe(`Removed /answer-comments: ${FILE} is deleted. Git never had the file, so there is nothing to commit.`)
-    expect(removedWords('tidy', { ok: true, file: '.scheduler/automations/tidy.md', onThisMachine: true })).toBe('Removed tidy: .scheduler/automations/tidy.md is deleted. Nothing to commit.')
+    expect(removedWords('/answer-comments', { ok: true, file: FILE, git: 'nothing', startsFrom: 'origin/main' })).toBe(`Deleted /answer-comments. Nothing to commit: its file was never in git.`)
+    expect(removedWords('tidy', { ok: true, file: '.scheduler/automations/tidy.md', onThisMachine: true })).toBe('Deleted tidy.')
     // Git could not be asked, or an answer that is not what the command promises: it is gone, and the person is sent to git to look.
-    expect(removedWords('/answer-comments', { ok: true, file: FILE, git: 'unknown', startsFrom: 'origin/main' })).toBe(`Removed /answer-comments: ${FILE} is deleted. What git holds of it could not be read: look with "git status".`)
-    expect(removedWords('tidy', null)).toBe('Removed tidy: its file is deleted. What git holds of it could not be read: look with "git status".')
+    expect(removedWords('/answer-comments', { ok: true, file: FILE, git: 'unknown', startsFrom: 'origin/main' })).toBe(`Deleted /answer-comments. Could not read whether there is something to commit: check ${FILE} with "git status".`)
+    expect(removedWords('tidy', null)).toBe('Deleted tidy. Could not read whether there is something to commit: check its file with "git status".')
   })
 })

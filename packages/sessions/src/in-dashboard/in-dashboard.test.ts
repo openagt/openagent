@@ -40,7 +40,7 @@ test('a project taken off the list with its files: the module removes what the f
     assert.equal(await exists(join(repo, '.agent-runner')), true)
 
     await acquireRunLock(repo, 'r2', { pid: process.pid, isAlive: () => true })
-    await assert.rejects(async () => removed(project, app, { files: true }), { message: 'a run is still working here (r2): stop it first' })
+    await assert.rejects(async () => removed(project, app, { files: true }), { message: 'a session is still working in this project (r2): stop it first' })
 
     await releaseRunLock(repo, 'r2', process.pid)
     assert.deepEqual(await removed(project, app, { files: true }), { removed: ['.agent-runner/runs', '.agent-runner'], kept: [] })

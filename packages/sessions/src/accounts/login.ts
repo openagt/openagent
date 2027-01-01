@@ -13,11 +13,11 @@ import type { AgentAccount, AgentLogins, LoginWho, SignInSaid } from '@openagt/a
  */
 export async function logOut(logins: AgentLogins, wiring: LoginWiring): Promise<string | undefined> {
   const given = logins.envLogins.find(name => wiring.env[name])
-  if (given !== undefined) return `This login comes from ${given} in the environment: take it out of there to log out.`
+  if (given !== undefined) return `This login comes from the environment variable ${given}. Remove that variable to sign out.`
   try {
     await logins.logOut(wiring.env)
   } catch (err) {
-    return `The logout did not go through: ${err instanceof Error ? err.message : String(err)}`
+    return `Could not sign out: ${err instanceof Error ? err.message : String(err)}`
   }
   return undefined
 }
@@ -51,9 +51,9 @@ async function listedAlready(logins: AgentLogins, listed: AgentAccount, again: A
   if (caller && !ownedFor(caller, listed)) return `${signedInTo} on this computer, among ${whoseIs(caller, listed)} accounts.`
   const own = listed.name !== OWN_NAME ? listed.name : who.name
   const on = `${signedInTo} on the list, as ${listed.login !== undefined ? listed.name : `this computer's own login${own !== undefined ? `, ${own}` : ''}`}.`
-  if (again) return `${on} If ${again.name} is another account, start again, open the page in a private window, and sign in to ${again.name} there. If it is the same account, remove ${again.name}: you need it only once.`
+  if (again) return `${on} If ${again.name} is another account, try again and sign in to ${again.name} in a private window. If it is the same account, remove ${again.name}.`
   if (listed.login !== undefined && logins.addedLoginThere?.(listed, wiring.env) === false) return `${on} It is signed out: sign in to ${listed.name} again instead of adding it.`
-  return `${on} To add another account, start again, open the page in a private window, and sign in to that account there.`
+  return `${on} To add another account, try again and sign in to it in a private window.`
 }
 
 /** Sign the account in, and keep it under `name`. Why not, when it did not go through. */

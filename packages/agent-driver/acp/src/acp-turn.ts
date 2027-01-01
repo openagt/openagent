@@ -312,7 +312,7 @@ export class AcpTurnParser implements AgentCliParser {
     }
     if (reason === 'cancelled') return [...events, ...this.fail(`${this.agent.label}'s turn was cancelled`)]
     if (reason === 'refusal') return [...events, ...this.fail('The model refused to answer')]
-    if (reason === 'max_tokens') events.push({ type: 'notice', message: 'The model stopped at the most it may write in one answer: this one may be cut short.' })
+    if (reason === 'max_tokens') events.push({ type: 'notice', message: 'The model reached the longest answer it can write, so this one may be cut short.' })
     if (this.work.size === 0 && Date.now() - this.workEndedAt > JUST_ENDED_MS) return [...events, ...this.end()]
     this.idle = true
     if (this.work.size === 0) {

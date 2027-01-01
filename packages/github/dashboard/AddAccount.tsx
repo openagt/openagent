@@ -141,10 +141,10 @@ function Adding({ onClose }: { onClose: (added?: string) => void }) {
               <CopyButton text={underWay.code} label="Copy the code" />
             </div>
           </div>
-          <Waiting words={`Waiting for you at ${p.name}…`} />
+          <Waiting words={`Waiting for you to sign in on ${p.name}…`} />
         </>
       ) : ended ? (
-        <p className="text-sm text-muted-foreground">{`No account was added: the login was given up at ${p.name}, its code ran out, or OpenAgent has that account already.`}</p>
+        <p className="text-sm text-muted-foreground">{`No account was added: the sign-in was cancelled on ${p.name}, the code expired, or OpenAgent already has this account.`}</p>
       ) : error === undefined ? (
         <Waiting words="Asking for a code…" />
       ) : null}
@@ -160,9 +160,9 @@ function Adding({ onClose }: { onClose: (added?: string) => void }) {
       {/* Said while there is a place to sign in at. */}
       {underWay && (
         <div className="space-y-1 text-sm text-muted-foreground">
-          <p>Sign in there as the account OpenAgent should use. Your own logins stay as they are.</p>
+          <p>Sign in there with the account your agents should use. Your own {p.name} login on this computer stays as it is.</p>
           {/* Rom's advice, where the account is chosen: an agent's own account limits what a run can reach. */}
-          <p>An account of its own for your agents, with access to only what they need, is safer: name it like you-agent.</p>
+          <p>A separate account for your agents is safer: give it access only to what they need, and a name like you-agent.</p>
         </div>
       )}
       {/* The presses at the right, the primary last, as every dialog has them. */}
@@ -205,7 +205,7 @@ function Install({ accounts: p, error, onError, onChanged }: { accounts: Account
       {p.install ? (
         <FixAction label={`Install ${p.tool}`} busy={p.installing === true} busyWords={`Installing ${p.tool}…`} command={p.install} {...(failed !== undefined ? { failed } : {})} onPress={() => void install()} />
       ) : (
-        <p className="text-xs text-muted-foreground">{`Install ${p.tool} by hand: ${p.name} makes none for this computer.`}</p>
+        <p className="text-xs text-muted-foreground">{`Install ${p.tool} yourself: OpenAgent cannot install it on this computer.`}</p>
       )}
     </div>
   )
@@ -227,7 +227,7 @@ export function useAddAccount(onAdded?: (login: string) => void | Promise<void>)
 /** The press for no account, or no gh: it opens the dialog that adds one. Nothing once there is one. */
 export function AccountFix({ accounts: p, onChanged, size = 'default', variant, label }: { accounts: AccountsRead; onChanged: () => Promise<void>; size?: 'default' | 'sm' | undefined; variant?: FixVariant; /** What the press says, where GitHub's name stands beside it already. */ label?: string }) {
   const adding = useAddAccount(onChanged)
-  if (!p.installed && !p.install) return <p className="text-xs text-muted-foreground">{`Install ${p.tool} by hand: ${p.name} makes none for this computer.`}</p>
+  if (!p.installed && !p.install) return <p className="text-xs text-muted-foreground">{`Install ${p.tool} yourself: OpenAgent cannot install it on this computer.`}</p>
   if (p.installed && p.accounts.length > 0 && !p.loggingIn) return adding.dialog
   return (
     <>

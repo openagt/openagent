@@ -83,7 +83,7 @@ export function AskBar({
       {earlier && (
         <ul aria-label="Earlier requests" className="max-h-64 min-h-0 divide-y divide-border overflow-y-auto border-b border-border">
           {asks.length === 0 ? (
-            <li className="px-3 py-2 text-xs text-muted-foreground">Nothing asked on this design yet.</li>
+            <li className="px-3 py-2 text-xs text-muted-foreground">No requests yet.</li>
           ) : (
             asks.map(ask => <AskLine key={`${ask.comment.id}:${ask.word}`} ask={ask} work={work} onOpen={() => onOpen(ask.comment.id)} onAgain={onAgain && (() => onAgain(ask.comment.id, ask.text))} presses={presses} />)
           )}
@@ -94,7 +94,7 @@ export function AskBar({
           <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Point at an element" aria-pressed={pointing} onClick={onPoint} className={cn('shrink-0', pointing && 'bg-accent text-accent-foreground')} />}>
             <MousePointerClick aria-hidden className="size-4" />
           </TooltipTrigger>
-          <TooltipContent>Point at an element: the ask is about it</TooltipContent>
+          <TooltipContent>Point at the element your request is about</TooltipContent>
         </Tooltip>
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           {(about !== undefined || pointing) && (
@@ -118,7 +118,7 @@ export function AskBar({
         </div>
         <Tooltip>
           <TooltipTrigger render={<Button size="icon-sm" aria-label="Ask" disabled={busy || !text.trim()} onClick={send} className="shrink-0 rounded-full" />}>{busy ? <Loader2 aria-hidden className="size-3.5 animate-spin" /> : <ArrowUp aria-hidden className="size-3.5" />}</TooltipTrigger>
-          <TooltipContent>{reach ? `Ask ${reach.name}. ${reach.words}` : 'Ask the agent'}</TooltipContent>
+          <TooltipContent>{reach ? `Goes to ${reach.name}. ${reach.words}` : 'Ask the agent'}</TooltipContent>
         </Tooltip>
       </div>
       {error && (

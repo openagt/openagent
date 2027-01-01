@@ -46,8 +46,7 @@ export class ErrorBoundary extends Component<Props, State> {
       >
         <p className="text-base font-medium">Something went wrong</p>
         <p className="max-w-md text-sm text-muted-foreground">
-          The dashboard hit an error and could not finish drawing this view. Your session is safe — the daemon keeps
-          running. Try again, or reload the page.
+          The dashboard could not show this page. Your sessions keep working. Try again, or reload the page.
         </p>
         {error.message && (
           <pre className="max-w-md overflow-x-auto rounded-md bg-muted px-3 py-2 text-left text-xs text-muted-foreground">

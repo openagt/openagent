@@ -145,7 +145,7 @@ export function TicketsPage({ projects }: { projects: UiProject[] }) {
       wide={board}
       description={
         <>
-          {only ? 'The backlog' : 'Every project’s backlog'} agents plan from, read from <code className="rounded-sm bg-muted px-1 font-mono text-xs">tickets/</code>.
+          {only ? 'The project’s tickets' : 'Every project’s tickets'}, which agents plan and work on.
         </>
       }
       actions={only && <ProjectTicketsPresses projectId={only.id} />}
@@ -161,7 +161,7 @@ export function TicketsPage({ projects }: { projects: UiProject[] }) {
       <Slot of={{ state, value: groups }} shape={<PanelShape rows={3} lines={phone ? 2 : 1} before />}>
         {groups =>
           groups.length === 0 ? (
-            <Empty title="No project has the tickets package." />
+            <Empty title="No project has the Tickets plugin on." />
           ) : groups.length > 1 && view.group === 'project' && !board ? (
             // A part per project, each with its own presses: the page's head cannot hold one project's.
             <div className="space-y-8">
@@ -285,7 +285,7 @@ function QueueAdds({ rows, disabled }: { rows: readonly TicketRow[]; disabled: b
           onDone={() => setAddedHere(queueKey)}
           label={label('ticket')}
           disabled={disabled}
-          tooltip={`Each ticket joins the queue, worked highest priority first.${left > 0 ? ` ${counted(left, 'ticket')} an agent holds, in review or waiting ${left === 1 ? 'is' : 'are'} left out.` : ''}`}
+          tooltip={`Adds each ticket at its own priority.${left > 0 ? ` Left out: ${counted(left, 'ticket')} claimed, in review or waiting.` : ''}`}
         />
       )}
       {planTargets.length > 0 && !ticketsQueued && (
@@ -294,7 +294,7 @@ function QueueAdds({ rows, disabled }: { rows: readonly TicketRow[]; disabled: b
           resetKey={`plans\n${planKey}`}
           label={label('plan')}
           disabled={disabled}
-          tooltip="Each ticket with no plan gets its plan asked for on the queue, the entry the plan-tickets command queues."
+          tooltip="Queues the writing of a plan for each ticket that has none."
         />
       )}
     </>

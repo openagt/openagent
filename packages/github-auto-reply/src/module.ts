@@ -148,7 +148,7 @@ export function unheardLifecycle(look: (app: AppContext) => Promise<void> = app 
 export default defineModule<SessionPlugin & GithubPlugin & SkillsPlugin & UiPlugin>({
   name: PLUGIN,
   // Its skill's row is the scheduler's (`with-plugin`): on wherever the plugin is, with no switch of its own.
-  plugin: { scope: 'project', label: 'GitHub replies', about: 'Wakes an agent when its pull request gets a comment, a red check or a conflict, or is merged.' },
+  plugin: { scope: 'project', label: 'GitHub replies', about: "Lets agents answer on GitHub: new issues, mentions, and what happens on their pull requests, such as comments, failed checks and conflicts." },
   ui: { lifecycle: { ...unheardLifecycle(), projectRemoved: project => forgetLooks(project.dir) } },
   skills: {
     // Its command is the check's, by name: on the PATH of the check and of the run.

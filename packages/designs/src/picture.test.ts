@@ -48,9 +48,9 @@ test('a Chrome that draws nothing is told with what it said last, not with the w
   try {
     const chrome = join(dir, 'chrome')
     await writeFile(chrome, '#!/bin/sh\necho starting >&2\necho "error while loading shared libraries: libnss3.so" >&2\nexit 127\n', { mode: 0o755 })
-    await assert.rejects(shootBoard('<p>A</p>', { w: 100, h: 100 }, { CHROME_PATH: chrome }), { message: 'Chrome did not draw it: error while loading shared libraries: libnss3.so' })
+    await assert.rejects(shootBoard('<p>A</p>', { w: 100, h: 100 }, { CHROME_PATH: chrome }), { message: 'Chrome failed: error while loading shared libraries: libnss3.so' })
     await writeFile(chrome, '#!/bin/sh\nexit 0\n', { mode: 0o755 })
-    await assert.rejects(shootBoard('<p>A</p>', { w: 100, h: 100 }, { CHROME_PATH: chrome }), { message: 'Chrome did not draw it: it closed, and said nothing of why' })
+    await assert.rejects(shootBoard('<p>A</p>', { w: 100, h: 100 }, { CHROME_PATH: chrome }), { message: 'Chrome closed without an error message' })
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

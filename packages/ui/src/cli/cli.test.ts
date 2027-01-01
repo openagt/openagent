@@ -77,7 +77,7 @@ test("--uninstall hands the words typed with it to the distribution's install, a
   assert.equal(await runCli(['--port', '1', '--uninstall', '--help'], { distribution: DISTRIBUTION, io, uninstall }), 7)
   assert.deepEqual(handed, [[], ['--port', '1', '--help']])
   assert.equal(await runCli(['--help'], { distribution: DISTRIBUTION, io, uninstall }), 0)
-  assert.match(out.join('\n'), /--uninstall +Take OpenAgent off this computer/)
+  assert.match(out.join('\n'), /--uninstall +Uninstall OpenAgent from this computer/)
   const without = capture()
   assert.equal(await cli(['--help'], without.io), 0)
   assert.doesNotMatch(without.out.join('\n'), /--uninstall/)
@@ -118,7 +118,7 @@ test("a module's words run with what is typed after them and the help names them
     acme.fail = 'sudo did not take the password'
     assert.equal(await runCli(['--uninstall'], { distribution, io, uninstall }), 1)
     assert.deepEqual(installed, [['--help']], 'OpenAgent stays, so that it can run again')
-    assert.match(err.join('\n'), /acme could not take off its own: sudo did not take the password\n.*run `openagent --uninstall` again/)
+    assert.match(err.join('\n'), /acme could not remove what it put on this computer: sudo did not take the password\n.*run `openagent --uninstall` again/)
     delete acme.fail
     assert.equal(await runCli(['--uninstall'], { distribution, io, uninstall }), 0)
     assert.deepEqual([installed, acme.removed], [[['--help'], []], [1]], 'the module took off its own before the install ran')
@@ -236,8 +236,8 @@ test('a dashboard that may not have its port, or not write its folder, says whic
   }
   const refused = (more: object) => Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES', ...more })
   assert.equal(await says(why), 'could not start the dashboard: no room left')
-  assert.equal(await says(refused({ syscall: 'listen' })), 'could not start the dashboard: your user may not use port 80. Pass --port <n> with one from 1024 up.')
-  assert.equal(await says(refused({ syscall: 'mkdir', path: '/home/me/.openagent-sessions' })), 'could not start the dashboard: your user may not write /home/me/.openagent-sessions. Give your user its folder, then run this again.')
+  assert.equal(await says(refused({ syscall: 'listen' })), 'could not start the dashboard: your user is not allowed to use port 80. Pass --port <n> with a port from 1024 up.')
+  assert.equal(await says(refused({ syscall: 'mkdir', path: '/home/me/.openagent-sessions' })), 'could not start the dashboard: your user is not allowed to write /home/me/.openagent-sessions. Give it write access there, then run this again.')
 })
 
 test('a port held by a program that never answers is said to be taken, within seconds', { timeout: 10_000 }, async () => {

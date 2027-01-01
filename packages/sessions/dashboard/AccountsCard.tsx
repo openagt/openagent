@@ -41,15 +41,15 @@ const AGENTS = [
     /** What the account is, by its service: an account at claude.ai. */
     account: 'Claude',
     Logo: ClaudeLogo,
-    logIn: 'Log in to Claude',
+    logIn: 'Sign in to Claude',
     /** What logs the computer's own CLI in, typed in a terminal: its login shows here by itself. */
     terminal: 'claude auth login',
     /** Whose terms the account is under, and where they forbid sharing it, as "Share with the team" says. */
     terms: { maker: "Anthropic's", url: 'https://www.anthropic.com/legal/consumer-terms' },
-    help: "Opens this computer's browser, where you sign in to that account. If the browser is signed in to another account, copy the link into a private window, and paste the code it shows back here. The login is kept on this computer alone, and its usage shows here.",
-    helpNoBrowser: "Gives you a page to open in a private window, so the browser's own account stays out of it: sign in there to that account, and paste the code it shows back here. The login is kept on this computer alone, and its usage shows here.",
-    remove: 'Runs no longer use it, and its login is taken off this computer.',
-    adding: (name: string) => `Adding ${name}'s account: say yes in the page this computer's browser opened, signed in to ${name}'s Claude account.`,
+    help: "Opens Claude's sign-in page in this computer's browser. The login is saved on this computer only.",
+    helpNoBrowser: "Gives you a link to open in your own browser. After you sign in there, Claude shows a code to paste here. The login is saved on this computer only.",
+    remove: 'Sessions can no longer use this account, and its login is deleted from this computer.',
+    adding: (name: string) => `In the page that opened in this computer's browser, sign in to ${name}'s Claude account and press Authorize.`,
   },
   {
     id: 'codex',
@@ -57,13 +57,13 @@ const AGENTS = [
     name: 'Codex',
     account: 'Codex',
     Logo: CodexLogo,
-    logIn: 'Log in to Codex',
+    logIn: 'Sign in to Codex',
     terminal: 'codex login',
     terms: { maker: "OpenAI's", url: 'https://openai.com/policies/terms-of-use/' },
-    help: "Opens this computer's browser, where you sign in once to that account. If the browser is signed in to another account, copy the link into a private window. The login is kept on this computer alone.",
-    helpNoBrowser: "Gives you a code to type at ChatGPT's page on your own device, signed in to that account: in a private window if the browser is signed in to another. If it asks, first allow device code sign-in in ChatGPT's security settings. The login is kept on this computer alone.",
-    remove: 'Runs no longer use it, and its login is taken off this computer.',
-    adding: (name: string) => `Adding ${name}'s account: sign in to ${name}'s ChatGPT account in the page this computer's browser opened.`,
+    help: "Opens ChatGPT's sign-in page in this computer's browser. The login is saved on this computer only.",
+    helpNoBrowser: "Gives you a code to enter on ChatGPT's website, in your own browser. The login is saved on this computer only.",
+    remove: 'Sessions can no longer use this account, and its login is deleted from this computer.',
+    adding: (name: string) => `In the page that opened in this computer's browser, sign in to ${name}'s ChatGPT account. If the browser is signed in to another account, copy the link into a private window.`,
   },
 ] as const
 
@@ -226,7 +226,7 @@ function AccountFacts({ agent, account, reads, now, place, next }: { agent: (typ
   const resetting = windows.filter(window => window.resetsAt !== undefined && window.resetsAt > now)
   return (
     <dl className="space-y-1 text-xs">
-      <Fact name="Signed in as">{account.signedOut ? 'Signed out' : signedIn || <span className="text-muted-foreground">Not said by {agent.name}</span>}</Fact>
+      <Fact name="Signed in as">{account.signedOut ? 'Signed out' : signedIn || <span className="text-muted-foreground">Unknown</span>}</Fact>
       <Fact name="From">{from}</Fact>
       {account.of !== undefined && <Fact name="Whose">{[account.mine ? 'Yours' : account.of, account.shared ? 'shared with the team' : 'not shared'].join(' · ')}</Fact>}
       {resetting.length > 0 && (
@@ -239,7 +239,7 @@ function AccountFacts({ agent, account, reads, now, place, next }: { agent: (typ
           ))}
         </Fact>
       )}
-      {windows.length > 0 && <Fact name="Read">{reads?.at !== undefined ? <><Ago at={reads.at} />, by its last run</> : 'Now'}</Fact>}
+      {windows.length > 0 && <Fact name="Usage as of">{reads?.at !== undefined ? <><Ago at={reads.at} />, from its last session</> : 'Now'}</Fact>}
       {isLimited(account, now) && account.refused === undefined && (
         <Fact name="Limit">
           {`Resets ${moment(account.limitedUntil!, now)}`}
@@ -249,7 +249,7 @@ function AccountFacts({ agent, account, reads, now, place, next }: { agent: (typ
       {isLimited(account, now) && account.refused !== undefined && (
         <Fact name="Refused">
           <span className="block"><Linked text={account.refused} /></span>
-          <span className="text-muted-foreground">{`Kept out until ${moment(account.limitedUntil!, now)}`}</span>
+          <span className="text-muted-foreground">{`Sessions don't use it until ${moment(account.limitedUntil!, now)}`}</span>
         </Fact>
       )}
       {place.of > 1 && <Fact name="Order">{[`${ordinal(place.at)} of ${place.of}`, ...(next ? ['next in line'] : []), ...(account.picked ? ['picked in the Default agent profile'] : [])].join(' · ')}</Fact>}
@@ -286,7 +286,7 @@ const isShut = (account: Account, now: number): boolean => isSignedOut(account) 
 const freeOnes = (accounts: Account[], now: number): Account[] => accounts.filter(each => !isSignedOut(each) && !isLimited(each, now))
 
 /** What a code Claude did not take is told as: its page still has the right one. */
-const REFUSED_WORDS = "Claude didn't take that code. Copy it whole from its page, and paste it again."
+const REFUSED_WORDS = "Claude didn't accept that code. Copy the whole code from Claude's page and paste it again."
 
 /** A sign-in under way: a page to open in a private window, as the browser is usually signed in to another account (#2756), or on another device: Claude's page whose code is pasted back here, Codex's code typed at its page; else this computer's browser, its page to copy into a private window. */
 function SigningIn({ agent, adding, noBrowser, onChanged }: { agent: (typeof AGENTS)[number]; adding: NonNullable<AddingNow['adding']>; noBrowser: boolean; onChanged: () => void }) {
@@ -318,7 +318,7 @@ function SigningIn({ agent, adding, noBrowser, onChanged }: { agent: (typeof AGE
     return (
       <div role="status" className="space-y-2 text-xs">
         <p className="text-muted-foreground">
-          Type this code at the page below, in a private window signed in to {adding.name}'s ChatGPT account. If it asks, first allow device code sign-in in ChatGPT's security settings.
+          Open the link below in a private window, sign in to {adding.name}'s ChatGPT account, and enter this code. If ChatGPT asks, first allow device code sign-in in its security settings.
         </p>
         <div className="flex items-center gap-2">
           <code className="rounded-sm bg-muted px-2 py-1 font-mono text-sm font-medium tracking-wider">{adding.code}</code>
@@ -338,8 +338,7 @@ function SigningIn({ agent, adding, noBrowser, onChanged }: { agent: (typeof AGE
     return (
       <div role="status" className="space-y-2">
         <p className="text-xs text-muted-foreground">
-          {noBrowser ? '' : `If the page this computer's browser opened is signed in to ${adding.name}'s Claude account, press Authorize there. Else: `}
-          Open the link in a private window, sign in to {adding.name}'s Claude account, press Authorize, and paste the code it shows.
+          {noBrowser ? 'Open' : `If the page that opened in this computer's browser shows ${adding.name}'s Claude account, press Authorize there. Otherwise, open`} the link in a private window, sign in to {adding.name}'s Claude account, press Authorize, and paste the code it shows.
         </p>
         <div className="flex flex-wrap items-center gap-2">
           {copyLink(adding.url)}
@@ -368,7 +367,7 @@ function SigningIn({ agent, adding, noBrowser, onChanged }: { agent: (typeof AGE
     )
   return (
     <div role="status" className="flex flex-wrap items-center gap-x-2 gap-y-1">
-      <p className="text-xs text-muted-foreground">{noBrowser ? `Adding ${adding.name}'s account: getting the page to sign in at…` : agent.adding(adding.name)}</p>
+      <p className="text-xs text-muted-foreground">{noBrowser ? 'Getting the sign-in link…' : agent.adding(adding.name)}</p>
       {adding.url !== undefined && copyLink(adding.url)}
     </div>
   )
@@ -430,7 +429,7 @@ function AddAccount({ agent, now, failed, suggested, field, onChanged, onClose }
           <p className="text-xs text-muted-foreground">{now.noBrowser ? agent.helpNoBrowser : agent.help}</p>
           {/* The other way, for a person who wants their own terminal's agent logged in too. */}
           <p className="text-xs text-muted-foreground">
-            Or in a terminal: <code className="rounded-sm bg-muted px-1 font-mono">{agent.terminal}</code>
+            To add your terminal's own login instead, run <code className="rounded-sm bg-muted px-1 font-mono">{agent.terminal}</code> in a terminal.
           </p>
         </>
       )}
@@ -661,7 +660,7 @@ function AccountRow({
                 {reading ? (
                   <Skeleton className="h-4 w-full" />
                 ) : (
-                  windows.length === 0 && <p className="text-xs text-muted-foreground">{reads?.unread ? 'Getting usage…' : account.own ? 'No reading of its usage yet' : 'Not used yet'}</p>
+                  windows.length === 0 && <p className="text-xs text-muted-foreground">{reads?.unread ? 'Getting usage…' : 'Usage not known yet'}</p>
                 )}
               </>
             )}
@@ -682,11 +681,11 @@ function AccountRow({
             {open.asking ? (
               <>
                 <p className="text-xs text-muted-foreground">
-                  {open.asking === 'logout' ? `Logs ${agent.name} out on ${account.computer ?? 'this computer'}, your terminal too.` : agent.remove}
+                  {open.asking === 'logout' ? `Signs you out of ${agent.name} on ${account.computer ?? 'this computer'}, including in your terminal.` : agent.remove}
                 </p>
-                <div role="group" aria-label={open.asking === 'logout' ? `Log out ${shown}` : `Remove ${shown}'s account`} className="flex items-center gap-2">
+                <div role="group" aria-label={open.asking === 'logout' ? `Sign out ${shown}` : `Remove ${shown}'s account`} className="flex items-center gap-2">
                   <Button size="sm" variant="destructive" disabled={busy} onClick={() => onPress(open.asking === 'logout' ? ['logout', agent.id] : ['remove', agent.id, account.name])}>
-                    {open.asking === 'logout' ? 'Log out' : 'Remove'}
+                    {open.asking === 'logout' ? 'Sign out' : 'Remove'}
                   </Button>
                   <Button ref={cancel} size="sm" variant="secondary" disabled={busy} onClick={() => onOpen({})}>
                     Cancel
@@ -708,8 +707,8 @@ function AccountRow({
                   </Button>
                 )}
                 {account.own && account.mine !== false && (
-                  <Button variant="secondary" size="sm" className="hover:text-danger" disabled={busy} aria-label={`Log out ${shown}`} onClick={() => onOpen({ asking: 'logout' })}>
-                    Log out
+                  <Button variant="secondary" size="sm" className="hover:text-danger" disabled={busy} aria-label={`Sign out ${shown}`} onClick={() => onOpen({ asking: 'logout' })}>
+                    Sign out
                   </Button>
                 )}
                 {!account.own && account.mine !== false && (
@@ -1014,7 +1013,7 @@ export function AccountsCard({ overview = false }: { /** On the Overview: how th
               <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Which account a session uses" className="text-muted-foreground" />}>
                 <Info className="size-4" aria-hidden />
               </TooltipTrigger>
-              <TooltipContent className="max-w-xs">A new session starts on the account that resets first, unless you picked one. When an account hits its limit, the next free one of the same agent takes the session over where it stopped.</TooltipContent>
+              <TooltipContent className="max-w-xs">A new session starts on the account that resets first, unless you picked one. When an account hits its usage limit, the session continues on the next account of the same coding agent that has usage left.</TooltipContent>
             </Tooltip>
           )}
           {/* An account, at the heading: whose agent it is for, then its sign-in in a dialog. */}

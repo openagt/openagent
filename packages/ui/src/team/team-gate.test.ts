@@ -35,7 +35,7 @@ async function rig() {
     },
     // A token here is its person's username.
     who: async token => {
-      if (whoFails) throw new Error('GitHub did not say who you are (502)')
+      if (whoFails) throw new Error('Could not read your GitHub account (502)')
       return [DANI, SULEIMAN, JO].find(person => person.login === token)!
     },
   }
@@ -96,7 +96,7 @@ test('Team mode off: nobody signs in, and every call is let by as before', async
     assert.deepEqual((await r.call('/_team/me')).json, { on: false })
     assert.notEqual((await r.call(RPC, { body: [] })).status, 401)
     assert.equal((await r.call('/_images/a.png')).status, 200)
-    assert.deepEqual((await r.call('/_team/sign-in', { body: {} })).json, { error: 'Team mode is off: nobody signs in here.' })
+    assert.deepEqual((await r.call('/_team/sign-in', { body: {} })).json, { error: 'Team mode is off, so there is no need to sign in. Reload the page.' })
   } finally {
     await r.close()
   }
@@ -183,7 +183,7 @@ test('GitHub said yes, then failed to say who they are: the next wait signs them
     r.setNext({ state: 'done', token: 'nitedani' })
     r.failWho(true)
     const failed = await wait()
-    assert.deepEqual([failed.status, failed.json, failed.setCookie], [502, { error: 'GitHub did not say who you are (502)' }, undefined])
+    assert.deepEqual([failed.status, failed.json, failed.setCookie], [502, { error: 'Could not read your GitHub account (502)' }, undefined])
     // The code is used by now: GitHub, asked for it again, would refuse it.
     r.setNext({ state: 'ended', reason: 'The device_code provided is not valid.' })
     r.failWho(false)
@@ -204,7 +204,7 @@ test('only the people the owner added sign in; removed, they are out at once', a
     assert.deepEqual((await r.signIn(JO)).wait, { state: 'not-member', login: 'jo-dev', owners: ['nitedani'] })
     assert.deepEqual((await r.call('/_team/members/add', { body: { login: '@SuleimanSh' }, cookie: owner })).json, { ok: true })
     assert.deepEqual((await r.call('/_team/members/add', { body: { login: 'suleimansh' }, cookie: owner })).json, { error: '@suleimansh is on the team already.' })
-    assert.deepEqual((await r.call('/_team/members/add', { body: { login: 'not a login' }, cookie: owner })).json, { error: '"not a login" is no GitHub username.' })
+    assert.deepEqual((await r.call('/_team/members/add', { body: { login: 'not a login' }, cookie: owner })).json, { error: '"not a login" is not a valid GitHub username.' })
     const signed = await r.signIn(SULEIMAN)
     assert.deepEqual(signed.wait, { state: 'done', person: SULEIMAN })
     const member = signed.cookie!
@@ -231,7 +231,7 @@ test('an owner makes a teammate an owner, who then changes the team, and a membe
     const suleiman = (await r.signIn(SULEIMAN)).cookie!
     const role = (login: string, owner: unknown, cookie: string) => r.call('/_team/members/role', { body: { login, owner }, cookie })
     const me = async (cookie: string) => (await r.call('/_team/me', { cookie })).json as Extract<TeamState, { on: true }>
-    assert.deepEqual(await role('suleimansh', true, suleiman), { status: 403, setCookie: undefined, json: { error: 'Only @nitedani changes the team.' } })
+    assert.deepEqual(await role('suleimansh', true, suleiman), { status: 403, setCookie: undefined, json: { error: 'Only @nitedani can change the team.' } })
     assert.deepEqual((await role('SuleimanSh', true, first)).json, { ok: true })
     const made = await me(suleiman)
     assert.deepEqual([made.owner, made.first, made.owners.map(o => o.login)], [true, undefined, ['nitedani', 'suleimansh']])
@@ -258,12 +258,12 @@ test('the first owner stays one, signed in, whatever another owner asks, and alo
     await r.call('/_team/members/add', { body: { login: 'suleimansh' }, cookie: first })
     await r.call('/_team/members/role', { body: { login: 'suleimansh', owner: true }, cookie: first })
     const suleiman = (await r.signIn(SULEIMAN)).cookie!
-    const stays = { error: '@nitedani turned Team mode on, and stays its first owner.' }
+    const stays = { error: '@nitedani turned Team mode on, so they always stay an owner.' }
     assert.deepEqual((await r.call('/_team/members/remove', { body: { login: 'NiteDani' }, cookie: suleiman })).json, stays)
     assert.deepEqual((await r.call('/_team/members/role', { body: { login: 'nitedani', owner: false }, cookie: suleiman })).json, stays)
     assert.notEqual((await r.call(RPC, { body: [], cookie: first })).status, 401)
     const off = await r.call('/_team/off', { body: {}, cookie: suleiman })
-    assert.deepEqual([off.status, off.json], [403, { error: 'Only @nitedani turns Team mode off.' }])
+    assert.deepEqual([off.status, off.json], [403, { error: 'Only @nitedani can turn Team mode off.' }])
     assert.deepEqual((await r.call('/_team/off', { body: {}, cookie: first })).json, { ok: true })
     // Suleiman turns it on: the first owner now, and Dani an owner still.
     await r.signIn(SULEIMAN, true)
@@ -299,9 +299,9 @@ test('a code GitHub ended, or one that ran out, says so', async () => {
   try {
     const code = (await r.call('/_team/sign-in', { body: { turnOn: true } })).json as SignInCode
     r.tick(5_000)
-    r.setNext({ state: 'ended', reason: 'GitHub was told no.' })
-    assert.deepEqual((await r.call('/_team/sign-in/wait', { body: { id: code.id } })).json, { state: 'ended', reason: 'GitHub was told no.' })
-    assert.deepEqual((await r.call('/_team/sign-in/wait', { body: { id: code.id } })).json, { state: 'ended', reason: 'The code ran out. Start again.' })
+    r.setNext({ state: 'ended', reason: 'The sign-in was declined on GitHub.' })
+    assert.deepEqual((await r.call('/_team/sign-in/wait', { body: { id: code.id } })).json, { state: 'ended', reason: 'The sign-in was declined on GitHub.' })
+    assert.deepEqual((await r.call('/_team/sign-in/wait', { body: { id: code.id } })).json, { state: 'ended', reason: 'The code expired. Sign in again.' })
     assert.equal((await readTeam(r.file)).on, false)
   } finally {
     await r.close()

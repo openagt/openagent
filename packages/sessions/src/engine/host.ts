@@ -292,10 +292,10 @@ export function localHost(deps: LocalHostDeps) {
     stop: thenListedAnew(async (run: RunRef, opts: { force?: boolean; by?: By } = {}): Promise<void> => {
       const card = await cardOnceUp(placeOf(run.project), run.id)
       const { pid, host } = processOf(card)
-      if (!card || (card.status === 'running' && pid === undefined)) throw new Error('It has not started yet.')
-      if (card.status !== 'running') throw new Error('It had already ended.')
-      if (host !== here) throw new Error(`This run is on ${host ?? 'another computer'}.`)
-      if (pid === undefined || !isAlive(pid)) throw new Error('Its process had already ended.')
+      if (!card || (card.status === 'running' && pid === undefined)) throw new Error('The session has not started yet.')
+      if (card.status !== 'running') throw new Error('The session had already ended.')
+      if (host !== here) throw new Error(`This session is on ${host ?? 'another computer'}.`)
+      if (pid === undefined || !isAlive(pid)) throw new Error("The session's process had already ended.")
       try {
         // The run's process asks its agent to end the turn where it is, as Esc does in Claude Code.
         process.kill(pid, 'SIGINT')
@@ -303,7 +303,7 @@ export function localHost(deps: LocalHostDeps) {
         if (opts.force) process.kill(pid, 'SIGTERM')
       } catch {
         // Gone between the look and the signal.
-        throw new Error('Its process had already ended.')
+        throw new Error("The session's process had already ended.")
       }
       // The signal says nothing of who sent it: the run's log does, before the end its process writes.
       await noteOn(placeOf(run.project), run.id, { act: STOPPED_ACT, ...byField(opts.by) }, logs)
@@ -324,7 +324,7 @@ export function localHost(deps: LocalHostDeps) {
       oneAtATime(keyOf(run), async () => {
         if (!isRunId(run.id)) throw new Error(`invalid session id: ${run.id}`)
         const dir = placeOf(run.project)
-        if ((await cardOf(dir, run.id))?.status === 'running') throw new Error('that session is still going; stop it before deleting it')
+        if ((await cardOf(dir, run.id))?.status === 'running') throw new Error('The session is still working. Stop it before deleting it.')
         // What it left running goes with it: the only stop nobody asks for (#2608). A process working
         // in its folder would also hold the folder.
         await stopLeft([{ dir, ...(run.project ? { projectId: run.project.id } : {}) }], run.id, undefined, deps.leftovers)
@@ -368,7 +368,7 @@ export function localHost(deps: LocalHostDeps) {
      */
     rename: thenListedAnew(async (run: RunRef, name: string): Promise<void> => {
       if (!isRunId(run.id)) throw new Error(`invalid session id: ${run.id}`)
-      if (!(await patchRun(placeOf(run.project), run.id, { name }, logs).catch(() => false))) throw new Error('The name could not be saved. If the session has just started, try again in a moment.')
+      if (!(await patchRun(placeOf(run.project), run.id, { name }, logs).catch(() => false))) throw new Error('Could not save the name. If the session has just started, try again in a moment.')
     }),
 
     /** The runs in a project, or with no project, newest first: a working run as it stands now. One just started goes by the name asked for it as it started, until its record has one. */
@@ -493,7 +493,7 @@ export async function handWhileWorking(dir: string, id: string, message: Extract
  * move to this computer under its id, with this computer's logins and none of its conversation.
  */
 export function startedElsewhere(computer: string | undefined, here: string = hostname()): string | undefined {
-  return computer !== undefined && computer !== here ? `This run is on ${computer}. Continue it there.` : undefined
+  return computer !== undefined && computer !== here ? `This session is on ${computer}. Continue it there.` : undefined
 }
 
 /** What is done to one session one at a time is kept apart by: where it is, and its id. Not its checkout, which it may no longer have. */

@@ -106,11 +106,11 @@ test("on a project's page, that one alone, titled Project; with no project, no c
   expect(container.textContent).toBe('')
 })
 
-test("a row says how many checkouts its sessions keep and the disk they take; none for a project with none (#2608)", async () => {
+test("a row says how many folders its sessions keep and the disk they take; none for a project with none (#2608)", async () => {
   shown([SHOP, PLATFORM, LOCAL])
-  await waitFor(() => expect(within(row('The shop')).getByText('67 checkouts take 1.7 GB')).toBeTruthy())
+  await waitFor(() => expect(within(row('The shop')).getByText('67 session folders take 1.7 GB')).toBeTruthy())
   expect(readCheckouts).toHaveBeenCalledWith(['shop-1', 'tp-2', 'notes-3'])
   // Not measured: the count alone.
-  expect(within(row('ticket-platform')).getByText('1 checkout')).toBeTruthy()
-  expect(within(row('notes')).queryByText(/checkout/)).toBeNull()
+  expect(within(row('ticket-platform')).getByText('1 session folder')).toBeTruthy()
+  expect(within(row('notes')).queryByText(/session folder/)).toBeNull()
 })

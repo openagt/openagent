@@ -50,9 +50,9 @@ async function opencodeReady(personal: PersonalSetup, { agentsSkills = join(home
   const version = /\d+\.\d+\.\d+/.exec((await (checks.probe ?? probeCli)(OPENCODE.bin, ['--version'])).output)?.[0]
   if (version !== undefined && older(version, OLDEST)) ready.problems.push(`OpenCode ${version} is too old: sessions need ${OLDEST} or later. Install it: https://opencode.ai/v2/docs`)
   if (personal.skills) {
-    if (!personal.connectors) ready.warnings.push('`connectors` off does nothing for OpenCode while `skills` is on: it has no switch for the MCP servers in your OpenCode settings. Turn `skills` off too to leave them out.')
+    if (!personal.connectors) ready.warnings.push('`connectors` off has no effect for OpenCode while `skills` is on. To keep the MCP servers of your OpenCode settings out of sessions, turn `skills` off too.')
   } else if ((await readdir(agentsSkills).catch(() => [])).some(name => !name.startsWith('.'))) {
-    ready.warnings.push(`OpenCode loads your skills in ${agentsSkills} even with \`skills\` off: it has no switch for that folder. Move them out to keep them out of runs.`)
+    ready.warnings.push(`OpenCode loads your skills in ${agentsSkills} even with \`skills\` off. To keep them out of sessions, move them to another folder.`)
   }
   return ready
 }

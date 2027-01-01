@@ -48,13 +48,13 @@ export default defineUiModule({
     ],
     'ui.action': [addAccount, ...handoffActions, ...menuActions],
     'ui.option': [
-      { place: 'composer.auto', id: 'pr', order: 30, label: 'Open PR', description: 'It commits, pushes its branch and opens a pull request.', offered: onGithub },
+      { place: 'composer.auto', id: 'pr', order: 30, label: 'Open PR', description: 'The agent commits, pushes its branch and opens a pull request.', offered: onGithub },
       {
         place: 'composer.auto',
         id: 'merge',
         order: 40,
         label: 'Merge on green',
-        description: 'It commits, pushes its branch and opens a pull request set to merge once its checks pass.',
+        description: 'The agent commits, pushes its branch and opens a pull request that merges once its checks pass.',
         offered: onGithub,
       },
       { place: 'chat.references', id: 'issues', issue: (project, number) => (project.remote?.split('/')[0] === 'github.com' ? `https://${project.remote}/issues/${number}` : undefined) },
@@ -78,7 +78,7 @@ export default defineUiModule({
             })),
             ...(read.loading ? { loading: true } : {}),
             ...(read.unreached ? { unreached: 'GitHub did not answer: some repos are missing.' } : {}),
-            ...(read.noAccount ? { hint: 'Only your public repos are listed. To list your agent’s, private ones too, add its GitHub account in Settings › Accounts.' } : {}),
+            ...(read.noAccount ? { hint: 'Only your public repos are listed. To also list the repos your agents can access, add their GitHub account in Settings › Accounts.' } : {}),
           }
         },
       },

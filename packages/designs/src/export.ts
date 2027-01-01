@@ -172,7 +172,7 @@ export async function exportDesign(data: string, folder: string, design: Design,
       return { board, html, state: stateOf(states[board.file]) }
     }),
   )
-  if (boards.length === 0) throw new Error('The design has no board yet.')
+  if (boards.length === 0) throw new Error('this page has no board yet.')
   if (as === 'html') {
     const index = sheet(
       design.title,

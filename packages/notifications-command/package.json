@@ -1,6 +1,6 @@
 {
   "name": "@openagt/notifications-command",
-  "description": "A command of yours, run on this computer when a run needs you: when it ends waiting on a question, and when it opens a pull request. It gets one line for you, to post where you like, and is typed in one Settings entry, Notification command.",
+  "description": "Runs your own command when an agent asks you a question or opens a pull request, for example to post it to Discord.",
   "license": "MIT",
   "repository": {
     "type": "git",

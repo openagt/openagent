@@ -83,9 +83,9 @@ export function lineOf(said: string): string | undefined {
 /** What the agent answered, read as a line, a `NONE:` with its reason, or a failure. */
 export function writtenOf(said: string): WrittenLine {
   const none = /^\s*NONE\s*:\s*(.*)/s.exec(said)
-  if (none) return { none: none[1]!.trim() || 'No shell line can watch for that.' }
+  if (none) return { none: none[1]!.trim() || 'no reason given.' }
   const line = lineOf(said)
-  return line !== undefined ? { line } : { failed: 'the agent did not answer with one shell line' }
+  return line !== undefined ? { line } : { failed: 'the agent did not answer with one shell command' }
 }
 
 /** What the line may use on this machine: the project's origin without its credentials, and whether `gh` is there. */

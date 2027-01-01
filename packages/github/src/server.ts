@@ -82,7 +82,7 @@ function teamPress(change: () => void): Pressed {
  * else it is.
  */
 export const forget = act(async (host: RpcHost, { login }: { login: string }): Promise<Pressed> => {
-  if (!mayForget(host.caller, String(login))) return { ok: false, error: `@${login} is someone else’s: only they take it off.` }
+  if (!mayForget(host.caller, String(login))) return { ok: false, error: `@${login} is someone else’s: only they can remove it.` }
   return press(['forget', String(login)])
 })
 
@@ -94,7 +94,7 @@ export const login = act(async (host: RpcHost): Promise<{ ok: true; code: string
   accountsChanged()
   if (!done.ok) return done
   const said = done.output as { code?: unknown; url?: unknown } | null
-  return typeof said?.code === 'string' && typeof said.url === 'string' && said.url.startsWith('https://') ? { ok: true, code: said.code, url: said.url } : { ok: false, error: 'gh gave no code to log in with.' }
+  return typeof said?.code === 'string' && typeof said.url === 'string' && said.url.startsWith('https://') ? { ok: true, code: said.code, url: said.url } : { ok: false, error: 'gh gave no code to sign in with.' }
 })
 
 /** Give up the login under way: gh stops waiting, and the press to add an account is back. */
@@ -130,7 +130,7 @@ async function runOf(host: RpcHost, agentId: string): Promise<RunSummary | undef
 async function endedRun(host: RpcHost, agentId: unknown): Promise<{ run: RunSummary | undefined } | { refused: Pressed }> {
   if (!isRunId(agentId)) return { refused: { ok: false, error: 'Unknown session.' } }
   const run = await runOf(host, agentId)
-  return run?.status === 'working' ? { refused: { ok: false, error: 'That session is still going; stop it first.' } } : { run }
+  return run?.status === 'working' ? { refused: { ok: false, error: 'This session is still working: stop it first.' } } : { run }
 }
 
 /** Whether the page named one of a run's requests: a number GitHub could have given one. */
@@ -214,12 +214,12 @@ export const openPr = act(async (host: RpcHost, { agentId, repo, draft }: { agen
   const ended = await endedRun(host, agentId)
   if ('refused' in ended) return ended.refused
   const read = await readRunPr(host.root, agentId, ended.run, repo, { fresh: true }).catch(() => null)
-  if (read === null) return { ok: false, error: "GitHub could not say whether this branch has a pull request already; try again." }
+  if (read === null) return { ok: false, error: 'Could not check on GitHub whether this branch already has a pull request. Try again.' }
   const offered = await prHandoffOf(read, async () => undefined)
   if (!read || !offered.open || read.at.branch === undefined) return { ok: false, error: offered.pr ? `This session already has PR #${offered.pr.number}.` : 'This session has no work to open a pull request for.' }
   const { cwd, branch } = { cwd: read.at.cwd, branch: read.at.branch }
   const git = await originGit(cwd, gitAccountsOf(host.plugins).git)
-  if (!git) return { ok: false, error: 'OpenAgent can use no account to push this branch: add one in Settings › Accounts, or, if one is there, check your connection and try again.' }
+  if (!git) return { ok: false, error: 'OpenAgent could not use any account to push this branch. Add one in Settings › Accounts or, if there is one, check your connection and try again.' }
   // An account that cannot write to the project pushes to its fork, made ready now (publish.ts).
   const pushed = await pushAsAccount(cwd, branch, git)
   if (!pushed.ok) return { ok: false, error: `Could not push the branch: ${pushed.error}` }
@@ -234,7 +234,7 @@ export const openPr = act(async (host: RpcHost, { agentId, repo, draft }: { agen
   forgetRequests(cwd, branch)
   if (!opened.ok) return { ok: false, error: `Could not open the pull request: ${opened.error}` }
   const request = (opened.output as { request?: { number?: unknown; url?: unknown } }).request
-  if (typeof request?.number !== 'number' || typeof request.url !== 'string') return { ok: false, error: 'GitHub named no pull request.' }
+  if (typeof request?.number !== 'number' || typeof request.url !== 'string') return { ok: false, error: 'The pull request may be open, but GitHub did not say its number. Look on GitHub before you try again.' }
   // GitHub's list of the branch's requests may not have it for a few seconds: known here at once.
   const head = read.handoff.commits[0]?.sha
   holdRequest(cwd, branch, { number: request.number, url: request.url, state: 'OPEN', title: text.title, createdAt: new Date().toISOString(), ...(head !== undefined ? { headRefOid: head } : {}), ...(base !== undefined ? { base } : {}) })
@@ -249,9 +249,9 @@ export const updatePr = act(async (host: RpcHost, { agentId, repo }: { agentId: 
   const ended = await endedRun(host, agentId)
   if ('refused' in ended) return ended.refused
   const read = await readRunPr(host.root, agentId, ended.run, repo)
-  if (!read || read.at.branch === undefined) return { ok: false, error: 'This session recorded no branch to push.' }
+  if (!read || read.at.branch === undefined) return { ok: false, error: 'This session has no branch to push.' }
   const git = await originGit(read.at.cwd, gitAccountsOf(host.plugins).git)
-  if (!git) return { ok: false, error: 'OpenAgent can use no account to push this branch: add one in Settings › Accounts, or, if one is there, check your connection and try again.' }
+  if (!git) return { ok: false, error: 'OpenAgent could not use any account to push this branch. Add one in Settings › Accounts or, if there is one, check your connection and try again.' }
   // Where Open PR pushed: the account's fork where it cannot write to the project.
   const pushed = await pushAsAccount(read.at.cwd, read.at.branch, git)
   forgetRequests(read.at.cwd, read.at.branch)
@@ -276,7 +276,7 @@ export const mergePr = act(async (host: RpcHost, { agentId, repo, pr: number }: 
   const merged = await cliAnswer(['merge', String(pr.number), ...(merger !== undefined ? [`--user=${merger.login}`] : [])], read.cwd)
   forgetRequests(read.cwd, read.branch)
   if (!merged.ok) {
-    const as = merger !== undefined ? `@${merger.login}` : 'OpenAgent’s GitHub account here'
+    const as = merger !== undefined ? `@${merger.login}` : 'OpenAgent’s GitHub account'
     if (isAccessRefusal(merged.error)) return { ok: false, error: `GitHub did not let ${as} merge PR #${pr.number}: it needs write access to the project. Merge it on GitHub with an account that can.` }
     return { ok: false, error: `Could not merge the pull request: ${merged.error}` }
   }
@@ -511,7 +511,7 @@ function fixAskedOf(agentId: string, run: RunSummary | undefined): string | unde
 export const fixPr = act(async (host: RpcHost, { agentId, url }: { agentId: string; url: string }): Promise<Pressed> => {
   if (!isRunId(agentId) || typeof url !== 'string') return { ok: false, error: 'Unknown session.' }
   const run = await runOf(host, agentId)
-  if (run?.status === 'working') return { ok: false, error: 'The session is working: it fixes one thing at a time.' }
+  if (run?.status === 'working') return { ok: false, error: 'This session is still working: ask again once it has finished.' }
   if (!isRunsRequest(run, url)) return { ok: false, error: 'That pull request is not this session’s.' }
   const read = checksRead(url)
   const failed = (read?.checks ?? []).filter(check => check.state === 'failed')

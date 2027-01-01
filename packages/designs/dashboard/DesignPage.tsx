@@ -40,7 +40,7 @@ import { GONE_SESSION, sessionName, useAgent } from './lib/list.js'
 import { usePeople } from './lib/people.js'
 import { useDesignRoom } from './lib/live.js'
 import { PeopleHere } from './LivePeople.js'
-import { AN_AGENT, useReach } from './lib/reach.js'
+import { AN_AGENT, useReach, workerNamed } from './lib/reach.js'
 import { boardViewOf, pageIn, statesOf, withBoardView, withPage, withStates, type BoardView } from './lib/states.js'
 import { designPath } from './lib/route.js'
 import { boardsWords, statusTone, writingBoard } from './lib/words.js'
@@ -200,13 +200,13 @@ export function DesignPage({ projectId, folder, comment }: { projectId: string; 
   if (read === null || (read === undefined && state !== 'unknown'))
     return (
       <Frame bar={<Crumb onBack={back} title={folder} />}>
-        <p className="p-8 text-sm text-muted-foreground">No such design in this project on this OpenAgent.</p>
+        <p className="p-8 text-sm text-muted-foreground">Could not find this design in this project.</p>
       </Frame>
     )
   if (read === undefined)
     return (
       <Frame bar={<Crumb onBack={back} title={folder} />}>
-        <div className="flex-1 p-8 text-sm">{failing ? <p role="alert" className="text-danger">Could not read this design. Asking again…</p> : <Waiting shape={<RowShapes rows={2} />} />}</div>
+        <div className="flex-1 p-8 text-sm">{failing ? <p role="alert" className="text-danger">Could not read this design. Trying again…</p> : <Waiting shape={<RowShapes rows={2} />} />}</div>
       </Frame>
     )
   const designHref = new URL(host.pageHref('designs', designPath(folder), projectId), window.location.href).href
@@ -252,7 +252,7 @@ export function DesignPage({ projectId, folder, comment }: { projectId: string; 
           <div className="ml-auto flex shrink-0 items-center gap-2 max-sm:gap-1">
             {made && <CommentsMenu comments={thread.comments} pins={pins} onPins={setPins} onList={() => setPanel('comments')} onResolveAll={() => void thread.resolveAll()} />}
             {made && asks.length > 0 && (
-              <Button variant="outline" size="sm" aria-label="The agent's answers" aria-pressed={panel === 'asks'} onClick={() => setPanel(panel === 'asks' ? undefined : 'asks')} className={cn('px-2', panel === 'asks' && 'bg-accent')}>
+              <Button variant="outline" size="sm" aria-label="Earlier requests" aria-pressed={panel === 'asks'} onClick={() => setPanel(panel === 'asks' ? undefined : 'asks')} className={cn('px-2', panel === 'asks' && 'bg-accent')}>
                 <History aria-hidden className="size-3.5" />
               </Button>
             )}
@@ -293,7 +293,7 @@ export function DesignPage({ projectId, folder, comment }: { projectId: string; 
               room={room}
               start={boardView}
               goTo={goTo}
-              followed={work ? (work.name === AN_AGENT ? 'the agent' : work.name) : working && agent ? sessionName(agent) : undefined}
+              followed={work ? (work.name === AN_AGENT ? 'the agent' : workerNamed(work.name)) : working && agent ? workerNamed(sessionName(agent)) : undefined}
               onView={onView}
               className="flex-1"
             />

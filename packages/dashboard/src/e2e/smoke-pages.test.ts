@@ -32,7 +32,7 @@ test("Settings › Skills, not a row of the project's sidebar, has the skills ad
     // A project's settings have a Skills tab too (#3062).
     await page.getByRole('region', { name: 'You and this computer' }).getByRole('link', { name: 'Skills', exact: true }).click()
     await page.waitForURL(url => url.pathname === '/settings/skills')
-    await page.getByText('No skill is added yet.', { exact: false }).waitFor()
+    await page.getByText('No skills yet.').waitFor()
     // The project's own skills are not listed (#2884): the Skills line under the message box lists them.
     for (const name of ['deploy', 'release-notes']) assert.equal(await page.getByRole('main').getByText(name, { exact: true }).count(), 0)
   })

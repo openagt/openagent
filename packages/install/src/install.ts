@@ -6,7 +6,7 @@ import { join, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { LOCAL_ADDRESS } from '@openagt/local-data/secure-address'
 import { joinRunningDashboard } from '@openagt/ui/join-dashboard'
-import { LAUNCHER, addLauncherLines, hasLauncher, removeLauncherLine, type Launcher } from './launcher.js'
+import { addLauncherLines, hasLauncher, removeLauncherLine, type Launcher } from './launcher.js'
 import { linux } from './linux.js'
 import { mac } from './mac.js'
 import { OLD_NAME, hasOldCertificate, packagesLeft, removeOldCertificate, type OldForwarding } from './old-forwarding.js'
@@ -120,7 +120,7 @@ function openInBrowser(command: string, url: string): void {
 /** The install's step as the administrator: the `openagent` command put in place, and what an earlier install set up for `openagent.build`, where it is `old`, taken off. */
 export function adminInstall(launcher: Launcher, forwarding: OldForwarding, old: boolean): AdminStep {
   return {
-    says: `Your password as the administrator, to put the \`openagent\` command in /usr/local/bin${old ? `, and to take off what an earlier install set up for ${OLD_NAME}` : ''}.`,
+    says: `Your administrator password is needed to add the \`openagent\` command to /usr/local/bin${old ? `, and to remove what an earlier install set up for ${OLD_NAME}` : ''}.`,
     script: ['set -e', ...(old ? [forwarding.removeScript] : []), addLauncherLines(launcher)].join('\n'),
   }
 }
@@ -128,7 +128,7 @@ export function adminInstall(launcher: Launcher, forwarding: OldForwarding, old:
 /** The uninstall's step as the administrator: the `openagent` command taken off, and what an earlier install set up for `openagent.build`, where it is `old`. */
 export function adminUninstall(forwarding: OldForwarding, old: boolean): AdminStep {
   return {
-    says: `Your password as the administrator, to take off the \`openagent\` command${old ? ` and what an earlier install set up for ${OLD_NAME}` : ''}.`,
+    says: `Your administrator password is needed to remove the \`openagent\` command${old ? ` and what an earlier install set up for ${OLD_NAME}` : ''}.`,
     script: [...(old ? [forwarding.removeScript] : []), removeLauncherLine()].join('\n'),
   }
 }
@@ -175,17 +175,17 @@ export async function install(io: InstallIO = defaultIO, env: NodeJS.ProcessEnv 
 
     const output = await platform.startDashboard({ node: lastingNode(), dashboard, vars: dashboardVars(env) }, env)
     if (!(await until(() => answersAt(`http://127.0.0.1:${DASHBOARD_PORT}/`), 30_000))) {
-      io.err(`The dashboard does not answer at ${LOCAL_ADDRESS} yet. What it says is in ${output}.`)
+      io.err(`The dashboard does not answer at ${LOCAL_ADDRESS} yet. Its log: ${output}`)
       return 1
     }
     const version = await versionOf(dashboard)
     io.out(`◆ OpenAgent${version ? ` v${version}` : ''} is installed: ${LOCAL_ADDRESS}`)
-    io.out(`  It starts when you log in, and \`openagent\` (${LAUNCHER}) runs it in a terminal. \`openagent --uninstall\` takes it off again.`)
+    io.out(`  It starts when you log in. \`openagent\` opens it, and \`openagent --uninstall\` uninstalls it.`)
     openInBrowser(platform.openCommand, LOCAL_ADDRESS)
     return 0
   } catch (err) {
     io.err(`OpenAgent could not be installed: ${err instanceof Error ? err.message : String(err)}`)
-    if (administered) io.err('  `openagent --uninstall` takes off what was put on this computer so far.')
+    if (administered) io.err('  `openagent --uninstall` removes what was installed so far.')
     return 1
   }
 }
@@ -198,14 +198,14 @@ export async function install(io: InstallIO = defaultIO, env: NodeJS.ProcessEnv 
 export async function uninstall(io: InstallIO = defaultIO, env: NodeJS.ProcessEnv = process.env): Promise<number> {
   const platform = PLATFORMS[process.platform]
   if (!platform) {
-    io.err('OpenAgent installs on a Mac or on Linux only, so there is nothing to take off here.')
+    io.err('OpenAgent installs on a Mac or on Linux only, so there is nothing to uninstall.')
     return 1
   }
   // Nothing of an install here: no password is asked for, and nothing is touched.
   const old = await platform.forwarding.inPlace()
   const asks = old || (await hasLauncher())
   if (!asks && !platform.dashboardInstalled(env) && !(await hasOldCertificate(env)) && !platform.folders(env).some(folder => existsSync(folder))) {
-    io.out('◆ OpenAgent is not installed on this computer: there is nothing to take off.')
+    io.out('◆ OpenAgent is not installed on this computer.')
     return 0
   }
   const left = await packagesLeft(platform.appDir(env))
@@ -219,11 +219,11 @@ export async function uninstall(io: InstallIO = defaultIO, env: NodeJS.ProcessEn
     ))
   if (!admin) {
     // OpenAgent's folders stay, the dashboard the command runs among them, so the command can run again.
-    io.err(`The \`openagent\` command${old ? ` and what points ${OLD_NAME} at this computer are` : ' is'} still there: run \`openagent --uninstall\` again to take ${old ? 'them' : 'it'} off.`)
+    io.err(`Could not remove the \`openagent\` command${old ? ` and what points ${OLD_NAME} at this computer` : ''}. Run \`openagent --uninstall\` again.`)
     return 1
   }
   for (const folder of platform.folders(env)) await rm(folder, { recursive: true, force: true })
-  io.out('◆ OpenAgent is off this computer. Your projects and their agents’ records are left as they were.')
+  io.out('◆ OpenAgent is uninstalled. Your projects and session logs are still on this computer.')
   if (left) io.out(`  ${left}`)
   return 0
 }

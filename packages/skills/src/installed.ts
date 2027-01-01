@@ -134,7 +134,7 @@ export async function updateSkill(name: string, deps: InstallDeps): Promise<Upda
     const { source } = from
     const read = await readStaged(from, deps.reserved)
     if (!read.ok) return read
-    if (read.name !== name) return { ok: false, error: `${source.address} names the skill ${read.name} now, not ${name}: remove ${name}, and install ${read.name}.` }
+    if (read.name !== name) return { ok: false, error: `This skill is now named ${read.name} on GitHub. Remove it here, then add it again.` }
     // A copy edited by hand, or lost, counts as changed: it is put back.
     const changed = !(await sameFiles(from.dir, join(folder, name)))
     const updated: InstalledSkill = { ...skill, description: read.description, source: { address: source.address, commit: source.commit }, at: changed ? (deps.now ?? (() => new Date()))().toISOString() : skill.at }
@@ -214,11 +214,11 @@ async function readStaged(from: FetchedFolder, reserved: readonly string[]): Pro
   const front = frontMatter(text)
   // The folder's name where the text names none: the name a coding agent lists the skill by. Pasted, it has no folder of its own.
   const name = front['name'] ?? from.named
-  if (name === undefined) return { ok: false, error: 'The SKILL.md names no skill: start it with its front matter, a name and a description between two lines of ---.' }
-  if (!isSkillName(name)) return { ok: false, error: `The SKILL.md names no skill: its name, ${JSON.stringify(name)}, is not lowercase letters, digits and dashes.` }
+  if (name === undefined) return { ok: false, error: 'The SKILL.md needs a name. Start the file with its name and description, between two lines of ---.' }
+  if (!isSkillName(name)) return { ok: false, error: `The name in the SKILL.md, ${JSON.stringify(name)}, can only have lowercase letters, digits and dashes.` }
   const description = typeof front['description'] === 'string' ? front['description'].trim() : ''
   if (!description) return { ok: false, error: `${name} has no description in its SKILL.md: a coding agent reads it to know when to use the skill.` }
-  if (reserved.includes(name)) return { ok: false, error: `${name} is the name of one of OpenAgent's own skills: an installed skill never takes its place.` }
+  if (reserved.includes(name)) return { ok: false, error: `OpenAgent already has a skill named ${name}. Give yours another name.` }
   const size = await folderSize(from.dir)
   if (size.files > MAX_SKILL_FILES || size.bytes > MAX_SKILL_BYTES) return { ok: false, error: `${name}'s folder holds ${size.files} files, ${Math.ceil(size.bytes / 1024)} KB: a skill holds at most ${MAX_SKILL_FILES} files, ${MAX_SKILL_BYTES / 1024 / 1024} MB.` }
   return { ok: true, name, description }

@@ -226,7 +226,7 @@ export async function addOwner(typed: string, caller?: TeamCaller): Promise<{ ok
   const said = typeof typed === 'string' ? typed.trim().replace(/^https?:\/\//, '').replace(/\/+$/, '') : ''
   const named = said.toLowerCase().startsWith(`${HOST}/`) ? said.slice(HOST.length + 1) : said.replace(/^@/, '')
   const owner = `${HOST}/${named}`
-  if (!isRepoOwner(owner)) return { ok: false, error: `"${said.slice(0, 80)}" is not a GitHub user or organization. One looks like vikejs, or github.com/vikejs.` }
+  if (!isRepoOwner(owner)) return { ok: false, error: `"${said.slice(0, 80)}" is not the name of a GitHub user or organization. Examples: vikejs, github.com/vikejs.` }
   const owners = await ownersOf(caller)
   if (owners.some(one => one.toLowerCase() === owner.toLowerCase())) return { ok: true }
   const written = await saveOwners(caller, [...owners, owner])

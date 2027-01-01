@@ -35,7 +35,7 @@ test('show answers an automation saved with add as its file says it now; anythin
     assert.deepEqual(shown, { name: 'tidy', prompt: 'Tidy up.', every: '1d', file: '.scheduler/automations/tidy.md', onThisMachine: true })
     assert.equal(typeof version === 'string' && version !== '', true, 'it names a version')
     await writeSkill(repo, 'triage', 'schedule:\n  every: 6h\n')
-    await assert.rejects(show(host, { name: 'triage' }), { message: '.claude/skills/triage is a skill of the project, or an automation changed by hand since it was saved: edit or remove its files yourself' })
+    await assert.rejects(show(host, { name: 'triage' }), { message: '.claude/skills/triage is a skill of the project, or an automation changed by hand since it was saved: edit or delete its files yourself' })
     await assert.rejects(show(host, { name: 'never-saved' }), { message: 'the schedule lists nothing named never-saved' })
     // A page can send anything.
     await assert.rejects(show(host, { name: 7 } as unknown as { name: string }), { message: 'an automation is shown by its name' })

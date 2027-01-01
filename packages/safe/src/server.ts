@@ -22,7 +22,7 @@ export type Pressed = { ok: true } | { ok: false; error: string }
 
 /** On a machine shared by a team, only its owners change how it is kept. */
 function refused(caller: TeamCaller | undefined): Pressed | undefined {
-  return caller && !caller.owner ? { ok: false, error: `Only ${anyOwner(caller.owners)} changes this.` } : undefined
+  return caller && !caller.owner ? { ok: false, error: `Only ${anyOwner(caller.owners)} can change this.` } : undefined
 }
 
 /** Switch Safe Mode on or off: whether the critical warnings show as the red bar across every page. */
@@ -69,7 +69,7 @@ export function withLogouts(items: Warning[], caller: TeamCaller | undefined): W
 /** Log the person's `gh` out of `login`: its warning goes at once. */
 export const ghLogout = act(async (host: RpcComputerHost, { login }: { login: string }): Promise<Pressed> => {
   if (typeof login !== 'string') return { ok: false, error: 'No login was given.' }
-  if (!mayLogOut(host.caller, login)) return { ok: false, error: `Only @${login} or ${anyOwner(host.caller?.owners ?? [])} logs it out.` }
+  if (!mayLogOut(host.caller, login)) return { ok: false, error: `Only ${anyOwner([login, ...(host.caller?.owners ?? []).filter(owner => !sameLogin(owner, login))])} can log it out.` }
   try {
     await logOutOfGh(login)
   } catch (err) {

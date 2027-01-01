@@ -12,7 +12,7 @@ import { fakeRun } from '@openagt/sessions/testing'
 import { fakeApp } from '@openagt/ui/testing'
 import projectsModule from './module.js'
 
-// The module's "No project yet", "Not activated", the folder `openagent` was typed in, and its part in a session.
+// The module's "No project yet", "Not set up: add its folder again", the folder `openagent` was typed in, and its part in a session.
 
 test('"Add your first project" is asked about this computer while the list is empty, and not on a project\'s page', async () => {
   const app = fakeApp({ settings: memorySettings() })
@@ -34,7 +34,7 @@ test("a listed project whose folder lacks the ignore file adding it writes is no
     const app = fakeApp({ settings: memorySettings() })
     const attention = projectsModule.ui.attention!
     const project = { id: 'app-1', name: 'app', dir }
-    assert.deepEqual(await attention({ project }, app), [{ kind: 'note', scope: 'project', id: 'not-activated', words: 'Not activated' }])
+    assert.deepEqual(await attention({ project }, app), [{ kind: 'note', scope: 'project', id: 'not-activated', words: 'Not set up: add its folder again' }])
     await mkdir(join(dir, '.openagent'), { recursive: true })
     assert.equal((await attention({ project }, app)).length, 1, 'the directory alone is not the mark')
     await writeFile(gitignorePath(dir), openagentGitignore())

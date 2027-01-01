@@ -31,7 +31,7 @@ describe('CommandsMenu', () => {
 
   test('a command whose skill has not reached the branch agents start from says so, and cannot be picked', () => {
     const { onLoad } = mount({ entries: [command('plan', { waiting: 'main' }), command('ux')] })
-    expect(screen.getByText('waiting to reach main')).toBeTruthy()
+    expect(screen.getByText('not on main yet')).toBeTruthy()
     fireEvent.click(screen.getByText('/plan'))
     expect(onLoad).not.toHaveBeenCalled()
     fireEvent.click(screen.getByText('/ux'))
@@ -45,7 +45,7 @@ describe('CommandsMenu', () => {
 
   test('commands that are not read yet, or could not be, are not said to be none', () => {
     mount({ entries: [mine], known: false })
-    expect(screen.getByText('The commands are not read yet.')).toBeTruthy()
+    expect(screen.getByText('The commands have not loaded yet.')).toBeTruthy()
     expect(screen.queryByText('This project has no commands.')).toBeNull()
   })
 

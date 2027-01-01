@@ -1,6 +1,6 @@
 {
   "name": "@openagt/ui-pane-changes",
-  "description": "The Changes module for the OpenAgent dashboard: the files a run changed, or the ones changed in a project's folder, each with its diff, and a run's commits.",
+  "description": "The Changes pane of the OpenAgent dashboard: what a session changed, or a project's uncommitted changes, as diffs.",
   "license": "MIT",
   "repository": {
     "type": "git",

@@ -103,7 +103,7 @@ export const execLogged: Exec = (command, args, cwd, log) =>
     const late = setTimeout(() => child.kill(), COMMAND_MS).unref()
     closeSync(fd)
     const said = `\`${[command, ...args].join(' ')}\``
-    child.once('error', (err: NodeJS.ErrnoException) => reject(new Error(err.code === 'ENOENT' ? `\`${command}\` is not on this computer. Install it, then update again.` : `${said} could not run: ${err.message}`)))
+    child.once('error', (err: NodeJS.ErrnoException) => reject(new Error(err.code === 'ENOENT' ? `\`${command}\` not found. Install it, then update again.` : `${said} could not run: ${err.message}`)))
     child.once('exit', () => clearTimeout(late))
     child.once('exit', (code, signal) => (code === 0 ? resolve() : reject(new Error(`${said} ${signal ? `was ended by ${signal}` : `exited with code ${code}`}`))))
   })

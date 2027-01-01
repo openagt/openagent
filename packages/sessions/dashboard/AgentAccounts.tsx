@@ -19,7 +19,7 @@ const LIMITS: Record<string, string> = { week: 'weekly limit', month: 'monthly l
 export function standingWords(account: AccountRow, now: number): string | undefined {
   if (account.limitedUntil !== undefined) {
     const until = timeUntil(account.limitedUntil, now)
-    return account.refused !== undefined ? `Refused, tried again in ${until}: ${account.refused}` : `Limited: resets in ${until}`
+    return account.refused !== undefined ? `Refused, next try in ${until}: ${account.refused}` : `Limited: resets in ${until}`
   }
   const window = longest(account)
   if (window === undefined) return undefined

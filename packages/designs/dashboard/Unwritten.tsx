@@ -54,7 +54,7 @@ export function NoDesignYet() {
         <span role="status" className="text-shimmer text-sm">
           Waiting for a design…
         </span>
-        <span className="max-w-xs text-xs text-muted-foreground">No design from this session yet. One shows here board by board, as its agent writes it.</span>
+        <span className="max-w-xs text-xs text-muted-foreground">If this session’s agent makes a design, it appears here board by board.</span>
       </div>
     </div>
   )

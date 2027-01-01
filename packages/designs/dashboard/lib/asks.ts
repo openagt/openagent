@@ -28,7 +28,7 @@ export function designAsks(comments: readonly SeenComment[]): DesignAsk[] {
 export const canRethink = (ask: DesignAsk): boolean => ask.last && ask.answer !== undefined && ask.comment.resolved === undefined
 
 /** An ask's own words: a call for a different try says so in ours. */
-export const askWords = (ask: Pick<Asked, 'text' | 'rethink'>): string => (ask.rethink ? 'A different try' : ask.text)
+export const askWords = (ask: Pick<Asked, 'text' | 'rethink'>): string => (ask.rethink ? 'Try this a different way' : ask.text)
 
 /** Where an ask is, among the asks of a design: its comment, and its word. */
 export const askKey = (ask: Pick<DesignAsk, 'comment' | 'word'>): string => `${ask.comment.id}:${ask.word}`

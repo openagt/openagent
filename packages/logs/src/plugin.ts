@@ -11,7 +11,7 @@ import { readPeopleAhead } from './people-ahead.js'
  */
 export default defineModule<SkillsPlugin & UiPlugin>({
   name: 'logs',
-  plugin: { scope: 'project', label: 'Logs', about: 'Your sessions in the sidebar and on the Logs page, and agents look back at earlier ones.' },
+  plugin: { scope: 'project', label: 'Logs', about: 'Lists your sessions in the sidebar and on the Logs page, and lets agents look up earlier ones.' },
   // Not waited for: the app starts without it.
   ui: { lifecycle: { started: app => void readPeopleAhead(app) } },
   skills: { runSkills: () => [{ name: 'logs', dir: new URL('../', import.meta.url), command: 'logs' }] },

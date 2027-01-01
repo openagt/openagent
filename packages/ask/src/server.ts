@@ -69,7 +69,7 @@ export const answer = act(async (host: RpcHost, input: { agentId: string; questi
     for (const asked of held?.keys() ?? []) if (!open.some(question => question.id === asked)) held?.delete(asked)
     if (held?.size === 0) given.delete(key)
     const question = open.find(each => each.id === id)
-    if (!question) return { ok: false, error: 'that question is no longer open' }
+    if (!question) return { ok: false, error: 'This question is no longer open.' }
     if (held?.has(id)) {
       const before = held.get(id)
       return { ok: false, error: before === undefined ? 'Already answered' : `Already answered: ${before}` }

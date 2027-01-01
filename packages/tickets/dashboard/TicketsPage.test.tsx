@@ -77,7 +77,7 @@ describe('TicketsPage (#1144)', () => {
     expect(title.textContent).toBe('Tickets')
     expect(title.className).toBe('text-2xl font-semibold tracking-tight')
     const line = title.closest('header')!.querySelector('p')!
-    expect(line.textContent).toBe('Every project’s backlog agents plan from, read from tickets/.')
+    expect(line.textContent).toBe('Every project’s tickets, which agents plan and work on.')
     expect(line.className).toBe('mt-2 text-sm text-muted-foreground max-md:sr-only')
     expect(title.closest('.border-b')).toBeNull()
     cleanup()
@@ -87,7 +87,7 @@ describe('TicketsPage (#1144)', () => {
     render()
     await screen.findByText('Do the thing')
     const header = screen.getByRole('heading', { level: 1 }).closest('header')!
-    expect(header.querySelector('p')!.textContent).toBe('The backlog agents plan from, read from tickets/.')
+    expect(header.querySelector('p')!.textContent).toBe('The project’s tickets, which agents plan and work on.')
     expect(within(header).getByText('Never updated')).toBeTruthy()
     const presses = [...(header.firstElementChild as HTMLElement).querySelectorAll('a, button')].map(press => press.getAttribute('aria-label') ?? press.textContent?.trim())
     expect(presses.slice(-3)).toEqual(['Update tickets', 'Other ways to update the tickets', 'New ticket'])
@@ -166,7 +166,7 @@ describe('TicketsPage (#1144)', () => {
   test('with no ticket in any project there is nothing to filter: the page says so in one line, with no filters and no search', async () => {
     onAllTickets.mockResolvedValue([{ projectId: 'p1', projectName: 'Alpha', tickets: [] }])
     render()
-    expect(await screen.findByText('No tickets yet. Update them from the tracker, or write one.')).toBeTruthy()
+    expect(await screen.findByText('No tickets yet. Import your open issues with Update tickets, or write one with New ticket.')).toBeTruthy()
     expect(screen.queryByRole('textbox', { name: /search tickets/i })).toBeNull()
     expect(screen.queryByRole('button', { name: /^Priority/ })).toBeNull()
     // The head's two presses stay.
@@ -177,7 +177,7 @@ describe('TicketsPage (#1144)', () => {
   test('no project with the package says so rather than an empty page', async () => {
     onAllTickets.mockResolvedValue([])
     render()
-    expect(await screen.findByText(/no project has the tickets package/i)).toBeTruthy()
+    expect(await screen.findByText(/no project has the tickets plugin on/i)).toBeTruthy()
   })
 
   test('an import/update started in one project\'s section starts in that project (#948)', async () => {

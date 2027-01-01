@@ -54,7 +54,7 @@ test("an agent whose program is missing is installed by its package's command, s
 })
 
 test('an agent whose program is there and does not start is said with why, not as missing; installing it again is still its press', async () => {
-  const problem = '`codex` is on this computer but does not start: Error: Missing optional dependency @openai/codex-linux-x64.'
+  const problem = '`codex` is installed but does not start: Error: Missing optional dependency @openai/codex-linux-x64.'
   const broken: AgentState = { agent: 'codex', label: 'Codex', list: 'codex', ready: false, problem, fix: { kind: 'install', command: 'npm install -g @openai/codex', problem } }
   const items = await agentAttention({ options: { 'agent-driver': { driver: 'codex' } } }, memorySettings(), async () => [CLAUDE, broken], NO_UPDATES)
   assert.deepEqual(items, [{ kind: 'setup', scope: 'run', id: 'agent:codex', words: problem, detail: '`npm install -g @openai/codex`', fix: { label: 'Install Codex', action: 'install' } }])

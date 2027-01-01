@@ -119,7 +119,7 @@ describe("the session's repos", () => {
     expect(options.map(option => option.textContent?.replace(/\/.*/, ''))).toEqual(['notes', 'vike'])
     const notes = options[0]!
     expect(notes.getAttribute('aria-selected')).toBe('true')
-    expect(notes.querySelector('[aria-label="Take it off"]')).not.toBeNull()
+    expect(notes.querySelector('[aria-label="Remove"]')).not.toBeNull()
     const vike = screen.getByRole('option', { name: /vike/ })
     expect(vike.getAttribute('aria-selected')).toBe('false')
     expect(vike.querySelector('[aria-label="Add"]')).not.toBeNull()
@@ -137,9 +137,9 @@ describe("the session's repos", () => {
     const lead = screen.getByRole('listbox').closest('[role="dialog"]')!.querySelector('div[role="presentation"]')!
     expect(lead.textContent).toContain('shop')
     expect(lead.textContent).toContain('project')
-    expect(lead.querySelector('[aria-label="Kept with the project"]')).not.toBeNull()
+    expect(lead.querySelector('[aria-label="Always included: the project\'s repo"]')).not.toBeNull()
     expect((await screen.findByRole('option', { name: /notes/ })).textContent).toContain('copy')
-    expect(screen.getByText("The project's repo comes with the project. + copies another repo into the session's folder.")).toBeTruthy()
+    expect(screen.getByText("+ copies another repo into the session's folder.")).toBeTruthy()
   })
 
   test('the first match of a search is highlighted, so Enter ticks it', async () => {
@@ -159,12 +159,13 @@ describe("the session's repos", () => {
     onRepos.mockResolvedValue({ repos: [], ...READ, reposLoading: true })
     render(<ReposMenu picked={[]} projects={[]} busy={false} onChange={() => {}} />)
     await openMenu(context())
-    expect(await screen.findByText('Looking for repos on this computer…')).toBeTruthy()
+    expect(await screen.findByText('Looking for repos…')).toBeTruthy()
+    expect(screen.queryByText('No repo by that name.')).toBeNull()
     const before = onRepos.mock.calls.length
     onRepos.mockResolvedValue({ repos: [{ path: '/home/me/oss/vike', name: 'vike' }], ...READ })
     await waitFor(() => expect(onRepos.mock.calls.length).toBeGreaterThan(before), { timeout: 4000 })
     expect(await screen.findByRole('option', { name: /vike/ })).toBeTruthy()
-    expect(screen.queryByText('Looking for repos on this computer…')).toBeNull()
+    expect(screen.queryByText('Looking for repos…')).toBeNull()
   })
 
   test("in a session the repos it has stay ticked: a press on one keeps it, and a repo ticked beside them is named beside them", async () => {
@@ -173,7 +174,7 @@ describe("the session's repos", () => {
     const kept = [{ name: 'vike', from: '/home/me/oss/vike' }]
     render(<ReposMenu picked={kept} kept={kept} projects={[]} busy={false} onChange={onChange} />)
     await openMenu(context())
-    expect(screen.getByText('Repos already copied stay. + copies one more for your next message.')).toBeTruthy()
+    expect(screen.getByText("+ copies another repo into the session's folder, with your next message.")).toBeTruthy()
     const rows = await screen.findAllByRole('option', { name: /vike/ })
     fireEvent.click(rows.find(row => row.getAttribute('aria-selected') === 'true')!)
     expect(onChange).toHaveBeenLastCalledWith(kept)

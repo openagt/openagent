@@ -56,7 +56,7 @@ async function attention(args: AttentionArgs, app: AppContext, git: GitRunner): 
       kind: 'setup',
       scope: 'project',
       id: 'folder-behind',
-      words: `This project’s folder is ${counted(behind.behind)} behind ${behind.branch}.`,
+      words: `This project’s folder is ${counted(behind.behind)} behind origin/${behind.branch}.`,
       detail: behind.reason,
       fix: { label: 'Pull', action: 'update-folder' },
     })

@@ -1,6 +1,6 @@
 {
   "name": "@openagt/agent-driver-acp",
-  "description": "Any coding agent that speaks the Agent Client Protocol (ACP) behind the agent-driver contract, on this machine: each agent says what is its own.",
+  "description": "Runs sessions for OpenAgent on any coding agent that speaks the Agent Client Protocol (ACP), such as OpenCode.",
   "license": "MIT",
   "repository": {
     "type": "git",

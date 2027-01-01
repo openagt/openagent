@@ -51,13 +51,13 @@ describe('HandoffSummary', () => {
     expect(screen.getByText('1 line added')).toBeTruthy()
   })
 
-  test('the words with no change to count: no changes, merged (not "no changes": its commits are all on the base), commits that cancel out, a branch gone', () => {
+  test('the words with no change to count: no changes (never "merged", which git says of a branch with no commit too), commits that cancel out, a branch gone', () => {
     const said = (handoff: Handoff) => {
       cleanup()
       return render(<HandoffSummary handoff={handoff} />).container.textContent
     }
     expect(said({ ...worked, ...nothing })).toBe('no changes')
-    expect(said({ ...worked, ...nothing, pushed: true, merged: true })).toBe('merged')
+    expect(said({ ...worked, ...nothing, pushed: true, merged: true })).toBe('no changes')
     expect(said({ ...worked, files: [], insertions: 0, deletions: 0, empty: true })).toBe('1 commit·no change left')
     expect(said({ ...worked, exists: false })).toBe('branch gone')
     expect(said({ ...worked, exists: false, unchanged: true })).toBe('no changes')

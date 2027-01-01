@@ -1,6 +1,6 @@
 {
   "name": "@openagt/team",
-  "description": "Team mode, a computer shared by a team: who a call or a session is for, what is theirs, and who is on the team.",
+  "description": "OpenAgent's Team mode, for a computer shared by a team: who is on the team, and what belongs to whom.",
   "license": "MIT",
   "repository": {
     "type": "git",

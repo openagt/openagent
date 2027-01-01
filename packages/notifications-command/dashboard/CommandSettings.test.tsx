@@ -24,12 +24,11 @@ afterEach(cleanup)
 describe('Settings › Notification command', () => {
   test('with none saved, nothing runs: a command typed and saved is the one this computer runs', async () => {
     render()
-    expect(await screen.findByText('None yet: nothing runs.')).toBeTruthy()
+    expect(await screen.findByText('Leave empty to run nothing.')).toBeTruthy()
     fireEvent.change(screen.getByLabelText('Command'), { target: { value: ' npx @openagt/discord@0.1 send "$MESSAGE" ' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(sent('saveCommand')).toEqual([{ command: ' npx @openagt/discord@0.1 send "$MESSAGE" ' }]))
     expect((await screen.findByRole('status')).textContent).toBe('Saved')
-    expect(screen.getByText('Run when a run on this computer needs you.')).toBeTruthy()
     expect((screen.getByLabelText('Command') as HTMLInputElement).value).toBe('npx @openagt/discord@0.1 send "$MESSAGE"')
   })
 
@@ -45,7 +44,7 @@ describe('Settings › Notification command', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect((await screen.findByRole('status')).textContent).toBe('Saved')
     expect(sent('saveCommand')).toEqual([{ command: '' }])
-    expect(screen.getByText('None yet: nothing runs.')).toBeTruthy()
+    expect(screen.getByText('Leave empty to run nothing.')).toBeTruthy()
   })
 
   test('a command refused is said, and what was saved stays', async () => {
@@ -60,6 +59,6 @@ describe('Settings › Notification command', () => {
   test('a command that cannot be read says why', async () => {
     answers['command'] = () => ({ ok: false, error: 'the settings could not be read' })
     render()
-    expect((await screen.findByRole('alert')).textContent).toBe('The command could not be read: the settings could not be read')
+    expect((await screen.findByRole('alert')).textContent).toBe('Could not read the command: the settings could not be read')
   })
 })

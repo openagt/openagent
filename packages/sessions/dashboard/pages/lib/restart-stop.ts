@@ -70,8 +70,8 @@ export function restartTitle(stop: RestartStop): string {
 
 /** The card's grey line: the session is paused and goes on by itself, then how long it stood paused and that it went on. */
 export function restartSaid(stop: RestartStop): string {
-  if (!stop.wentOn) return 'The session is paused and goes on by itself.'
-  return `The session paused${stop.pausedMs !== undefined ? ` for ${formatElapsed(stop.pausedMs)}` : ''} and went on by itself.`
+  if (!stop.wentOn) return 'The session is paused and will continue by itself.'
+  return `The session was paused${stop.pausedMs !== undefined ? ` for ${formatElapsed(stop.pausedMs)}` : ''}, then continued by itself.`
 }
 
 /** The longest a command the restart ended is said in the hover of the card's grey line, and how many are named before the rest are counted. */
@@ -89,5 +89,5 @@ export function restartEnded(stop: RestartStop): string | undefined {
     return line.length > ENDED_CHARS ? `${line.slice(0, ENDED_CHARS - 1).trimEnd()}…` : line
   })
   const more = stop.cutOff.length - named.length
-  return `It ended ${named.join('; ')}${more > 0 ? ` and ${more} more` : ''}.`
+  return `The restart stopped: ${named.join('; ')}${more > 0 ? ` and ${more} more` : ''}.`
 }

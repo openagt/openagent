@@ -17,15 +17,12 @@ import { DEFAULT_AGENT } from '../src/browser.js'
 
 export function AutomationForm({
   project,
-  schedulerRuns,
   run,
   onDirty,
   onClose,
   onSaved,
 }: {
   project: UiProject
-  /** Whether the project's scheduler is on and running: else a row switched on does not start yet. */
-  schedulerRuns: boolean
   /** Run one command of the scheduler in the project, in turn with the page's other saves. */
   run: (args: string[]) => Promise<ModuleCommandResult>
   /** Whether something is typed and not saved: closing the form then would lose it. */
@@ -75,13 +72,13 @@ export function AutomationForm({
         <p>
           Saved <span className="font-mono">{saved.onThisMachine ? saved.command : `/${saved.command}`}</span> as <span className="font-mono">{saved.file}</span>.
         </p>
-        <p className="mt-2">{savedWords(saved, schedulerRuns)}</p>
+        <p className="mt-2">{savedWords(saved)}</p>
         {saved.timeNotKept !== undefined && (
           <p role="alert" className="mt-2 text-danger">
-            Its time of day was not kept: {saved.timeNotKept}. Its row's Edit sets it.
+            Its time of day was not saved: {saved.timeNotKept}. Set it with Edit.
           </p>
         )}
-        <p className="mt-2 text-muted-foreground">Its row is in the list now, switched off.</p>
+        <p className="mt-2 text-muted-foreground">It is in the list now, switched off.</p>
         <div className="mt-3 flex justify-end">
           <Button autoFocus onClick={onClose}>
             Done
@@ -131,12 +128,11 @@ export function AutomationForm({
         </Section>
         <Section title="When it runs">
           <PaceFields
-            name="How long the new automation waits after a start"
+            name="How often the new automation runs"
             draft={draft.pace}
             work={draft.when.trim() !== '' ? { waitsFor: draft.waitsFor.trim() || undefined } : undefined}
             noWait={draft.when.trim() !== ''}
             start={{ count: 1, unit: 'd' }}
-            counted="Counted from its last start."
             disabled={saving}
             autoFocus={false}
             onChange={next => set({ pace: next as OwnPace })}
@@ -151,7 +147,7 @@ export function AutomationForm({
             </RadioGroupOption>
             <RadioGroupOption value="machine">
               Only on this computer
-              <span className="text-xs text-muted-foreground">nothing to commit, for you alone</span>
+              <span className="text-xs text-muted-foreground">nothing to commit</span>
             </RadioGroupOption>
           </RadioGroup>
         </Section>
@@ -162,7 +158,7 @@ export function AutomationForm({
           {failed}
         </p>
       )}
-      <FormFoot where={whereHint(draft, schedulerRuns)}>
+      <FormFoot where={whereHint(draft)}>
         <Button
           variant="secondary"
           disabled={saving}

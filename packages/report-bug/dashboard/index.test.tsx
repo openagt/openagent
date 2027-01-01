@@ -121,7 +121,7 @@ test('the draft outlasts a close: the title, the text and what was captured', as
 test('Page takes the page at once, without the panel in it, and opens it in the editor; a report holds any number of pictures, each removable', async () => {
   mount()
   fireEvent.click(press())
-  expect(panel().textContent).toContain('A picture or a video goes with the report')
+  expect(panel().textContent).toContain('Optional: attach a picture or a video')
   await pick('Page')
   // The picture opens in the editor first, and is attached from there.
   expect((await editor()).textContent).toContain('Page1024 × 768')
@@ -209,7 +209,7 @@ test('a picture that cannot be taken is said in the panel, and the draft stays',
   fireEvent.click(press())
   fireEvent.change(within(panel()).getByRole('textbox', { name: 'Title' }), { target: { value: 'Kept' } })
   await pick('Page')
-  expect((await within(panel()).findByRole('alert')).textContent).toBe('The picture could not be taken: the page is too large')
+  expect((await within(panel()).findByRole('alert')).textContent).toBe('Could not take the picture: the page is too large')
   expect(within(panel()).getByRole<HTMLInputElement>('textbox', { name: 'Title' }).value).toBe('Kept')
 })
 
@@ -219,10 +219,10 @@ const write = (title: string, text = '') => {
 }
 const postButton = () => within(panel()).getByRole<HTMLButtonElement>('button', { name: 'Post' })
 
-test('the panel says which account the report goes out as, that the repository is public, and what is added to the text; Post waits for a title', async () => {
+test('the panel says which account the report goes out as, that it is public, and what is added to the text; Post waits for a title', async () => {
   mount()
   fireEvent.click(press())
-  await waitFor(() => expect(panel().textContent).toContain('Posts as @suleimansh · the repository is public'))
+  await waitFor(() => expect(panel().textContent).toContain('Posts publicly as @suleimansh'))
   expect(panel().textContent).toMatch(/Added to the text: Page \/shop\/designs · OpenAgent 0\.1\.14 · .+ · \d+×\d+/)
   expect(postButton().disabled).toBe(true)
   write('The Designs tab is empty')
@@ -235,7 +235,7 @@ test('posted as an account that is not theirs, the panel says the text will name
   account = { login: 'suleimansh-agent', reporter: { name: 'Suleiman Shahbari' }, version: '0.1.14' }
   mount()
   fireEvent.click(press())
-  await waitFor(() => expect(panel().textContent).toContain('Posts as @suleimansh-agent, naming you · the repository is public'))
+  await waitFor(() => expect(panel().textContent).toContain('Posts publicly as @suleimansh-agent, naming you as the reporter'))
 })
 
 test('with no GitHub account in OpenAgent, Post is off and the panel says where one is added', async () => {
@@ -301,6 +301,17 @@ test('a report that was posted is not there when the panel opens again: a new on
   expect(within(panel()).getByRole<HTMLInputElement>('textbox', { name: 'Title' }).value).toBe('')
 })
 
+test('a Post nobody knows the end of is not called failed: the issue may be there', async () => {
+  outcome = { state: 'unknown' }
+  mount()
+  fireEvent.click(press())
+  write('The Designs tab is empty', 'It says no design.')
+  await waitFor(() => expect(postButton().disabled).toBe(false))
+  fireEvent.click(postButton())
+  expect((await within(panel()).findByRole('alert')).textContent).toBe('The report may have been posted: check the issues of openagt/openagent before you post it again.')
+  outcome = POSTED
+})
+
 test('a Post that made no issue says why, and the draft stays to be posted again', async () => {
   outcome = { state: 'failed', error: 'HTTP 403: Resource not accessible by personal access token' }
   mount()
@@ -308,7 +319,7 @@ test('a Post that made no issue says why, and the draft stays to be posted again
   write('The Designs tab is empty', 'It says no design.')
   await waitFor(() => expect(postButton().disabled).toBe(false))
   fireEvent.click(postButton())
-  expect((await within(panel()).findByRole('alert')).textContent).toBe('It was not posted. HTTP 403: Resource not accessible by personal access token')
+  expect((await within(panel()).findByRole('alert')).textContent).toBe('Posting failed. HTTP 403: Resource not accessible by personal access token')
   expect(within(panel()).getByRole<HTMLInputElement>('textbox', { name: 'Title' }).value).toBe('The Designs tab is empty')
   outcome = POSTED
   fireEvent.click(postButton())
@@ -349,7 +360,7 @@ test('a Post refused because gh is too old says so, with how to update it', asyn
   write('The Designs tab is empty')
   await waitFor(() => expect(postButton().disabled).toBe(false))
   fireEvent.click(postButton())
-  expect((await within(panel()).findByRole('alert')).textContent).toBe('It was not posted. The GitHub CLI (gh) on this computer is too old to attach a picture or a video: update gh, then post again. How to update gh')
+  expect((await within(panel()).findByRole('alert')).textContent).toBe('Posting failed. The GitHub CLI (gh) on this computer is too old to attach a picture or a video: update gh, then post again. How to update gh')
   expect(within(panel()).getByRole('link', { name: 'How to update gh' }).getAttribute('href')).toBe('https://github.com/cli/cli#installation')
 })
 
@@ -362,9 +373,9 @@ test('Screen and Record are off outside a secure address, each saying why; Page 
   const items = await Promise.all(['Page', 'Area', 'Screen', 'Record'].map(menuItem))
   expect(items.map(item => [item.textContent, item.hasAttribute('data-disabled')])).toEqual([
     ['PageThis page as you see it', false],
-    ['AreaDrag out a part of the page', false],
-    ['ScreenNeeds https or localhost', true],
-    ['RecordNeeds https or localhost', true],
+    ['AreaThe part of the page you select', false],
+    ['ScreenNeeds https or localhost, and a desktop browser', true],
+    ['RecordNeeds https or localhost, and a desktop browser', true],
   ])
 })
 
@@ -394,7 +405,7 @@ test('a share prompt the person closed says nothing; one that fails says why', a
   expect(within(panel()).queryByRole('alert')).toBeNull()
   vi.mocked(captureScreen).mockRejectedValueOnce(new Error('the screen is locked'))
   await pick('Screen')
-  await waitFor(() => expect(within(panel()).getByRole('alert').textContent).toBe('The screen could not be taken: the screen is locked'))
+  await waitFor(() => expect(within(panel()).getByRole('alert').textContent).toBe('Could not capture the screen: the screen is locked'))
 })
 
 test('a picture with a frame the page could not draw offers the screen instead, on a secure address', async () => {
@@ -407,8 +418,8 @@ test('a picture with a frame the page could not draw offers the screen instead, 
   mount()
   fireEvent.click(press())
   await pick('Page')
-  expect((await editor()).textContent).toContain('A frame of this page cannot be drawn from the page, and is blank here.')
-  fireEvent.click(screen.getByRole('button', { name: 'Take the screen instead' }))
+  expect((await editor()).textContent).toContain('Part of this page could not be captured, and is blank here.')
+  fireEvent.click(screen.getByRole('button', { name: 'Capture the screen instead' }))
   await waitFor(async () => expect((await editor()).textContent).toContain('Screen1920 × 1080'))
   expect((await editor()).textContent).not.toContain('is blank here')
   board.remove()
@@ -473,12 +484,12 @@ test('an account that cannot write to the repository: Capture is off and the pan
   account = { login: 'outsider', cannotAttach: 'no-write-access', version: '0.1.14' }
   mount()
   fireEvent.click(press())
-  await waitFor(() => expect(panel().textContent).toContain('@outsider cannot write to openagt/openagent, and GitHub takes a picture or a video only from an account that can.'))
+  await waitFor(() => expect(panel().textContent).toContain('@outsider cannot attach pictures or videos: GitHub requires write access to openagt/openagent.'))
   expect(within(panel()).getByRole<HTMLButtonElement>('button', { name: 'Capture' }).disabled).toBe(true)
-  outcome = { state: 'failed', error: '@outsider cannot write to openagt/openagent, and GitHub takes a picture or a video only from an account that can: remove them to post the text alone.', cannot: 'no-write-access' }
+  outcome = { state: 'failed', error: '@outsider cannot attach pictures or videos: GitHub requires write access to openagt/openagent. Remove them to post the text alone.', cannot: 'no-write-access' }
   write('The Designs tab is empty')
   fireEvent.click(postButton())
-  expect((await within(panel()).findByRole('alert')).textContent).toBe('It was not posted. @outsider cannot write to openagt/openagent, and GitHub takes a picture or a video only from an account that can: remove them to post the text alone.')
+  expect((await within(panel()).findByRole('alert')).textContent).toBe('Posting failed. @outsider cannot attach pictures or videos: GitHub requires write access to openagt/openagent. Remove them to post the text alone.')
   expect(within(panel()).queryByRole('link', { name: 'How to update gh' })).toBeNull()
   outcome = POSTED
   fireEvent.click(postButton())

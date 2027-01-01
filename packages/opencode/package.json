@@ -1,6 +1,6 @@
 {
   "name": "@openagt/opencode",
-  "description": "OpenCode as a coding agent sessions can be on: its models come from whichever providers you log it in to. A plugin, off until switched on.",
+  "description": "Runs OpenCode sessions for OpenAgent, with the models of every provider you log in to. A plugin that starts off.",
   "license": "MIT",
   "repository": {
     "type": "git",

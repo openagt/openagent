@@ -274,7 +274,7 @@ function ChangeSearch({ paths, changes, onPick }: { paths: string[]; changes: Re
               </button>
             </li>
           ))}
-          {matches.length === 0 && <li className="px-2 py-1 text-xs text-muted-foreground">No changed file is called so.</li>}
+          {matches.length === 0 && <li className="px-2 py-1 text-xs text-muted-foreground">No changed files match.</li>}
         </ul>
       </PopoverContent>
     </Popover>
@@ -580,15 +580,15 @@ export function ChangesPanel({ projectId, agentId, activity, reveal, repo: opene
   )
   if (agentId) {
     if (runState === 'unknown' || commitsState === 'unknown' || !run || run.source === 'pending') return waiting
-    if (run.source === 'gone') return line('This session’s changes are gone from this computer: its checkout was reclaimed and it left no branch or merged pull request here.')
+    if (run.source === 'gone') return line('Could not find this session’s changes: neither its folder nor its branch is on this computer.')
   } else if (projectState === 'unknown') return waiting
   // A session that works in the project's own folder: what is uncommitted there, whoever changed it.
   const inFolder = agentId !== undefined && run?.source === 'folder'
-  if (Object.keys(all).length === 0 && commits.length === 0) return line(agentId && !inFolder ? 'This session changed no files.' : 'Nothing is changed in the project’s folder.')
+  if (Object.keys(all).length === 0 && commits.length === 0) return line(agentId && !inFolder ? 'This session changed no files.' : 'No uncommitted changes in the project’s folder.')
 
-  const caption = commit ? `${commit.short} ${commit.subject}` : agentId ? (inFolder ? 'All that is not committed in the project’s folder, your own changes too.' : undefined) : 'Changed in the project’s folder, not committed.'
+  const caption = commit ? `${commit.short} ${commit.subject}` : agentId ? (inFolder ? 'Uncommitted changes in the project’s folder, yours included' : undefined) : 'Uncommitted changes in the project’s folder'
   // What stands where the diffs would be, when the list is empty.
-  const nothing = commit ? (commitState !== 'unknown' ? 'This commit changed no files.' : undefined) : 'No change is left: the commits cancel out.'
+  const nothing = commit ? (commitState !== 'unknown' ? 'This commit changed no files.' : undefined) : 'No changes left: this session’s commits undo each other.'
   return (
     <>
       {header(true)}

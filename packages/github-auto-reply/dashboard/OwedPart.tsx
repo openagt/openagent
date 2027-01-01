@@ -24,7 +24,7 @@ export function OwedPart({ projectId, agentId, working }: UiRunProps) {
   if (lines.length === 0) return null
   const open = lines.filter(line => line.done === undefined).length
   return (
-    <ActivityPart name="Owed on GitHub">
+    <ActivityPart name="GitHub comments">
       {lines.map(line => (
         <EnvironmentRow
           key={line.url}

@@ -118,10 +118,10 @@ test('a schedule the reader cannot read gives no command and says why, the row n
   assert.deepEqual(why('schedule:\n  every: 0h\n'), refused('every is a number from 1 to 9999 and a unit, m, h, d, w or mo (15m, 6h, 7d, 2w, 1mo)'))
   assert.deepEqual(why('schedule:\n  every: 15\n'), refused('every is a number from 1 to 9999 and a unit, m, h, d, w or mo (15m, 6h, 7d, 2w, 1mo)'))
   assert.deepEqual(why('schedule:\n  every: 1h\n  always: true\n'), refused('unknown key always'))
-  assert.deepEqual(why('schedule:\n  waits-for: when there is work\n'), refused('neither every nor when says when'))
-  assert.deepEqual(why('schedule:\n  every: 1d\n  waits-for: when there is work\n'), refused('waits-for says what when waits for, and there is no when'))
+  assert.deepEqual(why('schedule:\n  waits-for: when there is work\n'), refused('it needs every or when, or both'))
+  assert.deepEqual(why('schedule:\n  every: 1d\n  waits-for: when there is work\n'), refused('waits-for needs when'))
   for (const often of ['5s', '60s', '15m', '15']) assert.deepEqual(why(`schedule:\n  when: npx replies\n  check-every: ${often}\n`), refused('check-every is a number of seconds from 10 to 59 and s (15s)'), often)
-  assert.deepEqual(why('schedule:\n  every: 1h\n  check-every: 15s\n'), refused('check-every says how often when runs, and there is no when'))
+  assert.deepEqual(why('schedule:\n  every: 1h\n  check-every: 15s\n'), refused('check-every needs when'))
   assert.deepEqual(why('schedule:\n  when: ""\n'), refused('when is a shell command line'))
   assert.deepEqual(why('schedule:\n  when: [npx, queue]\n'), refused('when is a shell command line'))
   assert.deepEqual(why('schedule:\n  every: 1h\n  waits-for: |\n    one line\n    and another\n'), refused('waits-for is one line of text'))
@@ -137,8 +137,8 @@ test('a schedule the reader cannot read gives no command and says why, the row n
   assert.deepEqual(why('schedule:\n  every: 1h\n  model: ""\n'), refused('model is one word, the id its coding agent knows the model by'))
   assert.deepEqual(why('schedule:\n  every: 1h\n  model: 5\n'), refused('model is one word, the id its coding agent knows the model by'))
   assert.deepEqual(why('schedule: daily\n'), refused('a row is a list of keys'))
-  assert.deepEqual(why('schedule: []\n'), refused('the schedule lists no row'))
-  assert.deepEqual(why('schedule:\n'), refused('the schedule lists no row'))
+  assert.deepEqual(why('schedule: []\n'), refused('the schedule is empty'))
+  assert.deepEqual(why('schedule:\n'), refused('the schedule is empty'))
   // One bad row stands the whole skill down, and the reason says which.
   assert.deepEqual(why('schedule:\n  - word: quick\n    every: 6h\n  - word: slow\n    evry: 7d\n'), refused('row 2: unknown key evry'))
   assert.deepEqual(why('schedule:\n  - word: quick\n    every: 6h\n  - word: quick\n    every: 7d\n'), refused('two rows are named a quick'))
@@ -314,18 +314,18 @@ test("the automations a person keeps on this machine are read after the skills, 
       { name: 'watch-competitor', every: { count: 1, unit: 'h', ms: 3_600_000, text: '1h' }, cap: 1, dir: '.scheduler/automations', dirs: ['.scheduler/automations'], description: 'What it does.', text: '/look for threads.\n\n---\n- Tell me.', editable: true },
     ])
     assert.deepEqual(schedule.unreadable, [
-      { skill: 'Loud Name', reason: 'its file is named with something other than lower-case letters, digits and dashes', own: true },
+      { skill: 'Loud Name', reason: 'its file name may only have lower-case letters, digits and dashes', own: true },
       { skill: 'a-folder', reason: 'its file cannot be read', own: true },
       { skill: 'dangling', reason: 'its file cannot be read', own: true },
       { skill: 'endless', reason: 'its text is 32001 characters, and 32000 is the most', own: true },
-      { skill: 'plan', reason: 'a skill of the project has this name too: rename or remove .scheduler/automations/plan.md, then switch on what you want', own: true },
-      { skill: 'triage', reason: 'a skill of the project has this name too, so neither is listed: rename or remove .scheduler/automations/triage.md, then switch on what you want', own: true },
-      { skill: 'two-rows', reason: 'it has one row, with no word', own: true },
+      { skill: 'plan', reason: 'a skill of the project has this name too: rename or delete .scheduler/automations/plan.md, then switch on what you want', own: true },
+      { skill: 'triage', reason: 'a skill of the project has this name too, so neither is listed: rename or delete .scheduler/automations/triage.md, then switch on what you want', own: true },
+      { skill: 'two-rows', reason: 'its schedule must be one row, with no word', own: true },
       { skill: 'typo', reason: 'unknown key evry', own: true },
       { skill: 'unscheduled', reason: 'it has no schedule', own: true },
-      { skill: 'worded', reason: 'it has one row, with no word', own: true },
+      { skill: 'worded', reason: 'its schedule must be one row, with no word', own: true },
       { skill: 'wordless', reason: 'it has no text after its front matter', own: true },
-      { skill: 'work-queue', reason: 'a skill of the project has this name too, so neither is listed: rename or remove .scheduler/automations/work-queue.md, then switch on what you want', own: true },
+      { skill: 'work-queue', reason: 'a skill of the project has this name too, so neither is listed: rename or delete .scheduler/automations/work-queue.md, then switch on what you want', own: true },
     ])
     // The names two things have: this machine's picks under them are taken back.
     assert.deepEqual(schedule.clashes, ['plan', 'triage', 'work-queue'])
@@ -376,6 +376,6 @@ test('a row checked between ticks may name a command whose every print has it ch
   const [row] = read('reply', skill('reply', 'schedule:\n  each: true\n  when: npx replies\n  check-every: 15s\n  signal: npx replies signal\n')).commands
   assert.equal(row?.signal, 'npx replies signal')
   const refused = (frontMatter: string): string | undefined => read('a', skill('a', frontMatter)).unreadable[0]?.reason
-  assert.equal(refused('schedule:\n  when: npx queue\n  signal: npx queue signal\n'), 'signal has the check run at once, and needs check-every, how often it runs without one')
+  assert.equal(refused('schedule:\n  when: npx queue\n  signal: npx queue signal\n'), 'signal needs check-every')
   assert.equal(refused('schedule:\n  when: npx queue\n  check-every: 15s\n  signal: true\n'), 'signal is a shell command line')
 })

@@ -9,8 +9,9 @@ schedule:
   when: github-auto-reply replies --since "$SWITCHED_ON"
   check-every: 15s
   signal: github-auto-reply signal
-  waits-for: when a maintainer wrote /agent or @ and an agent's GitHub account on an issue, a pull request or a discussion, or someone with write access opened an issue that no agent and no other maintainer answered yet, or commented on an issue a session of this machine works on (it is assigned to the issue, commented on it, or opened a pull request that closes it), or on any thread an agent opened or wrote on, or commented on, reviewed or pushed to a pull request an agent of this machine opened, or that pull request has a red check or a conflict, or is merged
-  finishes: Follows the session it answers.
+  description: Answer new issues and maintainers' comments on GitHub, and keep agents' pull requests free of failing checks and conflicts.
+  waits-for: when a maintainer opens an issue or writes to an agent, or an agent's pull request fails a check, conflicts or merges
+  finishes: Depends on the session it answers.
 ---
 
 What follows the command says why you are here: a maintainer called you with /agent, or with @ and your GitHub account, on an issue, a pull request or a discussion, or, while you worked for such a call, its caller wrote again there; or on a pull request of yours (one your branch is the branch of) a maintainer commented, reviewed or commented on a line, /agent or not, or pushed commits to it, or it has a red check or conflicts with its base branch, or its base branch passes its checks now after its own failed, or it was merged; or someone with write access opened a new issue, one of OpenAgent's accounts too, which is their call to you; or on an issue you work on (you were started for it, are assigned to it, commented on it, or opened a pull request that closes it), open or closed, or on a pull request or a discussion you wrote on, a maintainer commented, maybe answering your question, or edited its text: go on with your work there; or on an issue or a discussion you opened, a maintainer commented or edited its text: answer as whoever opened it; or on one your account opened or wrote on in a session that is not found, a pull request too: you take it over. Nobody will answer you here: never ask, decide yourself.

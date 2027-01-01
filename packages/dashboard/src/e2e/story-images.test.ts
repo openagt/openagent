@@ -76,7 +76,7 @@ test('a screenshot goes with the start and with a message to the ended run, and 
     // What names no image the dashboard keeps is refused, and nothing is resumed.
     const calls = (await world.hostCalls()).length
     assert.deepEqual(await world.sessions(project.id, 'message', { agentId, text: 'Look', images: ['/etc/passwd'] }), { ok: false, error: 'Images are named by the names the dashboard kept them under.' })
-    assert.deepEqual(await world.sessions(project.id, 'message', { agentId, text: 'Look', images: [`${'f'.repeat(64)}.png`] }), { ok: false, error: 'An image is no longer on this computer. Take it out and add it again.' })
+    assert.deepEqual(await world.sessions(project.id, 'message', { agentId, text: 'Look', images: [`${'f'.repeat(64)}.png`] }), { ok: false, error: 'An image is no longer on this computer. Remove it and add it again.' })
     await assert.rejects(world.startAgent(project, 'Look', { images: [`${'f'.repeat(64)}.png`] }), /An image is no longer on this computer/)
     assert.equal((await world.hostCalls()).length, calls)
     // Bytes that are no image are not kept.
@@ -85,7 +85,7 @@ test('a screenshot goes with the start and with a message to the ended run, and 
     // A screenshot is kept up to the size the agent takes (#2439 let none past 16 KB through), and one past it is refused in the store's words.
     const sized = (bytes: number) => Buffer.concat([Buffer.from(PNG, 'base64'), Buffer.alloc(bytes - Buffer.from(PNG, 'base64').length)]).toString('base64')
     assert.ok((await keep('image/png', sized(IMAGE_MAX_BYTES))).ok, 'an image as large as the agent takes is kept')
-    assert.deepEqual(await keep('image/png', sized(IMAGE_MAX_BYTES + 1)), { ok: false, error: 'The image is larger than the agent takes' })
+    assert.deepEqual(await keep('image/png', sized(IMAGE_MAX_BYTES + 1)), { ok: false, error: 'The image is over 3.75 MB, the most an agent can read' })
   } finally {
     await world.close()
   }

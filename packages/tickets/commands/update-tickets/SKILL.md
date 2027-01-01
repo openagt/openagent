@@ -3,8 +3,9 @@ name: update-tickets
 description: Bring the project's tickets up to date with its issue tracker, and queue the work of the plain quick wins among the new issues, unattended.
 disable-model-invocation: true
 schedule:
+  description: Bring the tickets up to date with the issues, and queue the quick wins among the new ones.
   every: 5m
-  waits-for: when an issue changed since the last import, other than only comments of OpenAgent's agents, open or with an open ticket, and no agent at work is assigned to it, or nothing was imported yet
+  waits-for: when an issue is new or changed
   when: |-
     tickets close-merged >/dev/null || exit
     meta=$(tickets meta) || exit; since=$(printf '%s\n' "$meta" | jq -r .lastImportedAt)
@@ -12,7 +13,7 @@ schedule:
     open=$(tickets list) || exit; assigned=$(tickets assigned) || exit
     printf '%s\n' "$issues" | jq -r --arg since "$since" --argjson open "$open" --argjson assigned "$assigned" 'def t: sub("\\.[0-9]+"; "") | fromdateiso8601; def lately: . != null and t >= ($since | t); def agents: [(.comments.nodes // [])[] | select((.createdAt | lately) or (.lastEditedAt | lately))] | length > 0 and all(.[]; .body | contains("<!-- openagent -->")); (.data.repository.issues.nodes // [])[] | select((.createdAt | lately) or (.lastEditedAt | lately) or (.timelineItems.nodes // [] | length > 0) or (agents | not)) | select((.url | ascii_downcase) as $url | $assigned | all((.issue | ascii_downcase) != $url)) | select(.state == "OPEN" or ((.url | ascii_downcase) as $url | $open | any((.issue.url // "" | ascii_downcase) == $url))) | "An issue changed: #\(.number), \"\(.title)\" (\(.url))."'
     printf '%s\n' "$meta" | jq -r 'select(.lastImportedAt == null) | "Nothing was imported yet: this is the first import."'
-  finishes: Only updates tickets. It never opens a pull request.
+  finishes: Only updates tickets and the queue. It never opens a pull request.
 ---
 
 Bring the tickets up to date with the project's issue tracker. Nobody will answer you: never ask, decide yourself.

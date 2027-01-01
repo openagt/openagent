@@ -3,6 +3,7 @@ name: work-queue
 description: Work one queued task off the project's agent queue, unattended.
 disable-model-invocation: true
 schedule:
+  description: Work on the next task in the queue.
   takes: first
   waits-for: when the queue holds a task nobody has claimed
   when: |-

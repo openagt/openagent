@@ -5,16 +5,10 @@ import { askPermission, useNotificationPermission, type Permission } from './per
 
 /** What the This browser row says under its name. */
 function browserSaid(permission: Permission): string {
-  if (permission === 'granted') return 'Allowed: notifications show while the dashboard is open.'
-  if (permission === 'default') return 'Not allowed yet: the browser asks once you press Allow.'
-  if (permission === 'denied') return 'Blocked in your browser settings'
+  if (permission === 'granted') return 'Allowed'
+  if (permission === 'default') return 'Not allowed yet. Press Allow, then confirm in your browser.'
+  if (permission === 'denied') return 'Blocked: allow notifications for this site in your browser settings.'
   return 'Not supported by this browser'
-}
-
-/** What a kind is about, and while this browser shows none, why. */
-function kindSaid(about: string, permission: Permission): string {
-  if (permission === 'granted') return about
-  return permission === 'default' ? `${about} Sent once this browser allows them.` : `${about} This browser shows none.`
 }
 
 const KINDS: { kind: Kind; label: string; about: string }[] = [
@@ -52,10 +46,10 @@ export function NotificationSettings() {
           <ToggleRow
             key={kind}
             label={label}
-            description={kindSaid(about, permission)}
+            description={about}
             checked={kinds[kind]}
             dimmed={permission !== 'granted'}
-            onChange={on => saving.run(() => switchKind(host, kind, on), 'Could not save that.')}
+            onChange={on => saving.run(() => switchKind(host, kind, on), 'Could not save the change.')}
           />
         ))
       )}

@@ -17,7 +17,7 @@ export async function repositoryHere({ dir, name }: Pick<ProjectRef, 'dir' | 'na
   const top = (await git(['rev-parse', '--show-toplevel'], dir).catch(() => '')).trim()
   if (top) return
   const listed = (await settings.get(PROJECTS)).some(project => project.path === dir)
-  throw new Error(listed ? `${name} is not cloned on this computer yet: start the run once its clone has landed in ${dir}.` : `${dir} holds no repository.`)
+  throw new Error(listed ? `${name} is not cloned on this computer yet: start the session once it is in ${dir}.` : `${dir} holds no repository.`)
 }
 
 /** The projects on this computer's list (`projects.list`), by the names the dashboard shows, which no two share, and their folders: the ones whose folder is here. */

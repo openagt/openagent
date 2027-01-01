@@ -142,5 +142,5 @@ export function shown(): Promise<void> {
 
 /** A canvas as a PNG file. */
 export function pngOf(canvas: HTMLCanvasElement): Promise<Blob> {
-  return new Promise((resolve, reject) => canvas.toBlob(blob => (blob ? resolve(blob) : reject(new Error('The picture could not be made into a PNG.'))), 'image/png'))
+  return new Promise((resolve, reject) => canvas.toBlob(blob => (blob ? resolve(blob) : reject(new Error('the browser could not make a PNG of it'))), 'image/png'))
 }

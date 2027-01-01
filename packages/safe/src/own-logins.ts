@@ -141,7 +141,7 @@ export function ownLoginWords({ place, login }: OwnLogin): { words: string; deta
     case 'git':
       return { words: `Agents can use ${whose}: git keeps its login on this computer.`, detail: `Run \`printf 'protocol=https\\nhost=${HOST}\\n\\n' | git credential reject\` in a terminal.` }
     case 'ssh':
-      return { words: `Agents can use ${whose}: GitHub takes an SSH key of this computer.`, detail: `Remove the key from this computer, or from https://${HOST}/settings/keys.` }
+      return { words: `Agents can use ${whose}: GitHub accepts an SSH key on this computer.`, detail: `Remove the key from this computer, or from https://${HOST}/settings/keys.` }
   }
 }
 

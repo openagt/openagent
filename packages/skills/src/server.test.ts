@@ -127,8 +127,8 @@ test("installing takes no name of OpenAgent's own skills, a module's on or off o
       const answer = await installSkill(host, input)
       return answer.ok ? `installed ${answer.skill.name}` : answer.error
     }
-    assert.match(await said({ text: '---\nname: ask\ndescription: Mine.\n---\n', on: true }), /ask is the name of one of OpenAgent's own skills/)
-    assert.match(await said({ text: '---\nname: branches\ndescription: Mine.\n---\n', on: true }), /branches is the name of one of OpenAgent's own skills/)
+    assert.match(await said({ text: '---\nname: ask\ndescription: Mine.\n---\n', on: true }), /OpenAgent already has a skill named ask/)
+    assert.match(await said({ text: '---\nname: branches\ndescription: Mine.\n---\n', on: true }), /OpenAgent already has a skill named branches/)
     assert.equal(await said({ text: '---\nname: style\ndescription: Mine.\n---\n' }), 'Say whether every agent gets the skill by default.')
     assert.equal(await said({ on: true }), 'Give the address of a skill on GitHub, or paste its SKILL.md.')
     assert.equal(await said({ text: '---\nname: style\ndescription: Mine.\n---\n', on: false }), 'installed style')

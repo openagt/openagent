@@ -1,6 +1,6 @@
 {
   "name": "@openagt/ui-renderer-markdown",
-  "description": "How a text in markdown looks wherever the dashboard shows one, an agent's reply, a ticket, a file read as a page: headings, lists, tables, links, and code coloured by its language, a fenced block another module draws in its place.",
+  "description": "Shows Markdown in the OpenAgent dashboard, such as agents' replies, tickets and files, with highlighted code.",
   "license": "MIT",
   "repository": {
     "type": "git",

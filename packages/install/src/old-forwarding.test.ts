@@ -93,9 +93,9 @@ test('the browsers’ certificate stores: Chrome’s and each Firefox profile’
     assert.deepEqual(await certificateStores(home), [chrome, firefox, snap])
   }))
 
-test('the uninstall names the packages an earlier install put on the computer, and how to take them off', () =>
+test('the uninstall names the packages an earlier install put on the computer, and how to remove them', () =>
   inFolder(async app => {
     assert.equal(await packagesLeft(app), undefined)
     await writeFile(join(app, 'packages.json'), JSON.stringify({ manager: 'apt-get', packages: ['libnss3-tools', 'nftables'] }))
-    assert.equal(await packagesLeft(app), 'libnss3-tools, nftables stay installed, as other programs may use them: `sudo apt-get remove libnss3-tools nftables` takes them off.')
+    assert.equal(await packagesLeft(app), 'libnss3-tools, nftables stay installed, as other programs may use them: `sudo apt-get remove libnss3-tools nftables` removes them.')
   }))

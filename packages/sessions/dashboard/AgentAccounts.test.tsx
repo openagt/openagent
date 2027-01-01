@@ -78,7 +78,7 @@ describe('Agent accounts', () => {
     expect(standingWords(limited, NOW)).toBe('Limited: resets in 2 h')
     // Its ring is empty, whatever its week has left: a shorter limit keeps it out.
     expect(accountUse(limited)).toEqual({ left: 'limited', share: 100 })
-    expect(standingWords(row('seven_day', 6, undefined, { limitedUntil: NOW + 5 * HOUR, refused: 'Your plan has ended' }), NOW)).toBe('Refused, tried again in 5 h: Your plan has ended')
+    expect(standingWords(row('seven_day', 6, undefined, { limitedUntil: NOW + 5 * HOUR, refused: 'Your plan has ended' }), NOW)).toBe('Refused, next try in 5 h: Your plan has ended')
   })
 
   test('the agent menu offers no login the agent does not have, and names the one runs really take; alone it stays', () => {

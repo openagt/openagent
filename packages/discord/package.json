@@ -1,6 +1,6 @@
 {
   "name": "@openagt/discord",
-  "description": "Discord as a skill: post one message to a Discord channel through its webhook, set once per machine.",
+  "description": "Lets coding agents post messages to a Discord channel.",
   "license": "MIT",
   "repository": {
     "type": "git",

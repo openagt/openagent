@@ -44,7 +44,7 @@ test('ready: a part of the setup that is off and that OpenCode cannot leave out 
     await mkdir(join(dir, 'my-skill'))
     const warnings = async (off: Partial<typeof personal>) => (await opencodeAgent(on('2.7.0', { agentsSkills: dir })).ready({ personal: { ...personal, ...off }, addedAccount: false })).warnings
     assert.deepEqual(await warnings({}), [])
-    assert.match((await warnings({ connectors: false })).join(), /`connectors` off does nothing for OpenCode while `skills` is on/)
+    assert.match((await warnings({ connectors: false })).join(), /`connectors` off has no effect for OpenCode while `skills` is on/)
     const skills = await warnings({ skills: false, connectors: false })
     assert.equal(skills.length, 1, 'its MCP servers are left out with its settings')
     assert.ok(skills[0]!.includes(dir))

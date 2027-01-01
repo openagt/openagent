@@ -174,7 +174,7 @@ export interface WorksAs {
 export async function workAsAccount({ id, project, options, caller, inFolder = false, defaultLogin }: WorksAs, { onGithub = isOnGithub, workAs = openagentAccount }: GithubRunDeps = {}): Promise<WorkingAs | undefined> {
   const picked = options?.account
   if (project && !(await onGithub(project.dir))) {
-    if (picked !== undefined) throw new Error(`This session works as @${picked} on GitHub, and it works in no repository on GitHub.`)
+    if (picked !== undefined) throw new Error(`This session is set to work as @${picked} on GitHub, but its project is not on GitHub.`)
     return undefined
   }
   // A session's own folder is made after its account is picked: gh is asked in the person's home folder.
@@ -188,7 +188,7 @@ export async function workAsAccount({ id, project, options, caller, inFolder = f
     const all = accountLogins(accountsRoot(process.env))
     if (picked !== undefined && options?.calledOn !== undefined) {
       const called = all.find(login => sameLogin(login, picked))
-      if (called === undefined) throw new Error(`This session works as @${picked} on GitHub, the account its call named, and this computer no longer has it.`)
+      if (called === undefined) throw new Error(`This session answers a mention of @${picked} on GitHub, but this computer no longer has that account.`)
       return workAs(dir, called, commitsIn)
     }
     const keptOk = kept !== undefined && loginsFor(caller, all).includes(kept) ? kept : undefined
@@ -205,7 +205,7 @@ export async function workAsAccount({ id, project, options, caller, inFolder = f
   } catch (err) {
     // One that works in the project's folder publishes nothing, so it needs no account: it goes on as the person's own git does.
     if ((!project || inFolder) && picked === undefined) return undefined
-    throw new Error(picked !== undefined ? `This session works as @${picked} on GitHub, and it cannot be used here: ${errorMessage(err)}` : errorMessage(err))
+    throw new Error(picked !== undefined ? `This session is set to work as @${picked} on GitHub, but that account cannot be used: ${errorMessage(err)}` : errorMessage(err))
   }
 }
 

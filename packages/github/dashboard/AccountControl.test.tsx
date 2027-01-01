@@ -127,7 +127,7 @@ describe("the launcher's account", () => {
 describe("a session's account", () => {
   test('the account its record keeps, said and not offered; a record that kept none says so', async () => {
     const { told, unmount } = renderControl({ in: 'session', agentId: 'run-1', options: { github: { account: 'octo-agent' } } })
-    expect(heard(await setupLine('GitHub account'))).toBe('GitHub account: @octo-agent. This run works as @octo-agent on GitHub')
+    expect(heard(await setupLine('GitHub account'))).toBe('GitHub account: @octo-agent. This session works as @octo-agent on GitHub')
     expect(told.said).toEqual({ words: '@octo-agent' })
     unmount()
     const none = renderControl({ in: 'session', agentId: 'run-1', options: {} })

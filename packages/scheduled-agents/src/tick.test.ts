@@ -421,7 +421,7 @@ test('every command starts switched off: it is not started, and says so, until a
 test('no skill schedules a command: no decisions, and the note says so', async () => {
   const { deps: d } = deps({ commands: [] })
   const record = await tick(d)
-  assert.equal(record.note, 'no skill of this project schedules a command')
+  assert.equal(record.note, 'no automations in this project')
   assert.deepEqual(record.schedule, [])
 })
 
@@ -748,7 +748,7 @@ test("an account picked for a command: the limit is asked of that account alone,
   const limited = deps({ accounts: async () => [{ name: 'Rom', limitedUntil: NOW.getTime() + 60 * 60_000 }, dani], stateOver: { accounts: { 'work-queue': { agent: 'claude-code', account: 'Rom' } } } })
   assert.equal((await tick(limited.deps)).decisions[0]!.outcome, 'quota: Rom is at its limit (Rom free again in 1 h)')
   const gone = deps({ accounts, stateOver: { accounts: { 'work-queue': { agent: 'claude-code', account: 'Old' } } } })
-  assert.equal((await tick(gone.deps)).decisions[0]!.outcome, "its account Old is not one of Claude Code's on this computer: pick another in its row's Edit")
+  assert.equal((await tick(gone.deps)).decisions[0]!.outcome, "this computer has no Claude Code account named Old: pick another with Edit")
   assert.deepEqual(gone.seen.spawned, [])
   const other = deps({ accounts, stateOver: { accounts: { 'work-queue': { agent: 'codex', account: 'Dani' } } } })
   await tick(other.deps)
@@ -849,7 +849,7 @@ test('a run asked for by hand is held by what holds a tick apart from the switch
   // Not ready within its time, counted from when it was asked: given up before anything is written, so no record says running for a run that never was.
   let at = 0
   const slow = deps({ ...off, check: async () => ((at += 20_001), { ok: true, stdout: '["one entry"]', stderr: '' }) })
-  assert.deepEqual(await startNow(slow.deps, queue, () => at), { ok: false, outcome: 'took longer than 20 seconds to get ready, so nothing was started: ask again' })
+  assert.deepEqual(await startNow(slow.deps, queue, () => at), { ok: false, outcome: 'getting ready took longer than 20 seconds: try again' })
   assert.deepEqual([slow.seen.markers.length, slow.seen.spawned.length], [0, 0])
   at = 0
   const inTime = deps({ ...off, check: async () => ((at += 20_000), { ok: true, stdout: '["one entry"]', stderr: '' }) })
@@ -860,7 +860,7 @@ test('a run asked for by hand is held by what holds a tick apart from the switch
   assert.deepEqual([unstartable.seen.markers.length, unstartable.seen.withdrawn.length], [0, 1])
   const sweptAway = deps(off)
   const closed = await startNow({ ...sweptAway.deps, inFlight: async () => [] }, queue)
-  assert.deepEqual(closed, { ok: false, outcome: 'not started: its record was closed before the run began' })
+  assert.deepEqual(closed, { ok: false, outcome: 'not started: its record was closed before the session began' })
   assert.deepEqual([sweptAway.seen.spawned.length, sweptAway.seen.withdrawn.length], [0, 1])
   // By hand the row's agent and model are the tick's: this machine's picks, else what its skill says.
   const onCodex = deps({ stateOver: { switches: {}, runsOn: { review: 'codex' }, models: { review: { agent: 'codex', model: 'gpt-5.5' } } }, atStart: async file => ({ ref: 'origin/main', reached: true, there: file === '.agents/skills/review/SKILL.md' }) })
@@ -973,11 +973,11 @@ test('a row with each leaves alone a run of another machine, one still running o
   assert.deepEqual(
     record.decisions.map(x => x.outcome),
     [
-      'run elsewhere not resumed: it ran on other-box, which alone holds its conversation',
-      'run going not resumed: it is still running',
-      'run locked not resumed: it is still running',
-      'run unknown not resumed: no record of it',
-      'run by-hand not resumed: agent-runner did not start it',
+      'run elsewhere not resumed: the session is on another computer, other-box',
+      'run going not resumed: the session is still running',
+      'run locked not resumed: the session is still running',
+      'run unknown not resumed: the session was not found',
+      'run by-hand not resumed: OpenAgent did not start the session',
       'run on-codex not resumed: not a command of Codex: its skill is only under .claude/skills, not .agents/skills',
       'resumed fine',
     ],
@@ -1033,7 +1033,7 @@ test('a row with each, asked by hand: whatever its switch and the limit; the ans
   const asked = deps({ ...over, ...printing(['gone', 'x'], ['r1', 'y']), ...records(ended('r1')) })
   assert.deepEqual(await startNow(asked.deps, replyRow()), { ok: true, run: { id: 'r1', at: NOW.toISOString() }, resumed: true })
   const none = deps({ ...over, ...printing(['gone', 'x'], ['going', 'y']), ...records({ ...ended('going'), status: 'running' }) })
-  assert.deepEqual(await startNow(none.deps, replyRow()), { ok: false, outcome: 'run gone not resumed: no record of it; run going not resumed: it is still running' })
+  assert.deepEqual(await startNow(none.deps, replyRow()), { ok: false, outcome: 'run gone not resumed: the session was not found; run going not resumed: the session is still running' })
 })
 
 test('a row with each runs its real check through the shell: the run id it prints is the run resumed', async () => {
@@ -1202,7 +1202,7 @@ test('a row with each resumes first, then starts: its cap counts the runs it res
 test('a row with each starts one run for a thing: a marker for it that landed first keeps it, and the later one is withdrawn', async () => {
   const theirs: RunCard = { id: '2026-09-16T14-00-59-000Z', startedAt: NOW.toISOString(), status: 'running', intent: '/reply', caller: { runner: { host: 'other-box', for: 'https://x/issues/5' } } }
   const lost = deps({ commands: [replyRow({ cap: 3 })], inFlightCards: [theirs], ...asking(['https://x/issues/5', 'a'], ['https://x/issues/6', 'b']) })
-  assert.deepEqual((await tick(lost.deps)).decisions.map(x => x.outcome), ['no run for https://x/issues/5: another start got there first: run 2026-09-16T14-00-59-000Z is for https://x/issues/5', 'started 2026-09-16T14-01-00-001Z'])
+  assert.deepEqual((await tick(lost.deps)).decisions.map(x => x.outcome), ['no run for https://x/issues/5: session 2026-09-16T14-00-59-000Z is already working on https://x/issues/5', 'started 2026-09-16T14-01-00-001Z'])
   assert.deepEqual(lost.seen.withdrawn, ['2026-09-16T14-01-00-000Z'])
   assert.deepEqual(lost.seen.spawned.map(r => r.for), ['https://x/issues/6'])
 })
@@ -1214,7 +1214,7 @@ test('a row with each starts one run for a thing as each account: a marker of an
   assert.match((await tick(other.deps)).decisions[0]!.outcome, /^started /)
   assert.deepEqual(runnerMark(other.seen.markers[0]!)?.gitAccount, 'brillout-agent', 'its marker names its account, for the next start to compare')
   const same = deps({ commands: [replyRow({ cap: 3 })], inFlightCards: [theirs], check: check('Dani-Agent') })
-  assert.match((await tick(same.deps)).decisions[0]!.outcome, /another start got there first/)
+  assert.match((await tick(same.deps)).decisions[0]!.outcome, /is already working on/)
 })
 
 test('a check is told when its command was switched on on this machine, as $SWITCHED_ON, and a day ago for one asked by hand that is off', async () => {

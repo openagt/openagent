@@ -63,7 +63,7 @@ test('a refused switch says why', async () => {
 test('with none installed, it says where to add one', async () => {
   const { host } = render({ installed: [] })
   const links = await screen.findAllByRole('link', { name: 'Settings › Skills' })
-  expect((await screen.findByText(/No skill is installed yet/)).textContent).toBe('No skill is installed yet. Add one in Settings › Skills.')
+  expect((await screen.findByText(/^No skills yet/)).textContent).toBe('No skills yet. Add one in Settings › Skills.')
   expect(links[0]!.getAttribute('href')).toBe('/settings/skills')
   fireEvent.click(links[0]!)
   expect(host.openSettings).toHaveBeenCalledWith('skills')

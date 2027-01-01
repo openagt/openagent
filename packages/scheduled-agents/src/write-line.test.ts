@@ -51,7 +51,7 @@ test('the line is taken free of a fence or a prompt sign; two lines or nothing i
 
 test('NONE: comes back as why no line can do it', () => {
   assert.deepEqual(writtenOf('NONE: nothing on the command line says when you are hungry.'), { none: 'nothing on the command line says when you are hungry.' })
-  assert.deepEqual(writtenOf('one\ntwo'), { failed: 'the agent did not answer with one shell line' })
+  assert.deepEqual(writtenOf('one\ntwo'), { failed: 'the agent did not answer with one shell command' })
 })
 
 test('the agent is asked in one session with no tools, in an empty folder that is gone afterwards', async () => {

@@ -28,13 +28,13 @@ export function useComments(host: ModuleHost, projectId: string, folder: string)
     if (!result.ok) return result
     let sent: Sent = { ok: true, comment: result.comment }
     if (result.sent !== undefined) sent = { ...sent, session: result.sent }
-    else if (result.unsent !== undefined) sent = { ...sent, warning: `Kept, but not sent to the agent: ${result.unsent}` }
+    else if (result.unsent !== undefined) sent = { ...sent, warning: `Saved, but not sent to the agent: ${result.unsent}` }
     else if (result.start !== undefined) {
       const started = await host.startRun(projectId, result.start.prompt, { land: false, title: result.start.title })
       if (started.ok) {
         const noted = await client.started(projectId, { folder, id: result.comment.id, session: started.agentId })
         sent = { ok: true, comment: noted.ok ? noted.comment : result.comment, session: started.agentId }
-      } else sent = { ...sent, warning: `Kept, but no session could be started for it: ${started.error}` }
+      } else sent = { ...sent, warning: `Saved, but could not start a session for it: ${started.error}` }
     }
     await reload()
     return sent

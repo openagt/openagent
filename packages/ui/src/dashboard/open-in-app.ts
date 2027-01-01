@@ -135,6 +135,6 @@ export async function openInApp(
     if ((err as NodeJS.ErrnoException | undefined)?.code === 'ENOENT') {
       return { ok: false, error: `"${command}" was not found on PATH` }
     }
-    return { ok: false, error: err instanceof Error ? err.message : 'failed to open' }
+    return { ok: false, error: err instanceof Error ? err.message : 'Could not open it.' }
   }
 }

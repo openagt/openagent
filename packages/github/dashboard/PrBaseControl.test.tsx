@@ -50,7 +50,7 @@ describe("the launcher's pull request base", () => {
     expect((await openSetupLine('Pull request into')).textContent).toBe('Pull request into: feature-x')
     expect(told.options).toEqual({ github: { prBase: 'feature-x' } })
     expect(told.said).toEqual({ words: 'PR into feature-x' })
-    expect(screen.getByText('The branch its pull request goes into')).toBeTruthy()
+    expect(screen.getByText("The branch the agent's pull request goes into")).toBeTruthy()
     fireEvent.click(screen.getByRole('menuitem', { name: 'main' }))
     await waitFor(() => expect(told.options).toEqual({}))
     expect((await setupLine('Pull request into')).textContent).toBe('Pull request into: main')
@@ -70,7 +70,7 @@ describe('elsewhere', () => {
   test("a session's line says the branch its record keeps, and opens no list; one into the default branch says nothing", async () => {
     const told = draw({ in: 'session', agentId: 'r1', options: { github: { prBase: 'feature-x' } } })
     const line = await setupLine('Pull request into')
-    expect(line.textContent).toBe("Pull request into: feature-x. This run's pull request goes into feature-x")
+    expect(line.textContent).toBe("Pull request into: feature-x. This session's pull request goes into feature-x")
     expect(line.getAttribute('aria-haspopup')).toBeNull()
     expect(told.said).toEqual({ words: 'PR into feature-x' })
     cleanup()

@@ -75,7 +75,7 @@ function Colour({ label, value, drawn, onSet }: { label: string; value: string; 
   const hex = hexOf(value)
   return (
     <span className="flex min-w-0 flex-1 items-center gap-1.5">
-      <input type="color" aria-label={`${label}, by its well`} value={hex ?? '#000000'} onChange={event => onSet(event.target.value)} className="size-7 shrink-0 cursor-pointer rounded-md border border-input bg-transparent p-0.5" />
+      <input type="color" aria-label={`${label} picker`} value={hex ?? '#000000'} onChange={event => onSet(event.target.value)} className="size-7 shrink-0 cursor-pointer rounded-md border border-input bg-transparent p-0.5" />
       <Typed label={label} value={hex ?? value} drawn={drawn} onSet={onSet} />
     </span>
   )
@@ -161,7 +161,7 @@ export function HandPanel({
     <aside
       data-canvas-tools
       data-side={side}
-      aria-label={`${what}: its look`}
+      aria-label={`Properties of ${what}`}
       onPointerDown={event => event.stopPropagation()}
       style={{ width: HAND_PANEL_WIDTH }}
       className={cn('absolute top-3 z-20 flex max-h-[calc(100%-6rem)] max-w-[calc(100%-1.5rem)] cursor-default flex-col rounded-lg bg-card text-sm shadow-md ring-1 ring-hairline', side === 'left' ? 'left-3' : 'right-3', className)}
@@ -258,7 +258,7 @@ export function HandPanel({
               <Colour label="Fill" value={looks['background-color'] ?? ''} drawn={hand} onSet={set('background-color')} />
             </Row>
             <Row label="Opacity">
-              <input type="range" aria-label="Opacity, by its slider" min={0} max={100} value={Number.isFinite(opacity) ? opacity : 100} onChange={event => set('opacity')(String(Number(event.target.value) / 100))} className="min-w-0 flex-1 accent-primary" />
+              <input type="range" aria-label="Opacity slider" min={0} max={100} value={Number.isFinite(opacity) ? opacity : 100} onChange={event => set('opacity')(String(Number(event.target.value) / 100))} className="min-w-0 flex-1 accent-primary" />
               <Typed label="Opacity" value={looks['opacity'] ?? ''} drawn={hand} onSet={set('opacity')} className="w-14 flex-none" />
             </Row>
             <Row label="Radius">{typed('Radius', 'border-radius')}</Row>
@@ -270,7 +270,7 @@ export function HandPanel({
       ) : (
         <div className="flex min-h-0 flex-col gap-2 p-3">
           <p className="text-xs text-muted-foreground">
-            This element’s own CSS: the <code className="font-mono">style</code> of its <code className="font-mono">{`<${hand.tag}>`}</code>.
+            The <code className="font-mono">style</code> attribute of this <code className="font-mono">{`<${hand.tag}>`}</code>.
           </p>
           <Textarea
             aria-label="The element's CSS"

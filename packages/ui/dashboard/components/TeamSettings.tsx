@@ -17,7 +17,7 @@ import { teamCall, useTeam, type TeamMember, type TeamPerson } from '../lib/team
 // makes a teammate an owner too, or a member again (#2929); the first owner stays one. A member sees
 // the list, without its presses.
 
-const SWITCH_WORDS = 'The people you add here can sign in and run agents on this computer. Nobody gets in without signing in.'
+const SWITCH_WORDS = 'Each person you add signs in with GitHub and can run agents on this computer. Nobody gets in without signing in.'
 
 export function TeamSettings() {
   const { team, reload } = useTeam()
@@ -25,7 +25,7 @@ export function TeamSettings() {
   const [turningOff, setTurningOff] = useState(false)
   if (!team.on)
     return (
-      <SettingsSection description="Share this computer with your team: each person signs in with GitHub, as themselves.">
+      <SettingsSection>
         <SettingsRow
           label="Share this computer with your teammates"
           description={SWITCH_WORDS}
@@ -40,7 +40,7 @@ export function TeamSettings() {
               onDone={() => location.reload()}
               onCancel={() => setTurningOn(false)}
               title="Sign in with GitHub first"
-              words="You become this computer’s owner: the one who adds people and turns this off."
+              words="You become the owner: you choose who joins, and only you can turn this off."
             />
           </div>
         )}
@@ -50,10 +50,10 @@ export function TeamSettings() {
   const isFirst = team.first === true
   const first = team.owners[0]!
   return (
-    <SettingsSection description="Share this computer with your team: each person signs in with GitHub, as themselves.">
+    <SettingsSection>
       <SettingsRow
         label="Share this computer with your teammates"
-        description={isFirst ? SWITCH_WORDS : `Only @${first.login} turns this off.`}
+        description={isFirst ? SWITCH_WORDS : `Only @${first.login} can turn this off.`}
         labelFor="team-mode"
         dimmed={!isFirst}
         control={<Switch id="team-mode" checked disabled={!isFirst} onCheckedChange={on => !on && setTurningOff(true)} />}
@@ -62,7 +62,7 @@ export function TeamSettings() {
         open={turningOff}
         onOpenChange={setTurningOff}
         title="Turn Team mode off?"
-        body="Nobody stays signed in, and anyone who can open this computer’s address gets in with no sign-in. The people you added are kept for when you turn it on again."
+        body="Anyone who can open OpenAgent’s address then gets in without signing in. The people you added are kept for when you turn it on again."
         confirmLabel="Turn off"
         onConfirm={async () => {
           const answer = await teamCall<{ ok: true }>('/off')
@@ -72,7 +72,7 @@ export function TeamSettings() {
       />
       <Members first={first} members={team.members ?? []} isOwner={isOwner} onChanged={reload} />
       {isOwner && <AddTeammate onAdded={reload} />}
-      {isFirst && <p className="text-xs text-faint-foreground">Locked out? On this computer, delete ~/.openagent-team.json: Team mode is then off.</p>}
+      {isFirst && <p className="text-xs text-faint-foreground">If you get locked out, delete ~/.openagent-team.json on this computer. This turns Team mode off and removes everyone.</p>}
     </SettingsSection>
   )
 }

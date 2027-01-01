@@ -33,8 +33,8 @@ describe('Save prompt (#649, #2394)', () => {
     const name = screen.getByRole('textbox', { name: 'Name' })
     const prompt = screen.getByRole('textbox', { name: 'Prompt' })
     const needs = (field: HTMLElement) => document.getElementById(field.getAttribute('aria-describedby') ?? '')?.textContent
-    expect(needs(name)).toBe('Name it to save it: Commands lists it by its name.')
-    expect(needs(prompt)).toBe('Write the prompt it loads into the box.')
+    expect(needs(name)).toBe('Give it a name, to find it in the Commands menu.')
+    expect(needs(prompt)).toBe('Write the prompt to save.')
     fireEvent.change(name, { target: { value: 'My prompt' } })
     fireEvent.change(prompt, { target: { value: 'sweep it' } })
     expect(name.hasAttribute('aria-describedby')).toBe(false)

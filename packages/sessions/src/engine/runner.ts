@@ -237,7 +237,7 @@ async function taken(repo: string, id: string, child: ChildProcess, from: number
   // A process that took the run and ended it already took it all the same.
   if (!gone || (await has())) return
   const said = (await readFile(runStderrPath(repo, id)).catch(() => Buffer.alloc(0))).subarray(from).toString('utf8').trim()
-  throw new Error(`the run's process ended before it took the run${said !== '' ? `: ${said.split('\n').slice(-5).join(' ')}` : ''}`)
+  throw new Error(`the session's process ended before the session started${said !== '' ? `: ${said.split('\n').slice(-5).join(' ')}` : ''}`)
 }
 
 /** Spawn a detached process of this tool for the run `id`, with `env` on top of this one's; resolves with it once it is spawned. A command line `run` would refuse is refused first. */

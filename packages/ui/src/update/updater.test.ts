@@ -458,7 +458,7 @@ test('a branch origin lacks, or a name no branch has, is refused and main still 
     const base = git(home, 'rev-parse', 'HEAD')
     const updater = checkoutUpdater({ home, running: home, restart: () => {}, commands: BUILDS, now: () => new Date('2026-12-18T09:00:00Z') })
     await assert.rejects(updater.follow('nope'), /Origin has no branch nope\./)
-    for (const name of ['-q', 'a..b', 'refs/heads/*', ' ']) await assert.rejects(updater.follow(name), /is not a branch’s name/)
+    for (const name of ['-q', 'a..b', 'refs/heads/*', ' ']) await assert.rejects(updater.follow(name), /is not a valid branch name/)
     assert.equal((await updater.read()).branch, 'main')
     branchOff(root, 'pr', base)
     await updater.follow('pr')
@@ -495,7 +495,7 @@ test('a branch that holds the checkout’s commit is taken by an automatic updat
 test('an update that needs a program this computer does not have names it', async () => {
   const root = await mkdtemp(join(tmpdir(), 'update-program-'))
   try {
-    await assert.rejects(execLogged('npm-not-here', ['install'], root, join(root, 'log')), { message: '`npm-not-here` is not on this computer. Install it, then update again.' })
+    await assert.rejects(execLogged('npm-not-here', ['install'], root, join(root, 'log')), { message: '`npm-not-here` not found. Install it, then update again.' })
   } finally {
     await rm(root, { recursive: true, force: true })
   }

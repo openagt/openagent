@@ -370,7 +370,7 @@ function useAsyncValue<T>(
       next()
       // A read with no poll that never reached OpenAgent (it restarted, the connection dropped) is
       // asked again until it does: else what waits on it waited for good, as an ended run's page on
-      // its log, "Loading agent…" until a reload. One OpenAgent answered with a refusal is not.
+      // its log, "Loading session…" until a reload. One OpenAgent answered with a refusal is not.
       if (failed && unreached && every.current === null) {
         unreachedWait = Math.min(unreachedWait * 2 || UNREACHED_FIRST_MS, UNREACHED_MOST_MS)
         const wait = unreachedWait

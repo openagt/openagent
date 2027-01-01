@@ -12,7 +12,7 @@ test('a computer with no `sudo` is said to have none, with what to do', async ()
   const before = process.env['PATH']
   process.env['PATH'] = '/not/here'
   try {
-    await assert.rejects(asAdmin({ says: 'Asks for the password', script: 'exit 1' }, { out: () => {}, err: () => {} }), { message: 'it needs `sudo` to act as the administrator, and this computer has none. Install sudo, then run this again.' })
+    await assert.rejects(asAdmin({ says: 'Asks for the password', script: 'exit 1' }, { out: () => {}, err: () => {} }), { message: '`sudo` not found. Install it, then run this again.' })
   } finally {
     process.env['PATH'] = before
   }

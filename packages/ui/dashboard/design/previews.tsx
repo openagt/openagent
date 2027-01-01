@@ -337,7 +337,7 @@ function FormControls() {
         Every field, select and mark has the one edge, <code>--input</code>, at 3:1 or more on each surface it sits on (the page, a card, the sidebar, a hovered row): OpenAgent light 3.08–3.65:1, dark 3.18–3.94:1; Neutral light 3.52–3.84:1, dark 3.32–4.34:1. Under the pointer it goes a step further; ticked or on, it is the primary colour.
       </p>
       <Labelled label="Radio group: one pick among a few that stay in view">
-        <RadioGroup aria-label="Wait after a start" defaultValue="skill">
+        <RadioGroup aria-label="Run every" defaultValue="skill">
           <RadioGroupOption value="skill">
             As the skill says <span className="text-xs text-muted-foreground">(6 hours)</span>
           </RadioGroupOption>
@@ -389,7 +389,7 @@ function FormControls() {
             A name <span className="text-xs text-muted-foreground">optional</span>
           </Label>
           <Input id="ds-name" placeholder="answer-comments" />
-          <Label htmlFor="ds-prompt">What the agent is told</Label>
+          <Label htmlFor="ds-prompt">Prompt</Label>
           <Textarea id="ds-prompt" rows={3} placeholder="Answer each new comment below." />
           <Input disabled placeholder="Disabled" />
         </div>
@@ -645,8 +645,8 @@ function SettingsRows() {
   return (
     <div className="max-w-2xl space-y-8 rounded-lg bg-card p-6 ring-1 ring-hairline">
       <SettingsSection>
-        <SettingsRow label="Name each run" description="A small model is asked for the two to five words a run's row shows." saved control={<Switch aria-label="Name each run" defaultChecked />} />
-        <SettingsRow label="Show what the coding agent thought" description="Inside a run of steps, a row for each thought between them." control={<Switch aria-label="Show what the coding agent thought" />} />
+        <SettingsRow label="Name each session" description="A small model gives each session a short name." saved control={<Switch aria-label="Name each session" defaultChecked />} />
+        <SettingsRow label="Show what the coding agent thought" description="Listed between its steps, when you open them" control={<Switch aria-label="Show what the coding agent thought" />} />
       </SettingsSection>
       <Section title="Folders searched on this computer">
         <SettingsItems aria-label="Folders searched">

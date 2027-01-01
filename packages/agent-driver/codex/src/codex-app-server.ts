@@ -203,7 +203,7 @@ function droppedNotice(run: unknown): string | undefined {
   if (field(run, 'eventName') !== 'userPromptSubmit' || (status !== 'blocked' && status !== 'stopped')) return undefined
   const entries = field(run, 'entries')
   const why = (Array.isArray(entries) ? entries : []).filter(entry => ['stop', 'feedback'].includes(String(field(entry, 'kind')))).map(entry => String(field(entry, 'text')))
-  return `A hook of Codex's settings stopped this message, so Codex did not read it${why.length > 0 ? `: ${oneLine(why.join(' '))}` : ''}`
+  return `A hook in your Codex settings blocked this message, so Codex did not read it${why.length > 0 ? `: ${oneLine(why.join(' '))}` : ''}`
 }
 
 /** A field of a JSON object, when `value` is one. */
@@ -580,7 +580,7 @@ export class CodexAppServerParser implements AgentCliParser {
     if (params['willRetry'] !== true || this.saidRetry || (!busy && tries !== undefined && Number(tries) < RETRIES_SAID_AT)) return []
     this.saidRetry = true
     const why = field(params['error'], 'additionalDetails')
-    return [{ type: 'notice', message: `${busy ? "Codex's service is busy: Codex waits, then tries again by itself" : 'Codex lost its connection and tries again by itself'}: ${oneLine(typeof why === 'string' && why.trim() !== '' ? why : message)}` }]
+    return [{ type: 'notice', message: `${busy ? "Codex's service is busy, so Codex is waiting to retry" : 'Codex lost its connection and is retrying'}: ${oneLine(typeof why === 'string' && why.trim() !== '' ? why : message)}` }]
   }
 
   /** What a sub agent's own thread says: its turns, which are its own, and its steps, which are said as its. */
@@ -901,7 +901,7 @@ function addUsage(a: DriverUsage | undefined, b: DriverUsage): DriverUsage {
  * person reads; any other message is already that sentence.
  */
 function codexErrorMessage(message: string): string {
-  if (/already has an active writer/.test(message)) return 'This conversation is open in another Codex (a terminal, the Codex app, an editor), and Codex lets one at a time write to it. Close it there, then send your message again.'
+  if (/already has an active writer/.test(message)) return 'This conversation is open in another Codex, such as a terminal or an editor. Close it there, then send your message again.'
   try {
     const body = JSON.parse(message) as { error?: { message?: unknown } } | null
     const inner = body?.error?.message

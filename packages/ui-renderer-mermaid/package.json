@@ -1,6 +1,6 @@
 {
   "name": "@openagt/ui-renderer-mermaid",
-  "description": "Mermaid diagrams where a text in markdown has a mermaid block: the diagram in the block's place, in the dashboard's light or dark. A heavy library, loaded only where there is a diagram to draw, and a plugin that starts off.",
+  "description": "Shows Mermaid code blocks as diagrams in the OpenAgent dashboard. Off until you turn it on.",
   "license": "MIT",
   "repository": {
     "type": "git",

@@ -37,6 +37,6 @@ test('a limit that throws holds the run back, named, and is told', async () => {
   const throws: AutomationLimit = async () => {
     throw new Error('the usage could not be read')
   }
-  assert.deepEqual(await roomOf([throws, async () => ({ account: 'Work' })], errors), { reason: 'limit-1 could not tell: the usage could not be read' })
+  assert.deepEqual(await roomOf([throws, async () => ({ account: 'Work' })], errors), { reason: 'limit-1 failed: the usage could not be read' })
   assert.deepEqual(errors.map(({ module, call }) => [module, call]), [['limit-1', 'scheduled-agents.automationLimit']])
 })

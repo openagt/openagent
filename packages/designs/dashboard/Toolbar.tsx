@@ -65,7 +65,7 @@ export function Toolbar({
       <TooltipTrigger render={<Button size="icon-sm" aria-label="Ask the agent" aria-pressed={asking} onClick={onAsk} />}>
         <Sparkles aria-hidden className="size-4" />
       </TooltipTrigger>
-      <TooltipContent>Ask the agent: describe a change, about what is selected or the whole design</TooltipContent>
+      <TooltipContent>Ask the agent to change what is selected, or the whole design</TooltipContent>
     </Tooltip>
   ) : (
     <Button size="sm" aria-pressed={asking} onClick={onAsk}>
@@ -116,7 +116,7 @@ export function Toolbar({
           ))}
         </DropdownMenuContent>
       </DropdownMenu>
-      <ToolPress label="Sticky note: for people, it wakes nobody" keyName="N" on={tool === 'sticky'} onClick={() => onTool('sticky')}>
+      <ToolPress label="Sticky note: not sent to the agent" keyName="N" on={tool === 'sticky'} onClick={() => onTool('sticky')}>
         <StickyNote aria-hidden className="size-4" />
       </ToolPress>
       <ToolPress label="Comment: click an element, or drag to draw" keyName="C" on={tool === 'comment'} onClick={() => onTool('comment')}>

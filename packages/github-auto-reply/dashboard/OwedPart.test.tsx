@@ -22,7 +22,7 @@ test('each comment the run was handed, open or answered, linked to where it was 
     { url: 'https://github.com/o/r/pull/1#issuecomment-2', said: '@brillout on #1: Apply the review skill.', handed: '2026-12-06T15:19:15.000Z' },
   ])
   renderWithHost(<OwedPart projectId="p1" agentId="r1" working />, host)
-  await waitFor(() => expect(screen.getByRole('region', { name: 'Owed on GitHub' })).toBeTruthy())
+  await waitFor(() => expect(screen.getByRole('region', { name: 'GitHub comments' })).toBeTruthy())
   expect(call).toHaveBeenCalledWith('p1', 'owed', { agentId: 'r1' })
   expect(screen.getByRole('link', { name: '@brillout on #1: Apply the review skill.' }).getAttribute('href')).toBe('https://github.com/o/r/pull/1#issuecomment-2')
   expect(screen.getByText('open')).toBeTruthy()

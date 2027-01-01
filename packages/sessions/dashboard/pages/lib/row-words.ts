@@ -1,4 +1,4 @@
-import { limitGoOn, restartOf } from '../../../src/browser.js'
+import { limitGoOn, limitWindowWords, restartOf } from '../../../src/browser.js'
 import type { RunEvent } from '../../../src/log/run-event.js'
 import type { DriverEvent } from '@openagt/agent-driver/browser'
 import { formatResetMoment } from '@openagt/ui/module'
@@ -70,8 +70,8 @@ function driverWords(event: DriverEvent): RowWords | undefined {
     case 'start': {
       const limit = limitGoOn(event.prompt)
       if (limit === undefined) return undefined
-      if ('switched' in limit) return { said: `${limit.switched.refused ? `${limit.switched.agent} refused the account` : 'A usage limit stopped the agent'}, and OpenAgent went on with another ${limit.switched.agent} account.` }
-      return { said: 'The usage limit has room again, and the agent went on where it stopped.' }
+      if ('switched' in limit) return { said: `${limit.switched.refused ? `${limit.switched.agent} refused the account` : 'A usage limit stopped the agent'}, so the session continued on another ${limit.switched.agent} account.` }
+      return { said: 'The session continued after a usage limit stopped it.' }
     }
     case 'notice':
       return { said: event.message }
@@ -80,10 +80,10 @@ function driverWords(event: DriverEvent): RowWords | undefined {
     case 'rate-limit': {
       // The reading is a row only when the quota is tight (EventList drops the rest), and the
       // time it comes back is said on the reader's own clock, not in the machine's spelling.
-      const window = event.limit.window.replace(/_/g, '-')
-      const resets = `resets ${formatResetMoment(event.limit.resetsAt)}`
-      if (event.limit.status === 'rejected') return { said: `The ${window} quota is used up`, thing: resets }
-      if (event.limit.status === 'allowed_warning') return { said: `The ${window} quota is running low`, thing: resets }
+      const window = limitWindowWords(event.limit.window)
+      const resets = formatResetMoment(event.limit.resetsAt)
+      if (event.limit.status === 'rejected') return { said: `The ${window} usage limit was reached. It resets`, thing: resets }
+      if (event.limit.status === 'allowed_warning') return { said: `The ${window} usage limit is almost reached. It resets`, thing: resets }
       return undefined
     }
     default:

@@ -8,7 +8,7 @@ afterEach(cleanup)
 
 // The Editor row's shape: a first choice whose value is no text, then what was found.
 const EDITORS: SettingsOption[] = [
-  { value: '', label: 'Auto-detect' },
+  { value: '', label: 'Default' },
   { value: 'code', label: 'VS Code' },
   { value: 'zed', label: 'Zed' },
 ]
@@ -39,7 +39,7 @@ describe('a Settings row picked from a list', () => {
     expect(screen.getByText('Which editor opens.')).toBeTruthy()
     // The label of the pick, not its value, and before the list was ever opened.
     expect(showing(editor())).toBe('Zed')
-    expect(await choices(editor())).toEqual(['Auto-detect', 'VS Code', 'Zed'])
+    expect(await choices(editor())).toEqual(['Default', 'VS Code', 'Zed'])
   })
 
   test('picking a choice answers its value, and the row then shows its label', async () => {
@@ -53,19 +53,19 @@ describe('a Settings row picked from a list', () => {
 
   test('a row whose value is no text shows the label of the choice with no value', () => {
     render(<Row start="" options={EDITORS} onChange={() => {}} />)
-    expect(showing(editor())).toBe('Auto-detect')
+    expect(showing(editor())).toBe('Default')
   })
 
   test('the choice with no value can be picked, and answers no text', async () => {
     const onChange = vi.fn()
     render(<Row start="code" options={EDITORS} onChange={onChange} />)
-    await pick(editor(), 'Auto-detect')
+    await pick(editor(), 'Default')
     expect(onChange.mock.calls).toEqual([['']])
-    expect(showing(editor())).toBe('Auto-detect')
+    expect(showing(editor())).toBe('Default')
     // And it is the one marked as picked in the list, no other.
     const list = await openList(editor())
     expect(within(list).getAllByRole('option').map(option => [option.textContent, option.getAttribute('aria-selected')])).toEqual([
-      ['Auto-detect', 'true'],
+      ['Default', 'true'],
       ['VS Code', 'false'],
       ['Zed', 'false'],
     ])
@@ -93,13 +93,13 @@ describe('a Settings row picked from a list', () => {
 
   test('a saved value the list does not hold is still the pick: it has a line of its own, by its text, and it is the one marked', async () => {
     const onChange = vi.fn()
-    render(<SettingsSelectRow label="Editor" description="Which editor opens." value="/usr/local/bin/code" options={[{ value: '', label: 'Auto-detect' }]} onChange={onChange} />)
+    render(<SettingsSelectRow label="Editor" description="Which editor opens." value="/usr/local/bin/code" options={[{ value: '', label: 'Default' }]} onChange={onChange} />)
     const select = screen.getByRole('combobox', { name: 'Editor' })
     expect(showing(select)).toBe('/usr/local/bin/code')
     const list = await openList(select)
     const lines = within(list).getAllByRole('option')
     expect(lines.map(line => [line.textContent, line.getAttribute('aria-selected')])).toEqual([
-      ['Auto-detect', 'false'],
+      ['Default', 'false'],
       ['/usr/local/bin/code', 'true'],
     ])
   })

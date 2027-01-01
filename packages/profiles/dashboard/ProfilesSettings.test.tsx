@@ -172,7 +172,7 @@ describe('Settings › Agent profiles', () => {
     fireEvent.change(nameOf(reviewer), { target: { value: 'Careful' } })
     fireEvent.click(within(reviewer).getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(confirmed()).toEqual(['Name']))
-    saved = { ok: true, output: { ok: false, error: 'That agent profile is gone: make it again.' } }
+    saved = { ok: true, output: { ok: false, error: 'That agent profile was removed. Create it again.' } }
     fireEvent.click(within(reviewer).getByRole('radio', { name: 'Off' }))
     await within(reviewer).findByRole('alert')
     expect(confirmed()).toEqual([])
@@ -221,12 +221,12 @@ describe('Settings › Agent profiles', () => {
   })
 
   test('a pick that could not be saved goes back to what is saved, and why is said under the rows', async () => {
-    saved = { ok: true, output: { ok: false, error: 'That agent profile is gone: make it again.' } }
+    saved = { ok: true, output: { ok: false, error: 'That agent profile was removed. Create it again.' } }
     render()
     const reviewer = await section('Reviewer')
     fireEvent.click(within(reviewer).getByRole('button', { name: 'No account' }))
     expect(within(reviewer).getByRole('button', { name: 'octo' })).toBeTruthy()
-    expect((await within(reviewer).findByRole('alert')).textContent).toBe('That agent profile is gone: make it again.')
+    expect((await within(reviewer).findByRole('alert')).textContent).toBe('That agent profile was removed. Create it again.')
     expect(await within(reviewer).findByRole('button', { name: 'No account' })).toBeTruthy()
   })
 
@@ -284,10 +284,10 @@ describe('Settings › Agent profiles', () => {
     expect([name.disabled, name.readOnly, save.disabled, save.getAttribute('aria-disabled')]).toEqual([false, true, false, 'true'])
     fireEvent.click(save)
     expect(sent('saveProfile')).toHaveLength(1)
-    await act(async () => refuse({ ok: true, output: { ok: false, error: 'There is an agent profile Default already: pick another name.' } }))
+    await act(async () => refuse({ ok: true, output: { ok: false, error: 'There is already an agent profile named Default. Pick another name.' } }))
     await waitFor(() => expect(name.getAttribute('aria-invalid')).toBe('true'))
     expect(document.activeElement).toBe(name)
-    expect(document.getElementById(name.getAttribute('aria-describedby')!)!.textContent).toBe('There is an agent profile Default already: pick another name.')
+    expect(document.getElementById(name.getAttribute('aria-describedby')!)!.textContent).toBe('There is already an agent profile named Default. Pick another name.')
     fireEvent.change(name, { target: { value: 'Defaults' } })
     expect(name.getAttribute('aria-invalid')).toBe('false')
     expect(within(made).queryByRole('alert')).toBeNull()

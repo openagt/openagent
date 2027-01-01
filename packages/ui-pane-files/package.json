@@ -1,6 +1,6 @@
 {
   "name": "@openagt/ui-pane-files",
-  "description": "The Files module for the OpenAgent dashboard: a project's or a run's files as a tree, and the files opened from it as tabs.",
+  "description": "The Files pane of the OpenAgent dashboard: browse and read the files of a session or a project.",
   "license": "MIT",
   "repository": {
     "type": "git",

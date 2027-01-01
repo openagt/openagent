@@ -41,7 +41,7 @@ export function checksSum(checks: readonly PullRequestCheck[] | undefined): Chec
 export function checksWords(sum: PrSum): string {
   if (sum.kind === 'conflict') return `Can't merge: conflicts with ${sum.base}`
   if (sum.kind === 'failed') return sum.failed === 1 ? '1 check failed' : `${sum.failed} checks failed`
-  if (sum.kind === 'passed') return sum.total === 1 ? 'Its check passed' : `All ${sum.total} checks passed`
+  if (sum.kind === 'passed') return sum.total === 1 ? '1 check passed' : `All ${sum.total} checks passed`
   return `Checks running: ${sum.ended} of ${sum.total} done`
 }
 

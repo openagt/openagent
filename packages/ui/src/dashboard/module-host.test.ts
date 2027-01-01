@@ -58,14 +58,14 @@ export default { echo }`,
     // What the file exports beside its functions is none of them: a plain function, its default, a name off the prototype.
     for (const name of ['missing', 'plain', 'default', 'toString']) assert.deepEqual(await callModuleFunction(file, name, host, {}), { ok: false, error: `the module has no function ${name}` })
     assert.deepEqual(await callModuleFunction(file, 'echo', host, ['x']), { ok: false, error: 'a call takes an object' })
-    assert.deepEqual(await callModuleFunction(file, 'echo', host, { big: 'x'.repeat(MAX_CALL_INPUT) }), { ok: false, error: 'the call input is too large' })
+    assert.deepEqual(await callModuleFunction(file, 'echo', host, { big: 'x'.repeat(MAX_CALL_INPUT) }), { ok: false, error: 'this is too large to send' })
     // One that takes a payload says how large: more than any call takes, and no more than it says.
     assert.deepEqual(await callModuleFunction(file, 'keep', host, { data: 'x'.repeat(MAX_CALL_INPUT) }), { ok: true, output: { kept: MAX_CALL_INPUT } })
-    assert.deepEqual(await callModuleFunction(file, 'keep', host, { data: 'x'.repeat(64 * 1024) }), { ok: false, error: 'the call input is too large' })
+    assert.deepEqual(await callModuleFunction(file, 'keep', host, { data: 'x'.repeat(64 * 1024) }), { ok: false, error: 'this is too large to send' })
 
     const broken = join(dir, 'broken.mjs')
     await writeFile(broken, 'export const echo = ')
-    assert.deepEqual(await callModuleFunction(broken, 'echo', host, {}), { ok: false, error: 'the module’s server part did not load' })
+    assert.deepEqual(await callModuleFunction(broken, 'echo', host, {}), { ok: false, error: 'This part of OpenAgent did not load. Restart OpenAgent to try again.' })
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

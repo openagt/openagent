@@ -106,7 +106,7 @@ test("a repository is cloned into the projects folder, over the web, with the pe
     // The rest of the account's environment goes with it: who commits.
     assert.equal(git.calls[2]!.env['GIT_AUTHOR_NAME'], 'octo-agent')
     // An SSH address would use the person's own key: refused, unless the account takes it over the web.
-    assert.deepEqual(await cloneProject('git@github.com:ada/keys.git', { home, run: git.run }), { ok: false, error: 'OpenAgent reads github.com/ada/keys over SSH only through one of its own accounts, never with your own key. Paste its https:// address, or add an account at github.com in Settings › Accounts.' })
+    assert.deepEqual(await cloneProject('git@github.com:ada/keys.git', { home, run: git.run }), { ok: false, error: 'OpenAgent does not use your SSH key to read github.com/ada/keys. Paste its https:// address, or add an account at github.com in Settings › Accounts.' })
     assert.equal(git.calls.length, 3)
     assert.deepEqual(await cloneProject('git@github.com:ada/keys.git', { home, run: git.run, access }), { ok: true, path: join(home, 'projects', 'keys'), cloned: true })
   } finally {
@@ -135,7 +135,7 @@ test('another repository of the same name goes in a folder named by its owner to
     for (const folder of ['shop', 'ada-shop', 'github.com-ada-shop']) await mkdir(join(projects, folder))
     assert.deepEqual(await add('github.com/ada/shop'), {
       ok: false,
-      error: `github.com/ada/shop has no folder to go in: ${join(projects, 'shop')}, ${join(projects, 'ada-shop')}, ${join(projects, 'github.com-ada-shop')} are there already, and hold something else. Move one away first.`,
+      error: `Could not clone github.com/ada/shop: ${join(projects, 'shop')}, ${join(projects, 'ada-shop')}, ${join(projects, 'github.com-ada-shop')} already exist and hold something else. Move or rename one of them.`,
     })
     assert.equal(git.calls.length, 3)
   } finally {
@@ -197,7 +197,7 @@ test('a clone that fails leaves no folder, and says why in git\'s own last words
 
     assert.deepEqual(await cloneProject('github.com/ada/private', { home, run: failing("Cloning into '/x'...\nfatal: could not read Username for 'https://github.com': terminal prompts disabled\n") }), {
       ok: false,
-      error: "This computer has no account of OpenAgent's that can read github.com/ada/private, or there is no such repository: a private one needs one, added in Settings › Accounts. git said: could not read Username for 'https://github.com': terminal prompts disabled",
+      error: "Could not read github.com/ada/private. Check the address. If the repo is private, add an account that can read it in Settings › Accounts. git said: could not read Username for 'https://github.com': terminal prompts disabled",
     })
     await gone('private')
     assert.deepEqual(await cloneProject('example.com/ada/shop', { home, run: failing("fatal: unable to access 'https://example.com/ada/shop/': Could not resolve host: example.com\n") }), {

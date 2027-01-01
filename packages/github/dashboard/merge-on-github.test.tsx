@@ -12,8 +12,8 @@ describe('who merges, in the bar', () => {
   })
 
   test('none may: Merge on GitHub opens the request there, says why, and the page is not offered twice', () => {
-    const offered = prPresses({ pr: PR, merge: true, mergeOnGithub: { note: '@agent can’t merge here', why: '@agent has no write access to o/r.' } })
-    expect(offered['merge-pr']).toEqual({ label: 'Merge on GitHub', href: PR.url, note: '@agent can’t merge here', title: '@agent has no write access to o/r.', rank: 20 })
+    const offered = prPresses({ pr: PR, merge: true, mergeOnGithub: { note: '@agent can’t merge', why: '@agent has no write access to o/r.' } })
+    expect(offered['merge-pr']).toEqual({ label: 'Merge on GitHub', href: PR.url, note: '@agent can’t merge', title: '@agent has no write access to o/r.', rank: 20 })
     expect(offered['pr-page']).toBeUndefined()
     expect(offered['close-pr']).toBeDefined()
   })

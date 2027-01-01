@@ -21,14 +21,14 @@ describe('what the bar offers for the run’s request', () => {
 
   test("what a request would carry beyond the run's own work is said beside its press, the main branch by name", () => {
     const offered = prPresses({ open: { pushed: true, branch: 'agent/fix', carries: { base: 'origin/feature', commits: 3, files: 1, insertions: 12, deletions: 4 } } })['open-pr']
-    expect(offered).toMatchObject({ note: '1 file over feature', title: "A pull request against feature carries 3 commits · 1 file · +12 −4, this run's work among them." })
-    expect(prPresses({ open: { pushed: true, branch: 'agent/fix', carries: { base: 'a'.repeat(40), commits: 1, files: 2, insertions: 1, deletions: 0 } } })['open-pr']?.note).toBe('2 files over the main branch')
+    expect(offered).toMatchObject({ note: '1 file differs from feature', title: "Compared with feature, this branch has 3 commits · 1 file · +12 −4: this session's work and that of the branch it started from." })
+    expect(prPresses({ open: { pushed: true, branch: 'agent/fix', carries: { base: 'a'.repeat(40), commits: 1, files: 2, insertions: 1, deletions: 0 } } })['open-pr']?.note).toBe('2 files differ from the main branch')
   })
 
   test('an open request: its merge; the push of commits it does not have first; armed, said and not pressed; conflicting, greyed with why; nothing to do, nothing', () => {
     const { 'pr-page': _page, 'close-pr': _close, ...needs } = prPresses({ pr: PR, merge: true })
     expect(needs).toEqual({ 'merge-pr': { title: 'Merges PR #7 now, or once its checks pass', rank: 20 } })
-    expect(prPresses({ pr: PR, update: true })['update-pr']).toEqual({ note: 'not in the PR yet', rank: 20 })
+    expect(prPresses({ pr: PR, update: true })['update-pr']).toEqual({ note: 'commits not in the PR yet', rank: 20 })
     expect(prPresses({ pr: PR, armed: true })['merge-pr']).toEqual({ noteOnly: true, note: 'PR #7 merges when its checks pass.' })
     expect(prPresses({ pr: PR, merge: true, conflictsWith: 'main' })['merge-pr']).toEqual({ disabled: true, title: "Can't merge: conflicts with main", rank: 20 })
     expect(prPresses({ pr: { ...PR, state: 'MERGED' } })).toEqual({})
@@ -133,7 +133,7 @@ describe('the presses', () => {
     const asked = await create!.offer!(host, { projectId: 'p1' } as never)
     expect(asked?.confirm).toEqual({
       title: 'Create a private repository on GitHub?',
-      description: 'This creates the private repository octo/shop on your GitHub account and pushes this project to it. The project’s code leaves this computer.',
+      description: "This creates the private repository octo/shop, owned by OpenAgent's GitHub account, and pushes this project to it. The project’s code leaves this computer.",
       confirmLabel: 'Create and push',
     })
     call.mockImplementation(async () => ({ ok: true, output: {} }))

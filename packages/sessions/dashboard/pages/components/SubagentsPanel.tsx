@@ -260,7 +260,7 @@ function Shown({ row, events, onClose }: { row: SubagentRow; events: readonly Ru
   const transcript = useMemo(() => subagentTranscript(events, callId).map(untagged), [callId, events])
   const calls = transcript.filter(e => e.kind === 'driver' && e.event.type === 'action').length
   // Under the prompt, in the log: a note beside it took half the room, and on a phone the prompt's top scrolled away.
-  const ending = row.working ? null : transcript.length > 0 ? <PaneFoot row={row} calls={calls} /> : <p className="py-1 font-sans text-sm text-muted-foreground">It left nothing to show.</p>
+  const ending = row.working ? null : transcript.length > 0 ? <PaneFoot row={row} calls={calls} /> : <p className="py-1 font-sans text-sm text-muted-foreground">Nothing to show for this subagent.</p>
   return (
     <FocusHome as="section" aria-label={row.name} className="flex min-h-0 flex-1 flex-col md:border-t md:border-hairline">
       {phone ? (
@@ -316,7 +316,7 @@ function PaneHead({ row }: { row: SubagentRow }) {
     <div className="flex flex-col gap-4 pb-3 font-sans text-sm">
       {row.prompt && (
         // A painted block of the chat's column: its words on the column, its box pulled out to the pane's 16 inset.
-        <section aria-label="Its prompt" className="max-h-64 overflow-auto rounded-lg bg-muted px-4 py-3 break-words whitespace-pre-wrap text-foreground md:-mx-4">
+        <section aria-label="The subagent's prompt" className="max-h-64 overflow-auto rounded-lg bg-muted px-4 py-3 break-words whitespace-pre-wrap text-foreground md:-mx-4">
           <Linked text={row.prompt} />
         </section>
       )}

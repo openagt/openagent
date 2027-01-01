@@ -148,17 +148,17 @@ export function followedBy(address: SkillAddress, { refs, head }: Refs, options:
 export async function fetchSkillFolder(address: string, stage: string, git: GitRunner, options: { latest?: boolean } = {}): Promise<FetchedFolder & { source: FetchedSource }> {
   const given = address.trim()
   const read = parseSkillAddress(given)
-  if (!read) throw new Error(`${given || 'That'} is no address of a skill on GitHub: give the address of its SKILL.md (…/blob/<branch>/<folder>/SKILL.md) or of its folder (…/tree/<branch>/<folder>).`)
+  if (!read) throw new Error(`${given || 'That'} is not the address of a skill on GitHub. Give the address of its SKILL.md (…/blob/<branch>/<folder>/SKILL.md) or its folder (…/tree/<branch>/<folder>).`)
   const clone = join(stage, 'clone')
   await mkdir(clone)
   await git(['init', '-q'], clone)
   const followed = followedBy(read, await readRefs(read.repo, clone, git), options)
-  if (!followed) throw new Error(`${read.rest.join('/')} starts with no branch, tag or commit of ${read.repo}.`)
+  if (!followed) throw new Error(`${given} names no branch, tag or commit of ${read.repo}.`)
   const { ref, fetch } = followed
   let { path } = followed
   const source = followed.instead ? [read.repo, read.kind!, ...ref.split('/'), ...path].map((word, index) => (index < 2 ? word : encodeURIComponent(word))).join('/') : given
   if (read.kind === 'blob') {
-    if (path.at(-1) !== 'SKILL.md') throw new Error(`${given} is the address of a file that is no SKILL.md: give the address of a SKILL.md, or of its folder.`)
+    if (path.at(-1) !== 'SKILL.md') throw new Error(`${given} is not a SKILL.md. Give the address of a SKILL.md, or of its folder.`)
     path = path.slice(0, -1)
   }
   await git(['fetch', '-q', '--depth', '1', '--filter=blob:none', read.repo, fetch], clone).catch((error: unknown) => {
@@ -185,6 +185,6 @@ const NO_LOGIN = /could not read Username|Authentication failed|terminal prompts
 function reasonOf(error: unknown): string {
   const said = (error as { stderr?: unknown }).stderr
   const text = typeof said === 'string' && said.trim() ? said : error instanceof Error ? error.message : String(error)
-  if (NO_LOGIN.test(text)) return "there is no such repository, or no account of OpenAgent's can read it. A private one needs an account, added in Settings › Accounts."
+  if (NO_LOGIN.test(text)) return "it does not exist, or OpenAgent's accounts cannot read it. If it is private, first add an account that can read it in Settings › Accounts."
   return text.trim().split('\n').filter(Boolean).at(-1) ?? 'git failed'
 }

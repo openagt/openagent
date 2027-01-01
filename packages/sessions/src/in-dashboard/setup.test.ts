@@ -63,7 +63,7 @@ test('the agent: what is in the way and the fix its package declared; a press ru
     assert.deepEqual(ran, [INSTALL.command])
     ready = true
     assert.deepEqual(await agentStates(plugins), [{ agent: 'claude-code', label: 'Claude Code', list: 'claude', ready: true }])
-    assert.deepEqual(await installAgent(plugins, 'claude-code'), { ok: false, error: 'Nothing to install: see the line it says.' })
+    assert.deepEqual(await installAgent(plugins, 'claude-code'), { ok: false, error: 'There is nothing to install.' })
     assert.equal((await installAgent(plugins, 'rm -rf')).ok, false)
   })
 })
@@ -74,7 +74,7 @@ test('an agent that is installed and has no account is no press here: its log-in
   const codex = agent('codex', () => ({ problems: ['`codex` is not logged in.'], warnings: [], fix }))
   await withSetup([codex], async command => void ran.push(command), async plugins => {
     assert.deepEqual(await agentState(codex), { agent: 'codex', label: 'Codex', list: 'codex', ready: false, problem: '`codex` is not logged in.', fix })
-    assert.deepEqual(await installAgent(plugins, 'codex'), { ok: false, error: 'Nothing to install: see the line it says.' })
+    assert.deepEqual(await installAgent(plugins, 'codex'), { ok: false, error: 'There is nothing to install.' })
     assert.deepEqual(ran, [])
   })
 })
@@ -170,7 +170,7 @@ test('an install needs no bash: on a computer with only sh, its command runs the
 test('an install stopped for taking too long says so, not how far it got', async t => {
   const rest = setTimeout
   t.mock.timers.enable({ apis: ['setTimeout'] })
-  const installing = assert.rejects(setupWiring.install('echo "Setting up Claude Code…"; exec sleep 60'), { message: 'It took too long, and was stopped.' })
+  const installing = assert.rejects(setupWiring.install('echo "Setting up Claude Code…"; exec sleep 60'), { message: 'The install took too long and was stopped.' })
   // Its line has come by now.
   await new Promise(resolve => rest(resolve, 300))
   t.mock.timers.tick(10 * 60_000)

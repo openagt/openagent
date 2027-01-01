@@ -43,6 +43,6 @@ test("a subagent's state and its steps are read off OpenCode's own notification"
 })
 
 test('a provider that failed and is asked again is why it waits', () => {
-  assert.match(OPENCODE.waits!({ sessionUpdate: 'session_info_update', _meta: { 'opencode/retry': { attempt: 1, error: { message: 'Overloaded' } } } })!, /tries again by itself: Overloaded$/)
+  assert.match(OPENCODE.waits!({ sessionUpdate: 'session_info_update', _meta: { 'opencode/retry': { attempt: 1, error: { message: 'Overloaded' } } } })!, /is retrying: Overloaded$/)
   assert.equal(OPENCODE.waits!({ sessionUpdate: 'session_info_update', title: 'A title' }), undefined)
 })

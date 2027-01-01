@@ -67,7 +67,7 @@ test('an owner, or anyone on a machine with no team, starts the update; a teamma
   const openAgentUpdate = updater()
   const ctx = testDashboardContext({ openAgentUpdate })
   const teammate = { login: 'rom', owner: false, owners: ['dan', 'kim'] }
-  await assert.rejects(asCaller(teammate, () => startOpenAgentUpdate(ctx)), /Only @dan or @kim updates OpenAgent on this computer/)
+  await assert.rejects(asCaller(teammate, () => startOpenAgentUpdate(ctx)), /Only @dan or @kim can update OpenAgent on this computer/)
   assert.equal(openAgentUpdate.asked, 0)
   assert.deepEqual(await asCaller({ login: 'dan', owner: true, first: true, owners: ['dan'] }, () => startOpenAgentUpdate(ctx)), { step: 'checking' })
   assert.deepEqual(await asCaller({ login: 'kim', owner: true, owners: ['dan', 'kim'] }, () => startOpenAgentUpdate(ctx)), { step: 'checking' }, 'an owner who is not the first')
@@ -80,7 +80,7 @@ test('the owner picks the branch a checkout follows (#2855), trimmed, and it upd
   const openAgentUpdate = updater()
   const ctx = testDashboardContext({ openAgentUpdate })
   const teammate = { login: 'rom', owner: false, owners: ['dan', 'kim'] }
-  await assert.rejects(asCaller(teammate, () => followUpdateBranch(ctx, 'agent-secure-mode')), /Only @dan or @kim updates OpenAgent on this computer/)
+  await assert.rejects(asCaller(teammate, () => followUpdateBranch(ctx, 'agent-secure-mode')), /Only @dan or @kim can update OpenAgent on this computer/)
   assert.deepEqual(openAgentUpdate.followed, [])
   assert.equal(openAgentUpdate.asked, 0)
   assert.deepEqual(await asCaller({ login: 'dan', owner: true, first: true, owners: ['dan'] }, () => followUpdateBranch(ctx, ' agent-secure-mode ')), { step: 'checking' })
@@ -96,7 +96,7 @@ test('updating automatically: on until the owner switches it off, null with noth
   const ctx = testDashboardContext({ openAgentUpdate: updater() })
   assert.equal(await onUpdateAutomatically(ctx), true)
   const teammate = { login: 'rom', owner: false, owners: ['dan', 'kim'] }
-  await assert.rejects(asCaller(teammate, () => setUpdateAutomatically(ctx, false)), /Only @dan or @kim updates OpenAgent on this computer/)
+  await assert.rejects(asCaller(teammate, () => setUpdateAutomatically(ctx, false)), /Only @dan or @kim can update OpenAgent on this computer/)
   assert.equal(await onUpdateAutomatically(ctx), true)
   await asCaller({ login: 'dan', owner: true, first: true, owners: ['dan'] }, () => setUpdateAutomatically(ctx, false))
   assert.equal(await asCaller(teammate, () => onUpdateAutomatically(ctx)), false, "the machine's, the same for all")

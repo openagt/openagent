@@ -25,8 +25,8 @@ test('below 4 GB of memory or 10 GB of free disk, a VM is recommended more, and 
 
 test('a size is refused only where it cannot be: more than the computer has, parts of a number, or a disk that shrinks', () => {
   assert.equal(wrongSize({ cpus: 8, memory: 32, disk: 100 }, room), undefined)
-  assert.match(wrongSize({ cpus: 9, memory: 8, disk: 100 }, room)!, /has 8 CPUs/)
-  assert.match(wrongSize({ cpus: 2, memory: 33, disk: 100 }, room)!, /has 32 GB of memory/)
+  assert.match(wrongSize({ cpus: 9, memory: 8, disk: 100 }, room)!, /has only 8 CPUs/)
+  assert.match(wrongSize({ cpus: 2, memory: 33, disk: 100 }, room)!, /has only 32 GB of memory/)
   assert.match(wrongSize({ cpus: 1.5, memory: 8, disk: 100 }, room)!, /whole numbers/)
   assert.match(wrongSize({ cpus: 0, memory: 8, disk: 100 }, room)!, /whole numbers/)
   assert.match(wrongSize({ cpus: 2, memory: 8, disk: 4 }, room)!, /at least 5 GB/)

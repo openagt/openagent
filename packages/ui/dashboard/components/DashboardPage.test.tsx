@@ -126,7 +126,7 @@ describe('the Overview', () => {
     prefs.value = { overviewLayouts: { '*': ALL.map(id => ({ id, hidden: true })) } }
     show()
     expect((await screen.findByText('onboarding')).previousElementSibling).toBeNull()
-    expect(screen.getByText(/Every card is off the Overview/)).toBeTruthy()
+    expect(screen.getByText(/You removed every card from the Overview/)).toBeTruthy()
     cleanup()
     prefs.value = { onboardingDismissed: true }
     show()
@@ -213,9 +213,9 @@ describe('the Overview', () => {
     const cards = () => screen.getAllByRole('toolbar').map(bar => bar.getAttribute('aria-label'))
     for (const at of [1, -1]) {
       const before = cards()
-      fireEvent.click(screen.getByRole('button', { name: `Take ${before.at(at)} off the Overview` }))
+      fireEvent.click(screen.getByRole('button', { name: `Remove ${before.at(at)} from the Overview` }))
       expect(cards()).toHaveLength(before.length - 1)
-      expect(document.activeElement?.getAttribute('aria-label')).toBe(`Take ${at === 1 ? before[2] : before.at(-2)} off the Overview`)
+      expect(document.activeElement?.getAttribute('aria-label')).toBe(`Remove ${at === 1 ? before[2] : before.at(-2)} from the Overview`)
     }
   })
 
@@ -328,7 +328,7 @@ describe('the Overview', () => {
 
   test('nothing stands under the cards before every card is in: it would be pushed down, and forget the cards still to come', async () => {
     prefs.value = { onboardingDismissed: true, overviewLayouts: { '*': ALL.map(id => ({ id, hidden: true })) } }
-    const under = () => [screen.queryByRole('button', { name: 'Add cards' }), screen.queryByText(/Every card is off/)].map(one => one !== null)
+    const under = () => [screen.queryByRole('button', { name: 'Add cards' }), screen.queryByText(/You removed every card/)].map(one => one !== null)
     const view = show(null, 'fresh', false)
     expect(under()).toEqual([false, false])
     view.rerender(overview())
@@ -375,9 +375,9 @@ describe('the Overview', () => {
     expect(screen.getByText('the box').closest('[inert]')).toBeTruthy()
     expect(screen.queryByRole('group', { name: 'Width of Prompt box' })).toBeNull()
     const saved = () => (prefs.updatePreferences.mock.lastCall![0] as { overviewLayouts: Record<string, { id: string; hidden?: true }[]> }).overviewLayouts['*']!
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Move Prompt box: arrow keys' }), { key: 'ArrowDown' })
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Move Prompt box with the arrow keys' }), { key: 'ArrowDown' })
     expect(saved().map(place => place.id).slice(0, 2)).toEqual(['waiting-on-human', 'start'])
-    fireEvent.click(screen.getByRole('button', { name: 'Take Prompt box off the Overview' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Prompt box from the Overview' }))
     expect(saved()[0]).toEqual({ id: 'start', hidden: true })
     cleanup()
     // Off the page it is not drawn; + puts it back first, where it stood.
@@ -424,7 +424,7 @@ describe('the Overview', () => {
     fireEvent.click(widths.getByRole('button', { name: 'Responsive' }))
     expect(written()['p1']!.find(place => place.id === '@x/tickets/hot')).toEqual({ id: '@x/tickets/hot' })
     // The bin takes a card off the page.
-    fireEvent.click(screen.getByRole('button', { name: 'Take Waiting on human off the Overview' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Waiting on human from the Overview' }))
     expect(written()['p1']!.find(place => place.id === 'waiting-on-human')).toEqual({ id: 'waiting-on-human', hidden: true })
     // Add cards brings one back, where it stood.
     const presses = await offered()
@@ -434,7 +434,7 @@ describe('the Overview', () => {
     expect(written()['p1']![1]).toEqual({ id: '@x/notes/recent' })
     // The arrow keys on a card's handle move it among the cards on the page: Usage passes the box.
     // (Each press here is read against the layout the page started with: the stand-in preferences do not change.)
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Move Usage: arrow keys' }), { key: 'ArrowRight' })
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Move Usage with the arrow keys' }), { key: 'ArrowRight' })
     expect(written()['p1']!.map(place => place.id)).toEqual(['@x/notes/recent', 'start', '@x/usage', 'waiting-on-human', '@x/working', '@x/tickets/hot'])
     fireEvent.click(press('Done'))
     expect(screen.queryByRole('toolbar')).toBeNull()
@@ -593,8 +593,8 @@ describe('the Overview', () => {
       window.matchMedia = ((query: string) => ({ ...reduced(query), matches: false })) as typeof window.matchMedia
       show()
       fireEvent.click((await screen.findAllByRole('button', { name: 'Customize' }))[0]!)
-      fireEvent.keyDown(screen.getByRole('button', { name: 'Move Usage: arrow keys' }), { key: 'ArrowRight' })
-      fireEvent.click(screen.getByRole('button', { name: 'Take Notes off the Overview' }))
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Move Usage with the arrow keys' }), { key: 'ArrowRight' })
+      fireEvent.click(screen.getByRole('button', { name: 'Remove Notes from the Overview' }))
       expect(slide).not.toHaveBeenCalled()
       standCards()
       const transfer = { dataTransfer: { effectAllowed: '', setData: () => {} } }
@@ -618,7 +618,7 @@ describe('the Overview', () => {
   test('with every card off the page, the page says so above the press that brings them back', async () => {
     prefs.value = { onboardingDismissed: true, overviewLayouts: { '*': ALL.map(id => ({ id, hidden: true })) } }
     show()
-    const said = await screen.findByText('Every card is off the Overview.')
+    const said = await screen.findByText('You removed every card from the Overview.')
     expect(said.compareDocumentPosition(addCards()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Customize' })).toBeNull()
     const presses = await offered()

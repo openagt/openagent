@@ -71,7 +71,7 @@ export function CommentRow({ comment, design, people }: { comment: Comment; desi
           <span className="min-w-0 truncate text-muted-foreground">
             {formatRelative(comment.made)} · {whereSaid(comment, design)}
           </span>
-          {owed(comment) && <span aria-label="Answer owed" className="size-1.5 shrink-0 rounded-full bg-warning" />}
+          {owed(comment) && <span aria-label="Waiting for the agent" className="size-1.5 shrink-0 rounded-full bg-warning" />}
         </span>
         <span className={cn('line-clamp-3 text-sm break-words whitespace-pre-wrap', comment.resolved && 'text-muted-foreground')}>{comment.text}</span>
         {replies > 0 && <span className="text-xs text-muted-foreground">{`${replies} repl${replies === 1 ? 'y' : 'ies'}`}</span>}
@@ -86,7 +86,7 @@ export function CommentsMenu({ comments, pins, onPins, onList, onResolveAll, com
   const open = comments.filter(comment => comment.resolved === undefined).length
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger aria-label={`Comments${owing > 0 ? `: ${owing} owed` : ''}`} className={cn(buttonVariants({ variant: compact ? 'ghost' : 'outline', size: 'sm' }), 'gap-1.5 data-[popup-open]:bg-accent')}>
+      <DropdownMenuTrigger aria-label={`Comments${owing > 0 ? `: ${owing} waiting for the agent` : ''}`} className={cn(buttonVariants({ variant: compact ? 'ghost' : 'outline', size: 'sm' }), 'gap-1.5 data-[popup-open]:bg-accent')}>
         <MessageCircle aria-hidden className="size-3.5" />
         {!compact && <span className="max-sm:sr-only">Comments</span>}
         {owing > 0 ? <span className="rounded-full bg-warning/15 px-1.5 text-[11px] font-semibold text-warning">{owing}</span> : comments.length > 0 && <span className="text-xs tabular-nums text-muted-foreground">{comments.length}</span>}
@@ -171,7 +171,7 @@ export function CommentsList({
         </Button>
       </div>
       {kept.length === 0 ? (
-        <p className="px-4 py-6 text-center text-sm text-muted-foreground">{comments.length === 0 ? 'No comment yet. Take the comment tool (C), then click an element of a board, or drag to draw on it.' : 'None here.'}</p>
+        <p className="px-4 py-6 text-center text-sm text-muted-foreground">{comments.length === 0 ? 'No comments yet. To add one, pick the comment tool (C), then click an element of a board.' : 'No comments match.'}</p>
       ) : (
         <ul ref={list} className="min-h-0 flex-1 divide-y divide-border overflow-y-auto">
           {kept.map(comment => (
@@ -187,7 +187,7 @@ export function CommentsList({
                       size="icon-sm"
                       aria-label={comment.resolved ? 'Open again' : 'Resolve'}
                       disabled={resolving.busy}
-                      onClick={() => void resolving.run(() => onResolve(comment.id, comment.resolved === undefined), 'Could not resolve the comment')}
+                      onClick={() => void resolving.run(() => onResolve(comment.id, comment.resolved === undefined), 'Could not change the comment')}
                       className={cn('absolute top-1.5 right-1.5 size-7', comment.resolved ? 'text-success' : 'text-muted-foreground')}
                     />
                   }

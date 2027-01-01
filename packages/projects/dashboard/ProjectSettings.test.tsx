@@ -74,7 +74,7 @@ test("a project's mark is its picture, or its first letters on a colour that is 
 test("the repos: the project's own first, where the agent starts, then each one beside it with a press that takes it off", async () => {
   shown()
   const rows = (await screen.findByRole('list', { name: 'Repos' })).querySelectorAll('li')
-  expect([...rows].map(row => row.textContent)).toEqual(['me/shopagent starts here/home/me/shop', 'vikejs/vikegithub.com/vikejs/vike · added beside it in every session'])
+  expect([...rows].map(row => row.textContent)).toEqual(['me/shopagent starts here/home/me/shop', 'vikejs/vikegithub.com/vikejs/vike'])
   fireEvent.click(screen.getByRole('button', { name: 'Remove github.com/vikejs/vike' }))
   await waitFor(() => expect(changeIdentity).toHaveBeenCalledWith('shop-1', { repos: [] }))
   await waitFor(() => expect(screen.queryByText('vikejs/vike')).toBeNull())
@@ -229,7 +229,7 @@ test("the description is saved trimmed, its lines kept; empty, the field shows w
   const field = (await screen.findByLabelText('Description')) as HTMLTextAreaElement
   await waitFor(() => expect(field.placeholder).toBe('A shop for Vike apps.'))
   expect(readAbout).toHaveBeenCalledWith(['shop-1'])
-  expect(screen.getByText('The Projects card reads it in README.md for now. Write one to show that instead.')).toBeTruthy()
+  expect(screen.getByText(/^Shown on the Overview’s Projects card\. Leave empty to use the one in README\.md/)).toBeTruthy()
   const save = () => fireEvent.click(within(field.closest('form')!).getByRole('button', { name: 'Save' }))
   fireEvent.change(field, { target: { value: '  Our shop.\nIt sells hats.  ' } })
   save()
@@ -254,7 +254,7 @@ test("a change the server refuses says why and shows nothing changed", async () 
 test("a teammate sees the project's name, description, logo and repos, and changes none of them", async () => {
   readIdentityRights.mockResolvedValue({ mayChange: false })
   shown()
-  expect(await screen.findByText(/Only an owner of this computer changes them\./)).toBeTruthy()
+  expect(await screen.findByText(/Only an owner of this computer can change this\./)).toBeTruthy()
   expect((screen.getByLabelText('Name') as HTMLInputElement).disabled).toBe(true)
   expect((screen.getByLabelText('Description') as HTMLTextAreaElement).disabled).toBe(true)
   expect(screen.getAllByRole('radio').every(swatch => (swatch as HTMLButtonElement).disabled)).toBe(true)

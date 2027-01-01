@@ -208,7 +208,7 @@ export interface SettingsOption {
   disabled?: boolean
 }
 
-/** What stands in for the empty value in the list: a choice whose value is no text ("Auto-detect", an agent's own default) is still a choice to pick. */
+/** What stands in for the empty value in the list: a choice whose value is no text ("Default", an agent's own default) is still a choice to pick. */
 const NO_VALUE = '(no value)'
 
 /**
@@ -216,7 +216,7 @@ const NO_VALUE = '(no value)'
  *
  * A row with nothing to pick renders nothing at all (#1172). An empty list is a control that
  * cannot be operated — it reads as broken rather than as "no choices here", which is exactly the
- * paper cut this guard exists for. Every list on this page has a fixed first entry today ("Auto-detect",
+ * paper cut this guard exists for. Every list on this page has a fixed first entry today ("Default",
  * the agent's own default), so nothing hits it; it is here because the next list will be added
  * without thinking about the empty case.
  */

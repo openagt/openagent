@@ -48,7 +48,7 @@ test("ready: skills in ~/.agents/skills are no warning while runs load the perso
     assert.deepEqual(await agent.ready({ personal, addedAccount: false }), { problems: [], warnings: [] })
     const out = await agent.ready({ personal: { ...personal, skills: false }, addedAccount: false })
     assert.deepEqual(out.problems, [])
-    assert.match(out.warnings[0]!, /no switch/)
+    assert.match(out.warnings[0]!, /even with `skills` off/)
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

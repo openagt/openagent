@@ -44,7 +44,7 @@ export const SAID_LENGTH = 300
 /** The longest words, or CSS, one edit writes. */
 const MAX_EDIT = 20_000
 
-const NOT_FOUND = 'This part of the board is not in its file as it is drawn: its own script drew it, or the file changed. Ask the agent to change it.'
+const NOT_FOUND = 'Cannot edit this part by hand: a script of the board draws it, or the board changed meanwhile. Ask the agent to change it.'
 
 const isElement = (node: Node): node is Element => 'tagName' in node
 const elements = (parent: { childNodes: Node[] }): Element[] => parent.childNodes.filter(isElement)
@@ -103,7 +103,7 @@ export function handEdit(html: string, target: HandTarget, edit: HandEdit): stri
   const { element, parent } = find(html, target)
   const at = element.sourceCodeLocation!
   if (edit.kind === 'words') {
-    const MORE = 'This element holds more than words: double-click deeper, to the words themselves.'
+    const MORE = 'This element contains more than text: double-click the text itself.'
     // Words alone are changed where an element holds words alone: one with elements in it would lose them.
     if ('text' in edit && elements(element).some(each => each.tagName !== 'br')) throw new DesignError(MORE)
     // A line of words, where it holds nothing but a line's own: anything else in it, or a handler of the board's, would be lost.
@@ -113,7 +113,7 @@ export function handEdit(html: string, target: HandTarget, edit: HandEdit): stri
   }
   if (edit.kind === 'style') return withAttribute(html, element, 'style', edit.css.replace(/\s+/g, ' ').trim())
   if (edit.kind === 'link') {
-    if (element.tagName !== 'a') throw new DesignError('Only a link takes an address: pick the link itself.')
+    if (element.tagName !== 'a') throw new DesignError('Only a link has an address: select the link itself.')
     return withAttribute(html, element, 'href', edit.href)
   }
   // Its place among its parent's elements: their texts change places, what stands between them stays where it is.

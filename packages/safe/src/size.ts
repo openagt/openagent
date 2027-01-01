@@ -43,9 +43,9 @@ export function sizeAdvice(size: VmSize, room: Room): string | undefined {
 /** Why a VM cannot have `size` on a computer with `room`, in words; `had` is the size it has, whose disk does not shrink. */
 export function wrongSize(size: VmSize, room: Room, had?: VmSize): string | undefined {
   const whole = (value: number) => Number.isInteger(value) && value > 0
-  if (!whole(size.cpus) || !whole(size.memory) || !whole(size.disk)) return 'The size takes whole numbers: how many CPUs, and GB of memory and disk.'
-  if (size.cpus > room.cpus) return `This computer has ${room.cpus} CPUs.`
-  if (size.memory > room.memory) return `This computer has ${room.memory} GB of memory.`
+  if (!whole(size.cpus) || !whole(size.memory) || !whole(size.disk)) return 'CPUs, memory and disk must be whole numbers above 0.'
+  if (size.cpus > room.cpus) return `This computer has only ${room.cpus} CPU${room.cpus === 1 ? '' : 's'}.`
+  if (size.memory > room.memory) return `This computer has only ${room.memory} GB of memory.`
   if (had && size.disk < had.disk) return `The VM's disk can only grow: it has ${had.disk} GB.`
   if (size.disk < DISK_LEAST) return `The VM needs at least ${DISK_LEAST} GB of disk.`
   return undefined

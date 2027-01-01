@@ -175,13 +175,13 @@ export function formatResetDay(at: number): string {
 }
 
 /**
- * The same moment in full, for a tooltip: "Quota resets on Jul 28, 8:59pm (Europe/Berlin)". Names
+ * The same moment in full, for a tooltip: "Usage resets on Jul 28, 8:59pm (Europe/Berlin)". Names
  * the zone rather than leaving it implicit, since the reset is the account's own clock, and a
  * viewer working from a different one should not have to guess whether the two agree.
  */
 export function formatResetTooltip(at: number): string {
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
-  return `Quota resets on ${formatResetMoment(at)} (${zone})`
+  return `Usage resets on ${formatResetMoment(at)} (${zone})`
 }
 
 /** A quota reset with no week around it to place it, as a chat's row says it: "Jul 28, 8:59pm". */

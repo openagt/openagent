@@ -37,7 +37,7 @@ export const save = act(async (host: RpcHost, input: { label: string; text: stri
   const text = typeof input.text === 'string' ? input.text.trim() : ''
   if (!label) throw new Error('Name the prompt to save it.')
   if (label.length > LIMITS.label) throw new Error(`A prompt's name is at most ${LIMITS.label} characters.`)
-  if (!text) throw new Error('Write the prompt it loads into the box.')
+  if (!text) throw new Error('Write the prompt to save.')
   if (text.length > LIMITS.text) throw new Error(`A prompt is at most ${LIMITS.text} characters.`)
   return inTurn(async () => {
     const { kept, keep, full } = await savedOf(host, input.whose)

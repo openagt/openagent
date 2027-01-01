@@ -1,6 +1,6 @@
 {
   "name": "@openagt/github-auto-reply",
-  "description": "The reply command for coding agents: a comment on an agent's own pull request is handed to it at once while it works, and wakes it once it ended; a red check or a conflict too. What the run owes is kept and shown on its session's page. Its skill, the plugin module that gives it to runs, and the command its scheduler row checks GitHub with, which also has an agent answer each new issue someone with write access opens, within a minute or two. A ping of an agent account by one of OpenAgent's people on any other repository starts a session with no project for it.",
+  "description": "Lets agents answer on GitHub: comments, mentions, new issues, and their pull requests' failed checks and conflicts.",
   "license": "MIT",
   "repository": {
     "type": "git",

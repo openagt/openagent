@@ -80,10 +80,10 @@ test('a Post whose answer was lost is asked about, never sent again: posted all 
   expect(await submit(arrived.server, report, [], noPause)).toEqual(POSTED)
   expect(arrived.calls.post).toHaveBeenCalledTimes(1)
   const lost = fakeServer([new Error('Failed to fetch'), { state: 'unknown' }])
-  expect(await submit(lost.server, report, [], noPause)).toEqual({ state: 'failed', error: 'OpenAgent could not be reached: nothing was posted.' })
+  expect(await submit(lost.server, report, [], noPause)).toEqual({ state: 'failed', error: 'Could not reach OpenAgent: nothing was posted.' })
 })
 
 test('when OpenAgent started again while it posted, the person is told to look before posting again', async () => {
   const { server } = fakeServer([{ state: 'posting' }, { state: 'unknown' }])
-  expect(await submit(server, report, [], noPause)).toEqual({ state: 'failed', error: 'OpenAgent did not say how the post ended: look at the issues of openagt/openagent before you post it again.' })
+  expect(await submit(server, report, [], noPause)).toEqual({ state: 'failed', unsure: true, error: 'The report may have been posted: check the issues of openagt/openagent before you post it again.' })
 })

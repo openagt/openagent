@@ -1,6 +1,6 @@
 {
   "name": "@openagt/command",
-  "description": "What every OpenAgent command keeps: JSON on stdout, one line for a person on stderr, the exit codes, the text of its --help, and the project's data it reads and writes.",
+  "description": "What OpenAgent's commands share: JSON output, exit codes, --help texts, and access to a project's data.",
   "license": "MIT",
   "repository": {
     "type": "git",

@@ -1,6 +1,6 @@
 {
   "name": "@openagt/agent-driver-codex",
-  "description": "Codex behind the agent-driver contract, on this machine, with how its tool calls read in the chat.",
+  "description": "Runs Codex sessions for OpenAgent, shows its tool calls in the chat, and reads your Codex accounts' usage.",
   "license": "MIT",
   "repository": {
     "type": "git",

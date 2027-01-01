@@ -182,7 +182,7 @@ export async function savedAutomation(repo: string, plugins: PackagePlugins, nam
   const text = command.editable ? await readFile(join(repo, file), 'utf8').catch(() => '') : ''
   const automation = command.editable ? automationOf(name, text) : undefined
   if (automation) return { automation, file, version: versionOf(text), ...(kept ? { onThisMachine: true as const } : {}) }
-  return none(kept ? `${file} is a link, or was changed by hand since it was saved: edit or remove the file itself` : `${dirname(file)} is a skill of the project, or an automation changed by hand since it was saved: edit or remove its files yourself`)
+  return none(kept ? `${file} is a link, or was changed by hand since it was saved: edit or delete the file itself` : `${dirname(file)} is a skill of the project, or an automation changed by hand since it was saved: edit or delete its files yourself`)
 }
 
 /** An automation as `show` says it: what its file says, the file, its version, and whether it is kept on this machine alone. */

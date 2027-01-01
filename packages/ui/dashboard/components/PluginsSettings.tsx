@@ -38,7 +38,7 @@ export function PluginsSettings({ projects, onProject }: { projects: readonly Pr
         return (
           <div className="space-y-10">
             {perProject.length > 0 && (
-              <PluginGroup title="In every project" about="In the sessions with no project too. A project can differ, in its own Plugins tab." rows={perProject}>
+              <PluginGroup title="In every project" about="Also applies to sessions without a project. Each project can override this in its own Plugins tab." rows={perProject}>
                 {row => {
                   const differs = projects.filter(project => row.differs.includes(project.id))
                   if (differs.length === 0) return undefined
@@ -72,9 +72,9 @@ export function ProjectPluginsSettings({ projectId, name }: { projectId: string;
     <Slot of={read} shape={<SettingsRowShapes />}>
       {rows =>
         rows ? (
-          <PluginGroup title={`What is on in ${name}`} about="Follows Settings › Plugins until you switch one here." rows={rows} projectId={projectId} />
+          <PluginGroup title={`Plugins in ${name}`} about="Each one follows Settings › Plugins until you switch it here." rows={rows} projectId={projectId} />
         ) : (
-          <p className="text-sm text-muted-foreground">This project&rsquo;s plugins are switched on the computer the project is on.</p>
+          <p className="text-sm text-muted-foreground">This project is not on this computer, so its plugins cannot be switched here.</p>
         )
       }
     </Slot>

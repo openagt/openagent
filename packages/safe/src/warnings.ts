@@ -73,9 +73,9 @@ export function outsideVm({ vm }: Pick<Safety, 'vm'>): Warning[] {
     {
       id: 'outside-vm',
       critical: true,
-      words: "Agents you run here don't run in the VM.",
-      detail: 'They can reach your files and logins. Run them in the VM instead.',
-      bar: "**NOT SAFE**: agents you run here don't run in the VM.",
+      words: 'Agents you start in this OpenAgent run outside the VM.',
+      detail: "They can reach your files and logins. Start them in the VM's OpenAgent instead.",
+      bar: '**NOT SAFE**: agents you start in this OpenAgent run outside the VM.',
       fix: { label: 'Open the VM', href: VM_URL },
     },
   ]
@@ -101,7 +101,7 @@ export function githubWarnings(deps: Partial<WarningsDeps> = {}): ((args: Warnin
     const theirs = await logins(accounts)
     const [found, reaches] = await Promise.all([here(again), Promise.all(theirs.map(async login => ({ login, reach: await reachOf(login, accounts)(again) })))])
     return [
-      ...theirs.filter(login => !isAgentLogin(login)).map((login): Warning => ({ id: `account:${login}`, critical: true, words: `Agents use @${login}, and its name doesn't end in \`-agent\`.`, detail: 'It may be your own account. Add your agents\' own account, named like you-agent, and remove this one.', fix: { label: 'Open accounts', settings: 'accounts' } })),
+      ...theirs.filter(login => !isAgentLogin(login)).map((login): Warning => ({ id: `account:${login}`, critical: true, words: `Agents use @${login}, which may be your own account: its name doesn't end in \`-agent\`.`, detail: 'Add a separate GitHub account for your agents, with a name like `you-agent`, and remove this one.', fix: { label: 'Open accounts', settings: 'accounts' } })),
       // A login of the person's that is their agents' own account in OpenAgent is no login of theirs.
       ...found.logins.filter(({ login }) => login === undefined || !theirs.some(one => isAgentLogin(one) && sameLogin(one, login))).map((login): Warning => ({ id: `${login.place}:${login.login ?? ''}`, critical: true, ...ownLoginWords(login) })),
       ...reaches.flatMap(({ login, reach }) => reachWarning(login, reach)),
@@ -115,7 +115,7 @@ export function githubWarnings(deps: Partial<WarningsDeps> = {}): ((args: Warnin
 /** What one agent's account was given, in a line, with the repositories behind it, each with its access; nothing when it was given none. */
 function reachWarning(login: string, reach: ReachedRepo[] | 'failed'): Warning[] {
   const id = `reach:${login}`
-  if (reach === 'failed') return [{ id, words: `GitHub didn't say what @${login} can access.`, detail: 'Add its login again if this stays.', fix: { label: 'Open accounts', settings: 'accounts' } }]
+  if (reach === 'failed') return [{ id, words: `Could not read from GitHub what @${login} can access.`, detail: 'If this keeps happening, add the account again.', fix: { label: 'Open accounts', settings: 'accounts' } }]
   const hidden = reach.filter(repo => repo.private).length
   const written = reach.filter(repo => repo.writes && !repo.own).length
   const reads = hidden > 0 && `read ${counted(hidden, 'private repo')}`

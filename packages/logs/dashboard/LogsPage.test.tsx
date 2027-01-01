@@ -63,7 +63,7 @@ test('with no session it says so where they would stand, once they are read, and
   const { rerender } = render(inShell([], { state: 'unknown' }))
   expect(screen.getByText('Loading…')).toBeTruthy()
   rerender(inShell([]))
-  expect(screen.getByText('No sessions yet. A session is listed here from the moment its agent starts.')).toBeTruthy()
+  expect(screen.getByText('No sessions yet.')).toBeTruthy()
   expect(screen.queryByRole('list')).toBeNull()
 })
 
@@ -303,14 +303,14 @@ describe('scrolled to its end', () => {
     const { rerender } = render(inShell(runs(50), { reach: 50 }))
     expect(drawn()).toBe(50)
     expect(list.asked).toHaveBeenLastCalledWith(50)
-    expect(screen.getByText('The 50 sessions last prompted on this computer, and older ones as you scroll.')).toBeTruthy()
+    expect(screen.getByText('The 50 most recently prompted sessions on this computer. Scroll for older ones.')).toBeTruthy()
     toEnd()
     expect(list.asked).toHaveBeenLastCalledWith(100)
     // They are not in yet: the end, still in view, asks for no more meanwhile.
     expect(watching).toHaveLength(0)
     rerender(inShell(runs(80), { reach: Infinity }))
     expect(drawn()).toBe(80)
-    expect(screen.getByText('Every session on this computer, the last prompted first.')).toBeTruthy()
+    expect(screen.getByText('All sessions on this computer, most recently prompted first.')).toBeTruthy()
     expect(document.querySelector('[data-log-end]')).toBeNull()
   })
 

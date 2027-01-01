@@ -116,10 +116,10 @@ export type ModuleCallResult = { ok: true; output: unknown } | { ok: false; erro
 export async function callModuleFunction(file: string, name: string, host: RpcComputerHost, input: unknown, { timeoutMs, changed }: { timeoutMs?: number; changed?: () => void } = {}): Promise<ModuleCallResult> {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return { ok: false, error: 'a call takes an object' }
   const functions = await load(file)
-  if (!functions) return { ok: false, error: 'the module’s server part did not load' }
+  if (!functions) return { ok: false, error: 'This part of OpenAgent did not load. Restart OpenAgent to try again.' }
   const fn = functions.get(name)
   if (!fn) return { ok: false, error: `the module has no function ${name}` }
-  if (JSON.stringify(input).length > (fn.maxInput ?? MAX_CALL_INPUT)) return { ok: false, error: 'the call input is too large' }
+  if (JSON.stringify(input).length > (fn.maxInput ?? MAX_CALL_INPUT)) return { ok: false, error: 'this is too large to send' }
   // One that changes something: no answer read before it stands in for a fresh one (kept-reads.ts), while it works nor after.
   const changes = fn.rpc !== 'read'
   if (changes) somethingChanged()

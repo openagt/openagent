@@ -202,7 +202,7 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner, () => Promise<Handed>]
     // None of the person's own setup: the session answers in words, and what it would load is only cost.
     const driver = driverFor(await codingAgent((await handed()).plugins, agent), 'write-line', { memory: false, connectors: false, skills: false })
     const written = await writeLine(driver, words, await lineContext(repo, git))
-    if ('failed' in written) throw new Refused({ ok: false, reason: 'not-written', detail: written.failed }, `the line was not written: ${written.failed}`)
+    if ('failed' in written) throw new Refused({ ok: false, reason: 'not-written', detail: written.failed }, written.failed)
     return { ok: true, ...written }
   },
 

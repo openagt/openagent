@@ -1,7 +1,7 @@
 {
   "name": "@openagt/dashboard",
   "version": "0.69.0",
-  "description": "OpenAgent: autonomous AI programming. Coding agents work your repos unattended and hand the result off as pull requests. This package is OpenAgent as it ships: the modules it runs, and the openagent command that serves the dashboard (@openagt/ui) with them.",
+  "description": "OpenAgent: autonomous AI programming. A local dashboard where coding agents work on your repos and hand you the result.",
   "keywords": [
     "ai",
     "agent",

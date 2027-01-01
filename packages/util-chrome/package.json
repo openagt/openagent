@@ -1,6 +1,6 @@
 {
   "name": "@openagt/util-chrome",
-  "description": "Find the Chrome of this computer: the one CHROME_PATH names, else one where Chrome usually is on this platform, else a Chrome command on PATH.",
+  "description": "Find Chrome on this computer: at CHROME_PATH, else in the usual places, else on PATH.",
   "license": "MIT",
   "repository": {
     "type": "git",

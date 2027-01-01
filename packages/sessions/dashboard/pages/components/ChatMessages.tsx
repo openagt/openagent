@@ -174,7 +174,7 @@ export function Answer({ question, answer, next = [], asked, sent, from }: Quest
       ))}
     </div>
   )
-  const line = (className: string) => sent !== undefined && (opensSent(sent) || sent.change !== undefined) && <MessageLine sent={sent} label={`${label}, in OpenAgent's words`} className={className} />
+  const line = (className: string) => sent !== undefined && (opensSent(sent) || sent.change !== undefined) && <MessageLine sent={sent} label={`${label}, as sent to the agent`} className={className} />
   const bubble = (
     <div className="group/prompt flex min-w-0 flex-1 flex-col items-end font-sans">
       {from !== undefined && <SentBy by={from} className="mb-1 pr-1" />}
@@ -244,7 +244,7 @@ export function WaitingPrompt({ text, waiting, attachments }: { text: string; wa
             type="button"
             onClick={waiting.onSendNow}
             disabled={down || waiting.sendingNow}
-            title="The agent reads the messages waiting now; what it runs goes on in the background"
+            title="The agent reads all waiting messages now. What it is running continues in the background."
             className="shrink-0 rounded-md px-1.5 text-xs leading-6 underline-offset-2 hover:text-foreground hover:underline disabled:opacity-50"
           >
             {waiting.sendingNow ? 'Sending…' : 'Send now'}
@@ -410,7 +410,7 @@ function ChangePanel({ change: { given, system } }: { change: ContextChange }) {
           </SentPart>
         ))}
         {system !== undefined && (
-          <SentPart label="System prompt" note={system === '' ? "OpenAgent's words in it are gone" : "OpenAgent's words in it, as they are now"}>
+          <SentPart label="System prompt" note={system === '' ? "OpenAgent's part was removed" : "OpenAgent's part, as it is now"}>
             {system !== '' && <SentWords text={system} />}
           </SentPart>
         )}
@@ -607,7 +607,7 @@ const sentText = (sent: SentPrompt): string => [...(sent.words !== undefined ? [
 // for a message of no command; a press on it opens the whole text the agent was sent (`sent`), and its time shows
 // beside it on hover. A text no module shows as cards is shown as it was sent (`text`); none when it is the command.
 // A message its module gives no card for has no bubble, and its line says what the module says the scheduler did
-// (`news.did`): "Scheduler reminded about a comment still owed".
+// (`news.did`): "Scheduler reminded about a comment not answered yet".
 
 export function SchedulerMessage({ news, text, sent, command, projectId, at, started, fresh = false }: { news: UiPromptCards | undefined; text: string; sent: SentPrompt | undefined; command: string | undefined; projectId?: string | undefined; at?: string | undefined; started: boolean; fresh?: boolean }) {
   const [open, setOpen] = useState<Opened>()

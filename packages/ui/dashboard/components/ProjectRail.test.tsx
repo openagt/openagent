@@ -235,7 +235,7 @@ describe("ProjectRail's Settings gear and an update of OpenAgent", () => {
     expect(badge.querySelector('svg')).toBeTruthy()
     fireEvent.focus(gear)
     const tip = await screen.findByRole('tooltip')
-    expect(tip.textContent).toBe('Updating OpenAgent' + 'The sessions at work go on meanwhile.')
+    expect(tip.textContent).toBe('Updating OpenAgent' + 'Sessions keep working meanwhile.')
   })
 
   test('while an update of OpenAgent is out, the still blue dot; its hover says it: the one place it shows', async () => {

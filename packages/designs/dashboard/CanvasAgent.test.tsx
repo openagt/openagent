@@ -135,7 +135,7 @@ describe('an empty design', () => {
     const onFirstBoard = vi.fn(async () => ({ ok: true as const }))
     renderWithHost(<DesignCanvas design={{ ...DESIGN, boards: [] }} written={{}} at={AT} fitKey="cart" onSend={vi.fn()} onFirstBoard={onFirstBoard} />, host())
     expect(screen.getByText('Nothing here yet.')).toBeTruthy()
-    const group = screen.getByRole('group', { name: 'A first board' })
+    const group = screen.getByRole('group', { name: 'Size of the first board' })
     expect(within(group).getAllByRole('button').map(button => button.textContent)).toEqual(['Desktop1280 × 800', 'Phone390 × 844', 'Square1080 × 1080', 'Letter816 × 1056'])
     await act(async () => void fireEvent.click(within(group).getByRole('button', { name: /Phone/ })))
     expect(onFirstBoard).toHaveBeenCalledWith('phone')

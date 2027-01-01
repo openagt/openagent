@@ -1,6 +1,6 @@
 {
   "name": "@openagt/scheduled-agents",
-  "description": "Automations: start coding agents on a schedule. The skills of a project and of the plugins on in it say which commands can run on a schedule, each with its check, its pace and how many at once, and each person switches them on for their own machine; the scheduler checks, and asks agent-runner to run one agent per due command. In the OpenAgent dashboard: the Automations page and card, and each project's scheduler, which runs while OpenAgent does wherever an automation is on. Where the runs it starts by itself stop on an agent's accounts is the usage-limit plugin's: without it, a run takes an account until that account is at its limit, as a person's run does.",
+  "description": "Automations: coding agents that start by themselves in your projects, on a schedule or when there is work.",
   "license": "MIT",
   "repository": {
     "type": "git",
