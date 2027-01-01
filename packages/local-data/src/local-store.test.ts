@@ -48,7 +48,7 @@ test("each scope has a folder of its own: the person's and each project's in the
     assert.equal(await readFile(join(folders.personal, 'projects', 'github.com', 'acme', 'shop', 'tickets', 'a.md'), 'utf8'), '# A\n')
     assert.equal(await readFile(join(folders.personal, 'projects', 'local', 'home', 'me', 'notes', 'queue.md'), 'utf8'), '- one\n')
     assert.equal(await readFile(join(folders.personal, 'no-project', 'sessions', 'me', '1.json'), 'utf8'), '{}')
-    assert.deepEqual((await readdir(folders.personal)).sort(), ['person', 'projects', 'sessions'], "nothing of this computer's is in the person's folder, the locks included")
+    assert.deepEqual((await readdir(folders.personal)).sort(), ['no-project', 'person', 'projects'], "nothing of this computer's is in the person's folder, the locks included")
     assert.equal(await store.read(projectScope({ ...SHOP, dir: '/srv/shop' }), 'tickets/a.md'), '# A\n', 'the same repository is the same project on every computer')
   } finally {
     await cleanup()

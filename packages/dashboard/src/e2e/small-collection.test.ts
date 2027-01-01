@@ -55,10 +55,10 @@ test('OpenAgent runs any collection of modules, with those they depend on (#3284
     assert.deepEqual(modules.map(module => [module.package, module.computer === true ? 'computer' : module.projects]), [
       ['@openagt/projects', 'computer'],
       ['@openagt/sessions', 'computer'],
+      ['@openagt/automations', [id]],
       ['@openagt/git-branches', [id]],
       ['@openagt/github', [id]],
       ['@openagt/github-auto-reply', [id]],
-      ['@openagt/automations', [id]],
       ['@openagt/skills', [id]],
     ])
     assert.equal((await fetch(url)).status, 200)

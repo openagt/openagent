@@ -27,7 +27,7 @@ async function recordSessions(to: Demo): Promise<void> {
       const startedAt = new Date(Date.UTC(2026, 6, 19, 10) - at * 60_000).toISOString()
       const card = { id: startedAt.replaceAll(/[:.]/g, '-'), startedAt, promptedAt: at === AGAIN ? '2026-07-19T11:00:00.000Z' : startedAt, endedAt: startedAt, status: 'done', intent: `prompt ${at}`, title: `Session ${at}` }
       const written = await writeSession(to.project.cwd, card as Parameters<typeof writeSession>[1], [{ kind: 'ended', status: 'done' }])
-      assert.ok(written.ok, `run ${at} is recorded`)
+      assert.ok(written.ok, `session ${at} is recorded`)
     }
   } finally {
     if (home === undefined) delete process.env.XDG_CONFIG_HOME
@@ -97,7 +97,7 @@ test('the Logs page lists the sessions of the sidebar\'s Log, one project\'s and
       // The session just started, then the old one prompted again, then the newest of the others.
       for (const list of ['[data-rail-part="log"]', 'main']) {
         const names = await page.evaluate<string[]>(`[...document.querySelectorAll('${list} a[href]')].map(link => link.getAttribute('aria-label') ?? link.textContent)`)
-        assert.deepEqual(names.flatMap(name => /^(ask which|Run \d+)/.exec(name)?.[0] ?? []).slice(0, 3), ['ask which', `Session ${AGAIN}`, 'Session 0'], list)
+        assert.deepEqual(names.flatMap(name => /^(ask which|Session \d+)/.exec(name)?.[0] ?? []).slice(0, 3), ['ask which', `Session ${AGAIN}`, 'Session 0'], list)
       }
       assert.equal(await page.locator('[data-slot="sidebar"]').getByText('Waiting on human').count(), 0)
       for (const list of ['[data-rail-part="log"]', 'main']) assert.equal(await page.locator(`${list} [aria-label="Needs answer"], ${list} :text-is("Needs answer")`).count() > 0, true, `${list} marks what waits`)
