@@ -39,7 +39,7 @@ const BIN = fileURLToPath(new URL('../../bin/agent-runner', import.meta.url))
 /**
  * Whether a run on the coding agent `driver` of `plugins` (the first when none is named) can
  * start on this computer, asked before it spends a checkout: what the agent says stands in the way
- * (its CLI missing or logged out: the session would die before its first turn) and warns of. What
+ * (its CLI missing or signed out: the session would die before its first turn) and warns of. What
  * this computer's host checks before a Start (`host.ts`), and what a person's run and a scheduler's
  * tick refuse on. The module that answers for the project's git host is asked whether the account
  * runs work as there can be used, `login` when one is named: a project no module answers for runs

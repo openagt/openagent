@@ -24,12 +24,12 @@ describe('useStartAgent', () => {
   })
 
   test('a refusal is shown as it is, and answers no run', async () => {
-    startSession.mockResolvedValue({ ok: false, error: 'Claude Code is not logged in.' })
+    startSession.mockResolvedValue({ ok: false, error: 'Claude Code is not signed in.' })
     const { result } = renderHook(() => useStartAgent())
     let started: unknown = 'not yet'
     await act(async () => void (started = await result.current.start('p1', 'go')))
     expect(started).toBeUndefined()
-    expect(result.current.error).toBe('Claude Code is not logged in.')
+    expect(result.current.error).toBe('Claude Code is not signed in.')
     expect(result.current.busy).toBe(false)
   })
 })

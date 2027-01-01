@@ -14,9 +14,9 @@ describe('AgentErrorCount', () => {
   })
 
   test('one error reads singular, the count alone: its headline is the hover', () => {
-    render(<AgentErrorCount events={[{ kind: 'error', headline: 'gh is not logged in' }]} />)
+    render(<AgentErrorCount events={[{ kind: 'error', headline: 'gh is not signed in' }]} />)
     expect(screen.getByText('1 error')).toBeTruthy()
-    expect(screen.queryByText(/gh is not logged in/)).toBeNull()
+    expect(screen.queryByText(/gh is not signed in/)).toBeNull()
   })
 
   test("the error a failed run's state already names is not counted again", () => {
@@ -29,7 +29,7 @@ describe('AgentErrorCount', () => {
     expect(container.textContent).toBe('')
     cleanup()
     // An error the run went on from is another fact, and still counts beside the failure.
-    render(<AgentErrorCount events={[{ kind: 'error', headline: 'gh is not logged in' }, ...failed]} />)
+    render(<AgentErrorCount events={[{ kind: 'error', headline: 'gh is not signed in' }, ...failed]} />)
     expect(screen.getByText('1 error')).toBeTruthy()
   })
 
@@ -53,7 +53,7 @@ describe('AgentErrorCount', () => {
     expect(screen.getByText('1 error')).toBeTruthy()
     cleanup()
     // And an error of the latest turn counts, however well the turns before it ended.
-    render(<AgentErrorCount events={[...resumed, { kind: 'end', ok: true }, { kind: 'driver', event: { type: 'start', prompt: 'And this?' } }, { kind: 'error', headline: 'gh is not logged in' }, { kind: 'end', ok: true }]} />)
+    render(<AgentErrorCount events={[...resumed, { kind: 'end', ok: true }, { kind: 'driver', event: { type: 'start', prompt: 'And this?' } }, { kind: 'error', headline: 'gh is not signed in' }, { kind: 'end', ok: true }]} />)
     expect(screen.getByText('1 error')).toBeTruthy()
   })
 

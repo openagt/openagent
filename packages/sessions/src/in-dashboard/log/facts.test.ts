@@ -29,12 +29,12 @@ test('sessionInfo keeps the workspace the run used, so a removed worktree is sti
 test('agentErrors folds the errors the agent reported, oldest first (#1500)', () => {
   assert.deepEqual(agentErrors([]), [])
   const events: RunEvent[] = [
-    { kind: 'error', headline: 'gh is not logged in', detail: 'ran `gh auth status`' },
+    { kind: 'error', headline: 'gh is not signed in', detail: 'ran `gh auth status`' },
     { kind: 'branch', branch: 'agent-update-tickets' },
     { kind: 'error', headline: 'tickets/meta.json has no lastImportedAt' },
   ]
   assert.deepEqual(agentErrors(events), [
-    { headline: 'gh is not logged in', detail: 'ran `gh auth status`' },
+    { headline: 'gh is not signed in', detail: 'ran `gh auth status`' },
     { headline: 'tickets/meta.json has no lastImportedAt' },
   ])
 })
@@ -42,13 +42,13 @@ test('agentErrors folds the errors the agent reported, oldest first (#1500)', ()
 test('agentErrors also counts the error lines the run\'s tool writes in the diary: first line the headline, the rest the detail', () => {
   const events: RunEvent[] = [
     { kind: 'driver', event: { type: 'text', text: 'working' } },
-    { kind: 'driver', event: { type: 'error', message: 'claude exited with code 1\nstderr: not logged in\n' } },
-    { kind: 'error', headline: 'gh is not logged in' },
+    { kind: 'driver', event: { type: 'error', message: 'claude exited with code 1\nstderr: not signed in\n' } },
+    { kind: 'error', headline: 'gh is not signed in' },
     { kind: 'driver', event: { type: 'error', message: 'rate limited' } },
   ]
   assert.deepEqual(agentErrors(events), [
-    { headline: 'claude exited with code 1', detail: 'stderr: not logged in' },
-    { headline: 'gh is not logged in' },
+    { headline: 'claude exited with code 1', detail: 'stderr: not signed in' },
+    { headline: 'gh is not signed in' },
     { headline: 'rate limited' },
   ])
   // A notice is something the driver worked around, not an error.

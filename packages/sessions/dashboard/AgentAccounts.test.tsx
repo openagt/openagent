@@ -37,7 +37,7 @@ describe('Agent accounts', () => {
     expect(screen.getByRole('link', { name: 'https://claude.ai/status' }).getAttribute('href')).toBe('https://claude.ai/status')
     expect(screen.getByRole('alert').textContent).toBe('See https://claude.ai/status\ncurl: (6) Could not resolve host')
     // An agent that is here, or whose fix is its log-in, has no install press: never a command of the computer's CLI run from the page.
-    rerender(<InstallAgent state={{ ...missing, fix: { kind: 'log-in', command: 'claude auth login', problem: '`claude` is not logged in.' } }} onChanged={onChanged} />)
+    rerender(<InstallAgent state={{ ...missing, fix: { kind: 'sign-in', command: 'claude auth login', problem: '`claude` is not signed in.' } }} onChanged={onChanged} />)
     expect(screen.queryByRole('button')).toBeNull()
   })
 
@@ -83,10 +83,10 @@ describe('Agent accounts', () => {
 
   test('the agent menu offers no login the agent does not have, and names the one runs really take; alone it stays', () => {
     const row = (name: string, own: boolean, more: object = {}) => ({ id: name, name, own, windows: [], ...more })
-    const view = { now: 0, accounts: [row('Claude login on VPS', true, { loggedOut: true }), row('test', false), row('Suleiman', false)] }
+    const view = { now: 0, accounts: [row('Claude login on VPS', true, { signedOut: true }), row('test', false), row('Suleiman', false)] }
     expect(runAccounts(view).map(account => account.name)).toEqual(['test', 'Suleiman'])
     expect(firstAccount(view)?.name).toBe('test')
-    const alone = { now: 0, accounts: [row('Claude login on VPS', true, { loggedOut: true })] }
+    const alone = { now: 0, accounts: [row('Claude login on VPS', true, { signedOut: true })] }
     expect(runAccounts(alone).map(account => account.name)).toEqual(['Claude login on VPS'])
   })
 

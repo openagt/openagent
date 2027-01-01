@@ -118,11 +118,11 @@ test("on a computer whose VM is on, every page says that agents run here aren't 
   assert.deepEqual(outsideVm({ vm: 'inside' }), [], 'in the VM, agents run there')
 })
 
-test("once `gh` is logged out of a login here, its warning goes at once, with no new look; the others stay", async () => {
+test("once `gh` is signed out of a login here, its warning goes at once, with no new look; the others stay", async () => {
   let looks = 0
   const warnings = githubWarnings({ ...nothing, own: async () => (looks++, [{ place: 'gh', login: 'ann' }, { place: 'gh', login: 'ann-work' }, { place: 'ssh', login: 'ann' }]) })
   assert.deepEqual((await warnings({}, accounts)).map(warning => warning.id), ['gh:ann', 'gh:ann-work', 'ssh:ann'])
-  warnings.loggedOut('Ann')
+  warnings.signedOut('Ann')
   assert.deepEqual((await warnings({}, accounts)).map(warning => warning.id), ['gh:ann-work', 'ssh:ann'])
   assert.equal(looks, 1)
 })

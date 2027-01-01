@@ -224,14 +224,14 @@ test("a call another computer holding the account took, its 👀 on it, is left 
 })
 
 test('a session that cannot start now puts no 👀, and the call is heard again at the next look', async () => {
-  let why: string | undefined = 'Claude Code is logged out.'
+  let why: string | undefined = 'Claude Code is signed out.'
   const lines: string[] = []
   const f = await fixture(PING, { notReady: async () => why, log: line => void lines.push(line) })
   try {
     await f.looks()
     assert.deepEqual(f.started, [])
     assert.deepEqual(f.eyed(), [])
-    assert.match(lines.join('\n'), /no session for @brillout's words on .* as @brillout-agent: Claude Code is logged out\./)
+    assert.match(lines.join('\n'), /no session for @brillout's words on .* as @brillout-agent: Claude Code is signed out\./)
     // Half an hour on, GitHub is still asked for what changed since before that call.
     f.at('2026-12-12T10:30:00Z')
     await f.again()

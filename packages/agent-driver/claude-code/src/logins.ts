@@ -11,7 +11,7 @@ import { isSignInCode, mintClaude, type Mint } from './claude-login.js'
 // Claude Code's accounts (`RunAgent.accounts`, the list `claude`): the person's own login, which
 // Claude Code keeps, and the ones added beside it, each a whole login of Claude Code's own in a
 // folder of its own (`claude auth login`, `claude-accounts.ts`), which Claude Code renews as it
-// uses it, until the login reaches its time limit. Taking one off the list logs it out there and
+// uses it, until the login reaches its time limit. Taking one off the list signs it out there and
 // takes its folder away. One whose login is gone or has ended is said signed out: signed in to
 // again, it keeps its place on the list.
 //
@@ -26,7 +26,7 @@ import { isSignInCode, mintClaude, type Mint } from './claude-login.js'
 export const READING_KEPT_MS = 6 * 60_000
 
 /** How long Claude Code's logout gets: a page's call ends at 30 seconds. */
-const LOG_OUT_MS = 25_000
+const SIGN_OUT_MS = 25_000
 
 /** A model's own week by the name a turn gives it: `Current week (Opus)` is `seven_day_opus`, and `Current week (Sonnet only)` `seven_day_sonnet`. */
 function modelWeek(label: string): string | undefined {
@@ -89,7 +89,7 @@ export interface ClaudeLoginsDeps {
   /** Claude Code's `/usage` with `env`, its reading kept in `keptIn`: an added account's. */
   usageIn?: (env: NodeJS.ProcessEnv, keptIn: string) => Promise<DriverAccountUsage>
   /** Claude Code's own logout with `env`: an added account's, as it is taken off the list. */
-  logOutIn?: (env: NodeJS.ProcessEnv) => Promise<void>
+  signOutIn?: (env: NodeJS.ProcessEnv) => Promise<void>
   /** The clock a kept reading is told old by. */
   now?: () => number
 }
@@ -107,8 +107,8 @@ function readdirSafe(dir: string): string[] {
 }
 
 /** Claude Code's own logout with `env`. */
-function claudeLogOut(env: NodeJS.ProcessEnv): Promise<void> {
-  return new Promise<void>((resolve, reject) => execFile('claude', ['auth', 'logout'], { env, timeout: LOG_OUT_MS }, err => (err ? reject(err) : resolve())))
+function signOutOfClaude(env: NodeJS.ProcessEnv): Promise<void> {
+  return new Promise<void>((resolve, reject) => execFile('claude', ['auth', 'logout'], { env, timeout: SIGN_OUT_MS }, err => (err ? reject(err) : resolve())))
 }
 
 /** Claude Code's accounts on this computer. */
@@ -116,7 +116,7 @@ export function claudeLogins(deps: ClaudeLoginsDeps = {}): AgentLogins {
   const mint = deps.mint ?? mintClaude
   const usage = deps.usage ?? (() => readClaudeUsage({ env: ownEnv(process.env) }))
   const usageIn = deps.usageIn ?? ((env, keptIn) => readClaudeUsage({ env, keptIn }))
-  const logOutIn = deps.logOutIn ?? claudeLogOut
+  const signOutIn = deps.signOutIn ?? signOutOfClaude
   const now = deps.now ?? Date.now
   /** Whether an added account's folder keeps a login: none for one signed out or whose login ended, nor for one with no folder here. */
   const addedLoginThere = (account: AgentAccount, env: NodeJS.ProcessEnv): boolean => {
@@ -136,8 +136,8 @@ export function claudeLogins(deps: ClaudeLoginsDeps = {}): AgentLogins {
     installed: async () => (await probeCli('claude', ['--version'])).ok,
     ownLoginThere,
     whoIs: (account, env) => Promise.resolve(account.login === undefined ? whoIn(ownDir(env)) : isFolderAccount(account) ? whoIn(accountFolder(account, env)) : {}),
-    async logOut(env) {
-      await claudeLogOut(ownEnv(env))
+    async signOut(env) {
+      await signOutOfClaude(ownEnv(env))
       // What was read of the login is not the next one's.
       rmSync(claudeUsagePath(env), { force: true })
     },
@@ -149,11 +149,11 @@ export function claudeLogins(deps: ClaudeLoginsDeps = {}): AgentLogins {
     },
     async signIn(accounts, said, env) {
       // A folder no account on the list names is a sign-in's that never ended its own way (its process
-      // stopped as it was cancelled): logged out there and taken away before the next one begins.
+      // stopped as it was cancelled): signed out there and taken away before the next one begins.
       const named = new Set(accounts.flatMap(account => (account.login !== undefined ? [account.login] : [])))
       for (const left of readdirSafe(claudeAccountsDir(env)).filter(name => !named.has(name))) {
         const leftover = join(claudeAccountsDir(env), left)
-        if (folderAccountId(leftover) !== undefined) await logOutIn(folderEnv(leftover, env)).catch(() => {})
+        if (folderAccountId(leftover) !== undefined) await signOutIn(folderEnv(leftover, env)).catch(() => {})
         rmSync(leftover, { recursive: true, force: true })
       }
       // A folder of its own, the login signed in there with Claude Code's own sign-in in this computer's browser.
@@ -172,7 +172,7 @@ export function claudeLogins(deps: ClaudeLoginsDeps = {}): AgentLogins {
         ...(said.signal ? { signal: said.signal } : {}),
       })
       const drop = async () => {
-        await logOutIn(folderEnv(folder, env)).catch(() => {})
+        await signOutIn(folderEnv(folder, env)).catch(() => {})
         rmSync(folder, { recursive: true, force: true })
       }
       if (!signed.ok) {
@@ -197,7 +197,7 @@ export function claudeLogins(deps: ClaudeLoginsDeps = {}): AgentLogins {
       if (!isFolderAccount(account)) return
       const folder = accountFolder(account, env)
       if (!existsSync(folder)) return
-      await logOutIn(folderEnv(folder, env)).catch(() => {})
+      await signOutIn(folderEnv(folder, env)).catch(() => {})
       rmSync(folder, { recursive: true, force: true })
     },
     async usage(account, env, since) {

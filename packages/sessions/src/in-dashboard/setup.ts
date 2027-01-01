@@ -5,7 +5,7 @@ import { codingAgents } from '../agents.js'
 import { OWN_SETUP } from '../engine/config.js'
 import { hasAddedAccount } from '../accounts/accounts.js'
 
-// Whether each coding agent can run on this computer (`RunAgent.ready`): installed, logged in,
+// Whether each coding agent can run on this computer (`RunAgent.ready`): installed, signed in,
 // and what a press does about what is missing. An agent whose program is missing is installed by
 // the command its package declared, never one a page sent, run here to its end while the page
 // follows it; an agent with no account gets one in the accounts' own window.
@@ -18,14 +18,14 @@ export interface AgentState {
   label: string
   /** Its accounts' list, where it has one: what an account is added to. */
   list?: string
-  /** Installed and logged in, or it could not say otherwise. */
+  /** Installed and signed in, or it could not say otherwise. */
   ready: boolean
   /** What is in the way, in words. */
   problem?: string
   /** What a press does about it, when the agent's package declared a command for it. */
   fix?: DriverFix
   /** The agent's own login is out, and runs use an added account: the own login is no account to show. */
-  ownLoggedOut?: true
+  ownSignedOut?: true
   /** The install a press started, going on. */
   fixing?: 'install'
   /** Why the last press's install failed. */
@@ -75,7 +75,7 @@ export async function agentState(agent: RunAgent): Promise<AgentState> {
     ready: ready.problems.length === 0,
     ...(ready.problems[0] !== undefined ? { problem: ready.problems[0] } : {}),
     ...(ready.fix ? { fix: ready.fix } : {}),
-    ...(ready.ownLoggedOut ? { ownLoggedOut: true as const } : {}),
+    ...(ready.ownSignedOut ? { ownSignedOut: true as const } : {}),
     ...(press?.fixing ? { fixing: press.fixing } : {}),
     ...(press?.failed !== undefined && ready.problems.length > 0 ? { failed: press.failed } : {}),
   }

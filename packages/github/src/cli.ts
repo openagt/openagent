@@ -66,7 +66,7 @@ ${helpRows([
   ['repos [--user <login>] [--owner <name>]', 'the repositories of <name>, a GitHub user or organization (default: the account itself), as the account <login> (default: the account runs use) sees them, its private ones too: { login, owner, repos: [{ address, url, private, pushedAt, description }] }, the newest pushed first, at most 300'],
   ['people <email>...', `the GitHub accounts behind the project's commit emails: [{ email, login, avatar }], one per email a commit of the repository's is signed with by an account, or that is GitHub's own address for one (at most 20 asked at once); any other email is left out`],
   ['accounts [--host <host>]', `OpenAgent's own GitHub accounts and the one its runs use: { host, name, requestWord, logo, tool, installed, install, accounts: [{ login, runs, ok, avatar, addWorkflowScope? }], loggingIn? }; a host other than github.com is refused (not-mine)`],
-  ['login', 'add an account to OpenAgent, logged in in the browser: { code, url }, the code typed at url; gh waits on for the yes.'],
+  ['login', 'add an account to OpenAgent, signed in in the browser: { code, url }, the code typed at url; gh waits on for the yes.'],
   ['stop-login', `give up the login under way: its gh stops waiting, nothing of it is kept. The account is OpenAgent's own: the person's gh, git and keychain stay as they are`],
   ['install', `put gh on this computer with no admin: Homebrew where it is, else GitHub's build into ~/.local/bin; answers once it started, and accounts says installing until it ended, then installFailed if it did`],
   ['env [--user <login>]', 'the environment a run gets to work as <login> (default: the account runs use): { env }, its gh folder, its token for gh and for git, its name on commits; refused (no-account) when OpenAgent has no account'],
@@ -616,7 +616,7 @@ function createRefusalLine(outcome: (CreateOffer | CreateOutcome) & { ok: false 
   switch (outcome.reason) {
     case 'has-remote':
       return 'this project already has an origin remote'
-    case 'not-logged-in':
+    case 'not-signed-in':
       return `GitHub could not be reached as you: ${outcome.detail}`
     case 'create-failed':
       return `the repository could not be created: ${outcome.detail}`

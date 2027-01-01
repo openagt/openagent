@@ -167,7 +167,7 @@ export function loginEnded(dir: string): boolean {
 
 /**
  * Who the person's own Claude login on this computer is, as Claude Code keeps it after a browser
- * login: what a login this computer makes for another goes with. Nothing when it is logged in to
+ * login: what a login this computer makes for another goes with. Nothing when it is signed in to
  * no account, or keeps no id.
  */
 export function claudeAccountHere(env: NodeJS.ProcessEnv = process.env): string | undefined {

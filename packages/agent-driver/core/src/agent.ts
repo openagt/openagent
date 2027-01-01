@@ -122,7 +122,7 @@ export interface RunAgent {
    * `effort` is the one for a model, by its full id. Absent: it has no settings that are read.
    */
   saved?(opts: { cwd?: string; personal: PersonalSetup }): Promise<AgentSaved>
-  /** What would stop a run on it here, asked before a run spends a checkout: its CLI missing or logged out. */
+  /** What would stop a run on it here, asked before a run spends a checkout: its CLI missing or signed out. */
   ready(opts: RunAgentReadyOptions): Promise<DriverReadiness>
   /** The driver one run's sessions start on, unrestricted: nobody is there to approve what its agent does in the run's checkout. */
   driver(opts: RunAgentOptions): Driver
@@ -1001,12 +1001,12 @@ export interface DriverReadiness {
   /** What a press does about the problem, when the adapter has a command for it: install the CLI, or log it in. */
   fix?: DriverFix
   /** The CLI's own login is out, and an added account is what runs use: its own login is no account to show. */
-  ownLoggedOut?: true
+  ownSignedOut?: true
 }
 
 /** The command a press runs about a problem: one the adapter declared, never one from a page. */
 export interface DriverFix {
-  kind: 'install' | 'log-in'
+  kind: 'install' | 'sign-in'
   /** A shell command line, shown under the button as it is run. */
   command: string
   /** The line of `problems` this answers: a page that says it in its own words, beside its press, leaves that line out. */
@@ -1139,7 +1139,7 @@ export interface AgentLogins {
   readonly list: string
   /** The service an account is at, as a person reads it in a sentence: `Claude`, `Codex`. */
   readonly service: string
-  /** The logins the agent takes from its environment before its own: one given there is not logged out here. */
+  /** The logins the agent takes from its environment before its own: one given there is not signed out here. */
   readonly envLogins: readonly string[]
   /** Whether the agent's program is on this computer: an account of it cannot be added before. */
   installed(): Promise<boolean>
@@ -1147,8 +1147,8 @@ export interface AgentLogins {
   ownLoginThere(env: NodeJS.ProcessEnv): boolean
   /** Who a login is at the agent's service, as the agent keeps it: the person's own (an account with no `login`) or an added one's. Empty where it keeps nothing of it: no login there. */
   whoIs(account: AgentAccount, env: NodeJS.ProcessEnv): Promise<LoginWho>
-  /** Log the person's own login out, with the agent's own logout: their terminal is logged out with it. */
-  logOut(env: NodeJS.ProcessEnv): Promise<void>
+  /** Sign the person's own login out, with the agent's own logout: their terminal is signed out with it. */
+  signOut(env: NodeJS.ProcessEnv): Promise<void>
   /** Sign a new account in, the person told where as `said` lets: its login, or why not. One of `accounts` is not kept a second time: which one is answered (`listed`), where the agent can tell who an account is. The person's own is one only while its login is there ({@link ownLoginThere}). */
   signIn(accounts: readonly AgentAccount[], said: SignInSaid, env: NodeJS.ProcessEnv): Promise<SignedIn>
   /** Whether `code` is the kind of code its sign-in page gives to bring back ({@link SignInSaid.onLink}). */

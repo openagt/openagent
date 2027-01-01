@@ -22,8 +22,8 @@ export function notInstalled(state: AgentState): boolean {
 }
 
 /** Whether what is in the way of the agent is its own login. */
-export function loggedOut(state: AgentState): boolean {
-  return / logged in/.test(state.problem ?? '')
+export function signedOut(state: AgentState): boolean {
+  return / signed in/.test(state.problem ?? '')
 }
 
 /** The note about this computer that the agent `id` has a newer version out. */

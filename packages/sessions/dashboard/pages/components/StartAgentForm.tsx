@@ -22,7 +22,7 @@ import { Composer, type ComposerHandle } from './Composer.js'
 // Start a run in the selected project (#405): a free-text box, where `/` lists the project's
 // commands, and Start (the server part's `start`), which hands it to this computer's
 // sessions. The editor + control row are the shared Composer (#721); this form owns the submit.
-// What would stop the run (a coding agent not installed or logged out) is said before the Start,
+// What would stop the run (a coding agent not installed or signed out) is said before the Start,
 // from the sessions' own check. What a press fixes is a step, as a module's item about the run says it in the check's place (connecting
 // GitHub, connecting the agent), numbered in one card with its press (his pick A, 2026-12-18), not
 // a red error; what no press fixes, a line of its own. All of it is said

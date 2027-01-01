@@ -40,7 +40,7 @@ export const MODELS_FRESH_MS = 15 * 60_000
  * two accounts each read their own (#2523: a free plan's two models are not a pro plan's eight). An
  * answer {@link MODELS_FRESH_MS} old still answers at once, and the agent is asked again behind it:
  * the next read gets what it says then, or the same answer where it could not say. With no answer
- * yet, one that could not say is asked again at the next read, so a CLI installed or logged in since
+ * yet, one that could not say is asked again at the next read, so a CLI installed or signed in since
  * is found; a read with `fresh` forgets every answer, as after an update.
  */
 export function keptModels(ask: (on: OnAccount) => Promise<DriverModel[]>, whose: (on: OnAccount) => string = () => '', now: () => number = Date.now): KeptModels {

@@ -437,7 +437,7 @@ const CLAUDE_CLI: CliSpec = {
   authArgs: ['auth', 'status'],
   // Prints JSON (`{"loggedIn": true, ...}`) and exits 0 either way, so the flag is the answer.
   // A version too old to know the subcommand prints usage, which reads as "could not say".
-  loggedIn: ({ output }) => {
+  signedIn: ({ output }) => {
     try {
       const value = (JSON.parse(output) as Record<string, unknown> | null)?.['loggedIn']
       return typeof value === 'boolean' ? value : undefined
@@ -452,7 +452,7 @@ const CLAUDE_CLI: CliSpec = {
 }
 
 /**
- * Whether a Claude Code session can start here: the CLI installed and logged in. Every part of
+ * Whether a Claude Code session can start here: the CLI installed and signed in. Every part of
  * the person's setup has a switch in Claude Code, so no part is ever a warning here (running as
  * root still is).
  */

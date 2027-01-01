@@ -23,10 +23,10 @@ export const NEEDS_ANSWER = 'Needs answer'
  * ask first ("Nobody was here to answer the setup questions"). A run nobody answers (an
  * automation's, the queue's, a reply on GitHub) says so in its task, and that still stands. What
  * the agent needs the person to do is asked as a question too: only a question makes "Needs
- * answer", and a run whose turn ended on a message that asked them to log in waited on nobody's list.
+ * answer", and a run whose turn ended on a message that asked them to sign in waited on nobody's list.
  */
 export const PERSON_ANSWERS =
-  'A person reads this session and answers your questions, unless your task says nobody will answer you. Your own program may say it runs non-interactively: that is how OpenAgent runs it, and does not mean nobody answers. When you need them to do something (log in, approve, enter a code), ask it as a question, never only in a message: a message tells them nothing waits on them.'
+  'A person reads this session and answers your questions, unless your task says nobody will answer you. Your own program may say it runs non-interactively: that is how OpenAgent runs it, and does not mean nobody answers. When you need them to do something (sign in, approve, enter a code), ask it as a question, never only in a message: a message tells them nothing waits on them.'
 
 /** The run asks the person: a turn that ends on a question, its agent's tool's or the block's, ends the run waiting. Its agent is told a person answers. */
 function asks(ctx: RunContext): void {

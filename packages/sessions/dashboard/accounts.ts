@@ -33,7 +33,7 @@ export interface AccountRow {
   /** Whose it is, in words ("@brillout's"), where it is shared with the person and not theirs. */
   sharedBy?: string
   /** The person's own, and the agent has no such login: runs skip it while another account is there. */
-  loggedOut?: true
+  signedOut?: true
   /** How full it is, shortest window first; none when nothing said it yet. */
   windows: AccountWindow[]
   /** When those were said, epoch ms, when not now: an added Claude account is known from its last run. */
@@ -99,7 +99,7 @@ export function accountRows(listed: readonly Listed[], used: readonly Used[], no
       name: account.who ?? account.name,
       own: account.own,
       ...(account.mine === false && account.of !== undefined ? { sharedBy: account.of } : {}),
-      ...(account.signedOut ? { loggedOut: true as const } : {}),
+      ...(account.signedOut ? { signedOut: true as const } : {}),
       windows: accountWindows(usage?.windows ?? []),
       ...(usage?.at !== undefined ? { asOf: usage.at } : {}),
       ...(account.limitedUntil !== undefined && account.limitedUntil > now ? { limitedUntil: account.limitedUntil, ...(account.refused !== undefined ? { refused: account.refused } : {}) } : {}),
@@ -112,7 +112,7 @@ function inOrder(accounts: readonly AccountRow[]): AccountRow[] {
   const rows = accounts.map(({ state: _was, ...row }): AccountRow => row)
   // The first free one is the one a run takes; with one account there is no order to say.
   if (rows.length > 1) {
-    const free = rows.filter(row => row.limitedUntil === undefined && (!row.loggedOut || rows.every(other => other.own)))
+    const free = rows.filter(row => row.limitedUntil === undefined && (!row.signedOut || rows.every(other => other.own)))
     for (const row of rows) if (row.limitedUntil !== undefined) row.state = 'limited'
     if (free[0]) free[0].state = 'next'
   }
@@ -174,7 +174,7 @@ export function useAccounts(host: ModuleHost, list: string | undefined, on = tru
 
 /** The accounts a run can take: the person's own is left out when the agent has no such login and another account is there. */
 export function runAccounts(view: AccountsView): AccountRow[] {
-  const there = view.accounts.filter(account => !account.loggedOut)
+  const there = view.accounts.filter(account => !account.signedOut)
   return there.length > 0 ? there : view.accounts
 }
 

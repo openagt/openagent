@@ -107,7 +107,7 @@ test('a turn on an added account runs from a home with its own login and the con
     assert.equal(await readlink(join(home, 'config.toml')), join(base, 'config.toml'))
   }))
 
-test('who a Codex home is logged in as: the name, the email and the plan, each where it is said; one person in one workspace is one account', () =>
+test('who a Codex home is signed in as: the name, the email and the plan, each where it is said; one person in one workspace is one account', () =>
   inDir(async dir => {
     const write = async (name: string, text: string) => (await mkdir(join(dir, name)), writeFile(join(dir, name, 'auth.json'), text))
     await write('a', auth('dani', 'ws-1', 'Dani'))

@@ -32,7 +32,7 @@ test('`openagent vm on` sets the VM up at half of the computer, asks the passwor
   assert.deepEqual(admin, [['install QEMU']])
   assert.equal(out[0], '◆ Setting up a VM for your agents: 4 CPUs, 8 GB of memory, up to 100 GB of disk')
   assert.ok(out.includes("◆ Checking that the VM can't reach programs on this computer"))
-  assert.match(out.join('\n'), /The VM is on\. Its OpenAgent is at http:\/\/127\.42\.0\.0:4200\n  The VM starts whenever you log in\. OpenAgent on this computer stays at http:\/\/localhost:4200\.\n  Its automations still start agents outside the VM: switch them off on its Automations page, and set them up again in the VM\./)
+  assert.match(out.join('\n'), /The VM is on\. Its OpenAgent is at http:\/\/127\.42\.0\.0:4200\n  The VM starts whenever you sign in\. OpenAgent on this computer stays at http:\/\/localhost:4200\.\n  Its automations still start agents outside the VM: switch them off on its Automations page, and set them up again in the VM\./)
   assert.equal(readSafety().vm, 'on')
   const again = terminal()
   assert.equal(await runVmCommand([], again.io, computer), 0)

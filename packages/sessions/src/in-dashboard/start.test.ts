@@ -134,17 +134,17 @@ test("where the project's next session works is read as the start decides it, wi
 
 test("the launcher's check is the sessions', for the agent picked; one that breaks is said, and stops nothing", async () => {
   const asked: unknown[] = []
-  const loggedOut = { problems: ['Claude Code is not logged in.'], warnings: [], fix: { kind: 'log-in' as const, command: 'claude login', problem: 'Claude Code is not logged in.' } }
+  const signedOut = { problems: ['Claude Code is not signed in.'], warnings: [], fix: { kind: 'sign-in' as const, command: 'claude login', problem: 'Claude Code is not signed in.' } }
   const sessions = {
     check: async (request: Pick<SessionRequest, 'project' | 'options'>) => {
       asked.push([request.project?.dir, request.options])
       if (request.options['agent-driver']?.driver === 'codex') throw new Error('the check broke')
-      return { ...loggedOut, ownLoggedOut: true as const }
+      return { ...signedOut, ownSignedOut: true as const }
     },
   }
-  assert.deepEqual(await startCheck(sessions, rpcHost(), {}), loggedOut)
+  assert.deepEqual(await startCheck(sessions, rpcHost(), {}), signedOut)
   assert.deepEqual(await startCheck(sessions, rpcHost(), { options: { 'agent-driver': { driver: 'codex' } } }), { problems: [], warnings: ['the check broke'] })
-  assert.deepEqual(await startCheck(sessions, rpcHost(NO_PROJECT), {}), loggedOut)
+  assert.deepEqual(await startCheck(sessions, rpcHost(NO_PROJECT), {}), signedOut)
   assert.deepEqual(asked, [['/work/project', {}], ['/work/project', { 'agent-driver': { driver: 'codex' } }], [undefined, {}]])
 })
 

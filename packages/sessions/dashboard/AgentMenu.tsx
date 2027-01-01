@@ -626,12 +626,12 @@ function ProfileAccounts({ label, list, picked, busy, onChange }: { label: strin
  * A coding agent's accounts to pick from, a line of the profile's form whose list ticks them:
  * "Every account, also new ones", ticked while none is picked, is every one of this computer's,
  * also one added later; one or more ticked, those alone, where the computer has them. This
- * computer's own login, logged out, is offered only while it is picked, and says so.
+ * computer's own login, signed out, is offered only while it is picked, and says so.
  */
 export function AccountPicks({ label, accounts: all, picked, busy, onTick, onAll }: { label: string; accounts: readonly AccountRow[]; picked: Set<string>; busy: boolean; onTick: (id: string, on: boolean) => void; onAll: () => void }) {
-  const accounts = all.filter(account => !account.loggedOut || picked.has(account.id))
+  const accounts = all.filter(account => !account.signedOut || picked.has(account.id))
   if (accounts.length === 0) return null
-  const nameOf = (account: AccountRow) => (account.loggedOut ? `${account.name}, signed out` : account.name)
+  const nameOf = (account: AccountRow) => (account.signedOut ? `${account.name}, signed out` : account.name)
   const value = picked.size === 0 ? 'Every account' : accounts.filter(account => picked.has(account.id)).map(nameOf).join(', ') || [...picked].join(', ')
   return (
     <SetupLine icon={<Users aria-hidden />} label={`${label} accounts`} value={value} disabled={busy} className="w-72">

@@ -45,9 +45,9 @@ export function useCodingAgentAccounts(): { accounts: CodingAgentAccount[]; now:
     now: Math.max(...Object.values(views).map(view => view.now)),
     accounts: AGENTS.flatMap(({ list, agent, Logo }) =>
       (views[list]?.accounts ?? [])
-        .filter(account => !(account.own && account.loggedOut))
+        .filter(account => !(account.own && account.signedOut))
         .map((account): CodingAgentAccount => {
-          const out = account.loggedOut ? 'signed out' : account.limitedUntil !== undefined ? keptOutWords({ limitedUntil: account.limitedUntil, refused: account.refused }, views[list]!.now) : undefined
+          const out = account.signedOut ? 'signed out' : account.limitedUntil !== undefined ? keptOutWords({ limitedUntil: account.limitedUntil, refused: account.refused }, views[list]!.now) : undefined
           return {
             id: `${list}:${account.id}`,
             name: account.name,

@@ -260,21 +260,21 @@ test('list says who the own login is while it goes by no given name', () =>
 test("logout runs the agent's own logout, of the person's own login, in the user's environment, and answers its list with the row out", () =>
   inDir(async env => {
     let there = true
-    const loggedOut: NodeJS.ProcessEnv[] = []
-    const codex = agents({}, { ownLoginThere: () => there, logOut: given => (loggedOut.push(given), (there = false), Promise.resolve()) })
+    const signedOut: NodeJS.ProcessEnv[] = []
+    const codex = agents({}, { ownLoginThere: () => there, signOut: given => (signedOut.push(given), (there = false), Promise.resolve()) })
     assert.equal((JSON.parse((await run(['list'], env, codex)).out[0]!) as Record<string, { signedOut?: true }[]>)['codex']![0]!.signedOut, undefined)
-    const out = await run(['logout', 'codex'], env, codex)
+    const out = await run(['sign-out', 'codex'], env, codex)
     assert.equal(out.code, 0)
     assert.equal((JSON.parse(out.out[0]!) as { signedOut?: true }[])[0]!.signedOut, true)
-    assert.deepEqual(loggedOut, [env])
+    assert.deepEqual(signedOut, [env])
   }))
 
 test("logout says why not: a login from the environment is not the agent's to end, and a logout that fails is said", () =>
   inDir(async env => {
-    const given = await run(['logout', 'claude'], { ...env, CLAUDE_CODE_OAUTH_TOKEN: 'x' }, agents({ envLogins: ['CLAUDE_CODE_OAUTH_TOKEN'], logOut: () => assert.fail('no logout for a login from the environment') }))
+    const given = await run(['sign-out', 'claude'], { ...env, CLAUDE_CODE_OAUTH_TOKEN: 'x' }, agents({ envLogins: ['CLAUDE_CODE_OAUTH_TOKEN'], signOut: () => assert.fail('no logout for a login from the environment') }))
     assert.equal(given.code, 1)
     assert.match(given.err.join('\n'), /environment variable CLAUDE_CODE_OAUTH_TOKEN/)
-    const broke = await run(['logout', 'codex'], env, agents({}, { logOut: () => Promise.reject(new Error('no codex here')) }))
+    const broke = await run(['sign-out', 'codex'], env, agents({}, { signOut: () => Promise.reject(new Error('no codex here')) }))
     assert.equal(broke.code, 1)
     assert.match(broke.err.join('\n'), /Could not sign out: no codex here/)
   }))

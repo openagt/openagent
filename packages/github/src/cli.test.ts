@@ -547,8 +547,8 @@ test('create: only for a project with no origin; --check names the repository; t
   assert.equal(has.err, 'this project already has an origin remote')
   assert.deepEqual(calls, [], 'GitHub is not asked for a project that is already somewhere')
 
-  const loggedOut = await run('/work/shop', ['create', '--check'], { gh: async () => Promise.reject(new Error('gh: not logged in')), git: noOrigin })
-  assert.deepEqual(loggedOut.out, { ok: false, reason: 'not-logged-in', detail: 'gh: not logged in' })
+  const signedOut = await run('/work/shop', ['create', '--check'], { gh: async () => Promise.reject(new Error('gh: not logged in')), git: noOrigin })
+  assert.deepEqual(signedOut.out, { ok: false, reason: 'not-signed-in', detail: 'gh: not logged in' })
   const taken = await run('/work/shop', ['create'], { gh: async args => (args[0] === 'api' ? 'suleiman\n' : Promise.reject(new Error('Name already exists on this account'))), git: noOrigin })
   assert.deepEqual(taken.out, { ok: false, reason: 'create-failed', detail: 'Name already exists on this account' })
   assert.equal(taken.err, 'the repository could not be created: Name already exists on this account')

@@ -45,7 +45,7 @@ export function inCodexHome(home: string, env: NodeJS.ProcessEnv): NodeJS.Proces
 
 /**
  * Make `home` a Codex home that starts with only a link to the login in `personal`, so a session
- * started there is logged in as the person and loads none of their files. Created on first use;
+ * started there is signed in as the person and loads none of their files. Created on first use;
  * the conversations Codex saves there are kept. A link that is missing or points elsewhere is put
  * back. A plain file in its place is a login Codex saved over the link: when it is newer than the
  * person's own, it is copied onto theirs first, so a refreshed login is never lost.

@@ -103,7 +103,7 @@ async function onPath(name: string, path: string): Promise<boolean> {
 
 /**
  * Ask the coding agent for the line. One session with no tools, one prompt, disposed straight
- * after; nothing is saved and nothing is run. Never throws: a slow agent, one not logged in or an
+ * after; nothing is saved and nothing is run. Never throws: a slow agent, one not signed in or an
  * answer that is not one line comes back as `failed`, with why.
  */
 export async function writeLine(driver: Driver, words: string, context: LineContext, timeoutMs: number = WRITE_LINE_TIMEOUT_MS): Promise<WrittenLine> {

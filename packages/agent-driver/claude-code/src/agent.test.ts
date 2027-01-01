@@ -24,17 +24,17 @@ test("a run's driver bypasses Claude Code's permission prompts, in the run's env
   assert.equal(driver.namingModel, 'haiku', 'a run is named on its smallest model')
 })
 
-test('ready: only its CLI is asked; logged out stops a run, unless an account was added to its list', async () => {
+test('ready: only its CLI is asked; signed out stops a run, unless an account was added to its list', async () => {
   const probed: string[] = []
-  const answers = (loggedIn: boolean) => async (bin: string, args: readonly string[]) => {
+  const answers = (signedIn: boolean) => async (bin: string, args: readonly string[]) => {
     probed.push(bin)
-    return { ok: true, output: args[0] === '--version' ? '2.1.0' : JSON.stringify({ loggedIn }) }
+    return { ok: true, output: args[0] === '--version' ? '2.1.0' : JSON.stringify({ loggedIn: signedIn }) }
   }
   assert.deepEqual(await claudeCodeAgent({ probe: answers(true), isRoot: notRoot }).ready({ personal, addedAccount: false }), { problems: [], warnings: [] })
   assert.ok(probed.every(bin => bin === 'claude'), `only the coding agent's CLI is asked, not ${probed.join(', ')}`)
   const out = await claudeCodeAgent({ probe: answers(false), isRoot: notRoot }).ready({ personal, addedAccount: false })
   assert.match(out.problems[0]!, /claude auth login/)
-  assert.deepEqual(await claudeCodeAgent({ probe: answers(false), isRoot: notRoot }).ready({ personal, addedAccount: true }), { problems: [], warnings: [], ownLoggedOut: true })
+  assert.deepEqual(await claudeCodeAgent({ probe: answers(false), isRoot: notRoot }).ready({ personal, addedAccount: true }), { problems: [], warnings: [], ownSignedOut: true })
 })
 
 test("a session is picked back up in a terminal in the folder it ran in, made again first, since a run's checkout is usually gone by then (#1195)", () => {

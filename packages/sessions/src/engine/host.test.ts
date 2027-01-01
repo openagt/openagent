@@ -250,16 +250,16 @@ test('a run whose Start brings no name is named as it starts, where the person n
 test('a start that cannot make a run is refused before anything is spawned: a pick that has no place, a coding agent that cannot start', async () => {
   const repo = await testRepo()
   try {
-    const { host: here, runs } = host({ ready: async (_dir, driver) => (driver === 'codex' ? { problems: ['Codex is not logged in.'], warnings: [] } : NOTHING_WRONG) })
+    const { host: here, runs } = host({ ready: async (_dir, driver) => (driver === 'codex' ? { problems: ['Codex is not signed in.'], warnings: [] } : NOTHING_WRONG) })
     const project = projectAt(repo)
     await assert.rejects(here.start({ prompt: 'x', options: { 'git-branches': { base: 'main' } } }), /A session with no project has no git/)
     await assert.rejects(here.start({ project, prompt: 'x', options: { profiles: { profile: '../me' } } }), /An agent profile is named by its id/)
     await assert.rejects(here.start({ project, prompt: 'x', options: { skills: { project: ['a skill'] } } }), /Skills are named by their names/)
     await assert.rejects(here.start({ project, prompt: 'x', options: { skills: { installed: { 'a skill': true } } } }), /Installed skills are named by their names, each on or off/)
     await assert.rejects(here.start({ project, prompt: 'x', options: { plugins: { without: ['A Plugin'] } } }), /Plugins are named by their names/)
-    await assert.rejects(here.start({ project, prompt: 'x', options: { 'agent-driver': { driver: 'codex' } } }), /^Error: Codex is not logged in\.$/)
+    await assert.rejects(here.start({ project, prompt: 'x', options: { 'agent-driver': { driver: 'codex' } } }), /^Error: Codex is not signed in\.$/)
     assert.equal(runs.length, 0)
-    assert.deepEqual(await here.check!({ project, options: { 'agent-driver': { driver: 'codex' } } }), { problems: ['Codex is not logged in.'], warnings: [] })
+    assert.deepEqual(await here.check!({ project, options: { 'agent-driver': { driver: 'codex' } } }), { problems: ['Codex is not signed in.'], warnings: [] })
   } finally {
     await removeRepo(repo)
   }

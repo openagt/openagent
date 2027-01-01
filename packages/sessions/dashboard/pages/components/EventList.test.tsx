@@ -1064,8 +1064,8 @@ describe('EventList row colour', () => {
   })
 
   test('an error the agent reported itself renders in red (#1500)', () => {
-    render(<EventList events={[{ kind: 'error', headline: 'gh is not logged in' }]} stick={false} />)
-    expect(screen.getByText(/gh is not logged in/).className).toContain('text-danger')
+    render(<EventList events={[{ kind: 'error', headline: 'gh is not signed in' }]} stick={false} />)
+    expect(screen.getByText(/gh is not signed in/).className).toContain('text-danger')
   })
 
   test('a failed run renders in red (#1199)', () => {

@@ -466,12 +466,12 @@ test('a coding agent that cannot start starts nothing: said once per tick, befor
   const limit = limiting()
   const { deps: d, seen } = deps({
     commands: [command('a', { when: 'x' }), command('b', { when: 'y' })],
-    ready: async () => { reads++; return { problems: ['`claude` is not logged in. Run `claude auth login`, then start again.'], warnings: [] } },
+    ready: async () => { reads++; return { problems: ['`claude` is not signed in. Run `claude auth login`, then start again.'], warnings: [] } },
     limit: limit.limit,
   })
   assert.deepEqual((await tick(d)).decisions, [
-    { command: 'a', outcome: 'not ready: `claude` is not logged in. Run `claude auth login`, then start again.' },
-    { command: 'b', outcome: 'not ready: `claude` is not logged in. Run `claude auth login`, then start again.' },
+    { command: 'a', outcome: 'not ready: `claude` is not signed in. Run `claude auth login`, then start again.' },
+    { command: 'b', outcome: 'not ready: `claude` is not signed in. Run `claude auth login`, then start again.' },
   ])
   assert.equal(reads, 1)
   assert.deepEqual(limit.asked, [])
@@ -631,8 +631,8 @@ test("a skill that is only in Codex's folder runs on Codex where nobody says oth
   assert.deepEqual((await tick(d)).schedule.map(c => [c.command, c.agent, c.able]), [['codex-only', 'codex', ['codex']], ['work-queue', 'claude-code', ['claude-code']]])
 
   const probed: string[] = []
-  const loggedOut = deps({ commands: [...commands, command('review', { when: 'y', dir: CODEX })], ready: async agent => (probed.push(agent), { problems: agent === 'codex' ? ['`codex` is not logged in.'] : [], warnings: [] }) })
-  assert.deepEqual((await tick(loggedOut.deps)).decisions.map(x => x.outcome.replace(/^started .*/, 'started')), ['not ready: `codex` is not logged in.', 'started', 'not ready: `codex` is not logged in.'])
+  const signedOut = deps({ commands: [...commands, command('review', { when: 'y', dir: CODEX })], ready: async agent => (probed.push(agent), { problems: agent === 'codex' ? ['`codex` is not signed in.'] : [], warnings: [] }) })
+  assert.deepEqual((await tick(signedOut.deps)).decisions.map(x => x.outcome.replace(/^started .*/, 'started')), ['not ready: `codex` is not signed in.', 'started', 'not ready: `codex` is not signed in.'])
   assert.deepEqual(probed, ['codex', 'claude-code'], 'each agent once, however many of its automations would start')
 })
 
@@ -824,8 +824,8 @@ test('a run asked for by hand is held by what holds a tick apart from the switch
   assert.deepEqual(await startNow(full.deps, queue), { ok: false, outcome: 'cap reached (1 in flight: r1 on other-box)' })
   const unpublished = deps({ ...off, atStart: async () => ({ ref: 'origin/main', reached: true, there: false }) })
   assert.deepEqual(await startNow(unpublished.deps, queue), { ok: false, outcome: "not on origin/main: a run's checkout starts from origin/main, and the command's skill is not there" })
-  const loggedOut = deps({ ...off, ready: async () => ({ problems: ['Claude Code is not logged in.'], warnings: [] }) })
-  assert.deepEqual(await startNow(loggedOut.deps, queue), { ok: false, outcome: 'not ready: Claude Code is not logged in.' })
+  const signedOut = deps({ ...off, ready: async () => ({ problems: ['Claude Code is not signed in.'], warnings: [] }) })
+  assert.deepEqual(await startNow(signedOut.deps, queue), { ok: false, outcome: 'not ready: Claude Code is not signed in.' })
   const swept: string[] = []
   const elsewhere = command('codex-only', { dir: CODEX })
   assert.deepEqual(await startNow(deps({ stateOver: { switches: {}, runsOn: { 'codex-only': 'claude-code' } } }).deps, elsewhere), { ok: false, outcome: 'not a command of Claude Code: its skill is only under .agents/skills, not .claude/skills' })
@@ -944,8 +944,8 @@ test('an automation with each asks each run\'s own coding agent whether it can s
   // Each agent asked once per tick.
   assert.deepEqual(asked, ['claude-code', 'codex'])
 
-  const codexDown = deps({ commands: [both], ...printing(['on-codex', 'b'], ['on-opus', 'c']), ...records(ended('on-codex', { driver: 'codex' }), ended('on-opus')), ready: async agent => ({ problems: agent === 'codex' ? ['codex is not logged in.'] : [], warnings: [] }) })
-  assert.deepEqual((await tick(codexDown.deps)).decisions.map(x => x.outcome), ['run on-codex not resumed: not ready: codex is not logged in.', 'resumed on-opus'])
+  const codexDown = deps({ commands: [both], ...printing(['on-codex', 'b'], ['on-opus', 'c']), ...records(ended('on-codex', { driver: 'codex' }), ended('on-opus')), ready: async agent => ({ problems: agent === 'codex' ? ['codex is not signed in.'] : [], warnings: [] }) })
+  assert.deepEqual((await tick(codexDown.deps)).decisions.map(x => x.outcome), ['run on-codex not resumed: not ready: codex is not signed in.', 'resumed on-opus'])
 })
 
 test('an automation with each leaves alone a run of another computer, one still running or whose process holds its lock, one it has no record of, one agent-runner did not start, and one on an agent its skill is not there for', async () => {

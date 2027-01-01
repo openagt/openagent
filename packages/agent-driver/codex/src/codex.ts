@@ -459,7 +459,7 @@ const CODEX_CLI: CliSpec = {
   authArgs: ['login', 'status'],
   // A sentence, not JSON: "Logged in using ChatGPT", or "Not logged in". The negative first,
   // since it contains the positive.
-  loggedIn: ({ output }) => (/not logged in/i.test(output) ? false : /logged in/i.test(output) ? true : undefined),
+  signedIn: ({ output }) => (/not logged in/i.test(output) ? false : /logged in/i.test(output) ? true : undefined),
   login: 'codex login',
   // Codex's own installer puts `codex` in ~/.local/bin, and its login opens the browser and waits on
   // this computer for the sign-in: neither needs a terminal.
@@ -474,7 +474,7 @@ export interface CodexReadyOptions extends DriverReadyOptions {
 }
 
 /**
- * Whether a Codex session can start here: the CLI installed and logged in. With `skills` off, a
+ * Whether a Codex session can start here: the CLI installed and signed in. With `skills` off, a
  * `~/.agents/skills` that holds skills is a warning: Codex reads that folder from the person's
  * home whatever its own home is, and no switch keeps it out. With `skills` off, `memory` on is a
  * warning too: Codex keeps its memories in the person's own home, which the run does not use.

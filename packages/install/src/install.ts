@@ -180,7 +180,7 @@ export async function install(io: InstallIO = defaultIO, env: NodeJS.ProcessEnv 
     }
     const version = await versionOf(dashboard)
     io.out(`◆ OpenAgent${version ? ` v${version}` : ''} is installed: ${LOCAL_ADDRESS}`)
-    io.out(`  It starts when you log in. \`openagent\` opens it, and \`openagent --uninstall\` uninstalls it.`)
+    io.out(`  It starts when you sign in. \`openagent\` opens it, and \`openagent --uninstall\` uninstalls it.`)
     openInBrowser(platform.openCommand, LOCAL_ADDRESS)
     return 0
   } catch (err) {

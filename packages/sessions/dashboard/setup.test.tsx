@@ -14,7 +14,7 @@ afterEach(() => {
 })
 
 const CLAUDE_MISSING = { agent: 'claude-code', label: 'Claude Code', list: 'claude', ready: false, problem: '`claude` not found', fix: { kind: 'install', command: 'curl -fsSL https://claude.ai/install.sh | bash', problem: '`claude` not found' } }
-const CODEX_OUT = { agent: 'codex', label: 'Codex', list: 'codex', ready: false, problem: '`codex` is not logged in.', fix: { kind: 'log-in', command: 'codex login', problem: '`codex` is not logged in.' } }
+const CODEX_OUT = { agent: 'codex', label: 'Codex', list: 'codex', ready: false, problem: '`codex` is not signed in.', fix: { kind: 'sign-in', command: 'codex login', problem: '`codex` is not signed in.' } }
 
 function hostAnswering(answers: Record<string, unknown>) {
   const callComputer = vi.fn(async (name: string, _input: object): Promise<ModuleCallResult> => (name in answers ? { ok: true, output: answers[name] } : { ok: false, error: `no ${name}` }))

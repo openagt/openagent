@@ -21,7 +21,7 @@ import { useAtWork } from './use-at-work.js'
 // A row says what is left of each of the account's limits, in bars as long as its plan's capacity
 // beside the other accounts', or, where no session can take it, why, with the press that mends it.
 // No account has a colour, even one used up or signed out: the colours are for how the accounts are used together (#3385).
-// Pressing it opens the rest: whose it is, when it was read, renaming it, removing it, logging out.
+// Pressing it opens the rest: whose it is, when it was read, renaming it, removing it, signing out.
 // Which one a session starts on is picked beside its coding agent: under the message box, and for
 // every session in the Default profile.
 
@@ -41,7 +41,7 @@ const AGENTS = [
     /** What the account is, by its service: an account at claude.ai. */
     account: 'Claude',
     Logo: ClaudeLogo,
-    logIn: 'Sign in to Claude',
+    signIn: 'Sign in to Claude',
     /** What logs the computer's own CLI in, typed in a terminal: its login shows here by itself. */
     terminal: 'claude auth login',
     /** Whose terms the account is under, and where they forbid sharing it, as "Share with the team" says. */
@@ -57,7 +57,7 @@ const AGENTS = [
     name: 'Codex',
     account: 'Codex',
     Logo: CodexLogo,
-    logIn: 'Sign in to Codex',
+    signIn: 'Sign in to Codex',
     terminal: 'codex login',
     terms: { maker: "OpenAI's", url: 'https://openai.com/policies/terms-of-use/' },
     help: "Opens ChatGPT's sign-in page in this computer's browser. The login is saved on this computer only.",
@@ -145,7 +145,7 @@ async function read<T, Beside = object>(host: ModuleHost, word: 'list' | 'usage'
 /** What `list` says beside the accounts: the agents whose program this computer does not have, whose account cannot be added yet. */
 type Listed = { notInstalled?: AgentId[] }
 
-/** Whether the account's login is gone: an added one's, signed in to again from its row (the person's own, logged out, has no row). */
+/** Whether the account's login is gone: an added one's, signed in to again from its row (the person's own, signed out, has no row). */
 const isSignedOut = (account: Account): boolean => account.signedOut === true && !account.own
 
 /** Where the person pays for an account its agent refused over its plan or a payment: the billing page the refusal names. */
@@ -423,11 +423,11 @@ function AddAccount({ agent, now, failed, suggested, field, onChanged, onClose }
           >
             <Input ref={field} autoFocus={opened} name="account-name" aria-label="Whose account" placeholder="Whose account, e.g. Dani" value={name} onChange={event => setName(event.target.value)} className="h-8 min-w-0 grow basis-32" />
             <Button type="submit" disabled={busy || down || name.trim() === ''}>
-              {agent.logIn}
+              {agent.signIn}
             </Button>
           </form>
           <p className="text-xs text-muted-foreground">{now.noBrowser ? agent.helpNoBrowser : agent.help}</p>
-          {/* The other way, for a person who wants their own terminal's agent logged in too. */}
+          {/* The other way, for a person who wants their own terminal's agent signed in too. */}
           <p className="text-xs text-muted-foreground">
             To add your terminal's own login instead, run <code className="rounded-sm bg-muted px-1 font-mono">{agent.terminal}</code> in a terminal.
           </p>
@@ -458,7 +458,7 @@ const columns = (accounts: number): string => cn('grid-flow-row-dense grid-cols-
 const CELL = 'relative min-w-0 px-4 py-3 text-sm before:absolute before:-top-px before:right-4 before:left-4 before:h-px before:bg-hairline after:absolute after:inset-y-3 after:-left-px after:w-px after:bg-hairline'
 
 /** An open row, and the press that waits for a yes in it: taking an account off is a sign-in to undo. */
-type Opened = { asking?: 'remove' | 'logout' }
+type Opened = { asking?: 'remove' | 'sign-out' }
 
 function AgentAccounts({ agent, accounts, usage, inUse, reading, apart, widest, names, onPress, onSignInAgain, onCheckAgain, busy, missing }: { agent: (typeof AGENTS)[number]; accounts: Account[]; usage: Usage[]; /** The accounts sessions are running on now, by name. */ inUse: ReadonlySet<string>; reading: boolean; /** It has a part of the card to itself, its accounts beside how they are used together: on the Overview. */ apart: boolean; /** The capacity whose bars take a row's whole width: the largest of the card's accounts. */ widest: number; /** A row of the card has its limits' names: every bar starts after them. */ names: boolean; onPress: (args: string[]) => void; /** Sign in to an added account signed out, under its name, from the press. */ onSignInAgain: (name: string, from: HTMLElement) => void; /** Ask the agents again, now, whether each account kept out still is. */ onCheckAgain: () => void; busy: boolean; /** What stands in the agent's place while it has no account. */ missing: ReactNode }) {
   // One row is open at a time.
@@ -681,11 +681,11 @@ function AccountRow({
             {open.asking ? (
               <>
                 <p className="text-xs text-muted-foreground">
-                  {open.asking === 'logout' ? `Signs you out of ${agent.name} on ${account.computer ?? 'this computer'}, including in your terminal.` : agent.remove}
+                  {open.asking === 'sign-out' ? `Signs you out of ${agent.name} on ${account.computer ?? 'this computer'}, including in your terminal.` : agent.remove}
                 </p>
-                <div role="group" aria-label={open.asking === 'logout' ? `Sign out ${shown}` : `Remove ${shown}'s account`} className="flex items-center gap-2">
-                  <Button size="sm" variant="destructive" disabled={busy} onClick={() => onPress(open.asking === 'logout' ? ['logout', agent.id] : ['remove', agent.id, account.name])}>
-                    {open.asking === 'logout' ? 'Sign out' : 'Remove'}
+                <div role="group" aria-label={open.asking === 'sign-out' ? `Sign out ${shown}` : `Remove ${shown}'s account`} className="flex items-center gap-2">
+                  <Button size="sm" variant="destructive" disabled={busy} onClick={() => onPress(open.asking === 'sign-out' ? ['sign-out', agent.id] : ['remove', agent.id, account.name])}>
+                    {open.asking === 'sign-out' ? 'Sign out' : 'Remove'}
                   </Button>
                   <Button ref={cancel} size="sm" variant="secondary" disabled={busy} onClick={() => onOpen({})}>
                     Cancel
@@ -707,7 +707,7 @@ function AccountRow({
                   </Button>
                 )}
                 {account.own && account.mine !== false && (
-                  <Button variant="secondary" size="sm" className="hover:text-danger" disabled={busy} aria-label={`Sign out ${shown}`} onClick={() => onOpen({ asking: 'logout' })}>
+                  <Button variant="secondary" size="sm" className="hover:text-danger" disabled={busy} aria-label={`Sign out ${shown}`} onClick={() => onOpen({ asking: 'sign-out' })}>
                     Sign out
                   </Button>
                 )}
@@ -969,7 +969,7 @@ export function AccountsCard({ overview = false }: { /** On the Overview: how th
   }
 
   // Rotation does something only for an agent with two accounts or more.
-  // The person's own login, logged out, is not one to list; an added one signed out is, with its way back in.
+  // The person's own login, signed out, is not one to list; an added one signed out is, with its way back in.
   const shown = (agent: AgentId): Account[] => (list?.ok ? pickedFirst(list.accounts[agent] ?? []).filter(account => !(account.signedOut && account.own)) : [])
   const rotates = AGENTS.some(agent => shown(agent.id).length > 1)
   // An account is added with its agent's program: one not installed is offered no Add.

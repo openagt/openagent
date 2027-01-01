@@ -108,6 +108,6 @@ test("logout is Codex's own, of the person's own home, in the user's environment
     const home = join(dir, 'codex-home')
     // A stand-in: never the real command, which would log this computer's person out.
     await writeFile(join(bin, 'codex'), `#!/bin/sh\necho "codex $* home=$CODEX_HOME" >> "${calls}"\nexit 0\n`, { mode: 0o755 })
-    await codexLogins().logOut({ ...env, PATH: `${bin}:${process.env['PATH']}`, CODEX_HOME: home })
+    await codexLogins().signOut({ ...env, PATH: `${bin}:${process.env['PATH']}`, CODEX_HOME: home })
     assert.deepEqual((await readFile(calls, 'utf8')).trim().split('\n'), [`codex logout home=${home}`])
   }))

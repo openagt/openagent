@@ -34,7 +34,7 @@ ${helpRows([
   ['run --detach --resume <id> …', `the same continuing in its own process, answered at once`],
   ['run --resume <id> … --row <name>', `kept on the run's record with the time, until its next resume: a scheduler's row that resumed it, which counts the run as its own; its log says the scheduler went on with it`],
   ['run --resume <id> … --row <name> --plugin <plugin>', `the plugin whose skill gives the row, kept with it: the run goes on with that plugin's skills and steps, switched on where the run is or not`],
-  ['check [--driver <agent>]', `whether a run can start here: the coding agent's CLI installed and logged in, and its warnings; what this computer's host answers before a Start`],
+  ['check [--driver <agent>]', `whether a run can start here: the coding agent's CLI installed and signed in, and its warnings; what this computer's host answers before a Start`],
   'Options of run:',
   ['--context <tokens|full>', `with --context, the session holds that many tokens of conversation (at least ${LEAST_CONTEXT_CAP}) before its coding agent compacts it, or with full the model's whole window; ${DEFAULT_CONTEXT_CAP} without it, which a model with a smaller window never reaches. Claude Code takes it as --autocompact, Codex as model_auto_compact_token_limit. The record keeps it, and a resumed run goes on with it, or with the one its --resume names`],
   ['--publish <commit|branch|pr|merge>', 'with --publish, the agent is told, in one sentence after the prompt, how far to take its work when it finishes: commit it, and from there push its branch, open its pull request, or set the request to merge once its checks pass; without it the prompt goes as written, and nothing is committed or published unless the prompt asks'],

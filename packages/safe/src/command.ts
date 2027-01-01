@@ -16,7 +16,7 @@ const SIZE = '[--cpus <n>] [--memory <GB>] [--disk <GB>]'
 
 const COMMANDS: [string, string][] = [
   ['openagent vm', "Show the VM's state and these commands."],
-  [`openagent vm on ${SIZE}`, 'Start the VM, now and whenever you log in. The first time, this sets it up, by default with half of your CPUs and memory and up to 100 GB of disk.'],
+  [`openagent vm on ${SIZE}`, 'Start the VM, now and whenever you sign in. The first time, this sets it up, by default with half of your CPUs and memory and up to 100 GB of disk.'],
   ['openagent vm off', 'Stop the VM and keep it.'],
   [`openagent vm resize ${SIZE}`, 'Change the size of the VM, which restarts it if it is running. Its disk can only grow.'],
   ['openagent vm delete [--yes]', "Delete the VM and everything in it. Work that isn't pushed is listed first, and you are asked to confirm."],
@@ -150,7 +150,7 @@ export async function runVmCommand(argv: string[], io: VmIO = terminal, computer
 
 function opened(io: VmIO): number {
   io.out(`◆ The VM is on. Its OpenAgent is at ${VM_URL}`)
-  io.out('  The VM starts whenever you log in. OpenAgent on this computer stays at http://localhost:4200.')
+  io.out('  The VM starts whenever you sign in. OpenAgent on this computer stays at http://localhost:4200.')
   io.out('  Its automations still start agents outside the VM: switch them off on its Automations page, and set them up again in the VM.')
   return 0
 }

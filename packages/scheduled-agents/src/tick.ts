@@ -47,7 +47,7 @@ export interface TickDeps {
   findRun: (id: string) => Promise<RunCard | undefined>
   /** Whether a process of the run holds its lock: a resume spawned a moment ago, whose record does not say running yet. */
   busy: (id: string) => Promise<boolean>
-  /** Whether a coding agent's CLI can start a session: a missing or logged-out one starts nothing. */
+  /** Whether a coding agent's CLI can start a session: a missing or signed-out one starts nothing. */
   ready: (agent: AgentName) => Promise<DriverReadiness>
   /** An agent's accounts the project's runs use, in the order they try them: unattended work goes on the first not at its limit, or where {@link TickDeps.limit} finds room. A run for `caller`, a teammate, uses theirs and the shared ones, in their order. */
   accounts?: (agent: AgentName, caller?: TeamCaller) => Promise<AgentAccount[]>

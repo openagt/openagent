@@ -27,7 +27,7 @@ test("a run's driver has Codex's full access, in the run's environment, with thi
   assert.equal(driver.namingModel, 'gpt-5.6-luna', 'a run is named on its smallest model')
 })
 
-test('ready: logged out stops a run, unless an account was added to its list', async () => {
+test('ready: signed out stops a run, unless an account was added to its list', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'codex-agent-'))
   try {
     const probe = async (_bin: string, args: readonly string[]) => ({ ok: args[0] === '--version', output: args[0] === '--version' ? '1.0.0' : 'Not logged in' })

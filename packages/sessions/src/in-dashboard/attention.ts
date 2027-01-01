@@ -1,7 +1,7 @@
 import type { PackagePlugins, Settings } from '@openagt/plugins'
 import type { AttentionArgs, AttentionItem } from '@openagt/ui/plugin'
 import type { AgentState } from './setup.js'
-import { CONNECT_ITEM, agentItem, loggedOut, notInstalled, updateItem } from './attention-items.js'
+import { CONNECT_ITEM, agentItem, signedOut, notInstalled, updateItem } from './attention-items.js'
 import { profileAgent } from '../profile-agent.js'
 import type { RunOptions } from '../run-options.js'
 import { updatesHere, type AgentUpdate } from './updates.js'
@@ -39,7 +39,7 @@ export function updateNote(update: AgentUpdate): AttentionItem {
 
 /** What is in the way of the agent, in words. */
 export function agentWords(state: AgentState): string {
-  return notInstalled(state) ? `${state.label} is not installed.` : loggedOut(state) ? `${state.label} is not signed in.` : (state.problem ?? `${state.label} cannot start.`)
+  return notInstalled(state) ? `${state.label} is not installed.` : signedOut(state) ? `${state.label} is not signed in.` : (state.problem ?? `${state.label} cannot start.`)
 }
 
 /** The names of the agents, as a sentence lists them: "Claude Code or Codex". */
@@ -53,7 +53,7 @@ function runItem(state: AgentState): AttentionItem {
   const id = agentItem(state.agent)
   if (state.fixing) return { kind: 'setup', scope: 'run', id, words: `Installing ${state.label}…`, ...(state.fix ? { detail: `\`${state.fix.command}\`` } : {}) }
   // Logged out, it is one step, said as the press that takes it: connecting the agent here, in the app, not a command to type.
-  if (loggedOut(state) && state.list !== undefined) {
+  if (signedOut(state) && state.list !== undefined) {
     return { kind: 'setup', scope: 'run', id, words: `Connect ${state.label}`, detail: `Sessions run on ${state.label}, with your own account.`, fix: { label: `Connect ${state.label}`, action: 'connect' } }
   }
   const fix = state.fix?.kind === 'install' ? { label: `Install ${state.label}`, action: 'install' } : state.list !== undefined && !notInstalled(state) ? { label: 'Add account', action: 'connect' } : undefined

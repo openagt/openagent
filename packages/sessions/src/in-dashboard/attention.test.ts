@@ -11,7 +11,7 @@ import type { AgentState } from './setup.js'
 const NO_UPDATES = async () => []
 
 const CLAUDE: AgentState = { agent: 'claude-code', label: 'Claude Code', list: 'claude', ready: true }
-const CODEX_OUT: AgentState = { agent: 'codex', label: 'Codex', list: 'codex', ready: false, problem: '`codex` is not logged in.' }
+const CODEX_OUT: AgentState = { agent: 'codex', label: 'Codex', list: 'codex', ready: false, problem: '`codex` is not signed in.' }
 const CLAUDE_MISSING: AgentState = { agent: 'claude-code', label: 'Claude Code', list: 'claude', ready: false, problem: '`claude` not found', fix: { kind: 'install', command: 'curl -fsSL https://claude.ai/install.sh | bash', problem: '`claude` not found' } }
 
 test('with no coding agent that can run here, one to connect is about this computer, fixed by the window an account is added in; asked about a project, it is not said', async () => {

@@ -55,7 +55,7 @@ test('an agent idle on a command in the background, its last message asking the 
   // A session said "Needs answer" with no question: its summary named the sidebar's "Waiting on you", and a leftover command kept it running.
   const said: RunEvent[] = [
     { kind: 'driver', event: { type: 'start', prompt: 'Fix the flaky test' } },
-    { kind: 'driver', event: { type: 'text', text: "Done: the fix is in #2800. **Waiting on you**: once you approve, it merges. You'll need to log in to GitHub first." } },
+    { kind: 'driver', event: { type: 'text', text: "Done: the fix is in #2800. **Waiting on you**: once you approve, it merges. You'll need to sign in to GitHub first." } },
     { kind: 'driver', event: { type: 'background', tasks: [{ id: 'b1', since: '2026-12-14T18:09:00.000Z', command: 'until gh pr checks 2800; do sleep 30; done' }] } },
   ]
   assert.deepEqual(pendingChoices(said), [])

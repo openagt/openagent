@@ -262,11 +262,11 @@ describe('StartAgentForm (#1774)', () => {
     onRemote.mockResolvedValue({ remote: true })
     const step = { module: 'github', kind: 'setup', scope: 'computer', id: 'no-account', words: 'Connect GitHub', fix: { label: 'Add a GitHub account', action: 'add-account' } }
     const again = { module: 'github', kind: 'setup', scope: 'run', id: 'run-account', words: 'Connect GitHub', detail: 'An account of its own.', fix: { label: 'Connect GitHub', action: 'add-account' }, step: 'no-account' }
-    const other = { module: 'sessions', kind: 'setup', scope: 'run', id: 'agent:codex', words: 'Codex is not logged in.' }
+    const other = { module: 'sessions', kind: 'setup', scope: 'run', id: 'agent:codex', words: 'Codex is not signed in.' }
     onAttention.mockImplementation(async (projectId: string | null) => ({ items: projectId === null ? [step] : [again, other], whole: true }))
     const { unmount } = render(<StartAgentForm {...props} onOverview />)
     await screen.findByRole('region', { name: '1 step to start a session' })
-    expect(screen.getByRole('region', { name: '1 step to start a session' }).textContent).toBe('1 step to start a session' + '1' + 'Codex is not logged in.')
+    expect(screen.getByRole('region', { name: '1 step to start a session' }).textContent).toBe('1 step to start a session' + '1' + 'Codex is not signed in.')
     unmount()
     // The card's ✕ took it off: the box says the step.
     prefs.current = { onboardingDismissed: true }
@@ -547,7 +547,7 @@ describe('StartAgentForm (#1774)', () => {
 
   test("what would stop the run is said before the Start, for the controls' picks; a warning is said too, and neither turns Start off", async () => {
     onRemote.mockResolvedValue({ remote: true })
-    startCheck.mockResolvedValue({ problems: ['`codex` is not logged in. Run `codex login`, then start again.'], warnings: ['`gh` is not logged in.'] })
+    startCheck.mockResolvedValue({ problems: ['`codex` is not signed in. Run `codex login`, then start again.'], warnings: ['`gh` is not signed in.'] })
     render(
       <ModulesContext.Provider value={mountedOf({ renders: [MARKDOWN_RENDER] })}>
         <StartAgentForm {...props} />
@@ -559,8 +559,8 @@ describe('StartAgentForm (#1774)', () => {
     const [problem, warning] = screen.getAllByRole('alert')
     // Its sentences are lines of markdown, as the chat draws a line: what they put in backticks is code, not the backticks themselves.
     const lines = (alert: HTMLElement) => [...alert.querySelectorAll('[data-markdown-look="inline"]')].map(line => line.textContent)
-    expect(lines(problem!)).toEqual(['`codex` is not logged in.', 'Run `codex login`, then start again.'])
-    expect(lines(warning!)).toEqual(['`gh` is not logged in.'])
+    expect(lines(problem!)).toEqual(['`codex` is not signed in.', 'Run `codex login`, then start again.'])
+    expect(lines(warning!)).toEqual(['`gh` is not signed in.'])
     expect(problem!.querySelector('svg')!.getAttribute('class')).toContain('text-danger')
     expect(warning!.querySelector('svg')!.getAttribute('class')).toContain('text-warning')
     expect((screen.getByText('submit-typed') as HTMLButtonElement).disabled).toBe(false)
@@ -570,9 +570,9 @@ describe('StartAgentForm (#1774)', () => {
 
   test("a problem a module's item about the run says is said once, by the item with its press; with no such item, by the check's line", async () => {
     onRemote.mockResolvedValue({ remote: true })
-    const line = '`claude` is not logged in. Run `claude auth login`, then start again.'
-    startCheck.mockResolvedValue({ problems: [line], warnings: [], fix: { kind: 'log-in', command: 'claude auth login', problem: line } })
-    const item = { module: '@openagt/sessions', kind: 'setup', scope: 'run', id: 'agent:claude-code', words: 'Claude Code is not logged in', fix: { label: 'Add account', href: '/accounts' } }
+    const line = '`claude` is not signed in. Run `claude auth login`, then start again.'
+    startCheck.mockResolvedValue({ problems: [line], warnings: [], fix: { kind: 'sign-in', command: 'claude auth login', problem: line } })
+    const item = { module: '@openagt/sessions', kind: 'setup', scope: 'run', id: 'agent:claude-code', words: 'Claude Code is not signed in', fix: { label: 'Add account', href: '/accounts' } }
     onAttention.mockResolvedValue({ items: [item], whole: true })
     render(<StartAgentForm {...props} />)
     const press = await screen.findByRole('link', { name: 'Add account' })

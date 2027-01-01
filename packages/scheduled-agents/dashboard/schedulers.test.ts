@@ -361,7 +361,7 @@ describe('in words', () => {
     expect(said('usage limit: the week is 90% used')).toBe('Waits: the week is 90% used')
     // A reason only the tool knows stays in the tool's words.
     expect(said('check failed: not found: queue')).toBe('Check failed: not found: queue')
-    expect(said('not ready: `claude` is not logged in.')).toBe('Not ready: `claude` is not logged in.')
+    expect(said('not ready: `claude` is not signed in.')).toBe('Not ready: `claude` is not signed in.')
     // The row says when it last ran: a start is not said twice.
     expect(said('started 2026-10-03T10-00-00-000Z')).toBeUndefined()
     // Switched on a moment ago: the last tick still said off, and no tick has decided yet.

@@ -1,7 +1,7 @@
 import { readAccounts, renameAccount, shareAccount, shownAccounts } from './accounts.js'
 import { callerFromEnv, ownsIt, whoseIs } from '@openagt/team'
 import { addingNow, beginAdding, bringCode, cancelAdding, runAdding } from './adding.js'
-import { logOut, removeAdded } from './login.js'
+import { signOut, removeAdded } from './login.js'
 import { addingAll, listed, listing } from './reads.js'
 import { loginWiring, type LoginWiring } from './wiring.js'
 import { readUsage } from './usage.js'
@@ -26,7 +26,7 @@ ${helpRows([
   ['add-code <claude|codex>', 'hand the sign-in the code its page showed, on standard input'],
   ['add-cancel <claude|codex>', 'stop adding'],
   ['remove <claude|codex> <name>', 'take an added account off the list'],
-  ['logout <claude|codex>', `log the person's own login out, their terminal too`],
+  ['sign-out <claude|codex>', `log the person's own login out, their terminal too`],
   ['rename <claude|codex> <name> <new name>', 'call the account <new name> from now on: an added one, or your own login'],
   ['share <claude|codex> <name> <on|off>', "on a computer shared by a team, let everyone's runs use your account, or stop"],
 ])}`
@@ -55,7 +55,7 @@ async function readStdin(): Promise<string> {
 }
 
 /** Every command, `add`'s own sign-in process included. */
-const COMMANDS = new Set(['list', 'usage', 'add', 'adding', 'add-code', 'add-cancel', 'remove', 'logout', 'rename', 'share', 'add-worker'])
+const COMMANDS = new Set(['list', 'usage', 'add', 'adding', 'add-code', 'add-cancel', 'remove', 'sign-out', 'rename', 'share', 'add-worker'])
 
 export async function runCli(argv: readonly string[], io: CliIo): Promise<number> {
   const env = io.env ?? process.env
@@ -123,9 +123,9 @@ export async function runCli(argv: readonly string[], io: CliIo): Promise<number
     cancelAdding(list, wiring)
     return answer(addingNow(list, wiring))
   }
-  if (command === 'logout' && argv.length === 2) {
+  if (command === 'sign-out' && argv.length === 2) {
     if (!theirs(undefined)) return notTheirs(undefined)
-    const failed = await logOut(logins, wiring)
+    const failed = await signOut(logins, wiring)
     return failed === undefined ? answer(await listed(logins, wiring)) : refuse(failed)
   }
   if (name === undefined || argv.length !== 3) return misread()

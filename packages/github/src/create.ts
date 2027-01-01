@@ -4,7 +4,7 @@ import type { GhRunner } from './gh.js'
 
 /**
  * Creating the project's repository on GitHub: for a project that lives on one computer only, a
- * private repository under the logged-in account, named after the project's folder, set as the
+ * private repository under the signed-in account, named after the project's folder, set as the
  * project's `origin` and pushed to. One step for the person, through `gh`.
  *
  * Always private: making code public is a decision this never takes. Only for a project with no
@@ -15,12 +15,12 @@ import type { GhRunner } from './gh.js'
 export type CreateOffer =
   | { ok: true; repository: string }
   | { ok: false; reason: 'has-remote' }
-  | { ok: false; reason: 'not-logged-in'; detail: string }
+  | { ok: false; reason: 'not-signed-in'; detail: string }
 
 export type CreateOutcome =
   | { ok: true; repository: string; url: string }
   | { ok: false; reason: 'has-remote' }
-  | { ok: false; reason: 'not-logged-in' | 'create-failed'; detail: string }
+  | { ok: false; reason: 'not-signed-in' | 'create-failed'; detail: string }
   /** The repository is there and the project's `origin`, but the project could not be pushed to it. */
   | { ok: false; reason: 'not-pushed'; repository: string; detail: string }
 
@@ -29,7 +29,7 @@ async function hasOrigin(cwd: string, git: GitRunner): Promise<boolean> {
   return (await remoteNames(cwd, git)).includes('origin')
 }
 
-/** The repository the project would become: `<the logged-in account>/<the project folder's name>`. */
+/** The repository the project would become: `<the signed-in account>/<the project folder's name>`. */
 export async function offerRepository(cwd: string, deps: { gh: GhRunner; git?: GitRunner }): Promise<CreateOffer> {
   const git = deps.git ?? nodeGitRunner()
   if (await hasOrigin(cwd, git)) return { ok: false, reason: 'has-remote' }
@@ -37,9 +37,9 @@ export async function offerRepository(cwd: string, deps: { gh: GhRunner; git?: G
   try {
     login = (await deps.gh(['api', 'user', '--jq', '.login'], cwd)).trim()
   } catch (err) {
-    return { ok: false, reason: 'not-logged-in', detail: errorMessage(err) }
+    return { ok: false, reason: 'not-signed-in', detail: errorMessage(err) }
   }
-  if (!login) return { ok: false, reason: 'not-logged-in', detail: 'gh named no account' }
+  if (!login) return { ok: false, reason: 'not-signed-in', detail: 'gh named no account' }
   // As GitHub writes a name: a folder called "my shop" is `my-shop` there.
   return { ok: true, repository: `${login}/${basename(cwd).replace(/[^\w.-]+/g, '-')}` }
 }

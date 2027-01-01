@@ -154,7 +154,7 @@ export interface AttentionItem {
    * on it. Its scope and run when unsaid.
    */
   id?: string
-  /** What the person reads first, in a few words: "Needs answer", "Claude Code is logged out". */
+  /** What the person reads first, in a few words: "Needs answer", "Claude Code is signed out". */
   words: string
   /** What it is about, as every list names it: the run's name, a pull request's title. */
   title?: string

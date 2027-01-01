@@ -34,8 +34,8 @@ export interface WarningsArgs {
   page?: true
 }
 
-/** The fix of the warning that the person's `gh` is signed in: the dashboard's action that logs it out. */
-export const GH_LOGOUT = 'gh-logout'
+/** The fix of the warning that the person's `gh` is signed in: the dashboard's action that signs it out. */
+export const GH_SIGN_OUT = 'gh-sign-out'
 
 /** The login a warning that `gh` is signed in is about, by its id (`gh:<login>`); none for any other warning. */
 export function ghLoginOf(id: string | undefined): string | undefined {

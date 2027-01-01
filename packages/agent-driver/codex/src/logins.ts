@@ -15,7 +15,7 @@ import { personalCodexHome } from './codex-home.js'
 const ENV_LOGINS = ['CODEX_API_KEY', 'OPENAI_API_KEY'] as const
 
 /** How long Codex's logout gets: a page's call ends at 30 seconds. */
-const LOG_OUT_MS = 25_000
+const SIGN_OUT_MS = 25_000
 
 /** What Codex's accounts reach for, swapped in tests: never the real `codex`, which would log this computer's person out. */
 export interface CodexLoginsDeps {
@@ -52,7 +52,7 @@ export function codexLogins(deps: CodexLoginsDeps = {}): AgentLogins {
       const { name, email, plan } = await who(home)
       return { ...(name !== undefined ? { name } : {}), ...(email !== undefined ? { email } : {}), ...(plan !== undefined ? { plan } : {}) }
     },
-    logOut: env => new Promise<void>((resolve, reject) => execFile('codex', ['logout'], { env, timeout: LOG_OUT_MS }, err => (err ? reject(err) : resolve()))),
+    signOut: env => new Promise<void>((resolve, reject) => execFile('codex', ['logout'], { env, timeout: SIGN_OUT_MS }, err => (err ? reject(err) : resolve()))),
     async signIn(accounts, said, env) {
       const dir = codexAccountsDir(env)
       const signed = await (deps.login ?? loginCodex)({ dir, ...(said.onCode ? { onCode: said.onCode } : {}), ...(said.onUrl ? { onUrl: said.onUrl } : {}), ...(said.signal ? { signal: said.signal } : {}) })

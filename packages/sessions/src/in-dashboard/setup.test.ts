@@ -70,16 +70,16 @@ test('the agent: what is in the way and the fix its package declared; a press ru
 
 test('an agent that is installed and has no account is no press here: its log-in is said, and never run', async () => {
   const ran: string[] = []
-  const fix = { kind: 'log-in' as const, command: 'codex login', problem: '`codex` is not logged in.' }
-  const codex = agent('codex', () => ({ problems: ['`codex` is not logged in.'], warnings: [], fix }))
+  const fix = { kind: 'sign-in' as const, command: 'codex login', problem: '`codex` is not signed in.' }
+  const codex = agent('codex', () => ({ problems: ['`codex` is not signed in.'], warnings: [], fix }))
   await withSetup([codex], async command => void ran.push(command), async plugins => {
-    assert.deepEqual(await agentState(codex), { agent: 'codex', label: 'Codex', list: 'codex', ready: false, problem: '`codex` is not logged in.', fix })
+    assert.deepEqual(await agentState(codex), { agent: 'codex', label: 'Codex', list: 'codex', ready: false, problem: '`codex` is not signed in.', fix })
     assert.deepEqual(await installAgent(plugins, 'codex'), { ok: false, error: 'There is nothing to install.' })
     assert.deepEqual(ran, [])
   })
 })
 
-test("an agent is asked whether an account was added to its own list: with the CLI logged out, that account is a login runs use", async () => {
+test("an agent is asked whether an account was added to its own list: with the CLI signed out, that account is a login runs use", async () => {
   const dir = mkdtempSync(join(tmpdir(), 'oa-ready-'))
   const before = process.env['XDG_CONFIG_HOME']
   const asked: RunAgentReadyOptions[] = []
@@ -158,7 +158,7 @@ test('an install needs no bash: on a computer with only sh, its command runs the
   const path = process.env.PATH
   try {
     symlinkSync('/bin/sh', join(dir, 'sh'))
-    writeFileSync(join(dir, 'codex'), '#!/bin/sh\necho logged-in\n', { mode: 0o755 })
+    writeFileSync(join(dir, 'codex'), '#!/bin/sh\necho signed-in\n', { mode: 0o755 })
     process.env.PATH = dir
     await realInstall('codex login')
   } finally {

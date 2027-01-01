@@ -266,7 +266,7 @@ export async function startNaming(driver: Driver, signal?: AbortSignal): Promise
 
 /**
  * Ask the coding agent for the run's short name. One session, one prompt, disposed straight after.
- * Never throws and never takes long: an agent that cannot say, is not logged in, or is slow leaves
+ * Never throws and never takes long: an agent that cannot say, is not signed in, or is slow leaves
  * the run with the person's own words, which is what every run had before.
  */
 export async function nameRun(

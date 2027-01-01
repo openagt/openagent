@@ -371,13 +371,13 @@ test("ready to run: what the run's coding agent says, asked with this computer's
   const config = process.env['XDG_CONFIG_HOME']
   process.env['XDG_CONFIG_HOME'] = join(repo, 'config')
   try {
-    const loggedOut = { problems: ['`claude` is logged out: run `claude auth login`'], warnings: [] }
-    const claude = testAgent('claude-code', { accounts: 'claude', ready: asked => (asked.addedAccount ? { problems: [], warnings: [], ownLoggedOut: true } : loggedOut) })
+    const signedOut = { problems: ['`claude` is signed out: run `claude auth login`'], warnings: [] }
+    const claude = testAgent('claude-code', { accounts: 'claude', ready: asked => (asked.addedAccount ? { problems: [], warnings: [], ownSignedOut: true } : signedOut) })
     const codex = testAgent('codex', { accounts: 'codex' })
     const plugins = fakePlugins<SessionPlugin>({ sessions: { agents: [claude, codex] } })
-    assert.deepEqual(await readyToRun(plugins, repo, 'claude-code'), loggedOut)
+    assert.deepEqual(await readyToRun(plugins, repo, 'claude-code'), signedOut)
     addAccount('Dani', 'sk-ant-oat01-dani', accountsPath('claude'))
-    assert.deepEqual(await readyToRun(plugins, repo, 'claude-code'), { problems: [], warnings: [], ownLoggedOut: true })
+    assert.deepEqual(await readyToRun(plugins, repo, 'claude-code'), { problems: [], warnings: [], ownSignedOut: true })
     await readyToRun(plugins, repo, 'codex')
     assert.deepEqual(claude.asked.map(asked => asked.addedAccount), [false, true])
     assert.deepEqual(codex.asked.map(asked => asked.addedAccount), [false], "each agent's own list: a Claude account is none of Codex's")

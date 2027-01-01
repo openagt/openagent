@@ -503,9 +503,9 @@ test('a login gh could not start is refused in one line holding every line gh sa
 
 /**
  * A browser login run for real, with a stand-in `gh` that writes down what it is asked and
- * where: it logs in when `login` says `ok`, writing its file into the folder it is given, as gh does.
+ * where: it signs in when `login` says `ok`, writing its file into the folder it is given, as gh does.
  */
-async function loggedIn(login: 'ok' | 'no'): Promise<{ asked: string[]; home: string; root: string; dir: string; state: ReturnType<typeof jobState> }> {
+async function signedIn(login: 'ok' | 'no'): Promise<{ asked: string[]; home: string; root: string; dir: string; state: ReturnType<typeof jobState> }> {
   const dir = mkdtempSync(join(tmpdir(), 'gh-login-'))
   const kept = process.env['PATH']
   const log = join(dir, 'asked')
@@ -544,7 +544,7 @@ async function loggedIn(login: 'ok' | 'no'): Promise<{ asked: string[]; home: st
 }
 
 test('a browser login goes into a folder of its own, with no token from the environment, and is named by its account once GitHub said yes', async () => {
-  const { asked, home, root, dir, state } = await loggedIn('ok')
+  const { asked, home, root, dir, state } = await signedIn('ok')
   try {
     assert.equal(state?.running, false)
     // A home with no keychain in it, gone once the login ended.
@@ -560,7 +560,7 @@ test('a browser login goes into a folder of its own, with no token from the envi
 })
 
 test('a browser login GitHub did not say yes to leaves no account', async () => {
-  const { root, dir, state } = await loggedIn('no')
+  const { root, dir, state } = await signedIn('no')
   try {
     assert.ok(state && 'failed' in state && state.failed !== undefined)
     assert.deepEqual(accountLogins(root), [])

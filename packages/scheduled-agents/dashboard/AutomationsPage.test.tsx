@@ -464,7 +464,7 @@ describe('the Automations page: its rows', () => {
       { ok: false, error: "not on origin/main: a run's checkout starts from origin/main, and the command's skill is not there" },
       { ok: false, error: 'check failed: gh: not found' },
       { ok: false, error: 'scheduler took too long' },
-      { ok: false, error: 'not ready: `claude` is not logged in. Run `claude /login`, then start again.' },
+      { ok: false, error: 'not ready: `claude` is not signed in. Run `claude /login`, then start again.' },
       { ok: true, output: { ok: true, run: 'r1' } },
     ]
     const { host } = scheduler((_, args) => (args[0] === 'now' ? answers.shift()! : { ok: true, output: { ok: true } }))
@@ -492,7 +492,7 @@ describe('the Automations page: its rows', () => {
     await waitFor(() => expect(within(queue).getByRole('alert').textContent).toBe('No answer in time. A session may have started all the same: check when it last ran.'))
     // A reason that ends with its own full stop gets no second one.
     now()
-    await waitFor(() => expect(within(queue).getByRole('alert').textContent).toBe('Nothing started. Not ready: claude is not logged in. Run claude /login, then start again.'))
+    await waitFor(() => expect(within(queue).getByRole('alert').textContent).toBe('Nothing started. Not ready: claude is not signed in. Run claude /login, then start again.'))
     // What the command puts in backticks is set as code.
     expect(within(queue).getByText('claude /login').tagName).toBe('CODE')
     // One that starts takes the failure away.
@@ -719,7 +719,7 @@ describe('the Automations page: its rows', () => {
   test('a row switched on that the last look held back says why as a warning', async () => {
     for (const [outcome, words] of [
       ['not on HEAD: .claude/skills/post-merge-cleanup/SKILL.md is not committed', 'Cannot start yet: its skill is not committed'],
-      ['not ready: Claude Code is not logged in.', 'Not ready: Claude Code is not logged in.'],
+      ['not ready: Claude Code is not signed in.', 'Not ready: Claude Code is not signed in.'],
       ['usage limit: Current week is 99% used', 'Waits: Current week is 99% used'],
     ] as const) {
       const { host } = hostAnswering(() => ({ ok: true, output: { ...STATUS, lastTick: { at: STATUS.lastTick.at, decisions: [{ command: 'post-merge-cleanup', outcome }] } } }))
@@ -2667,7 +2667,7 @@ describe('a row with each', () => {
   })
 
   test('a run the last look could not continue, its coding agent not ready, holds back that run alone: the row still runs now, beside a run it continued', async () => {
-    const decisions = [{ command: 'reply', outcome: 'run on-codex not resumed: not ready: codex is not logged in.' }, { command: 'reply', outcome: 'resumed on-opus', run: 'on-opus' }]
+    const decisions = [{ command: 'reply', outcome: 'run on-codex not resumed: not ready: codex is not signed in.' }, { command: 'reply', outcome: 'resumed on-opus', run: 'on-opus' }]
     const { host } = each({ schedule: [STATUS.schedule[1], { ...EACH.schedule[1], able: ['claude-code', 'codex'] }], lastTick: { at: STATUS.lastTick.at, decisions } })
     show(host)
     await screen.findByRole('region', { name: 'gemstack' })

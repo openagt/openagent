@@ -135,7 +135,7 @@ function wiringFor(host: RpcComputerHost) {
 }
 
 /** The commands of `account-rotation` that a press on the accounts card runs. */
-const ACCOUNT_CHANGES = new Set(['add', 'add-code', 'add-cancel', 'remove', 'logout', 'rename', 'share'])
+const ACCOUNT_CHANGES = new Set(['add', 'add-code', 'add-cancel', 'remove', 'sign-out', 'rename', 'share'])
 
 /** Change the accounts as `account-rotation` does, such as `['rename', 'claude', 'work', 'home']`; `code` is the sign-in's, which `add-code` hands over: `changeAccounts`. */
 export const changeAccounts = act(async (host: RpcComputerHost, input: { args: string[]; code?: string }): Promise<unknown> => {

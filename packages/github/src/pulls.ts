@@ -777,7 +777,7 @@ export function pickAgentPr(prs: LinkedPr[], since?: string, order: 'first' | 'l
 
 /**
  * A project's open PRs, through its git host. Unlike the other reads here it *rejects* when the git host
- * could not answer — no remote, not logged in, the git host unreachable — instead of resolving `[]`.
+ * could not answer — no remote, not signed in, the git host unreachable — instead of resolving `[]`.
  *
  * "No PRs are open" and "I could not look" are different answers, and its caller keeps a baseline
  * of what it has already announced (#1623): taking the second for the first makes the next

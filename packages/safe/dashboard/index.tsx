@@ -3,7 +3,7 @@
 // here; and the red bar across every page while something critical is found (`app.banner`).
 import { ShieldCheck } from 'lucide-react'
 import { defineUiModule } from '@openagt/ui/module'
-import { ghLogoutAction } from './GhLogout.js'
+import { ghSignOutAction } from './GhSignOut.js'
 import { SafeBanner } from './SafeBanner.js'
 import { SafeSettings } from './SafeSettings.js'
 
@@ -14,6 +14,6 @@ export default defineUiModule({
       { place: 'settings.section', id: 'safe', title: 'Safe', icon: ShieldCheck, order: 43, View: SafeSettings },
       { place: 'app.banner', id: 'critical', View: SafeBanner },
     ],
-    'ui.action': [ghLogoutAction],
+    'ui.action': [ghSignOutAction],
   },
 })

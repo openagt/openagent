@@ -69,7 +69,7 @@ export async function accountEnv(account: AgentAccount, env: NodeJS.ProcessEnv, 
   return inCodexHome(await accountHome(accountFolder(account, env), base, setup), env)
 }
 
-/** Who a Codex home is logged in as, as its login says: a name to show, and what tells two logins apart. */
+/** Who a Codex home is signed in as, as its login says: a name to show, and what tells two logins apart. */
 export interface CodexWho {
   /** The person's name. */
   name?: string
@@ -131,13 +131,13 @@ export function codexWindows(snapshot: unknown): DriverRateWindow[] {
   return windows
 }
 
-/** How full the account logged in at `home` is, now: one short-lived app server, asked once. */
+/** How full the account signed in at `home` is, now: one short-lived app server, asked once. */
 export async function readCodexUsage(opts: AskOptions & { timeoutMs?: number }): Promise<DriverRateWindow[]> {
   const answer = await askOnce(opts, 'account/rateLimits/read', null)
   return codexWindows(answer['rateLimits'])
 }
 
-/** How an account is logged in: the browser asked, the person says yes, the login is kept. */
+/** How an account is signed in: the browser asked, the person says yes, the login is kept. */
 export interface CodexLoginOptions {
   /** Where the account's folder is made. Default {@link codexAccountsDir}. */
   dir?: string

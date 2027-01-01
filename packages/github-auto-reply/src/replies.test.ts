@@ -907,7 +907,7 @@ test("on a new issue a run was started for, what whoever opened it writes next r
   assert.deepEqual(who(answersFor(read([reply]), [working], 'this-box')), ['r'], 'handed while it works')
   assert.deepEqual(answersFor(read([said('eve', 'Any news?', 20, 'IC_e', 'NONE')]), [answered()], 'this-box'), [], "an outsider's words are no answer")
   // A report posted from the dashboard for a person: their words reach it, as its opener's would.
-  const body = "_Reported by Suleiman Shahbari (@suleimansh), from OpenAgent's dashboard._\n\nA Log out button."
+  const body = "_Reported by Suleiman Shahbari (@suleimansh), from OpenAgent's dashboard._\n\nA Sign out button."
   const report = read([said('suleimansh', 'It is on the Safe page.', 20, 'IC_s')], { author: { login: 'octo-agent' }, body })
   assert.deepEqual(who(answersFor(report, [answered()], 'this-box')), ['r'])
   // Whoever opened it calling the agent again: one thing, a call, which gets its 👀 and is owed.

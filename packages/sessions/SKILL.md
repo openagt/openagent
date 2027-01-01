@@ -17,7 +17,7 @@ npx -p @openagt/sessions@0.1 account-rotation adding                     {"claud
 npx -p @openagt/sessions@0.1 account-rotation add-code <claude|codex>    hand the sign-in the code the person pasted, on standard input
 npx -p @openagt/sessions@0.1 account-rotation add-cancel <claude|codex>  stop adding
 npx -p @openagt/sessions@0.1 account-rotation remove <claude|codex> <name> take an added account off
-npx -p @openagt/sessions@0.1 account-rotation logout <claude|codex>      log the person's own login out
+npx -p @openagt/sessions@0.1 account-rotation sign-out <claude|codex>    sign the person's own login out
 npx -p @openagt/sessions@0.1 account-rotation rename <claude|codex> <name> <new name>
                                                                              call the account <new name> from now on, the person's own login too
 ```
@@ -28,4 +28,4 @@ npx -p @openagt/sessions@0.1 account-rotation rename <claude|codex> <name> <new 
 
 On this computer the browser opens by itself; with Codex, `url` is what the person copies into a private window if the browser is signed in to another account. On a computer with no browser, give the person `url` to open on their own device. With `paste`, they bring back the code the page shows: pass it to `add-code` on standard input. With `code`, they type it at `url` themselves.
 
-`logout` logs the person's own login out, their terminal too, with the agent's own logout. Run it only when the person asks for that.
+`sign-out` signs the person's own login out, their terminal too, with the agent's own logout. Run it only when the person asks for that.

@@ -8,14 +8,14 @@ import type { AgentAccount, AgentLogins, LoginWho, SignInSaid } from '@openagt/a
 // Codex keeps the account's login in a folder of its own, where it renews it.
 
 /**
- * Log the person's own login out, with the agent's own logout: their terminal is logged out with it.
+ * Sign the person's own login out, with the agent's own logout: their terminal is signed out with it.
  * Why not, when it did not go through.
  */
-export async function logOut(logins: AgentLogins, wiring: LoginWiring): Promise<string | undefined> {
+export async function signOut(logins: AgentLogins, wiring: LoginWiring): Promise<string | undefined> {
   const given = logins.envLogins.find(name => wiring.env[name])
   if (given !== undefined) return `This login comes from the environment variable ${given}. Remove that variable to sign out.`
   try {
-    await logins.logOut(wiring.env)
+    await logins.signOut(wiring.env)
   } catch (err) {
     return `Could not sign out: ${err instanceof Error ? err.message : String(err)}`
   }

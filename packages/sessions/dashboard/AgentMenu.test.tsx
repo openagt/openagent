@@ -637,7 +637,7 @@ describe('the control under the message box', () => {
     expect(seen).toHaveBeenLastCalledWith(profile({ driver: 'codex', agents, claude: [] }))
   })
 
-  test("this computer's own login, logged out, is offered to a profile only while it is picked, and says so", async () => {
+  test("this computer's own login, signed out, is offered to a profile only while it is picked, and says so", async () => {
     const { host } = hostFor({ list: { claude: [{ name: 'This computer', own: true, signedOut: true }, { name: 'Dani', own: false }], codex: [], notInstalled: [] } })
     renderWithHost(<Box box="profile" />, host)
     await openMenu(await screen.findByRole('button', { name: 'Claude Code accounts' }))

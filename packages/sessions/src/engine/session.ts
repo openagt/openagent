@@ -533,7 +533,7 @@ function accountOf(account: string | undefined): { account?: string } {
 
 /**
  * Whether a message moves the session to another account than the one its record says it is on:
- * the turn under way keeps its account to its end, as a turn's process is logged in to one. Where
+ * the turn under way keeps its account to its end, as a turn's process is signed in to one. Where
  * the record says none yet, any account picked is another.
  */
 function movesAccount(line: PromptLine, session: DriverSession | undefined): boolean {

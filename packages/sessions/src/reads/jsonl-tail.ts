@@ -52,7 +52,7 @@ export class JsonlTailer<T> {
     }
     try {
       const { size, mtimeMs } = await fd.stat()
-      // A fresh agent truncates the log in place (same inode). Detect it two ways: the
+      // A fresh agent truncates the sign in place (same inode). Detect it two ways: the
       // file shrank below what we consumed, or it was rewritten to the same length
       // (size unchanged but mtime advanced). Either way, re-read from the top.
       // Suspended for the first read after a retarget, whose newer mtime is the copy's, not a rewrite's.

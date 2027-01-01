@@ -44,11 +44,11 @@ describe('the chat says a row in its own words', () => {
     expect(rowWords({ kind: 'driver', event: { type: 'start', prompt: ROOM_AGAIN_PROMPT } })).toEqual({ said: 'The session continued after a usage limit stopped it.' })
     expect([restartedPrompt([]), updatedPrompt([]), switchedAccountPrompt('Codex'), switchedAccountPrompt('Codex', true), ROOM_AGAIN_PROMPT].every(isOpenAgentsPrompt)).toBe(true)
     expect(isOpenAgentsPrompt('A usage limit stopped you. Why?')).toBe(false)
-    expect(rowWords({ kind: 'error', headline: 'gh is not logged in', detail: 'run gh auth login' })).toEqual({
-      said: 'gh is not logged in',
+    expect(rowWords({ kind: 'error', headline: 'gh is not signed in', detail: 'run gh auth login' })).toEqual({
+      said: 'gh is not signed in',
       detail: 'run gh auth login',
     })
-    expect(rowWords({ kind: 'error', headline: 'gh is not logged in' })).toEqual({ said: 'gh is not logged in' })
+    expect(rowWords({ kind: 'error', headline: 'gh is not signed in' })).toEqual({ said: 'gh is not signed in' })
     expect(rowWords({ kind: 'driver', event: { type: 'error', message: 'rate limited' } })).toEqual({
       said: 'The agent reported an error',
       detail: 'rate limited',
