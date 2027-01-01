@@ -35,11 +35,15 @@ const defaultIO: CliIO = {
     new Promise(resolve => {
       if (!process.stdin.isTTY || !process.stdout.isTTY) return resolve(undefined)
       const terminal = createInterface({ input: process.stdin, output: process.stdout })
-      // Ctrl+C and Ctrl+D close it, unanswered.
-      terminal.once('close', () => resolve(undefined))
-      terminal.question(question, answer => {
-        resolve(answer)
+      let answer: string | undefined
+      terminal.question(question, said => {
+        answer = said
         terminal.close()
+      })
+      // Ctrl+C and Ctrl+D close it unanswered, with the cursor still behind the question.
+      terminal.once('close', () => {
+        if (answer === undefined) process.stdout.write('\n')
+        resolve(answer)
       })
     }),
 }
